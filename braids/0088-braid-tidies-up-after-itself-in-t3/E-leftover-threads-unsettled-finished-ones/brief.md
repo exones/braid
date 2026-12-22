@@ -39,17 +39,24 @@ Expected size: about 200 lines in 4 files.
 - Settling or snoozing (0184), deleting threads, other T3 data.
 - Archiving on the real T3 store during this strand: it happens once the board runs the merged code.
 
+## Plan
+
+1. `src/t3/store.ts`: T3's database read-only, `SELECT`s only, a reason instead of a guess (0088/D reuses it).
+2. `src/board/orphans.ts`: the select of this project's settled subagents whose parent row is deleted.
+3. `src/board/tidy.ts`: at each full read archive 20 of them over the signed-in client, once each.
+4. Tests on a synthetic store and a fake client; archive check on scratch threads; read-only count on the real store; `docs/board.md`; gate.
+
 ## Completion
 
-- [ ] On a synthetic store and a fake client, the board's tidier archives exactly the settled, unarchived subagents whose parent is deleted, once each, in batches; never a top-level thread, a subagent with an existing parent, or anything signed out
+- [x] On a synthetic store and a fake client, the board's tidier archives exactly the settled, unarchived subagents whose parent is deleted, once each, in batches; never a top-level thread, a subagent with an existing parent, or anything signed out
   Proof: the new tests pass; each "never" case has a test that fails when its guard is removed.
-- [ ] On scratch threads: `t3_thread_organize` archives a settled subagent whose parent is archived (the closest safe stand-in for deleted); recorded in report.md, or the finding for upstream
+- [x] On scratch threads: `t3_thread_organize` archives a settled subagent whose parent is archived (the closest safe stand-in for deleted); recorded in report.md, or the finding for upstream
   Proof: the calls and T3's answers under report.md's Verified, on scratch threads only.
-- [ ] Read-only check against the real store: how many threads the tidier would archive now, in report.md (nothing applied)
+- [x] Read-only check against the real store: how many threads the tidier would archive now, in report.md (nothing applied)
   Proof: the count and the select that gave it under report.md's Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/board.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/board.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
