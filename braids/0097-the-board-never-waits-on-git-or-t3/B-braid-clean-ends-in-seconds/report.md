@@ -1,0 +1,40 @@
+`braid clean <n>` now reads T3 over the stored sign-in: `readItem` goes through `readSnapshot` (0097/A), and the `thread show` calls for the item's records and their parents go through `signedShowRunner` (`src/t3/read.ts`), which answers them with `t3_thread_read`. Without the sign-in (or with a test's own runner) the `t3` command line is used as before. Other braids' old records are taken along in the signed read and left alone unless the list shows their thread working; the thread-list filter for them stays only for the command-line fallback (`fallbackReviews`). A read that hit its limit starts no further T3 call and every checkout it can't rule on is kept, as before.
+
+Why: in a big project a dry run of one finished item took 78 s and ended with "T3 didn't answer within 60 s" (the idea sbie case). The first try of the change still fell back to the command line: the signed read waited for a second, project-wide thread list that its records promise made, ran out of its 20 s budget and was cancelled. Now it takes 6 s and the whole dry run 11 s.
+
+Validation: two new tests in `test/clean-item.test.ts` (a fake MCP client that counts its calls, a counting `t3` runner); the quick gate.
+
+Docs checked: `docs/cli.md` (updated: what `braid clean <number>` reads and how the limit works), `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (unchanged), the CLI help text (unchanged: no usage changed).
+
+Test picker: the suggestion was 121 of 175 files (`coordinate.ts` and `clean.ts` are shared); I ran the suggestion as given with `npm run verify`, none added or dropped.
+
+Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
+
+Decisions: signed in, `readItem` waits for the sign-in read before it starts the blocking GitHub and git reads, because the read only runs when the event loop does and a minute of blocked loop used up its budget; the cost is the T3 time (about 6 s) in series.
+For later items: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
+Needs the user: none
+
+## Impact
+
+- components: `readItem` (used by `clean`, `accept`, `done`-style reads of one braid; found with `rg readItem src`) now takes the sign-in when there is one, as the other commands do since 0097/A; `readSnapshot` has a new optional `fallbackReviews`; `src/t3/read.ts` has the new `signedShowRunner`; callers that pass their own runner and no `signIn` behave as before (tests).
+- docs: `docs/cli.md` (`braid clean <number>`).
+- install: none.
+- upgrade: none; no stored data or format changes.
+
+## Verified
+
+- Gate: `npm run verify` (the picker's 121 files) after the last code change: 1464 tests, 1464 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b2.log`).
+- Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
+- After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
+- Timing, the big other project (log entries Measured 2026-12-22 and Found), a dry run of a finished item, signed in, CPU load 100 %, 188 records in `.braid/reviews.json`, each run once, nothing removed:
+
+| | Wall time | T3 |
+| --- | --- | --- |
+| before: installed braid (main) | 78 s | didn't answer within 60 s, checkout kept |
+| after, first try (read waited for the second list) | 75 s | fell back to the command line, 87 s, limit hit |
+| after, this branch | 11 s | 6.0 s via the sign-in, readable |
+
+## Assumed or not checked
+
+- assumed: `t3_thread_read` gives `relationshipToParent`, `parentThreadId`, `worktreePath` and `branch` for a recorded thread as `thread show` does (the board's read relies on the same fields; the clean tests use a fake that gives them); not compared field by field on live data.
+- not checked: `--yes` in the big project (only dry runs allowed there); the `--yes` path uses the same reads, tested only against fakes.

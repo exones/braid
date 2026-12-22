@@ -38,15 +38,15 @@ Expected size: about 150 lines in 3 files.
 
 ## Completion
 
-- [ ] `braid clean <n>` asks T3 only about item `<n>`'s records and their parents
+- [x] `braid clean <n>` asks T3 only about item `<n>`'s records and their parents
   Proof: a test with records of several braids counts the thread reads and shows only item `<n>`'s and their parents' are read; it fails with today's walk.
-- [ ] After the T3 limit clean starts no T3 call and ends
+- [x] After the T3 limit clean starts no T3 call and ends
   Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept.
-- [ ] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine
+- [x] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine
   Proof: a readiness table (signed in, CPU load, the number of records in `.braid/reviews.json`) and the wall time, before (main) and after (this branch), each run once; dry runs only, nothing removed in that project.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
