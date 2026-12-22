@@ -11,7 +11,7 @@ order: 20
 
 The user sees the pace where they already look: the board shows each provider window as T3's pace bar (usage left shrinking from the right, a marker for the time left, on pace when the marker is at or left of the bar's end), with the provider's slots, and what the scheduler decided or would decide. This strand starts with mockups on realistic test data; the user approves them before anything is built (converge loop). The mockups also fix the words 0135/C uses for queued items.
 
-Expected size: about 600 lines in 8 files, plus the mockups.
+Expected size: about 650 lines in 8 files, plus the mockups.
 
 ## Start here
 
@@ -23,7 +23,7 @@ Expected size: about 600 lines in 8 files, plus the mockups.
 
 ## Change
 
-- Mockups (HTML, on the demo's data, in `docs/design/board-mockups/`): (1) the pace bar per provider window, in the limits chip and in the panel, with budget used, time left, gap and band, and the slots (in use, free, queued); (2) the recent decisions (slot moves with their gap; launches granted, would-queue, queued); (3) a queued card: "queued · pace · 3rd in line · waiting 2 h" and its panel line, next to a held card, so the two never look alike; (4) the one ranked list of programmes across all projects, which the user sets on the board (move up and down; a new programme at the bottom), and each programme's braids in their order; (5) the mode (shadow, on, off) and the no-board case; (6) the plan's queue line (0171, braids waiting for the PM) next to the pace queue (launches waiting for a slot), named so the two never read as one. Then stop for the user's verdict.
+- Mockups (HTML, on the demo's data, in `docs/design/board-mockups/`): (1) the pace bar per provider window, in the limits chip and in the panel, with budget used, time left, gap and band, and the slots (in use, free, queued); (2) the recent decisions (slot moves with their gap; launches granted, would-queue, queued); (3) a queued card: "queued · pace · 3rd in line · waiting 2 h" and its panel line, next to a held card, so the two never look alike; (4) the one ranked list of programmes across all projects, which the user sets on the board (move up and down; a new programme at the bottom), and each programme's braids in their order; (5) the mode (shadow, on, off) and the no-board case; (6) the plan's queue line (0171, braids waiting for the PM) next to the pace queue (launches waiting for a slot), named so the two never read as one; (7) **how the pacing slows and stops the work, step by step** (the user, 2026-12-22, salty-rabbit-02vn, point 2): one provider through a day as a sequence of board states, following the braid's "What happens when" table: on pace; over pace (fewer slots, a new launch waiting for a slot, running agents finishing); far over (down to one worker, and zero on a second machine with `floor 0`, Q1); at the threshold (the existing pause, with the machine-wide threshold shown); the reset (the bar full, slots growing again); and the switches: `braid pace shadow` (shows only, "would wait") and `braid pace off` (no bar, braid as before), each with one line of what it changes. Plain words a user reads without the design: what braid does, what you see, what you can do. Then stop for the user's verdict.
 - From the spike (the braid's S9, S11; 0135/F cases 3, 8, 10, 12, 13): the mockups also show the reading's age and "frozen" past `pace-stale`, each waiting item's provider and band, the oldest wait, and the unslotted share; the two waits are named "waiting for the PM" and "waiting for a slot", never "queued" for both; the bar ends at the aim, with the threshold marked beyond it.
 - After approval: `/api/board` and `/api/all` carry the pace per provider; the page draws the bar, the slots and the recent decisions; the demo shows a provider under, on and over pace and one considerably over.
 - Shared: the limits chip and panel (every project's board page).
@@ -40,12 +40,14 @@ Expected size: about 600 lines in 8 files, plus the mockups.
 
 ## Completion
 
-- [ ] Mockups of the five views above on the demo's data, approved by the user before building
+- [ ] Mockups of the views above on the demo's data, the step-by-step walk-through (7) included, approved by the user before building
   Proof: the mockup files in the PR and the user's approval recorded in the item's log (converge loop).
 - [ ] The board shows each provider window's pace bar with its band and the provider's slots, matching `braid pace` at the same refresh
   Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md.
 - [ ] The recent scheduler decisions show in the pace panel, newest first, in shadow mode labelled as would-be
   Proof: a view test on a fixed decision list (shadow and on); a screenshot.
+- [ ] The built page shows the walk-through's states as approved: a demo provider in each of on pace, over pace with a waiting launch, far over at one slot, paused at the threshold, and after the reset; and the mode in shadow and off
+  Proof: a view test per state on the demo's data; screenshots of each in report.md next to its mockup.
 - [ ] A queued item and a held item never share a look or a lane note
   Proof: a view test on a demo braid that is both queued and held (it shows held only) and one only queued.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected

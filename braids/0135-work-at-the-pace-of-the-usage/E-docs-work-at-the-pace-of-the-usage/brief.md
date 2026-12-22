@@ -24,6 +24,7 @@ Expected size: about 200 lines in 8 files.
 - `braids/0115-the-board-paces-work-to-the-weekly-usage/brief.md`: record 0115 as superseded by 0135 (the user, 2026-12-05): a first line under its Goal naming 0135 and what of 0115 stays out (narrower changes when over pace; per-braid spend is 0132/E's), and its status as the braid format allows for an outline that will not be run (check `docs/braids-format.md`; if it has no such status, keep `Outline` with that line and say so in report.md); the roadmap row of 0115 says the same.
 
 - From the spike (0135/F cases 8, 13, 17, 19): the `aim`, `pace-stale` and `floor` settings (Q1); the `monthly` kind takes the `session` threshold; antigravity's windows without a reset have no pace; the two waits' words; where the programme rank lives (Q5).
+- From the user's two points (2026-12-22, salty-rabbit-02vn): the machine-wide threshold (`~/.braid/limits.json`, `braid limits set`), what became of `BRAID.md`'s `session` and `weekly` (read once as the seed, then ignored with a note) in the CLI docs and wherever `BRAID.md`'s `limits:` is described; the braid's "What happens when" table, as built, in the board docs. braid's own `BRAID.md` is not edited: the final PR's notes tell the user its `weekly` key is now only the seed.
 
 ## Already decided
 

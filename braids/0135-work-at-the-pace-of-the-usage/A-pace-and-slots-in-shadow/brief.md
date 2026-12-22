@@ -11,12 +11,13 @@ order: 10
 
 The scheduler's engine, gating nothing yet: braid computes the pace of every provider window, keeps a number of work slots per provider account that follows the pace, and at every `braid launch` says what it would decide, logging each decision. The user (through 0135/B and the early PR) watches it before any launch waits. Braid 0135's "Decided at planning" items 1 to 8, 15 and 17 are this strand's design.
 
-Expected size: about 1,050 lines in 10 files (the spike's changes add about 150).
+Expected size: about 1,200 lines in 12 files (the spike's changes add about 150, the machine-wide threshold about 150).
 
 ## Start here
 
 - `braids/0135-work-at-the-pace-of-the-usage/brief.md`: the braid's decisions; this strand builds items 1 to 8, 15 and 17.
-- `src/braids/limits.ts`: `readProviders`, `WindowReading`, `SCOPED_WINDOWS`, `readLimits` (the thresholds): the readings the pace is computed from. Today it drops `windowDurationMins` after use; keep it on the reading.
+- `src/braids/limits.ts`: `readProviders`, `WindowReading`, `SCOPED_WINDOWS`, `readLimits` (the thresholds, today from each project's `BRAID.md`): the readings the pace is computed from. Today it drops `windowDurationMins` after use; keep it on the reading.
+- `src/board/limits.ts` and the board's pause (`src/board/steer.ts`, `src/board/stop.ts`): where the pause reads its threshold today; after this strand it reads the machine value.
 - `src/board/acting.ts`: the provider lease; the controller runs only on the board holding it.
 - `src/board/steer.ts` (`targetsOf`) and `src/board/stop.ts` (`stillWorking`, `LiveThread`): how the board finds and classifies a braid's agents on a provider; count the working workers and reviewers per provider from the same snapshot (only they take a slot: the settled model, 2026-12-22).
 - `src/commands/launch.ts`: the one gate point; the limits check runs first and stays first.
@@ -31,13 +32,15 @@ Expected size: about 1,050 lines in 10 files (the spike's changes add about 150)
 - `braid launch`: after the limits check, for a worker or reviewer, ask the scheduler: in `shadow`, print one line (`pace: would grant` or `pace: would queue: 3 of 3 slots in use`) and log it, then go on as today; record a reservation on grant so two launches in the same minute can't both take the last slot. The `--child` record ties the reservation to its thread.
 - The decision log: a table in 0132's trace database by a numbered migration (schema 2, adding a table and changing none of v1's; the user decided it 2026-12-05); written only when tracing is on, `braid pace log` saying so when it is off.
 - From the spike (the braid's S1 to S6, S11; 0135/F cases 1, 2, 5, 6, 13 to 15, 17 to 19): the `aim` and `pace-stale` settings; a move only on a new reading; decay to in use + 1; no move while paused, restart from in use after a resume; a passed reset read as a new window and `reading-drop` logged; a short window counted only when over pace; a reservation ended by an idle asking thread, with `granted` and `child-recorded` rows; the in-use count's time in `pace.json` and `in-use unknown` on a launch; `braid pace` showing the reading's age, the project whose threshold sets the aim (Q4: or the machine-wide pace threshold), and with tracing on the unslotted share; the machine setting `floor 0|1` (Q1).
-- Shared: `src/braids/limits.ts` readings (used by `braid limits`, the board's pause and `braid launch`): the window length is added, nothing else changes; `src/commands/launch.ts` (every role's launch).
+- **Machine-wide thresholds** (the user, 2026-12-22, salty-rabbit-02vn, point 1; widens Q4): `~/.braid/limits.json` holds the `session` and `weekly` thresholds (`% left`; `monthly` takes `session`), written under a lock like the other per-machine files, version field, an unreadable file reported and never rewritten (the thresholds then fall back to the defaults, with one note). Seeded once, when absent, from the lowest `session` and `weekly` among the projects in `~/.braid/projects.json` (both forms; default 10% left). Afterwards `BRAID.md`'s `session` and `weekly` still parse and are ignored; `braid limits` shows the machine values and their source, and one note per project whose key differs. `braid limits set session|weekly "<n>% left"` writes it. Every reader of a threshold uses it: `braid limits` and its verdict (exit 3 at launch), the board's pause and resume, and the pace's aim. The other `limits:` keys stay per project.
+- Shared: `src/braids/limits.ts` (used by `braid limits`, the board's pause and `braid launch`): the window length is added and the thresholds come from the machine file; nothing else changes; `src/commands/launch.ts` (every role's launch).
 
 ## Already decided
 
 - Everything under the braid's "Decided at planning" items 1 to 8, 15 and 17 (pace against the threshold in points, tighter window wins, bands, the controller's steps and its one-spare rule, what takes a slot, no preemption, one state file per machine, no board no gate, the modes, the log's columns).
 - `shadow` is the default once installed; nothing in this strand makes a launch wait or fail.
-- The limits check and its exit 3 stay first and unchanged.
+- The limits check and its exit 3 stay first and unchanged, except that its threshold is the machine value.
+- Existing `limits:` thresholds are read once as the starting value, then ignored with a note (the braid's "Decided by the user", point 1); old `BRAID.md` files still load. braid's own `BRAID.md` is not edited.
 
 ## Out of scope
 
@@ -49,6 +52,8 @@ Expected size: about 1,050 lines in 10 files (the spike's changes add about 150)
 
 - [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the aim, the threshold minus 5 by default; the tighter window wins, a window with no reset or length has no pace)
   Proof: unit tests on fixed readings: today's measured numbers (Claude_Everix weekly 33% used, reset 2026-12-10 06:00Z, 10080 min, at 2026-12-05 10:23Z gives a gap of about −5), a session window tighter than its weekly, a scoped window (`seven_day_fable`) ignored for other models, a window without `resetsAt`; each fails if the threshold scaling or the tighter-window rule is removed.
+- [ ] The thresholds are one machine-wide setting: seeded once from the lowest `session` and `weekly` among the machine's projects, then the only value the pace, `braid limits` and the board's pause read; a later `BRAID.md` key edit is ignored with one note; `braid limits set` changes it; a `BRAID.md` with either form still loads
+  Proof: tests on a temporary home with two projects (`3% left` and `10% left`: seeded 3% left; the second project's board pauses at 3% left; editing one project's key changes nothing and prints the note; a corrupt `limits.json` is reported, not rewritten, and falls back to the defaults); `braid check` clean on a `BRAID.md` with each form; `braid limits` in two projects on the user's machine in report.md showing the same thresholds.
 - [ ] The spike's hard cases hold: a passed reset reads as a new window; a reading that drops 70 points with the same reset is logged and moves the slots once at most; one stale reading held for an hour makes one move, not four; slots decay overnight to in use + 1; a paused provider's slots don't move and restart from in use; a short window only slows; `floor 0` lets a machine's slots reach 0 (Q1)
   Proof: controller tests on a fake clock, one per case, each failing when its rule is removed; and 0135/F's replay script (its `run/` folder) rerun against the built controller on the recorded history, the slot trace in report.md next to the spike's.
 - [ ] The controller moves the slots as decided: +1 under, +2 wildly under, none in the dead band, −1 over, to 1 considerably over, floor 1, never more than one above use, at most one move per period
@@ -66,4 +71,4 @@ Expected size: about 1,050 lines in 10 files (the spike's changes add about 150)
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
-Failure modes the tests cover (tier L): a corrupt or newer-version `pace.json`; two boards racing for the lease while a launch writes; a reading that jumps back to 0 at a reset (slots must not jump); a T3 snapshot that fails (the in-use count is unknown: no move that tick); clock skew between `resetsAt` and now (elapsed clamped to 0..1).
+Failure modes the tests cover (tier L): a corrupt or newer-version `pace.json` or `limits.json`; two commands seeding `limits.json` at once (one write wins, both read the same values); two boards racing for the lease while a launch writes; a reading that jumps back to 0 at a reset (slots must not jump); a T3 snapshot that fails (the in-use count is unknown: no move that tick); clock skew between `resetsAt` and now (elapsed clamped to 0..1).
