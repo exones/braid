@@ -96,7 +96,6 @@ rows:
   - P83 | 0184 | The board tidies T3 threads by itself | done
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | running
 queue:
-  - 0088 2026-12-22T11:34:40.463Z
 ---
 # PM plan: Autonomous dev machine
 
