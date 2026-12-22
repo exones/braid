@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T21:39:09.354Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T21:41:40.010Z",
+      "by": "pm",
+      "text": "Recommend A. It only archives, nothing is deleted and unarchiving brings a thread back; it touches only finished subagent threads whose parent thread you already deleted, which T3's own lists don't show anyway."
     }
   ]
 }
