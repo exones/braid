@@ -5,4 +5,4 @@ machine at start: CPU 25% busy, processes {"codex":2,"node":8,"claude":8,"pwsh":
 command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
 list | 85.7 s (85.7 s–103.8 s) n=3 | 93.5 s (90.2 s–108.7 s) n=3 | 1506 | 1 | 9% | (A/A)
 
-written: C:/Users/exon/.braid/artifacts/braid/0152/run/fixture-slow2.json
+written: ~/.braid/artifacts/braid/0152/run/fixture-slow2.json
