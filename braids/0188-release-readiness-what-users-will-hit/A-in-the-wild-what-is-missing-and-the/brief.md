@@ -45,21 +45,21 @@ Method: braid-researcher. Look at about 25 sources: braid's own docs and install
 
 ## Completion
 
-- [ ] report.md answers the question: a ranked hiccups table (step, what the stranger sees, likelihood, blocking or not, what we can do, size S/M/L, the braid it feeds), covering install, first run, BRAID.md and skills setup, T3 and provider sign-in, GitHub, the board (token, ports, service), the first braid, the first PM programme, limits, failure and recovery
+- [x] report.md answers the question: a ranked hiccups table (step, what the stranger sees, likelihood, blocking or not, what we can do, size S/M/L, the braid it feeds), covering install, first run, BRAID.md and skills setup, T3 and provider sign-in, GitHub, the board (token, ports, service), the first braid, the first PM programme, limits, failure and recovery
   Proof: question: which steps fail or confuse a stranger. Candidates per step: works as documented / works with an undocumented step / fails. Deciding finding per row: the walk's run/ note (command and output) for walked steps; for unwalked steps (macOS, real sign-ins) the row is marked `inferred:` with the source it rests on. A known bad case the walk must catch: install with no Node 26 on PATH (expected: a clear refusal or a confusing error, recorded as seen).
-- [ ] The hidden-setup list: what this machine's setup hides (Volta, the board service, keyring, T3 versions, PowerShell 7, paths with spaces, non-GitHub remotes, monorepos, private forks, no T3 at all, Codex or Cursor only), each with what breaks and the evidence (file:line or a run)
+- [x] The hidden-setup list: what this machine's setup hides (Volta, the board service, keyring, T3 versions, PowerShell 7, paths with spaces, non-GitHub remotes, monorepos, private forks, no T3 at all, Codex or Cursor only), each with what breaks and the evidence (file:line or a run)
   Proof: each entry cites code (file:line) or a run/ note; entries without either are under `## Assumed or not checked`.
-- [ ] The release-gaps list: licence, security notes on the board token and remote access, privacy of the public record branches, telemetry, support, docs for outsiders, plus what 0102 lists, each open or closed with evidence and sized
+- [x] The release-gaps list: licence, security notes on the board token and remote access, privacy of the public record branches, telemetry, support, docs for outsiders, plus what 0102 lists, each open or closed with evidence and sized
   Proof: each gap cites the file that shows it open or closed, or a source id.
-- [ ] Proposed follow-up braids: title, one-line goal, size, the braid it extends (0100, 0101, 0102 or new), in the order to run them
+- [x] Proposed follow-up braids: title, one-line goal, size, the braid it extends (0100, 0101, 0102 or new), in the order to run them
   Proof: the list in report.md; each item traces to rows above.
-- [ ] Docs from BRAID.md `docs`: none edited (research only); report.md lists the docs it found wrong or missing for outsiders as findings
+- [x] Docs from BRAID.md `docs`: none edited (research only); report.md lists the docs it found wrong or missing for outsiders as findings
   Proof: the PR's diff touches only this strand's folder; report.md has the list.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
