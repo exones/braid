@@ -1,0 +1,11 @@
+{
+  "id": "0187/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T12:29:27.648Z",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+      "branch": "braid/0187/A-done-pr-and-ci-reads-come-out-right"
+    }
+  ]
+}
