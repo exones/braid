@@ -276,7 +276,8 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
 /** Why `braid release <n>` alone won't do for a braid a switch holds: what holds it, and the commands that say what is meant (the board asks, the command never guesses). */
 export function askWhich(braid: string, over: NonNullable<ReturnType<typeof switchesOver>>): string {
   const slug = over.programme?.slug;
+  const both = over.all !== null;
   return slug !== undefined
-    ? `${braid} is held with its programme pm/${slug}${over.programme?.words ? ` (${over.programme.words})` : ""}; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; pm/${slug} stays held)\n  braid release --programme ${slug} --first ${braid}   (the programme's hold ends, ${braid} goes first in its line)`
+    ? `${braid} is held with its programme pm/${slug}${both ? " and by Hold all" : ""}${over.programme?.words ? ` (${over.programme.words})` : ""}; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; pm/${slug}${both ? " and Hold all stay" : " stays"} held)\n  braid release --programme ${slug} --first ${braid}   (the programme's hold ends, ${braid} goes first in its line)${both ? "\n  braid release --all   (Go all: Hold all ends)" : ""}`
     : `${braid} is held by Hold all; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; Hold all stays on)\n  braid release --all   (Go all)`;
 }

@@ -33,6 +33,8 @@ export interface Sources {
   readonly t3?: T3Runner;
   /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
   readonly t3Limit?: number;
+  /** A test's stand-in for the slow runner and its limit (`accept`, `next`, `start`, `launch`, `drop`), so the choice between the two is seen end to end. */
+  readonly slowT3?: { readonly run: T3Runner; readonly limit: number };
   /** The age of a GitHub answer this read may use (the short cache); absent: GitHub is read now. Only `braid status` sets it. */
   readonly githubCacheMs?: number;
   /** The age of a T3 answer (`thread list`, `thread show`) this read may use (0152/J); absent: T3 is asked now. Only `braid status` sets it, and only with the real T3 runner. */
@@ -57,6 +59,9 @@ export const T3_SLOW_LIMIT_MS = 130_000;
 /** What the T3 read of `command` uses: the board's and the other commands' limits, or the longer ones of the commands that rule out a running agent. A test's runner and limit win. */
 export function t3Reach(command: string, src: Sources): { readonly run: T3Runner; readonly limit: number; readonly callMs?: number } {
   const slow = command === "accept" || command === "next" || command === "start" || command === "launch" || command === "drop";
+  if (slow && src.slowT3 !== undefined) {
+    return src.slowT3;
+  }
   return { run: src.t3 ?? (slow ? runT3Slow : runT3), limit: src.t3Limit ?? (slow ? T3_SLOW_LIMIT_MS : T3_LIMIT_MS), ...(slow && src.t3 === undefined ? { callMs: SLOW_CALL_TIMEOUT_MS } : {}) };
 }
 
@@ -199,7 +204,9 @@ export async function read(root: string, number: string, command: string, src: S
         const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
         return without;
       },
-      accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+      // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
+      // act share this read, some with a cache age of their own, and never do.
+      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },

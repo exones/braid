@@ -10,7 +10,7 @@ import { git, repo } from "./support/start-fixtures.ts";
 // `braid log`: a lone `-` reads stdin; `--commit` commits the new entry's log file with the thread's other staged log files, and pushes.
 
 const logs = fileURLToPath(new URL("../dist/commands/logs.js", import.meta.url));
-const THREAD = "5d80964a-aaaa-bbbb";
+const THREAD = "5d80964a-aaaa-4bbb-8ccc-333333333333";
 
 /** Runs logEntry in a child process with `input` on its stdin. */
 function log(root: string, input: string, ...args: string[]) {
@@ -117,21 +117,21 @@ test("delegated-task threads log to files of their own, the newest of several ta
     delete inherited["T3CODE_THREAD_ID"];
     return spawnSync(process.execPath, ["-e", code, root, JSON.stringify(["0001", ...(thread === null ? [] : ["--thread", thread]), ...args])], { encoding: "utf8", env: { ...inherited, ...env } });
   };
-  assert.equal(run(delegated("574f797f-8add"), {}, "one").status, 0);
-  assert.equal(run(delegated("9a0c1b2d-0000"), {}, "two").status, 0);
+  assert.equal(run(delegated("574f797f-8add-4bbb-8ccc-333333333333"), {}, "one").status, 0);
+  assert.equal(run(delegated("9a0c1b2d-0000-4000-8000-000000000000"), {}, "two").status, 0);
   assert.match(readFileSync(join(dir, `log-${today}-574f797f.md`), "utf8"), /one/);
   assert.match(readFileSync(join(dir, `log-${today}-9a0c1b2d.md`), "utf8"), /two/);
   // Without --thread: the thread T3 runs the command in; without that, `user`.
-  assert.equal(run(null, { T3CODE_THREAD_ID: delegated("574f797f-8add") }, "mine").status, 0);
+  assert.equal(run(null, { T3CODE_THREAD_ID: delegated("574f797f-8add-4bbb-8ccc-333333333333") }, "mine").status, 0);
   assert.match(readFileSync(join(dir, `log-${today}-574f797f.md`), "utf8"), /mine/);
   assert.equal(run(null, {}, "by hand").status, 0);
   assert.match(readFileSync(join(dir, `log-${today}-user.md`), "utf8"), /by hand/);
   writeFileSync(join(dir, "log-2026-01-01-abcd1234.md"), "old\n");
   writeFileSync(join(dir, "log-2026-02-01-abcd1234.md"), "newer\n");
-  assert.equal(run("abcd1234", {}, "appended").status, 0);
+  assert.equal(run("abcd1234-0000-4000-8000-000000000000", {}, "appended").status, 0);
   assert.match(readFileSync(join(dir, "log-2026-02-01-abcd1234.md"), "utf8"), /appended/);
   assert.equal(readFileSync(join(dir, "log-2026-01-01-abcd1234.md"), "utf8"), "old\n");
-  const both = run("abcd1234", {}, "--text", "x", "-");
+  const both = run("abcd1234-0000-4000-8000-000000000000", {}, "--text", "x", "-");
   assert.equal(both.status, 1);
   assert.match(both.stderr, /a lone - reads the text from standard input; don't give it with --text or --file/);
 });

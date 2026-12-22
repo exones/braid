@@ -30,8 +30,8 @@ const md = (...keys: string[]) => ["---", "main: main", "ci: [verify]", ...keys,
 test("a Completion box without a Proof: line is an error from braid 0091, naming the file, line and box; 0090 is not checked", () => {
   assert.deepEqual(check({ "braids/0090-old/brief.md": brief("0090", "To Do", BARE) }), []);
   assert.deepEqual(check({ "braids/0091-new/brief.md": brief("0091", "To Do", BARE) }), [
-    `braids/0091-new/brief.md: line 16: Completion box has no Proof: line on the next line: "The gate passes" ${WHY}`,
-    `braids/0091-new/brief.md: line 17: Completion box has no Proof: line on the next line: "A test covers it" ${WHY}`,
+    `braids/0091-new/brief.md: line 16: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "The gate passes" ${WHY}`,
+    `braids/0091-new/brief.md: line 17: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "A test covers it" ${WHY}`,
   ]);
 });
 
@@ -66,7 +66,7 @@ test("a strand goes by its braid's number", () => {
     [`braids/${number}-x/A-part/brief.md`]: brief(`${number}/A`, "To Do", completion("- [ ] part")),
   });
   assert.deepEqual(check(files("0085")), []);
-  assert.deepEqual(check(files("0091")), [`braids/0091-x/A-part/brief.md: line 16: Completion box has no Proof: line on the next line: "part" ${WHY}`]);
+  assert.deepEqual(check(files("0091")), [`braids/0091-x/A-part/brief.md: line 16: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "part" ${WHY}`]);
 });
 
 test("evidence-from in BRAID.md moves the cutoff, down or up; an invalid value is an error on BRAID.md and the default stays", () => {
@@ -74,6 +74,7 @@ test("evidence-from in BRAID.md moves the cutoff, down or up; an invalid value i
   const next = { "braids/0091-x/brief.md": brief("0091", "To Do", BARE) };
   assert.match(check({ ...old, "BRAID.md": md("evidence-from: 0002") }).join("\n"), /line 16: .*\(checked from braid 0002; /);
   assert.equal(check({ ...old, "BRAID.md": md("evidence-from: '0002'") }).length, 2);
+  assert.equal(check({ ...old, "BRAID.md": md("evidence-from: 0002   # the cutoff") }).length, 2, "a trailing YAML comment is not part of the value");
   assert.deepEqual(check({ ...next, "BRAID.md": md("evidence-from: 0200") }), []);
   for (const bad of ["91", "soon", "", "00910"]) {
     const errors = check({ ...next, "BRAID.md": md(`evidence-from: ${bad}`) });

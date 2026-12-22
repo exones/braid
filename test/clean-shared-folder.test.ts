@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { cleanCommand, git, gone, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
 
 // `braid clean` and two recorded child threads on one folder (0187/H, w7fx): finished records stop holding it for each other. Fixture repositories only.
 
@@ -31,8 +31,8 @@ async function shared(records: readonly (readonly [string, string, string?])[] =
   return { ...r, child, prs: [merged(5, BRANCH)] };
 }
 
-/** A T3 whose `thread show` says `status[thread]` (else `completed`), gives no answer for a thread in `silent`, and lists `list`. */
-const t3Of = (child: string, root: string, { status = {}, silent = [], list = [] }: { status?: Record<string, string>; silent?: readonly string[]; list?: readonly object[] } = {}) => (_r: string, args: readonly string[]) => {
+/** A T3 whose `thread show` says `status[thread]` (else `completed`; null: an answer with no status), gives no answer for a thread in `silent`, says it doesn't have one in `forgotten`, and lists `list`. */
+const t3Of = (child: string, root: string, { status = {}, silent = [], forgotten = [], list = [] }: { status?: Record<string, string | null>; silent?: readonly string[]; forgotten?: readonly string[]; list?: readonly object[] } = {}) => (_r: string, args: readonly string[]) => {
   const id = args[2] ?? "";
   if (args[1] === "list") {
     return Promise.resolve(ok(list));
@@ -40,8 +40,11 @@ const t3Of = (child: string, root: string, { status = {}, silent = [], list = []
   if (silent.includes(id)) {
     return Promise.resolve({ status: 1, stdout: "", stderr: "connect ECONNREFUSED" });
   }
+  if (forgotten.includes(id)) {
+    return Promise.resolve({ status: 1, stdout: "", stderr: `thread ${id} is no longer available` });
+  }
   const [worktreePath, branch] = id === "coord" ? [root, "main"] : [child, BRANCH];
-  return Promise.resolve(ok({ thread: { status: status[id] ?? "completed", worktreePath, branch, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
+  return Promise.resolve(ok({ thread: { status: id in status ? status[id] : "completed", worktreePath, branch, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
 };
 
 /** Runs `runs` (the dry run and `--yes`): each must leave the folder and every record, and `line` must say why. */
@@ -67,6 +70,26 @@ test("two finished records on one folder no longer keep it: the folder and both 
   const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3 }, env);
   assert.equal(existsSync(child), false, out);
   assert.deepEqual(reviewsOf(root), [], out);
+  assert.ok(gone(root, BRANCH), "the merged item branch goes in the same run");
+});
+
+test("two records whose threads T3 no longer has count as finished: the folder and both records go", async () => {
+  const { root, env, child, prs } = await shared();
+  const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3: t3Of(child, root, { forgotten: ["w1", "w2"] }) }, env);
+  assert.equal(existsSync(child), false, out);
+  assert.deepEqual(reviewsOf(root), [], out);
+});
+
+test("stays: two forgotten threads, but the folder has uncommitted changes", async () => {
+  const f = await shared();
+  writeFileSync(join(f.child, "work.txt"), "unsaved\n");
+  await stays(f, t3Of(f.child, f.root, { forgotten: ["w1", "w2"] }), /skip 0001\/A: worker thread w1: .*untracked/);
+  assert.equal(readFileSync(join(f.child, "work.txt"), "utf8"), "unsaved\n");
+});
+
+test("stays: T3 answers about a thread with no status", async () => {
+  const f = await shared();
+  await stays(f, t3Of(f.child, f.root, { status: { w2: null } }), /skip 0001\/A: worker thread w1: .*it is the checkout of review thread w2/);
 });
 
 test("stays: the other record's item isn't finished", async () => {
@@ -128,7 +151,7 @@ test("stays: T3 lists the folder as another thread's checkout", async () => {
   await stays(f, listed("w1", "w2"), /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread w2/);
 });
 
-test("T3 lists the folder for one of the two finished records' own threads only: that record removes it", async () => {
+test("T3 lists the folder for one of the two finished records' own threads only: that record removes it, the other record stays", async () => {
   const f = await shared();
   const t3 = t3Of(f.child, f.root, { list: [{ threadId: "w2", status: "completed", title: "a listed thread", worktreePath: f.child }] });
   const out = await cleanCommand(f.root, ["--yes"], { ...src(f.prs), t3 }, f.env);
@@ -136,4 +159,8 @@ test("T3 lists the folder for one of the two finished records' own threads only:
   assert.match(out, /^removed 0001\/A: review thread w2: checkout /m, out);
   assert.equal(existsSync(f.child), false, out);
   assert.deepEqual(reviewsOf(f.root), ["w1"]);
+  // A later run: w1 is still held for as long as T3 lists w2 with that folder.
+  const next = await cleanCommand(f.root, ["--yes"], { ...src(f.prs), t3 }, f.env);
+  assert.match(next, /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread w2/, next);
+  assert.deepEqual(reviewsOf(f.root), ["w1"], next);
 });

@@ -38,15 +38,22 @@ Expected size: about 100 lines in 2 source files and their tests.
 
 ## Completion
 
-- [ ] A `braid list` or `braid view` with started items and a PR list that isn't full makes no head-branch lookup
+- [x] A `braid list` or `braid view` with started items and a PR list that isn't full makes no head-branch lookup
   Proof: a test that counts the runner's gh calls with several started items without a PR: 0 lookups; it fails on the braid branch's code. With a full list the test shows the bound holds.
-- [ ] `braid list` and `braid view` show an open PR older than the 500 newest
+- [x] `braid list` and `braid view` show an open PR older than the 500 newest
   Proof: a test through `readPrStates` with a full list and an older open PR; it fails on the braid branch's code.
-- [ ] The async read's top-up is tested
+- [x] The async read's top-up is tested
   Proof: the test's name in report.md; it fails when the `withOpen` call is taken out of `readGithubAsync`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `Github.full` marks a PR list that came back full (500 rows); the head-branch lookup runs only then.
+2. In a full list, a miss is remembered for 10 minutes across read commands, in `.braid/head-lookups.json`; deciding commands don't read it.
+3. `readPrStates` adds the open-PR top-up when the list is full.
+4. Tests for each, and for `readGithubAsync`'s top-up.
