@@ -275,6 +275,11 @@ test("Release and Go all say what goes on, what stays held and who is told", () 
   ]);
 });
 
+test("the Hold all form counts every open braid it holds, and the working ones it tells", () => {
+  const view = { braids: ["0001", "0002"], open: ["0001", "0002", "0003", "0004", "0005"], under: [], threads: 3, held: ["0004"], on: null };
+  assert.equal(app.holdCounts(view), "5 open braids to hold · 2 working, told (3 threads) · already held: 1");
+});
+
 test("the marks: stopping for the hold, you can answer now, running despite the hold", () => {
   const stopping = wrap(h(app.SwitchMarks, { braid: card("0229", { lane: "In Progress", heldWith: heldWith("revamp", { stopping: true, holding: { answered: 1, total: 2 } }) }) }));
   assert.match(stopping, /Stopping for the hold/);
