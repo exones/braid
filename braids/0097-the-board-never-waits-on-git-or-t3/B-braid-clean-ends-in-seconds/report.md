@@ -2,11 +2,23 @@
 
 Why: in a big project a dry run of one finished item took 78 s and ended with "T3 didn't answer within 60 s" (the idea sbie case). The first try of the change still fell back to the command line: the signed read waited for a second, project-wide thread list that its records promise made, ran out of its 20 s budget and was cancelled. Now it takes 6 s and the whole dry run 11 s.
 
+Review of bdec9cfd: only T3's `thread_not_found` means "no such thread" now; any other error is no answer, so a no-folder record is kept (0170/B). The same mapping in the signed list read now falls back to the command line. Not taken: the thread detail has no `pendingBackgroundTasks`; clean's running-agent check also goes through `holder`, built from the list rows (which have them), and the `show` status is a second check. Not changed: `memoT3`/`noting` drop the abort signal, so a later call is bounded by the 15 s call timeout.
+
+## The PM's case: clean stopped part-way
+
+1. Does every step after the T3 read have a time limit and progress? **No time limit on any git step or on the delete; progress only partly.**
+   - `git worktree list/status/rev-list/...`: `gitSync` with no timeout (`src/commands/clean.ts` `git`, `src/braids/remove-worktree.ts` `git`; `src/braids/gitio.ts` passes one only when asked). `gh` calls have `CALL_TIMEOUT_MS` (`src/board/github.ts`); the record push of `recordDone` (`src/braids/gitbranch.ts`, `git push`) has none.
+   - `free()` rename probe (`clean.ts`), `git worktree remove --force` and its one retry after 1.5 s (`removeWorktree`), the new half-deleted delete (`rmSync`, 3 retries), `git worktree prune` (`clean.ts`, folder already gone), local branch delete (`deleteBranchAt`: `update-ref -d`; `git branch -d`/`-D` for a record's branch): none limited. Clean deletes no remote branch.
+   - Progress: `removing <path>` before each removal and `still reading, N s` from a worker thread every 4 s of silence (stderr). A caller that captures stderr sees nothing until it ends. Which step hung there was not measured.
+2. Did a second `braid clean <n> --yes` finish the job? **No before this PR; yes now** for a folder left without `.git` whose record still names it and holds only committed or ignored files: folder, record and local branch go (`halfDeletedUnsafe`, `removeWorktree`; test in `test/clean-leftovers.test.ts`). Kept: changed or untracked files, submodules. Not covered: a stopped delete that left `.git` shows deletions as uncommitted changes, so it stays; a record already pruned (`git worktree prune`, `git gc`) leaves an untied folder nothing may delete.
+
 Validation: two new tests in `test/clean-item.test.ts` (a fake MCP client that counts its calls, a counting `t3` runner); the quick gate.
 
 Docs checked: `docs/cli.md` (updated: what `braid clean <number>` reads and how the limit works), `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (unchanged), the CLI help text (unchanged: no usage changed).
 
 Test picker: the suggestion was 121 of 175 files (`coordinate.ts` and `clean.ts` are shared); I ran the suggestion as given with `npm run verify`, none added or dropped.
+
+Open (from the PM's case, to file): give clean's git steps and the delete a time limit with a line saying which step hit it, and print progress before each git step; treat a `.git`-still-there half delete (deletions only, clean started the removal) by writing a removal marker before removing.
 
 Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
 
@@ -17,13 +29,14 @@ Needs the user: none
 ## Impact
 
 - components: `readItem` (used by `clean`, `accept`, `done`-style reads of one braid; found with `rg readItem src`) now takes the sign-in when there is one, as the other commands do since 0097/A; `readSnapshot` has a new optional `fallbackReviews`; `src/t3/read.ts` has the new `signedShowRunner`; callers that pass their own runner and no `signIn` behave as before (tests).
-- docs: `docs/cli.md` (`braid clean <number>`).
+- components: `removeWorktree`/`worktreeKept` (callers: clean, sweeps, `rg "worktreeKept|removeWorktree" src`) no longer run `git worktree prune` after a removal; git removes the record itself.
+- docs: `docs/cli.md` (`braid clean <number>`, the half-deleted row).
 - install: none.
 - upgrade: none; no stored data or format changes.
 
 ## Verified
 
-- Gate: `npm run verify` (the picker's 121 files) after the last code change: 1464 tests, 1464 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b2.log`).
+- Gate: GATELINE
 - Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
 - After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
 - Timing, the big other project (log entries Measured 2026-12-22 and Found), a dry run of a finished item, signed in, CPU load 100 %, 188 records in `.braid/reviews.json`, each run once, nothing removed:
@@ -36,5 +49,6 @@ Needs the user: none
 
 ## Assumed or not checked
 
+- assumed: the PM case's hang was in the removal; not measured, not reproduced.
 - assumed: `t3_thread_read` gives `relationshipToParent`, `parentThreadId`, `worktreePath` and `branch` for a recorded thread as `thread show` does (the board's read relies on the same fields; the clean tests use a fake that gives them); not compared field by field on live data.
 - not checked: `--yes` in the big project (only dry runs allowed there); the `--yes` path uses the same reads, tested only against fakes.

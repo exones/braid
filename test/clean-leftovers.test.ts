@@ -225,3 +225,40 @@ test("the plan, review and rest paths keep a locked folder a live thread owns or
     assert.equal(existsSync(f), false, out);
   }
 });
+
+test("a clean stopped part-way through a delete is finished by the next run; what is left holding work stays (0097/B)", async () => {
+  const r = repo();
+  git(r.root, "checkout", "-q", "braid/0001-alpha");
+  writeFileSync(join(r.root, ".gitignore"), "node_modules/\n");
+  writeFileSync(join(r.root, "code.txt"), "committed");
+  git(r.root, "add", ".gitignore", "code.txt");
+  git(r.root, "commit", "-q", "-m", "files");
+  git(r.root, "checkout", "-q", "main");
+  for (const l of ["A", "B"]) {
+    await startCommand(r.root, [`0001/${l}`, "--force"], src(), r.env);
+  }
+  git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+  const prs = [merged(5, "braid/0001/A-first"), merged(6, "braid/0001/B-second-one")];
+  const a = join(r.wt, "proj", "0001-A");
+  const b = join(r.wt, "proj", "0001-B");
+  // Git was stopped after `.git`, the committed files and `.gitignore` had gone; the ignored files are still there.
+  for (const dir of [a, b]) {
+    mkdirSync(join(dir, "node_modules"), { recursive: true });
+    writeFileSync(join(dir, "node_modules", "dep.js"), "dep");
+    for (const gone of [".git", ".gitignore", "code.txt"]) {
+      rmSync(join(dir, gone), { force: true });
+    }
+  }
+  writeFileSync(join(b, "notes.md"), "keep me");
+  const dry = await cleanCommand(r.root, ["0001"], src(prs), r.env);
+  assert.match(dry, /would remove 0001\/A/);
+  assert.ok(existsSync(a), "a dry run removes nothing");
+  const out = await cleanCommand(r.root, ["0001", "--yes"], src(prs), r.env);
+  assert.match(out, /removed 0001\/A/);
+  assert.match(out, /skip 0001\/B: .*half deleted and still holds changed or untracked files/);
+  assert.equal(existsSync(a), false);
+  assert.ok(existsSync(join(b, "notes.md")));
+  assert.doesNotMatch(git(r.root, "worktree", "list"), /0001-A/);
+  assert.doesNotMatch(git(r.root, "branch", "--list"), /braid\/0001\/A-/);
+  assert.match(git(r.root, "branch", "--list"), /braid\/0001\/B-/);
+});
