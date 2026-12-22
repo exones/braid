@@ -27,14 +27,14 @@ docs:
     - docs/roadmap.md
     - docs/npm-distribution.md
 models:
-  coordinator: Claude_Everix / claude-opus-5-5 / effort=medium
+  coordinator: Claude_Everix / claude-opus-5-6 / effort=medium
   worker:
-    story: Claude_Everix / claude-sonnet-5-5 / effort=medium
-    task: Claude_Everix / claude-sonnet-5-5 / effort=medium
-    spike: Claude_Everix / claude-opus-5-5 / effort=medium (follows braid-researcher's Method)
-    L: Claude_Everix / claude-opus-5-5 / effort=medium (tier L items, including spikes)
+    story: Claude_Everix / claude-sonnet-5-6 / effort=medium
+    task: Claude_Everix / claude-sonnet-5-6 / effort=medium
+    spike: Claude_Everix / claude-opus-5-6 / effort=medium (follows braid-researcher's Method)
+    L: Claude_Everix / claude-opus-5-6 / effort=medium (tier L items, including spikes)
   reviewer: cursor / grok-4.6 / effort=high, fastMode=false; skill braid-reviewer
-  researcher: Claude_Everix / claude-opus-5-5 / effort=medium; skill braid-researcher
+  researcher: Claude_Everix / claude-opus-5-6 / effort=medium; skill braid-researcher
   steering:
     first: Claude_Everix / claude-haiku-5-5 / effort=low
     fallback: codex / gpt-6-luna / effort=low
