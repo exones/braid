@@ -6,6 +6,13 @@
       "at": "2026-11-28T14:21:35.039Z",
       "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
       "branch": "braid/0084/F-ship-0084-a-to-main-early"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-22T13:39:05.072Z",
+      "pr": 388,
+      "merge": null,
+      "thread": null
     }
   ]
 }
