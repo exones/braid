@@ -76,15 +76,15 @@ The fit words mean:
 | Status `Dropped` with a why [S1, S3] | Closed, `state_reason: not_planned`, plus a comment for the why [G2, G17] | natural (needs a write) | A transition to the project's "won't do" status. Resolution can't be set by smart commits [J7] | fighting |
 | A strand's PR merged into the braid branch [S7] | Keywords "are ignored, no links are created" off the default branch [G1, G20]. measured: #649 into the braid branch has empty `closingIssuesReferences` [S13]. Only braid itself could close a sub-issue (Issues write [G12]) | fighting | A remote link per PR, idempotent by `globalId`, struck through when `resolved` [J1, J13] | natural |
 | A story PR or the braid's final PR into `main` [S12] | `Closes #N` in its body links it and closes the issue on merge [G1]. Read back with `closingIssuesReferences` [G19, S14] | natural | The issue key in the branch name or PR title feeds GitHub for Jira's development panel [J8] | natural |
-| Lanes: Queued, Held, Needs You (not stored [S1]) | Nothing. Projects has a free single-select Status field that the API can set [G14] | lossy (don't map) | Nothing | lossy (don't map) |
+| Lanes: Queued, Held, Needs You (not stored [S1]) | Nothing. Projects has a free single-select Status field that the API can set [G14] | lossy (don't map) | inferred: nothing. Lanes are not stored [S1], and Jira's status is per-project workflow [J1] (from docs) | lossy (don't map) |
 | Labels: `kind:`, `tier:`, `ui`, `experiment`, `ask:<key>` [S1] | Labels are free text [G2]. `kind:` could map to the issue type [G2, G19] | natural | Labels and `issuetype` [J1] | natural |
 | `dependencies` [S1] | Issue dependencies, `blocked_by` / `blocking` [G6] | natural | An issue link of type "blocks" [J1] | natural |
 | `related` (braids only) [S1] | No typed relation. A `#n` mention makes a cross-reference event [G19] | lossy | A "relates" link type is assumed to exist in a default site; not checked | lossy |
 | The brief body: Goal, Plan, Completion boxes with Proof lines [S1] | The Markdown body imports cleanly. Writing back fights the brief's one-writer rule [S7] | natural to import, fighting to sync | ADF JSON, with no Markdown converter in the docs [J11] | lossy |
 | Questions and answers: a request with a kind, options A–D, a key, routing (`to`, forwarded), state from events and `doneWhen` [S4, S10] | Issue comments are flat: only `body`, with no parent or state [G17]. Discussions thread [G18], but they are a separate object | fighting | Comments are flat ADF with no parent [J1] | fighting |
-| The log, report.md, review links [S1] | A closing comment linking the report at most | lossy | The same, or a remote link [J13] | lossy |
+| The log, report.md, review links [S1] | inferred: a closing comment linking the report at most, since a comment is only a `body` [G17] | lossy | inferred: the same, from docs: a comment's body is ADF [J1], or a remote link [J13] | lossy |
 | Inbox ideas and leftovers on `braid-inbox` [S1, S7] | An open issue is an idea or bug. A `braid note --ref <issue url>` already carries the link [S8] | natural | An issue in the backlog | natural |
-| `autonomy`, holds, `order`, `delivery` | Nothing | lossy (braid-only) | Nothing | lossy (braid-only) |
+| `autonomy`, holds, `order`, `delivery` [S1] | inferred: nothing. No such field in the issue's fields [G2] or in `gh issue view --json` [S13] | lossy (braid-only) | inferred: nothing. No such field among the issue fields read [J1] (from docs) | lossy (braid-only) |
 
 From the table, braid and a tracker agree on what an item is, its labels, its blockers and its final Done. They disagree on three things:
 
@@ -198,59 +198,59 @@ braid and the issue update each other: status, labels, text, and comments as que
 
 ### J1. Jira link
 
-The issue key goes into the braid branch name or the PR title, so GitHub for Jira shows the development panel [J8]. Optionally, braid adds a remote link per PR, upserted by `globalId` and shown struck through once `resolved` [J1, J13].
+The issue key goes into the braid branch name or the PR title, so GitHub for Jira shows the development panel (from docs [J8]). Optionally, braid adds a remote link per PR, upserted by `globalId` and shown struck through once `resolved` (from docs [J1, J13]).
 
 - **Pros:**
   - The key-in-name part needs no braid call to Jira.
-  - Atlassian's own app does the work [J8].
+  - from docs: Atlassian's own app does the work [J8].
 - **Cons:**
-  - The panel needs the GitHub for Jira app installed by a Jira admin (from docs).
-  - A remote link is a write.
+  - from docs: the panel comes from the GitHub for Jira integration, which is set up on the Jira site [J8].
+  - from docs: a remote link is a write, `POST /issue/{key}/remotelink` [J1].
   - Branch names today are `braid/<n>-<slug>` [S7], so the key must go in the slug or the PR title.
 - **Build:** S for the key in the PR title (a skill line, `process`). M for remote links (an API token, a write, a fake Jira in tests).
 - **Fragility:**
   - The key-in-name part is low: a missing key just doesn't show.
-  - Remote links: per-issue write limits of "20 write operations per 2 seconds" [J2], and a 413 when an issue's link cap is reached [J1].
-- **Running cost:** the GitHub for Jira app on the site. For remote links, an API token per person for basic auth, "for simple scripts" [J4].
+  - from docs: remote links meet per-issue write limits of "20 write operations per 2 seconds" [J2], and a 413 when an issue's link cap is reached [J1].
+- **Running cost:** from docs: the GitHub for Jira app on the site [J8]. For remote links, an API token per person for basic auth, "for simple scripts" [J4].
 - **One person and team:** Jira users see the PRs without braid.
 - **First story sketch:** "Jira keys on braid PRs". The skill line and a `braid view` hint.
 
 ### J2. Jira import
 
-`braid new --issue https://<site>.atlassian.net/browse/KEY` reads `GET /rest/api/3/issue/{key}` and writes a Backlog braid.
+`braid new --issue https://<site>.atlassian.net/browse/KEY` reads `GET /rest/api/3/issue/{key}` (from docs [J1]) and writes a Backlog braid.
 
 - **Pros:**
   - The same flow as B for Jira teams.
   - Read-only.
 - **Cons:**
-  - The description is ADF JSON, and Markdown conversion loses detail [J11].
-  - The status category keys come from a Server page [J12].
-  - `/search` is being removed [J1], so any list uses `/search/jql`.
+  - from docs: the description is ADF JSON, and Markdown conversion loses detail [J11].
+  - from docs: the status category keys come from a Server page [J12].
+  - from docs: `/search` is being removed [J1], so any list uses `/search/jql`.
 - **Build:** M. It adds an HTTP client, an API token in the OS keyring as braid keeps its T3 token (0188/A), an ADF-to-Markdown converter, and a fake Jira in tests.
 - **Fragility:**
   - Offline, the import refuses.
-  - API-token traffic stays under the burst limits only [J2].
-  - Deprecations need upkeep [J1].
-- **Running cost:** an Atlassian account and API token per person [J4]. OAuth 3LO instead needs a registered app and rotating refresh tokens [J5]. Connect is a dead end after January 31, 2027 [J6].
+  - from docs: API-token traffic stays under the burst limits only [J2].
+  - from docs: deprecations need upkeep [J1].
+- **Running cost:** from docs: an Atlassian account and API token per person [J4]. OAuth 3LO instead needs a registered app and rotating refresh tokens [J5]. Connect is a dead end after January 31, 2027 [J6].
 - **One person and team:** as in B.
 - **First story sketch:** "Start a braid from a Jira issue".
 
 ### J3. Jira write-back
 
-braid moves the Jira issue by status category on start, Done and Dropped. It reads the transitions on offer (`expand=transitions.fields`) and takes one hop. If a hop needs screen fields or isn't offered, it refuses with a message.
+braid moves the Jira issue by status category on start, Done and Dropped. It reads the transitions on offer (`expand=transitions.fields`, from docs [J1]) and takes one hop. If a hop needs screen fields or isn't offered, it refuses with a message.
 
 - **Pros:** Jira boards show braid's progress.
 - **Cons:**
-  - Status changes only through transitions, which may need screen fields, may take several hops, and depend on the user's *Transition issues* permission [J1].
-  - Atlassian's own smart commits "silently fail" on required fields [J7].
-  - Linear leaves the issue unchanged on an unmapped status [J10].
-  - Dropped maps to a project-specific "won't do" status.
+  - from docs: status changes only through transitions, which may need screen fields, may take several hops, and depend on the user's *Transition issues* permission [J1].
+  - from docs: Atlassian's own smart commits "silently fail" on required fields [J7].
+  - from docs: Linear leaves the issue unchanged on an unmapped status [J10].
+  - inferred: Dropped maps to a project-specific "won't do" status, since statuses are per workflow and only the category is fixed [J1, J12] (from docs).
 - **Build:** L. It needs transition discovery per project, a mapping in `BRAID.md`, error reporting, and a fake Jira with workflows.
 - **Fragility:**
-  - High. A workflow change by a Jira admin breaks it silently, unless braid checks.
-  - Per-issue write limits apply [J2].
+  - inferred: high. A workflow change by a Jira admin changes the transitions on offer [J1] (from docs), so the mapping breaks unless braid checks each time.
+  - from docs: per-issue write limits apply [J2].
   - Offline writes are lost unless queued.
-- **Running cost:** a token whose user may transition issues, plus upkeep per Jira project workflow.
+- **Running cost:** from docs: a token whose user has *Transition issues* [J1]; inferred: upkeep per Jira project workflow.
 - **One person:** rarely worth it. **Team:** the Jira board stays true for non-braid colleagues.
 - **First story sketch:** "Move the Jira issue on start, Done and drop". Opt-in, one hop, refuse otherwise.
 
@@ -284,12 +284,12 @@ The columns are the designs compared:
 | Concern | Git only (B; E's designs here) | T1 shared view | T2 assignee is owner | T3 issues as store |
 | --- | --- | --- | --- | --- |
 | **Numbering** (braid numbers, strand letters) | F1 solves it: a claim on the record, M. Offline it claims at the next write. B rows 1–2 [S16] | Not addressed | Not addressed | Solves it only if ids become issue numbers. Ids jump, because issues and PRs share one sequence: measured [S17], [G2]. One write per `braid new` [G7, G12], no `braid new` offline, and every existing id renumbered. B option 2 [S16] |
-| **Requests and questions** (everyone's board lists everyone's) | F3 + F4: a `who` on records and a "mine" view, M + L. B row 5 [S16] | Not addressed | Partly: knowing the owner lets braid filter "mine". F4's view is still needed | Questions as comments: flat, no options or state [G17, S4]. Every answer is a public post. Answers are parsed from free text |
+| **Requests and questions** (everyone's board lists everyone's) | F3 + F4: a `who` on records and a "mine" view, M + L. B row 5 [S16] | Not addressed | Partly, inferred: the assignee [S17] gives the owner that braid could filter "mine" by (the owner is what B's F3 adds [S16]). F4's view is still needed (B row 5 [S16]) | Questions as comments: flat, no options or state [G17, S4]. Every answer is a public post. Answers are parsed from free text |
 | **Per-person requests: the owner answers, not the team** (own row) | F3's owner field and `braid ask --to user:<login>`. The owner is set in the record when the person starts the braid. B row 5, F3 [S16] | Not kept: assignees are shown, not used | Kept: the request's `to` is the assignee's login. Several assignees are possible (a list [S17]), so braid takes the first or refuses. No assignee falls back to the starter. Cost: one assignee read per ask (a 304 is free [S15, G3]). Offline it uses the last read | Kept through an @mention of the assignee (notification assumed, not read), at T3's costs |
-| **Holds** (Hold all reaches others; stale refs) | F2 (fetch first, S), then F4's scoped holds. B row 8 [S16] | Not addressed | Partly: "Hold all mine" could scope by assignee. F4 is still needed | A "held" label: an online read before every start, and write access for everyone: the costliest cell |
+| **Holds** (Hold all reaches others; stale refs) | F2 (fetch first, S), then F4's scoped holds. B row 8 [S16] | Not addressed | Partly, inferred: "Hold all mine" could scope by assignee [S17]. F4's scoped holds are still needed (B row 8, F4 [S16]) | inferred: a "held" label [G2]. That means an online read before every start (`braid start` checks holds before acting, B row 8 [S16]) and Issues write for everyone to set it [G12]: the costliest cell |
 | **Ownership** (whose braid) | F3: owner on the record, M [S16] | Shown in GitHub's UI to everyone, braid users or not [G2, G11]. One conditional list call per refresh [S15, G7] | Decided by GitHub: assigning needs Issues write [G12], or the person assigns themselves in GitHub. Ownership moves out of git's audit trail [S16 store needs] | As T2 |
 | **Who is working on what** | F4's "mine" view, inside braid only | Open, assigned issues with linked PRs in the Development sidebar [G1, G11]. Visible without braid. Goes stale for unlinked braids | As T1 | As T1 |
-| **Boards and T3 per person** (whose PM, acting boards, thread ids) | F4 with a thread registry, L. B rows 6, 7, 17 [S16] | Not addressed: T3 threads aren't on issues | Partly: the assignee says whose board should act on a braid, but thread ids still need F4's registry | Not addressed. Webhooks need a public URL [G10], so boards still poll |
+| **Boards and T3 per person** (whose PM, acting boards, thread ids) | F4 with a thread registry, L. B rows 6, 7, 17 [S16] | Not addressed: T3 threads aren't on issues | Partly, inferred: the assignee [S17] says whose board should act on a braid, but thread ids still need F4's registry (B rows 7, 17 [S16]) | Not addressed. Webhooks need a public URL [G10], so boards still poll |
 | **Notifications** (my phone gets your questions) | F4: push only "mine". B row 11 [S16] | GitHub notifies assignees and mentions on issue activity (assumed, not read). This doesn't cover braid's own pushes | braid pushes only requests whose owner is me | GitHub notifications for every question, through comments, with row 2's costs |
 | **Pacing** (usage limits) | Per person already; safe. B row 9 [S16] | Not affected | Not affected | Not affected |
 | *Size* | F1 M + F2 S (then F3 M, F4 L) | M1 (M) + an assignee read (S) | T1 + routing by assignee in `routeOf` and `braid ask` (M) | L or more: an id scheme change, comment parsing, labels |
@@ -379,6 +379,9 @@ What the table shows, without choosing:
 - not checked: GitLab issues' closing patterns (one-line note only).
 - assumed: GitHub notifies assignees and @mentioned people. This is common knowledge, but no GitHub notifications page was read (team table, rows 5 and 11).
 - inferred: the team table's cells beyond B's measured rows. They rest on B's report [S16] and the sources named per row, with no two-person run here. 0188/E's git-only designs were not read: E runs in parallel.
+- inferred: the mapping-table cells marked `inferred:` (lanes, the log, `autonomy`/holds/`order`/`delivery`), from the fields read [G2, S13, J1]: no field for them was found.
+- inferred: the team table's T2 "Partly" cells and T3's "held" label cell, built from the assignee read [S17], B's rows [S16] and [G12]; not run.
+- inferred: in J3, the "won't do" mapping, the breakage after a workflow change, and the upkeep per workflow.
 - inferred: the sizes, fragility and running costs per option. They come from the code paths and sources named, with no prototype.
 
 For later items: the skill line of options C and M1 ("write `Closes <owner>/<repo>#N` in a story or final PR whose braid has `issue:`") changes `.agents/skills/`, which needs the user's ask. It is proposed here, not made.
