@@ -330,7 +330,9 @@ test("braid check --plan reads the record, offline: a braid Done on the record r
   // Read offline, a braid not Done on the record may be Done by a merged PR: a row that says done isn't judged.
   assert.deepEqual(planNotes(plan("done"), doneMap(stored), false), []);
   // r2v7: a row the PM drops without braid drop.
-  assert.match(planNotes(plan("dropped"), doneMap(stored), false).join("\n"), /row 1 says dropped but braid 0002 is not Dropped: .*braid drop 0002 --why/);
+  assert.match(planNotes(plan("dropped"), doneMap(stored)).join("\n"), /row 1 says dropped but braid 0002 is not Dropped: .*braid drop 0002 --why/);
+  // jzu6 (0187/A): read offline, a braid not Done may be Done by its merged PR, which braid drop would refuse: no advice to drop it.
+  assert.deepEqual(planNotes(plan("dropped"), doneMap(stored), false), []);
   assert.deepEqual(planNotes(plan("dropped"), new Map([["0002", "dropped"]]), false), []);
 });
 
