@@ -3,7 +3,7 @@ id: '0187/F'
 title: "Docs: Sweep #2: the small unowned fixes"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0187/A', '0187/B', '0187/C', '0187/D', '0187/E']
+dependencies: ['0187/A', '0187/B', '0187/C', '0187/D', '0187/E', '0187/G']
 order: 60
 ---
 
