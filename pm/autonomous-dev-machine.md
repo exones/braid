@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0135/A building; 0097 early PR (A+B) to live-check; 0188 reports at Finish"
+next: "0135/A building; 0097 early PR (A+B) to live-check; 0188 reports at Finish; 0088/G fix round"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -26,7 +26,7 @@ rows:
   - P4 | 0072 | Questions say what they unblock | done
   - P8 | 0060 | Workers as T3 subagents | done
   - P29 | 0081 | braid review refuses another thread's checkout | done
-  - P30 | 0085 | braid clean works in repos with submodules | running
+  - P30 | 0085 | braid clean works in repos with submodules | done
   - P31 | 0084 | Several open questions per item | done
   - P32 | 0083 | Spike: how braid can read T3 lightly | done
   - P33 | 0087 | Lighter local gates: a step runs only its tests | done
@@ -1025,3 +1025,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: muddy-forest-tcz2 (0183/B data: two optional fields on the opened event, old braids keep them) approved by the PM. 0185 (#635 at b9c12791) live check passed on a scratch board; polite-basket-hubv forwarded to the user. Ideas ruls (show the eta on the card), doy9 (braid-pm line 90 wording, the user's).
 - 2026-12-22: the user merged 0185 (#635) from the board; the sprinter merged it as bb3da57 (its message says not checked live: the PM's live check passed). Installed here; solandsh install delegated. The other project's PM told.
 - 2026-12-22 16:00Z: PM resumed in the same thread from hand-off 2026-12-22T1550Z-limit; coordinators of 0088, 0097, 0135, 0187 and 0188 all as the hand-off says (0088/G in a fix round on #652, 0097/B, 0187/B and 0188/D running, 0135 folding the user's answers into its plan).
+- 2026-12-22 16:05Z: 0135 plan change f7e37071 (machine-wide session/weekly thresholds in ~/.braid/limits.json, seeded from BRAID.md; a 'What happens when' table; 0135/B mockups get a pacing walk-through). 0135/A (Pace and slots, in shadow) worker launched. P30 row set to done (0085 is Done).
