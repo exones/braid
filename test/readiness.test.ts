@@ -219,7 +219,7 @@ test("a BRAID.md with the nested docs key reads as before (0056)", async () => {
   const { projectDefault } = (await load("../dist/braids/autonomy.js")) as { projectDefault: (root: string) => string | null };
   assert.equal(projectDefault(root), "steady");
   const { readStartContext } = (await load("../dist/commands/board.js")) as { readStartContext: (root: string) => { main: string; expected: { provider: string; model: string } | null } };
-  assert.deepEqual(readStartContext(root), { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } });
+  assert.deepEqual(readStartContext(root), { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-6" } });
 });
 
 test("an optional pm section with context-reset is accepted by readiness (no problem)", () => {

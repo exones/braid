@@ -53,10 +53,13 @@ export function pmGone(t3: T3, thread: string | undefined): boolean | null {
   return state === undefined || GONE.has(state);
 }
 
+/** Whether the request has an estimate that is a valid time later than `now`. */
+const etaPending = (req: Request, now: Date): boolean => req.eta !== null && Date.parse(req.eta) > now.getTime();
+
 /**
  * Whom a request is for now. A request with no `to` is the user's. A forwarded request reads as the user's with
  * "Forwarded by the PM:", on a paused or held braid too (marked held there, with no push until the resume). A request to
- * the PM escalates after 20 min (a handover: 60), when its PM thread is gone, and never while the braid is paused or held.
+ * the PM escalates after 20 min (a handover: 60; not before its estimate, `braid eta`, has passed), when its PM thread is gone, and never while the braid is paused or held.
  */
 export function routeOf(req: Request, now: Date, t3: T3, paused: boolean): Routed {
   if (req.forwarded !== undefined) {
@@ -70,7 +73,8 @@ export function routeOf(req: Request, now: Date, t3: T3, paused: boolean): Route
     return { to: "pm" };
   }
   const limit = req.kind === "review" ? PM_REVIEW_MS : PM_QUESTION_MS;
-  if (now.getTime() - Date.parse(req.at) >= limit) {
+  // The PM's own estimate (`braid eta`) keeps the request with it until it passes; a gone PM thread still escalates below.
+  if (!etaPending(req, now) && now.getTime() - Date.parse(req.at) >= limit) {
     return { to: "user", via: "timeout", since: req.at, words: ESCALATED_WORDS };
   }
   return pmGone(t3, req.pm) === true ? { to: "user", via: "gone", since: req.at, words: ESCALATED_WORDS } : { to: "pm" };
@@ -88,6 +92,9 @@ export function userSees(r: Request, now: Date, t3: T3, paused: boolean): boolea
 export function viaNote(via: Via, req: Request, now: Date): string {
   if (via === "forwarded") {
     return req.note === undefined ? "" : ` — ${req.note}`;
+  }
+  if (via === "timeout" && req.eta !== null && Number.isFinite(Date.parse(req.eta))) {
+    return ` (the PM's estimate passed ${age(req.eta, now).replace(/m$/, " min").replace(/h$/, " h").replace(/d$/, " d")} ago)`;
   }
   return via === "timeout" ? ` (the PM hasn't answered for ${age(req.at, now).replace(/m$/, " min").replace(/h$/, " h").replace(/d$/, " d")})` : " (the PM thread is gone)";
 }

@@ -20,8 +20,8 @@ export interface QuestionControl {
   readonly clear: () => void;
 }
 
-/** The panel's view: read from the address (values the board doesn't know are dropped), written back without a history entry. */
-export function useQuestionView(questions: readonly TaggedQuestion[]): QuestionControl {
+/** The panel's view: read from the address (values the board doesn't know are dropped, a braid of a project the board doesn't show too), written back without a history entry. */
+export function useQuestionView(questions: readonly TaggedQuestion[], shown: readonly string[]): QuestionControl {
   const [search, setSearch] = useState(location.search);
   const [remembered, remember] = useRemembered(GROUP_KEY, DEFAULT_GROUP);
   useEffect(() => {
@@ -38,8 +38,9 @@ export function useQuestionView(questions: readonly TaggedQuestion[]): QuestionC
       projects: [...new Set(questions.map((q) => q.project))],
       programmes: [...new Set(questions.flatMap((q) => programmeKey(q) ?? []))],
       braids: [...new Set(questions.flatMap((q) => braidKey(q) ?? []))],
+      shown,
     }),
-    [questions],
+    [questions, shown],
   );
   const view = parseQuestionView(search, choices);
   const by = view.by ?? GROUP_BYS.find((g) => g === remembered) ?? DEFAULT_GROUP;
@@ -120,13 +121,16 @@ const count = (values: readonly (string | null)[]): Map<string, number> => {
   return out;
 };
 
-/** The Group by switch, the five filter chips, the search box, and a line saying how many of the requests show. */
-export function Controls({ control, questions, shown }: { control: QuestionControl; questions: readonly TaggedQuestion[]; shown: number }): ReactNode {
+/**
+ * The Group by switch, the five filter chips, the search box, and a line saying how many of the requests show. `questions` are the
+ * counted ones (Not active left out, 0183/B); `all` has Not active too, so a braid with only those isn't "without open requests".
+ */
+export function Controls({ control, questions, all, shown }: { control: QuestionControl; questions: readonly TaggedQuestion[]; all: readonly TaggedQuestion[]; shown: number }): ReactNode {
   const f = control.view.filter;
-  const several = new Set(questions.map((q) => q.project)).size > 1;
+  const several = new Set(all.map((q) => q.project)).size > 1;
   const options = (counts: Map<string, number>, text: (v: string) => string) => [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([value, n]) => ({ value, text: text(value), count: n }));
-  const idle = idleBraids(questions, f);
-  const titles = new Map(questions.flatMap((q) => (braidKey(q) === null ? [] : [[braidKey(q) ?? "", `${q.owner.braid ?? ""} ${q.owner.title}`] as const])));
+  const idle = idleBraids(all, f);
+  const titles = new Map(all.flatMap((q) => (braidKey(q) === null ? [] : [[braidKey(q) ?? "", `${q.owner.braid ?? ""} ${q.owner.title}`] as const])));
   const slugOf = (key: string) => (several ? key : key.slice(key.indexOf("/") + 1));
   return (
     <div className="mt-2">
@@ -145,7 +149,7 @@ export function Controls({ control, questions, shown }: { control: QuestionContr
         <Chip label="Programme" chosen={f.programmes} onChange={(programmes) => control.setFilter({ ...f, programmes })} options={options(count(questions.map(programmeKey)), slugOf)} />
         <Chip label="Braid" chosen={f.braids} onChange={(braids) => control.setFilter({ ...f, braids })} options={options(count(questions.map(braidKey)), (v) => titles.get(v) ?? v)} />
         <Chip label="Kind" chosen={f.kinds} onChange={(kinds) => control.setFilter({ ...f, kinds })} options={KIND_ORDER.map((k) => ({ value: k, text: k, count: questions.filter((q) => q.act === k).length }))} />
-        <Chip label="Asked by" chosen={f.askers} onChange={(askers) => control.setFilter({ ...f, askers: askers as (typeof ASKERS)[number][] })} options={ASKERS.map((a) => ({ value: a, text: a === "pm" ? "the PM" : "a coordinator", count: questions.filter((q) => askerOf(q.who) === a).length }))} />
+        <Chip label="Asked by" chosen={f.askers} onChange={(askers) => control.setFilter({ ...f, askers: askers as (typeof ASKERS)[number][] })} options={ASKERS.map((a) => ({ value: a, text: a === "pm" ? "the PM" : "a coordinator", count: questions.filter((q) => askerOf(q) === a).length }))} />
       </div>
       <input
         type="search"

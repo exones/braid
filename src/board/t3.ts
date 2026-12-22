@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { childRole, dropEndedChecks, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
+import { callFailure, CALL_TIMEOUT_MS, SLOW_CALL_TIMEOUT_MS } from "./timeout.js";
 import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
 import { parseSteeringTitle, parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { itemOfFolder, normPath, repoNameOf } from "../braids/worktrees.js";
@@ -141,7 +141,8 @@ function t3Command(): string {
   return existsSync(home) ? home : "t3";
 }
 
-export const runT3: T3Runner = (root, args, input) =>
+/** `t3` run with a call timeout of `timeoutMs`. */
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input) =>
   new Promise((done) => {
     const command = t3Command();
     // A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids.
@@ -150,7 +151,7 @@ export const runT3: T3Runner = (root, args, input) =>
     const child = execFile(
       win ? "cmd.exe" : command,
       win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args],
-      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS, windowsHide: true, windowsVerbatimArguments: win },
+      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win },
       (error, stdout, stderr) => {
         const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
         done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
@@ -159,6 +160,11 @@ export const runT3: T3Runner = (root, args, input) =>
     child.stdin?.on("error", () => {});
     child.stdin?.end(input ?? "");
   });
+
+export const runT3: T3Runner = t3RunnerWith(CALL_TIMEOUT_MS);
+
+/** For the commands that decide on a running agent (`accept`, `next`, `start`): `thread list` of a project with many threads can take a minute or more. */
+export const runT3Slow: T3Runner = t3RunnerWith(SLOW_CALL_TIMEOUT_MS);
 
 export type Json = Record<string, unknown>;
 const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
@@ -323,6 +329,8 @@ export interface T3Options {
   readonly prs?: PrChecks;
   /** Read only what says whether an agent of this item (`0006`, `0006/A`) runs (`SnapshotReads.only`). */
   readonly only?: string;
+  /** The timeout the runner gave each call (`runT3Slow`'s), for the reason when one was killed; the default call timeout when absent. */
+  readonly callMs?: number;
   /** Filled as the read goes, so a caller can name the part that didn't finish. */
   readonly tally?: T3Tally;
 }
@@ -406,11 +414,11 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally }: T3Options = {}): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs }: T3Options = {}): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([run(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
-    return down(callFailure("T3", "t3", listed.error));
+    return down(callFailure("T3", "t3", listed.error, callMs));
   }
   if (listed.status !== 0) {
     const first = listed.stderr.trim().split("\n")[0] ?? "";

@@ -492,3 +492,30 @@ test("0078/G: a stored Done whose PR the lookup missed, its review with the PM o
     }
   }
 });
+
+test("0185: an estimate keeps a request to the PM with the PM until it passes; no push meanwhile; a gone PM thread still escalates", () => {
+  const eta = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000).toISOString();
+  // A future estimate: past 20 / 60 minutes, still the PM's, so no need and no push.
+  const q = derive("In Progress", gh(), t3(), sig([request("question", 300, { eta: eta(60) })]));
+  assert.equal(q.lane, "In Progress");
+  assert.equal(q.need, null);
+  assert.deepEqual(message.pushesOf(board(cardOf(q))), []);
+  const h = derive("In Progress", gh(PR), t3(), sig([request("review", 600, { pr: 7, eta: eta(600) })]));
+  assert.equal(h.lane, "In Progress");
+  assert.deepEqual(message.pushesOf(board(cardOf(h))), []);
+  // A passed estimate: the usual rule, at once for a request already past its limit, with its own words.
+  const p = derive("In Progress", gh(), t3(), sig([request("question", 300, { eta: eta(-30) })]));
+  assert.equal(p.lane, "Waiting");
+  assert.equal(p.need.via, "timeout");
+  assert.equal(p.need.text, "Escalated to you: a question text (the PM's estimate passed 30 min ago)");
+  assert.equal(message.pushesOf(board(cardOf(p))).length, 1);
+  // A passed estimate on a young request waits out its 20 minutes.
+  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 5, { eta: eta(-1) })])).lane, "In Progress");
+  // No estimate, or an invalid one: unchanged.
+  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: null })])).lane, "Waiting");
+  assert.equal(derive("In Progress", gh(), t3(), sig([request("question", 21, { eta: "soon" })])).lane, "Waiting");
+  // A gone PM thread escalates with a future estimate too.
+  const g = derive("In Progress", gh(), t3("archived"), sig([request("question", 1, { eta: eta(600) })]));
+  assert.equal(g.lane, "Waiting");
+  assert.equal(g.need.via, "gone");
+});

@@ -27,6 +27,7 @@ import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
 import { sprinterLinks } from "../braids/sprinters.js";
 import { recapCommand } from "./facts.js";
+import { programmeSnoozedLine } from "./snoozed-line.js";
 
 /** A push that didn't happen: the request is on the local branch, and the next write pushes it. */
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
@@ -286,11 +287,11 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --context-file <file>|- --thread <your thread id> again (it replaces this one).`);
   }
   const recap = await recapCommand(root, [id], { gh: run });
-  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${warned(opened.warning)}\n${recap}`;
+  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}\n${recap}`;
 }
 
 /** Whether the project has this `pm/<slug>` branch, local or on `origin`. */
-function programmeBranch(root: string, slug: string): boolean {
+export function programmeBranch(root: string, slug: string): boolean {
   return ["refs/heads", "refs/remotes/origin"].some((ns) => gitSync(root, ["rev-parse", "--verify", "--quiet", `${ns}/pm/${slug}`]).status === 0);
 }
 
@@ -355,11 +356,60 @@ function optionsFlag(values: Parameters<typeof str>[0]): string[] | undefined {
   return given;
 }
 
+/** What `--about` of `braid ask pm/<slug>` names, checked (0183/B): a row of the programme's plan (`P12`), or a braid or strand the project has. Refused with nothing opened otherwise. */
+function aboutFlag(root: string, values: Parameters<typeof str>[0], slug: string | null): string | undefined {
+  const raw = str(values, "about");
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (slug === null) {
+    throw new UsageError("--about is for a programme's request (braid ask pm/<slug> … --about <braid|strand|row>): a braid's request is already about its item; nothing opened");
+  }
+  const given = raw.trim();
+  if (/^p\d+$/i.test(given)) {
+    const row = `P${given.slice(1)}`;
+    const plan = readPlansSync(root).find((p) => p.slug === slug)?.plan ?? null;
+    if (plan === null) {
+      throw new UsageError(`--about ${row}: pm/${slug}'s plan can't be read, so the row can't be checked; nothing opened`);
+    }
+    if (!plan.rows.some((r) => r.row === row)) {
+      throw new UsageError(`--about ${row}: pm/${slug}'s plan has no row ${row}; nothing opened`);
+    }
+    return row;
+  }
+  if (!/^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(given)) {
+    throw new UsageError(`--about is a braid (0004), a strand (0004/B) or a row of the programme's plan (P12); got: ${raw}; nothing opened`);
+  }
+  const id = normaliseId(given);
+  const braid = braidOf(root, id.slice(0, 4));
+  if (braid === undefined) {
+    throw new UsageError(`--about ${id}: no braid ${id.slice(0, 4)}; nothing opened`);
+  }
+  if (id.includes("/") && !braid.strands.some((x) => x.brief.id === id)) {
+    throw new UsageError(`--about ${id}: braid ${braid.number} has no strand ${id}; nothing opened`);
+  }
+  return id;
+}
+
+/**
+ * The line `braid ask pm/<slug>` prints without `--about` (0183/B, decision 6): the question is the programme's own; when its text
+ * names exactly one braid, strand or row the programme has, the line suggests that `--about`. Nothing is read from the text otherwise.
+ */
+function aboutHint(root: string, slug: string, text: string, handle: string): string {
+  const plan = readPlansSync(root).find((p) => p.slug === slug)?.plan ?? null;
+  const named = [...new Set([...text.matchAll(/(?<![\w/])(\d{4}(?:\/[A-Z]{1,2})?|P\d+)(?![\w/])/g)].map((m) => m[1] ?? ""))].filter((t) =>
+    t.startsWith("P") ? (plan?.rows.some((r) => r.row === t) ?? false) : braidOf(root, t.slice(0, 4)) !== undefined,
+  );
+  const own = `about: the programme itself (no --about), so it stays in the panel while pm/${slug} runs`;
+  const one = named.length === 1 ? named[0] : undefined;
+  return one === undefined ? own : `${own}; the text names ${one}: if it is about ${one}, withdraw it (braid withdraw ${handle} --why "about ${one}") and ask again with --about ${one}`;
+}
+
 /** The PM thread `thread:` of programme `slug`'s plan; null without a slug, a plan or the line. */
 const planThread = (root: string, slug: string | null): string | null => (slug === null ? null : (readPlansSync(root).find((p) => p.slug === slug)?.plan?.thread ?? null));
 
 export function askCommand(root: string, args: readonly string[], opts: RequestOptions = {}): string {
-  const { positionals, values } = parse("braid ask", args, { kind: { type: "string" }, key: { type: "string" }, thread: { type: "string" }, file: { type: "string" }, to: { type: "string" }, by: { type: "string" }, "done-when": { type: "string" }, context: { type: "string" }, "context-file": { type: "string" }, option: { type: "string", multiple: true } });
+  const { positionals, values } = parse("braid ask", args, { kind: { type: "string" }, key: { type: "string" }, thread: { type: "string" }, file: { type: "string" }, to: { type: "string" }, by: { type: "string" }, "done-when": { type: "string" }, context: { type: "string" }, "context-file": { type: "string" }, option: { type: "string", multiple: true }, about: { type: "string" }, "before-start": { type: "boolean" } });
   const given = str(values, "kind") ?? "question";
   // `fyi` is how it reads; the stored kind stays `look`, the older spelling (D128).
   const kind = given === "fyi" ? "look" : given;
@@ -383,6 +433,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(`pm/${slug} is not a programme of this project: no branch pm/${slug}, local or on origin; nothing opened`);
   }
   const id = slug === null ? itemId(root, positionals[0], "braid ask") : `pm/${slug}`;
+  const about = aboutFlag(root, values, slug);
+  const beforeStart = values["before-start"] === true;
   const text = (file === undefined ? (positionals[1] ?? "") : readText({ file })).replace(/\s+/g, " ").trim();
   if (text === "") {
     throw new UsageError("braid ask: the text of what is needed must not be empty");
@@ -402,7 +454,7 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(needsContext("braid ask"));
   }
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen });
+  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen, ...(about === undefined ? {} : { about }), ...(beforeStart ? { beforeStart: true as const } : {}) });
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
   }
@@ -413,11 +465,12 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   }
   const gist = unblockLine({ code: opened.code, id, kind: kind as Kind, doneWhen, ...(route.to === undefined ? {} : { to: route.to }) }, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh)));
   const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
-  const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`])].map((l) => `${l}\n`).join("");
-  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${warned(opened.warning)}`;
+  const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
+  const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
+  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}`;
 }
 
-const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm]  (context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
+const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
 
 /** Whether `braid forward` can hand it on: a coordinator's question to the PM, not forwarded yet. */
 const forwardable = (r: Request): boolean => askerOf(r) === "coordinator" && !isWait(r) && r.to === "pm" && r.forwarded === undefined;
@@ -464,7 +517,7 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
   }
   const given = note === undefined || note === "" ? undefined : note;
   const done = forwardRequest(root, id, (opts.now ?? (() => new Date()))().toISOString(), given, open.code);
-  return `${id}: ${kindWord(open.kind)} request forwarded to the user${given === undefined ? "" : `: ${given}`}\n${warned(done.warning)}`;
+  return `${id}: ${kindWord(open.kind)} request forwarded to the user${given === undefined ? "" : `: ${given}`}\n${programmeSnoozedLine(root, id)}${warned(done.warning)}`;
 }
 
 /** `user`, `pm`, `coordinator`, `board` as the words a line says. */
@@ -537,7 +590,7 @@ function matched(requests: readonly Request[], raw: string, command: string): st
 }
 
 /** `codeOf`, refusing a name nothing matched. */
-const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
+export const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
 
 /** The PRs of the project when GitHub can be read, else none: only an item's Done reading needs them. */
 function prsOf(root: string, run: GhRunner, cacheMs?: number): ReadonlyMap<string, PullRequest> {
@@ -771,7 +824,7 @@ export type BoardReply = { readonly text: string } | { readonly close: "ack" | "
 export const BOARD_ANSWER_MAX = 500;
 
 /** The code a name or code of the page means; a name nothing matches is refused. */
-async function boardCode(root: string, handle: string, command: string): Promise<string> {
+export async function boardCode(root: string, handle: string, command: string): Promise<string> {
   const name = handle.trim();
   const code = strictCode(name);
   if (code !== null) {
@@ -924,6 +977,8 @@ function history(r: Request, unblocks: string): string {
     ...(r.pr === undefined ? [] : [`PR #${r.pr}${r.head === undefined ? "" : ` at ${r.head.slice(0, 7)}`}`]),
     ...(r.thread === null ? [] : [`thread ${r.thread}`]),
     ...(r.eta === null ? [] : [`eta ${r.eta}`]),
+    ...(r.about === undefined ? [] : [`about ${r.about}`]),
+    ...(r.beforeStart === true ? ["before start"] : []),
   ];
   const events = r.events.map((e) => `${stamp(e.at)}  ${e.event.padEnd(9)}  ${whoOf(r, e.event, e.by)}${e.text === undefined ? "" : `: ${oneLine(e.text)}`}${e.reason === undefined ? "" : ` (reason: ${e.reason})`}`);
   const options = optionLines(r).map((l) => `${l}\n`).join("");
@@ -938,6 +993,9 @@ function closedLine(r: Request): string {
   const reason = last?.reason === undefined ? "" : ` (reason: ${last.reason})`;
   return `${handleOf(r)}  ${r.id}  ${isTimedWait(r) ? "wait" : kindWord(r.kind)}  ${r.state}  ${last === null ? "" : `${stamp(last.at)}  by ${WHO[last.by] ?? last.by}`}  ${r.text}${said}${reason}`;
 }
+
+/** What `braid requests` says of what a request is about (0183/B): `about 0004/B  `, `before start  `, or nothing. */
+const aboutOf = (r: Request): string => `${r.about === undefined ? "" : `about ${r.about}  `}${r.beforeStart === true ? "before start  " : ""}`;
 
 /** Under a request's line in `braid requests`: its options as `A. …` lines and, when it has one, that its context is stored. */
 const extras = (r: Request): string => [...optionLines(r), ...(r.context === undefined ? [] : ["context stored: braid requests <name> prints it"])].map((l) => `\n    ${l}`).join("");
@@ -993,5 +1051,5 @@ export function requestsCommand(root: string, args: readonly string[], opts: Req
   const eta = (r: Request): string => (r.eta === null ? "" : `expected by ${clock(r.eta, now)}  `);
   // A condition that holds is still open: only the running board's tick closes it (and wakes the asker).
   const holds = (r: Request): string => (ends.get(r.code)?.state === "met" ? "condition holds: the board wakes the asker  " : ends.has(r.code) ? "condition holds: the board withdraws it  " : "");
-  return `${offline}${skipped()}${[...list].sort((a, b) => a.at.localeCompare(b.at)).map((r) => `${handleOf(r)}  ${r.id}  ${isTimedWait(r) ? "wait" : kindWord(r.kind)}  ${age(r.at, now)}  ${isTimedWait(r) ? "" : `${unblockLine(r, list, braids)}  `}${whomOf(r)}${when(r)}${eta(r)}${holds(r)}${r.text}${extras(r)}`).join("\n")}\n`;
+  return `${offline}${skipped()}${[...list].sort((a, b) => a.at.localeCompare(b.at)).map((r) => `${handleOf(r)}  ${r.id}  ${isTimedWait(r) ? "wait" : kindWord(r.kind)}  ${age(r.at, now)}  ${isTimedWait(r) ? "" : `${unblockLine(r, list, braids)}  `}${whomOf(r)}${aboutOf(r)}${when(r)}${eta(r)}${holds(r)}${r.text}${extras(r)}`).join("\n")}\n`;
 }

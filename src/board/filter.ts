@@ -82,6 +82,8 @@ export interface QuestionChoices {
   readonly projects: readonly string[];
   readonly programmes: readonly string[];
   readonly braids: readonly string[];
+  /** The projects the board shows (its `?projects=`); when given, a `?qbraid=` of another project is dropped too (0183/B, leftover zlyc). */
+  readonly shown?: readonly string[];
 }
 
 const PARAMS = { by: "qgroup", projects: "qproject", programmes: "qprogramme", braids: "qbraid", kinds: "qkind", askers: "qwho", search: "qsearch" } as const;
@@ -94,9 +96,9 @@ const list = (params: URLSearchParams, name: string, known: readonly string[], l
   return known.filter((v) => want.has(loose ? v.toLowerCase() : v));
 };
 
-/** A braid the address names stays when it has no open request (0166/E): the panel then says so. Only a `<project>/<number>` is kept. */
-const braids = (params: URLSearchParams, known: readonly string[]): string[] => {
-  const keep = asked(params, PARAMS.braids).filter((v) => known.includes(v) || /^[^/]+\/[^/]+$/.test(v));
+/** A braid the address names stays when it has no open request (0166/E): the panel then says so. Only a `<project>/<number>` is kept, of a project the board shows. */
+const braids = (params: URLSearchParams, known: readonly string[], shown: readonly string[] | undefined): string[] => {
+  const keep = asked(params, PARAMS.braids).filter((v) => known.includes(v) || (/^[^/]+\/[^/]+$/.test(v) && (shown === undefined || shown.includes(v.split("/")[0] ?? ""))));
   return [...new Set(keep)];
 };
 
@@ -109,7 +111,7 @@ export function parseQuestionView(search: string, choices: QuestionChoices): Que
     filter: {
       projects: list(params, PARAMS.projects, choices.projects),
       programmes: list(params, PARAMS.programmes, choices.programmes),
-      braids: braids(params, choices.braids),
+      braids: braids(params, choices.braids, choices.shown),
       kinds: list(params, PARAMS.kinds, KIND_ORDER, true),
       askers: list(params, PARAMS.askers, ASKERS, true) as Asker[],
       search: (params.get(PARAMS.search) ?? "").slice(0, 200),
