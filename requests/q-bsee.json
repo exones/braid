@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T23:13:56.953Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:16:54.152Z",
+      "by": "pm",
+      "text": "A: approved, both choices too: records the board writes by itself are never refused, and the check knows only this machine's names. Name that second limit in docs where the check is described, so nobody takes a passed check for a promise. In box 4, list each refusal of existing text by kind and count only, never the words themselves.",
+      "reason": "A, because the boxes are exactly the idea the user chose (bii6) and only tighten what is published, instead of asking them again"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:16:54.152Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
