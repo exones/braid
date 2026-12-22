@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,6 +17,12 @@ for (const key of ["HOME", "USERPROFILE", "XDG_CONFIG_HOME"]) {
   process.env[key] = home;
 }
 process.env["GIT_CONFIG_NOSYSTEM"] = "1";
+// The pin sets core.fsmonitor=false in the environment, which would hide what braid itself passes: drop its entries.
+for (const key of Object.keys(process.env)) {
+  if (/^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/.test(key)) {
+    delete process.env[key];
+  }
+}
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const gitio: any = await load("../dist/braids/gitio.js");

@@ -24,7 +24,7 @@ T3 passes `-c core.fsmonitor=false` on all its git calls; braid didn't. In everi
 
 ## Verified
 
-- git runners and `spawn` calls carry the setting, and the tests fail without it: `test/git-no-fsmonitor.test.ts` (3 tests: `gitSync` and `gitAsync` answer `false` to `git config --get core.fsmonitor` in a repository that sets `true`, and the `argv` of all four runners holds `-c core.fsmonitor=false`; `noFsmonitorEnv` appends to existing entries and leaves a bad count alone; `braid gate` and the merge gate run a probe that sees `core.fsmonitor=false`, its own `braid.kept` entry and `GIT_CONFIG_COUNT=2`). With `dist/braids/gitio.js` edited to drop the setting (flag and environment key), all 3 fail; restored, all 3 pass.
+- git runners and `spawn` calls carry the setting, and the tests fail without it: `test/git-no-fsmonitor.test.ts` (3 tests: `gitSync` and `gitAsync` answer `false` to `git config --get core.fsmonitor` in a repository that sets `true`, and the `argv` of all four runners holds `-c core.fsmonitor=false`; `noFsmonitorEnv` appends to existing entries and leaves a bad count alone; `braid gate` and the merge gate run a probe that sees `core.fsmonitor=false`, its own `braid.kept` entry and `GIT_CONFIG_COUNT=2`). The file imports `test/support/git-pin.ts` first, as `git-pin.test.ts` requires; the pin sets `core.fsmonitor=false` in the environment, so the test drops the pin's `GIT_CONFIG_*` entries to measure braid's own setting. With `dist/braids/gitio.js` edited to drop the setting (flag and environment key), all 3 fail; restored, all 3 pass.
 - no git spawn lacks it: after the merge, `rg -n 'child_process' src` and `rg -n '\b(spawn|spawnSync|execFile)\(' src` list every spawn; the git ones are in `gitio.ts` (lines 88, 137, 177, 239), the gate, merge gate and `gh` get the environment.
 - no daemon (readiness: `git fsmonitor--daemon status` says not watching; scratch repository in the session scratchpad, `core.fsmonitor=true`, its own `HOME`; never `C:\code\everix4`; git 2.55.0.windows.3; output in full at `~/.braid/artifacts/braid/0088/daemon-check.txt`):
   ```
@@ -37,7 +37,7 @@ T3 passes `-c core.fsmonitor=false` on all its git calls; braid didn't. In everi
   $ braid gate                     # gate: git status --short
   $ git fsmonitor--daemon status   # after braid gate            -> not watching
   ```
-- the worker gate (`npm run verify -- -Tests ...`, typecheck, build and tests, 17.5 minutes on a loaded machine): exit 0, 60 tests, 59 pass, 0 fail, 1 skipped (the `SIGTERM` gate test, "Windows has no SIGTERM to catch"). Files: `git-no-fsmonitor`, `gate`, `merge-gate`, `git-cached-per-root`, `board-cheaper-reads`, `board-tree`, `requests-record`, `t3`.
+- the worker gate (`npm run verify -- -Tests ...`, typecheck, build and tests): first run on `git-no-fsmonitor`, `gate`, `merge-gate`, `git-cached-per-root`, `board-cheaper-reads`, `board-tree`, `requests-record`, `t3`: exit 0, 60 tests, 59 pass, 0 fail, 1 skipped (the `SIGTERM` gate test, "Windows has no SIGTERM to catch"). CI then failed `git-pin.test.ts` (the new test file lacked the pin import); after the fix, the gate on `git-no-fsmonitor`, `git-pin`, `gate`, `git-cached-per-root`: exit 0, 16 tests, 15 pass, 0 fail, 1 skipped (same `SIGTERM` test). The other four files are unaffected by the fix (test-only).
 
 ## Assumed or not checked
 
