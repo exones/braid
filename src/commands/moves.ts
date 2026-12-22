@@ -111,7 +111,7 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
  */
 async function underWay(root: string, id: string, src: Sources): Promise<string[]> {
   const number = id.slice(0, 4);
-  const w = await read(root, number, "drop", src);
+  const w = await read(root, number, "drop", { ...src, braidOf: number });
   const strand = id.includes("/");
   const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
   const out: string[] = [];

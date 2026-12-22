@@ -134,7 +134,10 @@ export interface T3Result {
 }
 
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
-export type T3Runner = (root: string, args: readonly string[], input?: string) => Promise<T3Result>;
+export type T3Runner = (root: string, args: readonly string[], input?: string, signal?: AbortSignal) => Promise<T3Result>;
+
+/** What a call that was cancelled, or that never started because its read was, gives back: no answer. */
+export const CANCELLED: T3Result = { status: null, stdout: "", stderr: "", error: Object.assign(new Error("cancelled"), { code: "ABORT_ERR" }) };
 
 function t3Command(): string {
   const home = join(homedir(), ".t3", "bin", process.platform === "win32" ? "t3.cmd" : "t3");
@@ -142,8 +145,12 @@ function t3Command(): string {
 }
 
 /** `t3` run with a call timeout of `timeoutMs`. */
-export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input) =>
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, signal) =>
   new Promise((done) => {
+    if (signal?.aborted === true) {
+      done(CANCELLED);
+      return;
+    }
     const command = t3Command();
     // A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids.
     const win = process.platform === "win32";
@@ -151,7 +158,7 @@ export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input)
     const child = execFile(
       win ? "cmd.exe" : command,
       win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args],
-      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win },
+      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win, ...(signal === undefined ? {} : { signal }) },
       (error, stdout, stderr) => {
         const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
         done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
@@ -327,8 +334,10 @@ export interface T3Options {
   readonly now?: Date;
   /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
   readonly prs?: PrChecks;
-  /** Read only what says whether an agent of this item (`0006`, `0006/A`) runs (`SnapshotReads.only`). */
-  readonly only?: string;
+  /** Read only what says whether an agent of this item runs (`SnapshotReads.only`). */
+  readonly only?: Scope;
+  /** Cancels the read: no `t3` process or MCP call starts after it aborts, and one under way is stopped. */
+  readonly signal?: AbortSignal;
   /** The timeout the runner gave each call (`runT3Slow`'s), for the reason when one was killed; the default call timeout when absent. */
   readonly callMs?: number;
   /** Filled as the read goes, so a caller can name the part that didn't finish. */
@@ -340,6 +349,33 @@ export interface T3Tally {
   listed: boolean;
   shows: number | null;
   answered: number;
+  /** The PR checks a thread's watch needs: "asking" until they are read, then "done"; absent when they were not needed. */
+  checks?: "asking" | "done";
+}
+
+/** The part of a read that didn't finish, in words (the list, the PR checks, or some of the shows). */
+export function unfinished(tally: T3Tally): string | null {
+  if (!tally.listed) {
+    return "the thread list";
+  }
+  if (tally.checks === "asking") {
+    return "the PR checks";
+  }
+  const missing = (tally.shows ?? 0) - tally.answered;
+  return missing > 0 ? `${missing} of ${tally.shows} thread shows` : null;
+}
+
+/** `prs` that says in `tally` when it is asked and when it has answered. */
+export function tallied(prs: PrChecks | undefined, tally: T3Tally | undefined): PrChecks | undefined {
+  if (prs === undefined || tally === undefined) {
+    return prs;
+  }
+  return async () => {
+    tally.checks = "asking";
+    const out = await prs();
+    tally.checks = "done";
+    return out;
+  };
 }
 
 /**
@@ -414,9 +450,10 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs }: T3Options = {}): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal }: T3Options = {}): Promise<T3> {
+  const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, signal));
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
-  const [listed, reviews] = await Promise.all([run(root, ["thread", "list", "--project", project, "--json"]), records]);
+  const [listed, reviews] = await Promise.all([call(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
     return down(callFailure("T3", "t3", listed.error, callMs));
   }
@@ -432,13 +469,16 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   }
   const all = Array.isArray(raw) ? raw : (obj(raw)?.["threads"] ?? []);
   const named = (Array.isArray(all) ? all : []).map(obj).filter((t): t is Json => t !== null);
+  if (tally !== undefined) {
+    tally.listed = true;
+  }
   return snapshotOf({
     root,
     named,
     show: (id) =>
       showThread(
-        async (...call) => {
-          const r = await run(...call);
+        async (...shown) => {
+          const r = await call(...shown);
           // A call that was stopped or never started is no answer; a refusal (an unknown thread) is one.
           if (tally !== undefined && r.error === undefined) {
             tally.answered += 1;
@@ -453,7 +493,6 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
       ? {}
       : {
           planned: (shows: number) => {
-            tally.listed = true;
             tally.shows = shows;
           },
         }),
@@ -462,7 +501,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     agents,
     reviews,
     now,
-    ...(prs === undefined ? {} : { prs }),
+    ...(prs === undefined ? {} : { prs: tallied(prs, tally) as PrChecks }),
   });
 }
 
@@ -486,11 +525,19 @@ export interface SnapshotReads {
    * Only what says whether an agent of this item runs: `thread show` for the running threads not titled for another item or as a steering thread
    * (a list row has no checkout, so any other may work in the item's) and for the item's own records. The rest of the snapshot is partial.
    */
-  readonly only?: string;
+  readonly only?: Scope;
   /** Told how many `thread show`s the read needs, once the list is read. */
   planned?(shows: number): void;
   /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
   readonly known?: ReadonlyMap<string, Json>;
+}
+
+/** What a read is limited to: one item's key (`0006`, `0006/A`), or a braid and all its strands. */
+export type Scope = string | { readonly braid: string };
+
+/** Whether the item `id` is inside `scope`. */
+export function inScope(scope: Scope, id: string): boolean {
+  return typeof scope === "string" ? id === scope : id === scope.braid || id.startsWith(`${scope.braid}/`);
 }
 
 /** The snapshot the lanes read, from the listed threads and what each is asked. */
@@ -566,10 +613,10 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const { only } = reads;
   const elsewhere = (t: Json): boolean => {
     const p = titled(t);
-    return only !== undefined && (parseSteeringTitle(str(t["title"]) ?? "") !== null || (p !== null && p.id !== only));
+    return only !== undefined && (parseSteeringTitle(str(t["title"]) ?? "") !== null || (p !== null && !inScope(only, p.id)));
   };
   const listedRows = wanted.filter(({ t }) => !elsewhere(t));
-  const records = only === undefined ? reviews : reviews.filter((r) => r.id === only && childRole(r) !== "sprinter");
+  const records = only === undefined ? reviews : reviews.filter((r) => inScope(only, r.id) && childRole(r) !== "sprinter");
   const recorded = records.filter((r) => !r.id.startsWith("pm/"));
   const asked = [...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")];
   const checkers = records.filter((r) => r.id.startsWith("pm/"));

@@ -131,7 +131,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   let task: string;
   if (role === "worker") {
     // When each Done item was done is a history walk that nothing here shows (0152/F).
-    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true });
+    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
     const sha = b.commit.slice(0, 8);

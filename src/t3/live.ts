@@ -93,3 +93,26 @@ export function signedInLive(options: { readonly store?: SecretStore; readonly s
     }
   };
 }
+
+/** The stored sign-in as a client for one read, cancelled by `signal`; null with `access: cli`, signed out or expired (0097/A). */
+export type SignIn = (signal: AbortSignal) => Promise<McpClient | null>;
+
+/** The budget of one MCP call of such a read: a slow T3 gives the CLI read its turn. */
+const SIGNED_CALL_MS = 15_000;
+
+export function storedSignIn(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings } = {}): SignIn {
+  return async (signal) => {
+    try {
+      if ((options.settings ?? readSettings)().access === "cli") {
+        return null;
+      }
+      const entry = await (options.store ?? keyringStore()).read();
+      if (entry === null || Date.parse(entry.expiresAt) <= Date.now()) {
+        return null;
+      }
+      return mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: SIGNED_CALL_MS, signal });
+    } catch {
+      return null;
+    }
+  };
+}
