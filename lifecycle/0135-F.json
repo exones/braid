@@ -1,0 +1,11 @@
+{
+  "id": "0135/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T13:28:43.622Z",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+      "branch": "braid/0135/F-hard-cases-of-the-pacing-design"
+    }
+  ]
+}
