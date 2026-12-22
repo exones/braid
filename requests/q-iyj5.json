@@ -1,0 +1,26 @@
+{
+  "code": "q-iyj5",
+  "item": "0191",
+  "kind": "plan",
+  "text": "Approve the plan of 0191 (Braid numbers never clash, and the record branch is braid-records)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P88, for the release candidate; from the user's choice of ideas 3 and 10 (silly-river-5s8y).\n\nWhat it is for: today two people or agents who plan at the same moment can both get the same braid number, and it shows only after both have merged. And the shared record branch still has a name that covers only a part of what it holds.\n\nTwo strands and a docs strand, one after another, all tier L (they touch stored data or the skills):\n- 0191/A (braid new reserves its number on origin). braid new records the number on the shared record branch before it creates the folder; if someone else was faster it takes the next one. Offline or without a remote it still works, and says the number isn't reserved and that someone elsewhere could get the same. braid check then warns when a number is reserved for another braid. Data: one more kind of event in the existing record files; no new file, command or status.\n- 0191/B (The record branch moves to braid-records by itself). After A. How it moves is a separate request on this braid, for the user.\n- 0191/C (Docs). Last. It puts the new name in four skill files and AGENTS.md, the name only, and must leave the skills no longer than before. Approving the plan approves these edits; the user sees them in the final PR.\n\nNot in it: strand letters, which can clash the same way but rarely, since a braid has one coordinator; and any other team feature.\n\nStart: the code waits until 0097/C (braid ask and the request writes start fewer git processes) and 0093 (Nothing personal in what agents publish) are in main, since they change the same files. Preset: steady, the project default; the final PR goes to the PM.\n\nChecked: the double number was reproduced in 0188/B's two-clone run. The case of two machines creating the record branch at once was reproduced again on 2026-12-23: today the loser is not retried, and A fixes that.\n\nUnblocks: merging the planning PR into the braid branch, which also makes 0191 visible to other planners. Approving starts nothing: the braid stays Planned until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "shiny acorn",
+  "by": "coordinator",
+  "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:18:09.900Z",
+      "by": "coordinator"
+    }
+  ]
+}
