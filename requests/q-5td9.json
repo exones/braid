@@ -24,6 +24,25 @@
       "at": "2026-12-22T16:33:28.725Z",
       "by": "pm",
       "text": "PM recommends A: deletes only work-free checkouts proven on origin, keeps anything with submodules or when T3 is unreadable; the hourly signed-in sweep is the point of the strand"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T16:39:42.927Z",
+      "by": "user",
+      "text": "Merge #652 at e2be7fca9eb8702db826a95231eea19df17fd1de, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T16:39:42.929Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T16:39:42.929Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
