@@ -148,8 +148,8 @@ export const defaultSignIn = (signIn: SignIn | null | undefined, run: unknown, s
  * The CLI's T3 read: over the sign-in first (`signIn`, none when absent or null), then `readT3` with the `t3` command line. A read that was
  * cancelled starts no fallback. `BRAID_T3_TIMING=1` prints how long the read took and by which way; a sign-in that failed says why, once.
  */
-export async function readSnapshot(root: string, options: T3Options & { readonly signIn?: SignIn | null } = {}): Promise<T3> {
-  const { signIn, ...rest } = options;
+export async function readSnapshot(root: string, options: T3Options & { readonly signIn?: SignIn | null; readonly fallbackReviews?: () => NonNullable<T3Options["reviews"]> } = {}): Promise<T3> {
+  const { signIn, fallbackReviews, ...rest } = options;
   const began = performance.now();
   const timing = process.env["BRAID_T3_TIMING"] === "1";
   const say = (way: string): void => {
@@ -171,7 +171,8 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
       delete options.tally.checks;
     }
   }
-  const out = await readT3(root, rest);
+  // The records the t3 command line asks about may be fewer than the signed read takes along (it needs no `show` for an idle one).
+  const out = await readT3(root, fallbackReviews === undefined ? rest : { ...rest, reviews: fallbackReviews() });
   say("the t3 command line");
   return out;
 }

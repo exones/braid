@@ -293,7 +293,13 @@ export async function readItem(root: string, number: string, command: string, sr
     return [...mine, ...others.filter((r) => !idle.has(r.thread))];
   };
   const run = src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
-  const t3Read = withinLimit((signal) => readSnapshot(root, { run, reviews: ask(), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore) }), src.t3Limit ?? T3_LIMIT_MS);
+  const signIn = defaultSignIn(src.signIn, src.t3, src.signInStore);
+  // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
+  // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
+  const t3Read = withinLimit(
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask() : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: ask }), signal, signIn }),
+    src.t3Limit ?? T3_LIMIT_MS,
+  );
   t3Read.catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);
