@@ -23,20 +23,19 @@ Expected size: about 600 lines in 8 files, plus the mockups.
 
 ## Change
 
-- Mockups (HTML, on the demo's data, in `docs/design/board-mockups/`): (1) the pace bar per provider window, in the limits chip and in the panel, with budget used, time left, gap and band, and the slots (in use, free, queued); (2) the recent decisions (slot moves with their gap; launches granted, would-queue, queued); (3) a queued card: "queued · pace · 3rd in line · waiting 2 h" and its panel line, next to a held card, so the two never look alike; (4) the programme order on the pace panel; (5) the mode (shadow, on, off) and the no-board case. Then stop for the user's verdict.
+- Mockups (HTML, on the demo's data, in `docs/design/board-mockups/`): (1) the pace bar per provider window, in the limits chip and in the panel, with budget used, time left, gap and band, and the slots (in use, free, queued); (2) the recent decisions (slot moves with their gap; launches granted, would-queue, queued); (3) a queued card: "queued · pace · 3rd in line · waiting 2 h" and its panel line, next to a held card, so the two never look alike; (4) the one ranked list of programmes across all projects, which the user sets on the board (move up and down; a new programme at the bottom), and each programme's braids in their order; (5) the mode (shadow, on, off) and the no-board case; (6) the plan's queue line (0171, braids waiting for the PM) next to the pace queue (launches waiting for a slot), named so the two never read as one. Then stop for the user's verdict.
 - After approval: `/api/board` and `/api/all` carry the pace per provider; the page draws the bar, the slots and the recent decisions; the demo shows a provider under, on and over pace and one considerably over.
 - Shared: the limits chip and panel (every project's board page).
 
 ## Already decided
 
 - The braid's decisions 1 to 4 and 13: the bar's full length is the threshold; held and queued never look alike.
-- The board only shows; it changes no scheduler state in this strand (no buttons that rank or grant).
+- The board only shows; it changes no scheduler state in this strand (no buttons that rank or grant). The ranking control is in the mockups; 0135/C builds its action.
 - The queued card's words are fixed here and used by 0135/C.
 
 ## Out of scope
 
 - Queued cards on real data (0135/C makes items queued); here they exist in the mockups and the demo only.
-- Reordering programmes on the board.
 
 ## Completion
 

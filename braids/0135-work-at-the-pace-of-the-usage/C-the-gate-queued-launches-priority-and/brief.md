@@ -25,7 +25,7 @@ Expected size: about 900 lines in 10 files.
 
 - `braid launch` (gate `on`): no free slot and no reservation for this item: add it to the provider's queue (item, project, role, stage, the asking `--thread`, queued at), print `queued: no free slot on <provider> (<in use> of <slots>); <n>th in line; the board wakes this thread` and exit 4; launch nothing and make no branch. A reservation for the item: take it and go on as today. No `--thread`: grant with a warning (nothing to wake).
 - The board (acting for the provider): rank the queue (decision 10, aging by decision 12), skip held braids (decision 13), on a free slot reserve it for the first item and wake its thread once (`Wake: <item> (<title>) has a slot on <provider>: run braid launch <item> --role <role> again`); an unused reservation expires after its time and the item goes back to its place.
-- `braid pace rank <project>/<slug> …` and the programme order in `pace.json`; `braid pace` lists the queue with each item's place and wait.
+- The one ranked list of programmes across all projects, set by the user on the board as 0135/B's approved mockups show (and with `braid pace rank <project>/<slug> …`), a new programme at the bottom; stored where 0135/F's findings and the re-plan put it; `braid pace` lists the queue with each item's place and wait.
 - The board's card and panel: "queued · pace · Nth in line · waiting …" as 0135/B's mockups; a queued braid isn't stalled or nudged.
 - The decision log: queued, reserved, woken, granted, expired, skipped-held rows.
 - Shared: `braid launch`'s exit codes (a new 4, documented), the stall and nudge rules.
@@ -38,7 +38,7 @@ Expected size: about 900 lines in 10 files.
 
 ## Out of scope
 
-- The PM's room and skill changes: 0135/D. Researchers, coordinators, sprinters and checkers are never queued.
+- The PM's room and skill changes: 0135/D. Researchers, coordinators, PMs, sprinters and checkers are never queued (the settled model, 2026-12-22).
 - Preempting or holding running agents.
 
 ## Completion

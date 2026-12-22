@@ -29,7 +29,7 @@ Expected size: about 250 lines in 8 files (a command and skill text).
 
 ## Already decided
 
-- The braid's decision 14: `limit` stays readable and is a cap only when the user set it.
+- The braid's decision 14: `limit` stays readable and is a cap only when the user set it. The programme's slots in use stay 0171's decision 3 (Working braids, waits included; Queued and Held take none); `braid pace room` answers for the braid's first worker, since the coordinator takes no agent slot (the settled model, 2026-12-22).
 - Skill changes are made because the user asked for this goal; the user merges them with the final PR (AGENTS.md).
 
 ## Out of scope

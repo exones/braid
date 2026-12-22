@@ -1,9 +1,9 @@
 ---
 id: '0135/A'
 title: "Pace and slots, in shadow"
-status: To Do
+status: Planned
 labels: ["kind:story", "tier:L", "ask:architecture"]
-dependencies: []
+dependencies: ['0135/F']
 order: 10
 ---
 
@@ -18,7 +18,7 @@ Expected size: about 900 lines in 10 files.
 - `braids/0135-work-at-the-pace-of-the-usage/brief.md`: the braid's decisions; this strand builds items 1 to 8, 15 and 17.
 - `src/braids/limits.ts`: `readProviders`, `WindowReading`, `SCOPED_WINDOWS`, `readLimits` (the thresholds): the readings the pace is computed from. Today it drops `windowDurationMins` after use; keep it on the reading.
 - `src/board/acting.ts`: the provider lease; the controller runs only on the board holding it.
-- `src/board/steer.ts` (`targetsOf`) and `src/board/stop.ts` (`stillWorking`, `LiveThread`): how the board finds and classifies a braid's agents on a provider; count the working workers, reviewers and researchers per provider from the same snapshot.
+- `src/board/steer.ts` (`targetsOf`) and `src/board/stop.ts` (`stillWorking`, `LiveThread`): how the board finds and classifies a braid's agents on a provider; count the working workers and reviewers per provider from the same snapshot (only they take a slot: the settled model, 2026-12-22).
 - `src/commands/launch.ts`: the one gate point; the limits check runs first and stays first.
 - `src/braids/state.ts` (`locked`) and `src/projects/list.ts`: how per-machine files under `~/.braid/` are written safely (lock, re-read, temp file and rename; never rewrite an unreadable file).
 - 0132's trace database on `main` after 0132 merges: `src/trace/db.ts` (schema v1, migrations, privacy rule), `src/trace/config.ts`.
