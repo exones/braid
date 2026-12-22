@@ -99,7 +99,7 @@ rows:
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | planned
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | planned
-  - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
+  - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | planned
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
   - 0192 2026-12-22T23:24:21.580Z
@@ -1086,3 +1086,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: PM: 0097/C goes into main early (in the A+B early PR if ready, else a second one), because 0093/B, 0191, P89 and 0190/I wait for it.
 - 2026-12-23: 0192 (Agents share the machine) Planned at ae6cba398 and queued on the user's word (silly-river-5s8y). Take it and send the Go once 0093/A is in main, not before.
 - 2026-12-23: P87 is braid 0193 (An accepted change stays accepted, and squash merges work); PM approved the plan (silly-ladder-q00p A): A after 0187 is in main, B after 0190/E, C skills (the user merges), D docs. thirsty-ladder-0sbb (one throwaway private squash-only repository on the user's account, for the proof) forwarded to the user, PM recommends A. Three planners took number 0191 at once tonight: a live case for 0191.
+- 2026-12-23: P89 is braid 0194 (Answers can be changed, and the board restarts sessions itself); PM approved the plan (silly-chair-d87i A). Mockups (0194/A) can start at once and go to the user; B, C, D after 0190's early PR, 0097/C and 0187/D; D also after 0193/A, which changes braid handoff too.
