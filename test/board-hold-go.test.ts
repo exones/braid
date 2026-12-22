@@ -3,6 +3,7 @@
 // the card says who answered, who still works and who couldn't be told. Go clears only that hold (a limit pause kept under it goes
 // back) and sends go texts to those told, the coordinator and the PM. No test reaches a real T3: the `t3` command line is faked.
 import "./support/git-pin.ts";
+import "./support/scratch-home.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

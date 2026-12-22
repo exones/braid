@@ -1,4 +1,5 @@
 import "./support/git-pin.ts";
+import "./support/scratch-home.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

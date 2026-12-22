@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -131,4 +131,23 @@ test("a BRAID.md with either form still loads: braid check is clean, braid limit
     const r = limitsCommand(root, ["--json"], { caches: caches(50), now: NOW, home: join(h, ".braid") });
     assert.equal(JSON.parse(r.stdout).thresholds.weeklyLeft, 3, `${name}: the project seeds it with no list`);
   }
+});
+
+test("every test file that reaches the machine's thresholds without a home imports the scratch home", () => {
+  // The readers default to the real ~/.braid: a call of one with no `home` on its line, or a file that drives the steerer
+  // (through the board) and never names a home, must point HOME at a temp folder first, or it reads the user's thresholds.
+  const dir = new URL(".", import.meta.url);
+  const direct = /\b(?:pauseCommand|readLimitsView|limitsCommand|paceCommand|limitsHere|readMachineLimits)\(/;
+  const missing = readdirSync(dir)
+    .filter((f) => f.endsWith(".test.ts") && f !== "machine-limits.test.ts")
+    .filter((f) => {
+      const text = readFileSync(new URL(f, dir), "utf8");
+      if (text.includes("./support/scratch-home.ts")) {
+        return false;
+      }
+      const bare = text.split("\n").some((line) => direct.test(line) && !/\bhome\b|HOME/.test(line));
+      const steers = /steerer\.js|commands\/board\.js/.test(text) && /\b(?:pause|hold|limit)/i.test(text) && !/\bhome\b|HOME/.test(text);
+      return bare || steers;
+    });
+  assert.deepEqual(missing, []);
 });

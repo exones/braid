@@ -47,11 +47,18 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 
   `braid limits --json` in each project listed in `projects.json` gave the same thresholds (session 10, weekly 3), each with one note for its differing key.
 - This live check found that the aim line printed the thresholds (90/97) instead of the aims (85/92). It is fixed and pinned in `test/pace.test.ts`.
+- No test reads the real `~/.braid`. Test files that reach the machine's thresholds without passing a `home` import `test/support/scratch-home.ts`, which points HOME and USERPROFILE at a temp folder. That is the 9 files the review named and 9 more the guard found. The guard test in `test/machine-limits.test.ts` fails when a test file calls a reader with no home on its line, or drives the board around pauses, holds or limits without naming a home, and doesn't import the scratch home. It listed 9 files before the fix.
 
 ## Docs
 
 - Updated: `docs/cli.md` (the `limits` row and `limits set`, a `pace` row, and new "Machine thresholds" and "Pace" sections), `docs/getting-started.md` (the `limits` keys are seeds), `docs/board.md` (several projects resume on the one machine threshold; the pace tick), `docs/braids-format.md` (`limits.json` and `pace.json`), `README.md` (one machine threshold; "Working at the pace of the usage"), `docs/decisions.md` (D0135.1 machine-wide thresholds, D0135.2 pace in shadow).
 - Unchanged: `BRAID.md`, which is the user's to edit. braid's own `weekly: 3% left` stays as the seed.
+
+## Review and CI
+
+- CI on 251b5a1 failed the git-pin rule: `test/launch.test.ts` made temp dirs without importing the pin first. It now imports the pin.
+- Review, blocking: the tests read the real `~/.braid`. Fixed with the scratch home and its guard (above).
+- Review, non-blocking: (a) comments say why the valve and the steerer's resume gap keep plain `readLimits`: those keys stay per project. (b) The `stage` field notes that later strands fill it; it is empty in shadow. (c) Skipping the lock in `paceTick` once `limits.json` exists: left as it is, because the locked re-read is cheap and keeps the seeding race safe.
 
 ## Open
 
@@ -76,7 +83,7 @@ Needs the user: none
 ## Verified
 
 - Worker gate (`npm run verify -- -Tests` with 16 files): exit 0, 225 tests, 225 pass, 0 fail, 818 s; the docs gate (tracked Markdown links and text) passed. The picker said "every test" (a shared file, `src/cli.ts`, changed). I ran the files the change reaches instead: pace, machine-limits, limits, board-limits, board-steer, board-stop, board-acting, pauses, launch, trace, trace-events, stats-compare, startup-modules, reviews, unreadable-other-items, cli. I added launch, trace and stats-compare, which spawn the built CLI or read the schema version. CI runs the rest.
-- After the gate, I changed only the race tests' child scripts and the aim line: `test/pace.test.ts` (18 pass) and `test/machine-limits.test.ts` (5 pass), rerun alone.
+- After the gate, I changed only tests (the pin in launch, the scratch home, the guard, the race tests' child scripts), two comments and the aim line. Every touched test file was rerun after the build: git-pin, launch, machine-limits, pace, pauses, board-stop, board-wake, board-hold-all, board-hold-go, holds, reviews, sprinters, pm-requests, board-acknowledge-dismiss, board-answer, board-async, board-limits, board-sends, board-several-requests, board-steer, hold-record and requests-awaited: 349 tests, 349 pass, 0 fail, 2502 s with the machine's CPU at 100% from other runs.
 - The pace and controller rules, each test failing when its rule is removed: the mutation run in "Validation".
 - Replay against the spike: log, Measured 2026-12-22 16:50Z; `run/replay-built.json`.
 - Live `braid limits` and `braid pace` at the same minute: the output above; no file was written in `~/.braid` (checked: both files absent).

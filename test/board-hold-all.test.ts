@@ -3,6 +3,7 @@
 // of those braids' threads running. And an unreadable .braid/pauses.json is "unknown", never "no hold": nothing is released or sent.
 // No test reaches a real T3 or GitHub.
 import "./support/git-pin.ts";
+import "./support/scratch-home.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

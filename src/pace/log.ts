@@ -22,6 +22,7 @@ export interface PaceRow {
   readonly strand?: string | null;
   readonly role?: string | null;
   readonly thread?: string | null;
+  /** The launch's queue stage and rank; empty in shadow, filled once launches queue (0135's later strands). */
   readonly stage?: string | null;
   readonly rank?: number | null;
   readonly waitMs?: number | null;

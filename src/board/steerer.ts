@@ -163,6 +163,7 @@ export function steerer(opts: SteererOptions): Steerer {
   let lastResume: number | null = null;
   const resumeGapMs = (root: string): number => {
     try {
+      // Plain readLimits: the resume gap is the project's own setting; only the session and weekly thresholds are machine-wide (0135).
       return readLimits(root).resumeGap * 60_000;
     } catch {
       return DEFAULT_LIMITS.resumeGap * 60_000;
