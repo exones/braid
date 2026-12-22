@@ -1,0 +1,26 @@
+{
+  "code": "q-vy12",
+  "item": "0097",
+  "kind": "plan",
+  "text": "Approve the plan of 0097 (The board never waits on git or t3): 5 strands and docs",
+  "context": "Project braid, programme pm/autonomous-dev-machine, plan row P34. Braid 0097 makes the board answer within a second and braid's commands end in seconds on a busy machine, by not waiting on slow git or t3 processes.\n\nThe brief dated from 2026-11-28 and was re-planned on 2026-12-22 against main 306e796, after measuring at 100% CPU: the board's read endpoints hold 1 s in steady state but take 9.4 s (/) and 60 s (/api/projects) right after a start; board actions take 10 to 45 s, refusals included; braid ask starts 36 git processes and takes 31 s; t3 thread list takes 50 s here and 131 s in a big project against about 1 s over T3's MCP, and the CLI's accept/next/start/launch/drop/status still use it while signed in; braid clean took 16 minutes in another project.\n\nStrands: A CLI reads T3 over the sign-in, only the item, and stops at its limit (M; f9y0, sqmn, pruw). B braid clean ends in seconds (S, after A; idea sbie). C braid ask and the request writes start fewer git processes (M, experiment). D the board's event loop never blocks (L, experiment; jni7, 5phl, zqfe, d1zk). E the board answers at once after a start and on a refused action (M, experiment). F docs (S, last).\n\nFile boundaries agreed with 0088's coordinator: 0097 owns how processes are spawned; 0088/A's fsmonitor setting stays on every git spawn; 0088/B was dropped, so d1zk is here. Runs on steady, PM-run. The answer unblocks the planning PR and the first strand, 0097/A.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "muddy basket",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T12:13:28.673Z",
+      "by": "coordinator"
+    }
+  ]
+}
