@@ -54,7 +54,7 @@ rows:
   - P41 | 0090 | Agents keep a running log and back their claims | done
   - P42 | 0091 | Checks in code for logs and evidence | done
   - P43 | 0092 | Shorter skills: a small core, rules in code, a light path | planned
-  - P44 | 0093 | Nothing personal in what agents publish | planned
+  - P44 | 0093 | Nothing personal in what agents publish | running
   - P45 | 0104 | Fast fixes and bounded threads | done
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | dropped
@@ -1077,3 +1077,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22 22:39Z: the user answered lazy-forest-nsjl A: braid clean may finish a half-deleted worktree, ignored files included (0097/B, #656); passed to its coordinator. 22:41Z: funny-table-edaa A: the pace mockups (0135/B) approved as drawn.
 - 2026-12-22 22:40Z: the user answered green-kitten-3dtt A: 0135/A (#655) gets its docs-only round, then merges into the braid branch if the re-check is clean; passed on, 0135/B builds after it.
 - 2026-12-22: the user: "Silver river A but don't take #7" (silly-river-5s8y): the release candidate ideas 1 to 6 and 8 to 10 are built, 7 (5mdn, ncxm) not. 0093 (Nothing personal in what agents publish) queued on that word, with bii6 (Refuse private details in requests) added to it; the other eight became rows P87 to P90. Limit 6 to 8 until 2026-12-24 07:00 (0089 waits on a slot without working), then 2.
+- 2026-12-22: 0093 taken from the queue and started (with bii6 added). Coordinators launched to plan: P87 mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af, P88 mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f, P89 mcp:eca7dbe6-a249-4179-85ae-786364137789, P90 mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6. The user's "build" is their word to queue each once its plan is approved. P88's branch move is a data case: its design goes to the user first.
