@@ -29,6 +29,7 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - Every command whose free text goes to a public record branch calls it at the point where the text enters, before anything is written: `ask` (text, options, context, done-when), `handover` (context), `forward --note`, `answer` (text, `--reason`), `withdraw --why`, `eta`, `wait`, `note`, the inbox's `--why`, and any other the worker finds. The list, with the search that found it, goes in report.md.
 - The refusal, on stderr or in the page: which field, each word found, what to write instead (for example "the PC", "a phone", "the user", a path relative to the repository), and that nothing was recorded.
 - The board: when the user's typed answer is refused, the text stays in its box with the refusal beside it, so they can change the words and send again.
+- The docs, where the check is described: it knows only this machine's names, so other people's names, client names and other machines' bare names pass; a passed check is no promise that the text is clean.
 - Shared: `privateIn` and `checkHoldText`, used by every hold path; the request write, used by the board's own records.
 
 ## Already decided
@@ -61,11 +62,11 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - [ ] An answer the user typed on the board is never lost by a refusal
   Proof: a page test types an answer with a planted name and sends it: the text is still in the box, the refusal is shown, nothing was recorded, and the edited text then records.
 - [ ] Ordinary text passes, and records already written still work
-  Proof: the check run over the text of every request and inbox entry on the record branches today, with the number refused per kind and each refused one judged a true or false hit in report.md, with counts and no identifiers; a false hit is fixed or named as accepted. A test closes and forwards an old record that holds a planted path.
+  Proof: the check run over the text of every request and inbox entry on the record branches today, with each refusal judged a true or false hit; report.md lists them by kind and count only, never the words themselves; a false hit is fixed or named as accepted. A test closes and forwards an old record that holds a planted path.
 - [ ] A request write starts no more git processes than before
   Proof: 0097/C's process count test passes unchanged.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-  Proof: report.md lists each doc checked as updated or unchanged.
+  Proof: report.md lists each doc checked as updated or unchanged; the doc that describes the check names its limit (only this machine's names).
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
