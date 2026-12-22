@@ -102,6 +102,7 @@ rows:
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | planned
 queue:
+  - 0192 2026-12-22T23:24:21.580Z
 ---
 # PM plan: Autonomous dev machine
 
