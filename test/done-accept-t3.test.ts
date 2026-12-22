@@ -102,8 +102,8 @@ const { t3Reach, T3_LIMIT_MS, T3_SLOW_LIMIT_MS } = (await load("../../dist/comma
   T3_SLOW_LIMIT_MS: number;
 };
 
-test("accept, next and start give a slow thread list up to 2 minutes a call; the other reads keep the board's limits", () => {
-  for (const command of ["accept", "next", "start"]) {
+test("accept, next, start and launch give a slow thread list up to 2 minutes a call; the other reads keep the board's limits", () => {
+  for (const command of ["accept", "next", "start", "launch"]) {
     const reach = t3Reach(command, {});
     assert.equal(reach.callMs, 120_000, command);
     assert.ok(reach.limit > 120_000 && reach.limit === T3_SLOW_LIMIT_MS, command);
