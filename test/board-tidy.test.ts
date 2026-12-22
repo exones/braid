@@ -19,6 +19,8 @@ const T0 = new Date("2026-12-22T10:00:00.000Z");
 const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-tidy-"));
+// No T3 database: these steps never read the user's own (the archive step is test/board-orphans.test.ts).
+process.env["BRAID_T3_DB"] = join(scratch, "no-t3.sqlite");
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
 function repo(): string {
