@@ -24,12 +24,16 @@ A request addressed to the PM (`--to pm`) whose PM has set an estimate (`braid e
 - Anything else that decides "the PM is late" from the same constants (search `PM_QUESTION_MS`, `PM_REVIEW_MS`, `routeOf`, `userSees`, push timing) follows the same rule, so the card, the Questions panel and the push agree.
 - Docs: the escalation sentence in `docs/board.md` (and the braid-pm skill wording is NOT changed: skills are the user's; name any skill sentence that now reads wrong in the report instead).
 
-## Done when
+## Completion
 
-1. A request to the PM with a future eta stays with the PM past 20/60 minutes; proof: a unit test in the board's PM routing tests (for example `test/pm-requests.test.ts`) that fails when the eta check is removed.
-2. Once the eta passes, it escalates; with no eta, behaviour is unchanged; a gone PM thread escalates even with a future eta. Proof: tests, one per case.
-3. No phone push for a request kept with the PM by its eta. Proof: a test at the push or need-line level, or the report names why the routing test covers it.
-4. `docs/board.md` updated. `npm run verify` passes; `report.md` with `## Verified` and `## Assumed or not checked`.
+- [x] A request to the PM with a future eta stays with the PM past 20/60 minutes.
+  Proof: a unit test in the board's PM routing tests (for example `test/pm-requests.test.ts`) that fails when the eta check is removed.
+- [x] Once the eta passes, it escalates; with no eta, behaviour is unchanged; a gone PM thread escalates even with a future eta.
+  Proof: tests, one per case.
+- [x] No phone push for a request kept with the PM by its eta.
+  Proof: a test at the push or need-line level, or the report names why the routing test covers it.
+- [x] `docs/board.md` updated; `npm run verify` passes; `report.md` with `## Verified` and `## Assumed or not checked`.
+  Proof: the gate output in `report.md`'s `## Verified`, and the docs diff.
 
 ## Autonomy
 
