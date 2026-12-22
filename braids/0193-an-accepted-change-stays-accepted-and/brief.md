@@ -29,7 +29,7 @@ From three inbox ideas: 2026-12-07-ljzt (a hand-off moves an accepted PR's head;
 - Related to 0097 (The board never waits on git or t3, on `braid/0097-the-board-never-waits-on-git-or-t3`): 0097/C makes request writes start fewer git processes in `src/braids/requests.ts`. 0193/A adds one folder to the record branch there and must keep 0097/C's process count. Whichever lands second adapts.
 - Related to 0191 (Braid numbers never clash, and the record branch is braid-records, planned on `plan/numbers-and-records`): it renames the record branch. Code here uses only the shared constant (`REQUESTS` in `src/braids/requests.ts`), and docs and skill text say "the record branch" without its name where they can, so whichever lands second has nothing to do.
 - Related to 0194 (Answers can be changed, and the board restarts sessions itself, planned on `plan/answers-changed-sessions-restarted`): 0194/D adds `--fresh` to `braid handoff`, so one call writes the hand-off and asks for the fresh session. The form is `braid handoff <number> --file - [--moment <word>] [--thread <id>] [--fresh]`: 0193/A builds all of it but `--fresh`. In the skills, 0193/C changes how a hand-off is written and where it lives, 0194/D how the fresh session starts. 0194/D starts after 0193. Proposed to its coordinator on 2026-12-23.
-- The PM approved the plan on 2026-12-22 (silly-ladder-q00p), with the two notes on the branch name and on a refused hand-off. The throwaway GitHub repository for 0193/B is a question to the user (thirsty-ladder-0sbb): nothing is created on GitHub before their answer.
+- The PM approved the plan on 2026-12-22 (silly-ladder-q00p), with the two notes on the branch name and on a refused hand-off. The user allowed one throwaway private GitHub repository for 0193/B on 2026-12-23 (thirsty-ladder-0sbb, "Yes, one private repository").
 - Order: A, then B, because B waits for the longer queue; then C (skills), then D (docs). If B may start first, the coordinator swaps them.
 - No compatibility with older braid versions; existing data still loads.
 - Models: Claude_Everix / claude-opus-5-6 for the coordinator, spikes and tier L; claude-sonnet-5-6 for the other workers and for reviewers; all effort=medium. No worktree with less than 30 GB free on the system drive.
@@ -44,7 +44,7 @@ From three inbox ideas: 2026-12-07-ljzt (a hand-off moves an accepted PR's head;
 - [ ] A change waiting for the user's merge can be merged at the head they saw, after a hand-off and after a pause, for a story and for a goal's final PR
   Proof: 0193/A's end-to-end test: the PR's head commit is the same before and after, the handover is still open, and `braid accept --merge` at that head succeeds.
 - [ ] braid merges strands, planning PRs, stories and final PRs in a squash-only repository
-  Proof: 0193/B's run on a real squash-only GitHub repository, with the PR links; if the user doesn't allow one, the box stays open with that reason.
+  Proof: 0193/B's run on a real squash-only GitHub repository, with the PR links.
 - [ ] The skills name the new calls and got no longer
   Proof: `git diff --stat` of `.agents/skills/` in 0193/C's PR, with word counts before and after.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated

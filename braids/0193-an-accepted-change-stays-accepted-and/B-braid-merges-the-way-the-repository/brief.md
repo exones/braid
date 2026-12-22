@@ -35,7 +35,7 @@ Expected size: about 350 lines in 6 files, half of them tests.
 
 - Starts after 0187 (Sweep #2) and 0190/E (braid accept says what happened and what to do next) are in `main`; it builds on 0190/E's messages for a failed merge.
 - No check is loosened. No option and no setting for the merge method.
-- The real run needs a throwaway private repository on the user's GitHub account, squash-only, with invented content. It is created only after the user's yes, which the coordinator passes on. braid's own repository settings are never changed. The sign-in can't delete repositories, so the user deletes it afterwards.
+- The real run needs a throwaway private repository on the user's GitHub account, squash-only, with invented content. The user allowed exactly one on 2026-12-23 (thirsty-ladder-0sbb); the worker creates it. braid's own repository settings are never changed. The sign-in can't delete repositories, so the user deletes it afterwards.
 - `braid accept --plan` doesn't check that the user approved the plan: as today, that is the coordinator's rule.
 
 ## Out of scope
@@ -45,7 +45,7 @@ Expected size: about 350 lines in 6 files, half of them tests.
 ## Completion
 
 - [ ] It is known whether `gh pr merge --merge` fails in a squash-only repository
-  Proof: the command and its output from the throwaway repository in the log. Without the user's yes: an `inferred:` line in report.md, and the box stays open.
+  Proof: the command and its output from the throwaway repository in the log.
 - [ ] braid merges a planning PR, a strand, a final PR and a story in a squash-only repository, each at the pinned head
   Proof: the throwaway repository's PRs, merged by the built CLI, with each output and each PR's `headRefOid` equal to the accepted head. Setup checked first in a readiness table: settings read back as squash-only, CLI built from this branch, scratch home folder and no real T3. Known bad case: the CLI from `main` is refused on the same repository.
 - [ ] Afterwards the items read Done, `braid ci` answers for the braid branch, and `braid clean --yes` removes the merged branches and worktrees
