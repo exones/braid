@@ -98,6 +98,7 @@ rows:
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
 queue:
+  - 0093 2026-12-22T22:51:36.297Z
 ---
 # PM plan: Autonomous dev machine
 
