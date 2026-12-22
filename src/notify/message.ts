@@ -229,7 +229,7 @@ function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
 export type PushLane = "Waiting" | "In Review";
 const laneOf = (need: Need): PushLane => (need.kind === "review" ? "In Review" : "Waiting");
 
-/** The push `forUser` calls for, or none. `quiet`: the codes of the requests in Not active (0183/B), which push nothing while they are. */
+/** The push `forUser` calls for, or none. `quiet`: the codes of the requests in Not active (0183/B) or snoozed (0183/C), which push nothing while they are. */
 function pushOf(repo: string, id: string, title: string, lane: PushLane, need: Need | null | undefined, fallback: string | null, quiet: ReadonlySet<string>): Push[] {
   const rule = forUser(need, fallback);
   if (need == null || rule === null || (need.code !== undefined && quiet.has(need.code))) {
@@ -249,8 +249,8 @@ export function pushesOf(board: BoardData): Push[] {
   const out: Push[] = [];
   const merges = new Map<string, { link: string | null; items: Forward[] }>();
   const running = new Set((board.programmes ?? []).filter(livePm).map((p) => p.slug));
-  // A question in Not active pushes nothing (0183/B): its key leaves the sent ones, so its return pushes once.
-  const quiet = new Set((board.questions ?? []).flatMap((q) => (q.inactive == null ? [] : [q.code])));
+  // A question in Not active (0183/B) or snoozed (0183/C) pushes nothing: its key leaves the sent ones, so its return pushes once.
+  const quiet = new Set((board.questions ?? []).flatMap((q) => (q.inactive == null && q.snoozed == null ? [] : [q.code])));
   // A programme's own pushes: the PM's request on it, else its stall; what the PM forwarded from its braids. Done and stopped ones push nothing.
   for (const p of board.programmes ?? []) {
     if (!livePm(p)) {

@@ -11,6 +11,8 @@ import { busy, programmeOfBraid, type Programme } from "./programme.js";
 import { rankQuestions, type About, type Asker, type Badge, type Inactive, type Owner, type Rank } from "./question-list.js";
 import { CLOSED_KEPT, openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
+import { backNow, snoozedNow } from "./snoozed.js";
+import type { Snooze } from "../braids/snooze.js";
 
 export interface Question {
   readonly code: string;
@@ -33,6 +35,10 @@ export interface Question {
   readonly about: About | null;
   /** Why it is out of the list (0183/B, decision 8): its braid is held, queued or not started; null when it is active. */
   readonly inactive: Inactive | null;
+  /** The user snoozed it, or its programme (0183/C): until when; null when it isn't. Snoozed beats Not active (decision 16). */
+  readonly snoozed: Snooze | null;
+  /** It came back from a snooze that ended by its time (ISO, the end): marked "back from snooze"; null otherwise. */
+  readonly back: string | null;
   /** The badge that is true (0183/B, decision 10); null: the row says what it blocks, or nothing. */
   readonly badge: Badge | null;
   readonly blocks: readonly string[];
@@ -216,7 +222,10 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
     }
     const via = "via" in routed ? routed.via : null;
     const escalated = via === "timeout" || via === "gone" ? viaNote(via, r, sig.now).trim().replace(/^\(the/, "The").replace(/\)$/, "") : null;
-    const since = "via" in routed ? routed.since : r.at;
+    // Back from a snooze, it reached the user again when the snooze ended: newest first puts it at the top of its group (decision 12).
+    const back = backNow(r, sig);
+    const reached = "via" in routed ? routed.since : r.at;
+    const since = back !== null && back > reached ? back : reached;
     const about = aboutOf(r, slug === null ? undefined : bySlug.get(slug), byId);
     // The braid it belongs to, or the one a programme's request is about; null for a programme's own (or a row with no braid yet).
     const braid = slug === null ? r.id.slice(0, 4) : (about?.id?.slice(0, 4) ?? null);
@@ -243,6 +252,8 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
       asker: slug !== null || askerOf(r) === "pm" || via === "forwarded" ? "pm" : "coordinator",
       about,
       inactive,
+      snoozed: snoozedNow(r, sig),
+      back,
       badge,
       blocks,
       rank: rankOf(r, escalated !== null, blocks, badge),

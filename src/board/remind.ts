@@ -4,13 +4,14 @@
 //     (src/board/waits.ts), not before the addressee's estimate (`braid eta`), recorded as a `reminded` event by the board;
 //   - a wait past its estimate is escalated once per estimate: under a PM, the PM gets one message, recorded as a `reminded`
 //     event with the cause as its reason.
-// A held or paused braid, asking or waited on, is skipped. Nothing goes to the user. As the wake: send first, record after
+// A held or paused braid, asking or waited on, is skipped, and so is a snoozed request (0183/C). Nothing goes to the user. As the wake: send first, record after
 // (the event is the memory); a failed send records nothing and is tried at the next refresh.
 import { addEventAsync, handleOf, isQueued, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
 import { clock } from "./pause.js";
 import type { T3Runner } from "./t3.js";
 import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, queueReminderDue, remindable, reminderDue, type Addressee } from "./waits.js";
 import { safeText, type Waker } from "./wake.js";
+import { snoozedNow } from "./snoozed.js";
 
 /** "braid 0002 is merged into main", "PR #5 is merged", "answered". */
 function doneWords(doneWhen: string, now: Date): string {
@@ -72,7 +73,8 @@ export function reminder(t3: T3Runner): Waker {
     const held = good.sig.pauses ?? new Map();
     const plans = good.sig.plans;
     for (const r of (await loadRecordAsync(root)).requests.filter(remindable)) {
-      if (held.has(braidOfId(r.id) ?? "") || (r.to !== undefined && held.has(r.to))) {
+      // A snoozed request (0183/C) reminds nobody until its time.
+      if (held.has(braidOfId(r.id) ?? "") || (r.to !== undefined && held.has(r.to)) || snoozedNow(r, good.sig) !== null) {
         continue;
       }
       const pm = pmThreadOf(braidOfId(r.id) ?? "", plans);

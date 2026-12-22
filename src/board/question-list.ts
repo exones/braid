@@ -107,8 +107,18 @@ export interface Inactive {
 export const BADGES = ["stops braid", "can't start", "stops programme"] as const;
 export type Badge = (typeof BADGES)[number];
 
-/** Whether a question is in the list and the counts: not in Not active. A question without the field (an older server) is. */
-export const isActive = (q: { readonly inactive?: Inactive | null }): boolean => q.inactive == null;
+/** A snoozed question's snooze as the panel reads it (0183/C): until when, its own or its programme's, since when. */
+export interface Snoozed {
+  readonly until: string;
+  readonly by: "question" | "programme";
+  readonly at: string;
+}
+
+/** Whether a question is snoozed now (0183/C); a question without the field (an older server) isn't. */
+export const isSnoozed = (q: { readonly snoozed?: Snoozed | null }): boolean => q.snoozed != null;
+
+/** Whether a question is in the list and the counts: neither snoozed nor in Not active. A question without the fields (an older server) is. */
+export const isActive = (q: { readonly inactive?: Inactive | null; readonly snoozed?: Snoozed | null }): boolean => q.inactive == null && !isSnoozed(q);
 
 /** Whom a request belongs to: its programme (a programme's own request, or a braid in one), its braid (null for a programme's own), and the title of whichever is named. */
 export interface Owner {
@@ -129,6 +139,7 @@ export interface Groupable extends Rankable {
   readonly owner: Owner;
   readonly asker: Asker;
   readonly inactive?: Inactive | null;
+  readonly snoozed?: Snoozed | null;
 }
 
 /** Escalated requests and T3 approvals: pinned on top in every grouping. */
@@ -180,10 +191,25 @@ export function filterQuestions<T extends Groupable>(questions: readonly T[], f:
  */
 export const shownCount = <T extends Groupable>(questions: readonly T[], f: QuestionFilter): number => filterQuestions(questions.filter(isActive), f).length;
 
-/** The questions of the list and of the folded Not active group (0183/B), each in the panel's urgency order. */
-export function splitActive<T extends Rankable & { readonly inactive?: Inactive | null }>(questions: readonly T[]): { readonly active: T[]; readonly notActive: T[] } {
+/** The questions of the list and of the folded Not active (0183/B) and Snoozed (0183/C) groups, each in the panel's urgency order. Snoozed beats Not active (decision 16). */
+export function splitActive<T extends Rankable & { readonly inactive?: Inactive | null; readonly snoozed?: Snoozed | null }>(questions: readonly T[]): { readonly active: T[]; readonly notActive: T[]; readonly snoozed: T[] } {
   const all = rankQuestions(questions);
-  return { active: all.filter(isActive), notActive: all.filter((q) => !isActive(q)) };
+  return { active: all.filter(isActive), notActive: all.filter((q) => !isActive(q) && !isSnoozed(q)), snoozed: all.filter(isSnoozed) };
+}
+
+/** The Snoozed group (0183/C): the questions snoozed by themselves, then one part per snoozed programme with the questions it covers; each part soonest end first. */
+export function snoozedGroups<T extends { readonly snoozed?: Snoozed | null; readonly project: string; readonly owner: Owner }>(questions: readonly T[]): { readonly own: T[]; readonly programmes: { readonly key: string; readonly project: string; readonly programme: string; readonly until: string; readonly items: T[] }[] } {
+  const until = (q: T): string => q.snoozed?.until ?? "";
+  const own = questions.filter((q) => q.snoozed?.by === "question").sort((a, b) => until(a).localeCompare(until(b)));
+  const keys = [...new Set(questions.flatMap((q) => (q.snoozed?.by === "programme" && q.owner.programme !== null ? [`${q.project}/${q.owner.programme}`] : [])))].sort();
+  return {
+    own,
+    programmes: keys.map((key) => {
+      const items = questions.filter((q) => q.snoozed?.by === "programme" && `${q.project}/${q.owner.programme ?? ""}` === key);
+      const first = items[0];
+      return { key, project: first?.project ?? "", programme: first?.owner.programme ?? "", until: first === undefined ? "" : until(first), items };
+    }),
+  };
 }
 
 /** The braids a filter names that have no open request among `questions`: the panel says so in a line of its own. */
@@ -254,9 +280,9 @@ export function groupQuestions<T extends Groupable>(questions: readonly T[], by:
  * holds the keys of the folded ones; a folded project hides its programmes and braids too), then Not active when it is unfolded.
  * After an answer the next question is taken from this order only, so it never opens out of sight.
  */
-export function visibleOrder<T>(grouped: { readonly pinned: readonly T[]; readonly groups: readonly QuestionGroup<T>[] }, shut: ReadonlySet<string>, notActive: readonly T[], notActiveOpen: boolean): T[] {
+export function visibleOrder<T>(grouped: { readonly pinned: readonly T[]; readonly groups: readonly QuestionGroup<T>[] }, shut: ReadonlySet<string>, notActive: readonly T[], notActiveOpen: boolean, snoozed: readonly T[] = [], snoozedOpen = false): T[] {
   const open = (g: QuestionGroup<T>): T[] => (shut.has(g.key) ? [] : g.children.length > 0 ? g.children.flatMap(open) : [...g.items]);
-  return [...grouped.pinned, ...grouped.groups.flatMap(open), ...(notActiveOpen ? notActive : [])];
+  return [...grouped.pinned, ...grouped.groups.flatMap(open), ...(notActiveOpen ? notActive : []), ...(snoozedOpen ? snoozed : [])];
 }
 
 /** One kind's share of a card's open requests: the act word and how many. */
@@ -284,8 +310,8 @@ export function countByKind(acts: readonly (string | undefined)[]): KindCount[] 
  * filtered panel always agree (FYIs, a finished programme's requests and a braid's own included).
  */
 export function ownerQuestions<T extends Groupable>(questions: readonly T[], owner: { readonly programme: string } | { readonly braid: string }): T[] {
-  // A programme's chip leaves Not active out; a braid card's own chip still counts it (0183/B, decision 9).
-  return "programme" in owner ? filterQuestions(questions.filter(isActive), { ...NO_FILTER, programmes: [owner.programme] }) : filterQuestions(questions, { ...NO_FILTER, braids: [owner.braid] });
+  // A programme's chip leaves Not active out; a braid card's own chip still counts it (0183/B, decision 9). Neither counts a snoozed one (0183/C): the card shows its badge.
+  return "programme" in owner ? filterQuestions(questions.filter(isActive), { ...NO_FILTER, programmes: [owner.programme] }) : filterQuestions(questions.filter((q) => !isSnoozed(q)), { ...NO_FILTER, braids: [owner.braid] });
 }
 
 /** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */
