@@ -1,0 +1,26 @@
+{
+  "code": "q-x7gr",
+  "item": "0135",
+  "kind": "plan",
+  "text": "Approve the re-plan of 0135 (Work at the pace of the usage): spike 0135/F (Hard cases of the pacing design) first, the settled model written in",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage): a scheduler that keeps agent launches on pace with each provider's usage window, through slots per provider account, a gate at braid launch and a ranked queue with aging. Planned on 2026-12-05 and held until 2026-12-22. The user's go came with a settled model (funny-potato-ec12, A to all) and a request for a spike first that hunts the design's hard cases before any code.\nRe-plan: a new first strand 0135/F (Hard cases of the pacing design, spike, tier M, report only, about 4 hours). It covers 16 named cases plus any it finds; for each: what goes wrong, how likely (measured from the trace database's 17 days of limit snapshots and 199k calls where possible), how it shows, the change to the plan, and a severity. It also replays the planned controller over the recorded history, for one machine and for two. 0135/A now depends on it.\nThe settled model is written into the braid's binding decisions; planning decisions 5, 7, 10, 11 and 14 are amended to it, and strands A to D are touched where it changes them. Related 0171 added.\nAfter 0135/F merges, the coordinator rewrites 0135/A to 0135/E from its findings and sends the amended plan to the PM again before 0135/A starts.\nMain merged into the braid branch (78de003c). The re-plan is on branch plan/0135-hard-cases at 16160324, not yet on the braid branch.\nUnblocks: the spike's launch.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "tiny otter",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T13:21:56.941Z",
+      "by": "coordinator"
+    }
+  ]
+}
