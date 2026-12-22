@@ -30,8 +30,9 @@ Open (seen, not changed): on a whole worktree, `assume-unchanged` or `skip-workt
 Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
 
 Decisions: signed in, `readItem` waits for the sign-in read before it starts the blocking GitHub and git reads, because the read only runs when the event loop does and a minute of blocked loop used up its budget; the cost is the T3 time (about 6 s) in series.
+User decision (request lazy-forest-nsjl, 2026-12-22): "A. Yes, delete ignored files too, as a normal clean does". The half-deleted delete stays, ignored files included, with no extra listing of files such as `.env`.
 For later items: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
-Needs the user: **open, not decided** (the PM is asking): whether `braid clean` may delete a half-deleted folder, ignored files included, as it does when it removes a whole worktree. The PR doesn't merge before the answer.
+Needs the user: none
 
 ## Impact
 
@@ -43,7 +44,7 @@ Needs the user: **open, not decided** (the PM is asking): whether `braid clean` 
 
 ## Verified
 
-- Gate: GATELINE
+- Gate: `npm run verify` (the picker's suggestion) on the last code commit 3d9927c68: 1639 tests, 1639 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b5.log`); later commits change only report and log.
 - Half-deleted worktree: `test/clean-leftovers.test.ts`, "a clean stopped part-way through a delete is finished by the next run": dry run removes nothing; `--yes` removes the folder, record and branch; the folder with an untracked file stays.
 - A locked half-deleted worktree is not touched: folder, record, lock and local branch are there afterwards: "a half-deleted worktree under a lock other than T3's…".
 - A half-deleted folder with uncommitted or untracked files is kept and they are named: "keeps modified and staged files, whatever git's config or index flags hide" (modified, staged, `--assume-unchanged`, `--skip-worktree`, `core.ignoreStat`) and "keeps untracked files that are not ignored…" (a user config with `core.excludesFile` ignoring the file and `status.showUntrackedFiles=no`; `temp/` and an empty file; seven files: five named and "(7 in all)").
