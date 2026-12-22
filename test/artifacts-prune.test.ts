@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { configureRepo } from "./support/git-setup.ts";
 import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -37,6 +38,7 @@ function home(repo: string, files: readonly string[]): string {
 function project(cites = ""): string {
   const root = mkdtempSync(join(scratch, "proj-"));
   git(root, "init", "-q", "-b", "main");
+  configureRepo(root, { user: ["Test", "test@example.com"] });
   mkdirSync(join(root, "braids", "0005-old"), { recursive: true });
   writeFileSync(join(root, "braids", "0005-old", "log-1.md"), `Measured: see ${cites}\n`);
   git(root, "add", "-A");
