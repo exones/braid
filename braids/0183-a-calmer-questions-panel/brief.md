@@ -79,13 +79,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or 
 
 ## Completion
 
-- [ ] The panel is left of the lanes with a width the user drags and finds again after a reload; no lane is narrower than the approved minimum at 1280, 1400, 1600 and 1920 px
+- [x] The panel is left of the lanes with a width the user drags and finds again after a reload; no lane is narrower than the approved minimum at 1280, 1400, 1600 and 1920 px
   Proof: 0183/B's measured lane and panel widths at the four window widths on the demo board, with its screenshots; the same measurement on `main` is the known bad case (lanes of about 100 px at 1400 px, per the leftover).
-- [ ] Questions of held, queued and not started braids are folded under Not active and out of the count, and return when the braid runs; the ones it can't start without stay
+- [x] Questions of held, queued and not started braids are folded under Not active and out of the count, and return when the braid runs; the ones it can't start without stay
   Proof: 0183/B's tests, one case per line of decision 8, and a demo-board run where releasing a hold brings a question back.
-- [ ] A PM's question names its braid, strand or row, and the filter, the badge and the folding follow it; "stops" shows only when true
+- [x] A PM's question names its braid, strand or row, and the filter, the badge and the folding follow it; "stops" shows only when true
   Proof: 0183/B's tests on PM requests with and without `about`, and on a programme with and without a running braid.
-- [ ] A question or programme can be snoozed from the desktop and the phone; it leaves the list, counts, cards and pushes everywhere, returns by itself, and its asker is told once
+- [x] A question or programme can be snoozed from the desktop and the phone; it leaves the list, counts, cards and pushes everywhere, returns by itself, and its asker is told once
   Proof: 0183/C's tests, and a run with two boards on two clones of one test repository: a snooze on one shows on the other after its refresh.
-- [ ] Docs from BRAID.md `docs` are true for the whole braid, and the braid-pm skill names the new flags
+- [x] Docs from BRAID.md `docs` are true for the whole braid, and the braid-pm skill names the new flags
   Proof: 0183/C's report lists each doc checked as updated or unchanged, and shows the skill's diff.
