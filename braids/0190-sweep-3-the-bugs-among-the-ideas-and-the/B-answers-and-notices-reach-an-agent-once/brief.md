@@ -41,15 +41,23 @@ Expected size: 4 entries, about 11.5 h of work by triage.md's estimates.
 
 - Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
 
+## Plan
+
+1. notices.ts: a sender may give the gate a `sent` callback, called right after its combined send; the wake writes its mark (or `met`) there instead of at the next refresh. A click takes the same notice out of the queue, and waits for one being sent (3x6f).
+2. notices.ts: three sends that T3 answers with "thread was not found" give the thread up, with one log line. Every other failure goes on as before (ojzo(2)).
+3. wake.ts: an answer held back, or older than an hour, says when it was given, and that the turn can end if it was acted on (qszu).
+4. notifier.ts: a limit push on a file the notifier never wrote leaves a marker, so the next refresh is still the first run; `writeSent` is unchanged (xqn5(6)).
+5. Tests in test/board-wake-once.test.ts and test/notify.test.ts, red on the old code; docs/board.md.
+
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 4 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
