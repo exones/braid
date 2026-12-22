@@ -98,7 +98,7 @@ rows:
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | planned
-  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | planned
+  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | queued
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | planned
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
@@ -1089,3 +1089,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: P87 is braid 0193 (An accepted change stays accepted, and squash merges work); PM approved the plan (silly-ladder-q00p A): A after 0187 is in main, B after 0190/E, C skills (the user merges), D docs. thirsty-ladder-0sbb (one throwaway private squash-only repository on the user's account, for the proof) forwarded to the user, PM recommends A. Three planners took number 0191 at once tonight: a live case for 0191.
 - 2026-12-23: P89 is braid 0194 (Answers can be changed, and the board restarts sessions itself); PM approved the plan (silly-chair-d87i A). Mockups (0194/A) can start at once and go to the user; B, C, D after 0190's early PR, 0097/C and 0187/D; D also after 0193/A, which changes braid handoff too.
 - 2026-12-23 00:35: the PC at 100% CPU, 3 GB memory free (four verify runs at 12 threads each, antivirus, git, 10 GB WSL); T3 slow, its Claude usage reading stopped at 23:49 (77% left then), so no limit pause works until it reads again. All six running coordinators told: one local test run per braid, about 15 test files, no further workers. 0192 (gates wait for a slot) is the fix. T3 not restarted: it would interrupt the agents, the user's call. 0135/A merged into its braid branch (#655), 0135/B building.
+- 2026-12-23: 0191 (Braid numbers never clash) Planned (#670) and queued behind 0192. Its Go needs: golden-wagon-eaxf answered, 0097/C and 0093 in main.
