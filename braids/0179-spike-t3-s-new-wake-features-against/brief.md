@@ -22,6 +22,7 @@ The T3 features to check (release notes quoted in ideas gq91 and 5gvn):
 6. Delegates slow down when a provider reports a limit; stalled 429 retries no longer imply quota exhaustion.
 7. A read-only `t3 usage` CLI: limits, tokens, costs (#13920; `t3 usage limits` waits for HTTP quota sources, #60275).
 8. Candidate wake path, from Claude Code (idea gdop, item 5): MCP event subscriptions (opt-in beta, Claude Code 2.1.349), with T3's MCP events, as a way for the board to wake a coordinator without a queued thread message.
+9. A parent watching a PR for its child. Delegated children have `link_pull_request` but no `watch_pull_request` / `unwatch_pull_request` (measured 2026-11-25 in 0060, S8, and 2026-12-02 in 0104), and T3's guidance says "Delegated children never watch". But `watch_pull_request` takes a `threadId` parameter (and `environmentId`). Probe, on scratch threads and a scratch PR only: can a top-level parent call `watch_pull_request` with a child's `threadId`, and does T3 then wake the child (not the parent) on failed or passed checks, keep the child Working while it waits, and wake the parent when that child run ends? No documented reason for the child limit was found; record what T3's tool descriptions and release notes say about it. (Added at the user's request, 2026-12-22, through the PM.)
 
 Expected size: no product code; report.md of about 250 lines, `sources.md`, and a `run/` folder with the probe transcripts and readings.
 
@@ -46,6 +47,7 @@ The report's table covers at least these braid mechanisms and rules, each with a
 
 - the "no background command, foreground waits only once" rule (D77, braid-worker "Wait once") and the memory rule "wait for CI in the foreground" (a background Bash with `t3_background_wait` raced T3's query close);
 - `braid pr wait` for agents that can't watch a PR (D118), and the coordinator's PR watches;
+- a parent-held watch on the child's thread, replacing the child's blocking `braid pr wait` (feature 9);
 - the board's wake on met requests (`src/board/wake.ts`) and its handling of `mcp:<uuid>` thread ids (jtxm);
 - reports of top-level (`t3_thread_launch`) threads reaching their launcher (aof4) versus `delegate_task` results;
 - a stuck permission prompt reaching the coordinator, PM or board (2h9i, kth9) versus a child waking its parent;
@@ -75,7 +77,7 @@ The report's table covers at least these braid mechanisms and rules, each with a
 
 - [ ] T3 0.1.18 stable or later is installed and each probe's setup is checked before it runs
   Proof: a readiness table in report.md and `run/readiness.md`, expected next to live: `t3 --version` (0.1.18+, a stable release, not a nightly), the Claude Code version (for MCP event subscriptions, 2.1.349+), the T3 server running, the probe project and threads named. Below 0.1.18 stable (#13920, #60275, #60353 and #60477 are missing from 0.1.17) the spike stops and reports, with no verdict.
-- [ ] Each of features 1 to 5 (launch-finish notice, child wakes parent, queued turns behind auto steers and across linked agents, launch notice to a caller in its turn, Claude child kept open for held background notices) is probed live, at least three runs each, with its known bad case
+- [ ] Each of features 1 to 5 and 9 (launch-finish notice, child wakes parent, queued turns behind auto steers and across linked agents, launch notice to a caller in its turn, Claude child kept open for held background notices, a parent's PR watch on a child's thread) is probed live, at least three runs each, with its known bad case
   Proof: transcripts or readings in `run/`, per feature: the setup, what was sent, whether and when the wake or delivery arrived, three or more runs with the count that worked. The known bad case per probe is the failure braid saw (a lost wake, a send stuck behind a turn, a background notice dropped when the turn ends); a probe that can't produce that failure on the old path, or can't tell arrival from coincidence, is reported as "can't tell", not as a pass.
 - [ ] The background-wait question is settled with evidence: can a coordinator or worker again run a background command or `braid pr wait` and be woken, without the session dying (D77)
   Proof: the competing answers are "safe on 0.1.18", "still unsafe" and "safe only for Claude children"; the deciding finding is repeated runs (at least five) of a background command ending after the turn ended, with the wake arriving or not and the session alive or not, in `run/`. The verdict names which rule (D77, the memory's foreground CI rule, `braid pr wait`) it drops or keeps.
