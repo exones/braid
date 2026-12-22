@@ -24,6 +24,25 @@
       "at": "2026-12-22T11:32:41.377Z",
       "by": "pm",
       "text": "PM live check passed at 990d2aa4 (5/5: held release pushes once; question and programme snooze tell once, survive a restart, come back and push once; corrupt/newer snooze file shows the question; panel width kept after reload, lanes >=160 px). CI green, final review not blocking. The user merges (braid-pm paragraph). Minor findings filed as an idea."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T11:41:39.301Z",
+      "by": "user",
+      "text": "Merge now: Merge #639 at 990d2aa49cd5857c8e42d7c4dbb4305c060895b6, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T11:41:39.303Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T11:41:39.303Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
