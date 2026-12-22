@@ -56,6 +56,15 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
 /** The live threads of every project, subagents included. */
 export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
 
+/** The unsettled threads of every project, subagents included: the tidy step's list (src/board/tidy.ts). */
+export const listUnsettled = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false });
+
+/** T3's project id of a repository's main checkout; null when T3 has no project there. */
+export async function projectIdAt(client: McpClient, root: string): Promise<string | null> {
+  const folder = normPath(mainCheckout(root));
+  return str((await pages(client, "t3_project_list", "projects", {})).find((p) => normPath(str(p["workspaceRoot"]) ?? "") === folder)?.["id"]);
+}
+
 /** Every thread of every project, subagents included, in any status. */
 export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
 
@@ -256,9 +265,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
 
     const resolveId = async (client: McpClient): Promise<string> => {
       if (projectId === null) {
-        const folder = normPath(mainCheckout(root));
-        const found = (await pages(client, "t3_project_list", "projects", {})).find((p) => normPath(str(p["workspaceRoot"]) ?? "") === folder);
-        projectId = str(found?.["id"]);
+        projectId = await projectIdAt(client, root);
         if (projectId === null) {
           throw new McpError("error", `T3 has no project at ${mainCheckout(root)}`);
         }

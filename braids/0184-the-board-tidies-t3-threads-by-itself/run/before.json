@@ -1,0 +1,5 @@
+{"listedAt":"2026-12-21T23:41Z","call":"t3_thread_list {allProjects, includeSubagents, titleContains: tidyscratch}","counts":{"unsettled (all projects)":74,"snoozed (all projects)":13},"threads":[
+{"threadId":"mcp:1d7d5e33-5501-4715-aaa0-5ac1c3bdd4eb","title":"💻 tidyscratch 0902 worker: Scratch done braid (0184 live run)","status":"idle","settled":false,"snoozed":false,"snoozedUntil":null,"pinned":false,"waitingForInput":false,"parentThreadId":null,"createdBy":"agent"},
+{"threadId":"mcp:3c50cf1e-4e5e-45de-8f04-df6089d04f29","title":"🧠 tidyscratch 0902 coordinator: Scratch done braid (0184 live run)","status":"idle","settled":false,"snoozed":false,"snoozedUntil":null,"pinned":false,"waitingForInput":false,"parentThreadId":null,"createdBy":"agent"},
+{"threadId":"mcp:276a2f24-88fc-4342-a543-4ea9304ab127","title":"🧠 tidyscratch 0901 coordinator: Scratch queued braid (0184 live run)","status":"idle","settled":false,"snoozed":false,"snoozedUntil":null,"pinned":false,"waitingForInput":false,"parentThreadId":null,"createdBy":"agent"}
+]}
