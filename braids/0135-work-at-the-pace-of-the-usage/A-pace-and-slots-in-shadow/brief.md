@@ -48,6 +48,18 @@ Expected size: about 1,200 lines in 12 files (the spike's changes add about 150,
 - Any board page change: 0135/B.
 - Skills: 0135/D.
 
+## Plan
+
+1. **Machine-wide thresholds** (`src/braids/machine-limits.ts`): `~/.braid/limits.json` (version 1, `sessionLeft`, `weeklyLeft`, where each came from). `readLimits(root)` stays the plain `BRAID.md` parse; a new `limitsHere(root, home)` lays the machine values over it, and every threshold reader switches to it (`braid limits`, the board's view and pause, `braid pauses`, the pace). With no file the values are seeded in memory from the lowest `session`/`weekly` among `~/.braid/projects.json`'s projects (the current project when the list is empty; default 10% left); the seed is written once, under the lock, by the acting board's pace tick or by `braid limits set`, never by a plain read. A corrupt or newer file: one note, the defaults, never rewritten. `braid limits` shows the values and their source, one note per project whose key differs; `braid limits set session|weekly "<n>% left"`.
+2. **The pace** (`src/pace/window.ts`): per window gap = elapsed − used ÷ aim (aim = threshold − `aim` points), a passed reset reads 0/0, a window under a day counts only over pace, the tighter window wins, no reset or length means no pace; readings older than `pace-stale` read as no pace. `WindowReading` keeps `windowMins`.
+3. **The controller** (`src/pace/controller.ts`, pure): one step from the slots, the in-use count, the gap, the reading's time and the paused flag; +1/+2 capped at in use + 1 (which also decays), −1, to the floor or 1 considerably over, floor `0|1`, one move per period and per new reading, none while paused, restart from in use after a resume; `reading-drop` detection.
+4. **State** (`src/pace/state.ts`): `~/.braid/pace.json` (version, mode, settings, per provider slots, last move, last reading, in use and its time, paused, windows, reservations), locked read-modify-write; unreadable or newer: reported, never rewritten.
+5. **Decision log** (`src/pace/log.ts`, `src/trace/db.ts`): schema 2 adds `pace_decisions` by a numbered migration (v1 untouched), written only with tracing on; allow-list test extended.
+6. **The board's tick** (`src/pace/tick.ts`, wired in `src/commands/board.ts` for real runs only, called from the steerer's tick): per provider this board acts for, count working workers and reviewers from the snapshots, expire reservations (seen working, idle asker with no child, 20 minutes), step, write, log.
+7. **`braid launch`** (`src/pace/launch.ts`): after the limits check and every refusal, for a worker or reviewer: mode off: nothing; no live lease, unreadable `pace.json`, stale in-use count: grants and says so; else under the lock, a reservation or `would queue: n of n slots in use`, on standard error so the JSON is unchanged. `--child` ties the reservation (`child-recorded`).
+8. **`braid pace`** (`src/commands/pace.ts`): status (`--json`), `off|shadow|on`, `set <key> <value>` (aim, pace-stale, floor, period, reservation), `log [--since]`.
+9. Tests per Completion box, the spike's replay rerun against the built controller (`run/` of this strand), docs (`docs/cli.md`, `docs/board.md`, `docs/decisions.md`, README if it lists commands).
+
 ## Completion
 
 - [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the aim, the threshold minus 5 by default; the tighter window wins, a window with no reset or length has no pace)

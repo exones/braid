@@ -1,12 +1,12 @@
 // The trace database (0132): one local SQLite file per user, opened only when tracing is on. The whole schema is created
 // here at once (version 1), so later strands fill tables rather than change the format; a later change is a numbered
-// migration. Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
+// migration (`MIGRATIONS`): each adds tables and changes none of the earlier ones (2: the pace's decision log, 0135). Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
 // tool inputs or outputs (the privacy rule; `ALLOWED_COLUMNS` is checked by a test).
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const BUSY_MS = 5_000;
 
 export class TraceError extends Error {}
@@ -21,6 +21,27 @@ export const ALLOWED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   limits: ["id", "at", "provider", "window", "used_pct", "resets_at"],
   prices: ["model", "since", "input", "cache_read", "cache_write_5m", "cache_write_1h", "output", "reasoning"],
   cursors: ["file", "session", "agent", "project", "size", "offset", "head", "title", "hint", "role"],
+  pace_decisions: ["id", "at", "provider", "window", "gap", "band", "slots_before", "slots_after", "in_use", "kind", "project", "braid", "strand", "role", "thread", "stage", "rank", "wait_ms"],
+};
+
+/** The verdicts and moves the pace logs (0135, decision 17, S4, S6): labels only. */
+export const PACE_KINDS = ["move", "start", "resume", "granted", "would-queue", "queued", "reserved", "expired", "seen-working", "asker-idle", "child-recorded", "reading-drop", "in-use-unknown", "no-board", "unreadable", "served-by-age"] as const;
+
+/**
+ * The numbered migrations after version 1, by the version they bring the database to. Each only adds: a table, an index.
+ * 2 (0135, decided by the user 2026-12-05): the pace's decision log, one row per slot move and per launch verdict.
+ */
+export const MIGRATIONS: Readonly<Record<number, string>> = {
+  2: `
+CREATE TABLE pace_decisions (
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, provider TEXT NOT NULL, window TEXT, gap REAL, band TEXT
+    CHECK (band IS NULL OR band IN ('wildly-under', 'under', 'on', 'over', 'considerably-over')),
+  slots_before INTEGER, slots_after INTEGER, in_use INTEGER,
+  kind TEXT NOT NULL CHECK (kind IN (${PACE_KINDS.map((k) => `'${k}'`).join(", ")})),
+  project TEXT, braid TEXT, strand TEXT, role TEXT, thread TEXT, stage TEXT, rank INTEGER, wait_ms INTEGER
+);
+CREATE INDEX pace_decisions_at ON pace_decisions (at);
+`,
 };
 
 // Times are milliseconds since the epoch (INTEGER); token counts INTEGER.
@@ -116,7 +137,7 @@ export function openTrace(path: string, now: Date = new Date()): DatabaseSync {
         version = versionOf(db);
         if (version === 0) {
           db.exec(SCHEMA);
-          db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', ?), ('created', ?)").run(String(SCHEMA_VERSION), now.toISOString());
+          db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', '1'), ('created', ?)").run(now.toISOString());
           const price = db.prepare("INSERT INTO prices (model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
           for (const p of SEED_PRICES) {
             price.run(p.model, p.since, p.input, p.cache_read, p.cache_write_5m, p.cache_write_1h, p.output, p.reasoning);
@@ -127,11 +148,30 @@ export function openTrace(path: string, now: Date = new Date()): DatabaseSync {
         db.exec("ROLLBACK");
         throw error;
       }
+      version = versionOf(db);
     }
+    migrate(db, version);
     return db;
   } catch (error) {
     db.close();
     throw error;
+  }
+}
+
+/** Brings a database at `from` to `SCHEMA_VERSION`, one migration per transaction; another process may have run one meanwhile. */
+function migrate(db: DatabaseSync, from: number): void {
+  for (let v = from + 1; v <= SCHEMA_VERSION; v++) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      if (versionOf(db) < v) {
+        db.exec(MIGRATIONS[v] ?? "");
+        db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(v));
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
 }
 

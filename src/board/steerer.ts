@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { planRuns } from "../braids/sprinters.js";
 import { primeHolds } from "../braids/holdrecord.js";
@@ -84,6 +85,10 @@ export interface SteererOptions {
   readonly mcp?: () => McpClient | null;
   /** The board's shared live thread list (0080/F); absent: the tick lists the live threads itself. */
   readonly live?: () => Promise<readonly Record<string, unknown>[]>;
+  /** Where the machine thresholds are read (`~/.braid` unless given). */
+  readonly home?: string;
+  /** The pace (0135, src/pace/tick.ts): run once per tick after the pause steps with the snapshots and the providers this board acts for; absent: none. */
+  readonly pace?: (projects: readonly { readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
 }
 
 export interface Steerer {
@@ -168,7 +173,8 @@ export function steerer(opts: SteererOptions): Steerer {
 
   const linesOf = (root: string): { lines: ModelLine[]; limits: ReturnType<typeof readLimits> } | null => {
     try {
-      return { lines: readModelLines(root), limits: readLimits(root) };
+      // The thresholds are the machine's (0135, src/braids/machine-limits.ts); the other keys the project's.
+      return { lines: readModelLines(root), limits: limitsHere(root, opts.home) };
     } catch (error) {
       if (error instanceof LimitsError) {
         return null;
@@ -987,6 +993,11 @@ ${c.pause.provider ?? ""}`;
       blind(seen, at, acts);
     } catch (error) {
       warn(`the limits pause failed this refresh (${error instanceof Error ? error.message : String(error)})`, "tick");
+    }
+    try {
+      await opts.pace?.(readable.map((s) => ({ root: s.project.root, good: s.good })), now(), acts);
+    } catch (error) {
+      warn(`the pace failed this refresh (${error instanceof Error ? error.message : String(error)})`, "pace");
     }
     for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {
