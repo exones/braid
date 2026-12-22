@@ -333,6 +333,19 @@ test("a cancelled run whose newer commit never starts a run fails after the star
   assert.ok(w.minutes() >= 5);
 });
 
+test("a cancelled run whose newer commit is long past the start limit fails at once, even in a short call (kncv)", async () => {
+  const w = world(true);
+  w.answers.set(w.code, [NAMES.map(cancelled)]);
+  let clock = Date.now() + 30 * 60_000;
+  const opts = { gh: w.opts.gh, now: () => clock, sleep: async (ms: number) => void (clock += ms) };
+  const r = await waitCommand(w.root, ["1", "--once"], opts);
+  assert.equal(r.code, 1, r.stdout);
+  const fresh = world(true);
+  fresh.answers.set(fresh.code, [NAMES.map(cancelled)]);
+  const f = await waitCommand(fresh.root, ["1", "--once"], { gh: fresh.opts.gh, now: () => Date.now(), sleep: fresh.opts.sleep });
+  assert.equal(f.code, 3, "a push of a minute ago may still start its run");
+});
+
 test("a failed read of the newer commit never lets the older commit's cancelled run fail the wait", async () => {
   const w = world(true);
   w.answers.set(w.code, [NAMES.map(cancelled)]);

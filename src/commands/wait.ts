@@ -117,7 +117,10 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
   const now = opts.now ?? Date.now;
   const start = now();
   const until = start + minutes * 60_000;
-  const noRunUntil = start + START_MS;
+  // kncv (0187/A): the start limit counts from the tip commit's time, not from this call, so a short call (--once,
+  // --timeout 0.25) made long after the cancel gives up on "no run" instead of answering 3 forever.
+  const tipAt = Number(git(root, ["log", "-1", "--format=%ct", found.skipped[0] ?? sha]).stdout.trim()) * 1000;
+  const noRunUntil = Math.min(start + START_MS, Number.isFinite(tipAt) && tipAt > 0 ? tipAt + START_MS : Infinity);
   /** The last state GitHub gave; a failed or empty read never replaces a seen run. */
   let last: { name: string; result: Result; sha: string }[] | null = null;
   let unread = false;
