@@ -74,7 +74,7 @@ import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, w
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
 import { itemFacts } from "../board/item-facts.js";
-import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, warmMetrics } from "../board/metrics.js";
+import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, sampleMetrics, warmMetrics } from "../board/metrics.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -104,6 +104,8 @@ function json(status: number, body: unknown): Reply {
 /** Where the board gets its data: the repository, `gh` and `t3`, or the built-in samples. */
 export interface Sources {
   readonly repo: string;
+  /** Sample data (`--demo`): the Metrics page reads no trace database and no item facts. */
+  readonly sample?: boolean;
   /** A stored last-good read the feed starts from (the demo's failing `mail` project); the first real read runs after it. */
   readonly seed?: Sources;
   braids(): Braid[] | Promise<Braid[]>;
@@ -726,6 +728,7 @@ export function demoSources(t3Down = false, notReady = false): Sources {
   return {
     ...(notReady ? { readiness: () => demoProblems() } : {}),
     repo: "demo",
+    sample: true,
     braids: demoBraids,
     github: () => demoGithub(),
     t3: () => Promise.resolve(demoT3(t3Down)),
@@ -1118,11 +1121,15 @@ export function startBoardWith(
     }
   };
   sync();
+  // A demo board shows no real data: its Metrics page has none.
+  const sample = (): boolean => [...feeds.values()].some((e) => e.feed.src.sample === true);
   // The Metrics page's item facts (checkout and GitHub) are read in a worker thread from the start, so the first open finds them or waits only for what is left.
-  void itemFacts();
+  if (!sample()) {
+    void itemFacts();
+  }
   // Under the test runner the board reads nothing of the user's home: a test that wants it calls `warmMetrics` with its own.
   const warm = (): void => {
-    if (process.env.NODE_TEST_CONTEXT === undefined) {
+    if (process.env.NODE_TEST_CONTEXT === undefined && !sample()) {
       warmMetrics();
     }
   };
@@ -1151,6 +1158,9 @@ export function startBoardWith(
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
       const days = Number(url.searchParams.get("days") ?? "7");
       const programme = url.searchParams.get("programme");
+      if (sample()) {
+        return json(200, sampleMetrics(url.pathname, url.searchParams.get("group")));
+      }
       return json(200, kept(answerKey(url.pathname, url.searchParams), fresh, () => {
         if (url.pathname === "/api/metrics/control") {
           return metricsControl(url.searchParams.get("baseline"));
@@ -1493,6 +1503,7 @@ export function demoMembers(t3Down = false, notReady = false): Member[] {
     const listed = problems();
     return {
       ...(listed === null ? {} : { readiness: () => listed }),
+      sample: true,
       repo,
       braids,
       github,

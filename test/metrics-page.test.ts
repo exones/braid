@@ -183,7 +183,7 @@ test("GET /api/metrics/trace and /drill read the trace database of the braid hom
   writeFileSync(join(fake, ".braid", "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   process.env["HOME"] = fake;
   process.env["USERPROFILE"] = fake;
-  const started = await board.startBoardWith(board.demoSources(), join(scratch, "no-web"), 60_000);
+  const started = await board.startBoardWith({ ...(board.demoSources() as object), sample: false }, join(scratch, "no-web"), 60_000);
   try {
     const t = (await (await fetch(`${started.url}api/metrics/trace?thread=t-c&day=2026-12-04`)).json()) as { calls: unknown[]; markers: unknown[] };
     assert.equal(t.calls.length, 10);
@@ -192,6 +192,19 @@ test("GET /api/metrics/trace and /drill read the trace database of the braid hom
     assert.ok(d.threads.length >= 0);
   } finally {
     await started.close();
+  }
+  // A demo board reads none of it: no trace call, thread title or programme of this machine reaches its page.
+  const demo = await board.startBoardWith(board.demoSources(), join(scratch, "no-web"), 60_000);
+  try {
+    const view = (await (await fetch(`${demo.url}api/metrics?days=90`)).json()) as { note: string; programmes: unknown[]; total: number };
+    assert.match(view.note, /demo board reads no trace data/);
+    assert.deepEqual([view.programmes, view.total], [[], 0]);
+    const t = (await (await fetch(`${demo.url}api/metrics/trace?thread=t-c&day=2026-12-04`)).json()) as { calls?: unknown[] };
+    assert.equal(t.calls, undefined);
+    const d = (await (await fetch(`${demo.url}api/metrics/drill?programme=prog-a&days=90&group=0001`)).json()) as { threads: unknown[] };
+    assert.deepEqual(d.threads, []);
+  } finally {
+    await demo.close();
     for (const [k, v] of Object.entries(had)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
