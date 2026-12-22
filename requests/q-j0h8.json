@@ -1,0 +1,23 @@
+{
+  "code": "q-j0h8",
+  "item": "0184",
+  "kind": "review",
+  "text": "review PR #634 at 2ecbaa9",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P83. 0184 (The board tidies T3 threads by itself) is one story. The running board, over its signed-in T3 session, settles every thread of a Done or Dropped braid and snoozes the coordinator of a Planned, Queued or Held braid. It never touches pinned threads, threads with work or input pending, threads of a braid with a request open to the user, PM threads, threads of another T3 project, or threads not tied to a braid by its title or a child record. A small local board file makes it act once per braid state. Reviewed twice (tier L): nothing blocking; two suggestions were folded in (threads with background tasks left alone; a project guard). CI green on both platforms at this head. The live run used scratch threads only. Two things are inferred rather than run: the board's own sign-in path making the calls, and the size of the first run's batch of older finished braids. The PM's live check after the install can show both. Merging this into main needs the PM's go.",
+  "words": "sleepy anchor",
+  "by": "coordinator",
+  "thread": "mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:634",
+  "pr": 634,
+  "head": "2ecbaa986812c82eaebfd46625b797d790722cc7",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T00:19:01.331Z",
+      "by": "coordinator"
+    }
+  ]
+}
