@@ -3,7 +3,7 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 2
+limit: 6
 state: running
 hold:
 
@@ -96,6 +96,7 @@ rows:
   - P83 | 0184 | The board tidies T3 threads by itself | done
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
+  - P86 | - | Sweep #3: the bugs among the ideas, and the last leftovers | backlog
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -231,6 +232,7 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P83 | **The board tidies T3 threads by itself.** Code only, no skill change; replaces strand 0088/C. The running board, through its existing T3 connection: settles a braid's threads (coordinator, workers, reviewers, checkers, sprinters) once the braid is Done or Dropped; snoozes the coordinator of a Planned, Queued or Held braid (a message, such as the go, wakes a snoozed thread: checked 2026-12-21); never touches pinned threads, threads with a question open for the user, PM threads or the user's own threads. The user, brave-tractor-5pyl A (2026-12-22): plan it and queue it. Related: 0088 (paused; its B and C), 0183 (board, merges first where they overlap), 0179. On 0088's resume: drop 0088/C (replaced by 0184), narrow 0088/E to settled subagents whose parent is deleted. | 0184 | mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319 | - | done |
 | P84 | **Release readiness: what users will hit, teams, external tasks, a database.** The user, 2026-12-22: a thorough analysis of what's missing for people to use braid in real environments, a rundown of the first hiccups and what to do about them; separate research on teams (each person with own braids and T3 on one project) and external tasks (GitHub issues, Jira; probably its own story); research on what a database (local or not) would improve. Research only: four spike strands with reports and sized follow-ups; feeds 0102 and 0101. | 0188 | mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8 | - | done |
 | P85 | **Safer state files, and what a local index would gain.** The user, 2026-12-22 (proud-button-2upl B, from 0188/D): the small file fixes (safe writes of broke.json and notified.json, where a record write's time goes) plus a spike that measures a local SQLite index on a quiet machine. Git stays the truth; no hosted store. Building the index is a later decision. | 0189 | - | after 0097 (The board never waits on git or t3) | backlog |
+| P86 | **Sweep #3: the bugs among the ideas, and the last leftovers.** The user, 2026-12-22: "As we have crazy amount of usage today and tomorrow, use it to sweep the hell out of the leftovers + sort the best ideas and propose to me (you know we are moving to release candidate)". Triage of all open inbox entries (185 ideas, 30 leftovers) against main and the running braids; the proven bugs fixed in parallel strands; the real ideas sorted for the release candidate and proposed to the user, none built. | - | - | shares files with 0187, 0097, 0088 | backlog |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -1050,3 +1052,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: fresh-table-3tdo answered A by the user: the PM merges #658, everix #2289 and dctl-studio #114 once their checks are green; #658 and #2289 watched. #114's runner has no machine-wide PowerShell 7 (Store install only), so its CI fails for every PR: asked the user (install, merge without CI, or leave).
 - 2026-12-22: rainy-ribbon-rwdy, the user: pwsh 7.7 should be there. Checked: only the Store app for the user's account; the machine-wide 7.6.11 was removed 2026-12-10 12:36; the CI rerun failed the same way. Asked again as an action (7.7.1 zip machine-wide, PATH, runner restart); #114 waits.
 - 2026-12-22: the user: C, leave dctl-studio #114 and its CI until that project is worked on again; noted in dctl-studio's own inbox with the fix.
+- 2026-12-22: the user: use the large usage left today and tomorrow (weekly window resets 2026-12-24 07:00) to sweep the leftovers, and sort the best ideas and propose them, release candidate in mind. Row P86 (Sweep #3) added, its coordinator launched on that word. Limit 2 to 6 until the reset, then back to 2 unless the user says otherwise. Disk pause lifted: one new worktree at a time per everix braid, braid free, stop under 30 GB (57 GB now; cause so far: about 37 GB of new everix4 checkouts).
