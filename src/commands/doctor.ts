@@ -9,6 +9,7 @@ import { partialText, storageAsks, storageOf, humanBytes, type Storage } from ".
 import { isLow, limitOf, lowDiskLine, readDrives, readThreshold, statfsReader, type DriveRead, type FreeReader } from "../braids/disk.js";
 import { gitSync } from "../braids/gitio.js";
 import { readLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
+import { PRUNED_KEEP_DAYS, readPruned, type Pruned } from "../braids/pruned-record.js";
 import { mainCheckoutOf, repoNameOf } from "../braids/repo.js";
 import { measure } from "../braids/sizes.js";
 import { agentsDir } from "../braids/worktree-folders.js";
@@ -18,6 +19,9 @@ import { UsageError } from "./usage-error.js";
 
 /** How long doctor may spend starting size walks; the rest show as not measured yet. */
 export const DOCTOR_SIZE_BUDGET_MS = 30_000;
+
+/** How many deleted artifact entries the text shows; `--json` has them all. */
+const PRUNED_SHOWN = 5;
 
 export interface DoctorDeps {
   readonly home?: string;
@@ -50,6 +54,8 @@ interface ProjectOut {
   readonly inUse: { readonly count: number; readonly bytes: number; readonly unmeasured: number };
   readonly drives: readonly DriveOut[];
   readonly storage: Storage;
+  /** What the artifact prune deleted in the last 30 days, newest first. */
+  readonly pruned: readonly Pruned[];
   readonly warnings: readonly string[];
 }
 
@@ -128,7 +134,7 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
     }
     return { name: d.name, free: d.free, size: d.size, limit: limitOf(threshold, d.size), low };
   });
-  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), warnings };
+  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), pruned: readPruned(p.root), warnings };
 }
 
 /** A dry run of the whole-project `braid clean`: what it would keep. Null when it fails (said on progress). */
@@ -164,6 +170,12 @@ function text(projects: readonly ProjectOut[], now: Date): string {
     const largest = s.largest.length === 0 ? "" : ` (largest: ${s.largest.map((l) => `${l.name} ${humanBytes(l.bytes)}`).join(", ")})`;
     out.push(`  artifacts: this project ${partialText(s.project)}${largest}; all of ~/.braid/artifacts ${partialText(s.machine)}`);
     out.push(`  NuGet caches (~/.braid/nuget): ${partialText(s.nuget)}, shown only, never pruned`);
+    if (p.pruned.length > 0) {
+      out.push(`  pruned artifacts: ${p.pruned.length} deleted in the last ${PRUNED_KEEP_DAYS} days, ${humanBytes(p.pruned.reduce((n, q) => n + q.bytes, 0))}${p.pruned.length > PRUNED_SHOWN ? `; the last ${PRUNED_SHOWN}` : ""}`);
+      for (const q of p.pruned.slice(0, PRUNED_SHOWN)) {
+        out.push(`    ${q.name}  ${q.item}  ${humanBytes(q.bytes)}  ${q.at.slice(0, 10)}${q.kept === 0 ? "" : `  kept ${q.kept} cited file${q.kept === 1 ? "" : "s"}`}${q.failed === undefined ? "" : `  not all of it: ${q.failed}`}`);
+      }
+    }
     for (const w of p.warnings) {
       out.push(`  warning: ${w}`);
     }

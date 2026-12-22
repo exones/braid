@@ -2,7 +2,10 @@
 // most every 5 minutes, and one that hangs is given up after its limit without holding the board, and holds back the next until it ends.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
@@ -84,4 +87,25 @@ test("a reading that hangs: the board still answers at once with its last lines,
   t = 30 * 60_000;
   watch();
   assert.equal(reads, 3);
+});
+
+test("a malformed leftovers.json that is valid JSON, or a reading that can't be shown, never becomes an unhandled rejection", async () => {
+  const R: any = await load("../dist/braids/leftover-record.js");
+  const file = join(mkdtempSync(join(tmpdir(), "braid-disk-")), "leftovers.json");
+  after(() => rmSync(dirname(file), { recursive: true, force: true }));
+  const read = async (r: unknown) => (writeFileSync(file, JSON.stringify(r)), R.readLeftoversAsync(file));
+  assert.notEqual(await read(record), null);
+  for (const bad of [null, [], { ...record, folders: [null] }, { ...record, folders: [{ path: 1 }] }, { ...record, homes: [3] }, { ...record, storage: {} }, { ...record, storage: null }]) {
+    assert.equal(await read(bad), null, JSON.stringify(bad));
+  }
+  const rejected: unknown[] = [];
+  const note = (e: unknown) => rejected.push(e);
+  process.on("unhandledRejection", note);
+  const watch = B.diskWatch("/r", { read: async () => ({ leftovers: { ...record, folders: [null] }, drives: [], threshold }) });
+  watch();
+  await settle();
+  await settle();
+  process.off("unhandledRejection", note);
+  assert.deepEqual(rejected, []);
+  assert.deepEqual(watch(), []);
 });

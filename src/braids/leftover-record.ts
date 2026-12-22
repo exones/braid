@@ -43,8 +43,14 @@ export function writeLeftovers(root: string, r: CleanReport): void {
 
 const parse = (text: string): CleanReport | null => {
   const r = JSON.parse(text) as Partial<CleanReport>;
-  return typeof r.at === "string" && Array.isArray(r.folders) && Array.isArray(r.homes) ? (r as CleanReport) : null;
+  const whole = typeof r.at === "string" && Array.isArray(r.folders) && r.folders.every(isLeftover) && Array.isArray(r.homes) && r.homes.every((h) => typeof h === "string") && (r.storage === undefined || isStorage(r.storage));
+  return whole ? (r as CleanReport) : null;
 };
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+const isLeftover = (v: unknown): boolean => isObj(v) && typeof v["path"] === "string" && typeof v["why"] === "string" && (v["item"] === null || typeof v["item"] === "string") && (v["bytes"] === undefined || typeof v["bytes"] === "number");
+const isMeasured = (v: unknown): boolean => isObj(v) && typeof v["bytes"] === "number" && typeof v["unmeasured"] === "number";
+const isStorage = (v: unknown): boolean => isObj(v) && isMeasured(v["project"]) && isMeasured(v["machine"]) && isMeasured(v["nuget"]);
 
 /** The last record; null when there is none or it can't be read. */
 export function readLeftovers(root: string): CleanReport | null {

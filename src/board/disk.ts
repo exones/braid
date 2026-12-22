@@ -84,7 +84,7 @@ export function diskWatch(root: string, opts: DiskWatchOptions = {}): () => stri
         if (r !== null) {
           lines = diskLines(r);
         }
-      });
+      }).catch(() => undefined); // a reading that can't be shown: the last lines stand
     }
     return lines;
   };

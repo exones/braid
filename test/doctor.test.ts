@@ -105,3 +105,16 @@ test("--json gives the same facts; with no record doctor says how to get one; --
   await assert.rejects(D.doctorCommand(r.root, ["--yes"], { home: h }), /usage: braid doctor/);
   git(r.root, "status");
 });
+
+test("doctor shows the last artifact entries the prune deleted", async () => {
+  const P: any = await load("../../dist/braids/pruned-record.js");
+  const r = repo();
+  const show = () => D.doctorCommand(r.root, [], { home: braidHome(), env: r.env, free: fakeFree(200 * GB), now: () => NOW });
+  assert.doesNotMatch(await show(), /pruned artifacts/);
+  for (let i = 1; i <= 6; i++) {
+    P.recordPruned(r.root, { name: `000${i}`, item: `000${i}`, bytes: 1024, at: `2026-12-2${i - 1}T10:00:00Z`, kept: i === 6 ? 2 : 0 });
+  }
+  const out = await show();
+  assert.match(out, /pruned artifacts: 6 deleted in the last 30 days, 6\.0 KB; the last 5\n {4}0006 {2}0006 {2}1\.0 KB {2}2026-12-25 {2}kept 2 cited files\n/);
+  assert.doesNotMatch(out, /0001 {2}0001/);
+});

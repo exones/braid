@@ -1,14 +1,18 @@
 // Run artifacts and NuGet caches (0088/H). Agents keep screenshots, logs and scratch under `~/.braid/artifacts/<repo>/<braid number>…`, and .NET
 // gates keep package caches under `~/.braid/nuget`; nothing removed them (46 GB and 7.5 GB on 2026-12-22). Their sizes are read here for
-// `braid doctor` and the board, and the whole-project `braid clean` prunes a finished braid's artifacts: an entry whose name starts with the
-// number of a braid that reads Done or Dropped and has been finished for `ARTIFACT_KEEP_DAYS` (`finishedSince`), keeping every file a text file
-// under `braids/` cites and every entry that holds a git worktree. NuGet caches are only measured. Keep over remove, as everywhere in clean.
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync, type Dirent } from "node:fs";
-import { join, relative, sep } from "node:path";
+// `braid doctor` and the board, and the whole-project `braid clean` prunes the entries of braids finished for `ARTIFACT_KEEP_DAYS`
+// (`pruneArtifacts`), but for cited files (`citations.ts`), and only in a folder that is this project's alone (`artifact-owner.ts`). NuGet caches
+// are only measured. Keep over remove, as everywhere in clean.
+import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, type Dirent } from "node:fs";
+import { basename, join, relative, sep } from "node:path";
+import { OWNER_FILE, type Owner } from "./artifact-owner.js";
 import { finished } from "./brief.js";
-import { gitSync } from "./gitio.js";
-import { loadLifecycle } from "./lifecycle.js";
-import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, walkSize, type SizeAsk, type Sized } from "./sizes.js";
+import { isCited, type Citations } from "./citations.js";
+import { reasonLine, REMOTE } from "./gitbranch.js";
+import { gitSync, withGitLimit } from "./gitio.js";
+import { loadLifecycleWhole } from "./lifecycle.js";
+import type { Pruned } from "./pruned-record.js";
+import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
 /** A finished braid's artifacts stay this many days after it finished, unless BRAID.md `artifacts-keep:` says otherwise. */
@@ -36,14 +40,17 @@ export function artifactsKeep(root: string, main: string): number | { readonly w
   try {
     texts.push(existsSync(file) ? readFileSync(file, "utf8") : "");
   } catch {
-    return { why: "BRAID.md can't be read, so nothing is pruned" };
+    return { why: "BRAID.md can't be read" };
   }
-  const there = gitSync(root, ["show", `refs/remotes/origin/${main}:BRAID.md`]);
+  const there = gitSync(root, ["show", `refs/remotes/origin/${main}:BRAID.md`], { env: { LC_ALL: "C" } });
+  if (there.status !== 0 && !/does not exist in|exists on disk, but not in/.test(there.stderr)) {
+    return { why: `BRAID.md on origin/${main} can't be read` };
+  }
   texts.push(there.status === 0 ? there.stdout : "");
   let days = 0;
   for (const keep of texts.map(keepOf)) {
     if (typeof keep !== "number") {
-      return { why: `BRAID.md artifacts-keep: "${keep.unreadable}" is not a number of days (30 days) or never, so nothing is pruned` };
+      return { why: `BRAID.md artifacts-keep: "${keep.unreadable}" is not a number of days (30 days) or never` };
     }
     days = Math.max(days, keep);
   }
@@ -61,8 +68,10 @@ const list = (dir: string): Dirent[] => {
   }
 };
 
-/** The entries of `~/.braid/artifacts/<repo>/`: an item's folder, or a file. */
-export const projectUnits = (home: string, repo: string): string[] => list(join(artifactsDir(home), repo)).map((e) => join(e.parentPath, e.name));
+const entries = (dir: string): string[] => list(dir).filter((e) => e.name !== OWNER_FILE).map((e) => join(e.parentPath, e.name));
+
+/** The entries of `~/.braid/artifacts/<repo>/`: an item's folder, or a file; not braid's own owner record. */
+export const projectUnits = (home: string, repo: string): string[] => entries(join(artifactsDir(home), repo));
 
 /** Every entry measured for the machine's total: the children of each top-level folder, and each top-level file. */
 export function machineUnits(home: string): string[] {
@@ -70,7 +79,7 @@ export function machineUnits(home: string): string[] {
   for (const e of list(artifactsDir(home))) {
     const p = join(e.parentPath, e.name);
     if (e.isDirectory()) {
-      out.push(...list(p).map((c) => join(c.parentPath, c.name)));
+      out.push(...entries(p));
     } else {
       out.push(p);
     }
@@ -121,123 +130,81 @@ export function storageOf(home: string, repo: string, sizes: ReadonlyMap<string,
   return { project: total(own, sizes), largest, machine: total(machineUnits(home), sizes), nuget: total(nugetUnits(home), sizes) };
 }
 
-/** A file under `braids/` larger than this is no text that cites. */
-const TEXT_MAX = 4 * 1024 * 1024;
-
 /** The braid number an entry's name starts with (`0083`, `0083-notes.txt`, `0010-A`); null for any other name. */
 export const numberOf = (name: string): string | null => /^(\d{4})(?!\d)/.exec(name)?.[1] ?? null;
 
-/** The paths under `artifacts/<repo>/` that text files under `braids/` name, with forward slashes; a cited folder keeps all it holds. */
-export function citedPaths(root: string, repo: string): string[] {
-  const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$]+)`, process.platform === "win32" ? "gi" : "g");
-  const out = new Set<string>();
-  const stack = [join(root, "braids")];
-  while (stack.length > 0) {
-    for (const e of list(stack.pop() as string)) {
-      const p = join(e.parentPath, e.name);
-      if (e.isDirectory()) {
-        if (e.name !== "temp" && e.name !== "node_modules") {
-          stack.push(p);
-        }
-        continue;
-      }
-      let text: string;
-      try {
-        if (statSync(p).size > TEXT_MAX) {
-          continue;
-        }
-        text = readFileSync(p, "utf8").replace(/\\/g, "/");
-      } catch {
-        continue;
-      }
-      for (const m of text.matchAll(pattern)) {
-        const cited = (m[1] ?? "").replace(/[.,;:!?]+$/, "").replace(/\/+$/, "");
-        if (cited !== "") {
-          out.add(process.platform === "win32" ? cited.toLowerCase() : cited);
-        }
-      }
-    }
-  }
-  return [...out];
+interface Found {
+  /** Relative to the project's artifacts folder, forward slashes. */
+  readonly rel: string;
+  readonly bytes: number;
+  /** When it was last written or created, whichever is later (a copy may keep an old modified time). */
+  readonly at: number;
 }
 
-/**
- * Whether `rel` (a path under `artifacts/<repo>/`, forward slashes) is cited: it starts with a cited path. So a cited folder keeps all it holds,
- * and a citation cut short, at a space (`0005/my shot.png`) or a wildcard (`0005/run-*.log`), keeps every file it may mean.
- */
-export function isCited(rel: string, cited: readonly string[]): boolean {
-  const r = process.platform === "win32" ? rel.toLowerCase() : rel;
-  return cited.some((c) => r.startsWith(c));
-}
-
-/** The files under `path` (itself, for a file), with forward-slash paths relative to `base`. */
-function filesUnder(base: string, path: string): string[] {
-  const rel = (p: string) => relative(base, p).split(sep).join("/");
-  let st;
-  try {
-    // A link counts as one file: what it points at is not this entry's.
-    st = lstatSync(path);
-  } catch {
-    return [];
+/** The files under `path` (itself, for a file; a link counts as one, what it points at is not this entry's). Throws when one can't be read. */
+function filesUnder(base: string, path: string): Found[] {
+  const out: Found[] = [];
+  const add = (p: string): void => {
+    const st = lstatSync(p);
+    out.push({ rel: relative(base, p).split(sep).join("/"), bytes: st.isSymbolicLink() ? 0 : st.size, at: Math.max(st.mtimeMs, st.birthtimeMs) });
+  };
+  if (!lstatSync(path).isDirectory()) {
+    add(path);
+    return out;
   }
-  if (!st.isDirectory()) {
-    return [rel(path)];
-  }
-  const out: string[] = [];
   const stack = [path];
   while (stack.length > 0) {
-    for (const e of list(stack.pop() as string)) {
+    for (const e of readdirSync(stack.pop() as string, { withFileTypes: true })) {
       const p = join(e.parentPath, e.name);
       if (e.isDirectory()) {
         stack.push(p);
       } else {
-        out.push(rel(p));
+        add(p);
       }
     }
   }
   return out;
 }
 
-/** When the braid finished at the latest (ms); null when that can't be told (then its artifacts stay). */
-export type FinishedSince = (root: string, braid: Braid) => number | null;
+/** Whether the files hold a Git repository: a `.git` file (a worktree, a submodule) or folder (a clone), or a bare one. */
+function holdsGit(files: readonly Found[]): boolean {
+  const heads = files.flatMap((f) => (/(^|\/)HEAD$/.test(f.rel) ? [f.rel.slice(0, -4)] : []));
+  return files.some((f) => /(^|\/)\.git(\/|$)/.test(f.rel) || heads.some((h) => f.rel.startsWith(`${h}objects/`)));
+}
+
+/** When the braid finished at the latest (ms), or why that can't be told (then its artifacts stay). */
+export type FinishedSince = (root: string, braid: Braid) => number | { readonly why: string };
 
 /**
  * The newest of: the last change of the braid's folder on `origin/<main>`, a merge counting as its own date, and the last event of the braid or a
- * strand on the record (a Drop or an acceptance commits nothing to the folder). Null when the folder here differs from `origin/<main>`: a checkout
- * that is behind may lack the report that cites the files.
+ * strand on the record (a Drop or an acceptance commits nothing to the folder). Not told when the folder here differs from `origin/<main>` (this
+ * checkout may be behind) or the record can't be read whole (its missing event may be the newest).
  */
-export const finishedSince = (main: string): FinishedSince => (root, braid) => {
+export const finishedSince = (main: string): FinishedSince => {
+  // Read once, at the first question (after the run's fetch).
+  let life: ReturnType<typeof loadLifecycleWhole> | undefined;
+  return (root, braid) => finishedAt(root, main, braid, (life === undefined ? (life = loadLifecycleWhole(root)) : life));
+};
+
+function finishedAt(root: string, main: string, braid: Braid, life: ReturnType<typeof loadLifecycleWhole>): ReturnType<FinishedSince> {
   const ref = `refs/remotes/origin/${main}`;
+  if (life === null) {
+    return { why: "braid-requests can't be read, so when it finished isn't known" };
+  }
   if (gitSync(root, ["diff", "--quiet", ref, "--", braid.folder]).status !== 0) {
-    return null;
+    return { why: `its folder here differs from origin/${main}` };
   }
   const r = gitSync(root, ["log", "-1", "--first-parent", "--format=%ct", ref, "--", braid.folder]);
   const changed = r.status === 0 && r.stdout.trim() !== "" ? Number(r.stdout.trim()) * 1000 : Number.NaN;
-  const events = [...loadLifecycle(root)].filter(([id]) => id.slice(0, 4) === braid.number).flatMap(([, l]) => l.events.map((e) => Date.parse(e.at)));
+  const events = [...life].filter(([id]) => id.slice(0, 4) === braid.number).flatMap(([, l]) => l.events.map((e) => Date.parse(e.at)));
   const newest = Math.max(changed, ...events);
-  return Number.isNaN(newest) ? null : newest;
-};
-
-/** Whether `text` names the file `name` as a whole word: `run.log`, not the end of `gate-run.log`. */
-function named(text: string, name: string): boolean {
-  for (let i = text.indexOf(name); i !== -1; i = text.indexOf(name, i + 1)) {
-    if (!/[\w.-]/.test(text[i - 1] ?? " ") && !/^(?:[\w-]|\.\w)/.test(text.slice(i + name.length, i + name.length + 2))) {
-      return true;
-    }
-  }
-  return false;
+  return Number.isNaN(newest) ? { why: "when it finished isn't known" } : newest;
 }
 
-/** The texts of the braid's own folder, as one: a file they name without its path is cited too (`see gate-3.log`). */
-function ownTexts(root: string, folder: string): string {
-  return filesUnder(root, join(root, ...folder.split("/"))).map((f) => {
-    try {
-      return statSync(join(root, f)).size > TEXT_MAX ? "" : readFileSync(join(root, f), "utf8");
-    } catch {
-      return "";
-    }
-  }).join("\n");
+/** Brings every branch of origin up to date, so a citation pushed from another machine counts; null when that went, else why not. */
+export function fetchBranches(root: string): string | null {
+  const r = gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/*:refs/remotes/${REMOTE}/*`], { env: { LC_ALL: "C" }, timeout: 120_000 });
+  return r.status === 0 ? null : reasonLine(r.stderr || String(r.error ?? "") || r.stdout);
 }
 
 export interface PruneResult {
@@ -246,7 +213,12 @@ export interface PruneResult {
   readonly kept: number;
   /** The bytes freed (or that would be): the files that go, measured one by one. */
   readonly bytes: number;
+  /** A dry run whose list only shows what would go if this didn't hold it back (`artifacts-keep: never`, no owner record). */
+  readonly held?: string;
 }
+
+/** How long one git call of the prune may take (`fetchBranches` has its own limit). */
+export const PRUNE_GIT_MS = 60_000;
 
 export interface PruneOptions {
   readonly home: string;
@@ -254,108 +226,204 @@ export interface PruneOptions {
   readonly braids: readonly Braid[];
   readonly yes: boolean;
   readonly now: number;
-  /** `artifactsKeep`, asked only when the project has artifacts. */
+  /** `artifactOwner`, asked when the project's artifacts folder exists; the rest only when an entry of a finished braid is in it. */
+  readonly owner: (folder: string) => Owner;
+  /** `artifactsKeep`. */
   readonly keep: () => number | { readonly why: string };
+  /** `fetchBranches`, only with `yes`: a dry run judges by the branches as last fetched. */
+  readonly fetch: () => string | null;
   readonly since: FinishedSince;
+  /** `citations` for these braids, asked only when an entry is past its days. */
+  readonly cited: (numbers: ReadonlySet<string>) => Citations | { readonly why: string };
+  /** `recordPruned`; when it throws, the prune stops. */
+  readonly record: (p: Pruned) => void;
+  /** The time limit of each git call; `PRUNE_GIT_MS` unless given (tests). */
+  readonly gitMs?: number;
+}
+
+/** One entry that goes: what the line says of it, its files, and the cited ones that stay. */
+interface Going {
+  readonly path: string;
+  readonly name: string;
+  readonly item: string;
+  readonly what: string;
+  readonly files: readonly Found[];
+  readonly keep: ReadonlySet<string>;
+  readonly bytes: number;
 }
 
 /**
- * Prunes `~/.braid/artifacts/<repo>/`: each entry of a finished braid past its days goes, but for the files a text under `braids/` cites, which
- * stay with their folders. An entry of a braid this project doesn't have, of a braid still going, of one finished lately, or whose age git can't
- * tell, stays without a line. A dry run unless `yes`.
+ * Prunes `~/.braid/artifacts/<repo>/`: each entry of a braid finished, with all its strands, for longer than the days, and whose own files are all
+ * older than that, goes, but for the cited files, which stay with their folders. These files can't be got back and the board's sweep runs this
+ * unattended, so whatever can't be read or isn't certain stays, with one line that says why; and everything is read before anything is deleted, so a
+ * git call that runs out of time prunes nothing. A dry run unless `yes`.
  */
-export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
+export const pruneArtifacts = (root: string, o: PruneOptions): PruneResult => withGitLimit(o.gitMs ?? PRUNE_GIT_MS, (late) => prune(root, o, late));
+
+function prune(root: string, o: PruneOptions, late: () => string | null): PruneResult {
   const base = join(artifactsDir(o.home), o.repo);
   const lines: string[] = [];
-  let removed = 0;
   let kept = 0;
-  let bytes = 0;
+  const nothing = (): PruneResult => ({ lines, removed: 0, kept, bytes: 0 });
+  const keepAll = (why: string): PruneResult => {
+    const slow = late();
+    return { lines: [...lines, `keep artifacts ${base}: ${slow === null ? why : `${slow} ran out of time`}, so nothing is pruned`], removed: 0, kept, bytes: 0 };
+  };
   if (!existsSync(base)) {
-    return { lines, removed, kept, bytes };
+    return nothing();
   }
-  const days = o.keep();
-  if (typeof days !== "number") {
-    return { lines: [`keep artifacts ${base}: ${days.why}`], removed, kept, bytes };
-  }
-  if (days === Infinity) {
-    return { lines, removed, kept, bytes };
-  }
+  const owner = o.owner(base);
   const byNumber = new Map(o.braids.map((b) => [b.number, b]));
-  let cited: string[] | undefined;
+  const units = projectUnits(o.home, o.repo).flatMap((path) => {
+    const name = basename(path);
+    const braid = byNumber.get(numberOf(name) ?? "");
+    return braid === undefined || !finished(braid.brief.status) ? [] : [{ path, name, braid }];
+  });
+  if (units.length === 0) {
+    return nothing();
+  }
+  if (owner.state === "shared") {
+    return keepAll(owner.why);
+  }
+  let days = o.keep();
+  if (typeof days !== "number") {
+    return keepAll(days.why);
+  }
+  const held = days === Infinity ? "BRAID.md artifacts-keep: never" : owner.state === "unclaimed" ? owner.why : undefined;
+  if (held !== undefined && o.yes) {
+    return days === Infinity ? nothing() : keepAll(held);
+  }
+  if (o.yes) {
+    const offline = o.fetch();
+    if (offline !== null) {
+      return keepAll(`origin's branches can't be fetched (${offline}), and one may cite the files`);
+    }
+    // A `never` merged a moment ago holds too.
+    days = o.keep();
+    if (typeof days !== "number") {
+      return keepAll(days.why);
+    }
+    if (days === Infinity) {
+      return nothing();
+    }
+  }
+  // By braid: when it finished, or null when its entries stay (said once).
   const ages = new Map<string, number | null>();
-  const texts = new Map<string, string>();
-  for (const unit of projectUnits(o.home, o.repo)) {
-    const name = unit.split(/[\\/]/).at(-1) ?? unit;
-    const n = numberOf(name);
-    const braid = n === null ? undefined : byNumber.get(n);
-    if (braid === undefined || !finished(braid.brief.status)) {
+  const ageOf = (b: Braid): number | null => {
+    let age = ages.get(b.number);
+    if (age === undefined) {
+      const strand = b.strands.find((s) => !finished(s.brief.status));
+      const since = strand === undefined ? o.since(root, b) : { why: `its strand ${b.number}/${strand.letter} is ${strand.brief.status}` };
+      age = typeof since === "number" ? since : null;
+      ages.set(b.number, age);
+      if (typeof since !== "number") {
+        lines.push(`keep artifacts of ${b.number} (${b.brief.status}): ${since.why}`);
+        kept += units.filter((u) => u.braid === b).length;
+      }
+    }
+    return age;
+  };
+  const old = o.now - (days === Infinity ? ARTIFACT_KEEP_DAYS : days) * 86_400_000;
+  let cited: Citations | undefined;
+  const going: Going[] = [];
+  for (const { path, name, braid } of units) {
+    const last = ageOf(braid);
+    if (last === null || last > old) {
       continue;
     }
-    if (!ages.has(braid.number)) {
-      ages.set(braid.number, o.since(root, braid));
-    }
-    const last = ages.get(braid.number) ?? null;
-    if (last === null || o.now - last < days * 86_400_000) {
-      continue;
-    }
-    cited ??= citedPaths(root, o.repo);
-    const files = filesUnder(base, unit);
-    if (files.some((f) => f.endsWith("/.git") && lstatSync(join(base, f)).isFile())) {
-      lines.push(`keep artifacts ${unit} (${braid.number} ${braid.brief.status}): it holds a git worktree or submodule`);
+    const entry = `artifacts ${path} (${braid.number} ${braid.brief.status}`;
+    let files: Found[];
+    try {
+      files = filesUnder(base, path);
+    } catch (error) {
+      lines.push(`keep ${entry}): it can't be read whole (${message(error)})`);
       kept += 1;
       continue;
     }
-    if (!texts.has(braid.number)) {
-      texts.set(braid.number, ownTexts(root, braid.folder));
+    if (files.some((f) => f.at > old)) {
+      continue;
     }
-    const own = texts.get(braid.number) ?? "";
-    const keep = files.filter((f) => isCited(f, cited as string[]) || named(own, f.slice(f.lastIndexOf("/") + 1)));
-    const dropped = new Set(keep);
-    const size = files.reduce((n, f) => n + (dropped.has(f) ? 0 : walkSize(join(base, f))), 0);
-    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, finished ${Math.floor((o.now - last) / 86_400_000)} days ago, ${humanBytes(size)} to free)`;
-    if (keep.length === files.length && files.length > 0) {
-      lines.push(`keep ${what}: every file in it is cited under braids/`);
+    if (holdsGit(files)) {
+      lines.push(`keep ${entry}): it holds a git repository or worktree`);
       kept += 1;
       continue;
     }
-    if (!o.yes) {
-      lines.push(`would remove ${what}${keep.length === 0 ? "" : `; keeps ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
-      removed += 1;
-      bytes += size;
+    if (cited === undefined) {
+      const c = o.cited(new Set(units.map((u) => u.braid.number)));
+      if ("why" in c) {
+        return keepAll(`the texts that may cite the files can't all be read: ${c.why}`);
+      }
+      cited = c;
+    }
+    const known = cited;
+    const keep = new Set(files.filter((f) => isCited(f.rel, braid.number, known)).map((f) => f.rel));
+    const bytes = files.reduce((n, f) => n + (keep.has(f.rel) ? 0 : f.bytes), 0);
+    const what = `${entry}, finished ${Math.floor((o.now - last) / 86_400_000)} days ago, ${humanBytes(bytes)} to free)`;
+    if (keep.size === files.length && files.length > 0) {
+      lines.push(`keep ${what}: every file in it is cited`);
+      kept += 1;
       continue;
     }
-    const why = keep.length === 0 ? removeAll(unit) : removeExcept(base, unit, files, keep);
+    going.push({ path, name, item: braid.number, what, files, keep, bytes });
+  }
+  if (late() !== null) {
+    return keepAll("");
+  }
+  const some = (g: Going, word: string): string => (g.keep.size === 0 ? "" : `; ${word} ${g.keep.size} cited file${g.keep.size === 1 ? "" : "s"}`);
+  if (!o.yes) {
+    lines.push(...going.map((g) => (held === undefined ? `would remove ${g.what}${some(g, "keeps")}` : `not removed, but would be: ${g.what}${some(g, "keeps")}`)));
+    return { lines, removed: going.length, kept, bytes: going.reduce((n, g) => n + g.bytes, 0), ...(held === undefined ? {} : { held }) };
+  }
+  let removed = 0;
+  let bytes = 0;
+  for (const g of going) {
+    const gone: Pruned = { name: g.name, item: g.item, bytes: g.bytes, at: new Date(o.now).toISOString(), kept: g.keep.size };
+    try {
+      // First, so a run that is stopped halfway leaves no deletion without a record.
+      o.record(gone);
+    } catch (error) {
+      lines.push(`keep ${g.what}: what is deleted can't be recorded (${message(error)}), so nothing more is pruned`);
+      kept += going.length - going.indexOf(g);
+      break;
+    }
+    const why = g.keep.size === 0 ? removeAll(g.path) : removeExcept(base, g.path, g.files, g.keep);
     if (why === null) {
-      lines.push(`removed ${what}${keep.length === 0 ? "" : `; kept ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
+      lines.push(`removed ${g.what}${some(g, "kept")}`);
       removed += 1;
-      bytes += size;
-    } else {
-      lines.push(`keep ${what}: ${why}`);
-      kept += 1;
+      bytes += g.bytes;
+      continue;
+    }
+    lines.push(`keep ${g.what}: ${why}`);
+    kept += 1;
+    try {
+      o.record({ ...gone, failed: why });
+    } catch {
+      // The entry recorded above stands; the line says what happened.
     }
   }
   return { lines, removed, kept, bytes };
 }
 
+const message = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
+
 function removeAll(path: string): string | null {
   try {
     rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 500 });
   } catch (error) {
-    return `can't remove it (${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})`;
+    return `can't remove it (${message(error)})`;
   }
   return existsSync(path) ? "can't remove it (still there)" : null;
 }
 
 /** Removes the files of `unit` that aren't kept, then its folders left empty; null when that went, else why not. */
-function removeExcept(base: string, unit: string, files: readonly string[], keep: readonly string[]): string | null {
-  const kept = new Set(keep);
+function removeExcept(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): string | null {
   let failed = 0;
   for (const f of files) {
-    if (kept.has(f)) {
+    if (keep.has(f.rel)) {
       continue;
     }
     try {
-      rmSync(join(base, ...f.split("/")), { force: true, maxRetries: 2, retryDelay: 500 });
+      rmSync(join(base, ...f.rel.split("/")), { force: true, maxRetries: 2, retryDelay: 500 });
     } catch {
       failed += 1;
     }
@@ -371,7 +439,8 @@ function pruneEmpty(dir: string): boolean {
     const p = join(e.parentPath, e.name);
     if (e.isDirectory() && pruneEmpty(p)) {
       try {
-        rmSync(p, { recursive: true });
+        // Only an empty folder goes: one that couldn't be read looks empty here.
+        rmdirSync(p);
       } catch {
         empty = false;
       }

@@ -1,0 +1,45 @@
+// What the artifact prune deleted (0088/H): `.braid/pruned-artifacts.json` in the main checkout, each entry with its item, size and time, for 30
+// days. The board's hourly sweep deletes with nobody watching, so `braid doctor` shows the last ones. Local state, like `.braid/leftovers.json`.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { ensureStateDir, mainCheckout, renameRetry } from "./state.js";
+
+export const PRUNED_KEEP_DAYS = 30;
+
+export interface Pruned {
+  /** The entry's name under `~/.braid/artifacts/<repo>/`. */
+  readonly name: string;
+  readonly item: string;
+  readonly bytes: number;
+  /** ISO. */
+  readonly at: string;
+  /** How many cited files of it stayed. */
+  readonly kept: number;
+  /** Why part of it, or all, is still there. */
+  readonly failed?: string;
+}
+
+export const prunedFile = (root: string): string => join(mainCheckout(root), ".braid", "pruned-artifacts.json");
+
+const isPruned = (p: Partial<Pruned> | null): p is Pruned =>
+  p !== null && typeof p === "object" && typeof p.name === "string" && typeof p.item === "string" && typeof p.bytes === "number" && typeof p.at === "string" && !Number.isNaN(Date.parse(p.at)) && typeof p.kept === "number";
+
+/** The deleted entries, newest first; none when the file is missing or can't be read. */
+export function readPruned(root: string): Pruned[] {
+  try {
+    const list = JSON.parse(readFileSync(prunedFile(root), "utf8")) as unknown;
+    return Array.isArray(list) ? list.filter(isPruned) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Adds one entry (in place of an older one of the same name) and drops those older than `PRUNED_KEEP_DAYS`. Throws when it can't be written. */
+export function recordPruned(root: string, p: Pruned): void {
+  const file = prunedFile(root);
+  const since = Date.parse(p.at) - PRUNED_KEEP_DAYS * 86_400_000;
+  ensureStateDir(dirname(file));
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify([p, ...readPruned(root).filter((q) => q.name !== p.name && Date.parse(q.at) >= since)], null, 1)}\n`);
+  renameRetry(tmp, file);
+}

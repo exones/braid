@@ -1,22 +1,26 @@
-// 0088/H: the whole-project `braid clean` prunes a finished braid's run artifacts in `~/.braid/artifacts/<repo>/`. Only an entry of a braid that
-// reads Done or Dropped and whose folder's last commit is past the days goes; every file a text under `braids/` cites stays, with its folders;
-// a dry run removes nothing. A scratch home and scratch repositories; nothing here is the real ~/.braid.
+// 0088/H: the whole-project `braid clean` prunes a finished braid's run artifacts in `~/.braid/artifacts/<repo>/`. These files can't be got back and
+// the board's sweep runs it unattended, so each rule that keeps one has a test: cited on any branch, the braid or a strand still going, finished or
+// written lately, a git repository inside, a folder another project may use, and anything that can't be read. Scratch homes and repositories only.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const A: any = await load("../../dist/braids/artifacts.js");
+const C: any = await load("../../dist/braids/citations.js");
+const O: any = await load("../../dist/braids/artifact-owner.js");
+const P: any = await load("../../dist/braids/pruned-record.js");
 const S: any = await load("../../dist/braids/sizes.js");
 const R: any = await load("../../dist/braids/leftover-record.js");
 
 const { dropCommand }: any = await load("../../dist/commands/moves.js");
 
 const DAY = 86_400_000;
-const NOW = Date.parse("2026-12-22T12:00:00Z");
+/** The scratch files are written now, so the prune looks from 60 days on. */
+const NOW = Date.now() + 60 * DAY;
 
 /** A scratch `~/.braid` with `artifacts/<repo>/` holding `files` (relative paths). */
 function home(repo: string, files: readonly string[]): string {
@@ -29,17 +33,31 @@ function home(repo: string, files: readonly string[]): string {
   return h;
 }
 
-/** A folder with `braids/` texts; `cites` go into a log of braid 0005. */
+/** A repository with `braids/` texts; `cites` go into a log of braid 0005. */
 function project(cites = ""): string {
   const root = mkdtempSync(join(scratch, "proj-"));
+  git(root, "init", "-q", "-b", "main");
   mkdirSync(join(root, "braids", "0005-old"), { recursive: true });
   writeFileSync(join(root, "braids", "0005-old", "log-1.md"), `Measured: see ${cites}\n`);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "x");
   return root;
 }
 
-const braid = (number: string, status: string) => ({ number, folder: `braids/${number}-x`, brief: { status } });
+/** Commits `text` as `path` on a new branch `ref`, and goes back to `main`. */
+function onBranch(root: string, ref: string, path: string, text: string): void {
+  git(root, "checkout", "-q", "-b", ref);
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), text);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "cite");
+  git(root, "checkout", "-q", "main");
+}
+
+const braid = (number: string, status: string) => ({ number, folder: `braids/${number}-x`, brief: { status }, strands: [] as object[] });
 const run = (root: string, h: string, opts: object = {}) =>
-  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, since: () => NOW - 30 * DAY, keep: () => 14, ...opts });
+  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, since: () => NOW - 30 * DAY, keep: () => 14,
+    owner: () => ({ state: "mine" }), fetch: () => null, cited: (numbers: Set<string>) => C.citations(root, "proj", numbers), record: () => undefined, ...opts });
 const at = (h: string, rel: string) => join(h, "artifacts", "proj", ...rel.split("/"));
 
 test("a finished braid's entries past the days go, a running braid's and an unknown number's stay", () => {
@@ -62,8 +80,9 @@ test("a braid finished lately keeps its artifacts", () => {
 
 test("when git can't tell the folder's age, the artifacts stay", () => {
   const h = home("proj", ["0005/a.png"]);
-  run(project(), h, { since: () => null });
+  const r = run(project(), h, { since: (_: string, b: any) => (b.number === "0005" ? { why: "its folder here differs from origin/main" } : NOW - 30 * DAY) });
   assert.equal(existsSync(at(h, "0005/a.png")), true);
+  assert.deepEqual(r.lines, ["keep artifacts of 0005 (Done): its folder here differs from origin/main"]);
 });
 
 test("a cited file stays with its folders, and a cited folder keeps all it holds; the rest goes", () => {
@@ -75,7 +94,7 @@ test("a cited file stays with its folders, and a cited folder keeps all it holds
   assert.equal(existsSync(at(h, "0005/drop.png")), false);
   assert.equal(existsSync(at(h, "0007/dir/x.txt")), true, "an entry whose every file is cited is kept whole");
   assert.match(r.lines.join("\n"), /removed artifacts .*0005.*; kept 3 cited files/);
-  assert.match(r.lines.join("\n"), /keep artifacts .*0007.*: every file in it is cited/);
+  assert.match(r.lines.join("\n"), /keep artifacts .*0007.*: every file in it is cited$/m);
 });
 
 test("a dry run names what would go and removes nothing", () => {
@@ -100,7 +119,7 @@ test("an entry with a git worktree in it is kept; a linked folder is removed as 
   symlinkSync(outside, at(h, "0007/inner"), "junction");
   const r = run(project("cited.txt"), h, { braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, { ...braid("0007", "Done"), folder: "braids/0005-old" }] });
   assert.equal(existsSync(at(h, "0005/tree/work.txt")), true);
-  assert.match(r.lines.join("\n"), /keep artifacts .*0005 .*it holds a git worktree/);
+  assert.match(r.lines.join("\n"), /keep artifacts .*0005 .*it holds a git repository or worktree/);
   assert.equal(existsSync(at(h, "0007")), false);
   assert.equal(existsSync(at(h, "0007-link")), false);
   assert.equal(existsSync(join(outside, "precious.txt")), true);
@@ -111,14 +130,24 @@ test("finished since: the record's newest event counts over an old folder commit
   const b = { number: "0002", folder: "braids/0002-story" };
   const since = () => A.finishedSince("main")(r.root, b);
   const committed = since();
-  assert.ok(committed !== null);
+  assert.equal(typeof committed, "number");
   const before = Date.now();
   await new Promise((done) => setTimeout(done, 1100));
   await dropCommand(r.root, ["0002", "--why", "not needed", "--force"], src());
   assert.ok(since() > committed && since() >= before, "a Drop commits nothing to the folder, but counts from its event");
   writeFileSync(join(r.root, "braids", "0002-story", "report.md"), "newer here");
   git(r.root, "add", "-A");
-  assert.equal(since(), null);
+  assert.match(since().why, /differs from origin\/main/);
+  git(r.root, "reset", "-q", "--hard");
+  assert.ok(since() >= before);
+  // One lifecycle file that can't be read: its event may be the newest.
+  const wt = mkdtempSync(join(scratch, "record-"));
+  git(r.root, "worktree", "add", "-q", "--detach", wt, "braid-requests");
+  writeFileSync(join(wt, "lifecycle", "0002.json"), "{");
+  git(wt, "commit", "-q", "-am", "broken");
+  git(r.root, "update-ref", "refs/heads/braid-requests", git(wt, "rev-parse", "HEAD").trim());
+  git(r.root, "update-ref", "refs/remotes/origin/braid-requests", git(wt, "rev-parse", "HEAD").trim());
+  assert.match(since().why, /braid-requests can't be read/);
 });
 
 test("BRAID.md artifacts-keep: absent is 14 days, a longer number keeps longer, never and an unreadable value prune nothing", () => {
@@ -182,22 +211,166 @@ test("the whole-project clean with ~/.braid prunes old artifacts of a Done braid
   git(r.root, "push", "-q", "origin", "main");
   const repoName = "proj";
   const h = home(repoName, ["0002/shot.png"]);
+  const clean = (args: string[], extra: object = {}): Promise<string> => (cleanCommand as any)(r.root, args, { ...src(), home: h, ...extra }, r.env, () => new Date(NOW));
+  const there = () => existsSync(at(h, "0002/shot.png"));
   let got: any = null;
-  const dry = await cleanCommand(r.root, [], { ...src(), home: h, report: (x: unknown) => (got = x) } as object, r.env);
+  // No record says the folder is this project's alone: a dry run shows the list, `--yes` (which the board's sweep runs) removes nothing.
+  const unclaimed = await clean([]);
+  assert.match(unclaimed, /^not removed, but would be: artifacts .*0002/m);
+  assert.match(unclaimed, /^artifacts: nothing would be removed \(no record says .*braid clean --own-artifacts writes it\); without that, 1 \(100 B\) would be, 0 kept$/m);
+  assert.match(await clean(["--yes"]), /^keep artifacts .*no record says/m);
+  assert.equal(there(), true);
+  const dry = await clean(["--own-artifacts"], { report: (x: unknown) => (got = x) });
+  assert.match(dry, /^recorded: .* is this project's alone$/m);
   assert.match(dry, /would remove artifacts .*0002/);
   assert.match(dry, /^artifacts: 1 would be removed .*0 kept$/m);
-  assert.equal(existsSync(at(h, "0002/shot.png")), true, "a dry run removes nothing");
+  assert.equal(there(), true, "a dry run removes nothing");
   assert.notEqual(got, null, "the dry run hands its report to the caller");
-  assert.equal(R.readLeftovers(r.root), null, "a dry run writes no record");
+  await assert.rejects(clean(["2", "--own-artifacts"]), /usage: braid clean/);
   const md = readFileSync(join(r.root, "BRAID.md"), "utf8");
   writeFileSync(join(r.root, "BRAID.md"), md.replace("---\n", "---\nartifacts-keep: never\n"));
-  assert.doesNotMatch(await cleanCommand(r.root, ["--yes"], { ...src(), home: h } as object, r.env), /artifacts/);
-  assert.equal(existsSync(at(h, "0002/shot.png")), true, "never holds with --yes, which the board's sweep runs");
+  assert.doesNotMatch(await clean(["--yes"]), /artifacts/);
+  assert.equal(there(), true, "never holds with --yes, which the board's sweep runs");
+  const never = await clean([]);
+  assert.match(never, /^not removed, but would be: artifacts .*0002/m, "a dry run under never lists what the 14 days would remove");
+  assert.match(never, /^artifacts: nothing would be removed \(BRAID\.md artifacts-keep: never\); without that, 1 /m);
   writeFileSync(join(r.root, "BRAID.md"), md);
-  const done = await cleanCommand(r.root, ["--yes"], { ...src(), home: h } as object, r.env);
-  assert.match(done, /^artifacts: 1 removed/m);
-  assert.equal(existsSync(at(h, "0002/shot.png")), false);
+  const said: string[] = [];
+  await clean([], { progress: (l: string) => said.push(l) });
+  assert.ok(said.some((l) => /^checking old run artifacts in /.test(l)), "the step is named before it starts");
+  // Origin can't be fetched: a branch there may cite the file.
+  const url = git(r.root, "remote", "get-url", "origin");
+  git(r.root, "remote", "set-url", "origin", join(r.root, "gone"));
+  assert.match(await clean(["--yes"]), /^keep artifacts .*origin's branches can't be fetched/m);
+  assert.equal(there(), true);
+  git(r.root, "remote", "set-url", "origin", url);
+  assert.deepEqual(P.readPruned(r.root), [], "nothing deleted, nothing recorded");
+  const done = await clean(["--yes"]);
+  assert.match(done, /^artifacts: 1 removed \(100 B\), 0 kept$/m);
+  assert.equal(there(), false);
+  assert.deepEqual(P.readPruned(r.root), [{ name: "0002", item: "0002", bytes: 100, at: new Date(NOW).toISOString(), kept: 0 }]);
   const rec = R.readLeftovers(r.root);
   assert.ok(rec !== null, "--yes records what it kept");
   assert.ok(Array.isArray(rec.folders) && rec.storage !== undefined);
+});
+
+test("a file cited on another branch stays: an open braid's branch, origin/main ahead of this checkout, a plan on a pm/ branch, the record", () => {
+  const files = ["0005/open.png", "0005/ahead.png", "0005/plan.png", "0005/asked.png", "0005/own.png", "0005/none.png"];
+  const h = home("proj", files);
+  const root = project();
+  onBranch(root, "braid/0006-open", "braids/0006-open/report.md", "see artifacts/proj/0005/open.png");
+  onBranch(root, "ahead", "braids/0008-new/report.md", "see artifacts/proj/0005/ahead.png");
+  git(root, "update-ref", "refs/remotes/origin/main", "ahead");
+  git(root, "branch", "-q", "-D", "ahead");
+  onBranch(root, "pm/goal", "braids/plan.md", "see artifacts/proj/0005/plan.png");
+  onBranch(root, "braid-requests", "requests/q-abcd.json", JSON.stringify({ context: "~\\.braid\\artifacts\\proj\\0005\\asked.png" }));
+  onBranch(root, "follow-up", "braids/0005-old/report.md", "the shot is own.png");
+  run(root, h);
+  assert.deepEqual(files.map((f) => existsSync(at(h, f))), [true, true, true, true, true, false]);
+});
+
+test("a text that can't be read prunes nothing in the run, on a branch or in this checkout", () => {
+  const h = home("proj", ["0005/a.png", "0007/b.png"]);
+  const root = project();
+  onBranch(root, "braid/0006-open", "braids/0006-open/report.md", "see artifacts/proj/0005/a.png");
+  const blob = git(root, "rev-parse", "braid/0006-open:braids/0006-open/report.md");
+  const object = join(root, ".git", "objects", blob.slice(0, 2), blob.slice(2));
+  chmodSync(object, 0o600);
+  rmSync(object);
+  const branch = run(root, h);
+  assert.match(branch.lines.at(-1), /^keep artifacts .*the texts that may cite the files can't all be read: .*so nothing is pruned$/);
+  // The text is there but broken, so it is listed and then fails.
+  const torn = project();
+  onBranch(torn, "braid/0006-open", "braids/0006-open/report.md", Array.from({ length: 4000 }, (_, i) => (i * 7919 % 100_003).toString(36)).join(" "));
+  const id = git(torn, "rev-parse", "braid/0006-open:braids/0006-open/report.md");
+  const loose = join(torn, ".git", "objects", id.slice(0, 2), id.slice(2));
+  chmodSync(loose, 0o600);
+  writeFileSync(loose, readFileSync(loose).subarray(0, 4000));
+  assert.match(run(torn, h).lines.at(-1), /the branches' texts can't be read \(git cat-file failed\)/);
+  const here = project();
+  // A link to nowhere can't be read on any system, whoever runs the test.
+  symlinkSync(join(here, "nowhere"), join(here, "braids", "0005-old", "gone"), "junction");
+  assert.match(run(here, h).lines.at(-1), /braids\/0005-old\/gone can't be read/);
+  assert.match(run(mkdtempSync(join(scratch, "nogit-")), h).lines.at(-1), /the branches' texts can't be listed/);
+  assert.equal(existsSync(at(h, "0005/a.png")) && existsSync(at(h, "0007/b.png")), true);
+});
+
+test("a git call that runs out of time prunes nothing in the run, whichever reader made it", () => {
+  const h = home("proj", ["0005/a.png", "0007/b.png"]);
+  // 0007 is told at once; 0005 asks git, which has no time: neither goes.
+  const root = project();
+  const since = (r: string, b: any) => (b.number === "0007" ? NOW - 30 * DAY : A.finishedSince("main")(r, b));
+  const cited = () => ({ paths: [], words: new Map() });
+  const slow = run(root, h, { gitMs: 1, since, cited });
+  assert.match(slow.lines.at(-1), /^keep artifacts .*: git \S+ ran out of time, so nothing is pruned$/);
+  assert.equal(slow.removed, 0);
+  assert.match(run(root, h, { gitMs: 1 }).lines.at(-1), /git \S+ ran out of time, so nothing is pruned$/);
+  assert.equal(existsSync(at(h, "0005/a.png")) && existsSync(at(h, "0007/b.png")), true);
+});
+
+test("an entry stays while a strand of the braid is going, when a file in it is newer than the days, and when it holds a git repository", () => {
+  const h = home("proj", ["0005/a.png", "0007/new.png", "0008/clone/.git/HEAD", "0008/clone/a.txt", "0009/bare.git/HEAD", "0009/bare.git/objects/pack/p.pack", "0010/HEAD"]);
+  const done = (n: string) => ({ ...braid(n, "Done"), folder: "braids/0005-old" });
+  const r = run(project(), h, { braids: [{ ...done("0005"), strands: [{ letter: "A", brief: { status: "Done" } }, { letter: "B", brief: { status: "Working" } }] }, done("0008"), done("0009"), done("0010")] });
+  assert.equal(existsSync(at(h, "0005/a.png")), true);
+  assert.match(r.lines.join("\n"), /keep artifacts of 0005 \(Done\): its strand 0005\/B is Working/);
+  assert.equal(r.lines.filter((l: string) => /holds a git repository/.test(l)).length, 2);
+  assert.deepEqual(["0008/clone/a.txt", "0009/bare.git/HEAD", "0010/HEAD"].map((f) => existsSync(at(h, f))), [true, true, false]);
+  // Written 5 days before the run, though the braid finished 30 days before it.
+  run(project(), h, { now: Date.now() + 5 * DAY, since: () => Date.now() - 25 * DAY });
+  assert.equal(existsSync(at(h, "0007/new.png")), true);
+  run(project(), h);
+  assert.equal(existsSync(at(h, "0007/new.png")), false);
+});
+
+test("the folder is this project's alone only by its record: no record, another project seen or recorded there, or a listed one of the same name keeps everything", () => {
+  const h = home("api", ["0005/a.png"]);
+  const folder = join(h, "artifacts", "api");
+  const [a, b] = ["clientA", "clientB"].map((c) => join(scratch, `own-${c}`, "api")) as [string, string];
+  const ask = (main: string, o: object = {}) => O.artifactOwner(h, folder, main, { yes: false, claim: false, ...o });
+  assert.equal(ask(a).state, "unclaimed");
+  assert.equal(existsSync(O.ownerFile(folder)), false, "a dry run writes nothing");
+  assert.equal(ask(a, { yes: true }).state, "unclaimed", "a --yes run doesn't take the folder");
+  assert.equal(ask(a, { claim: true }).state, "mine");
+  assert.equal(ask(a).state, "mine");
+  // The other project's own sweep is seen, and from then on neither prunes.
+  const other = ask(b, { yes: true, claim: true });
+  assert.equal(other.state, "shared");
+  assert.ok(other.why.includes(a), other.why);
+  assert.equal(ask(a, { yes: true }).state, "shared");
+  // A listed project of the same name, seen or not.
+  rmSync(O.ownerFile(folder));
+  const list = (path: string) => writeFileSync(join(h, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "b", path }] }));
+  list(b);
+  assert.match(ask(a, { claim: true }).why, /the listed project b .* has the same folder name/);
+  assert.equal(ask(a).state, "shared");
+  list(a);
+  assert.equal(ask(a, { claim: true }).state, "mine", "the project itself in the list is no other");
+  writeFileSync(join(h, "projects.json"), "{");
+  assert.match(ask(a).why, /can't be told/);
+  rmSync(join(h, "projects.json"));
+  for (const bad of ["{", "null", "[]", '{"owner":3,"seen":[]}']) {
+    writeFileSync(O.ownerFile(folder), bad);
+    assert.equal(ask(a, { yes: true, claim: true }).state, "shared", bad);
+  }
+  // The prune asks it before anything else.
+  const hp = home("proj", ["0005/a.png"]);
+  const r = run(project(), hp, { owner: () => ({ state: "shared", why: "another uses it" }) });
+  assert.equal(existsSync(at(hp, "0005/a.png")), true);
+  assert.match(r.lines[0], /another uses it, so nothing is pruned$/);
+});
+
+test("the record of what was deleted: an entry that can't be recorded isn't deleted, 30 days are kept, doctor's reader skips what isn't an entry", () => {
+  const h = home("proj", ["0005/a.png"]);
+  const r = run(project(), h, { record: () => { throw new Error("disk full"); } });
+  assert.equal(existsSync(at(h, "0005/a.png")), true);
+  assert.match(r.lines[0], /what is deleted can't be recorded \(disk full\), so nothing more is pruned$/);
+  const root = project();
+  const entry = (name: string, days: number) => ({ name, item: name.slice(0, 4), bytes: 1, at: new Date(NOW - days * DAY).toISOString(), kept: 0 });
+  P.recordPruned(root, entry("0001", 40));
+  P.recordPruned(root, entry("0002", 20));
+  P.recordPruned(root, entry("0003", 0));
+  assert.deepEqual(P.readPruned(root).map((p: any) => p.name), ["0003", "0002"]);
+  writeFileSync(P.prunedFile(root), JSON.stringify([null, 3, { name: "x" }, entry("0004", 0)]));
+  assert.deepEqual(P.readPruned(root).map((p: any) => p.name), ["0004"]);
 });

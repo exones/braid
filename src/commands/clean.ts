@@ -36,7 +36,11 @@ import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
 import { commonDir, orphanCandidates, orphanKept, orphanTooNew, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
-import { artifactsKeep, finishedSince, humanBytes, pruneArtifacts, storageAsks, storageOf, type Storage } from "../braids/artifacts.js";
+import { artifactOwner } from "../braids/artifact-owner.js";
+import { artifactsDir, artifactsKeep, fetchBranches, finishedSince, humanBytes, pruneArtifacts, storageAsks, storageOf, type Storage } from "../braids/artifacts.js";
+import { citations } from "../braids/citations.js";
+import { recordPruned } from "../braids/pruned-record.js";
+import { mainCheckout } from "../braids/state.js";
 import { writeLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
 import { measure } from "../braids/sizes.js";
 
@@ -749,7 +753,8 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
 async function cleanRun(root: string, args: readonly string[], src: Sources & CleanExtras & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
   const yes = args.includes("--yes");
   const sizes = args.includes("--sizes");
-  const ids = args.filter((a) => a !== "--yes" && a !== "--sizes");
+  const claim = args.includes("--own-artifacts");
+  const ids = args.filter((a) => a !== "--yes" && a !== "--sizes" && a !== "--own-artifacts");
   progress = src.progress ?? (() => undefined);
   // A dry run only says what would go: GitHub's and T3's answers up to 30 s old and a fetch of the record that recent are enough (`--fresh` asks now);
   // `--yes` removes things, so it reads everything now (0152/F).
@@ -760,8 +765,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const callerT3 = src.t3;
   src = { ...src, t3: memoT3(src.t3 ?? runT3), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
-  if (m === null || ids.some((a) => a.startsWith("--"))) {
-    throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes]  (a dry run unless --yes; --sizes measures the kept folders' sizes)");
+  if (m === null || ids.some((a) => a.startsWith("--")) || (claim && ids.length > 0)) {
+    throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes] [--own-artifacts]  (a dry run unless --yes; --sizes measures the kept folders' sizes; --own-artifacts, without a number, records that ~/.braid/artifacts/<repo> is this project's alone, so old artifacts may be pruned)");
   }
   const only = ids.length === 0 ? null : { number: (m[1] ?? "").padStart(4, "0"), letter: m[2] ?? null };
   // A braid or strand of the working tree that can't be read is left out with one line; its worktrees and branches stay (nothing here judges them).
@@ -981,7 +986,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
       await orphans(root, yes, c, out);
     }
   }
-  const extra = only === null && !planOnly ? finish(root, yes, out, live, src, [...homes], now()) : "";
+  const extra = only === null && !planOnly ? finish(root, yes, claim, out, live, src, [...homes], now()) : "";
   const asked = only === null && !planOnly ? ask(root, out, live, yes, now(), sizes, age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
@@ -997,7 +1002,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
  * the artifact prune, whose lines join the run's; then the report of what was kept, to the caller and, with `--yes`, to `.braid/leftovers.json`.
  * Returns the count lines.
  */
-function finish(root: string, yes: boolean, out: Out, braids: readonly Braid[], src: CleanExtras, homes: readonly string[], at: Date): string {
+function finish(root: string, yes: boolean, claim: boolean, out: Out, braids: readonly Braid[], src: CleanExtras, homes: readonly string[], at: Date): string {
   let folders: Leftover[] = [...out.kept.values()];
   let storage: Storage | undefined;
   let artifacts: CleanReport["artifacts"];
@@ -1010,12 +1015,35 @@ function finish(root: string, yes: boolean, out: Out, braids: readonly Braid[], 
       const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
       return s === undefined ? f : { ...f, bytes: s.bytes };
     });
-    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), since: finishedSince(mainBranch(root)), keep: () => artifactsKeep(root, mainBranch(root)) });
+    const home = src.home;
+    const main = mainBranch(root);
+    progress(`checking old run artifacts in ${join(artifactsDir(home), repo)}`);
+    const pruned = pruneArtifacts(root, {
+      home, repo, braids, yes,
+      now: at.getTime(),
+      owner: (folder) => {
+        const o = artifactOwner(home, folder, mainCheckout(root), { yes, claim });
+        if (claim) {
+          lines += o.state === "mine" ? `recorded: ${folder} is this project's alone\n` : `not recorded that ${folder} is this project's alone: ${o.why}\n`;
+        }
+        return o;
+      },
+      keep: () => artifactsKeep(root, main),
+      fetch: () => fetchBranches(root),
+      since: finishedSince(main),
+      cited: (numbers) => citations(root, repo, numbers),
+      record: (p) => recordPruned(root, p),
+    });
     out.lines.push(...pruned.lines);
-    artifacts = { removed: pruned.removed, kept: pruned.kept, bytes: pruned.bytes };
+    if (claim && lines === "") {
+      lines = `not recorded: there is no ${join(artifactsDir(home), repo)} yet\n`;
+    }
+    artifacts = pruned.held === undefined ? { removed: pruned.removed, kept: pruned.kept, bytes: pruned.bytes } : { removed: 0, kept: pruned.kept + pruned.removed, bytes: 0 };
     storage = storageOf(src.home, repo, sizes);
-    if (pruned.removed + pruned.kept > 0) {
-      lines = `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)})` : ""}, ${pruned.kept} kept\n`;
+    if (pruned.held !== undefined) {
+      lines += `artifacts: nothing would be removed (${pruned.held}); without that, ${pruned.removed} (${humanBytes(pruned.bytes)}) would be, ${pruned.kept} kept\n`;
+    } else if (pruned.removed + pruned.kept > 0) {
+      lines += `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)})` : ""}, ${pruned.kept} kept\n`;
     }
   }
   const report: CleanReport = { at: at.toISOString(), folders, homes, ...(storage === undefined ? {} : { storage }), ...(artifacts === undefined ? {} : { artifacts }) };
