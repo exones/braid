@@ -14,7 +14,7 @@ const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const life: any = await load("../../dist/braids/lifecycle.js");
-const { editItem }: any = await load("../../dist/commands/edit.js");
+const { editItem, newStrand }: any = await load("../../dist/commands/edit.js");
 const { recordStatuses }: any = await load("../../dist/commands/braids.js");
 const { planNotes }: any = await load("../../dist/braids/plan.js");
 const { checkBraids }: any = await load("../../dist/braids/check.js");
@@ -361,4 +361,11 @@ test("braid check --plan refuses a queued braid that is Done only on the record,
   life.recordDone(r.root, "0002", 7);
   const after = check();
   assert.deepEqual([after.status, /queue: braid 0002 is Done: the line holds Planned and started braids only/.test(after.stderr)], [2, true], after.stderr);
+});
+
+test("braid strand new on a braid the record reads Done warns and names braid edit --status Planned (l9nz)", () => {
+  const r = story();
+  assert.doesNotMatch(newStrand(r.root, ["0002", "First", "--no-fetch"]), /warning/);
+  life.recordDone(r.root, "0002", 7);
+  assert.match(newStrand(r.root, ["0002", "Second", "--no-fetch"]), /warning: braid 0002 reads Done on the record.*braid edit 0002 --status Planned/);
 });
