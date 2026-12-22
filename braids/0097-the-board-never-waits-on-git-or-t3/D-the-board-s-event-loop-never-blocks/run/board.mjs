@@ -49,9 +49,11 @@ for (const name of ["spawn", "execFile", "spawnSync", "execFileSync", "execSync"
 syncBuiltinESMExports();
 const delay = monitorEventLoopDelay({ resolution: 20 });
 delay.enable();
+// One histogram over the whole measured window, from the end of the settle time (counted from "ready").
+let whole;
 setInterval(() => {
   const ms = (v) => Math.round(v / 1e5) / 10;
-  say({ loop: { p50: ms(delay.percentile(50)), p99: ms(delay.percentile(99)), max: ms(delay.max), n: delay.count }, spawns: Object.fromEntries(Object.entries(spawns).map(([k, v]) => [k, Math.round(v)])), sync: Object.fromEntries(stacks) });
+  say({ loop: { p50: ms(delay.percentile(50)), p99: ms(delay.percentile(99)), max: ms(delay.max), n: delay.count }, spawns: Object.fromEntries(Object.entries(spawns).map(([k, v]) => [k, Math.round(v)])), sync: Object.fromEntries(stacks), ...(whole === undefined ? {} : { whole: { p99: Math.round(ms(whole.percentile(99)) - 20), max: Math.round(ms(whole.max) - 20), n: whole.count } }) });
   delay.reset();
   spawns = { n: 0, ms: 0, max: 0, sync: 0, syncMs: 0 };
   stacks.clear();
@@ -103,6 +105,10 @@ const guarded = {
 process.chdir(map[0].copy);
 const started = await runBoard(map[0].copy, ["--no-open", "--port", port], undefined, { t3, gh, signin: guarded, usage: () => null, notifier: () => () => {} });
 say({ ready: true, token: started.token, t3: signin.view().state });
+setTimeout(() => {
+  whole = monitorEventLoopDelay({ resolution: 20 });
+  whole.enable();
+}, Number(process.env.MEASURE_AFTER_MS ?? 0));
 if (process.env.PROBE_BLOCK_MS !== undefined) {
   // The known bad case: one deliberate blocking step a minute.
   setInterval(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.PROBE_BLOCK_MS)), 60_000);
