@@ -40,19 +40,28 @@ Method: braid-researcher. Look at about 20 sources: GitHub's REST/GraphQL docs f
 
 - Building any import or sync; Linear, GitLab or other trackers beyond a one-line note each.
 
+## Plan
+
+1. Frame (braid-researcher): the decision is the first tracker story and its order; candidates are link-only with close-on-merge, one-way import, status write-back, two-way sync.
+2. Two researcher subagents read the outside sources in parallel: GitHub's docs (G ids) and Jira, GitHub for Jira and Linear's docs (J ids). Meanwhile I read braid's own files from "Start here" (S ids).
+3. Read-only `gh` checks: one issue and one PR (closing references, fields, ETag and 304), command and output into report.md.
+4. Write the mapping table, the options, the recommended first story and later braids into report.md; the sources into sources.md; gate with `braid check --changed`.
+
 ## Completion
 
-- [ ] The mapping table: braid concept (braid, strand, status words, labels, questions and answers, PR links, inbox ideas, Done and Dropped) to its GitHub issues counterpart and to its Jira counterpart, each natural, lossy or fighting, with the source
+- [x] The mapping table: braid concept (braid, strand, status words, labels, questions and answers, PR links, inbox ideas, Done and Dropped) to its GitHub issues counterpart and to its Jira counterpart, each natural, lossy or fighting, with the source
   Proof: each cell cites a source id or file:line.
-- [ ] Two to four options (for example one-way import, link-only with close-on-merge, two-way sync), each with what it needs (auth, polling or webhooks, where the external key is stored), what fights braid's model, failure modes (conflicting edits, rate limits, offline), and its size
+- [x] Two to four options (for example one-way import, link-only with close-on-merge, two-way sync), each with what it needs (auth, polling or webhooks, where the external key is stored), what fights braid's model, failure modes (conflicting edits, rate limits, offline), and its size
   Proof: question: which first step gives the most with the least coupling. Candidates: the options. Deciding finding: for GitHub, the API facts checked against the docs and, read-only, against one real issue and PR in this repository with `gh` (command and output in report.md); for Jira, the docs, marked `from docs`.
-- [ ] The recommended first story (title, goal, Completion sketch, size) and later braids in order, GitHub then Jira
+- [x] The recommended first story (title, goal, Completion sketch, size) and later braids in order, GitHub then Jira
   Proof: the list in report.md; each traces to an option.
-- [ ] Docs from BRAID.md `docs`: none edited (research only)
+- [x] The team setup (each person runs their own T3 and board on their own machine, all on one GitHub repository): for each of 0188/B's collisions (numbering, holds, whose questions, ownership, who is working on what, plus B's rows on acting boards, pacing and notifications), report.md says whether GitHub issues as the shared store solve it, compared with B's git-only steps F1 and F2 and their cost, and answers plainly whether GitHub issues help this setup
+  Proof: a table, one row per B collision: solved by F1/F2 (git only), by GitHub issues, or not at all, each with the cost (API calls and rate limits, auth per person, offline, what moves out of git) and the evidence (B's report row, a source id, or a read-only gh check).
+- [x] Docs from BRAID.md `docs`: none edited (research only)
   Proof: the PR's diff touches only this strand's folder.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
