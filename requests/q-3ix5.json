@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-06T14:43:34.324Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T10:23:13.837Z",
+      "by": "user",
+      "text": "I'm a bit out of context and this question has been for a while in the queue. I guess at least we have to update its branch domain and re-explained to me how we would pace the work because as we have multiple programs and multiple items in the program. The the pacing could look quite difficult, I guess."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T10:23:13.837Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
