@@ -1,0 +1,26 @@
+{
+  "code": "q-bvb2",
+  "item": "0188",
+  "kind": "plan",
+  "text": "Approve the plan of 0188 (Release readiness): four spike strands A to D",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0188 (Release readiness: what users will hit, teams, external tasks, a database) is research only, asked by the user on 2026-12-22 before a public release. The plan has four spike strands, each tier M, each a PR of braids/ only into the braid branch, run on the steady preset (strand merges by the coordinator after an independent review and green CI; the final PR into main on the PM's go):\n- 0188/A (In the wild: what is missing, and the first hiccups): a scratch-profile walk of README and getting started on Windows, Linux in a container only after the PM confirms disk room, macOS by desk; a ranked hiccups table, the hidden-setup list, the release gaps, sized follow-ups feeding 0100, 0101 and 0102.\n- 0188/B (Teams on one project): a collision table shown with two scratch clones of a local bare repository; team-mode options and the smallest first step.\n- 0188/C (External tasks: GitHub issues and Jira): a mapping table, options, a recommended first story; read-only, nothing created on GitHub or Jira.\n- 0188/D (A database for braid state), label experiment: a state map with measured costs, store options and a recommendation.\nUp to two at once (A with B, then C with D) when the machine allows. No docs strand, since docs are not edited before the user decides; the coordinator writes the summary across all four at Finish. Approval unblocks the planning PR's merge into the braid branch; the braid then stays Planned until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "ancient robot",
+  "by": "coordinator",
+  "thread": "mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T13:15:21.752Z",
+      "by": "coordinator"
+    }
+  ]
+}
