@@ -1,0 +1,11 @@
+{
+  "id": "0186",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T09:13:24.953Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Afbf6d99d-dc1e-4c20-a679-f37cf91c76cc%3Adelegate-task%3A4ae10e98-3d44-4bea-8163-4f75e9961de9",
+      "branch": "braid/0186-braid-accept-waits-for-a-slow-t3-thread"
+    }
+  ]
+}
