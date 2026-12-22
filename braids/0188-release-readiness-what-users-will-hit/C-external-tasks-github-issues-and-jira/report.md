@@ -1,26 +1,46 @@
-**Research: how should braid items connect to external trackers (GitHub issues first, Jira second), what is natural, what fights braid's model, and what is the smallest first step?** — answered for GitHub (docs plus read-only runs), answered from docs for Jira
+**Research: how could braid items connect to external trackers (GitHub issues first, Jira second), what is natural, what fights braid's model, and what are the options for the user's decision?** — answered for GitHub (docs plus read-only runs), answered from docs for Jira. This is an options report: it recommends nothing as settled.
 
-**Answer:** The smallest first step that gives the most is **link-only plus a one-way import**. It gives every braid an optional link to one issue, kept in its brief. `braid new --issue <url>` makes a braid from an issue: title, body and labels read once with the user's `gh` login. The issue closes when the braid's work reaches `main`, because GitHub itself acts on a `Closes <owner>/<repo>#<n>` line in the story's PR or the braid's final PR [G1]. That needs no write token, no webhook and no server, and braid stays the source of truth.
+**Answer:** There are eight options for the user to weigh, plus three mixes of them. Five are for GitHub:
 
-The parts of a tracker that fight braid are these:
+- **A. Link-only:** a braid keeps one issue URL in its brief.
+- **B. One-way import:** `braid new --issue <url>`.
+- **C. Link plus close-on-merge:** a closing keyword in the story's PR or the braid's final PR into `main`.
+- **D. Sub-issues for strands**, which braid closes itself.
+- **E. Two-way sync.**
 
-- **Close-on-merge for strands.** GitHub ignores closing keywords on PRs into a non-default branch, and strands merge into the braid branch [G1, G20, S7].
-- **Status write-back to Jira.** Jira sets status only through workflow transitions that differ per project [J1, J7, J10].
-- **Two-way sync of the brief and of questions.** The brief has one writer per branch [S7]. Issue and Jira comments are flat, with no options or answer state [G17, J1, S4].
+Three are for Jira:
 
-The first story is about M size; the Jira import is a later M.
+- **J1. Jira link:** the issue key in branch names, PR titles and remote links.
+- **J2. Jira import.**
+- **J3. Jira write-back.**
 
-For the team setup (each person with their own T3 and board on one repository), GitHub issues help only partly. They give a shared view of who owns what and who works on what. They don't fix 0188/B's hard collisions: numbering, holds, whose PM and acting boards. B's git-only F1 and F2 fix those, and they come first. See "The team setup" below.
+Each option below has its pros, its cons, how complex it is to build, how fragile it is, what it costs the user to run, what changes for one person and for a team, and a first story sketch.
+
+Three findings shape every option:
+
+1. **Closing keywords work only on PRs into the default branch.** A strand PR into the braid branch closes nothing [G1, G20, S13]. Only a story PR or the braid's final PR into `main` can close an issue.
+2. **Issue numbers fail as braid numbers.** Issues and PRs share one number sequence [S17, G2], and each new braid would need a GitHub write while online.
+3. **Issues do give a shared view.** A team can see who owns a braid (the assignee) and who is working on what (linked PRs) [G1, G11, S13].
+
+What fights braid's model:
+
+- **Writing the brief from the tracker.** The brief has one writer per branch [S7].
+- **Questions as comments.** Issue comments and Jira comments are flat, with no options or answer state [G17, J1, S4].
+- **Writing status back to Jira.** Jira changes status only through workflow transitions that differ per project [J1, J7, J10].
+
+For the team setup, every GitHub-issues design is compared with 0188/B's git-only F1 and F2 per concern, including the user's rule that a braid's questions go to the person who owns it (the team table below).
+
+*Leaning, not a decision:* mix M1 (A + B + C) costs the least to run and couples braid least to GitHub. For teams, F1 and F2 first, with issues read as a shared view (design T1, or T2 for routing questions by owner). The user decides.
 
 Confidence in the basis:
 
-- High for the GitHub facts. They come from primary docs, and a run of one real issue closed by a PR into the default branch matches them [S14].
-- Medium for Jira. It is docs only: no Jira site was used, as the brief requires, and some status-category facts are from Server docs [J12].
-- Medium for the sizes. They are inferred from the code paths named below, not from a prototype.
+- **High for GitHub.** The facts come from primary docs and match a real issue closed by a PR into the default branch [S14].
+- **Medium for Jira.** It is docs only, with no Jira site [J1–J14].
+- **Medium for sizes.** They are inferred from the code paths named, with no prototype.
 
 ## How this was answered
 
-- **Frame.** The decision fed is the user's "its own story" for external tasks: which first story, and in which order the later ones come.
+- **Frame.** The decision fed is the user's "its own story" for external tasks. Per the user (via the PM, 2026-12-22), the user decides later from the full picture, so the options are laid out, each with a first story sketch, and nothing is settled.
 - **Sub-questions:**
   1. Where does each braid concept land in GitHub and in Jira?
   2. Can GitHub close an issue from braid's merges?
@@ -74,102 +94,217 @@ From the table, braid and a tracker agree on what an item is, its labels, its bl
 
 ## Options
 
-| | A. Link-only | B. Link + one-way import (recommended) | C. B + status write-back | D. Two-way sync |
+The sizes are rough: S is under a day, M about a day, L several days. The code they touch is named per option.
+
+### A. Link-only
+
+braid stores one issue URL in the brief. `braid view` and the board card show it. braid neither reads nor writes the issue.
+
+- **Pros:**
+  - The smallest change.
+  - No GitHub calls at all.
+  - Works offline.
+  - Covers Jira too, because the key holds any URL.
+- **Cons:**
+  - The issue never learns about the braid.
+  - The user copies the issue into `braid new` by hand.
+  - Nothing closes the issue.
+- **Build:** S. It adds a new front-matter key (`KEYS`, src/braids/brief.ts:65 [S2]) with its check, its writer and the docs/braids-format.md key table [S1], plus a line in `braid view` and on the board card.
+- **Fragility:** almost none. A deleted issue leaves a dead link.
+- **Running cost:** nothing.
+- **One person:** they can see where a braid came from. **Team:** everyone sees the link once the brief is pushed. No GitHub-side view.
+- **First story sketch:** "A braid can carry its issue link". The `issue:` key, its check, and its display in `view`, `list` and the board.
+
+### B. One-way import
+
+`braid new --issue <url>` reads the issue once (title, body and labels) and writes a Backlog braid with `issue:` set. `braid note --issue <url>` makes an inbox idea with the URL in `ref` [S8].
+
+- **Pros:**
+  - One command from issue to braid.
+  - Read-only: it uses the `gh` login braid already needs [S5, G11, G12], with one call per import.
+  - braid stays the source of truth.
+- **Cons:**
+  - A snapshot: later edits to the issue are not seen, unless a follow-up rechecks with a conditional GET, which costs nothing when unchanged [S15, G3].
+  - The issue's text is the reporter's words, not a brief, so the coordinator still plans it.
+- **Build:** M. It needs A plus a `gh issue view --json` read with a fake `gh` in tests, refusals (closed, already linked from an open braid), and the inbox variant.
+- **Fragility:**
+  - Offline or with `gh` logged out, the import refuses with the board's existing message [S5].
+  - A private issue reads only if the login can.
+  - Rate limits don't matter at one call per import against 5,000/h per person [G7].
+- **Running cost:** nothing beyond each person's `gh` login.
+- **One person:** less copying. **Team:** anyone can turn an issue into a braid. Two people importing the same issue at once both succeed, because the refusal sees only one clone's braids (inferred).
+- **First story sketch:** "Start a braid from a GitHub issue". A, plus `braid new --issue` and `braid note --issue`.
+
+### C. Link plus close-on-merge
+
+The story's PR or the braid's final PR into `main` carries `Closes <owner>/<repo>#N`, and GitHub closes the issue when the user merges [G1, S14]. `braid handover` or `braid accept` warns when an item with an `issue:` hands over or merges a PR into `main` whose `closingIssuesReferences` [G19] lack it.
+
+- **Pros:**
+  - The issue closes with no braid write and no token.
+  - It closes on the user's own merge into `main`, which is already the user's act [S12].
+- **Cons:**
+  - Strands can't close anything: keywords on PRs into the braid branch are ignored [G1, G20]. A goal's issue stays open until the final PR.
+  - The PR body is written by an agent [S11], so a skill line is needed (`process`: skills change only on the user's request).
+- **Build:** S on top of A. It adds the warning in `handover`/`accept` (one GraphQL read of the PR) and one skill line.
+- **Fragility:**
+  - The agent forgets the line: the warning catches it before the merge.
+  - A default branch other than `main` still works, because G1 follows the default branch.
+  - An issue in another repository needs the `owner/repo#N` form [G1].
+  - Unlinking means editing the PR body [G1].
+- **Running cost:** nothing.
+- **One person:** issues close themselves. **Team:** the shared issue list shows what is finished, with no extra setup.
+- **First story sketch:** "Close a braid's issue when it merges into main". A, plus the warning and the skill line.
+
+### D. Sub-issues for strands, and braid closes what it owns
+
+For a goal braid with `issue:`, `braid strand new --issue` links or creates a sub-issue [G4, G5]. On `braid accept` of a strand braid closes it with `completed`, and on `braid drop` with `not_planned` [G2].
+
+- **Pros:**
+  - The issue shows the braid's progress per strand (`sub_issues_summary`) [G2, S13].
+  - It closes what C can't, at strand level.
+- **Cons:**
+  - Outward writes on every strand event (`outward`: always ask).
+  - The sub-issue belongs to the same owner as the parent [G5].
+  - A goal's strands are planned by the coordinator, so creating sub-issues adds GitHub noise to planning.
+- **Build:** M. It adds a write path (`gh issue close`, `gh api` for sub-issues), hooks at `braid accept` and `braid drop` (lifecycle events [S3]), a `BRAID.md` opt-in, and tests with a fake `gh`.
+- **Fragility:**
+  - A write fails offline or on a missing permission, which leaves braid Done and the issue open. It needs retry-at-next-write, as the record branches do [S1].
+  - Content-creating limits of 80/min and 500/h [G7] are far off for one team.
+  - Whose token writes is a team question (0188/B).
+- **Running cost:** each person's token needs Issues write [G12]. No money.
+- **One person:** a visible checklist on the issue. **Team:** everyone sees strand progress in GitHub. Writes come from whoever runs the accept.
+- **First story sketch:** "Strands as sub-issues". An opt-in setting, linking sub-issues, and closing on accept and drop.
+
+### E. Two-way sync
+
+braid and the issue update each other: status, labels, text, and comments as questions.
+
+- **Pros:**
+  - Anyone can work from GitHub alone.
+  - The fullest shared view.
+- **Cons:**
+  - It fights the brief's one writer per branch [S7].
+  - Requests carry options, `to` and state, which flat comments can't hold [S4, G17].
+  - GitHub issue statuses are a preview, "subject to change" [G15].
+  - Every answer becomes a public post.
+- **Build:** L or more per tracker. It needs polling with `since`/ETag [G2, G3], because webhooks need a public URL and `gh webhook forward` is "not supported for use in production" [G10]. It also needs sync state in `.braid/`, a conflict rule, and a Markdown parser for answers.
+- **Fragility:**
+  - Highest of all options. Events are best-effort and unordered [G16].
+  - Conflicting edits have no rule; even Linear documents none [J9].
+  - Someone working offline or behind diverges until the next poll.
+- **Running cost:** Issues write per person, a poller running (the board), and upkeep as the preview API changes [G15].
+- **One person:** little gain over B + C. **Team:** a GitHub-only teammate can take part, at the cost of every row above.
+- **First story sketch:** "Sync braid status to the issue". One-way status labels on start and drop first, only after D.
+
+### J1. Jira link
+
+The issue key goes into the braid branch name or the PR title, so GitHub for Jira shows the development panel [J8]. Optionally, braid adds a remote link per PR, upserted by `globalId` and shown struck through once `resolved` [J1, J13].
+
+- **Pros:**
+  - The key-in-name part needs no braid call to Jira.
+  - Atlassian's own app does the work [J8].
+- **Cons:**
+  - The panel needs the GitHub for Jira app installed by a Jira admin (from docs).
+  - A remote link is a write.
+  - Branch names today are `braid/<n>-<slug>` [S7], so the key must go in the slug or the PR title.
+- **Build:** S for the key in the PR title (a skill line, `process`). M for remote links (an API token, a write, a fake Jira in tests).
+- **Fragility:**
+  - The key-in-name part is low: a missing key just doesn't show.
+  - Remote links: per-issue write limits of "20 write operations per 2 seconds" [J2], and a 413 when an issue's link cap is reached [J1].
+- **Running cost:** the GitHub for Jira app on the site. For remote links, an API token per person for basic auth, "for simple scripts" [J4].
+- **One person and team:** Jira users see the PRs without braid.
+- **First story sketch:** "Jira keys on braid PRs". The skill line and a `braid view` hint.
+
+### J2. Jira import
+
+`braid new --issue https://<site>.atlassian.net/browse/KEY` reads `GET /rest/api/3/issue/{key}` and writes a Backlog braid.
+
+- **Pros:**
+  - The same flow as B for Jira teams.
+  - Read-only.
+- **Cons:**
+  - The description is ADF JSON, and Markdown conversion loses detail [J11].
+  - The status category keys come from a Server page [J12].
+  - `/search` is being removed [J1], so any list uses `/search/jql`.
+- **Build:** M. It adds an HTTP client, an API token in the OS keyring as braid keeps its T3 token (0188/A), an ADF-to-Markdown converter, and a fake Jira in tests.
+- **Fragility:**
+  - Offline, the import refuses.
+  - API-token traffic stays under the burst limits only [J2].
+  - Deprecations need upkeep [J1].
+- **Running cost:** an Atlassian account and API token per person [J4]. OAuth 3LO instead needs a registered app and rotating refresh tokens [J5]. Connect is a dead end after January 31, 2027 [J6].
+- **One person and team:** as in B.
+- **First story sketch:** "Start a braid from a Jira issue".
+
+### J3. Jira write-back
+
+braid moves the Jira issue by status category on start, Done and Dropped. It reads the transitions on offer (`expand=transitions.fields`) and takes one hop. If a hop needs screen fields or isn't offered, it refuses with a message.
+
+- **Pros:** Jira boards show braid's progress.
+- **Cons:**
+  - Status changes only through transitions, which may need screen fields, may take several hops, and depend on the user's *Transition issues* permission [J1].
+  - Atlassian's own smart commits "silently fail" on required fields [J7].
+  - Linear leaves the issue unchanged on an unmapped status [J10].
+  - Dropped maps to a project-specific "won't do" status.
+- **Build:** L. It needs transition discovery per project, a mapping in `BRAID.md`, error reporting, and a fake Jira with workflows.
+- **Fragility:**
+  - High. A workflow change by a Jira admin breaks it silently, unless braid checks.
+  - Per-issue write limits apply [J2].
+  - Offline writes are lost unless queued.
+- **Running cost:** a token whose user may transition issues, plus upkeep per Jira project workflow.
+- **One person:** rarely worth it. **Team:** the Jira board stays true for non-braid colleagues.
+- **First story sketch:** "Move the Jira issue on start, Done and drop". Opt-in, one hop, refuse otherwise.
+
+### Mixes
+
+- **M1 = A + B + C: link, import, close on merge.** This was the first draft's pick; it is now one option. Build M (about a day). No writes, no new accounts. It loses nothing offline except the import.
+  - *First story sketch* (kept from the first draft): "Link a braid to a GitHub issue: import it, and close it on merge into `main`".
+    - an optional `issue` key, checked by `braid check`, shown by `braid view`, documented in docs/braids-format.md;
+    - `braid new --issue <url>` reads `gh issue view --json title,body,labels,state,url` [G11, S13] and writes a Backlog braid; it refuses a closed issue or one already linked from an open braid; `braid note --issue <url>` makes an inbox idea;
+    - `braid handover` and `braid accept` warn when a PR into `main` lacks the closing reference [G19], and a skill line writes `Closes <owner>/<repo>#N` (needs the user's go);
+    - the board card and `braid list` show the link, with no extra GitHub call per refresh [S5, S6];
+    - tests use a fake `gh`.
+- **M2 = M1 + D:** adds strand-level closing and progress, at the cost of outward writes and a write token. Build M + M.
+- **M3 = M1 + J1 + J2:** the same flow for Jira teams, read-only plus key-in-title. Build S + M on top of M1.
+- **Comments as questions** is left out of every mix: each answer would be a public post that can't carry options or state [G17, S4]. A smaller variant is one closing comment linking the report at Done (S, outward).
+- **Other trackers, one line each:**
+  - **GitLab issues** is assumed to work like GitHub, but GitLab's closing patterns were not read. GitLab issues don't show in Jira's panel [J15].
+  - **Linear** brings its own GitHub sync and magic words [J9], so A is enough.
+
+## The team setup: GitHub-issues designs per concern
+
+The setup is the user's (2026-12-22): each person runs their own T3 and braid board, all on one GitHub repository. The user's added constraint: "if I took the implementation, it's me who answers and not the team". A braid's questions go to the person who owns it.
+
+The columns are the designs compared:
+
+- **Git only:** 0188/B's F1 (claim numbers and letters on `braid-requests`, M) and F2 (read holds after a fetch, S), with B's later F3 (a person on the record, M), F4 (board and requests per person, L) and F5 (personal settings, S) [S16]. 0188/E lays out the git-only designs per concern, so its designs sit in this column. C doesn't wait for E.
+- **T1. Issues as a shared view:** M1, plus the board reads each linked issue's assignees. Read-only.
+- **T2. Issues as the owner:** T1, plus the issue's assignee is the braid's owner. braid routes the braid's requests to that person. The requests stay on `braid-requests`.
+- **T3. Issues as the store:** braid ids are issue numbers, questions are issue comments, holds and status are labels.
+
+| Concern | Git only (B; E's designs here) | T1 shared view | T2 assignee is owner | T3 issues as store |
 | --- | --- | --- | --- | --- |
-| What it does | Stores the issue URL in the brief. The story or final PR body gets `Closes <owner>/<repo>#N`, and GitHub closes the issue on the merge into `main` [G1]. `braid view` and the board show the link | A, plus `braid new --issue <url>` makes a Backlog braid from the issue (title, body as Goal context, labels), and `braid note --issue <url>` makes an inbox idea | B, plus braid writes the issue: label or status on start, `not_planned` on drop, closing strand sub-issues on accept. For Jira, transitions by status category | The tracker and the brief edit each other: status, text, comments as questions |
-| Auth | None for braid: the user's merge closes it | Read through the user's `gh` login (`gh issue view --json`, Issues read [G11, G12]), the same path as the board's `gh pr list` [S5]. Jira: an API token for basic auth, "for simple scripts" [J4] | Issues write [G12]. Jira: a token whose user has *Transition issues* [J1] | The same as C, plus polling every issue |
-| Polling or webhooks | Neither | One read at import. Later, "changed since import" with a conditional GET: a 304 costs no rate limit (measured [S15], [G3]) | Writes at braid's own events: start, drop, accept, done [S3] | Polling with `since`/ETag [G2, G3], or `search/jql` for Jira [J1]. Webhooks need a public URL; `gh webhook forward` is "not supported for use in production" [G10], and Jira's REST webhooks expire after 30 days and are app-only [J3] |
-| Where the key lives | A new front-matter key, for example `issue: https://github.com/o/r/issues/12` (one URL also covers `https://<site>.atlassian.net/browse/PROJ-1`) [S2] | The same | The same, plus sub-issue URLs on strands | The same, plus sync state (last seen `updated_at`/ETag) in `.braid/` |
-| What fights braid | Nothing. Strands close nothing on GitHub [G1], which is right, since the braid isn't done | Issue edits after import are not seen (a snapshot). The issue body is the user's words, not a brief: the coordinator still plans it | Outward writes are a stop case ("security, data, outward: always ask", the steady preset). Jira transitions differ per project and may need screen fields [J1, J7]. GitHub issue statuses are a preview [G15] | The one-writer brief [S7]. Requests with options against flat comments [S4, G17]. ADF against Markdown [J11]. Best-effort, unordered events [G16] |
-| Failure modes | The keyword is missed because an agent wrote the PR body [S11]. The default branch isn't `main` (G1 follows the default branch, so it still works). An issue in another repository needs the `owner/repo#N` form [G1] | Offline or `gh` not logged in: import refuses with S5's message. A private issue: `gh` reads it if the login can. A deleted issue: the link goes stale | Rate limits on writes: 80/min and 500/h content-creating [G7]; Jira's per-issue limit of 20 writes per 2 s [J2]. A failed transition leaves the item half-synced, as Linear documents [J10] | Conflicting edits with no rule, which even Linear doesn't document [J9]. Duplicate events [G16, J3]. Offline drift |
-| Size | S | M (the recommendation) | M for GitHub, L for Jira | L+ for each tracker; not recommended |
-| Overlap with 0188/B (teams) | A shared issue list shows a team what exists and what is closed | An issue's assignee is a natural "who owns it", but identity is left to B | Writes need a decision on whose token writes. B decides identity | B's shared store (0188/D) would be the place for sync state |
+| **Numbering** (braid numbers, strand letters) | F1 solves it: a claim on the record, M. Offline it claims at the next write. B rows 1–2 [S16] | Not addressed | Not addressed | Solves it only if ids become issue numbers. Ids jump, because issues and PRs share one sequence: measured [S17], [G2]. One write per `braid new` [G7, G12], no `braid new` offline, and every existing id renumbered. B option 2 [S16] |
+| **Requests and questions** (everyone's board lists everyone's) | F3 + F4: a `who` on records and a "mine" view, M + L. B row 5 [S16] | Not addressed | Partly: knowing the owner lets braid filter "mine". F4's view is still needed | Questions as comments: flat, no options or state [G17, S4]. Every answer is a public post. Answers are parsed from free text |
+| **Per-person requests: the owner answers, not the team** (own row) | F3's owner field and `braid ask --to user:<login>`. The owner is set in the record when the person starts the braid. B row 5, F3 [S16] | Not kept: assignees are shown, not used | Kept: the request's `to` is the assignee's login. Several assignees are possible (a list [S17]), so braid takes the first or refuses. No assignee falls back to the starter. Cost: one assignee read per ask (a 304 is free [S15, G3]). Offline it uses the last read | Kept through an @mention of the assignee (notification assumed, not read), at T3's costs |
+| **Holds** (Hold all reaches others; stale refs) | F2 (fetch first, S), then F4's scoped holds. B row 8 [S16] | Not addressed | Partly: "Hold all mine" could scope by assignee. F4 is still needed | A "held" label: an online read before every start, and write access for everyone: the costliest cell |
+| **Ownership** (whose braid) | F3: owner on the record, M [S16] | Shown in GitHub's UI to everyone, braid users or not [G2, G11]. One conditional list call per refresh [S15, G7] | Decided by GitHub: assigning needs Issues write [G12], or the person assigns themselves in GitHub. Ownership moves out of git's audit trail [S16 store needs] | As T2 |
+| **Who is working on what** | F4's "mine" view, inside braid only | Open, assigned issues with linked PRs in the Development sidebar [G1, G11]. Visible without braid. Goes stale for unlinked braids | As T1 | As T1 |
+| **Boards and T3 per person** (whose PM, acting boards, thread ids) | F4 with a thread registry, L. B rows 6, 7, 17 [S16] | Not addressed: T3 threads aren't on issues | Partly: the assignee says whose board should act on a braid, but thread ids still need F4's registry | Not addressed. Webhooks need a public URL [G10], so boards still poll |
+| **Notifications** (my phone gets your questions) | F4: push only "mine". B row 11 [S16] | GitHub notifies assignees and mentions on issue activity (assumed, not read). This doesn't cover braid's own pushes | braid pushes only requests whose owner is me | GitHub notifications for every question, through comments, with row 2's costs |
+| **Pacing** (usage limits) | Per person already; safe. B row 9 [S16] | Not affected | Not affected | Not affected |
+| *Size* | F1 M + F2 S (then F3 M, F4 L) | M1 (M) + an assignee read (S) | T1 + routing by assignee in `routeOf` and `braid ask` (M) | L or more: an id scheme change, comment parsing, labels |
+| *Fragility* | Git push races are retried; offline writes are queued (B) | Low: read-only; stale when offline | Medium: one person behind sees an old assignee until the next read. An issue with no assignee or several needs a rule | High: every write online, rate limits on comments (80/min, 500/h [G7]), and edits by anyone |
+| *Running cost* | None beyond Git | Each person's `gh` login | Each person's `gh` login; Issues write to assign from braid [G12] | Issues write for everyone; upkeep as GitHub's preview APIs change [G15] |
+| *One person versus team* | Fixes one person on two machines too (B) | One person: a link. Team: a GitHub view | One person: no change. Team: questions reach the owner | One person: much more GitHub noise. Team: GitHub-only colleagues can join |
 
-**Which first step gives the most with the least coupling:** B.
+What the table shows, without choosing:
 
-- inferred: A alone saves the user nothing at the start: they still copy the issue into `braid new` by hand. B adds one read call per import and no write.
-- inferred: C adds the outward writes the steady preset says always to ask about. Its Jira half fights the workflow model.
-- inferred: D makes braid's brief one of two writers, which breaks "one writer per branch" [S7].
+- Only git (F1, F2) addresses numbering and holds cheaply.
+- Issues add the GitHub-visible "who owns, who works on what" (T1).
+- T2 gives the user's per-person-request rule a single source, the assignee, at a small read cost.
+- T3 moves ids, ownership and questions out of git's audit trail. That conflicts with what B and 0188/D require of a store [S16].
 
-Linear's own sync gives up on unmapped statuses and failed Jira constraints [J10]. A small CLI would not do better.
-
-## The recommended first story
-
-**Title:** Link a braid to a GitHub issue: import it, and close it on merge into `main`
-
-**Goal:** A user with a GitHub issue can start a braid from it in one command, the braid shows where it came from, and the issue closes when the braid's work merges into `main`, without braid writing to GitHub.
-
-**Completion sketch:**
-
-- [ ] A new optional front-matter key `issue` holds one issue URL (GitHub or a Jira browse URL). `braid check` validates its shape, `braid view` prints it, and docs/braids-format.md documents it. Code: `KEYS` in src/braids/brief.ts:65 [S2], the writer, and the key table in docs/braids-format.md [S1].
-- [ ] `braid new --issue <url>` reads the issue with `gh issue view --json title,body,labels,state,url` [G11, S13] and writes a Backlog braid. The title is the issue's, the body is quoted under the Goal as the issue's words, and `issue:` is set. It refuses a closed issue or one already linked from another open braid. `braid note --issue <url>` makes an inbox idea with the URL in `ref` [S8].
-- [ ] The story or final PR carries the closing line. `braid handover` or `braid accept` warns when an item with a GitHub `issue` hands over or merges a PR into `main` whose `closingIssuesReferences` [G19] lack it. A skill line tells the coordinator and worker to write `Closes <owner>/<repo>#N` in that PR's body. Skills change only on the user's ask, so the story needs the user's go for this line.
-- [ ] The board's card and `braid list` show the issue link. They read no issue state, so there is no extra GitHub call per refresh [S5, S6].
-- [ ] Tests use a fake `gh` (as the board's GitHub tests do). No real issue is created in tests.
-
-**Size:** M. That is about one day:
-
-- the key and its check: S
-- the import read: S
-- the handover warning: S
-- docs and one skill line: S
-
-**Dependencies:** none. It uses the `gh` login braid already needs [S5].
-
-## Later braids, in order
-
-1. **Show "the issue changed since import"** (S). braid keeps the ETag or `updated_at` from the import. `braid view` and the board recheck with a conditional GET: a 304 costs nothing [S15, G3]. It traces to Option B's failure mode "edits after import are not seen".
-2. **Strands as sub-issues, and a drop closes the issue** (M). For a goal braid with `issue:`, `braid strand new --issue` links a sub-issue. On `braid accept` of a strand, or on `braid drop`, braid closes the sub-issue or the issue (`completed` or `not_planned` [G2]), but only where the project opts in with a `BRAID.md` setting. This is an outward write, so it needs the user's decision on the setting and on whose token writes (0188/B). It traces to Option C (GitHub), the only GitHub way to close strand-level issues [G1].
-3. **Import from Jira, read-only** (M, from docs). `braid new --issue https://<site>.atlassian.net/browse/KEY` reads it through `GET /rest/api/3/issue/{key}`, with an API token in the OS keyring the way braid already keeps its T3 token (0188/A, S9 there). The description is converted from ADF to Markdown, with loss marked [J11]. It traces to Option B (Jira).
-4. **Jira link on PRs** (S). The issue key goes into the braid branch name or the PR title so that GitHub for Jira shows the development panel with no braid writes [J8]. Optionally, a remote link per PR upserted by `globalId` [J1, J13]. It traces to Option A (Jira).
-5. **Jira status write-back by category** (L, only if users ask). braid reads the transitions on offer (`expand=transitions.fields`) and takes one hop to the target category. If a hop needs fields or isn't available, it refuses with a message and never retries silently [J1, J7, J10]. It traces to Option C (Jira).
-6. **Not planned: two-way sync** (Option D). It is reconsidered only if 0188/D brings a shared store and 0188/B a team identity, and even then only for status, never the brief text or the questions.
-
-Comments as questions (the user's "comments as questions") stays out of every step above. Mirroring an answered decision into an issue comment would be an outward post on every answer, and the comment can't carry the options or the state [G17, S4]. If wanted, it is a later S item: one closing comment linking the report at Done.
-
-Other trackers, one line each:
-
-- **GitLab issues:** the same shape as GitHub (closing patterns on the default branch are assumed, not read). GitLab's Jira integration doesn't show GitLab issues in Jira's panel [J15].
-- **Linear:** it brings its own GitHub sync and magic words [J9], so a link-only key is enough.
-
-## The team setup: do GitHub issues help?
-
-The setup is the user's (2026-12-22): "Each person runs its own T3 and braid board BUT they work on the same project". The question is whether GitHub issues, used as the shared store, fix 0188/B's collisions better than B's git-only first steps:
-
-- F1 claims braid numbers and strand letters on `braid-requests` (M).
-- F2 reads holds after a fetch (S).
-
-B's later git steps are F3 (a person on the record, M), F4 (the board and requests per person, L) and F5 (personal settings over `BRAID.md`, S) [S16].
-
-**Plain answer: partly.** GitHub issues help with what humans see: who owns which braid, who is working on what, and GitHub's own notifications, in a list every teammate already has. They don't fix the collisions that break things. Numbering is fixed by issues only if the issue number becomes the braid id. That costs a GitHub write and a network round trip for every new braid, and the ids jump, because issues and PRs share one sequence (measured below). Holds, whose PM, acting boards, threads and model names live in T3 and on braid's record, and an issue has nowhere to hold them. So F1 and F2 come first, and issues come on top as an optional shared view (the first story above, plus an assignee read), not as the store.
-
-Each row says which approach solves the collision:
-
-- **git (F…):** B's git-only steps solve it.
-- **issues:** GitHub issues as the store solve it.
-- **neither:** neither does; an issue has no place for it.
-
-| B row | Collision | Solved by | GitHub issues as the store: how, and the cost | Evidence |
-| --- | --- | --- | --- | --- |
-| 1 | New braid numbers: two people get the same `0002` | git (F1). Issues also solve it, at a higher cost | Possible only if the braid id is the issue number (B's option 2). Costs: one issue create per `braid new`, which needs Issues write per person [G12] and counts against 80/min and 500/h content-creating [G7]. No `braid new` offline (F1 claims at the next write). Numbers are shared with PRs, so ids jump (this repository would start at about 650). Every existing id and folder is renumbered or kept as a second scheme. The id moves out of git into GitHub | B row 1, F1 [S16]; measured: cli/cli's latest numbers 15421, 15420, 15419 are all PRs, so one sequence [S17]; [G2] "every pull request" is an issue |
-| 2 | New strand letters | git (F1) | Sub-issues have numbers, not letters [G4]. A strand id would become an issue number, with the same costs as row 1 per strand | B row 2 [S16]; [G4, G5] |
-| 3, 4 | `braid-requests` and `braid-inbox` writes, and the first-creation gap | git (F1 retries the gap) | No help: these are braid's own records, and issues don't replace a Git branch's fast-forward check | B rows 3–4 [S16] |
-| 5 | Whose questions: everyone's Needs You shows everyone's questions | git (F3 + F4) | A question as an issue comment can @mention a person, and GitHub notifies them (assumed, not read). But comments are flat, with no options, state or `doneWhen` [G17, S4]. Every question becomes an outward post, which is a stop case, and it is limited by the content-creating cap [G7]. Answers would be parsed from free text | B row 5 [S16]; [G17]; [S4] |
-| 6 | Whose PM: another person's PM question escalates to me | neither (git F4) | No help: routing goes by T3 thread ids that only the owner's T3 knows. An issue's assignee could name the person, but F3 does that in the record | B row 6 [S16] |
-| 7 | Two acting boards wake, nudge and mark stalls on each other's threads | neither (git F4 with a thread registry) | No help: wakes are T3 sends. Issue webhooks need a public URL, and `gh webhook forward` is not for production [G10], so boards would still poll | B row 7 [S16]; [G10] |
-| 8 | Holds: Bob's Hold all holds Alice's braids, and Alice's stale refs miss it | git (F2, then F4 for scoped holds) | No help: a hold is a control for agents read before `braid start`, and an issue has no place for it. A "held" label could show it, but a label read before every start costs an online call and needs everyone's write | B row 8 [S16] |
-| 9 | Usage pacing | not needed (safe today) | Nothing to fix: pacing is per person's own accounts | B row 9 [S16] |
-| 10 | Models: `BRAID.md` names my T3's provider instances | git (F5) | No help: this is T3 configuration | B row 10 [S16] |
-| 11 | Notifications: my phone gets your questions | git (F4). Issues help partly | GitHub already notifies assignees and @mentions per person (assumed, not read), for free, with no braid push setup. It helps only for what is posted on issues (row 5's costs). braid's own push still needs F4's "mine" | B row 11 [S16] |
-| 12 | Programmes: every board shows every `pm/*` and its Hold, Go and Close | git (F3 owner + F4) | No help: a programme is a plan branch. A tracking issue per programme could show its owner, but it is a second copy | B row 12 [S16] |
-| 16 | Skill and CLI versions differ per person | git (F6) | No help | B row 16 [S16] |
-| 17 | Thread ids mean nothing in another person's T3 | neither (git F4's registry) | No help | B row 17 [S16] |
-| — | **Ownership: whose braid is it** | git (F3). Issues solve it too, cheaply | The issue's assignee is GitHub's "whose" [G2, G11], shown in GitHub's UI to anyone, including teammates without braid. Costs: one `gh issue list --json number,assignees` per board refresh, conditional (a 304 is free [S15, G3]) and 1 call against 5,000/h per person [G7]. Reading needs only each person's own `gh` login. Assigning needs Issues write, or the person self-assigns in GitHub. Offline it shows the last read. Ownership then lives in GitHub, not in the git record | `gh issue view --json` has `assignees` [S13]; measured: `gh issue list -R cli/cli --json number,assignees` returns them [S17] |
-| — | **Who is working on what** | issues (with the first story), alongside git (F4's "mine") | An open, assigned issue with its linked branch or PR in the Development sidebar [G1, G11] shows the team's work in GitHub with no braid installed. The first story gives each braid its issue link, and a strand's or braid's PR links to it. Costs: as for ownership. It goes stale if a braid isn't linked to an issue | first story above; [G1, G11] |
-
-What moves out of git if issues become the store: ids (row 1), ownership and assignment, and the question thread (row 5). That breaks B's and 0188/D's requirement of an audit trail at least as good as Git's [S16]: issue edits keep no history braid can read, and comments can be edited or deleted.
-
-**inferred: the order for a team.** First F1 and F2 (git, M + S), which fix the hard failures. Then this braid's first story (issue link and import, M), plus an assignee read on the board card (S), for the shared view. Then F3 and F4. GitHub issues as the id or question store is not recommended.
+*Leaning, not a decision:* F1 + F2 first, then T1 or T2 on top, with F3 if the owner should live in git rather than GitHub.
 
 ## Verified
 
@@ -243,11 +378,15 @@ What moves out of git if issues become the store: ids (row 1), ownership and ass
 - not checked: GitHub issue statuses' write path. G15 and G16 disagree, and the feature is a preview. No option relies on it.
 - not checked: GitLab issues' closing patterns (one-line note only).
 - assumed: GitHub notifies assignees and @mentioned people. This is common knowledge, but no GitHub notifications page was read (team table, rows 5 and 11).
-- inferred: the team table's verdicts beyond B's measured rows. They rest on B's report [S16] and the sources named per row, with no two-person run here.
+- inferred: the team table's cells beyond B's measured rows. They rest on B's report [S16] and the sources named per row, with no two-person run here. 0188/E's git-only designs were not read: E runs in parallel.
+- inferred: the sizes, fragility and running costs per option. They come from the code paths and sources named, with no prototype.
 
-For later items: the first story's skill line ("write `Closes <owner>/<repo>#N` in a story or final PR whose braid has `issue:`") changes `.agents/skills/`, which needs the user's ask. It is proposed here, not made.
+For later items: the skill line of options C and M1 ("write `Closes <owner>/<repo>#N` in a story or final PR whose braid has `issue:`") changes `.agents/skills/`, which needs the user's ask. It is proposed here, not made.
 
-Needs the user: none for this spike. The follow-ups carry two decisions for when they are planned: whether braid may write to GitHub issues (later braid 2, outward), and the skill line for the first story.
+Needs the user: the choice among the options and team designs above. Two decisions come with some of them:
+
+- `process`: the skill line that options C, J1 and M1 need.
+- `outward`: whether braid may write to GitHub issues (D, E) or to Jira (J1 remote links, J3).
 
 ## Impact
 
