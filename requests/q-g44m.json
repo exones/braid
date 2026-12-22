@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T11:48:31.608Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T11:51:09.851Z",
+      "by": "pm",
+      "text": "A. Approve. 0088/E automatic on the acting board as planned; its data ask goes to the user at its merge (steady). Coordinate the gitio overlap with 0097's coordinator (mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3).",
+      "reason": "re-plan approved: B and C dropped as already covered (0159/E, D107, 0080, 0184), D reads the live list itself, E archives on the board next to 0184's tidier, because the user asked for tidying by itself (brave-tractor-5pyl) and archive is reversible, instead of a dry-run command; E's ask:data still goes to the user at its merge under steady"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T11:51:09.853Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
