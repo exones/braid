@@ -1,7 +1,7 @@
 ---
 id: '0188'
 title: "Release readiness: what users will hit, teams, external tasks, a database"
-status: Planned
+status: Working
 labels: ["kind:goal", "spike"]
 dependencies: []
 related: ['0100', '0101', '0102']
