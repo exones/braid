@@ -1,5 +1,6 @@
 // Per-thread log files and report.md. A log file is
 // `log-<YYYY-MM-DD>-<thread>.md`; each entry is a `## <time>` heading plus its text.
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOG_FILE } from "./store.js";
@@ -24,10 +25,19 @@ export function threadShort(thread: string | undefined): string | null {
   return cut(decoded) ?? cut(thread);
 }
 
-/** The first 8 letters or digits after the last `:` of `id`; null with fewer. */
+/** A UUID, or other hex id, as the tail of a thread id (`5d80964a-…`): its first 8 characters tell it apart. */
+const UUID_TAIL = /^[0-9a-f]{8}[0-9a-f-]*$/i;
+
+/** The first 8 letters or digits after the last `:` of `id` when that tail is a UUID or exactly 8 characters; else a hash of `id`; null with fewer than 8. */
 function cut(id: string): string | null {
-  const short = id.slice(id.lastIndexOf(":") + 1).replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
-  return short.length === 8 ? short : null;
+  const tail = id.slice(id.lastIndexOf(":") + 1);
+  const short = tail.replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+  if (short.length < 8) {
+    return null;
+  }
+  // A tail that isn't a UUID (a client request id such as `command3`, `command31`) would share its first 8 characters with others: the name
+  // is a hash of the whole id instead (0187/C, 01r8). Log files already written under the old names stay as they are.
+  return UUID_TAIL.test(tail) || short.length === tail.length && tail.length === 8 ? short : createHash("sha1").update(id).digest("hex").slice(0, 8);
 }
 
 /** BRAID_NOW (an ISO time) fixes the clock for tests. */
