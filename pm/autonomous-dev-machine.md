@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097 early PR (A+B) to live-check; salty-rabbit-02vn (0135 plan) with the user; 0188 reports at Finish"
+next: "0135/A building; 0097 early PR (A+B) to live-check; 0188 reports at Finish"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -461,6 +461,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-22: the user started a parallel research braid: 0188 (Release readiness: in the wild, teams, external tasks, a database), row P84, coordinator launched.
 - 2026-12-22: the user's go for 0135: hold lifted, wooden-cactus-m0oz answered, fresh coordinator session with the settled model; re-plan starts with a spike on hard cases of the approach (the user: 'first a spike to preventively find problems').
 - 2026-12-22: disk C: hit 0.4 GB free (worker checkouts piled up, mostly in the other project); cleanup agent freed to ~25 GB; all coordinators and the other project's PMs paused new worktrees, then resumed one at a time; 0088 gets G (leftover checkouts) and H (doctor and board show them and low disk), sticky-candle-o6ic approved. 0188 plan approved (ancient-robot-bvb2). 0135 re-plan with the hard-cases spike 0135/F approved (tiny-otter-x7gr). 0135 and 0088 taken from the line (resume had put them back; limit 2 refused their launches) and told to continue.
+- 2026-12-22: the user answered muddy-cloud-11oy A (Q1-Q5) and salty-rabbit-02vn A (the whole 0135 plan), adding: provider limits are per machine, not per project (one machine-wide threshold for pace and pause); 0135/B's mockups must show plainly how pacing slows and stops work. Coordinator told: go, 0135/A.
 - 2026-12-16 — P70 is 0169: one tier S story (chip replaces the card's request lines, Next clamped, check --plan warns over 120, leftover cruc folded in; bq82 left). Plan lucky-candle-1rck forwarded to the user with the PM's A: it builds on the user's mockups and moves the Merge button off the card. Stays Planned until the user queues it.
 - 2026-12-16 10:30Z — The user asked whether the count chip was already delivered: on programme cards yes (0166); 0169 adds it to braid cards; offered to drop it. PM hand-off written (2026-12-16T1030Z-after-0162; thread at 15,855 items); fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
