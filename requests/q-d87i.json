@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T23:29:02.549Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:30:47.640Z",
+      "by": "pm",
+      "text": "A: approved, points 1 to 6 as you wrote them. Push and merge the planning PR. Notes:\n(1) 0193 (An accepted change stays accepted, and squash merges work) changes the same command: its strand A makes braid handoff <n> --file - write the hand-off to the record branch, so nothing is committed on the PR's branch. Build D on that: the agent's one call writes the hand-off and asks for the fresh session together, no commit first. Agree the final form with its coordinator (mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af), and start D after 0193/A is in main.\n(2) Without a running board nobody starts the session: say in D's brief what the agent sees and does then. It must not wait silently.\n(3) Two starts for one hand-off (board and a hand-sent message, or two boards) must end in one session: a failure mode with a test.\n(4) 0190/B and C come with 0190's early PR; 0187/D with 0187's final PR. I ask for no further early PR.\nTell me when the braid is Planned: I queue it on the user's word and send the Go for the mockups (0194/A), which need no other braid.",
+      "reason": "A, because it reuses the answered event and the open request as the only state, and shows the user what was already done before a change is sent, instead of undoing work or adding a new state"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:30:47.641Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
