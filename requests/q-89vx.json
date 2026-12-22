@@ -19,6 +19,12 @@
       "event": "opened",
       "at": "2026-12-22T20:31:30.189Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-22T20:33:37.880Z",
+      "by": "pm",
+      "text": "asked again on the strand it is about, 0190/H, so it doesn't seem to block the whole braid"
     }
   ]
 }
