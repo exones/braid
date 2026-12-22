@@ -59,6 +59,7 @@ const message = (await load("../dist/notify/message.js")) as { pushesOf(board: B
 const sender = (await load("../dist/notify/sender.js")) as { ntfySender(fetcher: typeof fetch, timeoutMs?: number): Sender; ntfyBody(c: Config, push: PushIn): Record<string, unknown> };
 const notifierMod = (await load("../dist/notify/notifier.js")) as {
   notifier(opts: { file: string; config?: () => Config | null; send?: Sender; token?: () => string | null; warn?: (line: string) => void; timeoutMs?: number }): Notifier;
+  limitPusher(opts: { file: string; config?: () => Config | null; send?: () => Promise<void>; token?: () => string | null; warn?: (line: string) => void }): ((push: object) => void) & { idle(): Promise<void> };
 };
 const command = (await load("../dist/commands/notify.js")) as {
   notifyCommand(
@@ -378,6 +379,30 @@ test("Done braids at the first run push nothing; a braid becoming Done later pus
     ["agento 0003: Done"],
   );
 });
+
+for (const [name, fails] of [["sent", false], ["failed and pending", true]] as const) {
+  test(`a limit push ${name} before the first refresh leaves it the first run: old Done braids push nothing, a later one pushes once`, async () => {
+    const file = join(dir(), ".braid", "notified.json");
+    const limit = (key: string) => ({ key: `pause:claude:five_hour:${key}`, title: key, body: "b", tags: [], priority: "low", thread: null });
+    const pusher = notifierMod.limitPusher({ file, config: () => CFG, send: () => (fails ? Promise.reject(new Error("no network")) : Promise.resolve()), token: () => null, warn: () => {} });
+    pusher(limit("x:paused"));
+    await pusher.idle();
+    pusher(limit("x:resumed"));
+    await pusher.idle();
+    const f = fakeSender();
+    const { notify } = setupNotifier(file, f);
+    notify(boardOf([card("0002", "Done", null), card("0003", "In Progress", null)]));
+    await notify.idle();
+    assert.equal(f.sent.length, 0, "history, not news");
+    const stored = JSON.parse(readFileSync(file, "utf8")) as { keys: Record<string, string>; pending?: Record<string, unknown> };
+    assert.deepEqual([Object.keys(stored.keys).sort(), Object.keys(stored.pending ?? {}).length], fails ? [["0002|done"], 2] : [["0002|done", "pause:claude:five_hour:x:paused", "pause:claude:five_hour:x:resumed"], 0]);
+    pusher(limit("y:paused"));
+    await pusher.idle();
+    notify(boardOf([card("0002", "Done", null), card("0003", "Done", null)]));
+    await notify.idle();
+    assert.deepEqual(f.sent.map((s) => s.push.title), ["agento 0003: Done"]);
+  });
+}
 
 test("a corrupt sent file starts empty: current needs may go again once, old Done braids don't, and nothing crashes", async () => {
   const file = join(dir(), ".braid", "notified.json");
