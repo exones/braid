@@ -1,0 +1,23 @@
+{
+  "code": "q-hubv",
+  "item": "0185",
+  "kind": "review",
+  "text": "review PR #635 at b9c1279",
+  "context": "Project: braid (this repository), fast-lane fix under the PM.\nItem: 0185 An eta keeps a request with the PM. A request addressed to the PM whose PM set an estimate (braid eta) now stays with the PM until that estimate passes; before, the board escalated it to the user after 20 minutes (60 for a handover) regardless, and pushed to the user's phone.\nPR #635 into main changes routeOf in src/board/pm.ts (read by the card, Questions panel, programme panel, push and userSees, so all agree), adds tests (future eta kept, passed eta escalates, no eta unchanged, gone PM thread escalates despite an eta, no push while kept; the test fails with the eta check removed), and updates docs/board.md, docs/autonomy.md and docs/braids-format.md.\nChecked: independent review (deep on routeOf, then two delta re-checks), nothing blocking at the head; CI green on ubuntu and windows at the head. Not checked live.\nSkill note for the user: the braid-pm skill still says a request to the PM moves to the user after 20/60 minutes, with no mention of an estimate; skills are the user's to change, so it is named in the report, not edited.\nThe merge into main is the user's.",
+  "words": "polite basket",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A0b2bd246-6cfb-4c0f-b519-d3dff5b1f98d%3Adelegate-task%3Abc0fead9-d789-471f-9815-1eac68d1e84f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:635",
+  "pr": 635,
+  "head": "b9c127912a55d46f1bda99d924f867d557db50b9",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T00:42:41.390Z",
+      "by": "coordinator"
+    }
+  ]
+}
