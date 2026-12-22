@@ -21,6 +21,25 @@
       "at": "2026-12-22T15:46:04.983Z",
       "by": "pm",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T15:51:12.051Z",
+      "by": "user",
+      "text": "A: approve the whole plan (the user, 2026-12-22), with two notes. (1) The user hasn't seen exactly how the pacing slows and stops the work (\"how exactly it will pace itself in terms of like turn off\"): the PM explains it in chat, and 0135/B's mockups must show it plainly (what happens over pace, near the threshold, at the pause, and how to switch it off). (2) Provider limits are per machine, not per project: \"if Claude is at 1% left, it's for everyone\". The thresholds for both the pace and the pause become one machine-wide setting (extends Q4); BRAID.md's per-project limits stop deciding them."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T15:51:12.053Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T15:51:12.054Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
