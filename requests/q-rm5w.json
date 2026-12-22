@@ -1,0 +1,23 @@
+{
+  "code": "q-rm5w",
+  "item": "0088/E",
+  "kind": "review",
+  "text": "review PR #661 at 554e0f7",
+  "context": "Project braid (the CLI and board that run agents' work), programme \"Autonomous dev machine\". Braid 0088 makes braid tidy up after itself in T3, the app the agents' threads live in.\n\n**What this PR does.** When a thread is deleted in T3, its subagent threads stay in T3's store for ever: T3's lists hide them and nothing archives them. 806 finished subagents had piled up by 28 November, and 569 were archived by hand that day. With this PR the board archives them by itself, so they don't pile up again. It is also needed before braid can prune the git refs T3 keeps for those threads (0088/D).\n\n**Why it needs you.** The board would change your T3 data without asking each time.\n\n- **What it archives:** only finished (settled) subagents whose parent thread is deleted. Now 74: 35 in this project, 39 in two others. At most 20 per project at each full read, which comes every 5 minutes or sooner.\n- **What it always leaves alone:** top-level threads, subagents whose parent still exists, pinned threads, and threads with a run under way, an open question or approval, or a pending background command.\n- **Undo:** nothing is deleted. Unarchiving brings a thread back, and the board won't archive it again unless its local memory file is lost.\n- **No list first:** the board starts on its own after the install. The log says how many it archived.\n- **Turning it off:** there is no switch for this step alone. `braid t3 logout`, or `braid t3 set --access cli`, stops it together with everything else the board does while signed in to T3 (faster reads, settling and snoozing threads, stopping agents, the hourly clean-up of checkouts).\n\n**Checked.** Two independent reviews found nothing blocking. Tests pass on Windows and Linux. A read-only run of the packed version on the real store found the same 74. On scratch threads, T3 archived a finished subagent whose parent was archived.\n\n**Not checked.** A parent that is really deleted, because agents have no way to delete a T3 thread. The PR is 594 lines against about 200 planned, partly because reading T3's store was moved off the board's main thread so the board stays responsive.\n\n**What your answer unblocks.** The merge into 0088's own branch, not yet into main. The next step, pruning old T3 refs, can then clear the refs of these threads too.",
+  "words": "fluffy pickle",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:661",
+  "pr": 661,
+  "head": "554e0f72857b57533c658d3c05e1ccb04134c5b3",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T21:39:09.354Z",
+      "by": "coordinator"
+    }
+  ]
+}
