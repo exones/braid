@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0135 re-plans with a hard-cases spike first; 0187/A, 0097/A, 0088/A working; 0188 planning"
+next: "0097 early PR (A+B) to live-check; salty-rabbit-02vn (0135 plan) with the user; 0188 reports at Finish"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -105,7 +105,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-16T2000Z-after-0172.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-22T1550Z-limit.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
