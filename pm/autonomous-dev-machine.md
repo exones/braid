@@ -100,7 +100,7 @@ rows:
   - P87 | - | An accepted change stays accepted, and squash merges work | backlog
   - P88 | - | Braid numbers never clash, and the record branch gets its lasting name | backlog
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
-  - P90 | - | Agents share the machine: no foreign kills, test runs wait their turn | backlog
+  - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | planned
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -1080,3 +1080,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: 0093 taken from the queue and started (with bii6 added). Coordinators launched to plan: P87 mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af, P88 mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f, P89 mcp:eca7dbe6-a249-4179-85ae-786364137789, P90 mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6. The user's "build" is their word to queue each once its plan is approved. P88's branch move is a data case: its design goes to the user first.
 - 2026-12-23: the user answered quick-donkey-11bs A (0187/G keeps its cache file) and fluffy-pickle-rm5w merge (0088/E, #661 at 554e0f72). 0187/C merged into its braid branch (#659, f5191eea). Observed: the suggested local test set for a hub change (148 of 177 files) didn't finish in 60 minutes with many agents running; workers there pick explicit sets, CI runs all. Still open with the user: lazy-garden-2ap5 (0190/H).
 - 2026-12-23: PM: funny-anchor-bsee A: 0093/B (Public record text is refused when it names private details, idea bii6) boxes approved; it starts after 0097/C is in main. 0093/A (Skills, tree and test keep personal data out) running, its own early PR, merged by the user (skills).
+- 2026-12-23: P90 is braid 0192 (Agents share the machine: gates wait for a slot, no stray kills); PM approved its plan (silly-panda-qgfa A): one story, tier L, starts once 0093/A is in main; the user merges it (skills). After its install, tell the everix project it can drop its own gate lock.
