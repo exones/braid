@@ -100,7 +100,7 @@ rows:
   - P87 | - | An accepted change stays accepted, and squash merges work | backlog
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | planned
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
-  - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | planned
+  - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
   - 0192 2026-12-22T23:24:21.580Z
 ---
@@ -1084,3 +1084,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: P90 is braid 0192 (Agents share the machine: gates wait for a slot, no stray kills); PM approved its plan (silly-panda-qgfa A): one story, tier L, starts once 0093/A is in main; the user merges it (skills). After its install, tell the everix project it can drop its own gate lock.
 - 2026-12-23: P88 is braid 0191 (Braid numbers never clash, and the record branch is braid-records). PM approved the plan (shiny-acorn-iyj5 A). golden-wagon-eaxf (how the record branch moves; also the new reserved event and the name in skills and AGENTS.md) forwarded to the user, PM recommends A. Code after 0097/C and 0093 are in main.
 - 2026-12-23: PM: 0097/C goes into main early (in the A+B early PR if ready, else a second one), because 0093/B, 0191, P89 and 0190/I wait for it.
+- 2026-12-23: 0192 (Agents share the machine) Planned at ae6cba398 and queued on the user's word (silly-river-5s8y). Take it and send the Go once 0093/A is in main, not before.
