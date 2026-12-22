@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#640 (AGENTS.md: no older versions; 0101 outline) with the user; 0187 and 0097 planning; 0088/A in review"
+next: "0187 and 0097 start after their planning PRs; 0088/A in review; 0135 model with the user (funny-potato-ec12)"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -455,6 +455,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-22: 0183 live check passed 5/5 at 990d2aa4; purple-castle-p3me forwarded to the user (merge #639; braid-pm paragraph); minor findings idea q6sn. The user: queue P74 (sweep only what's necessary, not outdated) -> braid 0187, coordinator launched, strict triage first; resume 0088 -> hold lifted, coordinator told: drop 0088/C, narrow E, recheck B against 0080; start 0097 now -> coordinator launched to refresh the brief and plan. limit 2 exceeded on the user's word. The user: assume no older braid versions run anywhere (existing data must load).
 - 2026-12-22: the user merged #639 from the board (0183 Done, 306e796); installed on both machines; skill news (braid-pm 'Your own question') to the three running PMs of the other project. funny-turtle-g44m (0088 re-plan) approved by the PM: B and C dropped, E archives orphaned subagents on the board (its data ask goes to the user at merge). The user asked to drop the older-versions rule and outline versioning: PR #640 (AGENTS.md upgrade line; 0101 renamed Versions and updates), smooth-otter-6tnn to the user.
 - 2026-12-22: noisy-carrot-vmzs (0187 plan and triage) approved by the PM: 206 rows triaged against main (57 keep in five fix strands A-E and docs F, ~39 h; 129 dropped: fixed, obsolete, compat, dup, vague, not worth it; 17 routed to 0088 0089 0092 0093 0094 0097 0098, noted on their rows; 13 proposals open for the PM: 1m84 8nsy cnhf hdpx yt2c s4j3 g1ha ncxm cy2d lim4 o43n i27l n57y). Go after its planning PR. sbie (braid clean slow in another project) to 0097.
+- 2026-12-22: the user: merge #640 (smooth-otter-6tnn A) -> the PM merged it at 6eb7fdd8 with CI green (01d6d795): AGENTS.md upgrade line, 0101 Versions and updates outline. muddy-basket-vy12 (0097 plan, A-F; measured: t3 thread list 50 s here, 131 s in the other project, MCP 1 s) approved by the PM, go after its planning PR. The user: settle 0135's model with them first -> funny-potato-ec12 (4 questions).
 - 2026-12-16 — P70 is 0169: one tier S story (chip replaces the card's request lines, Next clamped, check --plan warns over 120, leftover cruc folded in; bq82 left). Plan lucky-candle-1rck forwarded to the user with the PM's A: it builds on the user's mockups and moves the Merge button off the card. Stays Planned until the user queues it.
 - 2026-12-16 10:30Z — The user asked whether the count chip was already delivered: on programme cards yes (0166); 0169 adds it to braid cards; offered to drop it. PM hand-off written (2026-12-16T1030Z-after-0162; thread at 15,855 items); fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
