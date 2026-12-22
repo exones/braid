@@ -1,0 +1,25 @@
+{
+  "code": "q-4woy",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Release follow-ups: place them as the report proposes?",
+  "context": "Project braid, programme Autonomous dev machine. Research braid 0188 (Release readiness) walked through a stranger's first install and estimates 80 to 95% would need help before their first braid runs. Final PR #657, report.md section 1.\nA: place all eight follow-ups as proposed. Into 0100 (braid init, skills install, doctor): preflight checks and clear refusals. Into 0093: a privacy check on everything written to the public record. Into 0102 (Release candidate): docs for outsiders. 0101 (Versions and updates) stays as it is. New braids: a Node version policy, and the board at login on macOS and Linux. Recommended: each lands with the braid that owns its area.\nB: only the first-run blockers: the preflight checks and 0100.\nC: not now.\nThe answer changes plan rows and outlines only; nothing starts until it is queued, and nothing is published without the user's word.",
+  "options": [
+    "A: place them as proposed",
+    "B: only the first-run blockers",
+    "C: not now"
+  ],
+  "words": "salty island",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:54:26.172Z",
+      "by": "pm"
+    }
+  ]
+}
