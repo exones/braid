@@ -1,0 +1,27 @@
+{
+  "code": "q-xlte",
+  "item": "0183/C",
+  "kind": "question",
+  "text": "0183/C Snooze: merge its stored-data change (a new snoozes/ folder on braid-requests) into the braid branch",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0183 (A calmer Questions panel), strand 0183/C (Snooze a question or a programme; docs and the PM skill). PR #637 goes into the braid branch, not main.\n\nWhy ask: the plan labelled this strand ask:data, and under the steady preset a data case is always asked. The skill change (process) is kept for the final PR, which the user merges.\n\nThe data change:\n- A new `snoozes/` folder on braid-requests holds one file per snoozed question or programme. Each file has its events, and the newest user event counts.\n- Older braids keep the folder when they write. A test simulates an old braid with its old folder list.\n- Two sides merge by keeping both sides' events.\n- A file that can't be read, or that comes from a newer version, shows the question: a fault never hides one.\n- No existing record changes, and nothing is migrated.\n- `braid snooze <name>|pm/<slug> --until <when>` and `--lift` write it, and so do the board and the phone.\n\nWhat was checked:\n- An independent deep review at head 05ec9316 found nothing blocking: https://github.com/exones/braid/pull/637#issuecomment-7934898766.\n- It found no reader that misses a snooze: the list, counts, chips, the programme's needs, pushes, slots, and the PM's stall and nudge.\n- Back from snooze is pushed once. The date rules are tested over a weekend and a clock change.\n- The asker's message matches the agreed text word for word.\n- Its non-blocking suggestions are leftover 2026-12-22-jrbs:\n  - a programme snooze doesn't stop reminders between agents;\n  - two boards could each send the message once;\n  - write speed;\n  - the \"back\" mark never expires.\n- The worker ran 582 selected tests, all passing. CI's full suite is still running, and I merge only once both checks are green.\n\nApproving lets me merge 0183/C into the braid branch. The final PR into main then follows; the user merges it, since it carries the agreed braid-pm skill paragraph.",
+  "options": [
+    "Merge it",
+    "Change the storage",
+    "Stop here"
+  ],
+  "words": "noisy camel",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T02:51:30.103Z",
+      "by": "coordinator"
+    }
+  ]
+}
