@@ -1,0 +1,11 @@
+{
+  "id": "0187/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T20:03:46.591Z",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+      "branch": "braid/0187/G-pr-lookups-stay-cheap-past-500-prs"
+    }
+  ]
+}
