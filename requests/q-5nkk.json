@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-22T14:17:36.162Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-22T15:04:14.264Z",
+      "by": "coordinator",
+      "text": "the board's size valve starts the fresh session from the newer hand-off"
     }
   ]
 }
