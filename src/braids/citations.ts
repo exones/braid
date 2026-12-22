@@ -14,7 +14,7 @@ const CHUNK = 2000;
 export interface Citations {
   /** The paths under `artifacts/<repo>/` that are cited, with forward slashes; a cited folder keeps all it holds. */
   readonly paths: readonly string[];
-  /** By braid number: the words of the texts in the braid's own folder, on any branch; a file they name without its path is cited too. */
+  /** By braid number: the words of the texts in the braid's own folder, on any branch, one before a separator with `/` too; a file they name without its path is cited too. */
   readonly words: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -58,11 +58,11 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
     if (number !== undefined && numbers.has(number)) {
       const own = words.get(number) ?? new Set<string>();
       words.set(number, own);
-      for (const [word] of text.matchAll(/[\p{L}\p{N}_.-]+/gu)) {
-        const w = fold(word);
+      for (const [word] of text.matchAll(/[\p{L}\p{N}_.-]+[\\/]?/gu)) {
+        const w = fold(word).replace("\\", "/");
         if (!own.has(w)) {
-          own.add(w);
-          own.add(w.replace(/^[._-]+|[._-]+$/g, ""));
+          const bare = w.replace("/", "");
+          own.add(w).add(bare).add(bare.replace(/^[._-]+|[._-]+$/g, "")).add(w.replace(/^[._-]+/, ""));
         }
       }
     }
@@ -101,15 +101,24 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
 }
 
 /**
- * Whether the file `rel` (its path under `artifacts/<repo>/`, forward slashes) of braid `number` is cited: its path starts with a cited one, or
- * the braid's own texts name the file (`see gate-3.log`). A name with a space or another character no word has counts when its first word is there.
+ * Whether the file `rel` (its path under `artifacts/<repo>/`, forward slashes) of braid `number` is cited. By path, either way round: it starts with
+ * the citation (a cited folder, a path cut short), or the citation starts with it, whatever follows (`gate.log:12`, `a.png#top`, `c.png_`), or with
+ * one of its folders followed by anything but `/`, a letter or a digit (`shots:3`). Or the braid's own texts name the file (`see gate-3.log`), or a
+ * folder inside the entry (`in shots/`; never the entry itself, which every braid names). A name with a space or another character no word has
+ * counts when its first word is there (for a folder, its last).
  */
 export function isCited(rel: string, number: string, c: Citations): boolean {
   const r = fold(rel);
-  if (c.paths.some((p) => r.startsWith(p))) {
+  const folders = r.split("/").slice(0, -1);
+  const above = folders.map((_, i) => folders.slice(0, i + 1).join("/"));
+  if (c.paths.some((p) => r.startsWith(p) || p.startsWith(r) || above.some((f) => p.startsWith(f) && /^[^/\p{L}\p{N}]/u.test(p.slice(f.length))))) {
     return true;
   }
-  const name = r.slice(r.lastIndexOf("/") + 1);
   const own = c.words.get(number);
-  return own !== undefined && (own.has(name) || (/[^\p{L}\p{N}_.-]/u.test(name) && own.has(/[\p{L}\p{N}_.-]+/u.exec(name)?.[0] ?? name)));
+  if (own === undefined) {
+    return false;
+  }
+  const name = r.slice(r.lastIndexOf("/") + 1);
+  return own.has(name) || (/[^\p{L}\p{N}_.-]/u.test(name) && own.has(/[\p{L}\p{N}_.-]+/u.exec(name)?.[0] ?? name))
+    || folders.slice(1).some((f) => own.has(`${/[\p{L}\p{N}_.-]+$/u.exec(f)?.[0] ?? f}/`));
 }

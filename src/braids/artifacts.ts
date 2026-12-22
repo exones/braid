@@ -3,7 +3,7 @@
 // `braid doctor` and the board, and the whole-project `braid clean` prunes the entries of braids finished for `ARTIFACT_KEEP_DAYS`
 // (`pruneArtifacts`), but for cited files (`citations.ts`), and only in a folder that is this project's alone (`artifact-owner.ts`). NuGet caches
 // are only measured. Keep over remove, as everywhere in clean.
-import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, type Dirent } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, type Dirent, type Stats } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { OWNER_FILE, type Owner } from "./artifact-owner.js";
 import { finished } from "./brief.js";
@@ -141,12 +141,14 @@ interface Found {
   readonly at: number;
 }
 
+const stamp = (st: Stats): number => Math.max(st.mtimeMs, st.birthtimeMs);
+
 /** The files under `path` (itself, for a file; a link counts as one, what it points at is not this entry's). Throws when one can't be read. */
 function filesUnder(base: string, path: string): Found[] {
   const out: Found[] = [];
   const add = (p: string): void => {
     const st = lstatSync(p);
-    out.push({ rel: relative(base, p).split(sep).join("/"), bytes: st.isSymbolicLink() ? 0 : st.size, at: Math.max(st.mtimeMs, st.birthtimeMs) });
+    out.push({ rel: relative(base, p).split(sep).join("/"), bytes: st.isSymbolicLink() ? 0 : st.size, at: stamp(st) });
   };
   if (!lstatSync(path).isDirectory()) {
     add(path);
@@ -386,7 +388,7 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
       kept += going.length - going.indexOf(g);
       break;
     }
-    const why = g.keep.size === 0 ? removeAll(g.path) : removeExcept(base, g.path, g.files, g.keep);
+    const why = removeListed(base, g.path, g.files, g.keep);
     if (why === null) {
       lines.push(`removed ${g.what}${some(g, "kept")}`);
       removed += 1;
@@ -406,33 +408,39 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
 
 const message = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
 
-function removeAll(path: string): string | null {
-  try {
-    rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 500 });
-  } catch (error) {
-    return `can't remove it (${message(error)})`;
-  }
-  return existsSync(path) ? "can't remove it (still there)" : null;
-}
-
-/** Removes the files of `unit` that aren't kept, then its folders left empty; null when that went, else why not. */
-function removeExcept(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): string | null {
+/**
+ * Removes the listed files of `unit` that aren't kept, then its folders left empty; null when that went, else why not. Only what was listed and
+ * judged: a file written or changed since the listing (the texts take a while to read) stays.
+ */
+function removeListed(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): string | null {
   let failed = 0;
-  for (const f of files) {
-    if (keep.has(f.rel)) {
-      continue;
-    }
+  let changed = 0;
+  for (const f of files.filter((f) => !keep.has(f.rel))) {
+    const path = join(base, ...f.rel.split("/"));
     try {
-      rmSync(join(base, ...f.rel.split("/")), { force: true, maxRetries: 2, retryDelay: 500 });
+      if (stamp(lstatSync(path)) !== f.at) {
+        changed += 1;
+        continue;
+      }
+      rmSync(path, { force: true, maxRetries: 2, retryDelay: 500 });
     } catch {
       failed += 1;
     }
   }
-  pruneEmpty(unit);
-  return failed === 0 ? null : `${failed} file${failed === 1 ? "" : "s"} couldn't be removed`;
+  try {
+    if (lstatSync(unit).isDirectory() && pruneEmpty(unit)) {
+      rmdirSync(unit);
+    }
+  } catch {
+    // Already gone (a file), or not empty after all: looked at below.
+  }
+  if (failed > 0) {
+    return `${failed} file${failed === 1 ? "" : "s"} couldn't be removed`;
+  }
+  return changed > 0 || (keep.size === 0 && existsSync(unit)) ? "a file was written in it meanwhile and stays" : null;
 }
 
-/** Removes the empty folders under `dir`, deepest first (`dir` itself stays: it holds the kept files). */
+/** Removes the empty folders under `dir`, deepest first; whether `dir` itself is empty then. */
 function pruneEmpty(dir: string): boolean {
   let empty = true;
   for (const e of list(dir)) {

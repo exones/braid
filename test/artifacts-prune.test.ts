@@ -3,7 +3,7 @@
 // written lately, a git repository inside, a folder another project may use, and anything that can't be read. Scratch homes and repositories only.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { configureRepo } from "./support/git-setup.ts";
@@ -269,6 +269,41 @@ test("a file cited on another branch stays: an open braid's branch, origin/main 
   onBranch(root, "follow-up", "braids/0005-old/report.md", "the shot is own.png");
   run(root, h);
   assert.deepEqual(files.map((f) => existsSync(at(h, f))), [true, true, true, true, true, false]);
+});
+
+test("a citation with anything after the path keeps the file, and the folder; a sibling file goes", () => {
+  const cited = ["gate.log", "a.png", "b.png", "c.png", "d.png", "e.png", "shots/x.png", "clips/y/z.mp4"].map((f) => `0005/${f}`);
+  const gone = ["0005/other.log", "0005/shotsb/x.png", "0005/sho/x.png"];
+  const h = home("proj", [...cited, ...gone]);
+  const p = "artifacts/proj/0005";
+  const root = project();
+  // In another braid's text on a branch, where no bare name helps.
+  onBranch(root, "braid/0006-open", "braids/0006-open/log.md", `${p}/gate.log:12 ${p}/a.png#top \u201c${p}/b.png\u201d _${p}/c.png_ ${p}/d.png\u2014the failing one ${p}/e.png\u2026 ${p}/shots:3 ${p}/clips/y\u2014all\n`);
+  run(root, h);
+  assert.deepEqual([...cited, ...gone].map((f) => existsSync(at(h, f))), [...cited.map(() => true), ...gone.map(() => false)]);
+});
+
+test("a folder the braid's own text names keeps what it holds; the entry's own name and another word don't", () => {
+  const h = home("proj", ["0005/shots/a.png", "0005/run/b.log", "0005/c.txt"]);
+  run(project("0005/ holds it all; screenshots in `shots/`, made by the run"), h);
+  assert.deepEqual(["shots/a.png", "run/b.log", "c.txt"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false, false]);
+});
+
+test("only what was listed goes: a file written or changed while the entry was judged stays, and empty folders go", () => {
+  const h = home("proj", ["0005/old/a.txt", "0005/b.txt", "0007/c.txt", "0007/deep/d.txt"]);
+  const since = at(h, "0005/new/late.txt");
+  // `record` runs after the listing and just before the deletion.
+  const record = (p: any) => {
+    if (p.name === "0005" && p.failed === undefined) {
+      mkdirSync(join(since, ".."));
+      writeFileSync(since, "late");
+      utimesSync(at(h, "0005/b.txt"), new Date(), new Date(Date.now() + DAY));
+    }
+  };
+  const r = run(project(), h, { record });
+  assert.deepEqual([existsSync(since), existsSync(at(h, "0005/b.txt")), existsSync(at(h, "0005/old"))], [true, true, false]);
+  assert.match(r.lines.join("\n"), /^keep artifacts .*0005 .*: a file was written in it meanwhile and stays$/m);
+  assert.equal(existsSync(at(h, "0007")), false, "an entry with nothing left goes with its folders");
 });
 
 test("a text that can't be read prunes nothing in the run, on a branch or in this checkout", () => {
