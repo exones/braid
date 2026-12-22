@@ -1,0 +1,23 @@
+{
+  "code": "q-5td9",
+  "item": "0088/G",
+  "kind": "review",
+  "text": "review PR #652 at e2be7fc",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0088 (braid tidies up after itself in T3), strand 0088/G (braid finds and removes leftover checkouts). The strand PR goes into the braid branch. It is a data case under the steady preset, so it goes to the user before it merges.\n\nThe change:\n- The project-wide `braid clean` also removes checkouts of Dropped items and closed PRs, but only when the branch tip is on origin and the checkout holds no work.\n- It also removes orphan folders git no longer lists: one that holds nothing (unchanged for 10 minutes), or one linked to this repository whose files exactly match a commit on origin. A folder with a submodule or nested repository is always kept.\n- It asks T3 again when T3 timed out.\n- Signed in, the acting board runs `braid clean --yes` by itself at most hourly.\n- Anything unsafe is kept and listed, with its size, in the cleanup request.\n\nChecked:\n- A deep review found one blocking data-loss bug: an orphan's submodule could hide unsaved files. It is fixed and re-checked.\n- CI is green on Ubuntu and Windows.\n- Each new guard's test fails without the guard.\n- Read-only dry runs on two real projects: one would free 10 worktrees, the other 5. Two unlinked full checkouts (3.5 GB) go to the user.\n\nNot checked: the board's real child process, only a stand-in in the tests. On a machine with no T3, Dropped and closed-PR checkouts are never cleaned (safe, documented).\n\nThe answer unblocks the merge of 0088/G and the start of 0088/H.",
+  "words": "tidy river",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:652",
+  "pr": 652,
+  "head": "e2be7fca9eb8702db826a95231eea19df17fd1de",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T16:32:17.519Z",
+      "by": "coordinator"
+    }
+  ]
+}
