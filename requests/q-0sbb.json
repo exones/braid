@@ -27,6 +27,24 @@
       "at": "2026-12-22T23:29:23.464Z",
       "by": "pm",
       "text": "Recommend A: one private, throwaway repository with invented content is the only real proof that braid can merge where only squash merges are allowed. You would delete it afterwards, because the sign-in here can't. With B the feature is built and tested with stand-ins, and stays unproven against GitHub."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:42:46.517Z",
+      "by": "user",
+      "text": "A. Yes, one private repository"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:42:46.517Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:42:46.517Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
