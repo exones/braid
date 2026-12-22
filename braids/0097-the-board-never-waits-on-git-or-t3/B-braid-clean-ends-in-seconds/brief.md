@@ -36,6 +36,12 @@ Expected size: about 150 lines in 3 files.
 
 - The board's tidy step (0088/E) and checkpoint refs (0088/D).
 
+## Plan
+
+- `readItem` reads through `readSnapshot` (the sign-in first) and takes every record along when signed in; the thread-list filter is for the command-line fallback only.
+- `signedShowRunner`: `thread show <id>` over `t3_thread_read` for the records and their parents.
+- Tests (clean-item): reads counted for an item among other braids' records; no call after the limit. Dry run timing before and after in the big project; docs/cli.md.
+
 ## Completion
 
 - [x] `braid clean <n>` asks T3 only about item `<n>`'s records and their parents
