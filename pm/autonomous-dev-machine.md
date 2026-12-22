@@ -102,7 +102,6 @@ rows:
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
   - P90 | - | Agents share the machine: no foreign kills, test runs wait their turn | backlog
 queue:
-  - 0093 2026-12-22T22:51:36.297Z
 ---
 # PM plan: Autonomous dev machine
 
