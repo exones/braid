@@ -35,6 +35,11 @@ Expected size: 11 leftovers, about 9 h by triage.md's estimates.
 
 - Leftovers not assigned to this strand. Skills, AGENTS.md, CLAUDE.md, BRAID.md. f9y0, pruw, sqmn and sbie (0097's).
 
+## Plan
+
+One commit per leftover, test first where a test can show it (red on 1013ec94, then green):
+th6n `remove` reports a still-held port; 77go the demo's Metrics API and warm-up read no trace data; b0ck FYI push bodies drop the ask words; zbia the failed flag is compared only once a turn ended, plan.state joins the fingerprint; 0f35 "May run despite the hold" unless it works; bzh6 the board watches `pm/*` refs; gbx9 the plan read carries its tip (suspected race: the line is read before the waker's rev-parse; reproduce first); qrhj running braid out of the PM's list, sentence case; z3uv the form says open braids and running told; d6ak provider from the provider thread's `providerInstanceId`, docs line on subagent calls; 4ztj marker labels on separate rows, cold share over per-call rows only.
+
 ## Completion
 
 - [ ] Each leftover assigned to 0187/D is fixed, or the report says why not and where it goes
