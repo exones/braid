@@ -34,15 +34,19 @@ Expected size: 10 leftovers, about 8.5 h by triage.md's estimates.
 
 - Leftovers not assigned to this strand. Skills, AGENTS.md, CLAUDE.md, BRAID.md. f9y0, pruw, sqmn and sbie (0097's).
 
+## Plan
+
+One commit per leftover or group, each behaviour fix with a test that fails on the old code: w7fx and lflg in `clean.ts`, asbp in `tidy.ts`'s `untouchable` only (coordinator's file limit), nyqd with tcb5 in `Install-Skills.ps1` (mocked processes only), tzfe and m34y in `Test-PlanDocs.ps1`, then the test-only ones (whvd, aoub, ogzl, 581j). Gate: an explicit test set.
+
 ## Completion
 
-- [ ] Each leftover assigned to 0187/E is fixed, or the report says why not and where it goes
+- [x] Each leftover assigned to 0187/E is fixed, or the report says why not and where it goes
   Proof: report.md maps every assigned id to its commit, or to its reason and new verdict; the count (10) matches triage.md.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code for the behaviour fixes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
