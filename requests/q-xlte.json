@@ -28,6 +28,24 @@
       "at": "2026-12-22T02:52:32.145Z",
       "by": "pm",
       "text": "PM recommends A: additive snoozes/ folder on braid-requests, no existing record changes, unreadable or newer files show the question; steady asks the user for data and new storage"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T10:22:14.299Z",
+      "by": "user",
+      "text": "Explain to me how snooze will happen and I will answer because it seems that now snooze happens by moving a file to another folder. And I thought it would be just a record inside the request, but explain to me."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T10:22:14.299Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T10:22:14.299Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
