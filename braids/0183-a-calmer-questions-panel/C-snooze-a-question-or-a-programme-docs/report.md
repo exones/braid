@@ -104,6 +104,8 @@ The user merges the PR that brings this change into `main`.
 - The request record and commands: `requests-options`, `request-gaps`, `programmes`, `programme-close`, `pm-requests`, `pm-asks`, `hold-record`, `requests-record` and `requests`.
 - The CLI's command list: `cli`.
 
+CI's first run failed on two guard tests that weren't in the set: `board-hold-go` (`board/snoozetell.ts` sends with `thread send`, so it now appears in the list of named senders; it sends only the snooze message, never hold, go, pause or limit-resume text) and `git-pin` (`snooze.test.ts` now imports the pin first). A second gate run on the guard tests (`board-hold-go`, `git-pin`, `clean-guards`) and `snooze` passed: 51 tests, 0 failed, 3 min 19 s.
+
 CI runs the rest.
 
 ## Open
@@ -134,6 +136,7 @@ Needs the user: none.
 ## Verified
 
 - The gate passes on the set above: 582 tests, 0 failed, 7 min 54 s (`npm run verify -- -Tests …`, output in the worker's artifacts folder).
+- The guard tests and `snooze` pass after the fix: 51 tests, 0 failed, 3 min 19 s (same command).
 - Each reader's check is pinned: removing it from `dist/` fails its test (log, `Found:` entry of 2026-12-22).
 - The two boards agree on a snooze and a lift: `run/two-boards.out`, and the log's `Measured:` entry of 2026-12-22.
 - Times over a weekend and a clock change: `test/snooze.test.ts` with `TZ=Europe/Berlin`.

@@ -2,12 +2,15 @@
 // read in another checkout after a fetch, both devices' events kept with the newest counting, kept when an older braid writes, and a
 // file that can't be read (or comes from a newer braid) shows the question. Times mean 09:00 local, over a weekend and a clock change.
 // The board tells each asker once, over a failed send and a restart; `braid snooze` and the board's action refuse what isn't one.
-process.env.TZ = "Europe/Berlin";
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
+
+// The times below are Berlin's (a clock change on 25 Oct 2026); Node reads TZ at each date call.
+process.env.TZ = "Europe/Berlin";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const S: any = await load("../../dist/braids/snooze.js");
