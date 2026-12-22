@@ -83,7 +83,7 @@ C's T1 (issues as a read-only shared view) adds a GitHub-visible "who owns, who 
 
 What the table shows, choosing nothing:
 - Only Git (F1, F2) addresses numbering and holds cheaply (C, "What the table shows").
-- Per-person requests hold in four columns. Local truth breaks them, and the index doesn't change who gets a question (D, E).
+- Per-person requests hold in five columns: Git only, Issues T2, Issues T3, Hosted and Mix X2. Local truth breaks them, and the index doesn't change who gets a question (D, E).
 - Issues as the store and SQLite as the local truth conflict with what B and D need from a shared store: an audit trail, offline writes, and something other people can see (C; D).
 - Some steps need no choice and close off nothing; all of them are single-user fixes too (E, "Mixes and orderings"):
   - B's F2 (read holds after a fetch, = E H1);
