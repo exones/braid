@@ -1,0 +1,26 @@
+{
+  "code": "q-bsee",
+  "item": "0093/B",
+  "kind": "plan",
+  "text": "0093/B: approve the new strand's Completion boxes (record commands refuse private details)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0093 (Nothing personal in what agents publish): it keeps the user's personal, machine and network details out of the public repository.\n\nThe Go of 2026-12-22 added the user's idea 2026-11-29-bii6 (Refuse private details in requests). The braid is now two strands:\n\n- 0093/A (Skills, tree and test keep personal data out): the plan the user approved on 2026-12-21, its Completion boxes unchanged. Its worker runs now. It goes into main by its own early PR, so the cleanup doesn't wait.\n- 0093/B (Public record text is refused when it names private details): new, starts once 0097/C (braid ask and the request writes start fewer git processes) is in main, because both change the same request code.\n\nThe new boxes of 0093/B, in short:\n\n1. Every command that publishes free text on a record branch (ask, handover, forward, answer, withdraw, eta, wait, note, drop and others found) refuses a local path, this machine's user or host name, a Tailscale name and an IP address, and writes nothing. It reuses the check of braid hold.\n2. The refusal names the field and the words found, and says what to write instead.\n3. An answer the user typed on the board stays in its box when it is refused, so they can edit it and send it again.\n4. Ordinary text passes: the check is run over every existing request and inbox entry, and each refusal is judged true or false. Old records still load, close and forward.\n5. A request write starts no more git processes than before.\n\nTwo choices to confirm. Records the board writes by itself are never refused, so agents always get told. The check knows only this machine's names: other people's names, client names and other machines' bare names still depend on the writer and the reviewer rule of 0093/A.\n\nNothing waits on this today: it unblocks 0093/B's start. The full brief is brief.md of 0093/B on the braid branch.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the brief"
+  ],
+  "words": "funny anchor",
+  "by": "coordinator",
+  "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:13:56.953Z",
+      "by": "coordinator"
+    }
+  ]
+}
