@@ -38,17 +38,31 @@ On 2026-12-22 drive C: filled to 0.4 GB free: worker checkouts piled up, 149 fol
 - T3 threads (0184, 0088/E) and T3 checkpoint refs (0088/D).
 - Removing anything on a real machine during this strand beyond a dry run: it happens once the merged code runs.
 
+## Plan
+
+1. `src/braids/leftovers.ts` (new): the orphan folders of a repository. Candidates are the folders in the braid worktree folder, and the `t3-*` folders in the folders T3 makes checkouts in, that `git worktree list` doesn't list. Each one gets one of these verdicts:
+   - empty: may go;
+   - its `.git` file links to this repository's `worktrees/<name>` admin folder, and that folder is gone or links elsewhere: may go only when the folder's tree (every file that isn't ignored, hashed through a temporary index and object folder, so the repository gets no write) equals the tree of a commit on `origin`; otherwise kept;
+   - a `.git` folder, or no `.git` link: kept and named with its size;
+   - a link to another repository: not this project's, so no line.
+2. `src/commands/clean.ts`:
+   - Abandoned items: a Dropped item (or a strand of a Dropped braid), and an item whose PR closed without a merge. Their branches and worktrees go only when the branch tip is on `origin` and the worktree holds no work. A closed PR of an item that isn't finished also needs T3 read, with no thread (in any state) listing the folder. A Dropped item's recorded children go as a merged item's do, with no PR head counted as safe.
+   - The whole-project run reads T3 once more when the first read failed, and asks a `thread show` that got no answer once more, before keeping.
+   - Orphan folders: lines, removal with `--yes` (T3 read, no live or listed thread there, folder free), and kept ones in the cleanup request with their size.
+3. `src/board/sweep.ts` (new waker, after the tidier): for each project it acts for, signed in, at most once an hour (the last start is kept in `.braid/clean-sweep.json`, so a restart doesn't sweep again), it starts `braid clean --yes` as a child process the board doesn't wait for, one at a time, killed after 30 minutes. When the child ends it logs `<project>: cleaned: removed <n>, kept <m>`. Signed out it starts nothing and says so once.
+4. Tests: one scratch repository per kind and per keep case (`test/clean-leftovers-sweep.test.ts`), and a fake clock and fake MCP client for the sweeper (`test/board-sweep.test.ts`). Then docs (`docs/cli.md`, `docs/board.md`), the gate, a read-only dry run on agento and everix4, and report.md.
+
 ## Completion
 
-- [ ] The whole-project `braid clean` finds and, with `--yes`, removes the checkouts of Dropped items and closed PRs, orphan folders proved empty of work, and checkouts kept earlier for a slow T3; and keeps every dirty, unpushed, locked or in-use one
+- [x] The whole-project `braid clean` finds and, with `--yes`, removes the checkouts of Dropped items and closed PRs, orphan folders proved empty of work, and checkouts kept earlier for a slow T3; and keeps every dirty, unpushed, locked or in-use one
   Proof: new tests on scratch repositories, one per kind and one per "keep" case; each keep test fails when its guard is removed.
-- [ ] The acting board runs the sweep by itself at the stated interval, signed in, and does nothing T3 must rule out when signed out
+- [x] The acting board runs the sweep by itself at the stated interval, signed in, and does nothing T3 must rule out when signed out
   Proof: tests with a fake clock and a fake T3 client.
-- [ ] Dry run on this machine's real projects (agento and everix4, read-only): what it would remove and keep, with sizes, in report.md; nothing applied
+- [x] Dry run on this machine's real projects (agento and everix4, read-only): what it would remove and keep, with sizes, in report.md; nothing applied
   Proof: the dry run's counts and a sample of its lines under report.md's Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
