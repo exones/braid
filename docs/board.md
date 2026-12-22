@@ -863,6 +863,10 @@ A thread is a braid's by its title (`<emoji> <repo> <n>[/<X>] <role>: …` with 
 
 The board never wakes or un-settles a thread. A message does both: the PM's go wakes a snoozed coordinator, and a message to a settled thread brings it back. The memory `.braid/t3-tidy.json` (thread, action, the braid state, when) makes the board act on a thread once per braid state, so a thread you un-settle or un-snooze by hand stays as you left it until its braid's state changes. A missing or unreadable file reads as empty (the board then acts once more at most per thread); entries are dropped after 90 days. When it acted, standard error says `<project>: tidied: settled 2, snoozed 1`; a refused call is said once and tried again at the next full read. Signed out, nothing is tidied, and the board says so once: T3's command line has no settle or snooze.
 
+### Clean sweep
+
+Signed in (`access: auto`), the [acting board](#one-acting-board) runs the whole-project `braid clean --yes` by itself for each project it acts for (0088/G, `src/board/sweep.ts`): at most once an hour, counted from the start of the project's last sweep, which `.braid/clean-sweep.json` keeps so a restarted board doesn't sweep again at once. The sweep is a child process the board never waits for: the wake step only starts it, one sweep at a time over every project, and stops it after 30 minutes. When it ends, standard error says `<project>: cleaned: removed <n>, kept <m>` (its worktree and orphan folder counts summed), or `<project>: clean sweep failed (<why>); trying again in an hour`. What it removes and keeps, and the cleanup request it keeps current, are [braid clean](cli.md#braid-clean)'s. Signed out it starts nothing, and the board says so once: the checkouts T3 must rule out a thread in would all be kept, so the sweep waits for the sign-in.
+
 ### The T3 button
 
 Top right, after the provider chips, behind a thin divider (on the phone, first in the chip strip, 44 px): a "T3" monogram with a state dot, icon only, the words in its tooltip.

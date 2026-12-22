@@ -1,0 +1,133 @@
+// The board's clean sweep (0088/G, docs/board.md "Clean sweep"). Signed in to T3, the acting board runs the whole-project `braid clean --yes`
+// by itself for each project it acts for, at most once an hour (`SWEEP_EVERY_MS`, counted from the start of the last sweep, kept in
+// `.braid/clean-sweep.json` so a restarted board doesn't sweep again at once). The sweep is a child process the board never waits for: the
+// wake step only starts it, one at a time over every project, and reads its count when it ends. Signed out it starts nothing: an unrecorded
+// T3 checkout, a recorded child's or an orphan folder needs T3 to rule out a thread in it, and a sweep that removes only the rest is left to
+// the user's own `braid clean --yes`.
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ensureStateDir, mainCheckout, renameRetry } from "../braids/state.js";
+import type { McpClient } from "../t3mcp/client.js";
+import type { Waker } from "./wake.js";
+
+/** At most one sweep per project in this long. */
+export const SWEEP_EVERY_MS = 60 * 60_000;
+/** A sweep still running after this is stopped; the next one is due an hour after it started. */
+export const SWEEP_LIMIT_MS = 30 * 60_000;
+
+/** What one sweep ended with: the counts of its last lines, or why it failed. */
+export type SweepResult = { readonly removed: number; readonly kept: number } | { readonly failed: string };
+
+/** Runs one sweep in `root` and resolves when it ends; the board doesn't wait for the promise. */
+export type SweepRun = (root: string) => Promise<SweepResult>;
+
+export const sweepFile = (root: string): string => join(mainCheckout(root), ".braid", "clean-sweep.json");
+
+/** When the last sweep of the project started; null when none is recorded or the file can't be read. */
+export function readLastSweep(root: string): Date | null {
+  try {
+    const at = (JSON.parse(readFileSync(sweepFile(root), "utf8")) as { at?: unknown }).at;
+    const t = typeof at === "string" ? Date.parse(at) : Number.NaN;
+    return Number.isNaN(t) ? null : new Date(t);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastSweep(root: string, at: Date): void {
+  const file = sweepFile(root);
+  ensureStateDir(dirname(file));
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ at: at.toISOString() })}\n`);
+  renameRetry(tmp, file);
+}
+
+/** The counts of a clean run's output: its `worktrees:` and `orphan folders:` lines summed; zero when it named nothing. */
+export function sweepCounts(stdout: string): { readonly removed: number; readonly kept: number } {
+  let removed = 0;
+  let kept = 0;
+  for (const m of stdout.matchAll(/^(?:worktrees|orphan folders): (\d+) removed, (\d+) kept$/gm)) {
+    removed += Number(m[1]);
+    kept += Number(m[2]);
+  }
+  return { removed, kept };
+}
+
+/** `braid clean --yes` of `root` in a child process of this CLI, stopped after `SWEEP_LIMIT_MS`. */
+export const cliSweep: SweepRun = (root) =>
+  new Promise((resolve) => {
+    const cli = fileURLToPath(new URL("../cli.js", import.meta.url));
+    const child = spawn(process.execPath, [cli, "clean", "--yes"], { cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr = (stderr + d).slice(-4000)));
+    const timer = setTimeout(() => child.kill(), SWEEP_LIMIT_MS);
+    timer.unref();
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ failed: error.message });
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve(sweepCounts(stdout));
+        return;
+      }
+      const last = stderr.trim().split(/\r?\n/).filter((l) => !/^(still reading|checking |checked |removing |asking |reading |listing )/.test(l)).at(-1);
+      resolve({ failed: signal !== null ? `stopped after ${SWEEP_LIMIT_MS / 60_000} minutes` : `exit ${code ?? "?"}${last === undefined ? "" : `: ${last}`}` });
+    });
+  });
+
+export interface SweepOptions {
+  /** `BoardSignIn.client()`: null while signed out. */
+  readonly mcp: () => McpClient | null;
+  /** How a sweep runs; the CLI child unless given (tests). */
+  readonly run?: SweepRun;
+  /** What the sweeps did; stderr unless given. */
+  readonly log?: (line: string) => void;
+}
+
+/** The board step: starts a project's sweep when it is due, signed in, with no other sweep running; never waits for it. */
+export function sweeper(opts: SweepOptions): Waker {
+  const log = opts.log ?? ((line: string) => void process.stderr.write(`braid board: ${line}\n`));
+  const run = opts.run ?? cliSweep;
+  /** The project whose sweep runs now; one at a time, so the sweeps never pile up on a busy machine. */
+  let busy: string | null = null;
+  /** When each project's last sweep started, as this board knows it (the file is read once per project). */
+  const last = new Map<string, Date | null>();
+  return async ({ root }, at, warn) => {
+    if (opts.mcp() === null) {
+      warn("signed out of T3: the board doesn't sweep leftover checkouts (braid clean --yes) until it is signed in", "sweep signed out");
+      return;
+    }
+    if (busy !== null) {
+      return;
+    }
+    if (!last.has(root)) {
+      last.set(root, readLastSweep(root));
+    }
+    const was = last.get(root) ?? null;
+    if (was !== null && at.getTime() - was.getTime() < SWEEP_EVERY_MS) {
+      return;
+    }
+    last.set(root, at);
+    try {
+      writeLastSweep(root, at);
+    } catch (error) {
+      warn(`the sweep's time (.braid/clean-sweep.json) can't be written (${error instanceof Error ? error.message : String(error)}); this board still sweeps once an hour`, "sweep memory");
+    }
+    const name = basename(mainCheckout(root));
+    busy = root;
+    void run(root)
+      .catch((error: unknown): SweepResult => ({ failed: error instanceof Error ? error.message : String(error) }))
+      .then((r) => {
+        log("failed" in r ? `${name}: clean sweep failed (${r.failed}); trying again in an hour` : `${name}: cleaned: removed ${r.removed}, kept ${r.kept}`);
+      })
+      .finally(() => {
+        busy = null;
+      });
+  };
+}
