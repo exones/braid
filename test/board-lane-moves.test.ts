@@ -1,6 +1,7 @@
 // 0162/E: the board's lane moves. Each action (queue, unqueue, order, backlog, drop, undrop) runs the command of its name on a
 // temporary repository: the queue is one commit to pm/<slug> (changing only the queue lines), a backlog or drop is an event on
 // braid-requests, and a refusal or a failed write is a message with nothing changed, so the page puts the card back.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";

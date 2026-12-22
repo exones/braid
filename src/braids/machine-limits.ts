@@ -139,7 +139,7 @@ export function machineProjects(home: string = braidHome(), current: string | nu
   return list.map((p) => thresholdsOf(p.name, p.path));
 }
 
-/** The seed: the lowest value of each key among the projects (fewest percent left: the earliest hold), with the project it came from. */
+/** The seed: the lowest value of each key among the projects that set it (fewest percent left: the latest hold), with the project it came from; the default only when none sets it. */
 export function seedOf(projects: readonly ProjectThresholds[]): { sessionLeft: number; weeklyLeft: number; from: { session: string | null; weekly: string | null } } {
   const lowest = (key: "sessionLeft" | "weeklyLeft"): { value: number; from: string | null } => {
     let best: { value: number; from: string | null } = { value: DEFAULT_LIMITS[key], from: null };

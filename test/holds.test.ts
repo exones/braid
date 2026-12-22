@@ -2,7 +2,6 @@
 // a programme's hold is the `hold:` line of its plan, one switch over its open braids; records tagged with a programme, from before 0180,
 // read as that programme's one hold; and an older `braid` (its `valid()` copied below) still reads a record of today's shape as a hold.
 import "./support/git-pin.ts";
-import "./support/scratch-home.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

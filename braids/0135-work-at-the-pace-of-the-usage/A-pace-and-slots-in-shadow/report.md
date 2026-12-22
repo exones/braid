@@ -16,7 +16,7 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 
 ## Validation
 
-- The new tests are `test/pace.test.ts` (18) and `test/machine-limits.test.ts` (5). Each rule's test fails when the rule is removed. I checked this by mutating the built code for threshold scaling, the tighter window, the short window, a passed reset, one spare, a new reading, paused, floor 0 and floor: all 9 mutations were caught.
+- The new tests are `test/pace.test.ts` (18) and `test/machine-limits.test.ts` (6). Each pace and controller rule's test fails when the rule is removed. I checked this by mutating the built code for threshold scaling, the tighter window, the short window, a passed reset, one spare, a new reading, paused, floor 0 and floor: all 9 mutations were caught.
 - The measured example from the brief: Claude_Everix weekly 33% used, reset 2026-12-10 06:00Z, 10080 min, at 2026-12-05 10:23Z. It gives −5.5 against the threshold alone (the brief's "about −5") and −7.6 with the aim 5 points below 90.
 - **Replay** (`run/replay-built.mjs` on the spike's recorded history, read-only, the built `dist/`), next to the spike's `asWritten` (log, Measured 16:50Z):
 
@@ -47,7 +47,7 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 
   `braid limits --json` in each project listed in `projects.json` gave the same thresholds (session 10, weekly 3), each with one note for its differing key.
 - This live check found that the aim line printed the thresholds (90/97) instead of the aims (85/92). It is fixed and pinned in `test/pace.test.ts`.
-- No test reads the real `~/.braid`. Test files that reach the machine's thresholds without passing a `home` import `test/support/scratch-home.ts`, which points HOME and USERPROFILE at a temp folder. That is the 9 files the review named and 9 more the guard found. The guard test in `test/machine-limits.test.ts` fails when a test file calls a reader with no home on its line, or drives the board around pauses, holds or limits without naming a home, and doesn't import the scratch home. It listed 9 files before the fix.
+- **Tests and the real `~/.braid`.** The git pin (`test/support/git-pin.ts`) now points HOME and USERPROFILE at a scratch folder for each test process and what it spawns, and removes that folder at exit, under the leak check too. `test/git-pin.test.ts` requires the pin as the first import of every test file (51 files gained it) and checks the scratch home in the process and in a child. I chose this over a list of known entry points because such a list missed indirect paths (the board read, `launch --child`). The default home covers `limits.json`, `pace.json`, `projects.json` and anything else found through `homedir()`. Not covered: a test that sets HOME back itself, or an absolute path to the real home.
 
 ## Docs
 
@@ -57,7 +57,8 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 ## Review and CI
 
 - CI on 251b5a1 failed the git-pin rule: `test/launch.test.ts` made temp dirs without importing the pin first. It now imports the pin.
-- Review, blocking: the tests read the real `~/.braid`. Fixed with the scratch home and its guard (above).
+- Review, blocking: tests read the real `~/.braid`. The first fix (a helper imported by 18 files, with a guard on known entry points) missed four files and left 18 `braid-home-*` folders, which failed the leak check in CI on e5ffaed9; my rerun had called `node --test` directly, without that check. The scratch home in the git pin replaces both the helper and the guard.
+- Coordinator: `seedOf`'s comment called the fewest percent left the earliest hold; it is the latest. Corrected, with a test that a project that sets no key doesn't pull the seed to the default.
 - Review, non-blocking: (a) comments say why the valve and the steerer's resume gap keep plain `readLimits`: those keys stay per project. (b) The `stage` field notes that later strands fill it; it is empty in shadow. (c) Skipping the lock in `paceTick` once `limits.json` exists: left as it is, because the locked re-read is cheap and keeps the seeding race safe.
 
 ## Open
@@ -83,7 +84,9 @@ Needs the user: none
 ## Verified
 
 - Worker gate (`npm run verify -- -Tests` with 16 files): exit 0, 225 tests, 225 pass, 0 fail, 818 s; the docs gate (tracked Markdown links and text) passed. The picker said "every test" (a shared file, `src/cli.ts`, changed). I ran the files the change reaches instead: pace, machine-limits, limits, board-limits, board-steer, board-stop, board-acting, pauses, launch, trace, trace-events, stats-compare, startup-modules, reviews, unreadable-other-items, cli. I added launch, trace and stats-compare, which spawn the built CLI or read the schema version. CI runs the rest.
-- After the gate, I changed only tests (the pin in launch, the scratch home, the guard, the race tests' child scripts), two comments and the aim line. Every touched test file was rerun after the build: git-pin, launch, machine-limits, pace, pauses, board-stop, board-wake, board-hold-all, board-hold-go, holds, reviews, sprinters, pm-requests, board-acknowledge-dismiss, board-answer, board-async, board-limits, board-sends, board-several-requests, board-steer, hold-record and requests-awaited: 349 tests, 349 pass, 0 fail, 2502 s with the machine's CPU at 100% from other runs.
+- After the gate, the code changes were the aim line of `braid pace` and comments; the rest is tests. Rerun through `scripts/Test-Node.ps1`, which includes the leak check: 14 files (git-pin, machine-limits, t3, github, board-t3-mcp, unreadable-other-items, board-address, clean-request, metrics-page, readiness, hold-record, launch, pace, pauses): 176 tests, 176 pass, no leak, 882 s; and 56 files (the 51 newly pinned, stats, board-projects, board-wake, holds, requests-awaited): 580 tests, 580 pass, no leak, 2256 s. `test/machine-limits.test.ts` was rerun after its seed test was added.
+- No access to the real `~/.braid` in those 70 files: a temporary probe wrapped the common `node:fs` calls in every Node process of both runs and logged none; on a deliberate `readMachineLimits()` with the real home it logged 2. It does not see SQLite opens or non-Node processes.
+- The leak check catches a scratch home that isn't removed: with the removal taken out, one file fails it with `braid-home-*`.
 - The pace and controller rules, each test failing when its rule is removed: the mutation run in "Validation".
 - Replay against the spike: log, Measured 2026-12-22 16:50Z; `run/replay-built.json`.
 - Live `braid limits` and `braid pace` at the same minute: the output above; no file was written in `~/.braid` (checked: both files absent).
@@ -94,3 +97,4 @@ Needs the user: none
 - not checked: the board's pace tick on the real board. It is wired only for real runs and was tested through `paceTick`, not on a running board, so the seed has not been written on this machine yet.
 - not checked: `braid pace off|shadow|on` against the real `~/.braid`, which would write the user's `pace.json`. The mode switch is covered by tests on a temporary home.
 - inferred: two boards racing for the lease while a launch writes is covered by the existing acting-lease tests together with the locked `pace.json` writes. No single test runs all three.
+- not checked locally: the test files outside those 70 with the scratch home from the pin. CI runs them.

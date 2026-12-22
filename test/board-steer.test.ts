@@ -2,7 +2,6 @@
 // the replies counted from the threads, the escalation, the resume clock, the pushes and the hold rule, with a fake T3 runner and
 // cache files written here. No steering thread starts.
 import "./support/git-pin.ts";
-import "./support/scratch-home.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

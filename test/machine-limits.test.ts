@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -72,6 +72,19 @@ test("seeded once from the lowest of two projects (both forms), then the only va
   assert.deepEqual([json(a).weeklyLeft, json(a).sessionLeft], [json(b).weeklyLeft, json(b).sessionLeft]);
 });
 
+test("a project that sets no key doesn't pull the seed to the default: two at 2% left and one silent seed 2% left", () => {
+  const a = project("a", "limits:\n  weekly: 2% left");
+  const b = project("b", "limits:\n  weekly: 2% left");
+  const silent = project("silent", "");
+  // The silent project first and last: the order of projects.json doesn't matter.
+  for (const roots of [{ silent, a, b }, { a, b, silent }]) {
+    const seed = M.readMachineLimits(home(roots), silent);
+    assert.deepEqual([seed.weeklyLeft, seed.source.weekly.from], [2, "a"]);
+    assert.deepEqual([seed.sessionLeft, seed.source.session.from], [10, null], "a key no project sets is the default");
+  }
+  // Above the default too: the seed is what the projects set, not the lower of that and 10% left.
+  assert.equal(M.readMachineLimits(home({ silent, c: project("c", "limits:\n  weekly: 20% left") }), silent).weeklyLeft, 20);
+});
 test("braid limits set writes one key; a project with neither key and no list seeds the default 10% left", () => {
   const a = project("a", "");
   const h = fresh("home");
@@ -131,23 +144,4 @@ test("a BRAID.md with either form still loads: braid check is clean, braid limit
     const r = limitsCommand(root, ["--json"], { caches: caches(50), now: NOW, home: join(h, ".braid") });
     assert.equal(JSON.parse(r.stdout).thresholds.weeklyLeft, 3, `${name}: the project seeds it with no list`);
   }
-});
-
-test("every test file that reaches the machine's thresholds without a home imports the scratch home", () => {
-  // The readers default to the real ~/.braid: a call of one with no `home` on its line, or a file that drives the steerer
-  // (through the board) and never names a home, must point HOME at a temp folder first, or it reads the user's thresholds.
-  const dir = new URL(".", import.meta.url);
-  const direct = /\b(?:pauseCommand|readLimitsView|limitsCommand|paceCommand|limitsHere|readMachineLimits)\(/;
-  const missing = readdirSync(dir)
-    .filter((f) => f.endsWith(".test.ts") && f !== "machine-limits.test.ts")
-    .filter((f) => {
-      const text = readFileSync(new URL(f, dir), "utf8");
-      if (text.includes("./support/scratch-home.ts")) {
-        return false;
-      }
-      const bare = text.split("\n").some((line) => direct.test(line) && !/\bhome\b|HOME/.test(line));
-      const steers = /steerer\.js|commands\/board\.js/.test(text) && /\b(?:pause|hold|limit)/i.test(text) && !/\bhome\b|HOME/.test(text);
-      return bare || steers;
-    });
-  assert.deepEqual(missing, []);
 });
