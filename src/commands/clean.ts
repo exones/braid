@@ -33,6 +33,7 @@ import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
+import { defaultSignIn, signedShowRunner } from "../t3/read.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
 
 /** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
@@ -689,7 +690,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   // T3's thread list and thread show answers of a dry run's two passes and of its read and its item loops are asked of T3 once each, failures included
   // (a thread T3 doesn't know answers with an error, which the short cache doesn't keep: a third of a big project's records, asked again each time).
   const callerT3 = src.t3;
-  src = { ...src, t3: memoT3(src.t3 ?? runT3), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
+  // A thread's `show` goes over the stored sign-in when there is one (0097/B; the t3 command line takes a second each, a minute or more in a big project); a caller's runner is asked as given.
+  const showsOver = defaultSignIn(src.signIn, callerT3, src.signInStore);
+  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, src.t3 ?? runT3)), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes]  (a dry run unless --yes; --sizes measures the kept folders' sizes)");

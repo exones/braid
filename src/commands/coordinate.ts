@@ -293,7 +293,7 @@ export async function readItem(root: string, number: string, command: string, sr
     return [...mine, ...others.filter((r) => !idle.has(r.thread))];
   };
   const run = src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
-  const t3Read = withinLimit((signal) => readT3(root, { run, reviews: ask(), signal }), src.t3Limit ?? T3_LIMIT_MS);
+  const t3Read = withinLimit((signal) => readSnapshot(root, { run, reviews: ask(), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore) }), src.t3Limit ?? T3_LIMIT_MS);
   t3Read.catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);

@@ -6,7 +6,7 @@ import { listLive, listProject, pendingQuestions, projectIdAt } from "../board/t
 import { loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { readT3, snapshotOf, statusOf, tallied, watchedPr, working, type Json, type PendingQuestion, type T3, type T3Options, type Where, type WorkingContext } from "../board/t3.js";
+import { CANCELLED, readT3, snapshotOf, statusOf, tallied, watchedPr, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where, type WorkingContext } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -174,4 +174,46 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
   const out = await readT3(root, rest);
   say("the t3 command line");
   return out;
+}
+
+/**
+ * A `T3Runner` that answers `thread show <id> --json` over the stored sign-in (`t3_thread_read`, milliseconds) and every other call with `fallback`
+ * (`braid clean`, 0097/B). T3 not knowing a thread answers as the command line's "thread … not found"; with no sign-in every call goes to `fallback`.
+ * A call after `signal` aborted starts nothing and gives no answer. The sign-in is asked once, however many threads are shown.
+ */
+export function signedShowRunner(signIn: SignIn | null, fallback: T3Runner, signal?: AbortSignal): T3Runner {
+  if (signIn === null) {
+    return fallback;
+  }
+  let client: Promise<McpClient | null> | undefined;
+  return async (root, args, input, callSignal) => {
+    if (input !== undefined || args[0] !== "thread" || args[1] !== "show" || args[2] === undefined) {
+      return fallback(root, args, input, callSignal);
+    }
+    const stop = signal ?? callSignal ?? new AbortController().signal;
+    if (stop.aborted) {
+      return CANCELLED;
+    }
+    client ??= signIn(stop).catch(() => null);
+    const c = await client;
+    if (c === null) {
+      return fallback(root, args, input, callSignal);
+    }
+    if (stop.aborted) {
+      return CANCELLED;
+    }
+    try {
+      const out = obj(await c.callTool("t3_thread_read", { threadId: args[2], limit: 1, runLimit: 1, maxCharsPerItem: 1 }));
+      const thread = obj(out?.["thread"]);
+      if (thread === null) {
+        return { status: 1, stdout: "", stderr: `thread ${args[2]} not found` };
+      }
+      return { status: 0, stdout: JSON.stringify({ thread }), stderr: "" };
+    } catch (error) {
+      if (error instanceof McpError && error.kind === "error") {
+        return { status: 1, stdout: "", stderr: `thread ${args[2]} not found` };
+      }
+      return { status: null, stdout: "", stderr: "", error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  };
 }

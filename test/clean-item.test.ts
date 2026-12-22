@@ -215,3 +215,77 @@ test("irv3: clean <number> keeps this braid's item worktree that another braid's
   assert.match(await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env), held);
   assert.match(await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env), held);
 });
+
+// 0097/B: signed in, clean reads T3 over the sign-in (one list, then `t3_thread_read` for the item's records and their parents only), and a read
+// that hit its limit starts no further call. The sign-in is a fake MCP client that counts its calls; the `t3` command line a counting runner.
+const { mainCheckout }: any = await load("../../dist/board/t3.js");
+
+function signedT3(w: Awaited<ReturnType<typeof world>>, options: { hang?: boolean } = {}) {
+  const calls: { tool: string; args: any }[] = [];
+  const client = {
+    call: async () => ({}),
+    callTool: async (tool: string, args: any) => {
+      calls.push({ tool, args });
+      if (options.hang === true) {
+        return new Promise(() => {});
+      }
+      if (tool === "t3_project_list") {
+        return { projects: [{ id: "p1", workspaceRoot: mainCheckout(w.root) }] };
+      }
+      if (tool === "t3_thread_list") {
+        return { threads: [] };
+      }
+      if (tool === "t3_thread_read") {
+        const id: string = args.threadId;
+        const folder = id === "rev1" ? w.one : id === "rev2" ? w.two : null;
+        return id === "coord"
+          ? { thread: { status: "completed", worktreePath: w.root, branch: "main", pendingRequestCount: 0 } }
+          : { thread: { status: "completed", worktreePath: folder, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } };
+      }
+      throw new Error(`unexpected tool ${tool}`);
+    },
+  };
+  return { calls, signIn: async () => client, reads: () => calls.filter((c) => c.tool === "t3_thread_read").map((c) => c.args.threadId as string).sort() };
+}
+
+test("clean <number> signed in reads only the item's records and their parents, over the sign-in, with other braids' old records left alone", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  for (let i = 0; i < 6; i++) {
+    recordReview(w.root, "0002", `old-${i}`, undefined, null, "review");
+  }
+  const cli: string[] = [];
+  const t3 = (r: string, args: readonly string[]) => {
+    cli.push(args.join(" "));
+    return w.t3(r, args);
+  };
+  const plain = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
+  assert.ok(cli.filter((c) => c.startsWith("thread show old-")).length === 6, "the control: the command line asks about every old record of braid 0002");
+  cli.length = 0;
+  const t = signedT3(w);
+  const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn }, w.env);
+  assert.deepEqual(cli, [], "no t3 command line call");
+  assert.deepEqual(t.reads(), ["coord", "rev1", "rev2"]);
+  assert.deepEqual(ofItem(item), ofItem(plain));
+});
+
+test("clean <number> after the T3 limit starts no T3 call, keeps the checkouts and ends", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  const cli: string[] = [];
+  const t3 = () => {
+    cli.push("call");
+    return new Promise<never>(() => {});
+  };
+  const t = signedT3(w, { hang: true });
+  const began = Date.now();
+  const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn, t3Limit: 100 }, w.env);
+  assert.ok(Date.now() - began < 20_000, "the run ends");
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(cli.length, 0, "no t3 command line call after the limit");
+  const after = t.calls.length;
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(t.calls.length, after, "no MCP call after the limit");
+  assert.match(out, /T3 could not be read/);
+  assert.doesNotMatch(out, /removed 0001\/A: review thread/);
+});
