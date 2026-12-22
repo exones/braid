@@ -1,7 +1,7 @@
 ---
 id: '0194'
 title: "Answers can be changed, and the board restarts sessions itself"
-status: Planned
+status: Working
 labels: ["kind:story", "tier:L", "ask:process"]
 dependencies: []
 related: ['0190', '0097', '0187', '0135', '0179', '0177', '0191', '0193']

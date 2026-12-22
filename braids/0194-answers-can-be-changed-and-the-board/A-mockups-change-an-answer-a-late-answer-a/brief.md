@@ -30,6 +30,7 @@ Expected size: one self-contained HTML file of about 500 lines, `report.md` and 
   5. The change refused because someone answered in the meantime.
   6. Too late: the question closed while the user was typing, and while the answer was being sent. The text stays, with who closed it and why, and one button sends it anyway.
   7. The board can't start a fresh session: the request as the user sees it when signed out of T3, and when the start keeps failing. And the quiet line on the card while a restart is on its way.
+- The page is read top to bottom, one thing after another: the change-an-answer flow first (frames 1 to 5), step by step, each step saying in a line what the user sees and what they can do; then the late answer (6), then the restart (7).
 - A short note beside each frame: what is new against today.
 - `report.md`: the design choices, and the open questions for the user as lettered options, recommended first.
 - Commit and push, then end your run and stop: no PR yet. Each verdict comes to you as a message; log it, revise, stop again. Open the PR only after the approval, on the coordinator's word.
@@ -38,6 +39,7 @@ Expected size: one self-contained HTML file of about 500 lines, `report.md` and 
 
 - Everything under the parent's "Already decided" is binding.
 - Desktop buttons are icons with their words in the tooltip; on the phone they are at least 44 px high.
+- The PC is at full load: no test runs, no gate and no build beyond what the page and its screenshots need.
 - Test data only: no client names, local paths, user or host names in the page or its screenshots.
 
 ## Out of scope
