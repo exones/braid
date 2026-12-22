@@ -36,7 +36,8 @@ Needs the user: none
 
 ## Verified
 
-- Gate: GATELINE
+- Gate: `npm run verify` (the picker's suggestion) after the last code change: 1634 tests, 1634 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b4.log`).
+- Half-deleted worktree: `test/clean-leftovers.test.ts`, "a clean stopped part-way through a delete is finished by the next run": dry run removes nothing; `--yes` removes the folder, record and branch; the folder with an untracked file stays.
 - Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
 - After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
 - Timing, the big other project (log entries Measured 2026-12-22 and Found), a dry run of a finished item, signed in, CPU load 100 %, 188 records in `.braid/reviews.json`, each run once, nothing removed:
