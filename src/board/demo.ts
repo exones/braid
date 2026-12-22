@@ -304,7 +304,29 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   const inT3 = newRecord({ id: "0006", kind: "action", text: "Which audit events should be kept longer than 90 days?", context: `**Who:** PM of inbox-sweep · braid 0006 Sample audit log · coordinator\n\nStopped since ${at(7).slice(0, 10)} ${at(7).slice(11, 16)} UTC.\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves. The board closes this request when T3 no longer shows it.`, at: at(7), thread: "demo-6", code: "q-f006", words: "quiet harbor", doneWhen: "t3:demo-6/req-1" });
   // 0034 runs despite working-product's hold: the user chose "Only 0034" (0180).
   const holdFacts = { ...NO_FACTS, despite: new Map([["0034", new Map([["working-product", now.getTime() - 20 * MIN]])]]) };
-  return { ...sig, pauses, holdFacts, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3], closed: [unsent, ...(sig.closed ?? [])] };
+  // Snoozes (0183/C): a question of 0002 snoozed to next Monday (its card keeps its lane and says so), a merge request and a T3
+  // approval snoozed to tomorrow, the programme release-notes snoozed with its PM's question, and a question of 0006 back from a
+  // snooze that ended ten minutes ago.
+  const snoozedQ = newRecord({ id: "0002/B", kind: "question", text: "Should the search page remember its last query?", at: at(60), thread: "demo-coordinator", code: "q-f007", words: "still meadow" });
+  const snoozedMerge = newRecord({ id: "0035", kind: "review", text: "review PR #23 at 0000023", pr: 23, head: demoHead(23), at: at(70), thread: "demo-co-0035", code: "q-f008", words: "paper lantern" });
+  const snoozedT3 = newRecord({ id: "0002/C", kind: "action", text: "A reviewer waits for your approval in T3", context: `**Who:** braid 0002 Sample search · reviewer of 0002/C\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves.`, at: at(15), thread: "demo-7", code: "q-f009", words: "copper finch", doneWhen: "t3:demo-7" });
+  const notes = newRecord({ id: "pm/release-notes", kind: "decision", text: "Write the release notes per braid, or one page per release?", at: at(100), thread: "demo-pm-6", code: "q-f010", words: "velvet comet", by: "pm", options: ["Per braid", "One page per release"] });
+  const back = newRecord({ id: "0006", kind: "decision", text: "Keep the spike's benchmark scripts in the repository?", at: at(180), thread: "demo-coordinator", code: "q-f011", words: "silver otter" });
+  const ago = (minutes: number): string => new Date(now.getTime() - minutes * MIN).toISOString();
+  const ahead = (days: number): string => {
+    const d = new Date(now.getTime() + days * 86_400_000);
+    d.setHours(9, 0, 0, 0);
+    return d.toISOString();
+  };
+  const snoozes = new Map([
+    ["q-f007", { at: ago(30), by: "user" as const, until: ahead(7 - ((now.getDay() + 6) % 7)), via: "board" as const }],
+    ["q-f008", { at: ago(25), by: "user" as const, until: ahead(1), via: "board" as const }],
+    ["q-f009", { at: ago(10), by: "user" as const, until: ahead(1), via: "board" as const }],
+    ["pm/release-notes", { at: ago(90), by: "user" as const, until: ahead(3), via: "cli" as const }],
+    ["q-f011", { at: ago(1440), by: "user" as const, until: ago(10), via: "board" as const }],
+  ]);
+  const snoozedOnes = [snoozedQ, snoozedMerge, snoozedT3, back];
+  return { ...sig, pauses, holdFacts, snoozes, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3, ...snoozedOnes], programmes: [...(sig.programmes ?? []), notes], closed: [unsent, ...(sig.closed ?? [])] };
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */
@@ -490,6 +512,7 @@ function demoPlanFiles(now: Date): PlanRead[] {
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | running", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
     planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
+    planOf("release-notes", "pm/release-notes", plan(["programme: release-notes", "title: Release notes", "goal: Release notes for every release", "thread: demo-pm-6", "state: running", "rows:", "  - P1 | - | Release notes page | planned"])),
     planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done", `autonomy: free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady`], [`${now.toISOString().slice(0, 10)}: autonomy: none → free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady, by the user`])),
     planOf(
       "working-product",
