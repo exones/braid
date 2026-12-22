@@ -24,6 +24,7 @@ import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, 
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { planRuns } from "../braids/sprinters.js";
 import { primeHolds } from "../braids/holdrecord.js";
+import { idleOf } from "./switch.js";
 import { readPlans } from "./plans.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { recordEventRow } from "../trace/events.js";
@@ -35,7 +36,7 @@ import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, goUnstartedText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -570,15 +571,18 @@ ${c.pause.provider ?? ""}`;
    * Signed in (0080/E): stops each record's working top-level targets with `stop: true` and records what came of it on the record.
    * Not known which threads are live (signed out, the list failed): nothing is stopped or recorded, and the texts go as today.
    */
-  const stopAll = async (held: readonly Held[], at: Date, reason: string, mcp: TickMcp): Promise<void> => {
+  const stopAll = async (held: readonly Held[], at: Date, reason: string, mcp: TickMcp): Promise<string[]> => {
+    const stopped: string[] = [];
     for (const h of held) {
       const out = await stopTargets(mcp, (h.pause.targets ?? []).filter((x) => x.kind !== "pm"), reason);
       if (out === null) {
-        return;
+        break;
       }
+      stopped.push(...out.stopped);
       const stop: Stop = { at: at.toISOString(), stopped: out.stopped, refused: out.refused, still: [], pushed: false };
       patch([h], (p) => ({ ...p, stop }));
     }
+    return stopped;
   };
 
   /** The PM a hold tells (0086/E): a programme's hold its programme's PM; a braid's hold the PM whose plan lists it (Q6). */
@@ -594,11 +598,14 @@ ${c.pause.provider ?? ""}`;
 
   /** The holds of these braids as they are now, the plans read again: after a Go no copy of a moment ago counts. */
   const holdsNow = async (root: string, records: readonly Pause[], braids: readonly string[]): Promise<Map<string, Pause>> => holdsOf(records, await readPlans(root).catch(() => []), now(), factsIn(root, braids));
+  /** The holds again, not the tick's read: a release in another process (`braid release`) since counts at once. */
+  const reread = (root: string): Promise<void> => primeHolds(root).catch(() => undefined);
   /**
    * Whether this hold is still on as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
    * An unreadable hold file is no Go (0086/F): the hold texts go on.
    */
   const stillHeld = async (root: string, braid: string, sent: string | null): Promise<boolean> => {
+    await reread(root);
     const { pauses } = knownPauses(root);
     const p = pauses === null ? undefined : (await holdsNow(root, pauses, [braid])).get(braid);
     return pauses === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
@@ -619,6 +626,7 @@ ${c.pause.provider ?? ""}`;
    * unreadable hold file (unknown, 0086/F), nothing more.
    */
   const goAfter = async (root: string, braid: string, t: PauseTarget): Promise<void> => {
+    await reread(root);
     const all = known(root);
     const list = all?.filter((q) => q.braid === braid);
     if (all === null || list === undefined || (await holdsNow(root, all, [braid])).has(braid)) {
@@ -629,7 +637,9 @@ ${c.pause.provider ?? ""}`;
     // A braid back in its programme's line is told to start nothing (0171).
     const read = (await readPlans(root).catch(() => [])).find((r) => r.plan !== null && planRuns(r.plan) && r.plan.queue.some((e) => e.braid === braid));
     const line = read?.plan == null ? null : { braid, slug: read.slug, place: read.plan.queue.findIndex((e) => e.braid === braid) + 1, moved: false };
-    await send(root, t.thread, line !== null && t.kind === "coordinator" && waiting === null ? goLineText(braid, line, "user") : goText(t, braid, "user", waiting));
+    const braids = [...latest.values()].find((s) => s.project.root === root)?.good.braids ?? [];
+    const unstarted = t.kind === "coordinator" && waiting === null && idleOf(braids.filter((b) => b.number === braid)).get(braid) === "unstarted";
+    await send(root, t.thread, unstarted ? goUnstartedText(braid, "user") : line !== null && t.kind === "coordinator" && waiting === null ? goLineText(braid, line, "user") : goText(t, braid, "user", waiting));
   };
   /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. */
   const holdSend = async (root: string, braid: string, t: PauseTarget, text: string): Promise<boolean> => {
@@ -640,6 +650,7 @@ ${c.pause.provider ?? ""}`;
   /** The PM's hold text for these braids, then the rule above: one go text naming the braids whose hold went meanwhile. */
   const pmHoldSend = async (root: string, thread: string, braids: readonly string[], text: string): Promise<boolean> => {
     const ok = await send(root, thread, text);
+    await reread(root);
     const pauses = known(root);
     if (pauses === null) {
       return ok;
@@ -727,12 +738,18 @@ ${c.pause.provider ?? ""}`;
         continue;
       }
       try {
-        await stopAll([held], at, `braid board: hold of braid ${p.braid}`, mcp);
-        const stopped = new Set(fresh(held).pause.stop?.stopped ?? []);
+        if (!(await stillHeld(root, p.braid, replies.sent))) {
+          continue; // Go came already: nothing to stop or send
+        }
+        const stopped = new Set(await stopAll([held], at, `braid board: hold of braid ${p.braid}`, mcp));
         const failed: string[] = [];
-        for (const x of targets) {
+        for (const [i, x] of targets.entries()) {
           if (!(await stillHeld(root, p.braid, replies.sent))) {
-            break; // Go came: no hold text after it
+            // Go came: no hold text after it. A thread stopped for this hold may have been stopped after its go text: it gets one again.
+            for (const y of targets.slice(i).filter((t) => stopped.has(t.thread))) {
+              await goAfter(root, p.braid, y);
+            }
+            break;
           }
           if (!(await holdSend(root, p.braid, x, holdText(x, p.braid, words, stopped.has(x.thread))))) {
             failed.push(x.thread);

@@ -781,3 +781,23 @@ test("0182: releasing a braid whose old local record holds nothing only clears t
   assert.match(said, /0010 was not held/);
   assert.deepEqual([d.sends, line(), Store.loadPauses(d.root).pauses], [[], before, []]);
 });
+
+test("kkky(5): releasing everything or one braid tells a never started braid's coordinator to start nothing", async () => {
+  for (const body of [{ braid: "0012" }, { all: true }]) {
+    const d = demo();
+    if ("all" in body) {
+      Holds.holdAll(d.root, OPEN, H());
+    } else {
+      Holds.holdBraid(d.root, "0012", H());
+    }
+    const snapshot = t3(false);
+    await Holding.goAction(d.root, d.run, () => snapshot, () => at(5), d.gh)(body, async () => ({ braids: OPEN.map((id) => ({ id, lane: "Working", status: "Working" })), programmes: [] }));
+    const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
+    assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/, JSON.stringify(body));
+    assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+    if ("all" in body) {
+      assert.doesNotMatch(to("co-0010"), /never started/);
+      assert.match(to("co-0010"), /hold is released/);
+    }
+  }
+});

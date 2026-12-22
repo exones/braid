@@ -23,6 +23,7 @@ const { deriveBoard }: any = await load("../dist/board/model.js");
 const { readInputs, readStartContext }: any = await load("../dist/board/inputs.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
 const { readSignals }: any = await load("../dist/board/signals.js");
+const { primeHolds }: any = await load("../dist/braids/holdrecord.js");
 const { loadLiveBraids }: any = await load("../dist/braids/branches.js");
 const { loadRequests, handleOf }: any = await load("../dist/braids/requests.js");
 const { pauseAllCommand, resumeAllHoldsCommand, resumeHoldCommand, resumeLimitCommand }: any = await load("../dist/commands/pauses.js");
@@ -800,4 +801,119 @@ test("0156: an unreachable thread shows on the board as an FYI with ids and fixe
   const said = `${fyi[0].text}\n${fyi[0].context}`;
   assert.match(said, /0061\/A worker thread work-a couldn't be reached \(the send failed twice\); the coordinator thread co-a was told instead/);
   assert.doesNotMatch(said, /Users|someone|tailnet|host-box|failed at/, "no path or host name from T3's reason reaches the public request");
+});
+
+/** `braid release …` in a second process, with its own fake T3 (never the real one): the go texts it sent. */
+function releaseElsewhere(root: string, args: readonly string[]): { thread: string; input: string }[] {
+  const home = mkdtempSync(join(scratch, "home-"));
+  const out = join(home, "sends.json");
+  const script = `
+    const { releaseCommand } = await import(${JSON.stringify(new URL("../dist/commands/pauses.js", import.meta.url).href)});
+    const { writeFileSync } = await import("node:fs");
+    const sends = [];
+    const run = async (_root, a, input) => {
+      if (a[1] === "send") { sends.push({ thread: a[2], input: input ?? "" }); return { status: 0, stdout: "{}", stderr: "" }; }
+      return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
+    };
+    await releaseCommand(${JSON.stringify(root)}, ${JSON.stringify(args)}, { t3: run, gh: () => ({ status: 1, stdout: "", stderr: "no gh" }) });
+    writeFileSync(${JSON.stringify(out)}, JSON.stringify(sends));
+  `;
+  // A file, not `-e --input-type=module`: a worker thread braid starts from source would inherit that flag and fail.
+  writeFileSync(join(home, "release.mjs"), script);
+  const r = spawnSync(process.execPath, [join(home, "release.mjs")], { cwd: root, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home, BRAID_T3_DB: join(home, "none.sqlite") } });
+  assert.equal(r.status, 0, r.stderr);
+  return JSON.parse(readFileSync(out, "utf8"));
+}
+
+/** Each thread told of a hold ends with a go text, and nothing is held. */
+async function allGoOn(root: string, sends: readonly { thread: string; input: string }[]): Promise<void> {
+  await primeHolds(root); // this process still has the tick's read
+  assert.deepEqual([...holdsAt(root, [], Object.keys(STATUS), later(1)).keys()], [], "nothing is held");
+  const last = new Map(sends.map((s) => [s.thread, s.input]));
+  assert.ok(last.size > 0);
+  for (const [thread, input] of last) {
+    assert.match(input, /^Go from /, `${thread} ends with: ${input.slice(0, 60)}`);
+  }
+}
+
+for (const how of ["release --all", "release 0061"] as const) {
+  test(`1hjd: ${how} in another process during the board's sending pass leaves every released agent going`, async () => {
+    const root = project();
+    const t3 = snapshot("a");
+    let release = false;
+    const run = board([{ name: "a", root, t3: () => t3 }], {
+      onSend: () => {
+        if (release) {
+          release = false;
+          run.t3.sends.push(...releaseElsewhere(root, how === "release --all" ? ["--all"] : ["0061"]));
+        }
+      },
+    });
+    if (how === "release --all") {
+      await press(root, t3, { all: true, words: "stop" });
+    } else {
+      holdBraid(root, "0061", { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
+    }
+    release = true;
+    await run.tick(later(0));
+    await allGoOn(root, run.t3.sends);
+    const told = run.t3.sends.length;
+    await run.tick(later(1));
+    assert.equal(run.t3.sends.length, told, "nothing more to say");
+  });
+}
+
+test("1hjd: a release in another process while the board stops the threads: no thread stays stopped", async () => {
+  const root = project();
+  const t3 = snapshot("a");
+  const stopped: string[] = [];
+  let released: { thread: string; input: string }[] = [];
+  const live = async () => ["co-a", "work-a", "rev-a"].map((threadId) => ({ threadId, parentThreadId: null }));
+  const fake = fakeT3();
+  const s = steerer({
+    t3: fake.run,
+    live,
+    mcp: () => ({
+      callTool: async (_name: string, args: any) => {
+        if (stopped.length === 0) {
+          released = releaseElsewhere(root, ["0061"]);
+          fake.sends.push(...released);
+        }
+        stopped.push(args.threadId);
+      },
+    }),
+    now: () => NOW,
+    caches: join(scratch, "caches"),
+    warn: () => undefined,
+  });
+  holdBraid(root, "0061", { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
+  s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), t3, board: await boardOf(root, t3), sig: { plans: [] } });
+  await s.idle();
+  assert.ok(stopped.length > 0);
+  for (const thread of stopped) {
+    const after = fake.sends.slice(released.length).filter((x) => x.thread === thread);
+    assert.match(after.at(-1)?.input ?? "", /^Go from /, `${thread} was stopped and got its go after the release's own`);
+  }
+  assert.ok(!fake.sends.some((x) => x.input.startsWith("Hold from")), "no hold text after the release");
+});
+
+test("kkky(5): Go all during the sending pass tells a never started braid's coordinator to start nothing", async () => {
+  const root = project();
+  const base = snapshot("a");
+  const t3 = { ...base, idleCoordinators: new Map([...base.idleCoordinators, ["0064", { id: "co4-a", link: null, provider: "claude", model: null }]]) };
+  let release = false;
+  const run = board([{ name: "a", root, t3: () => t3 }], {
+    onSend: (thread) => {
+      if (release && thread === "co4-a") {
+        release = false;
+        run.t3.sends.push(...releaseElsewhere(root, ["--all"]));
+      }
+    },
+  });
+  await press(root, t3, { all: true, words: "stop" });
+  release = true;
+  await run.tick(later(0));
+  const last = run.t3.sends.filter((x) => x.thread === "co4-a").at(-1)?.input ?? "";
+  assert.match(last, /never started: start nothing/);
+  assert.doesNotMatch(run.t3.sends.filter((x) => x.thread === "co4-a").map((x) => x.input).join("\n"), /Go on where you left off/);
 });
