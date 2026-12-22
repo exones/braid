@@ -156,7 +156,17 @@ export function setGithubClock(now: () => number = Date.now): void {
 const recent = new Map<string, { at: number; github: Github }>();
 const memory = new Map<string, Memory>();
 
-const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", "500", "--json", fields];
+const LIMIT = 500;
+/** A full list may have cut off older open PRs (0187/A, 8hr9): add the ones the open list has and it lacks. */
+const withOpen = (fetched: RawPr[], open: RawPr[] | string): RawPr[] => {
+  if (typeof open === "string") {
+    return fetched;
+  }
+  const known = new Set(fetched.map((p) => p.number));
+  return [...fetched, ...open.filter((p) => !known.has(p.number))];
+};
+
+const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", String(LIMIT), "--json", fields];
 const PLAIN_FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
 
 function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: number): RawPr[] | string {
@@ -172,7 +182,12 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
   const joined = (opened: readonly RawPr[], all: readonly RawPr[]): RawPr[] | null => {
     const byNumber = new Map(opened.map((p) => [p.number, p]));
     const merged = all.map((p) => (p.state === "OPEN" ? byNumber.get(p.number) : p));
-    return merged.some((p) => p === undefined) ? null : (merged as RawPr[]);
+    if (merged.some((p) => p === undefined)) {
+      return null;
+    }
+    // An open PR older than the 500 newest of `all` is only in `open`: keep it (0187/A, 8hr9).
+    const known = new Set(all.map((p) => p.number));
+    return [...(merged as RawPr[]), ...opened.filter((p) => !known.has(p.number))];
   };
   const all = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
   if (typeof all === "string") {
@@ -232,6 +247,9 @@ export async function readGithubAsync(root: string, run: GhRunnerAsync = runGhAs
   if (typeof fetched !== "string" && vanished(mem, fetched)) {
     fetched = parsed(await run(root, listArgs("all")));
   }
+  if (typeof fetched !== "string" && fetched.length >= LIMIT) {
+    fetched = withOpen(fetched, parsed(await run(root, listArgs("open"))));
+  }
   return assemble(root, mem, fetched);
 }
 
@@ -248,6 +266,9 @@ function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
   let fetched = list(run, root, firstRead(mem) ? "all" : "open", cacheMs);
   if (typeof fetched !== "string" && vanished(mem, fetched)) {
     fetched = list(run, root, "all", cacheMs);
+  }
+  if (typeof fetched !== "string" && fetched.length >= LIMIT) {
+    fetched = withOpen(fetched, parsed(cachedGh(run, root, listArgs("open"), cacheMs)));
   }
   return assemble(root, mem, fetched);
 }
