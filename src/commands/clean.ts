@@ -36,7 +36,7 @@ import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
 import { commonDir, orphanCandidates, orphanKept, orphanTooNew, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
-import { finishedSince, humanBytes, pruneArtifacts, storageAsks, storageOf, type Storage } from "../braids/artifacts.js";
+import { artifactsKeep, finishedSince, humanBytes, pruneArtifacts, storageAsks, storageOf, type Storage } from "../braids/artifacts.js";
 import { writeLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
 import { measure } from "../braids/sizes.js";
 
@@ -1010,7 +1010,7 @@ function finish(root: string, yes: boolean, out: Out, braids: readonly Braid[], 
       const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
       return s === undefined ? f : { ...f, bytes: s.bytes };
     });
-    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), since: finishedSince(mainBranch(root)) });
+    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), since: finishedSince(mainBranch(root)), keep: () => artifactsKeep(root, mainBranch(root)) });
     out.lines.push(...pruned.lines);
     artifacts = { removed: pruned.removed, kept: pruned.kept, bytes: pruned.bytes };
     storage = storageOf(src.home, repo, sizes);

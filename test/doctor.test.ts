@@ -1,6 +1,7 @@
 // 0088/H: `braid doctor` lists what the last whole-project `braid clean --yes` kept (path, item, why, size) with their total, the free space of
 // the drives holding the checkout and the worktree folders, and warns below the threshold (BRAID.md `disk-low:`, else the larger of 10 GB and
 // 5 %). Read-only. Scratch repositories, a scratch ~/.braid and a faked free-space reading.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -11,8 +11,44 @@ import { loadLifecycle } from "./lifecycle.js";
 import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, walkSize, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
-/** A finished braid's artifacts stay this many days after it finished. */
+/** A finished braid's artifacts stay this many days after it finished, unless BRAID.md `artifacts-keep:` says otherwise. */
 export const ARTIFACT_KEEP_DAYS = 14;
+
+/** What a BRAID.md's `artifacts-keep:` says: its days, `Infinity` for `never`, the default when absent, or the text that can't be read. */
+export function keepOf(braidMd: string): number | { readonly unreadable: string } {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(braidMd)?.[1] ?? braidMd;
+  const raw = /^[ \t]*artifacts-keep[ \t]*:(.*)$/m.exec(front)?.[1]?.trim();
+  if (raw === undefined) {
+    return ARTIFACT_KEEP_DAYS;
+  }
+  const value = raw.replace(/^(["'])(.*)\1$/, "$2");
+  const days = /^([1-9]\d*) days?$/.exec(value)?.[1];
+  return value === "never" ? Infinity : days === undefined ? { unreadable: raw } : Number(days);
+}
+
+/**
+ * How long this project keeps artifacts: the longer of BRAID.md here and on `origin/<main>`, so an off switch merged there holds in a checkout that is
+ * behind, and one set here holds before it is merged. Unreadable in either: `why`, and nothing may be pruned.
+ */
+export function artifactsKeep(root: string, main: string): number | { readonly why: string } {
+  const texts: string[] = [];
+  const file = join(root, "BRAID.md");
+  try {
+    texts.push(existsSync(file) ? readFileSync(file, "utf8") : "");
+  } catch {
+    return { why: "BRAID.md can't be read, so nothing is pruned" };
+  }
+  const there = gitSync(root, ["show", `refs/remotes/origin/${main}:BRAID.md`]);
+  texts.push(there.status === 0 ? there.stdout : "");
+  let days = 0;
+  for (const keep of texts.map(keepOf)) {
+    if (typeof keep !== "number") {
+      return { why: `BRAID.md artifacts-keep: "${keep.unreadable}" is not a number of days (30 days) or never, so nothing is pruned` };
+    }
+    days = Math.max(days, keep);
+  }
+  return days;
+}
 
 export const artifactsDir = (home: string): string => join(home, "artifacts");
 export const nugetDir = (home: string): string => join(home, "nuget");
@@ -218,7 +254,8 @@ export interface PruneOptions {
   readonly braids: readonly Braid[];
   readonly yes: boolean;
   readonly now: number;
-  readonly keepDays?: number;
+  /** `artifactsKeep`, asked only when the project has artifacts. */
+  readonly keep: () => number | { readonly why: string };
   readonly since: FinishedSince;
 }
 
@@ -236,7 +273,13 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
   if (!existsSync(base)) {
     return { lines, removed, kept, bytes };
   }
-  const days = o.keepDays ?? ARTIFACT_KEEP_DAYS;
+  const days = o.keep();
+  if (typeof days !== "number") {
+    return { lines: [`keep artifacts ${base}: ${days.why}`], removed, kept, bytes };
+  }
+  if (days === Infinity) {
+    return { lines, removed, kept, bytes };
+  }
   const byNumber = new Map(o.braids.map((b) => [b.number, b]));
   let cited: string[] | undefined;
   const ages = new Map<string, number | null>();

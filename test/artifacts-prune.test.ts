@@ -1,8 +1,9 @@
 // 0088/H: the whole-project `braid clean` prunes a finished braid's run artifacts in `~/.braid/artifacts/<repo>/`. Only an entry of a braid that
 // reads Done or Dropped and whose folder's last commit is past the days goes; every file a text under `braids/` cites stays, with its folders;
 // a dry run removes nothing. A scratch home and scratch repositories; nothing here is the real ~/.braid.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fixtures.ts";
@@ -38,7 +39,7 @@ function project(cites = ""): string {
 
 const braid = (number: string, status: string) => ({ number, folder: `braids/${number}-x`, brief: { status } });
 const run = (root: string, h: string, opts: object = {}) =>
-  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, since: () => NOW - 30 * DAY, ...opts });
+  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, since: () => NOW - 30 * DAY, keep: () => 14, ...opts });
 const at = (h: string, rel: string) => join(h, "artifacts", "proj", ...rel.split("/"));
 
 test("a finished braid's entries past the days go, a running braid's and an unknown number's stay", () => {
@@ -120,6 +121,31 @@ test("finished since: the record's newest event counts over an old folder commit
   assert.equal(since(), null);
 });
 
+test("BRAID.md artifacts-keep: absent is 14 days, a longer number keeps longer, never and an unreadable value prune nothing", () => {
+  const r = repo(false);
+  const put = (line: string) => writeFileSync(join(r.root, "BRAID.md"), `---\nmain: main\n${line}---\n`);
+  const pruned = (line: string) => {
+    put(line);
+    const h = home("proj", ["0005/a.png"]);
+    const out = run(project(), h, { keep: () => A.artifactsKeep(r.root, "main") });
+    return [!existsSync(at(h, "0005/a.png")), out.lines.join("\n")];
+  };
+  assert.equal(pruned("")[0], true);
+  assert.equal(pruned("artifacts-keep: 29 days\n")[0], true);
+  assert.equal(pruned("artifacts-keep: 31 days\n")[0], false);
+  assert.deepEqual(pruned("artifacts-keep: never\n"), [false, ""]);
+  for (const bad of ["soon", "", "0 days", "30"]) {
+    const [gone, line] = pruned(`artifacts-keep: ${bad}\n`);
+    assert.equal(gone, false, bad);
+    assert.match(line as string, /^keep artifacts .*artifacts-keep: ".*" is not a number of days \(30 days\) or never, so nothing is pruned$/);
+  }
+  // Merged on origin/main, not yet in this checkout: it holds here too.
+  put("artifacts-keep: never\n");
+  git(r.root, "commit", "-q", "-am", "keep");
+  git(r.root, "push", "-q", "origin", "main");
+  assert.equal(pruned("")[0], false);
+});
+
 test("the size cache measures the stalest first within its budget, and keeps the rest's older size", () => {
   const h = mkdtempSync(join(scratch, "sizes-"));
   const dirs = ["a", "b", "c"].map((n) => {
@@ -163,6 +189,11 @@ test("the whole-project clean with ~/.braid prunes old artifacts of a Done braid
   assert.equal(existsSync(at(h, "0002/shot.png")), true, "a dry run removes nothing");
   assert.notEqual(got, null, "the dry run hands its report to the caller");
   assert.equal(R.readLeftovers(r.root), null, "a dry run writes no record");
+  const md = readFileSync(join(r.root, "BRAID.md"), "utf8");
+  writeFileSync(join(r.root, "BRAID.md"), md.replace("---\n", "---\nartifacts-keep: never\n"));
+  assert.doesNotMatch(await cleanCommand(r.root, ["--yes"], { ...src(), home: h } as object, r.env), /artifacts/);
+  assert.equal(existsSync(at(h, "0002/shot.png")), true, "never holds with --yes, which the board's sweep runs");
+  writeFileSync(join(r.root, "BRAID.md"), md);
   const done = await cleanCommand(r.root, ["--yes"], { ...src(), home: h } as object, r.env);
   assert.match(done, /^artifacts: 1 removed/m);
   assert.equal(existsSync(at(h, "0002/shot.png")), false);

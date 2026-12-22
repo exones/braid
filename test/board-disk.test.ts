@@ -1,5 +1,6 @@
 // 0088/H: the board's leftover line and low-disk warning. The board's read takes the last lines at once; a reading runs in the background at
 // most every 5 minutes, and one that hangs is given up after its limit without holding the board, and holds back the next until it ends.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";

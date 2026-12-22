@@ -23,6 +23,7 @@ Nothing told anyone that checkouts were piling up until drive C: had 0.4 GB free
 - The low-disk threshold: a default (state it, e.g. 10 GB or 5 %, whichever is larger), overridable by an optional `BRAID.md` key (named in the docs; the default applies when it is absent).
 - `braid doctor` and the board also show the total size of `~/.braid/artifacts` (per project, and the largest items) and of `~/.braid/nuget`.
 - The whole-project `braid clean` also prunes the artifacts of a braid that has read Done or Dropped for more than a set number of days (state the default), keeping every file its brief, report or log cites; dry run unless `--yes`, and the acting board's sweep from 0088/G runs it too. NuGet caches are only shown, never pruned.
+- Added 2026-12-22 (the coordinator): an optional BRAID.md key `artifacts-keep:` sets how long a finished braid's artifacts stay: a number of days (`30 days`), or `never`, which prunes nothing, in the board's sweep and `braid clean --yes` too. Absent means 14 days. A value that can't be read prunes nothing and says so in one line.
 - Sizes are measured off the board's own read path, with a time limit, so a slow disk never stalls the board.
 - Shared: the board's read path in `src/board/` (every board read).
 
