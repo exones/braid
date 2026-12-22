@@ -112,7 +112,7 @@ test("orphan folders: empty or matching a commit on origin go; extra files, no .
   orphan(root, o("orph-extra"));
   writeFileSync(join(o("orph-extra"), "notes.txt"), "work only here");
   orphan(root, o("t3-live"));
-  mkdirSync(o("orph-empty"));
+  mkdirSync(join(o("orph-empty"), "code", "deep"), { recursive: true });
   mkdirSync(o("orph-plain"));
   writeFileSync(join(o("orph-plain"), "file.txt"), "who knows");
   // Another repository's worktree in the same folder: not this project's.

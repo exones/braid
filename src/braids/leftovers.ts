@@ -4,8 +4,9 @@
 // of a commit on `origin`. Anything else is kept and named. Keep over remove: a false keep costs a later run, a false removal costs work.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
+import { BUSY } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -16,7 +17,7 @@ export interface Home {
 
 /** What a candidate folder is. */
 export type OrphanKind =
-  /** Holds nothing at all. */
+  /** Holds no file: nothing, or only empty folders. */
   | "empty"
   /** Its `.git` file links to this repository's admin folder, which is gone or now another checkout's. */
   | "linked"
@@ -95,7 +96,7 @@ function kindOf(path: string, admins: string): OrphanKind | null {
   } catch {
     return "unlinked";
   }
-  if (names.length === 0) {
+  if (names.length === 0 || !holdsFile(path)) {
     return "empty";
   }
   const dot = join(path, ".git");
@@ -123,6 +124,26 @@ function kindOf(path: string, admins: string): OrphanKind | null {
     // gone: the orphan this looks for
   }
   return "linked";
+}
+
+/** Whether a file (or a link, or anything else that isn't a folder) is anywhere under `dir`; an unreadable folder counts as one. Stops at the first. */
+function holdsFile(dir: string): boolean {
+  const stack = [dir];
+  while (stack.length > 0) {
+    let entries;
+    try {
+      entries = readdirSync(stack.pop() as string, { withFileTypes: true });
+    } catch {
+      return true;
+    }
+    for (const e of entries) {
+      if (!e.isDirectory()) {
+        return true;
+      }
+      stack.push(join(e.parentPath, e.name));
+    }
+  }
+  return false;
 }
 
 /** The trees of the commits on `origin`'s remote-tracking refs, read once per run. */
@@ -186,10 +207,8 @@ export function removeOrphan(path: string): string | null {
   try {
     rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 500 });
   } catch (error) {
-    return `busy, retry later (${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})`;
+    return `${BUSY} (${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})`;
   }
-  return existsSync(path) ? "busy, retry later (its folder is still there)" : null;
+  return existsSync(path) ? `${BUSY} (its folder is still there)` : null;
 }
 
-/** The folder's own name, for a line that would otherwise repeat a long path. */
-export const orphanName = (o: Orphan): string => basename(o.path);
