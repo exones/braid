@@ -24,8 +24,8 @@ import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
 import { readT3, runT3, runT3Slow, unfinished, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
 import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
-import type { ListThreads, SignIn } from "../t3/live.js";
-import { readSnapshot } from "../t3/read.js";
+import type { ListThreads, SignIn, storedSignIn } from "../t3/live.js";
+import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
 
@@ -54,6 +54,8 @@ export interface Sources {
   readonly braidOf?: string;
   /** The sign-in the T3 read tries first (0097/A); absent: the stored one, unless a test's own `t3` runner is given; null: none (the `t3` command line only). */
   readonly signIn?: SignIn | null;
+  /** The stored sign-in's secret store and settings, for a test of the default (no `signIn`, no `t3` runner). */
+  readonly signInStore?: Parameters<typeof storedSignIn>[0];
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -92,7 +94,7 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
   const since = Date.now();
   for (let attempt = 1; ; attempt += 1) {
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
-    const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, ...(src.signIn === undefined ? {} : { signIn: src.signIn }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
+    const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
     const part = unfinished(tally);
     if (t3.status.state === "ok" && part === null) {
       return t3;
@@ -202,7 +204,7 @@ export async function read(root: string, number: string, command: string, src: S
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
           ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs }, src)
-          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, ...(src.signIn === undefined ? {} : { signIn: src.signIn }), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
+          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {

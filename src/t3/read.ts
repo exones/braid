@@ -16,15 +16,17 @@ const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null &&
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
 /** The snapshot over `signIn`; null whenever it can't be had this way. Starts no call once `options.signal` (or its own budget) is aborted. */
-export async function readSignedIn(root: string, options: T3Options, signIn: SignIn, budgetMs = SIGNED_BUDGET_MS): Promise<T3 | null> {
+export async function readSignedIn(root: string, options: T3Options, signIn: SignIn, budgetMs = SIGNED_BUDGET_MS, failed: (why: string) => void = () => {}): Promise<T3 | null> {
   const budget = AbortSignal.timeout(budgetMs);
   const signal = options.signal === undefined ? budget : AbortSignal.any([options.signal, budget]);
   const { tally, only, prs } = options;
+  let signedIn = false;
   try {
     const raw = await signIn(signal);
     if (raw === null || signal.aborted) {
       return null;
     }
+    signedIn = true;
     // Every call checks the signal first: a read that hit its limit starts nothing more, whatever the client does.
     const client: McpClient = {
       call: (m, p) => (signal.aborted ? Promise.reject(new McpError("unreachable", "T3 read cancelled")) : raw.call(m, p)),
@@ -61,7 +63,9 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
     const named = [...items.values()].sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
     const watching = [...all.values()].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
     const asked = watching ? tallied(prs, tally) : undefined;
-    const checks = asked === undefined ? null : await asked().catch(() => null);
+    // The checks are GitHub's: a read that hit its limit stops waiting for them.
+    const cancelled = new Promise<null>((done) => signal.addEventListener("abort", () => done(null), { once: true }));
+    const checks = asked === undefined ? null : await Promise.race([asked().catch(() => null), cancelled]);
     const ctx: WorkingContext = { threads: all, ...(checks === null ? {} : { prs: checks }) };
     const stateOf = (thread: string): Json | undefined => all.get(thread) ?? items.get(thread);
     return await snapshotOf({
@@ -105,7 +109,10 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
       reviews,
       now: options.now ?? new Date(),
     });
-  } catch {
+  } catch (error) {
+    if (signedIn && !signal.aborted) {
+      failed(error instanceof Error ? error.message.split("\n")[0] ?? "failed" : "failed");
+    }
     return null;
   }
 }
@@ -132,15 +139,28 @@ function where(state: Json | undefined, detail: Json | null, ctx: WorkingContext
 }
 
 /**
- * The CLI's T3 read: over the sign-in first (`signIn`, the stored one by default; none when a test hands in its own `run`), then `readT3`
- * with the `t3` command line. A read that was cancelled starts no fallback.
+ * The sign-in a command tries first: the one it was given, else (a command that runs the real `t3`, no runner of a test) the stored one.
+ * A test that hands in its own runner has none, unless it passes a `signIn` too.
+ */
+export const defaultSignIn = (signIn: SignIn | null | undefined, run: unknown, store?: Parameters<typeof storedSignIn>[0]): SignIn | null => (signIn !== undefined ? signIn : run === undefined ? storedSignIn(store) : null);
+
+/**
+ * The CLI's T3 read: over the sign-in first (`signIn`, none when absent or null), then `readT3` with the `t3` command line. A read that was
+ * cancelled starts no fallback. `BRAID_T3_TIMING=1` prints how long the read took and by which way; a sign-in that failed says why, once.
  */
 export async function readSnapshot(root: string, options: T3Options & { readonly signIn?: SignIn | null } = {}): Promise<T3> {
   const { signIn, ...rest } = options;
-  const via = signIn === undefined ? (options.run === undefined ? storedSignIn() : null) : signIn;
-  if (via !== null) {
-    const out = await readSignedIn(root, rest, via);
+  const began = performance.now();
+  const timing = process.env["BRAID_T3_TIMING"] === "1";
+  const say = (way: string): void => {
+    if (timing) {
+      process.stderr.write(`T3 read: ${((performance.now() - began) / 1000).toFixed(2)} s via ${way}\n`);
+    }
+  };
+  if (signIn !== undefined && signIn !== null) {
+    const out = await readSignedIn(root, rest, signIn, SIGNED_BUDGET_MS, (why) => process.stderr.write(`note: T3's sign-in read failed (${why}); reading with the t3 command line\n`));
     if (out !== null) {
+      say("the sign-in");
       return out;
     }
     if (options.signal?.aborted === true) {
@@ -151,5 +171,7 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
       delete options.tally.checks;
     }
   }
-  return readT3(root, rest);
+  const out = await readT3(root, rest);
+  say("the t3 command line");
+  return out;
 }

@@ -19,7 +19,7 @@ import { resumePauses, type ResumeItem } from "../board/resume.js";
 import { readSignals } from "../board/signals.js";
 import { runT3, type T3, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
-import { readSnapshot } from "../t3/read.js";
+import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { titleRepoName } from "../braids/title.js";
 import { live } from "./braids.js";
 import { UsageError } from "./usage-error.js";
@@ -40,7 +40,7 @@ export interface PauseOptions {
 }
 
 /** The T3 read of a pause command: over the sign-in first, then the `t3` command line. */
-const snapshot = (root: string, options: PauseOptions): Promise<T3> => readSnapshot(root, { ...(options.t3 === undefined ? {} : { run: options.t3 }), ...(options.signIn === undefined ? {} : { signIn: options.signIn }) });
+const snapshot = (root: string, options: PauseOptions): Promise<T3> => readSnapshot(root, { ...(options.t3 === undefined ? {} : { run: options.t3 }), signIn: defaultSignIn(options.signIn, options.t3) });
 
 const PAUSE_USAGE = "usage: braid pause <number> --provider <instanceId> --thread <id> [--window <id>] [--until <iso time>] [--task <scheduled task id>] [--by coordinator|pm|board]  (without --until, with --window too, refused unless braid limits says pause)\n   or: braid pause <number> --hold \"<words>\" --thread <id> [--waits-for \"<what>\"] [--by user|pm|coordinator]  (a deliberate hold: no provider, no resume time)\n   or: braid pause --programme <slug> --hold \"<words>\" [--waits-for \"<what>\"] [--thread <id>] [--by pm|user]  (the programme's one hold: the hold: line of its plan on pm/<slug>, over every open braid of it, later ones too)";
 const RESUME_USAGE = "usage: braid resume <number> [--limit]  (--limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text)\n   or: braid resume --limit --all  (every board pause of the repository; a PM-run braid's PM is asked)\n   or: braid resume --programme <slug> [--first <number>]  (ends the programme's hold; a braid's own hold stays)";

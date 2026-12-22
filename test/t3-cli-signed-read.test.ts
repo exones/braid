@@ -6,12 +6,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { acceptCommand, ok, world } from "./support/done-fixtures.ts";
+import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { readSnapshot }: any = await load("../dist/t3/read.js");
 const { unfinished }: any = await load("../dist/board/t3.js");
-const { mainCheckout }: any = await load("../dist/board/t3.js");
+const t3Module: any = await load("../dist/board/t3.js");
+const { mainCheckout } = t3Module;
 const { nextCommand }: any = await load("../dist/commands/coordinate.js");
 
 const wait = (ms: number) => new Promise<void>((done) => void setTimeout(done, ms));
@@ -201,3 +203,35 @@ test("accept reads signed in and starts the command line only when the sign-in g
   assert.match(out, /^0002 accepted at /);
   assert.equal(used.calls.length, 0);
 });
+
+test("a scope names a braid and its strands, not another braid that starts with the same digits", () => {
+  const { inScope }: any = require_t3();
+  assert.equal(inScope({ braid: "0097" }, "0097"), true);
+  assert.equal(inScope({ braid: "0097" }, "0097/A"), true);
+  assert.equal(inScope({ braid: "0097" }, "00971"), false);
+  assert.equal(inScope({ braid: "0097" }, "00971/A"), false);
+  assert.equal(inScope("0097/A", "0097/AB"), false);
+});
+
+test("a command with the real runner and no sign-in given reads T3 over the stored sign-in (the production path)", async () => {
+  const w = world();
+  const t3 = await startT3Mock();
+  const store = { read: async () => ({ token: MOCK_TOKEN, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), issuer: "x", mcpUrl: t3.url, clientId: "c" }) };
+  const thread = (threadId: string, title: string) => ({ threadId, projectId: "p1", title, status: "running", updatedAt: "2026-12-22T10:00:00.000Z", settled: false, relationshipToParent: null, pendingBackgroundTasks: [], detail: { worktreePath: join(process.env.BRAID_WORKTREES_DIR as string, "proj", "elsewhere") } });
+  t3.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads: [thread("mine", "🔨 proj 0001/A worker: x"), thread("other", "🔨 proj 0002 worker: y")] };
+  try {
+    // No `t3` runner and no `signIn`: what `braid next` has in production. A read that falls back would start the real `t3`; the limit bounds it.
+    const { t3: _runner, ...opts } = w.opts as any;
+    await nextCommand(w.root, ["0001"], { ...opts, signInStore: { store, settings: () => ({ access: "auto", localOnly: true }) }, t3Limit: 4000 });
+    const tools = t3.requests.filter((r) => r.method === "tools/call").map((r) => `${r.params["name"]}`);
+    assert.ok(tools.includes("t3_thread_list"), `the sign-in was used: ${tools.join(",")}`);
+    const reads = t3.requests.filter((r) => (r.params["name"] as string) === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId);
+    assert.deepEqual(reads, ["mine"], "only the braid's thread is read");
+  } finally {
+    await t3.close();
+  }
+});
+
+function require_t3(): any {
+  return t3Module;
+}
