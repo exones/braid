@@ -1,0 +1,192 @@
+// 0097/D: nothing on the board's request or refresh path blocks its event loop. Processes start from a worker thread in a real board run
+// (src/braids/offthread.ts), a refresh with its steps and a page request start no synchronous git, gh or t3 and read no static file
+// synchronously, the log says each minute how long the loop was held, and thread reads come under a cap (zqfe, d1zk).
+import assert from "node:assert/strict";
+import childProcess from "node:child_process";
+import fs, { mkdirSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { join, resolve } from "node:path";
+import { after, mock, test } from "node:test";
+import { git, load, scratch, world } from "./support/done-fixtures.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const gitio: any = await load("../../dist/braids/gitio.js");
+const board: any = await load("../../dist/commands/board.js");
+const feedMod: any = await load("../../dist/board/feed.js");
+const Rec: any = await load("../../dist/braids/requests.js");
+const Snoozes: any = await load("../../dist/braids/snoozes.js");
+const { snoozeTeller }: any = await load("../../dist/board/snoozetell.js");
+const { repoHandoffs }: any = await load("../../dist/board/valve.js");
+const { failureReader }: any = await load("../../dist/board/failure.js");
+const { readT3 }: any = await load("../../dist/board/t3.js");
+const { demoBraids }: any = await load("../../dist/board/demo.js");
+
+const ASKER = "22222222-aaaa-4bbb-8ccc-333333333333";
+const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
+
+test("a refresh with its steps and a page request start no synchronous git, gh or t3, and read no static file synchronously", async () => {
+  const w = world();
+  const now = new Date("2026-12-21T10:00:00.000Z");
+  const { code } = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Ship it?", at: "2026-12-21T09:00:00.000Z", thread: ASKER });
+  Snoozes.writeSnooze(w.root, code, "2026-12-22T10:00:00.000Z", now.toISOString(), "board");
+  // A hand-off on the braid's own branch, which the size valve looks for.
+  git(w.worker, "checkout", "-q", "-B", "braid/0001-alpha", "origin/braid/0001-alpha");
+  mkdirSync(join(w.worker, "braids/0001-alpha/handoffs"), { recursive: true });
+  writeFileSync(join(w.worker, "braids/0001-alpha/handoffs/2026-12-20T10-00Z.md"), "# hand-off\n");
+  writeFileSync(join(w.worker, "braids/0001-alpha/brief.md"), "---\nid: '0001'\ntitle: \"T 0001\"\nstatus: In Progress\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nnow\n");
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "docs: hand-off");
+  git(w.worker, "push", "-q", "origin", "braid/0001-alpha");
+  git(w.root, "fetch", "-q", "origin");
+  const web = join(scratch, "web-loop");
+  mkdirSync(web, { recursive: true });
+  writeFileSync(join(web, "index.html"), "<p>board</p>");
+
+  const blocking: string[] = [];
+  const runners: string[] = [];
+  const spied = (name: string, run: (root: string, args: readonly string[]) => unknown) => (root: string, args: readonly string[]) => {
+    runners.push(name);
+    const out = run(root, args);
+    if (typeof (out as { then?: unknown })?.then !== "function") {
+      blocking.push(`${name} ${args.join(" ")}`);
+    }
+    return out;
+  };
+  const sent: string[] = [];
+  const t3 = spied("t3", (_root, args) => {
+    if (args[1] === "send") {
+      sent.push(args[2] ?? "");
+    }
+    return Promise.resolve(ok(args[1] === "list" ? [] : {}));
+  });
+  const gh = spied("gh", (root, args) => Promise.resolve(w.opts.gh(root, args)));
+  const src = board.repoSources(w.root, gh, t3);
+  const started = await board.startBoardWith(src, web, 600_000);
+  after(() => started.close());
+  for (const name of ["spawnSync", "execFileSync", "execSync"]) {
+    const original = (childProcess as any)[name];
+    mock.method(childProcess as any, name, (...args: any[]) => {
+      blocking.push(`${name} ${String(args[0])}`);
+      return original(...args);
+    });
+  }
+  for (const name of ["readFileSync", "statSync"]) {
+    const original = (fs as any)[name];
+    mock.method(fs as any, name, (...args: any[]) => {
+      if (typeof args[0] === "string" && resolve(args[0]).startsWith(web)) {
+        blocking.push(`${name} of a static file`);
+      }
+      return original(...args);
+    });
+  }
+  syncBuiltinESMExports();
+  gitio.spyOnGit((args: readonly string[], sync?: boolean) => {
+    runners.push("git");
+    if (sync === true) {
+      blocking.push(`git ${args.join(" ")}`);
+    }
+  });
+  try {
+    const good = await feedMod.readSnapshot(src, true);
+    assert.equal(good.ok, true, String(good.error));
+    const warnings: string[] = [];
+    await snoozeTeller(t3)({ root: w.root, good }, new Date("2026-12-21T11:00:00.000Z"), (l: string) => void warnings.push(l));
+    assert.deepEqual([sent, warnings], [[ASKER], []], "the snooze message went out and was recorded");
+    assert.equal(await repoHandoffs.coordinator(w.root, "0001"), "2026-12-20T10-00Z.md");
+    const page = await fetch(started.url);
+    assert.deepEqual([page.status, await page.text()], [200, "<p>board</p>"]);
+    assert.equal((await fetch(`${started.url}none.js`)).status, 404);
+  } finally {
+    gitio.spyOnGit(undefined);
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual([...new Set(runners)].sort(), ["gh", "git", "t3"], "the spies saw each kind of process");
+  assert.deepEqual(blocking, [], "nothing blocked");
+});
+
+test("20 newly failed threads are shown at most 6 at a time", async () => {
+  let running = 0;
+  let most = 0;
+  let shows = 0;
+  const read = failureReader(async () => {
+    shows++;
+    most = Math.max(most, ++running);
+    await new Promise((done) => setTimeout(done, 5));
+    running--;
+    return ok({ thread: { status: "failed" }, messages: [], error: "Request timed out" });
+  }, ".");
+  // A card names one thread per item: 20 braids whose coordinators failed.
+  const ids = Array.from({ length: 20 }, (_, i) => `f${i}`);
+  const braids = ids.map((_, i) => ({ ...demoBraids().find((b: any) => b.number === "0004"), number: String(i + 1).padStart(4, "0"), strands: [] }));
+  const t3 = {
+    status: { state: "ok" },
+    threads: new Map(),
+    idle: new Map(),
+    idleCoordinators: new Map(ids.map((id, i) => [braids[i]!.number, { id, link: null, provider: null, model: null }])),
+    states: new Map(ids.map((id) => [id, "failed"])),
+  };
+  assert.equal((await read(t3, braids)).size, 20);
+  assert.equal(shows, 20);
+  assert.ok(most > 1 && most <= 6, `${most} at once`);
+});
+
+/** A `t3` whose list is empty, and which has only the threads of `known`. */
+function t3Of(known: ReadonlySet<string>, refuse = (id: string) => ({ status: 1, stdout: "", stderr: `Thread ${id} is no longer available. Refresh the thread list.\n` })) {
+  const shown: string[] = [];
+  const run = (_root: string, args: readonly string[]) => {
+    if (args[1] === "list") {
+      return Promise.resolve(ok([]));
+    }
+    const id = args[2] ?? "";
+    shown.push(id);
+    return Promise.resolve(known.has(id) ? ok({ thread: { threadId: id, status: "running", worktreePath: null } }) : refuse(id));
+  };
+  return { run, shown };
+}
+const record = (thread: string, minute: number, role: string) => ({ id: "0001/A", thread, role, at: new Date(Date.UTC(2026, 11, 20, 10, minute)).toISOString() });
+
+test("a thread T3 says it doesn't have is asked about once in three reads, whatever its role; after a new record, again", async () => {
+  const w = world();
+  const { run, shown } = t3Of(new Set());
+  const reviews = [record("gone-review", 1, "review"), record("gone-worker", 2, "worker"), record("gone-sprinter", 3, "sprinter")];
+  const read = (minute: number, list = reviews) => readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews: list, now: new Date(Date.UTC(2026, 11, 21, 10, minute)) });
+  for (const minute of [0, 1, 2]) {
+    assert.equal((await read(minute)).status.state, "ok");
+  }
+  assert.deepEqual([...shown].sort(), ["gone-review", "gone-sprinter", "gone-worker"]);
+  shown.length = 0;
+  await read(3, [{ ...reviews[0]!, at: new Date(Date.UTC(2026, 11, 21, 10, 2, 30)).toISOString() }, ...reviews.slice(1)]);
+  assert.deepEqual(shown, ["gone-review"]);
+});
+
+test("a thread T3 couldn't read is no missing thread: it is asked about again", async () => {
+  const w = world();
+  const { run, shown } = t3Of(new Set(), () => ({ status: 1, stdout: "", stderr: "T3 is not running" }));
+  for (const minute of [0, 1]) {
+    await readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews: [record("unsure", 1, "review")], now: new Date(Date.UTC(2026, 11, 21, 10, minute)) });
+  }
+  assert.deepEqual(shown, ["unsure", "unsure"]);
+});
+
+test("a board's first read shows 12 records, the newest first, and names the others unread; the next reads show them. A command shows all at once", async () => {
+  const w = world();
+  const names = (p: string) => Array.from({ length: 30 }, (_, i) => `${p}${i}`);
+  const readOf = (p: string, firstShows?: number) => {
+    const { run, shown } = t3Of(new Set(names(p)));
+    const reviews = names(p).map((id, i) => record(id, i, "review"));
+    let minute = 0;
+    return { shown, read: () => readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews, now: new Date(Date.UTC(2026, 11, 21, 10, minute++)), ...(firstShows === undefined ? {} : { firstShows }) }) };
+  };
+  const spread = readOf("s", 12);
+  const first = await spread.read();
+  assert.deepEqual([...spread.shown].sort(), names("s").slice(18).sort());
+  assert.deepEqual([...first.unread].sort(), names("s").slice(0, 18).sort(), "unknown, not gone");
+  await spread.read();
+  const third = await spread.read();
+  assert.deepEqual([...new Set(spread.shown)].sort(), names("s").sort());
+  assert.equal(third.unread, undefined);
+  const all = readOf("c");
+  await all.read();
+  assert.equal(all.shown.length, 30);
+});

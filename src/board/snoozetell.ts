@@ -101,7 +101,7 @@ export function snoozeTeller(t3: T3Runner): Waker {
         sent.add(key);
       }
       try {
-        writeTold(root, tell.of, tell.for, [tell.thread], at.toISOString());
+        await writeTold(root, tell.of, tell.for, [tell.thread], at.toISOString());
         sent.delete(key);
       } catch (error) {
         warn(`the snooze message of ${tell.of} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record snooze ${tell.of}`);

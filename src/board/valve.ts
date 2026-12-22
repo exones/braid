@@ -382,7 +382,7 @@ export interface Handoffs {
 }
 
 export const repoHandoffs: Handoffs = {
-  coordinator: (root, braid) => Promise.resolve(newestHandoff(root, braid)),
+  coordinator: (root, braid) => newestHandoff(root, braid),
   async pm(root, ref, slug) {
     const out = await gitAsync(root, ["ls-tree", "--name-only", `${ref}:pm/${slug}/handoffs`]);
     if (out.status !== 0) {

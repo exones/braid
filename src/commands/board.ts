@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { gitAsync } from "../braids/gitio.js";
+import { processesOffThread } from "../braids/offthread.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
-import { stat } from "node:fs/promises";
+import { existsSync, watch, type FSWatcher } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
@@ -57,7 +58,7 @@ import { withAutonomy } from "../board/autonomy.js";
 import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
-import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
+import { FIRST_SHOWS, IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { notifyLine } from "./notify.js";
@@ -75,6 +76,7 @@ import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
 import { itemFacts } from "../board/item-facts.js";
 import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, warmMetrics } from "../board/metrics.js";
+import { logLoopDelay } from "../board/loop-delay.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -624,7 +626,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
   const signed = hub?.project(root);
-  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, ...(prs === undefined ? {} : { prs }) });
+  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, firstShows: FIRST_SHOWS, ...(prs === undefined ? {} : { prs }) });
   // The working tree as the last read saw it: one read serves the braids, the readiness check and the item pages.
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
@@ -1295,11 +1297,13 @@ export function startBoardWith(
         return;
       }
       const file = resolve(base, `.${decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname)}`);
-      if (!file.startsWith(base + sep) || !existsSync(file) || !statSync(file).isFile()) {
+      // A missing file, or a folder: not found.
+      const content = file.startsWith(base + sep) ? await readFile(file).catch(() => null) : null;
+      if (content === null) {
         res.writeHead(404, { "content-type": "text/plain" }).end("not found");
         return;
       }
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(content);
     } catch {
       if (!res.headersSent) {
         res.writeHead(500, { "content-type": "text/plain" });
@@ -1580,6 +1584,12 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   const webDir = defaultWebDir();
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");
+  }
+  if (!demo) {
+    processesOffThread();
+  }
+  if (service || process.env["BRAID_BOARD_TIMINGS"] === "1") {
+    logLoopDelay((line) => void process.stderr.write(line));
   }
   const gh = run.gh ?? runGhAsync;
   const t3 = run.t3 ?? runT3;

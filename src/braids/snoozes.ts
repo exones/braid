@@ -2,7 +2,7 @@
 // (src/braids/gitbranch.ts), as the holds (src/braids/holdrecord.ts). The format and the rules are pure, in src/braids/snooze.ts.
 // An older braid lists only its own folders and commits on top of the branch's tree, so it keeps these files when it writes.
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, writeBranch, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, lockedBranchAsync, tips, tipsAsync, writeBranch, writeBranchUnlockedAsync, type BranchView, type WriteResult } from "./gitbranch.js";
 import { REQUESTS } from "./requests.js";
 import { lastOf, parseSnoozeFile, serialiseSnoozeFile, snoozePath, SNOOZES_FOLDER, type SnoozeEvent, type SnoozeFile, type SnoozeMap, type ToldEvent } from "./snooze.js";
 
@@ -96,13 +96,13 @@ export function writeSnooze(root: string, of: string, until: string | null, at: 
   return w;
 }
 
-/** Records that the board told `thread` of the snooze recorded at `snoozedAt`. */
-export function writeTold(root: string, of: string, snoozedAt: string, threads: readonly string[], at: string): WriteResult {
-  const w = writeBranch(root, REQUESTS, (view) => {
+/** Records that the board told `threads` of the snooze recorded at `snoozedAt`, without blocking. */
+export async function writeTold(root: string, of: string, snoozedAt: string, threads: readonly string[], at: string): Promise<WriteResult> {
+  const w = await lockedBranchAsync(root, REQUESTS, () => writeBranchUnlockedAsync(root, REQUESTS, (view) => {
     const known = viewSnoozes(view).files.get(of)?.events ?? [];
     const fresh = threads.filter((t) => !known.some((e) => e.by === "board" && e.told === t && e.for === snoozedAt));
     return fresh.length === 0 ? { files: new Map(), message: "" } : { files: new Map([appended(view, of, fresh.map((t) => ({ at, by: "board" as const, told: t, for: snoozedAt })))]), message: `snooze: told ${of}` };
-  });
+  }));
   cache.delete(root);
   return w;
 }
