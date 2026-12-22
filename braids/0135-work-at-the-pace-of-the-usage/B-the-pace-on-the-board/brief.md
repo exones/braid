@@ -38,6 +38,11 @@ Expected size: about 650 lines in 8 files, plus the mockups.
 
 - Queued cards on real data (0135/C makes items queued); here they exist in the mockups and the demo only.
 
+## Plan
+
+1. Mockups first (converge loop): `docs/design/board-mockups/pace-*.html` with shared `pace.css` and `pace.js`, the walk-through (`pace-walkthrough.html`) first. Stop for the user's verdict.
+2. After approval and 0135/A's merge: the page and `/api/board`, `/api/all`, the demo, tests and docs, as under Change.
+
 ## Completion
 
 - [ ] Mockups of the views above on the demo's data, the step-by-step walk-through (7) included, approved by the user before building
