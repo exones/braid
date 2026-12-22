@@ -1,7 +1,7 @@
 ---
 id: '0097'
 title: "The board never waits on git or t3"
-status: Planned
+status: Working
 labels: []
 dependencies: []
 related: ['0088', '0186']
