@@ -1,0 +1,26 @@
+{
+  "code": "q-q00p",
+  "item": "0193",
+  "kind": "plan",
+  "text": "Approve the plan of 0193 (An accepted change stays accepted, and squash merges work)",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P87. Braid 0193 makes two things true: a change that waits for the user's merge can still be merged at the version they saw after an agent restarts or pauses, and braid can merge in a repository that allows only squash or rebase merges.\n\nThe plan has four strands. 0193/A (Hand-offs and pause checkpoints leave the PR alone): these notes go to the record branch instead of the change's own branch, through one command. 0193/B (braid merges the way the repository allows): merge commit where allowed, as today, else squash, else rebase; planning PRs too. 0193/C (Skills: one call for a hand-off and a planning merge): replaces skill text with the two calls; the user merges it. 0193/D: the docs.\n\nNo check is loosened: a moved version is still refused. Checked in the code: what a moved version breaks today, and what assumes a merge commit. Not proven yet: that GitHub refuses the merge in a squash-only repository; 0193/B proves it first.\n\n0193/A starts once 0187 (Sweep #2) is in main, 0193/B once 0190/E (braid accept says what happened and what to do next) is too. Approving lets the planning PR be merged; nothing else starts until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "silly ladder",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:27:36.852Z",
+      "by": "coordinator"
+    }
+  ]
+}
