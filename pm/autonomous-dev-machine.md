@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/C (#637) merges into its branch, then the final PR; 0186 (#638) live check running"
+next: "0183 final PR #639: review and CI, then the PM live check; the user merges (braid-pm paragraph)"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -450,6 +450,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-22: user answered calm-otter-ta7h A: fast lane 0186 (braid accept waits for a slow T3 thread list) launched as a sprinter; blocks strand merges in another project.
 - 2026-12-22: the user answered quick-potato-qxsl A (after asking friendly-lemon-3ix5 to be re-explained): usage calibration dropped; 0135 paces on the usage percentage alone.
 - 2026-12-22: the user answered noisy-camel-xlte A in chat after the storage was explained: 0183/C's snoozes/ folder approved; coordinator told to merge #637.
+- 2026-12-22: 0186 live check passed (52 s and 90 s lists merge, a silent T3 refuses, a running worker blocks); the user merged #638 from the board as 5621d7b; installed on both machines; the other project's 0097 and 0050 coordinators told to retry accept.
 - 2026-12-16 — P70 is 0169: one tier S story (chip replaces the card's request lines, Next clamped, check --plan warns over 120, leftover cruc folded in; bq82 left). Plan lucky-candle-1rck forwarded to the user with the PM's A: it builds on the user's mockups and moves the Merge button off the card. Stays Planned until the user queues it.
 - 2026-12-16 10:30Z — The user asked whether the count chip was already delivered: on programme cards yes (0166); 0169 adds it to braid cards; offered to drop it. PM hand-off written (2026-12-16T1030Z-after-0162; thread at 15,855 items); fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
