@@ -196,11 +196,11 @@ test("with ci: all a green set is answered once the grace has passed", async () 
 });
 
 test("a finished run with a zero startedAt never outranks a newer run of the same check (fzoz)", async () => {
-  const w = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "CANCELLED", "0001-01-01T00:00:00Z"), run("ci", "build", "COMPLETED", "SUCCESS", T2)] }], "[build]");
+  const w = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "CANCELLED", "0001-01-01T00:00:00Z"), run("ci", "build", "COMPLETED", "SUCCESS", T2)] as unknown as Check[] }], "[build]");
   const r = await prWaitCommand(w.root, ["7"], w.opts);
   assert.equal(r.code, 0, r.stdout);
   // A queued re-run with a zero date still counts as the newest.
-  const q = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "SUCCESS", T2), run("ci", "build", "QUEUED", "", "0001-01-01T00:00:00Z")] }], "[build]");
+  const q = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "SUCCESS", T2), run("ci", "build", "QUEUED", "", "0001-01-01T00:00:00Z")] as unknown as Check[] }], "[build]");
   const r2 = await prWaitCommand(q.root, ["7", "--timeout", "1"], q.opts);
   assert.equal(r2.code, 3, r2.stdout);
 });
