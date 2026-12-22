@@ -1,0 +1,16 @@
+seq	probe	rep	ms	exit
+1	fetchdry	5	2364	0
+2	lsremote	3	1129	0
+3	ghprlist	4	3315	0
+4	fetchdry	4	2406	0
+5	lsremote	5	1521	0
+6	ghprlist	2	2171	0
+7	fetchdry	2	2544	0
+8	ghprlist	1	2931	0
+9	lsremote	4	1332	0
+10	fetchdry	3	2216	0
+11	lsremote	2	1977	0
+12	fetchdry	1	1768	0
+13	ghprlist	3	1914	0
+14	lsremote	1	1121	0
+15	ghprlist	5	3147	0
