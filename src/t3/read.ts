@@ -85,7 +85,7 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
         try {
           out = obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 5, maxCharsPerItem: 1 }));
         } catch (error) {
-          if (error instanceof McpError && error.kind === "error") {
+          if (error instanceof McpError && error.code === "thread_not_found") {
             return null; // T3 doesn't know the thread
           }
           throw error;
@@ -211,7 +211,7 @@ export function signedShowRunner(signIn: SignIn | null, fallback: T3Runner, sign
       }
       return { status: 0, stdout: JSON.stringify({ thread }), stderr: "" };
     } catch (error) {
-      if (error instanceof McpError && error.kind === "error") {
+      if (error instanceof McpError && error.code === "thread_not_found") {
         return { status: 1, stdout: "", stderr: `thread ${args[2]} not found` };
       }
       return { status: null, stdout: "", stderr: "", error: error instanceof Error ? error : new Error(String(error)) };

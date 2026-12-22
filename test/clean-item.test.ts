@@ -289,3 +289,20 @@ test("clean <number> after the T3 limit starts no T3 call, keeps the checkouts a
   assert.match(out, /T3 could not be read/);
   assert.doesNotMatch(out, /removed 0001\/A: review thread/);
 });
+
+test("clean --yes over the sign-in drops a no-folder record only when T3 says the thread is gone, keeps it when T3 fails to answer", async () => {
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const live = () => Promise.resolve({ threads: [] });
+  const run = async (code: string) => {
+    const w = await world();
+    recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+    const t = signedT3(w);
+    const client = await t.signIn();
+    const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "nofolder" ? Promise.reject(new McpError("error", `T3 MCP tool t3_thread_read: ${code}`, code)) : client.callTool(tool, args)) });
+    return cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live, signIn }, w.env);
+  };
+  assert.match(await run("thread_not_found"), /dropped the record of 0001\/A: review thread nofolder: T3 doesn't know the thread/);
+  const busy = await run("overloaded");
+  assert.match(busy, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
+  assert.doesNotMatch(busy, /dropped the record of 0001\/A: review thread nofolder/);
+});
