@@ -1,7 +1,7 @@
 ---
 id: '0187'
 title: "Sweep #2: the small unowned fixes"
-status: Planned
+status: Working
 labels: ["kind:goal"]
 dependencies: []
 related: ['0097', '0088']
