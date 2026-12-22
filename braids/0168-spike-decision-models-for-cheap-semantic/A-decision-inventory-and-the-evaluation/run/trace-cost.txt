@@ -1,0 +1,12 @@
+$ braid stats sql "select receiver_role, kind, count(*), avg(woken_calls), avg(woken_input+woken_cache_read+woken_cache_write_5m+woken_cache_write_1h+woken_output) ... where channel=request and kind in (ask,answer)"
+receiver_role    kind    n  calls  input  cache_read  cache_write  output    secs
+pm                ask  200   19.1     50     4377242        56017    9757    4903
+coordinator    answer  129    9.2     23     1970163        32897    4836    2005
+pm             report   78    5.7     14     1182036        26186    3348     593
+pm             answer   44  131.5    330    28646694       344359   74776   34184
+coordinator       ask   43   10.2     25     1975175        32729    6322    2217
+sprinter       answer   17    3.8     10      388341        26425    1220   86549
+worker         answer    9   22.6     47     3909968        57076   20463   39035
+reviewer       answer    4   23.8     49     3690342       207503   38851   11201
+sprinter       report    2    3.5      9      384053         4633    1501    2474
+user              ask    2     32     73     2883810        95978   14146  169997

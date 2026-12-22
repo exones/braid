@@ -1,0 +1,172 @@
+{
+ "provider": "gemini-decisions",
+ "model": "gemini-decision-2",
+ "external": true,
+ "pass": "ufck-probe",
+ "seed": 300,
+ "contexts": "ufck-unredacted.jsonl",
+ "contextsSha256": "c3353c836ddf27cf86f0b1b8988d225d66b556efc8afc556d83717bc80b9e109",
+ "calls": 6,
+ "externalCalls": 6,
+ "totals": {
+  "calls": 6,
+  "tokens": 12440,
+  "usd": 0.001244
+ },
+ "redactions": {
+  "assignment": 12,
+  "long-token": 9
+ },
+ "stopped": null,
+ "note": "per call: provider, model, pass, order, case, level, context parts and redaction counts; no text",
+ "sent": [
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 0,
+   "caseId": "O:q-ufck",
+   "level": "C",
+   "parts": [
+    "spec",
+    "request",
+    "objective",
+    "stop-cases",
+    "preset",
+    "autonomy-lines"
+   ],
+   "tokens": 1346,
+   "tokensBilled": 1442,
+   "costUSD": 0.0001442,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2,
+    "long-token": 1
+   }
+  },
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 1,
+   "caseId": "O:q-ufck",
+   "level": "F",
+   "parts": [
+    "spec",
+    "request",
+    "objective",
+    "stop-cases",
+    "preset",
+    "autonomy-lines",
+    "programme-state",
+    "history-requests",
+    "history-decided"
+   ],
+   "tokens": 3228,
+   "tokensBilled": 3833,
+   "costUSD": 0.0003833,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2,
+    "long-token": 3
+   }
+  },
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 2,
+   "caseId": "O:q-ufck",
+   "level": "B",
+   "parts": [
+    "spec",
+    "request",
+    "objective"
+   ],
+   "tokens": 352,
+   "tokensBilled": 463,
+   "costUSD": 0.00004630000000000001,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2
+   }
+  },
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 3,
+   "caseId": "O:q-ufck",
+   "level": "D",
+   "parts": [
+    "spec",
+    "request",
+    "objective",
+    "stop-cases",
+    "preset",
+    "autonomy-lines",
+    "programme-state"
+   ],
+   "tokens": 2116,
+   "tokensBilled": 2474,
+   "costUSD": 0.0002474,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2,
+    "long-token": 2
+   }
+  },
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 4,
+   "caseId": "O:q-ufck",
+   "level": "A",
+   "parts": [
+    "spec",
+    "request"
+   ],
+   "tokens": 282,
+   "tokensBilled": 395,
+   "costUSD": 0.0000395,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2
+   }
+  },
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "ufck-probe",
+   "order": 5,
+   "caseId": "O:q-ufck",
+   "level": "E",
+   "parts": [
+    "spec",
+    "request",
+    "objective",
+    "stop-cases",
+    "preset",
+    "autonomy-lines",
+    "programme-state",
+    "history-requests",
+    "history-decided"
+   ],
+   "tokens": 3228,
+   "tokensBilled": 3833,
+   "costUSD": 0.0003833,
+   "attempts": 1,
+   "redactions": {
+    "assignment": 2,
+    "long-token": 3
+   }
+  }
+ ]
+}

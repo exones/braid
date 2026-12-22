@@ -9,13 +9,13 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ACTING_STALE_MS, actingLines } from "../board/acting.js";
-import { liveAddresses, PROBE_MS, type Live } from "../board/address.js";
+import { liveAddresses, ownerOnlyAcl, PROBE_MS, type Live, type OwnerOnly } from "../board/address.js";
 import { mainCheckout } from "../board/t3.js";
 import { findRoot } from "../braids/store.js";
 import { braidHome } from "../notify/config.js";
 import { system32 } from "../system32.js";
 import { readVersion } from "../version.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export const TASK_NAME = "braid board";
 export const DEFAULT_PORT = 8765;
@@ -464,10 +464,19 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
   return { code: address === undefined ? 1 : 0, stdout: `${lines.join("\n")}\n`, stderr: "" };
 }
 
-/** The board's output also goes to its log (`--service`): replaced at each start, owner-only, with `#token=` redacted. */
-export function serviceLog(port: number, version: string, home: string = braidHome(), now: Date = new Date()): () => void {
+/**
+ * The board's output also goes to its log (`--service`): replaced at each start, owner-only (mode 0600; on Windows its own
+ * ACL, as the address file's), with `#token=` redacted. A log that can't be protected is still written, and says so.
+ */
+export function serviceLog(port: number, version: string, home: string = braidHome(), now: Date = new Date(), ownerOnly: OwnerOnly | null = process.platform === "win32" ? ownerOnlyAcl : null): () => void {
   mkdirSync(home, { recursive: true });
   const fd = openSync(logFile(port, home), "w", 0o600);
+  let open = "";
+  try {
+    ownerOnly?.(logFile(port, home));
+  } catch (error) {
+    open = `braid board: this log isn't owner-only: ${error instanceof Error ? error.message : String(error)}\n`;
+  }
   const put = (text: string): void => {
     try {
       writeSync(fd, text.replace(/#token=[0-9A-Za-z]+/g, "#token=(hidden)"));
@@ -476,6 +485,9 @@ export function serviceLog(port: number, version: string, home: string = braidHo
     }
   };
   put(`braid board ${version} started ${now.toISOString()} (pid ${process.pid})\n`);
+  if (open !== "") {
+    put(open);
+  }
   const tee = (stream: NodeJS.WriteStream): (() => void) => {
     const original = stream.write;
     const write = original.bind(stream);

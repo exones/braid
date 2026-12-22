@@ -35,6 +35,8 @@ export const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data),
 export const src = (prs: object[] = []) => ({
   gh: () => ok(prs),
   t3: (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : ok({ thread: { branch: null, worktreePath: null, pendingRequestCount: 0 } })),
+  // T3's live list over the sign-in (braid clean): never the real one in tests.
+  live: () => Promise.resolve({ threads: [] }),
 });
 
 let n = 0;

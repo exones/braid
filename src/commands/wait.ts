@@ -1,4 +1,4 @@
-// `braid wait <number> [--timeout <minutes> | --once]`: waits for the braid branch's CI after a merge the coordinator
+// `braid ci <number> [--timeout <minutes> | --once]` (`braid wait <number>` before 0162/B, which still runs it): waits for the braid branch's CI after a merge the coordinator
 // made itself, where no PR is left to watch (decision D71). It reads only: one fetch of the braid branch, then
 // GitHub's check runs from the branch tip down to the newest commit that changes anything outside `braids/` and
 // `epics/` (the CI commit). A project's CI may skip `braids/`-only pushes or not; every commit above the CI commit
@@ -14,10 +14,10 @@
 import { braidBranches } from "../braids/branches.js";
 import { loadBraids } from "../braids/store.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
 import { ciCommit, commitChecks, git, LOOKBACK } from "./done.js";
-import { parse, str } from "./edit.js";
+import { parse, str } from "./args.js";
 
 const REMOTE = "origin";
 const POLL_MS = 15_000;
@@ -38,7 +38,7 @@ export interface WaitResult {
   readonly stdout: string;
 }
 
-const usage = "usage: braid wait <number> [--timeout <minutes> | --once]  (a braid number like 0008; minutes may be a fraction, e.g. 9; --once reads once and never waits)";
+const usage = "usage: braid ci <number> [--timeout <minutes> | --once]  (a braid number like 0008; minutes may be a fraction, e.g. 9; --once reads once and never waits)";
 
 /** Passing only on success, neutral or skipped; any other finished run (cancelled, timed out, action required, stale) fails. */
 const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
@@ -68,7 +68,7 @@ function braidBranch(root: string, number: string): string {
   }
   const names = [...new Set(braidBranches(root, number).filter((r) => r.letter === null).map((r) => (r.local ? r.branch : r.branch.slice(r.branch.indexOf("/") + 1))))].sort();
   if (names.length > 1) {
-    throw new UsageError(`braid ${number} has several branches (${names.join(", ")}); run braid wait in a checkout of the one you mean`);
+    throw new UsageError(`braid ${number} has several branches (${names.join(", ")}); run braid ci in a checkout of the one you mean`);
   }
   if (names[0] === undefined) {
     throw new UsageError(`no braid ${number}`);
@@ -79,7 +79,7 @@ function braidBranch(root: string, number: string): string {
 const realSleep =(ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function waitCommand(root: string, args: readonly string[], opts: WaitOptions = {}): Promise<WaitResult> {
-  const { positionals, values } = parse("braid wait", args, { timeout: { type: "string" }, once: { type: "boolean" } });
+  const { positionals, values } = parse("braid ci", args, { timeout: { type: "string" }, once: { type: "boolean" } });
   const m = positionals.length === 1 ? /^(\d{1,4})$/.exec(positionals[0] ?? "") : null;
   if (m === null) {
     throw new UsageError(usage);

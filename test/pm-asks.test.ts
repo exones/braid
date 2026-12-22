@@ -136,7 +136,7 @@ test("a PM request is pushed under its braid at high priority with the compass t
   assert.ok(coordinator !== undefined && pm !== undefined);
   assert.equal(pm.priority, "high");
   assert.deepEqual(pm.tags, ["compass"]);
-  assert.equal(pm.click, `t3code://threads/env1/${PM}`);
+  assert.equal(pm.thread, `t3code://threads/env1/${PM}`);
   assert.notEqual(pm.sequence, coordinator.sequence);
   assert.notEqual(pm.key, coordinator.key);
   // Only the PM's request: one push, not two.
@@ -181,7 +181,7 @@ state: running
   assert.equal(pushes[0].title, "agento working-product: the PM asks");
   assert.equal(pushes[0].priority, "high");
   assert.deepEqual(pushes[0].tags, ["compass"]);
-  assert.equal(pushes[0].click, `t3code://threads/env1/${PM}`);
+  assert.equal(pushes[0].thread, `t3code://threads/env1/${PM}`);
   // A second programme request leaves the first open; with it answered, the action reads "to:".
   const first = loadRequests(root)[0].code;
   askCommand(root, ["--context", "Why.", "pm/working-product", "protect main", "--kind", "action", "--thread", PM], opts);

@@ -51,7 +51,7 @@ export const weigh = (t: Tokens): number => t.cacheRead * WEIGHTS.cacheRead + t.
 
 const THREAD_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 // Case matters: a strand letter is uppercase, so `2026/a` and `http://host/1234/a` are not strand ids.
-const BRAID_ID = /\b[Bb]raid[ /](\d{4}(?:\/[A-Z])?)(?![\w])|\b[Bb]raid\/(\d{4})-|(?<![\w/])(\d{4}\/[A-Z])(?![\w])/;
+const BRAID_ID = /\b[Bb]raid[ /](\d{4}(?:\/[A-Z]{1,2})?)(?![\w])|\b[Bb]raid\/(\d{4})-|(?<![\w/])(\d{4}\/[A-Z]{1,2})(?![\w])/;
 const TITLE_MAX = 60;
 /** The first line T3 puts on a message one agent sends another: the sender is not the session's own thread. */
 const SENDER = /^\[T3 Code: the agent in T3 thread "([^"]+)" sent this message[^\n]*\n?/;

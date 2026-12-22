@@ -18,6 +18,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const { boardT3 }: any = await load("../dist/board/t3-mcp.js");
 const { readT3 }: any = await load("../dist/board/t3.js");
 const { failureReader }: any = await load("../dist/board/failure.js");
+const { coordinatorWarning }: any = await load("../dist/board/model.js");
 const { mcpClient }: any = await load("../dist/t3mcp/client.js");
 const boardMod: any = await load("../dist/commands/board.js");
 const { agentsDir }: any = await load("../dist/braids/worktree-folders.js");
@@ -107,6 +108,9 @@ function cliRunner(threads: readonly MockThread[], calls: string[] = []) {
   };
 }
 
+/** A snapshot as the signed-out read gives it: the pending questions only the signed-in read lists (0086/K) read null. */
+const asSignedOut = (t3: any): any => (t3.waiting === undefined ? t3 : { ...t3, waiting: new Map([...t3.waiting].map(([k, v]: [string, any]) => [k, { ...v, questions: null }])) });
+
 async function setup() {
   const t3 = await startT3Mock();
   after(() => t3.close());
@@ -140,6 +144,20 @@ const until = async (what: () => boolean, ms = 8_000): Promise<void> => {
   }
 };
 
+test("a running turn's start time comes from the run T3 names as active, not the newest one", async () => {
+  const w = await setup();
+  const i = w.threads.findIndex((t) => t.threadId === "t-work");
+  const was = w.threads[i] as MockThread;
+  w.threads[i] = {
+    ...was,
+    detail: { ...was.detail, activeRunId: "r-active" },
+    // A message queued behind the busy turn makes a newer run that hasn't started.
+    runs: [{ runId: "r-queued", startedAt: null }, { runId: "r-active", startedAt: "2026-11-28T10:00:00.000Z" }],
+  };
+  const { out } = await w.read();
+  assert.deepEqual(out.turns.get("t-work"), { run: "r-active", startedAt: "2026-11-28T10:00:00.000Z", pending: 0, link: was["link"] });
+});
+
 test("the signed-in read builds the snapshot the CLI read builds, without a t3 process or a synchronous call", async () => {
   const w = await setup();
   const expected = await w.cli();
@@ -156,7 +174,12 @@ test("the signed-in read builds the snapshot the CLI read builds, without a t3 p
     mock.restoreAll();
     syncBuiltinESMExports();
   }
-  assert.deepEqual(got.out, expected);
+  // The same snapshot, but for what only the signed-in read knows: the pending questions T3 lists (0086/K; signed out, null).
+  const { waiting: inWaiting, ...inRest } = got.out;
+  const { waiting: outWaiting, ...outRest } = expected;
+  assert.deepEqual(inRest, outRest);
+  assert.deepEqual([...inWaiting.values()].map((x: any) => ({ ...x, questions: null })), [...outWaiting.values()]);
+  assert.deepEqual([...inWaiting.values()].map((x: any) => x.questions), [[]]);
   assert.equal(got.out.status.state, "ok");
   assert.deepEqual(w.cliCalls, []);
   assert.deepEqual(sync, []);
@@ -176,7 +199,9 @@ test("a later refresh asks for one live list, reads only what isn't cached, and 
   assert.deepEqual(second.full, []);
   // A pending question is asked about until it is answered; background work that isn't listed live, while it lasts.
   assert.deepEqual(second.reads, ["t-ask", "t-bg"]);
-  assert.equal(second.calls.length, 3);
+  // With them, its pending questions are listed (0086/K): T3 lists none here, so none is read.
+  assert.deepEqual(second.calls.filter((c) => c.name === "t3_pending_request").map((c) => [c.args.action, c.args.threadId]), [["list", "t-ask"]]);
+  assert.equal(second.calls.filter((c) => c.name !== "t3_pending_request").length, 3);
 
   // A thread that finished is read once, and its new status shows.
   const work = w.threads.find((t) => t.threadId === "t-work") as MockThread;
@@ -199,7 +224,7 @@ test("a later refresh asks for one live list, reads only what isn't cached, and 
   w.signed.stale();
   const after5 = await w.read();
   assert.equal(after5.out.states.has("t-idle"), false);
-  assert.deepEqual(after5.out, await w.cli());
+  assert.deepEqual(asSignedOut(after5.out), await w.cli());
 });
 
 test("an event for a served project asks for its refresh and reads that thread; a truncated page reads everything again", async () => {
@@ -241,7 +266,7 @@ test("signed out, refused or unanswered, the read is the CLI's and events ask T3
   const expected = await w.cli();
   w.state.signedIn = false;
   const out = await w.read();
-  assert.deepEqual(out.out, expected);
+  assert.deepEqual(asSignedOut(out.out), expected);
   await w.hub.pollEvents();
   assert.equal(w.t3.requests.length, 0);
   assert.equal(await w.signed.errorOf("t-failed"), "cli");
@@ -249,14 +274,14 @@ test("signed out, refused or unanswered, the read is the CLI's and events ask T3
   w.state.signedIn = true;
   w.t3.switches.unauthorized = true;
   w.cliCalls.length = 0;
-  assert.deepEqual((await w.read()).out, expected);
+  assert.deepEqual(asSignedOut((await w.read()).out), expected);
   assert.ok(w.cliCalls.some((c) => c.startsWith("thread list")));
   assert.equal(await w.signed.errorOf("t-failed"), "cli");
 
   w.t3.switches.unauthorized = false;
   await w.t3.down();
   w.cliCalls.length = 0;
-  assert.deepEqual((await w.read()).out, expected);
+  assert.deepEqual(asSignedOut((await w.read()).out), expected);
   assert.ok(w.cliCalls.some((c) => c.startsWith("thread list")));
   assert.ok(w.state.warned.some((line) => line.includes("by the t3 command line")));
 
@@ -310,4 +335,46 @@ test("the running board refreshes a project within seconds of T3's event, long b
   await until(() => lists() > before, 8_000);
   assert.deepEqual(w.cliCalls, []);
   await started.close();
+});
+
+test("a recorded sprinter read signed in carries its provider and model, so its card warns only on another model (0143)", async () => {
+  const w = await setup();
+  // The item's own coordinator thread is out of the picture: the sprinter stands in for it.
+  w.threads.splice(0, w.threads.length, ...w.threads.filter((t) => !String(t["title"]).includes("coordinator")));
+  const i = w.threads.findIndex((t) => t.threadId === "t-check");
+  w.threads[i] = { ...(w.threads[i] as MockThread), threadId: "t-sprint", providerInstanceId: "Claude_Everix", model: "claude-opus-5-5", status: "running" };
+  writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify([{ id: "0001", thread: "t-sprint", at: new Date(NOW).toISOString(), role: "sprinter", pm: "t-coord" }]));
+  const { out } = await w.read();
+  const coordinator = out.coordinators.get("0001");
+  assert.equal(coordinator?.id, "t-sprint");
+  const ctx = { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any;
+  assert.equal(coordinator?.model, "claude-opus-5-5");
+  assert.equal(coordinatorWarning(coordinator as any, ctx), null);
+  assert.match(coordinatorWarning(coordinator as any, { expected: { provider: "Claude_Everix", model: "other" } } as any) ?? "", /BRAID\.md names/);
+});
+
+test("a finished recorded sprinter the signed-in read knows nothing of is read once, then not again (0144)", async () => {
+  const w = await setup();
+  w.threads.splice(0, w.threads.length, ...w.threads.filter((t) => !String(t["title"]).includes("coordinator")));
+  const i = w.threads.findIndex((t) => t.threadId === "t-check");
+  // A finished subagent of the PM: not in the live list, and the project's full list skips subagents.
+  w.threads[i] = { ...(w.threads[i] as MockThread), threadId: "t-sprint", providerInstanceId: "Claude_Everix", model: "claude-opus-5-5", status: "idle", relationshipToParent: "subagent", settled: true };
+  writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify([{ id: "0001", thread: "t-sprint", at: new Date(NOW).toISOString(), role: "sprinter", pm: "t-coord" }]));
+  const first = await w.read();
+  assert.ok(first.reads.includes("t-sprint"));
+  const coordinator = first.out.coordinators.get("0001") ?? first.out.idleCoordinators?.get("0001");
+  assert.equal(coordinator?.id, "t-sprint");
+  assert.equal(coordinator?.provider, "Claude_Everix");
+  assert.equal(coordinator?.model, "claude-opus-5-5");
+  assert.ok(coordinator?.link);
+  assert.equal(coordinatorWarning(coordinator as any, { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any), null);
+  const second = await w.read();
+  assert.ok(!second.reads.includes("t-sprint"));
+});
+
+test("coordinatorWarning gives no mismatch for a thread T3 can't describe, and still warns on a known other model (0144)", () => {
+  const ctx = { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any;
+  assert.equal(coordinatorWarning({ provider: null, model: null }, ctx), null);
+  assert.match(coordinatorWarning({ provider: "Claude_Everix", model: "other" }, ctx) ?? "", /BRAID\.md names/);
+  assert.match(coordinatorWarning({ provider: null, model: "other" }, ctx) ?? "", /BRAID\.md names/);
 });

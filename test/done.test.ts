@@ -4,12 +4,15 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { acceptCommand, brief, git, hasBoxSection, openBoxes, resetGithubMemory, statusCommand, TICKED, world } from "./support/done-fixtures.ts";
+import { acceptCommand, brief, git, hasBoxSection, load, openBoxes, resetGithubMemory, statusCommand, TICKED, world } from "./support/done-fixtures.ts";
+
+const { changedNothing, clearNoChange } = (await load("../../dist/trace/nochange.js")) as { changedNothing: () => boolean; clearNoChange: () => void };
+const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, event: object) => unknown };
 
 // `braid accept` of stories, braids' final PRs, refusals and the box check. Strands and presets are in done-merge.test.ts.
 
 /** The lifecycle file of an item on the remote record branch, parsed; null when there is none. */
-const lifecycleOf = (w: ReturnType<typeof world>, id: string): { id: string; events: { kind: string; head?: string; review?: string; thread?: string | null }[] } | null => {
+const lifecycleOf = (w: ReturnType<typeof world>, id: string): { id: string; events: { kind: string; head?: string; review?: string; thread?: string | null; pr?: number; merge?: string | null }[] } | null => {
   const r = spawnSync("git", ["--git-dir", w.remote, "show", `braid-requests:lifecycle/${id.replace("/", "-")}.json`], { encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : null;
 };
@@ -57,7 +60,24 @@ test("a story accepted before but not merged: a second call with --merge merges 
   const out = await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7), "--merge"], w.opts);
   assert.equal(out, `0002 is already accepted at ${head}\nmerged PR #6 at ${head}\n`);
   assert.deepEqual(w.merges[0], ["pr", "merge", "6", "--merge", "--match-head-commit", head]);
-  assert.equal(lifecycleOf(w, "0002")?.events.length, 1);
+  // One acceptance, and the merge recorded as Done (0174/A): the story reads Done from the record alone.
+  assert.deepEqual(lifecycleOf(w, "0002")?.events.map((e) => e.kind), ["accepted", "done"]);
+  assert.equal(lifecycleOf(w, "0002")?.events[1]?.pr, 6);
+});
+
+test("an accept that merges is a change; a plain repeat accept changes nothing and says so (0132/K)", async () => {
+  const w = world();
+  const head = w.headOf("braid/0002-story");
+  await acceptCommand(w.root, ["0002", "--head", head], w.opts);
+  clearNoChange();
+  resetGithubMemory();
+  await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7)], w.opts);
+  assert.equal(changedNothing(), true, "a repeat accept at the same head records nothing");
+  clearNoChange();
+  resetGithubMemory();
+  await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7), "--merge"], w.opts);
+  assert.equal(w.merges.length, 1);
+  assert.equal(changedNothing(), false, "the merge is a change, so its event is written");
 });
 
 test("a story with --merge and failing checks is refused before anything is recorded", async () => {
@@ -90,7 +110,7 @@ test("the dsyv case: an early PR from the braid branch merged while a strand is 
   w.prs.push({ number: 7, branch: "braid/0001-alpha", base: "main", state: "MERGED", checks: "SUCCESS", mergeable: "MERGEABLE" });
   resetGithubMemory();
   const status = await statusCommand(w.root, ["0001"], w.opts);
-  assert.match(status, /^0001  In Progress  /m);
+  assert.match(status, /^0001  Working  /m);
   assert.doesNotMatch(status, /run braid accept/);
   resetGithubMemory();
   await assert.rejects(acceptCommand(w.root, ["0001"], w.opts), /PR #7 merged into main while strands were open \(0001\/A\), so it doesn't make 0001 Done/);
@@ -124,7 +144,7 @@ test("a story accepted without --review says the coordinator reviewed it, and th
   writeFileSync(logFile, "0002 ok.\n");
   await assert.rejects(acceptCommand(w.root, ["0002", "--head", head, "--log", logFile, "--thread", "mcp:launch:abcdef0123"], w.opts), /--log is for a strand/);
   await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef0123"], w.opts);
-  assert.deepEqual(w.comments, [`6: Accepted: 0002 at ${head.slice(0, 7)}; review: reviewed by the coordinator; coordinator thread mcp:launch:abcdef0123.`]);
+  assert.deepEqual(w.comments, [`6: Accepted: 0002 at ${head.slice(0, 7)}; review: reviewed by the coordinator on u/6; coordinator thread mcp:launch:abcdef0123.`]);
   assert.equal(w.headOf("braid/0002-story"), head);
 });
 
@@ -187,4 +207,21 @@ test("a code change on top of the green commit, or a failed check on the head, s
   w.prs[1]!.checks = "FAILURE";
   await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], w.opts), /verify failing/);
   assert.equal(w.merges.length, 0);
+});
+
+test("accept --merge records Done once a later start lifts a backlog move, and for a story reopened after Done (0174/A)", async () => {
+  // The fake gh gives every merged PR the merge time 2026-12-01; the moves come before it.
+  const started = { kind: "started", at: "2026-11-21T00:00:00.000Z", thread: null, branch: "braid/0002-story" };
+  const w = world();
+  recordEvent(w.root, "0002", { kind: "backlog", at: "2026-11-20T00:00:00.000Z", thread: null });
+  recordEvent(w.root, "0002", started);
+  await acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge"], w.opts);
+  assert.deepEqual(lifecycleOf(w, "0002")?.events.map((e) => e.kind), ["backlog", "started", "accepted", "done"]);
+  // Done with an earlier PR 3, moved back to Planned and started again: the new merge records Done again.
+  const v = world();
+  recordEvent(v.root, "0002", { kind: "done", at: "2026-11-19T00:00:00.000Z", pr: 3, merge: null, thread: null });
+  recordEvent(v.root, "0002", { kind: "planned", at: "2026-11-20T00:00:00.000Z", thread: null });
+  recordEvent(v.root, "0002", started);
+  await acceptCommand(v.root, ["0002", "--head", v.headOf("braid/0002-story"), "--merge"], v.opts);
+  assert.deepEqual(lifecycleOf(v, "0002")?.events.map((e) => [e.kind, e.pr]), [["done", 3], ["planned", undefined], ["started", undefined], ["accepted", undefined], ["done", 6]]);
 });

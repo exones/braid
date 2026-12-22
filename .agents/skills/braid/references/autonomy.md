@@ -26,7 +26,7 @@ The evidence is the same in every preset: no preset, exception or tier waives co
 3. Tell the user in one line, and do "After the merge" in the skill. A merge you make runs no handover or recap, so check the inbox here: read the `Inbox:` line of `braid list` (or the draft of `braid recap <id>`). At 3 or more open leftovers, propose the sweep as the skill's "Sweep" says, on the braid's number, while the strands go on, in chat ("Talking to the user"), unless a sweep proposal is already open (an open sweep question) or a sweep story is pending, in which case a later proposal adds to it as the skill's "Sweep" step 4 says.
 4. After a strand's merge, start the next item; the braid branch's CI is read later (the skill's "Accept and hand over" step 3).
 
-A PR outside `merge` goes to the user with the skill's handover.
+A PR outside `merge` goes to the user with the skill's handover. Under a PM, a story's or final PR into `main` is never yours to merge, whatever `merge` says: `braid accept --merge --preset` refuses it for a programme's braid; hand it over `--to pm` (the skill's "Launched by a PM").
 
 ## Continuing
 
@@ -46,7 +46,7 @@ After every third merge you made yourself, send the user `braid decisions <numbe
 
 ## Hold
 
-"Hold", "pause" or "stop" from the user: let the running item finish, start nothing and merge nothing until they say go, and log it on the braid. A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
+"Hold", "pause" or "stop" from the user: `braid hold <number> "<their words>" --thread <your thread id> --by user` (the board tells the threads; on release the braid goes back where it was, under a PM to its line), then start and merge nothing until their go, `braid release <number>`. The hold is a record on the public `braid-requests` branch: its words name no local path, user, host or Tailscale name or address (the command refuses them). A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
 
 ## Changing the preset
 

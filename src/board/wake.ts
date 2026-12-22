@@ -20,40 +20,45 @@
 // ("answer not delivered") and tried again by later refreshes while it can still go: a held or paused braid's once it
 // resumes, a failed send for a day, an archived thread's once T3 shows it back. The rule above for answers recorded
 // elsewhere stays for those an older braid recorded without that mark; one first seen too late is recorded so.
+import type { Status } from "../braids/brief.js";
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { loadPauses } from "../braids/pauses.js";
+import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type HoldFacts } from "../braids/holds.js";
+import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
-import type { PlanRead } from "./plans.js";
+import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { readPlans, type PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
 import type { T3, T3Result, T3Runner } from "./t3.js";
 import { timedOut } from "./timeout.js";
 
+/** Done is true, Dropped is `"dropped"` (a wait on it ends, saying so), anything else false. */
+const doneOrDropped = (s: Status): boolean | "dropped" => (s === "Dropped" ? "dropped" : s === "Done");
+
 /**
- * Whether braid `number`, as `origin/<main>` has it, is Done: its PR merged after its strands, or an older stored Done
+ * Whether braid `number`, as `origin/<main>` has it, is Done (or `"dropped"`): its PR merged after its strands, or an older stored Done
  * (`withStatuses`); `prs` gives the PRs when GitHub can be read, else null. Each braid read once per call of this. Null: not there.
  */
-export function braidDoneOn(root: string, main: string, prs: () => ReadonlyMap<string, PullRequest> | null): (number: string) => boolean | null {
-  const memo = new Map<string, boolean | null>();
+export function braidDoneOn(root: string, main: string, prs: () => ReadonlyMap<string, PullRequest> | null): (number: string) => boolean | "dropped" | null {
+  const memo = new Map<string, boolean | "dropped" | null>();
   return (number) => {
     if (!memo.has(number)) {
       const b = braidAt(root, `origin/${main}`, number);
-      memo.set(number, b === null ? null : withStatuses(b, loadLifecycle(root), prs() ?? new Map()).brief.status === "Done");
+      memo.set(number, b === null ? null : doneOrDropped(withStatuses(b, loadLifecycle(root), prs() ?? new Map()).brief.status));
     }
     return memo.get(number) ?? null;
   };
 }
 
 /** `braidDoneOn` for the board: the braids are read first, without blocking, and the answer is then a plain lookup. */
-export async function braidsDoneOn(root: string, main: string, numbers: readonly string[], prs: () => ReadonlyMap<string, PullRequest> | null): Promise<(number: string) => boolean | null> {
-  const done = new Map<string, boolean | null>();
+export async function braidsDoneOn(root: string, main: string, numbers: readonly string[], prs: () => ReadonlyMap<string, PullRequest> | null): Promise<(number: string) => boolean | "dropped" | null> {
+  const done = new Map<string, boolean | "dropped" | null>();
   const lifecycle = numbers.length === 0 ? new Map() : await loadLifecycleAsync(root);
   for (const number of new Set(numbers)) {
     const b = await braidAtAsync(root, `origin/${main}`, number);
-    done.set(number, b === null ? null : withStatuses(b, lifecycle, prs() ?? new Map()).brief.status === "Done");
+    done.set(number, b === null ? null : doneOrDropped(withStatuses(b, lifecycle, prs() ?? new Map()).brief.status));
   }
   return (number) => done.get(number) ?? null;
 }
@@ -108,15 +113,23 @@ export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<Re
   return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. Recap it in one line, then act.`;
 }
 
-/** Whether a request on a programme item (`pm/<slug>`) belongs to a held or paused programme: the plan is held, or every braid of it still open is held or paused. */
-export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, unknown>): boolean {
+/**
+ * Whether a request on a programme item (`pm/<slug>`) belongs to a held or paused programme: its own hold is on (0180), or every braid
+ * of it still open is held or paused by itself.
+ */
+export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, Pause>, facts: HoldFacts = NO_FACTS): boolean {
   const slug = programmeOf(r.id);
-  const plan = slug === null ? undefined : plans?.find((p) => p.slug === slug)?.plan;
+  const read = slug === null ? undefined : plans?.find((p) => p.slug === slug);
+  const plan = read?.plan;
   if (plan === undefined || plan === null) {
     return false;
   }
-  const open = plan.rows.filter((row) => row.braid !== null && row.state !== "done" && row.state !== "dropped");
-  return plan.state === "held" || plan.hold !== null || (open.length > 0 && open.every((row) => held.has(row.braid ?? "")));
+  if (slug !== null && programmeHold(slug, [...held.values()], plans ?? [], facts) !== null) {
+    return true;
+  }
+  const open = openBraids(plan, read?.sprinters);
+  const all = withHolds(plans ?? [], held, new Date(), facts);
+  return open.length > 0 && open.every((braid) => all.has(braid));
 }
 
 export interface WakeProject {
@@ -210,8 +223,19 @@ const sending = new Set<string>();
 const delivered = new Set<string>();
 const keyOf = (root: string, code: string, reader: Reader): string => `${root}\n${code}\n${reader}`;
 
-/** Whether the asking braid of `r` is held or paused now (`.braid/pauses.json`). */
-const pausedNow = (root: string, r: Pick<Request, "id">): boolean => loadPauses(root).pauses.some((p) => p.braid === askingBraid(r));
+/** Whether the asking braid of `r` is held or paused now: a record in `.braid/pauses.json`, or a hold an older plan file still sets (`holdsOf`). */
+export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<boolean> {
+  const braid = askingBraid(r);
+  const records = knownPauses(root).pauses;
+  // An unreadable hold file is unknown: nobody is woken (0086/F).
+  if (records === null) {
+    return true;
+  }
+  if (records.some((p) => p.braid === braid)) {
+    return true;
+  }
+  return braid !== null && holdsOf(records, await readPlans(root).catch(() => []), new Date(), factsIn(root, [braid])).has(braid);
+}
 
 /** Why a wake isn't recorded yet while the notice gate holds it for the thread's window. */
 const QUEUED = "queued: goes with the thread's other notices";
@@ -309,7 +333,8 @@ type Archived = (thread: string) => Promise<boolean> | boolean;
 async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined): Promise<Map<Reader, Told>> {
   const out = new Map<Reader, Told>();
   for (const reader of READERS) {
-    if (owed(r, reader) === null) {
+    // A T3 approval or question (0086/K) is the waiting thread's own prompt: nobody is woken by its closing.
+    if (owed(r, reader) === null || isT3Request(r)) {
       continue;
     }
     const thread = reader === "asker" ? r.thread : (followerOf(r, await loadLifecycleAsync(root), coordinators) ?? null);
@@ -317,7 +342,7 @@ async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archiv
     if (reader === "follower" && thread === null && coordinators === undefined) {
       continue;
     }
-    const blocked = pausedNow(root, r) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
+    const blocked = (await pausedNow(root, r)) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
     out.set(reader, await tell(t3, root, r, reader, at, blocked, toLog, coordinators));
   }
   return out;
@@ -343,7 +368,7 @@ export function waker(t3: T3Runner): Waker {
 
   return async ({ root, good }, at, warn) => {
     const held = good.sig.pauses ?? new Map();
-    const live = (r: Request): boolean => !held.has(askingBraid(r) ?? "") && !programmeHeld(r, good.sig.plans, held);
+    const live = (r: Request): boolean => !held.has(askingBraid(r) ?? "") && !programmeHeld(r, good.sig.plans, held, good.sig.holdFacts);
     const archived = (r: Request): boolean => r.thread !== null && good.t3.states?.get(r.thread) === "archived";
     const record = (await loadRecordAsync(root)).requests;
     const open = record.filter((r) => r.state === "open" && live(r));
@@ -382,7 +407,7 @@ export function waker(t3: T3Runner): Waker {
     // the ones recorded outside the asking thread within the last day (0072/D).
     const since = Math.max(Date.parse(ANSWER_WAKES_FROM), at.getTime() - ANSWER_WAKE_MS);
     let lifecycle: ReadonlyMap<string, Lifecycle> | null = null;
-    for (const r of record) {
+    for (const r of record.filter((x) => !isT3Request(x))) {
       for (const reader of READERS) {
         const due = owed(r, reader);
         const elsewhere = due === null && reader === "asker" && !answerWoken(r) ? answerFromElsewhere(r) : null;

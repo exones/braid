@@ -134,11 +134,12 @@ test("braid status on backlog/ without braids/ names braid import-backlog instea
   assert.match(out, /no braid 0001/);
 });
 
-test("braid status on a malformed brief prints the problem too", async () => {
+test("braid status of a readable braid goes on beside a malformed brief of another (0153)", async () => {
   resetGithubMemory();
   const root = project({ ...ready(), "braids/0002-b/brief.md": "not a brief" });
   const out = await statusCommand(root, ["1"], { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: () => Promise.resolve({ status: 0, stdout: "[]", stderr: "" }) });
-  assert.match(out, /^not ready: braid check reports 1 error/);
+  assert.match(out, /^0001 /);
+  assert.doesNotMatch(out, /not ready: braid check/);
 });
 
 test("braid status prints a line per problem before the strand lines", async () => {
@@ -237,7 +238,9 @@ test("ci in BRAID.md reads in the old single-line forms and in the section form 
   assert.deepEqual(read("ci: [a (x), \"b\"]"), { names: ["a (x)", "b"], all: false });
   assert.deepEqual(read("ci: all"), { names: [], all: true });
   assert.deepEqual(read("ci: none"), { names: [], all: false });
-  assert.deepEqual(read("ci: []"), { names: [], all: false });
+  // 0173/A (the user's decision): an empty list means the PR's reported checks, as ci: all.
+  assert.deepEqual(read("ci: []"), { names: [], all: true });
+  assert.deepEqual(read("ci:\n  checks: []"), { names: [], all: true });
   assert.deepEqual(read("ci: [\"Test (node #1)\", b]"), { names: ["Test (node #1)", "b"], all: false });
   assert.deepEqual(read("ci: [\"Test (node #1)\", b] # required"), { names: ["Test (node #1)", "b"], all: false });
   assert.deepEqual(read("ci:\n  checks: [\"Test (node #1)\"] # required"), { names: ["Test (node #1)"], all: false });

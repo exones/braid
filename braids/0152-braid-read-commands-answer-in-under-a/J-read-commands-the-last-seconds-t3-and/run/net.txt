@@ -1,0 +1,5 @@
+ls-remote 491ms/0 fetch 600ms/0 rev-parse 36ms/0
+ls-remote 493ms/0 fetch 626ms/0 rev-parse 164ms/0
+ls-remote 472ms/0 fetch 636ms/0 rev-parse 31ms/0
+ls-remote 468ms/0 fetch 611ms/0 rev-parse 33ms/0
+ls-remote 504ms/0 fetch 629ms/0 rev-parse 33ms/0

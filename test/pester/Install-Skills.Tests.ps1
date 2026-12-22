@@ -204,6 +204,30 @@ Describe 'Install-Skills.ps1' {
     (& git -C $script:Repo rev-parse main).Trim() | Should -Be $script:First
   }
 
+  It 'lists the Antigravity and Gemini CLI folders among the default targets, under the home, without installing' {
+    $fakeHome = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Force -Path $fakeHome | Out-Null
+    $oldProfile = $env:USERPROFILE; $oldHome = $env:HOME
+    try {
+      $env:USERPROFILE = $fakeHome; $env:HOME = $fakeHome
+      # -ListTargets only prints and exits. A script without it fails at parameter
+      # binding, before any code runs, so this can never install into a real home.
+      $lines = @(& pwsh -NoProfile -File $script:Installer -ListTargets 2>&1 | ForEach-Object { "$_" })
+      $code = $LASTEXITCODE
+    } finally {
+      $env:USERPROFILE = $oldProfile; $env:HOME = $oldHome
+    }
+    $code | Should -Be 0 -Because ($lines -join "`n")
+    $home_ = [System.IO.Path]::GetFullPath($fakeHome)
+    foreach ($line in $lines) {
+      $line.StartsWith($home_) | Should -BeTrue -Because "$line is outside the temp home"
+    }
+    $expected = @('.cursor/skills', '.codex/skills', '.claude/skills', '.braid/skills', '.gemini/config/skills', '.gemini/antigravity/skills', '.gemini/skills') |
+      ForEach-Object { [System.IO.Path]::GetFullPath((Join-Path $fakeHome $_)) }
+    @($lines | Sort-Object) | Should -Be @($expected | Sort-Object)
+    foreach ($path in $expected) { Test-Path -LiteralPath $path | Should -BeFalse -Because "$path was created" }
+  }
+
   It 'with -Ref origin/main fetches first and installs the remote head, not a stale origin/main' {
     $other = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
     & git clone -q (Join-Path (Split-Path -Parent $script:Repo) 'origin.git') $other

@@ -3,11 +3,12 @@
 // the handover (the first review request of the item on the same branch), and the PR's opening and merge (GitHub,
 // one `gh pr list`). It reads only. What no record holds (the go before the launch, review and CI time) isn't shown;
 // a time an item has no record for is named instead of left out.
+import { compareIds } from "../braids/letters.js";
 import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
 import { loadLifecycle, type Lifecycle } from "../braids/lifecycle.js";
 import { loadRecord, type Request } from "../braids/requests.js";
-import { normaliseId, UsageError } from "./braids.js";
-import { parse, str } from "./edit.js";
+import { normaliseId, UsageError } from "./usage-error.js";
+import { parse, str } from "./args.js";
 
 export interface TimesOptions {
   readonly gh?: GhRunner;
@@ -48,7 +49,7 @@ export function span(from: string | null | undefined, to: string | null | undefi
 }
 
 /** The PRs of item branches by item key; of several for one key, the newest merged one, else the newest opened. */
-function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
+export function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
   const r = run(root, ["pr", "list", "--state", "all", "--limit", "1000", "--json", "number,headRefName,createdAt,mergedAt"]);
   if (r.error !== undefined || r.status !== 0) {
     throw new UsageError(`can't read the PRs from GitHub: ${(r.stderr.trim().split(/\r?\n/)[0] ?? "") || r.error?.message || "gh failed"}`);
@@ -83,7 +84,7 @@ export function itemTimes(lifecycle: ReadonlyMap<string, Lifecycle>, requests: r
     out.push({ id, launched, handover, pr: prs.get(id) ?? null });
   }
   const sortKey = (t: ItemTimes): string => t.launched ?? t.pr?.createdAt ?? t.handover ?? "";
-  return out.sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.id.localeCompare(b.id));
+  return out.sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || compareIds(a.id, b.id));
 }
 
 const when = (iso: string): string => iso.slice(0, 16).replace("T", " ");

@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
@@ -229,4 +229,47 @@ test("braid facts: with ci: all, no reported check is not green, and all green i
   };
   assert.match(await recapCommand(w.root, ["1"], { gh: none }), /^checks: {2}\(ci: all, but no check is reported on [0-9a-f]{7}\)$/m);
   assert.match(await recapCommand(w.root, ["1"], { gh: w.gh }), /^checks: verify passing \(green on this head\)$/m);
+});
+
+test("braid recap: the git processes don't grow with the briefs and logs at the PR head (no `git show` per file)", async () => {
+  const log = (at: string, text: string) => `## ${at}Z\n\n${text}\n`;
+  const w = world("about 10 lines", (put) => {
+    for (let i = 2; i < 14; i++) {
+      put(`braids/00${String(i).padStart(2, "0")}-other/brief.md`, `---\nid: '00${String(i).padStart(2, "0")}'\ntitle: "O"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+    }
+    for (const strand of ["A", "B", "C", "D"]) {
+      put(`braids/0001-alpha/${strand}-s/brief.md`, `---\nid: '0001/${strand}'\ntitle: "S"\nstatus: Done\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+      put(`braids/0001-alpha/${strand}-s/log-2026-11-20-1234567${strand.charCodeAt(0) % 10}.md`, log("2026-11-20 11:30", `Decided: choice ${strand}`));
+    }
+  });
+  const file = join(scratch, "trace-recap.txt");
+  const saved = process.env["BRAID_TRACE_PROCESSES"];
+  process.env["BRAID_TRACE_PROCESSES"] = file;
+  let out: string;
+  try {
+    out = await recapCommand(w.root, ["0001"], { gh: w.gh });
+  } finally {
+    if (saved === undefined) delete process.env["BRAID_TRACE_PROCESSES"];
+    else process.env["BRAID_TRACE_PROCESSES"] = saved;
+  }
+  const seen = readFileSync(file, "utf8").split("\n").filter(Boolean);
+  assert.ok(seen.length > 0, "the trace saw no process at all");
+  assert.deepEqual(seen.filter((l) => /^git show \S+(brief\.md|log-\S+\.md)$/.test(l)), [], "a `git show` per brief or log is back");
+  assert.equal(seen.filter((l) => l.startsWith("git cat-file --batch")).length, 2, "one batch for the briefs, one for the logs");
+  assert.equal(out.split("\n").filter((l) => /^- \d{4}-\d{2}-\d{2} 0001\/[A-D]: Decided: choice/.test(l)).length, 4);
+});
+
+test("braid facts: a PR URL in another repository is refused, and --item refuses a bare number that isn't the item's PR", async () => {
+  const w = world("about 100 lines", (put) => put("src/a.ts", "export const a = 1;\n"));
+  const seen: string[][] = [];
+  const gh = (r: string, args: readonly string[]) => (seen.push([...args]), w.gh(r, args));
+  await assert.rejects(factsCommand(w.root, ["https://github.com/o/data/pull/7"], { gh }), /PR #7 is in o\/data, not in this repository/);
+  assert.deepEqual(seen[0]?.slice(0, 5), ["pr", "view", "7", "--repo", "o/data"]);
+  const moved = (r: string, args: readonly string[]) => {
+    const out = w.gh(r, args);
+    return { ...out, stdout: JSON.stringify({ ...JSON.parse(out.stdout), headRefName: "braid/0002-other" }) };
+  };
+  await assert.rejects(factsCommand(w.root, ["7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other\); pass the PR's URL/);
+  assert.match(await factsCommand(w.root, ["7", "--item", "0001"], { gh: w.gh }), /^PR #7: main <- braid\/0001-alpha/);
+  await assert.rejects(factsCommand(w.root, ["x"], { gh: w.gh }), /usage: braid facts <pr number or PR URL>/);
 });

@@ -1,0 +1,44 @@
+Base build (1c5f2c5c), one clean 0074 dry run, load about 47:
+processes 262 (children of another git 45); span 36.5 s; summed 96.6 s
+
+by command (n, summed s, child?)
+   9    44.5 status --porcelain -z --ignore-submodules=none
+  45    15.3 status --porcelain --ignore-submodules=none
+  45    12.6 child: status --porcelain=2
+  45     6.9 rev-list -n 1 HEAD --branches --tags --not --remotes
+  54     6.7 ls-files -z --stage
+  11     3.3 worktree list --porcelain
+   9     2.4 rev-list -n 1 HEAD --not --remotes
+   9     1.2 rev-parse --path-format=absolute --show-toplevel --git-dir --git-common-dir
+   9     1.1 rev-parse --path-format=absolute --git-common-dir
+   9     1.0 merge-base --is-ancestor <sha> HEAD
+   9     1.0 rev-parse --verify --quiet HEAD
+   2     0.2 for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/he
+   1     0.1 remote -v
+   1     0.1 for-each-ref --merged=13a1eb91ff09d70bf706d0a554306fc932b506db --format=%(objectname) refs
+   1     0.1 ls-tree -r -z <sha> -- requests lifecycle
+   1     0.1 config --get-regexp ^remote\..*\.gh-resolved$
+   1     0.1 remote get-url origin
+   1     0.1 for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests origin/X
+
+Dropped change (72b4ff3b, not kept), one clean 0074 dry run, load higher (not like for like for durations; counts are):
+processes 208 (children of another git 0); span 43.3 s; summed 40.6 s
+
+by command (n, summed s, child?)
+   9    10.1 status --porcelain -z --ignore-submodules=dirty
+  54     7.4 ls-files -z --stage
+  45     6.7 rev-list -n 1 HEAD --branches --tags --not --remotes
+  45     6.6 status --porcelain --ignore-submodules=none
+  11     3.4 worktree list --porcelain
+   2     1.5 for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/he
+   9     1.2 rev-parse --path-format=absolute --git-common-dir
+   9     1.1 rev-parse --path-format=absolute --show-toplevel --git-dir --git-common-dir
+   9     1.0 rev-parse --verify --quiet HEAD
+   9     0.9 merge-base --is-ancestor <sha> HEAD
+   1     0.1 for-each-ref --merged=13a1eb91ff09d70bf706d0a554306fc932b506db --format=%(objectname) refs
+   1     0.1 remote get-url origin
+   1     0.1 for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests origin/X
+   1     0.1 remote -v
+   1     0.1 ls-tree -r -z <sha> -- requests lifecycle
+   1     0.1 config --get-regexp ^remote\..*\.gh-resolved$
+

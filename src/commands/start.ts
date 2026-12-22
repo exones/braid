@@ -1,19 +1,23 @@
 // `braid start <id>`: what a coordinator does before launching a worker, in one command: the
 // item's branch from its base, pushed, and a worktree for the worker. The first step that fails
 // stops it; nothing is rolled back beyond what was never created.
+import { dependencyBlock } from "../braids/brief.js";
 import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
+import { assertReadable } from "../braids/store.js";
 import type { BranchRef } from "../braids/branches.js";
-import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
+import { lastMove, loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { fetchBranch } from "../braids/gitbranch.js";
-import { loadPauses } from "../braids/pauses.js";
+import { holdsAt, pausedOrHeld } from "../braids/holds.js";
+import { readablePauses } from "../braids/pauses.js";
+import { readPlansSync } from "../board/plans.js";
 import { awaitedOn, closeRequest, heldLine, REQUESTS, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import type { T3 } from "../board/t3.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDir } from "../braids/worktree-folders.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { notReady, read, type Sources, type World } from "./coordinate.js";
 
 /** Starting an item answers what it waited for. */
@@ -24,9 +28,22 @@ const warned = (warning: string | null): string => (warning === null ? "" : `war
 
 export { worktreesDir };
 
+/** Refuses a start of a held braid, whatever holds it (0180), `--force` too: that is for an item that isn't ready, the way past a hold is its release. A hold file that can't be read is unknown, so it refuses too. */
+function refuseHeld(root: string, number: string): void {
+  readablePauses(root);
+  const h = holdsAt(root, readPlansSync(root), [number]).get(number);
+  if (h === undefined) {
+    return;
+  }
+  const by = h.via === "programme" ? ` with its programme pm/${h.programme ?? ""}` : h.via === "all" ? " by Hold all" : "";
+  const only = `braid release ${number} --only, or `;
+  const way = h.via === "programme" ? `${only}braid release --programme ${h.programme ?? ""} --first ${number}` : h.via === "all" ? `${only}braid release --all` : `braid release ${number}`;
+  throw new UsageError(`${number} is held${by}${(h.words ?? "").trim() === "" ? "" : ` (${h.words ?? ""})`}; nothing was started, with --force or without: ${way}`);
+}
+
 /** Closes what starting answers; a request someone still has to answer stays open and is named. */
 function closeStarted(root: string, id: string, t3: T3): string {
-  const paused = loadPauses(root).pauses.some((p) => p.braid === id.slice(0, 4));
+  const paused = pausedOrHeld(root, id.slice(0, 4), readPlansSync(root));
   const seen = (r: Request): boolean => userSees(r, new Date(), t3, paused);
   fetchBranch(root, REQUESTS);
   const closed = closeRequest(root, id, undefined, STARTED, seen);
@@ -76,7 +93,7 @@ function parse(args: readonly string[]): { number: string; letter: string | null
   const at = args.indexOf("--thread");
   const thread = at < 0 ? null : (args[at + 1] ?? "");
   const ids = args.filter((a, i) => a !== "--force" && a !== "--no-worktree" && (at < 0 || (i !== at && i !== at + 1)));
-  const m = ids.length === 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(ids[0] ?? "") : null;
+  const m = ids.length === 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "") : null;
   if (m === null || thread === "" || thread?.startsWith("--") === true) {
     throw new UsageError("usage: braid start <id> [--force] [--no-worktree] [--thread <id>]  (a strand like 0008/B, or a braid without strands like 0008)");
   }
@@ -89,9 +106,9 @@ export function target(w: World, letter: string | null): { branch: string; slug:
     if (w.braid.strands.length > 0) {
       throw new UsageError(`${w.braid.number} has strands: start one of them (braid start ${w.braid.number}/<letter>)`);
     }
-    const deps = w.braid.brief.dependencies.filter((d) => w.cards.get(d)?.lane !== "Done");
+    const deps = dependencyBlock(w.braid.brief.dependencies, (d) => w.cards.get(d)?.status);
     const c = w.card;
-    const why = c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "To Do" ? `status ${c.status}` : deps.length > 0 ? `blocked by ${deps.join(", ")}` : null;
+    const why = c.status === "Dropped" ? "dropped" : c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "Planned" ? `status ${c.status}` : deps;
     return { branch: `braid/${w.braid.number}-${braidSlug}`, slug: w.braid.number, folder: workFolder(w.braid.number, null), why };
   }
   const strand = w.braid.strands.find((s) => s.letter === letter);
@@ -99,7 +116,8 @@ export function target(w: World, letter: string | null): { branch: string; slug:
   if (strand === undefined || card === undefined) {
     throw new UsageError(`no strand ${w.braid.number}/${letter}`);
   }
-  const slug = /\/[A-Z]-(.+)$/.exec(strand.folder)?.[1] ?? "";
+  assertReadable(strand);
+  const slug = /\/[A-Z]{1,2}-(.+)$/.exec(strand.folder)?.[1] ?? "";
   return { branch: `braid/${w.braid.number}/${letter}-${slug}`, slug, folder: workFolder(w.braid.number, letter), why: notReady(w, card) };
 }
 
@@ -121,9 +139,9 @@ ${b.warnings}`;
   const again = alreadyStarted(root, id, tip(w.refs.filter((r) => r.number === number && r.letter === letter)), folder, letter === null ? undefined : tip(w.refs.filter((r) => r.number === number && r.letter === null)));
   if (again !== null) {
     // A first run that made the worktree but couldn't record the start records it now.
-    const has = loadLifecycle(root).get(id)?.events.some((e) => e.kind === "started") ?? false;
-    return has ? again : `${again}${started(root, id, thread, /^branch (\S+)/.exec(again)?.[1] ?? "")}`;
+    return isStarted(root, id) ? again : `${again}${started(root, id, thread, /^branch (\S+)/.exec(again)?.[1] ?? "")}`;
   }
+  refuseHeld(root, number);
   if (t.why !== null && !force) {
     throw new UsageError(`${id} is not ready: ${t.why} (--force starts it anyway)`);
   }
@@ -192,6 +210,7 @@ export interface BranchStart {
  * worktree: T3 makes the worker's checkout. Safe to run again: an existing branch is pushed if only local and the start recorded if missing.
  */
 export function startBranch(root: string, w: World, t: { branch: string; why: string | null }, id: string, letter: string | null, force: boolean, thread: string | null): BranchStart {
+  refuseHeld(root, w.braid.number);
   const number = w.braid.number;
   const own = tip(w.refs.filter((r) => r.number === number && r.letter === letter));
   const base = baseOf(root, w, number, letter);
@@ -203,20 +222,24 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
     if (own.local && git(root, ["ls-remote", "--exit-code", "--heads", REMOTE, name]).status !== 0) {
       must(root, ["push", REMOTE, `${name}:refs/heads/${name}`], `can't push ${name} to ${REMOTE}`);
     }
-    const has = loadLifecycle(root).get(id)?.events.some((e) => e.kind === "started") ?? false;
+    const has = isStarted(root, id);
     if (!has) {
       warnings = started(root, id, thread, name);
     }
     return { branch: name, commit, base: baseName, note: has ? " (already started)" : " (existing)", warnings };
   }
   if (t.why !== null && !force) {
-    throw new UsageError(`${id} is not ready: ${t.why} (--force starts it anyway)`);
+    // `braid launch` reaches this too and has no --force, so the hint names the command that does.
+    throw new UsageError(`${id} is not ready: ${t.why} (braid start ${id} --no-worktree --force starts it anyway)`);
   }
   const commit = must(root, ["rev-parse", "--verify", `${base}^{commit}`], `can't read ${base}`);
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
   const closed = closeStarted(root, id, w.t3);
   return { branch: t.branch, commit, base: baseName, note: "", warnings: `${closed}${started(root, id, thread, t.branch)}` };
 }
+
+/** Whether the item's last move on the record is `started`: after a drop, backlog or planned move a relaunch records it again (0174/B). */
+const isStarted = (root: string, id: string): boolean => lastMove(loadLifecycle(root).get(id))?.kind === "started";
 
 /** The `started` event on the record branch (the item reads In Progress from it); a push that failed is a warning line. */
 function started(root: string, id: string, thread: string | null, branch: string): string {

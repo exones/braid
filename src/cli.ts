@@ -1,45 +1,52 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parsePlan } from "./braids/plan.js";
-import { FormatError } from "./braids/frontmatter.js";
-import { findRoot } from "./braids/store.js";
-import { checkBraids } from "./braids/check.js";
-import { checkChangedLinks } from "./braids/links.js";
-import { boardUrl, runBoard } from "./commands/board.js";
-import { serviceCommand } from "./commands/service.js";
-import { notifyCommand } from "./commands/notify.js";
-import { t3Command } from "./commands/t3.js";
-import { gateCommand } from "./commands/gate.js";
-import { projectsCommand } from "./commands/projects.js";
-import { ProjectsFileError } from "./projects/list.js";
-import { GitError } from "./braids/numbers.js";
-import { LockError } from "./braids/requests.js";
-import { handoffCommand } from "./commands/handoff.js";
-import { listBraids, listOpen, titleCommand, UsageError, viewItem } from "./commands/braids.js";
-import { ImportRefusal, importBacklog } from "./backlog/import.js";
-import { logEntry, reportItem } from "./commands/logs.js";
-import { nextCommand, statusCommand } from "./commands/coordinate.js";
-import { cleanCommand } from "./commands/clean.js";
-import { startCommand } from "./commands/start.js";
-import { checkThread, ThreadRefusal } from "./commands/thread-check.js";
-import { launchCommand } from "./commands/launch.js";
-import { acceptCommand } from "./commands/done.js";
-import { waitCommand } from "./commands/wait.js";
-import { prWaitCommand } from "./commands/pr-wait.js";
-import { factsCommand, recapCommand } from "./commands/facts.js";
-import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand, requestsCommand, reviewCommand, withdrawCommand } from "./commands/requests.js";
-import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
-import { autonomyCommand } from "./commands/autonomy.js";
-import { limitsCommand } from "./commands/limits.js";
-import { usageCommand } from "./commands/usage.js";
-import { pauseCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
-import { decisionsCommand } from "./commands/decisions.js";
-import { timesCommand } from "./commands/times.js";
-import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
+import type { Said } from "./commands/inbox.js";
+import { UsageError } from "./commands/usage-error.js";
+import { namesThread } from "./commands/thread-flags.js";
+import { eventKindOf } from "./trace/event-kind.js";
+import { changedNothing } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
 
+// Node prints "ExperimentalWarning: SQLite is an experimental feature" when `node:sqlite` loads (the trace commands do). That one warning is dropped;
+// every other warning still prints. Commands load lazily, so this runs before anything loads `node:sqlite`.
+const emitWarning = process.emitWarning.bind(process) as (warning: string | Error, ...rest: unknown[]) => void;
+process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+  if (!/SQLite is an experimental feature/i.test(typeof warning === "string" ? warning : warning.message)) {
+    emitWarning(warning, ...rest);
+  }
+}) as typeof process.emitWarning;
+
+// 0152/B: every command's module is loaded by a dynamic import() when that command runs, so `--version`, `help` and
+// the read commands pay only for the code they use. Only the error classes below are shared; the catch blocks load them.
+// A command module is never imported at the top of this file.
+
 export { readVersion };
+
+/** The error classes the commands throw, loaded when an error is caught (the command that threw it has loaded them already). */
+async function errorClasses() {
+  const [numbers, requests, frontmatter, backlog, projects, threadCheck] = await Promise.all([
+    import("./braids/numbers.js"),
+    import("./braids/requests.js"),
+    import("./braids/frontmatter.js"),
+    import("./backlog/import.js"),
+    import("./projects/list.js"),
+    import("./commands/thread-check.js"),
+  ]);
+  return {
+    UsageError,
+    GitError: numbers.GitError,
+    LockError: requests.LockError,
+    FormatError: frontmatter.FormatError,
+    ImportRefusal: backlog.ImportRefusal,
+    ProjectsFileError: projects.ProjectsFileError,
+    ThreadRefusal: threadCheck.ThreadRefusal,
+  };
+}
+
+async function rootOf(cwd: string): Promise<string> {
+  return (await import("./braids/store.js")).findRoot(cwd);
+}
 
 export function helpText(version: string): string {
   return [
@@ -48,44 +55,59 @@ export function helpText(version: string): string {
     "Usage: braid <command>",
     "",
     "Commands:",
-    "  list [--open]               List braids and their strands in run order; --open: every unfinished braid on any branch, with its goal (--no-fetch)",
-    "  view <id> [--links]         Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid",
+    "  list [--open|--dropped] [--fresh]  List braids and their strands in run order, dropped ones left out; --open: every unfinished braid on any branch, with its goal (--no-fetch), a Working one marked stale when no thread runs, no PR is open and it has no log entry, commit or record event for 24 hours; --dropped: every dropped braid and strand with the why of its drop; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
+    "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  new <title>                 Create a braid with the next free number",
     "  strand new <braid> <title>  Create a strand with the next free letter",
-    "  title <id> --role <role>    Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review or research)",
+    "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
-    "  edit <id>                   Change --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; a held braid too (started or not): its hold is released, it leaves the line and its threads are told; refused for a started unheld, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
+    "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-requests with the why (public: no local paths, user or host names); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
-    "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
+    "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, what is left, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
     "  usage [--since <iso|2h|30m|1d>] [--top <n>] [--json] [--source auto|t3|claude]  Which sessions used the most, read-only. TEMPORARY source t3: T3's local database (~/.t3/userdata/statev2.sqlite or BRAID_T3_DB), every provider, one line per T3 thread: title, provider and model, turns, tokens by kind, context now / max, share of the weighted total as an estimate (cached 0.1, uncached in 1, out 5; tokens are T3's per-turn totals where it has them, else the turn's last call, marked [last call only], which undercounts), prompt-cache ttl (unknown when T3 gives none) and warm or cold, '[short cache: waits over <ttl> re-cache the whole context]' when the ttl is under 1 hour, '!' for a context over 300k, one total line; it may break with a T3 update and goes away when T3 exposes usage. Source claude (the exact view for Claude): the Claude Code transcripts under <CLAUDE_CONFIG_DIR or ~/.claude>/projects (subagents count toward their session; what each session is: its title, else the braid id its first message names, else launched by <sender id>, else a T3 thread id, else unknown). Default auto: t3 when readable, else claude after 'T3 usage unavailable: <reason>' on stderr; --source t3 then exits 1. The first line names the source. Default --since 24h, --top 10",
+    "  trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] | mark \"<label>\" [--programme <slug>] [--at <iso>]  Opt-in tracing into a local SQLite database (default ~/.braid/trace.sqlite, setting in ~/.braid/trace.json): on creates it and keeps calls and events --keep days (default 180), off stops writing and leaves the file; every command and board action that changes state also writes an event (time, item, thread, duration, exit code; read-only, refused and no-op commands none), collect also takes limit snapshots of each provider window (at most every 5 minutes) and one row per message between agent threads (kind label, length and the woken run's cost, never text), collect reads Claude Code transcripts and Codex session files incrementally into calls (one row per model call, Claude by message id: uncached input, cache read, 5 m and 1 h cache writes, output, thinking, context, gap; calls before tracing was turned on are marked backfilled) and T3's local database per turn for the rest, Cursor included (a thread the transcripts or Codex files cover is counted from them only), and the board runs it every 5 minutes; braid launch --child and braid title --role [--thread <id>] tie threads to project, programme, braid, strand and role; mark writes a marker (an event named by your label, at most 60 characters) that the board's Metrics page draws on its charts, e.g. \"size valve on\"; status: the setting, rows per table, oldest and newest call, the backfill, failures. Numbers, ids, titles and roles only: no prompt or message text",
+    "  stats [--by role|braid|strand|thread|model|day] [--since <iso|7d|12h>] [--until <iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]  (also: stats --metric <name>|--metrics, see below) Effective usage from the trace database (braid trace on), read-only: each call's tokens weighted by the price ratios in force at its time (Sonnet uncached input = 1), summed by role (default), braid, strand, thread, model or day, with each row's calls and its share of the range's total; models without a price are counted at the default and listed as unpriced. --window adds each row's % of the Claude weekly window, from the limit snapshots, with the calibration's spread, stretch count and unseen share. Default --since 7d. braid stats --metric <name> | --metrics prints the metrics (coordination, cache, cold, context, cost-per-strand, reviews, fix-rounds, live-checks, communication, reacting, answers, flow, handoff, idle-wake, burn) with the same filters, --by for the per-call ones and --json; a metric with no source for the range prints \"no data: <reason>\", never zero. braid stats sql \"<select>\" [--json] runs one SELECT on a read-only connection (a write is refused). braid stats baseline save <name> --since <date> [--until <date>] [--programme <slug>] [--project <name>] | baseline list | baseline delete <name> keeps named periods in ~/.braid/baselines.json (the trace database is not touched); braid stats compare <name> [--since <date>] [--until <date>] [--programme <slug>] [--json] compares a later period (default: the last N days) with one: per metric the daily median and range on each side and a verdict, better or worse only when the ranges do not overlap and the median moves beyond the baseline's own day-to-day spread and 5%, with at least 5 days each side, else can't decide; periods with another day count or scope get no verdict",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
-    "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--by coordinator|pm); a running board signed in to T3 stops the braid's working threads (not --thread's) and sends them the words",
-    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM",
+    "  hold <number> \"<words>\" --thread <id>  Hold a braid (Queued, Working or not started): it stops where it is, shows Held with your words, and goes back where it was on braid release (a started braid with a row in a running programme's plan: into its line). The hold is a record on braid-requests, so every checkout reads it after a fetch; its words are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused. --waits-for \"<what>\", --by user|pm|coordinator; --programme <slug> \"<words>\" holds a programme with one switch, --all \"<words>\" is Hold all. The same as braid pause --hold",
+    "  release <number>            Lift a braid's hold and send the go texts (braid resume for a hold); a limit pause it covered stays until its resume. A started braid with a row in a running programme's plan goes back into its line (its old place, else the front) and its coordinator is told to wait for the PM's continue. A braid held by its programme (or Hold all) is refused, nothing changed, naming the two ways: --only lets this braid run and leaves the programme held, until its next hold; --programme <slug> [--first <n>] ends the programme's hold, with that braid first in its line. A braid's own hold outlives its programme's release. --all: ends Hold all, other holds stay",
+    "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); the running board sends the braid's threads (not --thread's), its coordinator and its PM the hold text and counts their Held: replies, signed in to T3 stopping the working threads first; a limit pause it replaces comes back with braid resume",
+    "  pause --all --hold \"<words>\"  Hold all in this repository: one switch (holds/all.json on braid-requests) over every open braid, later ones too; a braid with a hold of its own, or its programme's, stays held by that after Go all; older versions of braid read it from a mark per braid (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
+    "  pause --programme <slug> --hold \"<words>\"  Hold a programme with one switch: the hold: line of its plan on pm/<slug>, one commit, over every open braid of it, later ones and its sprinters' too, with no record on any braid; started braids go to the front of its line; refused, nothing held, when the remote can't be reached; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
+    "  programme close <slug> [--by user|pm]  Record that a finished programme is closed: who and when, as a request on pm/<slug> (key programme-close, answered Close); it answers the PM's open close question when there is one. The board's Close button on a programme with every row done records the same; a programme reads finished from it, or from an older plan's state: done. Never writes the PM's branch",
+    "  programme autonomy <slug> [<preset>|none [--until <iso|16:30|2h> [--then <preset>]] [--by user|pm]]  The programme's autonomy (0173): without a preset prints autonomy: in the plan on pm/<slug>, the preset in force now and when it changes, then that preset's text as origin/main has it (a project file replaces a shipped one), so the PM reads its table; with one, checks the presets exist and the time is to come, and writes one commit on pm/<slug> (on origin while the PM's worktree has the branch) that changes the autonomy: line and adds a change-log line; none removes it (the project default runs). Past the until-time the then-preset runs, else the project default",
+    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; a cleared hold (one braid's own, or --programme <slug> [--first <n>]: the programme's, leaving a braid's own; a braid held only by its programme is refused as by braid release) sends the go texts the board's Go sends (a thread still unreachable after a retry, such as an archived one, is named, its coordinator is told instead and an FYI shows it on the board; exit 1 only when no thread got the go); --all-holds (Go all): end Hold all and send the go texts, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
     "  brief <id> <section>       Set a section of brief.md from --file <path>, --file - or --text",
-    "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
+    "  log <id> <text>             Append an entry to this thread's log and git add it (staged, not committed; --thread (else T3CODE_THREAD_ID, else the user log), --checkpoint, --file; a lone - as the text reads stdin; --commit commits it with this thread's other staged log files and pushes)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
-    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error. --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line. --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
-    "  status <number>             One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch)",
+    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. A brief stored Done whose started item has no Done on the record warns. --plan <file>: check a programme's plan file (pm/<slug>.md) instead, each row against its braid as the record reads it (a row that says dropped while its braid isn't is noted); an error names its line, and hold: or state: held warns (record holds with braid pause --programme), and so does a next over 120 characters (it still passes). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
+    "  status <number> [--fresh]   One line per strand: status, lane (as the board shows it; stale on the braid's line when nothing is moving it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch; GitHub's pull requests and T3's answers may be up to 30 s old, --fresh reads them now)",
     "  next <number>               The next strand to run, or why none is ready",
-    "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
-    "  launch <id> --role worker|review|research|sprinter  Prepare one subagent launch and print the delegate_task input as JSON: the role's limits check (exit 3 on pause, nothing started), for a worker the item branch pushed with no worktree and the start recorded, the model from BRAID.md models by tier and kind, the title and the first message (--thread: the coordinator's thread; review: --pr <n> [--focus <text>]; research: --question <text>; sprinter: a fast-lane sprinter for a tier S story labelled sprinter, shared checkout, on models.sprinter or else models.coordinator, needs --thread <the PM's thread> and is refused with a fourth fast-lane fix in flight under it). With --child <thread id> it records the child delegate_task returned, with its role, as braid review does",
+    "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; a held braid, or one whose hold can't be read, is refused, with --force too (release it first); --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
+    "  launch <id> --role worker|review|research|sprinter  Prepare one subagent launch and print the delegate_task input as JSON: a worker or sprinter on a held braid is refused, the role's limits check (exit 3 on pause, nothing started), for a worker the item branch pushed with no worktree and the start recorded, the model from BRAID.md models by tier and kind, the title and the first message (--thread: the coordinator's thread; review: --pr <n>|<PR url> [--focus <text>]; research: --question <text>; sprinter: a fast-lane sprinter for a tier S story labelled sprinter, shared checkout, on models.sprinter or else models.coordinator, needs --thread <the PM's thread>, is refused with a fourth fast-lane fix in flight under it or while a worktree has the story's branch checked out, and warns when no running programme's plan names that thread). With --child <thread id> it records the child delegate_task returned, with its role, as braid review does",
     "  review <id> --thread <id>   Record a reviewer subagent's thread with the folder and branch T3 gives for it: the board and status show the review while it runs, clean removes that checkout after the merge. A checkout that is the main one, yours, the thread's parent's or another recorded thread's is not recorded: clean keeps it and says why",
     "  times [<id>] [--since <date>]  How long each item took, read-only: launched (braid start or launch), PR opened, handover and merged (GitHub) as spans from the launch, a braid with its strands and a total; a time with no record is named",
     "  decisions <id> [--since <date, ISO time or sha>]  List the Decided: log entries of a braid and its strands (or of one strand) and their requests, waits aside, answered by you or the PM (from braid-requests), oldest first; --since <YYYY-MM-DD> keeps that day and later, a time (2026-11-20T14:00Z) or a commit only what came after",
-    "  accept <id> [--head <sha>] [--merge [--preset]]  Accept an item after checks: records the acceptance on braid-requests and commits nothing on the PR's branch; the item is Done once its PR merged. A strand after its merge (--merge merges the reviewed head first; --preset makes it a merge under the braid's autonomy preset, refused unless the preset's merge value allows this PR; the BRAID.md merge-gate command, if any, runs last and a non-zero exit refuses the merge; --log adds a braid log entry on the braid branch), a story or final PR at its reviewed head (--merge merges that head; --review <url> names the review comment; the acceptance is also posted on the PR). From braid 0091 (BRAID.md evidence-from) refused when report.md lacks ## Verified or ## Assumed or not checked, or either is empty. Refused, naming them, while a request the user can see is open on the item (asked of the user, forwarded or asked by the PM); withdraw a stale one with its reason",
-    "  wait <number> [--timeout <minutes> | --once]  Wait for the braid branch's CI (reads only): each check is answered by the newest commit from the tip down to the newest one outside braids/ and epics/ that has a run for it (else a merge commit's second parent), and a cancelled run stays pending while a newer commit may still run it: exit 0 green, 1 a ci check failed (as soon as one is seen), 2 no run within 5 minutes or an error, with ci: all every reported check is waited for after a 2-minute start grace, 3 still running when --timeout (minutes, default 30) is up: call again; --once reads once and never waits",
-    "  pr wait <number> [--head <sha>] [--timeout <minutes>]  Block until every check on a PR's head has finished, for agents that can't watch a PR (reads only): prints one line per check (name, conclusion, link); with ci names in BRAID.md only those count and each must have reported, one that never does within 5 minutes is exit 2; with ci: all or no names, a finished set reads green only after a 2-minute start grace. Exit 0 all green, 1 a check failed, 2 no answer (closed or merged PR, gh error, a ci check never reported), 3 still running at --timeout (minutes, default 20), 4 the head moved away from --head (or the first head seen; both are printed)",
+    "  accept <id> [--head <sha>] [--merge [--preset|--programme]]  Accept an item after checks: records the acceptance on braid-requests and commits nothing on the PR's branch; the item is Done once its PR merged, and a merge it makes or finds is recorded as Done on braid-requests. A strand after its merge (--merge merges the reviewed head first; --preset makes it a merge under the braid's autonomy preset, refused unless the preset's merge value allows this PR, and for a PR into main of a braid that is a row of a running programme, whose merge into main is --programme's; the BRAID.md merge-gate command, if any, runs last and a non-zero exit refuses the merge; --programme (a story or final PR into main) makes it a merge under the programme's autonomy, refused unless the braid is a row of a running programme whose preset now, read from origin/pm/<slug>, has merge: all; --log adds a braid log entry on the braid branch), a story or final PR at its reviewed head (--merge merges that head; --review <url> names the review comment; the acceptance is also posted on the PR). From braid 0091 (BRAID.md evidence-from) refused when report.md lacks ## Verified or ## Assumed or not checked, or either is empty. Refused, naming them, while a request the user can see is open on the item (asked of the user, forwarded or asked by the PM); withdraw a stale one with its reason",
+    "  ci <number> [--timeout <minutes> | --once]  Wait for the braid branch's CI (reads only): each check is answered by the newest commit from the tip down to the newest one outside braids/ and epics/ that has a run for it (else a merge commit's second parent), and a cancelled run stays pending while a newer commit may still run it: exit 0 green, 1 a ci check failed (as soon as one is seen), 2 no run within 5 minutes or an error, with ci: all every reported check is waited for after a 2-minute start grace, 3 still running when --timeout (minutes, default 30) is up: call again; --once reads once and never waits; braid wait <number> without --for, --until or --lift still runs it and names braid ci",
+    "  pr wait <number|PR url> [--item <id>] [--head <sha>] [--timeout <minutes>]  Block until every check on a PR's head has finished, for agents that can't watch a PR (reads only): prints one line per check (name, conclusion, link); with ci names in BRAID.md only those count and each must have reported, one that never does within 5 minutes is exit 2; with ci: all or no names, a finished set reads green only after a 2-minute start grace. Exit 0 all green, 1 a check failed, 2 no answer (closed or merged PR, gh error, a ci check never reported), 3 still running at --timeout (minutes, default 20), 4 the head moved away from --head (or the first head seen; both are printed)",
     "  gate [--braid] [--no-wait]   Run BRAID.md's worker gate (--braid: the braid gate; none runs nothing) in this checkout, at most two at once on this machine: with both slots held it says who holds them and waits (--no-wait: exit 75 instead); exits with the command's code",
-    "  facts <pr>                  The stop-case diff facts of a PR (dependency, process, deleted tests, skip markers, size), each with its case, and the BRAID.md merge-gate, if any, with whether it runs on this PR's merge",
+    "  facts <pr number|PR url> [--item <id>]  The stop-case diff facts of a PR (dependency, process, deleted tests, skip markers, size), each with its case, and the BRAID.md merge-gate, if any, with whether it runs on this PR's merge",
     "  recap <id>                  A draft recap and braid log line from report.md, the Decided: entries and answered requests, the PR (head, checks) and the facts, to edit",
     "  handover <id> --head <sha>  Open a review request after checking the PR is open, at that head and green; prints its name (yellow-bear-7f3k) and the recap draft (--context-file <file>|- or --context <text>, required: what is merged and why, readable without the chat; --thread, else the host's T3CODE_THREAD_ID, else it warns; --to pm)",
-    "  ask <id> <text>             Open a request for what the coordinator needs from you and print its name (yellow-bear-7f3k: two words to say aloud and the four characters of its code q-7f3k) (--kind question|decision|plan|action|fyi (fyi: something to see, blocking nothing; look is the older spelling), --option <text> repeated for the likely answers A to D, --context-file <file>|- or --context <text> (Markdown, at most 4000 characters; required, readable without the chat, except for a wait on another braid or a timed wait), --key <stop case>, --thread (the thread the answer wakes; else the host's T3CODE_THREAD_ID; with neither it warns on standard error), --file -; prints what it unblocks and decide|do|merge|FYI; --to pm: the PM answers first, from the braid's PM-run line; --to <braid number>: another braid's coordinator, reminded hourly by the running board; --to self --done-when time:<iso>: a timed wait, nobody asked: the card shows Waiting until <time>, no push, no stall until then, the board's wake ends it; --done-when answered|pr:<n>|braid:<number>|time:<iso>: met when that PR merges, that braid is Done on origin/<main>, that time comes; the running board then wakes the asking thread once). A question withdraws nothing, so any number stay open on an item; a wait replaces its asker's wait to that braid, a timed wait its timed wait. Finds the item on any branch, on origin/<main> or in the record. The PM's own: --by pm on a braid, or ask pm/<slug> for the programme (--kind action: something only you can do, a coordinator may open one too); a PM request shows in Needs You, is pushed and opens the PM thread",
-    "  forward <name>|<id>         The PM hands a request addressed to it on to you (an id with several to forward lists them and needs the name): it reaches you as the PM's ask (the programme's Needs you; a braid with no programme: its card's Needs You, a handover To Review) and is pushed, opening the PM's thread (the merges one PM forwards are one push listing them), at once or, while the braid is paused or held, after braid resume (--note <text>); a wait to another braid is never forwarded",
-    "  answer <name>|<id> [<answer>|--ack|--dismiss]  --ack: the user saw an FYI (answered, nobody woken); --dismiss: the user closes any request without an answer (withdrawn; the board tells the asking thread once). Else record the answer on braid-requests, never on a braid branch: the text after the name or from --file <file>|- (--log is the same), a lone letter of a stored option (A, any case) recorded as that option, who answered (--from user, the default, or --from pm --reason <why>); a wait (to a braid, or timed) takes no --from: met, by the coordinator, when its condition holds now, else refused (done when answered: answered by the coordinator); an answer recorded outside the asking thread (--thread, else T3CODE_THREAD_ID, says where) makes the running board wake that thread once with it, and the PM that forwarded the request; a wake that can't go is recorded with its reason; an id acts only when one request is open for it (--by coordinator|pm picks the asker's; pm/<slug>: the PM's); with several it lists their names with their kinds, changes nothing and needs the name. An already closed request is refused",
+    "  ask <id> <text>             Open a request for what the coordinator needs from you and print its name (yellow-bear-7f3k: two words to say aloud and the four characters of its code q-7f3k) (--kind question|decision|plan|action|fyi (fyi: something to see, blocking nothing; look is the older spelling), --option <text> repeated for the likely answers A to D, --context-file <file>|- or --context <text> (Markdown, at most 4000 characters; required, readable without the chat, except for a wait on another braid or a timed wait), --key <stop case>, --thread (the thread the answer wakes; else the host's T3CODE_THREAD_ID; with neither it warns on standard error), --file -; prints what it unblocks and decide|do|merge|FYI; --to pm: the PM answers first, from the braid's PM-run line; --to <braid number>: another braid's coordinator, reminded by the running board after 1 h, 3 h more, then every 6 h; --to self --done-when time:<iso>: a timed wait, nobody asked: the card shows Waiting until <time>, no push, no stall until then, the board's wake ends it; --done-when answered|pr:<n>|braid:<number>|time:<iso>: met when that PR merges, that braid is Done on origin/<main>, that time comes; the running board then wakes the asking thread once). A question withdraws nothing, so any number stay open on an item; a wait replaces its asker's wait to that braid, a timed wait its timed wait from the same --thread (another thread's stays open). Finds the item on any branch, on origin/<main> or in the record. The PM's own: --by pm on a braid, or ask pm/<slug> for the programme (--kind action: something only you can do, a coordinator may open one too; --about <braid>|<strand>|<row of its plan>: what the programme's question is about, checked, so the panel files, filters and folds it with that braid; without it the question is the programme's own and the output suggests an --about when the text names exactly one); --before-start: the braid can't start without the answer, so it stays in the Questions panel while the braid is queued, held or not started; a PM request shows in Needs You and is pushed with a Thread button for the PM thread",
+    "  forward <name>|<id>         The PM hands a request addressed to it on to you (an id with several to forward lists them and needs the name): it reaches you as the PM's ask (the programme's Needs you; a braid with no programme: its card's Needs You, a handover: a PR to merge) at once, and is pushed with a Thread button for the PM's thread (the merges one PM forwards are one push listing them), while the braid is paused or held only after braid resume (--note <text>); a wait to another braid is never forwarded",
+    "  answer <name>|<id> [<answer>|--ack|--dismiss]  --ack: the user saw an FYI (answered, nobody woken); --dismiss: the user closes any request without an answer (withdrawn; the board tells the asking thread once). Else record the answer on braid-requests, never on a braid branch: the text after the name or from --file <file>|- (--log is the same), a lone letter of a stored option (A, any case) recorded as that option and one naming none refused, who answered (--from user|pm|coordinator; pm needs --reason <why>; without --from a request --to pm that wasn't forwarded records the PM, any other the user); a wait (to a braid, or timed) takes no --from: met, by the coordinator, when its condition holds now, else refused (done when answered: answered by the coordinator); an answer recorded outside the asking thread (--thread, else T3CODE_THREAD_ID, says where) makes the running board wake that thread once with it, and the PM that forwarded the request; a wake that can't go is recorded with its reason; an id acts only when one request is open for it (--by coordinator|pm picks the asker's; pm/<slug>: the PM's); with several it lists their names with their kinds, changes nothing and needs the name. An already closed request is refused",
     "  withdraw <name>|<id> --why <reason>  Withdraw a request no longer needed; it stays on the record as withdrawn with the reason (an id as for answer: --by coordinator|pm, the name when several are open)",
     "  eta <name> <duration|time> [<why>]  The addressee of an open request (another braid's coordinator; the PM for a request to the PM, or with --by pm) says when it expects to get to it: a duration (2h, 90m, 1h30m, 2d) or a time (16:30, today or tomorrow; 2026-11-24T09:00); sets its estimate and records an eta event with the why; a later call moves it; refused on a closed request. The running board reminds no sooner, and reads the wait as stalled once it passes",
-    "  requests [<name>]           List the open requests on braid-requests: name, item, kind, age, what it blocks and decide|do|merge|FYI, who asks or whom it is for, done when, expected by, text, its options as A. lines and whether context is stored; with a name (yellow-bear-7f3k, yellow bear 7f3k, 7f3k or q-7f3k in any case; yellow bear alone for an open one): that request's whole history (each event's time, who and text); --closed [--since <YYYY-MM-DD>]: the closed ones, newest first, with state, who closed them and the answer",
+    "  snooze <name>|pm/<slug> --until <when>|--lift  The user puts off one question, or a whole programme (its questions and any opened until then), until a time (0183/C): out of the board's list, counts, card needs and pushes, and it comes back by itself; tomorrow, <n>d, next-week and a date mean 09:00 local time, or give <n>h, \"<date> <hh:mm>\" or an ISO time (not past, at most a year ahead). The board tells the asker once that it is no answer. --lift brings it back at once and sends nothing. Record one only when the user said so",
+    "  requests [<name>] [--fresh]  List the open requests on braid-requests: name, item, kind, age, what it blocks and decide|do|merge|FYI, who asks or whom it is for, done when, expected by, text, its options as A. lines and whether context is stored; with a name (yellow-bear-7f3k, yellow bear 7f3k, 7f3k or q-7f3k in any case; yellow bear alone for an open one): that request's whole history (each event's time, who and text); --closed [--since <YYYY-MM-DD>]: the closed ones, newest first, with state, who closed them and the answer; the record is not fetched again within 30 s of the last fetch and GitHub's pull requests may be up to 30 s old, --fresh fetches and reads them now",
+    "  queue [<number>|P<row> [--at <place>]]  The queue of a programme (0162/B, 0171): one ordered list, queue: in the plan file on pm/<slug>, the braids the PM's runner starts or continues, in order. braid queue <number> puts a Planned or started braid of a running programme's rows in its line (last, or at --at <place>), one commit to pm/<slug> that changes only the queue: lines; a started one reads Queued (started n/m) once nothing of it runs; P<row> holds a place for a plan row with no braid yet (taken once its braid is Planned); refused for a strand, a braid in no programme (start it with braid launch or the board's Start), one Backlog, Done or Dropped, or one already in the line. braid queue alone shows each programme's line: place, braid, title, since (--programme <slug>: one). --order <n>|P<row>,... reorders a line (each item once); --take [--programme <slug>] prints the first startable braid (the number alone; stderr says start or continue and the message for its coordinator) and takes it out, then the braids of old --for pm records; --take <number> takes that braid, wherever it stands; a held programme's line gives only a braid let go with braid release <number> --only; a worker launch of a Planned braid in a line takes it out, of a started one is refused. While the PM's worktree has pm/<slug> checked out, the commit goes on origin/pm/<slug> only and the PM pulls. The old braid queue <number> \"<what>\" --for pm and --lift still work: they are braid wait <number> --for pm and --lift",
+    "  unqueue <number>            Queued → Planned: takes the braid out of its programme's line (one commit to pm/<slug>), its plan kept (--programme <slug>); a card \"not in the line\" has its old wait for the PM's go lifted",
+    "  wait [<number> [\"<what>\"] --for pm [--at <place>] | <id> [\"<what>\"] --for <braid number> | --until <iso|16:30|2h> --thread <id>]  The mid-way wait of a started braid (0162/B, 0171): --for pm the PM's go, a slot: it puts the braid in its programme's line (the end, or --at), a commit marked (by the coordinator) and no wait record, so it leaves Working once nothing of it runs (refused for a braid in no programme, naming --until and braid ask --to pm; --until with it is refused); --lift [--by pm|coordinator] ends a wait for the PM's go recorded before 0171, and braid launch on the braid ends it too. --for <braid> another braid (what braid ask --to <braid> --done-when braid:<braid> writes: met when that braid is Done, reminded after 1 h, 3 h more, then every 6 h), --until <time> a time (what braid ask --to self --done-when time:<iso> writes: the board's wake ends it); both stay Working, taking a slot, with the card saying what on. braid wait alone lists the open waits: item, what on, since, until, the whole thread id, what. The old braid ask forms still work and name braid wait",
+    "  long <id> <duration|time> [<what>] --thread <id>  A thread starting a long job declares its expected runtime with a margin (3h, 90m, 16:30): the board marks no Long turn for the turn under way before then (a turn of 60 minutes or more is marked and pushes once)",
     "  note <text> --from <source>  Capture a leftover on the braid-inbox branch and push it (source: 0012/A, review 0012/A, PR #12 or user; --ref <url> repeats; --file -)",
     "  note --idea <text>          Capture an idea on the braid-inbox branch and push it (from: user unless --from; --file -)",
     "  inbox                       List the open inbox entries: kind, id, age, source, passed, title (--leftovers, --ideas, --all adds taken and dropped, --no-fetch)",
@@ -94,11 +116,11 @@ export function helpText(version: string): string {
     "  inbox pass <leftover>...    Pass leftovers over in a sweep: passed + 1; at 2 the leftover is dropped (an idea is refused)",
     "  inbox drop <entry>... --why <reason>  Drop entries with a reason",
     "  inbox reopen <entry>        Bring a dropped or taken entry back to open (why and into removed, passed 0)",
-    "  clean [<number>|<id>] [--yes]  Remove worktrees and local branches of merged items (a dry run without --yes; forces only a recorded subagent's t3/ branch whose tip is the PR head or on origin; keeps what the main checkout, this one or a running thread uses)",
+    "  clean [<number>|<id>] [--yes] [--fresh] [--sizes]  Remove worktrees and local branches of merged items (kept folders get a size only with --sizes; a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or at or behind the merged PR's head; never loses uncommitted or unpushed work or deletes a checked-out branch, keeps the main checkout, this one and, when T3 can be read, a running thread's, and says why it keeps one; an idle thread's finished worktree can go; progress on stderr; `<id>` reads only that braid; with --yes a merged item whose record lacks Done gets it on braid-requests). Without a number also unrecorded t3-* checkouts whose commit is pushed (and, on a branch, merged), finished plan-* worktrees and pm-* worktrees of done or stopped programmes, and one line per worktree kept",
     "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and hand-off asks; --demo: sample data, never pauses, --demo-not-ready: a project with problems; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
     "  board service <sub>         Windows: the board as a Task Scheduler task of yours, started at logon, again every 5 minutes if it stopped, no window: install [--port <n>, default 8765] [--host tailscale] (from your checkout), remove, stop (disables the task, so it stays stopped) and start (enables and runs it), restart [stop, start and restart take --if-installed: nothing when no task], status (state, last result (the previous run's while it runs, shown as previous run:), port, address, the running board's version against this one or busy, the acting leases it and other boards hold, its log ~/.braid/board-<port>.log); elsewhere it points to the systemd recipe in docs/board.md",
     "  notify [setup|test|off]     Phone pushes from the running board over ntfy: setup [--topic <t>] [--server <url>] [--new-topic] once per machine, test sends a push, then one it clears, off stops them; alone: the state (token only from BRAID_NTFY_TOKEN)",
-    "  notify send <line> --thread <id>  The PM's own push, sent at once without the board: the line (200 characters at most), opening the thread (--programme <slug>; a newer line of a programme replaces the older; off, not set up or a failed send: says why, exit 0)",
+    "  notify send <line> --thread <id>  The PM's own push, sent at once without the board: the line (200 characters at most), with a Thread button for the thread (--programme <slug>; a newer line of a programme replaces the older; off, not set up or a failed send: says why, exit 0)",
     "  t3 login [--url <origin>]   Sign the board in to T3's MCP at Full access: opens T3's approval page, takes the answer on a one-off 127.0.0.1 port and keeps the token only in the OS secret store (5 minutes to approve; --url: T3's address, local only unless braid t3 set --local-only off, then https only)",
     "  t3 logout                   Sign the board out of T3: revokes \"braid board\" in T3 and deletes the sign-in here (if T3 can't be reached: deleted here, revoke it in T3's Settings)",
     "  t3 status                   Whether the board is signed in to T3, at which address and until when, and the two settings in ~/.braid/t3.json; never the token",
@@ -129,38 +151,53 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "hold", "release", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "snooze", "requests", "queue", "unqueue", "wait", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff"]);
 
-function dispatch(command: string, args: readonly string[], cwd: string, root: string): string | Said {
+async function dispatch(command: string, args: readonly string[], cwd: string, root: string): Promise<string | Said> {
   switch (command) {
     case "autonomy":
-      return autonomyCommand(root, args);
+      return (await import("./commands/autonomy.js")).autonomyCommand(root, args);
     case "limits":
-      return limitsCommand(root, args);
-    case "pause":
-      return pauseCommand(root, args);
-    case "resume":
-      return resumeCommand(root, args);
+      return (await import("./commands/limits.js")).limitsCommand(root, args);
+    case "programme":
+      return (await import("./commands/programme.js")).programmeCommand(root, args);
+    case "pause": {
+      const m = await import("./commands/pauses.js");
+      const out = m.pauseCommand(root, args);
+      return `${out}${m.holdWarnings()}`;
+    }
     case "times":
-      return timesCommand(root, args);
+      return (await import("./commands/times.js")).timesCommand(root, args);
     case "decisions":
-      return decisionsCommand(root, args);
+      return (await import("./commands/decisions.js")).decisionsCommand(root, args);
     case "note":
-      return noteCommand(root, cwd, args);
+      return (await import("./commands/inbox.js")).noteCommand(root, cwd, args);
     case "inbox":
-      return inboxCommand(root, args);
-    case "ask":
-      return askCommand(root, args);
+      return (await import("./commands/inbox.js")).inboxCommand(root, args);
+    case "ask": {
+      const out = (await import("./commands/requests.js")).askCommand(root, args);
+      // 0162/B: a wait on another braid and a timed wait are braid wait now; the old forms still work and name it.
+      const note = (await import("./commands/waitfor.js")).oldAskWait(args);
+      return note === null ? out : { stdout: out, stderr: `${note}\n` };
+    }
     case "answer":
-      return answerCommand(root, cwd, args);
+      return (await import("./commands/requests.js")).answerCommand(root, cwd, args);
     case "withdraw":
-      return withdrawCommand(root, args);
+      return (await import("./commands/requests.js")).withdrawCommand(root, args);
     case "forward":
-      return forwardCommand(root, args);
+      return (await import("./commands/requests.js")).forwardCommand(root, args);
     case "requests":
-      return requestsCommand(root, args);
+      return (await import("./commands/requests.js")).requestsCommand(root, args);
     case "eta":
-      return etaCommand(root, args);
+      return (await import("./commands/requests.js")).etaCommand(root, args);
+    case "queue":
+      return (await import("./commands/queue.js")).queueCommand(root, args);
+    case "snooze":
+      return (await import("./commands/snooze.js")).snoozeCommand(root, args);
+    case "unqueue":
+      return (await import("./commands/queue.js")).unqueueCommand(root, args);
+    case "wait":
+      return (await import("./commands/waitfor.js")).waitForCommand(root, args);
     case "check": {
       if (args[0] === "--plan") {
         if (args.length !== 2) {
@@ -173,20 +210,58 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         } catch {
           throw new UsageError(`braid check --plan: can't read ${args[1] ?? ""}`);
         }
+        const { parsePlan, planNotes } = await import("./braids/plan.js");
+        const { recordStatuses } = await import("./commands/braids.js");
+        const { readHoldLine } = await import("./braids/holds.js");
         const plan = parsePlan(text, args[1] ?? "");
-        return `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}
-`;
+        // 0180: the plan's `hold:` line is the programme's hold. One written by hand holds too, but the board tells nobody of it.
+        const said = [...(plan.hold === null || readHoldLine(plan.hold.words).who !== null ? [] : ["hold:"]), ...(plan.state === "held" ? ["state: held"] : [])];
+        const warning = said.length === 0 ? "" : `warning: ${args[1] ?? ""}: ${said.join(" and ")} written by hand holds the programme, but the board tells its threads nothing; hold it with braid hold --programme ${plan.programme} "<words>" (braid release --programme ${plan.programme} lifts it)\n`;
+        // 0086/G: a row's state is read from its braid's lane; only dropped and stopped are kept by hand. A hand-kept state that disagrees is noted, and the check passes.
+        let done: Map<string, boolean | "dropped"> | null = null;
+        let statuses = new Map<string, string>();
+        try {
+          // 0174/A (eybz): each braid from the record (a done event, the moves) and its stored status, wherever it lives; no GitHub.
+          statuses = recordStatuses(root);
+          done = new Map([...statuses].map(([n, s]) => [n, s === "Dropped" ? "dropped" : s === "Done"]));
+        } catch {
+          // the braids can't be read here (not in a project): only rows without a braid are checked
+        }
+        // 0162/B, 0171: the line holds Planned and started (Working) braids, and rows still being planned (a row item whose braid is Backlog);
+        // a braid that is Done or Dropped (as the record reads it, 0174/A), or a braid item that is Backlog, is refused.
+        const { queueRefusal } = await import("./braids/plan.js");
+        const refused = plan.queue.flatMap((e) => {
+          const why = e.braid === null ? null : queueRefusal(statuses.get(e.braid), e.row !== undefined);
+          return why === null ? [] : [`${e.row === undefined ? "" : `row ${e.row}: `}braid ${e.braid ?? ""} is ${why}`];
+        });
+        if (refused.length > 0) {
+          const { FormatError } = await import("./braids/frontmatter.js");
+          throw new FormatError(args[1] ?? "", `queue: ${refused.join(", ")}: the line holds Planned and started braids only (braid unqueue, or the runner's braid queue --take, takes one out)`);
+        }
+        // 0173/A: the presets autonomy: names exist here (the shipped ones and the project's autonomy/*.md).
+        const { autonomyPresets } = await import("./braids/plan.js");
+        const { availablePresets } = await import("./braids/autonomy.js");
+        const available = availablePresets(root);
+        const unknown = autonomyPresets(plan.autonomy).filter((n) => !available.has(n));
+        if (unknown.length > 0) {
+          const { FormatError } = await import("./braids/frontmatter.js");
+          throw new FormatError(args[1] ?? "", `autonomy: preset ${unknown.join(", ")} does not exist; available: ${[...available.keys()].join(", ")}`);
+        }
+        const notes = planNotes(plan, done, false).map((n) => `note: ${args[1] ?? ""}: ${n}\n`).join("");
+        // 0169: the programme card clamps Next to one line.
+        const long = plan.next !== null && plan.next.length > 120 ? `warning: ${args[1] ?? ""}: next is ${plan.next.length} characters; the programme card shows one line of it, keep it to 120 or fewer\n` : "";
+        return { stdout: `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}\n`, stderr: warning + long + notes };
       }
       let linkErrors: readonly string[] = [];
       if (args[0] === "--changed") {
         if (args.length !== 2 || (args[1] ?? "").startsWith("-")) {
           throw new UsageError("usage: braid check --changed <base> (the base is a commit or branch; --plan and --changed don't combine)");
         }
-        linkErrors = checkChangedLinks(root, args[1] ?? "");
+        linkErrors = (await import("./braids/links.js")).checkChangedLinks(root, args[1] ?? "");
       } else if (args.length > 0) {
         throw new UsageError(`braid check takes no arguments, or --plan <file>, or --changed <base>; got: ${args.join(" ")}`);
       }
-      const result = checkBraids(root);
+      const result = (await import("./braids/check.js")).checkBraids(root, { record: true });
       const warnings = result.warnings.map((w) => `warning: ${w}\n`).join("");
       if (result.errors.length > 0 || linkErrors.length > 0) {
         throw new CheckError([...result.errors, ...linkErrors], warnings);
@@ -198,48 +273,58 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
       if (extra.length > 0) {
         throw new UsageError(`braid import-backlog takes only --dry-run; got: ${extra.join(" ")}`);
       }
-      return importBacklog(root, args.includes("--dry-run"));
+      return (await import("./backlog/import.js")).importBacklog(root, args.includes("--dry-run"));
     }
     case "list":
+      if (args.includes("--dropped")) {
+        if (args.length > 1) {
+          throw new UsageError(`braid list --dropped takes no other arguments; got: ${args.join(" ")}`);
+        }
+        return (await import("./commands/braids.js")).listDropped(root);
+      }
       if (args.includes("--open")) {
         const extra = args.filter((a) => a !== "--open" && a !== "--no-fetch");
         if (extra.length > 0) {
           throw new UsageError(`braid list --open takes only --no-fetch; got: ${extra.join(" ")}`);
         }
-        return listOpen(root, !args.includes("--no-fetch"));
+        return (await import("./commands/braids.js")).listOpen(root, !args.includes("--no-fetch"));
       }
       if (args.length > 0) {
         throw new UsageError(`braid list takes no arguments; got: ${args.join(" ")}`);
       }
-      return listBraids(root);
+      return (await import("./commands/braids.js")).listBraids(root);
     case "view": {
       const ids = args.filter((a) => a !== "--links");
       if (ids.length > 1) {
         throw new UsageError(`braid view takes one id; got: ${args.join(" ")}`);
       }
-      return viewItem(root, ids[0], args.includes("--links"));
+      return (await import("./commands/braids.js")).viewItem(root, ids[0], args.includes("--links"));
     }
     case "new":
-      return newBraid(root, args);
+      return (await import("./commands/edit.js")).newBraid(root, args);
     case "strand": {
       const [sub, ...rest] = args;
       if (sub !== "new") {
         throw new UsageError("usage: braid strand new <braid> <title>");
       }
-      return newStrand(root, rest);
+      return (await import("./commands/edit.js")).newStrand(root, rest);
     }
     case "title":
-      return titleCommand(root, args);
+      return (await import("./commands/braids.js")).titleCommand(root, args);
     case "handoff":
-      return handoffCommand(root, args);
+      return (await import("./commands/handoff.js")).handoffCommand(root, args);
     case "edit":
-      return editItem(root, args);
+      return (await import("./commands/edit.js")).editItem(root, args);
+    case "backlog":
+      return (await import("./board/held-moves.js")).backlogAny(root, args);
+    case "drop":
+      return (await import("./commands/moves.js")).dropCommand(root, args);
     case "log":
-      return logEntry(root, cwd, args);
+      return (await import("./commands/logs.js")).logEntry(root, cwd, args);
     case "report":
-      return reportItem(root, cwd, args);
+      return (await import("./commands/logs.js")).reportItem(root, cwd, args);
     default:
-      return setBriefSection(root, cwd, args);
+      return (await import("./commands/edit.js")).setBriefSection(root, cwd, args);
   }
 }
 
@@ -252,16 +337,17 @@ class CheckError extends Error {
   }
 }
 
-function braidsCommand(command: string, args: readonly string[], cwd: string): Output {
-  const root = findRoot(cwd);
+async function braidsCommand(command: string, args: readonly string[], cwd: string): Promise<Output> {
+  const root = await rootOf(cwd);
   try {
-    const out = dispatch(command, args, cwd, root);
+    const out = await dispatch(command, args, cwd, root);
     return typeof out === "string" ? { code: 0, stdout: out, stderr: "" } : { code: 0, ...out };
   } catch (error) {
-    if (error instanceof UsageError || error instanceof GitError || error instanceof LockError) {
+    const E = await errorClasses();
+    if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
       return fail(1, error.message);
     }
-    if (error instanceof ImportRefusal) {
+    if (error instanceof E.ImportRefusal) {
       return { code: error.code, stdout: "", stderr: error.problems.map((p) => `error: ${p}
 `).join("") };
     }
@@ -270,15 +356,55 @@ function braidsCommand(command: string, args: readonly string[], cwd: string): O
 ${error.errors.length} error${error.errors.length === 1 ? "" : "s"}
 ` };
     }
-    if (error instanceof FormatError) {
+    if (error instanceof E.FormatError) {
       return fail(2, `${error.file}: ${error.message}`);
     }
     throw error;
   }
 }
 
-export function run(argv: readonly string[], cwd: string = process.cwd()): Output {
-  const [first, ...rest] = argv;
+/** The commands that never write a ref: their refs are read once per run (0152/I). */
+const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy", "decisions", "facts", "inbox", "limits"]);
+
+/** The read commands that load every braid's brief from the working tree. */
+const PRIME_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy"]);
+
+/** `braid clean` without `--yes` writes nothing (0152/F): it reads like the read commands. */
+const isDryClean = (argv: readonly string[]): boolean => argv[2] === "clean" && !argv.includes("--yes");
+
+/**
+ * The writing commands whose reading comes before their writes (0152/F): a ref read stays valid until a `git` command that may write has run
+ * (`gitWrites`), and what Git says about an object id is kept between runs, so the reading part starts few processes and the first write ends the memo.
+ */
+const WRITING_COMMANDS = new Set(["note", "ask", "answer", "forward", "launch", "accept"]);
+
+/** Those of them that load the braids of the working tree (`ask`, `forward`, `launch`, `accept` look the item up); `note` and `answer` read none. */
+const PRIME_WRITING = new Set(["ask", "forward", "launch", "accept"]);
+
+/** Reads `braids/` of the project that holds `cwd` ahead; a folder that isn't a project is left to the command to refuse. */
+async function primeFor(cwd: string): Promise<void> {
+  try {
+    const { findRoot } = await import("./braids/store.js");
+    await (await import("./braids/worktree.js")).primeWorkingTree(findRoot(cwd));
+  } catch {
+    // Not primed: the command reads the files itself.
+  }
+}
+
+/** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
+const FRESH_COMMANDS = new Set(["list", "view", "requests", "status", "clean"]);
+
+/** Takes `--fresh` off a read command's arguments and turns the short GitHub cache off for this run. */
+async function takeFresh(argv: readonly string[]): Promise<readonly string[]> {
+  if (!FRESH_COMMANDS.has(argv[0] ?? "") || !argv.includes("--fresh")) {
+    return argv;
+  }
+  (await import("./board/ghcache.js")).setFresh();
+  return argv.filter((a) => a !== "--fresh");
+}
+
+export async function run(args: readonly string[], cwd: string = process.cwd()): Promise<Output> {
+  const [first, ...rest] = await takeFresh(args);
   if (first === "--version") {
     return { code: 0, stdout: `braid ${readVersion()}\n`, stderr: "" };
   }
@@ -286,15 +412,19 @@ export function run(argv: readonly string[], cwd: string = process.cwd()): Outpu
     return { code: 0, stdout: helpText(readVersion()), stderr: "" };
   }
   if (BRAID_COMMANDS.has(first)) {
-    return braidsCommand(first, rest, cwd);
+    return await braidsCommand(first, rest, cwd);
   }
   return { code: 1, stdout: "", stderr: `error: unknown command: ${first}\nRun braid help.\n` };
 }
 
+/** `braid <command> --help`: that command's lines of the help. */
+const commandHelp = (command: string, version: string): string => `${helpText(version).split("\n").filter((line) => line.startsWith(`  ${command} `)).join("\n")}\n`;
+
 /** `braid board --help`: the board's lines of the help. */
 export const boardHelp = (version: string): string => `${helpText(version).split("\n").filter((line) => /^ {2}board( |$)/.test(line)).join("\n")}\n`;
 
-async function main(argv: readonly string[]): Promise<void> {
+async function dispatchMain(given: readonly string[]): Promise<void> {
+  const argv = await takeFresh(given);
   if (argv[0] === "board") {
     if (argv.includes("--help")) {
       process.stdout.write(boardHelp(readVersion()));
@@ -302,33 +432,34 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     try {
       if (argv[1] === "service") {
-        const out = await serviceCommand(argv.slice(2));
+        const out = await (await import("./commands/service.js")).serviceCommand(argv.slice(2));
         process.stdout.write(out.stdout);
         process.stderr.write(out.stderr);
         process.exitCode = out.code;
         return;
       }
       if (argv.includes("--url")) {
-        const out = await boardUrl(argv.slice(1));
+        const out = await (await import("./commands/board.js")).boardUrl(argv.slice(1));
         process.stdout.write(out.stdout);
         process.stderr.write(out.stderr);
         process.exitCode = out.code;
         return;
       }
       // The demo reads no repository, so it does not look for one.
-      await runBoard(argv.includes("--demo") || argv.includes("--demo-t3-down") || argv.includes("--demo-not-ready") ? process.cwd() : findRoot(process.cwd()), argv.slice(1));
+      await (await import("./commands/board.js")).runBoard(argv.includes("--demo") || argv.includes("--demo-t3-down") || argv.includes("--demo-not-ready") ? process.cwd() : await rootOf(process.cwd()), argv.slice(1));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}\n`);
         process.exitCode = 1;
         return;
       }
-      if (error instanceof FormatError) {
+      if (error instanceof E.FormatError) {
         process.stderr.write(`error: ${error.file}: ${error.message}\n`);
         process.exitCode = 2;
         return;
       }
-      if (error instanceof ProjectsFileError) {
+      if (error instanceof E.ProjectsFileError) {
         process.stderr.write(`error: ${error.message}\n`);
         process.exitCode = 2;
         return;
@@ -339,12 +470,14 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   // Before anything is written: a wrong `--thread` id is refused (src/commands/thread-check.ts).
   try {
-    const warning = await checkThread(argv[0] ?? "", argv.slice(1), process.env);
+    // Only a command that names a thread option has anything to check; the rest never load the T3 sign-in.
+    const warning = namesThread(argv[0] ?? "", argv.slice(1)) ? await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env) : null;
     if (warning !== null) {
       process.stderr.write(`${warning}\n`);
     }
   } catch (error) {
-    if (error instanceof ThreadRefusal) {
+    const E = await errorClasses();
+    if (error instanceof E.ThreadRefusal) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -352,19 +485,20 @@ async function main(argv: readonly string[]): Promise<void> {
     throw error;
   }
   if (argv[0] === "pr" && argv[1] !== "wait") {
-    process.stderr.write("error: usage: braid pr wait <number> [--head <sha>] [--timeout <minutes>]\n");
+    process.stderr.write("error: usage: braid pr wait <number|PR url> [--item <id>] [--head <sha>] [--timeout <minutes>]\n");
     process.exitCode = 2;
     return;
   }
   if (argv[0] === "pr" && argv[1] === "wait") {
     // Same answer-by-exit-code as `braid wait`: an error is 2 (no answer), never 1 (a check failed).
     try {
-      const out = await prWaitCommand(findRoot(process.cwd()), argv.slice(2));
+      const out = await (await import("./commands/pr-wait.js")).prWaitCommand(await rootOf(process.cwd()), argv.slice(2));
       process.stdout.write(out.stdout);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof FormatError) {
-        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}\n`);
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.FormatError) {
+        process.stderr.write(`error: ${error instanceof E.FormatError ? `${error.file}: ` : ""}${error.message}\n`);
         process.exitCode = 2;
         return;
       }
@@ -372,15 +506,21 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  if (argv[0] === "wait") {
+  // `braid ci` is the braid-branch CI wait (0162/B); `braid wait <n>` without --for, --until or --lift still runs it and names braid ci.
+  if (argv[0] === "ci" || (argv[0] === "wait" && !(await import("./commands/waitfor.js")).isWaitVerb(argv.slice(1)))) {
+    if (argv[0] === "wait") {
+      const n = argv.slice(1).find((a) => !a.startsWith("-")) ?? "<number>";
+      process.stderr.write(`note: the CI wait is now braid ci ${n}; braid wait ${n} --for pm|<braid> | --until <time> is the mid-way wait\n`);
+    }
     // The exit code is the answer, so an error is 2 (no answer), never 1 (CI failed).
     try {
-      const out = await waitCommand(findRoot(process.cwd()), argv.slice(1));
+      const out = await (await import("./commands/wait.js")).waitCommand(await rootOf(process.cwd()), argv.slice(1));
       process.stdout.write(out.stdout);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError || error instanceof FormatError) {
-        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.FormatError) {
+        process.stderr.write(`error: ${error instanceof E.FormatError ? `${error.file}: ` : ""}${error.message}
 `);
         process.exitCode = 2;
         return;
@@ -391,9 +531,10 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "gate") {
     try {
-      process.exitCode = await gateCommand(findRoot(process.cwd()), argv.slice(1));
+      process.exitCode = await (await import("./commands/gate.js")).gateCommand(await rootOf(process.cwd()), argv.slice(1));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -405,9 +546,10 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "notify") {
     try {
-      process.stdout.write(await notifyCommand(argv.slice(1)));
+      process.stdout.write(await (await import("./commands/notify.js")).notifyCommand(argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -417,11 +559,26 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
+  if (argv[0] === "long") {
+    try {
+      process.stdout.write(await (await import("./commands/long.js")).longCommand(await rootOf(process.cwd()), argv.slice(1)));
+    } catch (error) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.LockError) {
+        process.stderr.write(`error: ${error.message}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
   if (argv[0] === "t3") {
     try {
-      process.stdout.write(await t3Command(argv.slice(1)));
+      process.stdout.write(await (await import("./commands/t3.js")).t3Command(argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -433,14 +590,33 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "projects") {
     try {
-      const out = projectsCommand(argv.slice(1));
+      const out = (await import("./commands/projects.js")).projectsCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
     } catch (error) {
-      if (error instanceof UsageError || error instanceof LockError || error instanceof ProjectsFileError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.LockError || error instanceof E.ProjectsFileError) {
         process.stderr.write(`error: ${error.message}
 `);
-        process.exitCode = error instanceof ProjectsFileError ? 2 : 1;
+        process.exitCode = error instanceof E.ProjectsFileError ? 2 : 1;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+  if (argv[0] === "stats") {
+    try {
+      const out = (await import("./commands/stats.js")).statsCommand(argv.slice(1));
+      process.stdout.write(out.stdout);
+      process.stderr.write(out.stderr);
+      process.exitCode = out.code;
+    } catch (error) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
+        process.stderr.write(`error: ${error.message}
+`);
+        process.exitCode = 1;
         return;
       }
       throw error;
@@ -449,12 +625,31 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "usage") {
     try {
-      const out = await usageCommand(argv.slice(1));
+      const out = await (await import("./commands/usage.js")).usageCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
+        process.stderr.write(`error: ${error.message}
+`);
+        process.exitCode = 1;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+  if (argv[0] === "trace") {
+    try {
+      const out = await (await import("./commands/trace.js")).traceCommand(argv.slice(1));
+      process.stdout.write(out.stdout);
+      process.stderr.write(out.stderr);
+      process.exitCode = out.code;
+    } catch (error) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -465,34 +660,25 @@ async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   if (argv[0] === "launch") {
+    if (argv.includes("--help")) {
+      process.stdout.write(commandHelp("launch", readVersion()));
+      return;
+    }
     try {
-      const out = await launchCommand(findRoot(process.cwd()), argv.slice(1));
+      const out = await (await import("./commands/launch.js")).launchCommand(await rootOf(process.cwd()), argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
         return;
       }
-      throw error;
-    }
-    return;
-  }
-  if (argv[0] === "status" || argv[0] === "next" || argv[0] === "start" || argv[0] === "clean" || argv[0] === "accept" || argv[0] === "facts" || argv[0] === "recap" || argv[0] === "handover" || argv[0] === "review") {
-    try {
-      const run = argv[0] === "status" ? statusCommand : argv[0] === "next" ? nextCommand : argv[0] === "start" ? startCommand : argv[0] === "accept" ? acceptCommand : argv[0] === "facts" ? factsCommand : argv[0] === "recap" ? recapCommand : argv[0] === "handover" ? handoverCommand : argv[0] === "review" ? reviewCommand : cleanCommand;
-      process.stdout.write(await run(findRoot(process.cwd()), argv.slice(1)));
-    } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError) {
-        process.stderr.write(`error: ${error.message}
-`);
-        process.exitCode = 1;
-        return;
-      }
-      if (error instanceof FormatError) {
+      // An unreadable brief names its file and reason, as `braid view` and `start` do.
+      if (error instanceof E.FormatError) {
         process.stderr.write(`error: ${error.file}: ${error.message}
 `);
         process.exitCode = 2;
@@ -502,12 +688,60 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  if (argv[0] === "resume" && argv.includes("--limit")) {
-    // The board's resume path (0074/D): it sends by `t3`, so it runs here, not in the synchronous dispatch.
+  if (argv[0] === "status" || argv[0] === "next" || argv[0] === "start" || argv[0] === "clean" || argv[0] === "accept" || argv[0] === "facts" || argv[0] === "recap" || argv[0] === "handover" || argv[0] === "review") {
     try {
-      process.stdout.write(await resumeLimitCommand(findRoot(process.cwd()), argv.slice(1)));
+      const name = argv[0];
+      const run =
+        name === "status" ? (await import("./commands/coordinate.js")).statusCommand
+        : name === "next" ? (await import("./commands/coordinate.js")).nextCommand
+        : name === "start" ? (await import("./commands/start.js")).startCommand
+        : name === "accept" ? (await import("./commands/done.js")).acceptCommand
+        : name === "facts" ? (await import("./commands/facts.js")).factsCommand
+        : name === "recap" ? (await import("./commands/facts.js")).recapCommand
+        : name === "handover" ? (await import("./commands/requests.js")).handoverCommand
+        : name === "review" ? (await import("./commands/requests.js")).reviewCommand
+        : (await import("./commands/clean.js")).cleanCommand;
+      const say = (line: string): boolean => process.stderr.write(`${line}\n`);
+      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: say, beatThread: true })
+        : name === "accept" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/done.js").acceptCommand)(r, a, { progress: say })
+        : run;
+      process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError || error instanceof LockError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError) {
+        process.stderr.write(`error: ${error.message}
+`);
+        process.exitCode = 1;
+        return;
+      }
+      if (error instanceof E.FormatError) {
+        process.stderr.write(`error: ${error.file}: ${error.message}
+`);
+        process.exitCode = 2;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+  // The board's resume path (0074/D), Hold all and Go all (0086/F) read T3 or send by `t3`: they run here, not in the synchronous dispatch.
+  const pauses = argv[0] === "pause" || argv[0] === "resume" || argv[0] === "hold" || argv[0] === "release" ? await import("./commands/pauses.js") : null;
+  const sending =
+    pauses === null ? null
+    : argv[0] === "hold" ? pauses.holdCommand
+    : argv[0] === "release" ? pauses.releaseCommand
+    : argv[0] === "pause" && argv.includes("--all") ? pauses.pauseAllCommand
+    : argv[0] === "resume" && argv.includes("--all-holds") ? pauses.resumeAllHoldsCommand
+    : argv[0] === "resume" && argv.includes("--limit") ? pauses.resumeLimitCommand
+    : argv[0] === "resume" ? pauses.resumeHoldCommand
+    : null;
+  if (sending !== null) {
+    try {
+      const said = await sending(await rootOf(process.cwd()), argv.slice(1));
+      process.stdout.write(`${said}${pauses?.holdWarnings() ?? ""}`);
+    } catch (error) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -517,15 +751,69 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  const out = run(argv);
+  const out = await run(argv);
   process.stdout.write(out.stdout);
   process.stderr.write(out.stderr);
   process.exitCode = out.code;
 }
 
+/**
+ * Runs one command and, when tracing is on, records its event (0132/D): one wrapper for every command, so no command knows
+ * about it. Tracing off reads only trace.json; the record is written after the command ran and never changes its output
+ * or exit code.
+ */
+async function main(argv: readonly string[]): Promise<void> {
+  const startedAt = Date.now();
+  let failed = false;
+  try {
+    await dispatchMain(argv);
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    // A command that only reads writes no event: it never loads the trace record or the repository lookups.
+    if (eventKindOf(argv) !== null) {
+      const { traceCommandEvent } = await import("./trace/events.js");
+      const { findRoot } = await import("./braids/store.js");
+      const { originRepoName } = await import("./braids/repo.js");
+      traceCommandEvent(
+        argv,
+        startedAt,
+        failed ? 5 : Number(process.exitCode ?? 0),
+        () => {
+          try {
+            return originRepoName(findRoot(process.cwd()));
+          } catch {
+            return null;
+          }
+        },
+        undefined,
+        {
+          changedNothing: changedNothing(),
+          root: () => {
+            try {
+              return findRoot(process.cwd());
+            } catch {
+              return null;
+            }
+          },
+        },
+      );
+    }
+  }
+}
+
 // Only as the entry point: importing this module (a test) must run no command.
 if (import.meta.main) {
   try {
+    // A command that only reads may keep a ref read for the rest of the run (0152/I).
+    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "") || WRITING_COMMANDS.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
+      (await import("./braids/gitio.js")).setReadRun();
+    }
+    // The commands that read every braid's brief read them ahead in parallel (0152/J).
+    if (PRIME_COMMANDS.has(process.argv[2] ?? "") || PRIME_WRITING.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
+      await primeFor(process.cwd());
+    }
     await main(process.argv.slice(2));
   } catch {
     process.stderr.write("error: unexpected failure\n");

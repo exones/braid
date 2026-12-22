@@ -226,7 +226,7 @@ test("the demo shows every lane and every reason, request and alarm from built-i
   const strands = data.braids.flatMap((b: any) => b.strands);
   const reasons = new Set(strands.map((s: any) => s.reason).filter((r: unknown) => r !== null));
   const braidReasons = data.braids.map((b: any) => b.reason).filter((r: unknown) => r !== null);
-  assert.deepEqual(new Set([...reasons, ...braidReasons]), new Set(["question", "decision", "plan", "checks failed", "stalled", "action"]));
+  assert.deepEqual(new Set([...reasons, ...braidReasons]), new Set(["question", "decision", "plan", "checks failed", "stalled", "long turn", "action"]));
   assert.deepEqual(new Set(strands.map((s: any) => s.activity).filter((a: unknown) => a !== null)), new Set(["agent", "review", "checks"]));
   assert.equal(strands.some((s: any) => s.need?.kind === "review" && s.need.age === "2h"), true);
   assert.equal(strands.some((s: any) => s.ask === "approve-layout"), true);
@@ -238,7 +238,7 @@ test("the demo shows every lane and every reason, request and alarm from built-i
 });
 
 test("the demo data is reusable and loads without a repository", () => {
-  assert.equal(demo.demoBraids().length, 27);
+  assert.equal(demo.demoBraids().length, 40); // 0145 added the waiting sample braids 0031 to 0034, 0162/D the line 0035 to 0038, a Backlog item and a dropped one
   assert.ok(demo.demoGithub());
   assert.ok(demo.demoT3());
 });

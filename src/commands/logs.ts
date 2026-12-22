@@ -1,17 +1,22 @@
 // braid log and braid report: record a strand's life. `braid log` stages its file
-// with git add and never commits.
+// with git add; only with --commit does it commit that file with this thread's other staged log files, and push.
 import { gitSync } from "../braids/gitio.js";
 import { join, resolve } from "node:path";
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";
 import { GitError } from "../braids/numbers.js";
 import { loadBraids } from "../braids/store.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { find, parse, readText, str } from "./edit.js";
 
 /** The text from `--file`, `--text` or, for braid log, the one positional. */
 export function input(command: string, values: Parameters<typeof readText>[0], cwd: string, positional: string | undefined): string {
-  const file = str(values, "file");
-  const text = positional === undefined ? values : { ...values, text: positional };
+  if (positional === "-" && (str(values, "file") !== undefined || str(values, "text") !== undefined)) {
+    throw new UsageError(`${command}: a lone - reads the text from standard input; don't give it with --text or --file`);
+  }
+  // A lone `-` as the text reads standard input, as `--file -` does.
+  const stdin = positional === "-";
+  const file = stdin ? "-" : str(values, "file");
+  const text = stdin ? { ...values, file: "-" } : positional === undefined ? values : { ...values, text: positional };
   const given = file === undefined || file === "-" ? text : { ...text, file: resolve(cwd, file) };
   let result: string;
   try {
@@ -28,30 +33,62 @@ export function input(command: string, values: Parameters<typeof readText>[0], c
   return result;
 }
 
-export function logEntry(root: string, cwd: string, args: readonly string[]): string {
+export function logEntry(root: string, cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
   const { positionals, values } = parse("braid log", args, {
     thread: { type: "string" },
     checkpoint: { type: "boolean" },
     file: { type: "string" },
     text: { type: "string" },
+    commit: { type: "boolean" },
   });
   if (positionals.length > 2) {
     throw new UsageError("braid log takes an id and one text (quote it)");
   }
-  const thread = str(values, "thread");
+  // Without --thread the log is the caller's own: the thread T3 runs this command in (`T3CODE_THREAD_ID`), else `user`.
+  const host = env["T3CODE_THREAD_ID"];
+  const thread = str(values, "thread") ?? (host === undefined || threadShort(host) === null ? undefined : host);
   const short = threadShort(thread);
   if (short === null) {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
   }
   const { item } = find(loadBraids(root), positionals[0], "braid log");
   const text = input("braid log", values, cwd, positionals[1]);
+  const commit = values["commit"] === true;
+  const ownStaged: string[] = [];
+  if (commit) {
+    if (gitSync(root, ["symbolic-ref", "-q", "HEAD"]).status !== 0) {
+      throw new GitError("--commit needs a branch; nothing changed");
+    }
+    // This thread's own log files, of any date, are what --commit commits together, so they aren't "other" changes.
+    const own = (n: string) => n.startsWith(`${item.folder}/log-`) && n.endsWith(`-${short}.md`);
+    const staged = gitSync(root, ["diff", "--cached", "--name-only"]);
+    const all = staged.stdout.split("\n").filter((n) => n !== "");
+    ownStaged.push(...all.filter(own));
+    const names = all.filter((n) => !own(n));
+    if (staged.status !== 0 || names.length > 0) {
+      throw new GitError(`--commit refused, nothing changed: other changes are staged (${names.join(", ") || "git diff --cached failed"}); commit or unstage them first`);
+    }
+  }
   const name = appendLog(join(root, item.folder), short, text, values["checkpoint"] === true, now());
   const path = `${item.folder}/${name}`;
   const add = gitSync(root, ["add", "--", path]);
   if (add.status !== 0) {
     throw new GitError(`wrote ${path} but git add failed: ${(add.stderr || String(add.error ?? "")).trim()}`);
   }
-  return `Logged ${item.brief.id}: ${path}\n`;
+  if (!commit) {
+    return `Logged ${item.brief.id}: ${path} (staged, not committed)\n`;
+  }
+  const files = [path, ...ownStaged.filter((n) => n !== path)];
+  const named = files.length > 1 ? `, with ${files.slice(1).join(", ")}` : "";
+  const done = gitSync(root, ["commit", "-m", `docs(braids): log ${item.brief.id}`, "--", ...files]);
+  if (done.status !== 0) {
+    throw new GitError(`wrote and staged ${path} but git commit failed: ${(done.stderr || done.stdout || String(done.error ?? "")).trim()}`);
+  }
+  const push = gitSync(root, ["push", "-u", "origin", "HEAD"]);
+  if (push.status !== 0) {
+    throw new GitError(`committed ${path} locally, but the push failed: ${(push.stderr || String(push.error ?? "")).trim().replace(/\.$/, "")}. Push it with: git push -u origin HEAD`);
+  }
+  return `Logged ${item.brief.id}: ${path} (committed and pushed${named})\n`;
 }
 
 export function reportItem(root: string, cwd: string, args: readonly string[]): string {

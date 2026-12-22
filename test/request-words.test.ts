@@ -197,4 +197,8 @@ test("an old all-digit code still resolves by q-code, by name and, when no item 
   open("0001/A", "q-0002", "calm otter");
   assert.throws(() => Cmd.etaCommand(w.root, ["0002", "2h"]), /0002 is an item/);
   assert.match(Cmd.withdrawCommand(w.root, ["0002", "--why", "no"]), /^0002: no open request/);
+  // So does a number a request's own item has, though no braid does.
+  open("0001/A", "q-7777", "blue door");
+  open("7777", "q-abcd", "green hill");
+  assert.throws(() => Cmd.etaCommand(w.root, ["7777", "2h"]), /7777 is an item/);
 });

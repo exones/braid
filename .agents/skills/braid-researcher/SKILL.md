@@ -49,4 +49,6 @@ End with this as your last chat message; your host returns it to the caller; sen
 
 The caller puts the findings into its `report.md` or brief and the sources into the item's `sources.md`.
 
+A `Hold from …` text wins over every queued or woken task until `Go from …`: do what it says, ending with its `Held:` line.
+
 Never commit, push, edit the repository or launch agents.

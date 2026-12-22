@@ -1,0 +1,9 @@
+repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 20% busy, processes {"codex":2,"node":6,"claude":10,"pwsh":4}, free disk 358 GB; CPU per round: 30 17 35 50 94 54 15 23
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+check | 1.38 s (1.19 s–3.12 s) n=7 | 1.49 s (1.10 s–2.48 s) n=7 | 1.51 s (1.19 s–1.93 s) n=7 | 0 | 0 | n/a | can't decide 1.07x: ranges touch | can't decide 1.09x: ranges touch
+view | 3.11 s (2.81 s–4.39 s) n=7 | 2.76 s (2.21 s–3.60 s) n=7 | 3.15 s (2.50 s–4.67 s) n=7 | 15 | 1 | n/a | can't decide 0.89x: ranges touch | same 1.01x: medians within 5%, A/A not run, ranges overlap
+autonomy | 3.45 s (2.57 s–4.83 s) n=7 | 3.13 s (2.20 s–3.83 s) n=7 | 2.66 s (2.47 s–3.78 s) n=7 | 17 | 0 | n/a | can't decide 0.91x: ranges touch | can't decide 0.77x: ranges touch
+requests | 5.19 s (3.89 s–9.50 s) n=7 | 3.91 s (3.12 s–6.30 s) n=7 | 6.34 s (4.82 s–9.39 s) n=7 | 32 | 1 | n/a | can't decide 0.75x: ranges touch | can't decide 1.22x: ranges touch

@@ -85,7 +85,7 @@ test("who answered and the PM's reason round-trip, and show in the history, deci
   const code = codeOf(R.askCommand(w.root, ["--context", "Why.", "0002", "Ship the CLI flag as --from?", "--kind", "decision"]));
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "pm"]), /--from pm needs --reason/);
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--reason", "x"]), /--reason is the PM's: add --from pm/);
-  assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "board"]), /--from is user or pm/);
+  assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "board"]), /--from is user, pm or coordinator/);
   const out = R.answerCommand(w.root, w.root, [code, "--from", "pm", "--reason", "the user chose names like this   before", "--file", file(w.root, "Yes, --from.")]);
   assert.match(out, new RegExp(`^${nameOf(w.root, code)} 0002: answered by the PM: Yes, --from\\.\\n$`));
   const e = record(w.root, code).events.find((x) => x.event === "answered");
@@ -140,7 +140,7 @@ test("ask --to a braid number and --done-when: stored, shown; a pr: condition is
   assert.throws(() => R.askCommand(w.root, ["--context", "Why.", "0001", "x", "--done-when", "soon"]), /--done-when is answered, pr:<n>, braid:<number> or time:<iso>/);
   const listed = R.requestsCommand(w.root, [], { gh: w.opts.gh });
   assert.match(listed, /0001  question  \d+[mhd]  blocks 0001\/A · decide  done when pr:5  Wait for strand A's PR/);
-  assert.match(listed, /0001\/A  question  \d+[mhd]  (blocks [^·]+ · )?waits for 0002  to braid 0002  done when braid:0002  Does 0002/);
+  assert.match(listed, /0001\/A  question  \d+[mhd]  blocks 0001\/A · waits for 0002  to braid 0002  done when braid:0002  Does 0002/);
   // Not the user's: the board neither shows it as theirs nor pushes it.
   const sig = readSignals(w.root, { status: { state: "unavailable", reason: "test" }, prs: new Map() });
   assert.deepEqual([sig.requests.has("0001/A"), sig.requests.has("0001")], [false, true]);

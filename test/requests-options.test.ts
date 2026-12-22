@@ -101,7 +101,7 @@ test("braid answer <handle> <letter> records the stored option's text, in any ca
   const two = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Go on?", "--option", "Yes", "--option", "No"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [two, "--file", fileOf(w.root, "A\n")]), /answered by the user: A\. Yes\n$/);
   const free = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Go on?", "--option", "Yes"], w.opts));
-  assert.match(Cmd.answerCommand(w.root, w.root, [free, "C"]), /answered by the user: C\n$/, "no option C: recorded as given");
+  assert.throws(() => Cmd.answerCommand(w.root, w.root, [free, "C"]), /has no option C \(it has A\)/, "a lone letter with no such option is refused");
   const text = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [text, "A"]), /answered by the user: A\n$/, "no options stored: a letter stays a letter");
   const named = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
@@ -120,11 +120,13 @@ test("a look request opens, lists and answers; it reads FYI, never as a decision
   assert.equal(Rec.actOf("look"), "FYI");
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const card = b.braids.find((c: any) => c.id === "0002");
-  assert.equal(card.lane, "Waiting");
-  assert.equal(card.reason, "look");
-  assert.equal(card.need.kind, "look");
-  assert.equal(card.need.act, "FYI");
-  assert.deepEqual(card.need.blocks, []);
+  // An FYI blocks nothing (0149): the item keeps the lane its other state gives, and the FYI is its quiet line and a request.
+  assert.notEqual(card.lane, "Waiting");
+  assert.equal(card.need, null);
+  assert.equal(card.pm.fyi, true);
+  assert.equal(card.asks[0].kind, "look");
+  assert.equal(card.asks[0].act, "FYI");
+  assert.deepEqual(card.asks[0].blocks, []);
   assert.deepEqual(marks.reasonIcon("look"), { kind: "look", tooltip: "FYI: for you to see; nothing waits on it" });
   const [push] = message.pushesOf(b);
   assert.deepEqual([push.tags, push.priority], [["eye"], "default"]);
@@ -132,7 +134,7 @@ test("a look request opens, lists and answers; it reads FYI, never as a decision
   assert.equal(record(w.root, code).state, "answered");
   // The PM's own look pushes at default priority too.
   Cmd.askCommand(w.root, ["--context", "Why.", "0001", "FYI: billing moved", "--by", "pm", "--kind", "look", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
-  const pm = message.pushesOf(model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github))).find((p: any) => p.item.startsWith("0001#") && p.title.endsWith("the PM asks"));
+  const pm = message.pushesOf(model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github))).find((p: any) => p.item.startsWith("0001#") && p.title.endsWith("FYI from the PM"));
   assert.deepEqual([pm.tags, pm.priority], [["compass"], "default"]);
 });
 
@@ -169,4 +171,28 @@ test("braid ask --context-file - reads the context from standard input", () => {
   git(w.root, "fetch", "-q", "origin");
   const code = codeOf(r.stdout);
   assert.equal(record(w.root, code).context, "From **stdin**\n\nsecond paragraph");
+});
+
+test("a lone letter that names no stored option is refused, and writes nothing", () => {
+  const w = world();
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "--option", "Half-up", "--option", "Banker's", "0001", "Which rounding?"]));
+  for (const letter of ["D", "e.", "c)"]) {
+    assert.throws(() => Cmd.answerCommand(w.root, w.root, [code, "--file", fileOf(w.root, letter)]), /has no option [CDE] \(it has A, B\): give one of them, or the answer in words; nothing changed/, letter);
+  }
+  assert.equal(record(w.root, code).state, "open");
+  Cmd.answerCommand(w.root, w.root, [code, "--file", fileOf(w.root, "b")]);
+  assert.equal(record(w.root, code).events.find((e: { event: string }) => e.event === "answered").text, "B. Banker's");
+});
+
+test("a programme request without --thread or a host thread takes the plan's PM thread", () => {
+  const w = world();
+  const plan = ["---", "programme: demo", "title: Demo", "goal: g", "state: running", "thread: thread-pm-12345678", "rows:", "  - P1 | 0001 | Alpha | running", "---", ""].join("\n");
+  git(w.root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(w.root, "pm"), { recursive: true });
+  writeFileSync(join(w.root, "pm", "demo.md"), plan);
+  git(w.root, "add", "pm/demo.md");
+  git(w.root, "commit", "-q", "-m", "docs(pm): plan");
+  git(w.root, "switch", "-q", "-");
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "pm/demo", "Pick a name"], { env: {} }));
+  assert.equal(record(w.root, code).thread, "thread-pm-12345678");
 });

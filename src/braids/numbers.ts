@@ -4,7 +4,8 @@
 // under braids/ in the history of a local or remote-tracking branch (not other refs, such
 // as T3's checkpoints under refs/t3), including folders deleted since. So a number used on
 // another branch or in a sibling worktree, or given once and removed, is never handed out again.
-import { gitSync } from "./gitio.js";
+import { compareLetters, letterAfter } from "./letters.js";
+import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_FOLDER, STRAND_FOLDER } from "./store.js";
@@ -20,7 +21,7 @@ export interface Taken {
 }
 
 function git(root: string, args: readonly string[]) {
-  return gitSync(root, args, { maxBuffer: 256 * 1024 * 1024 });
+  return gitSync(root, args, { maxBuffer: GIT_MAX_BUFFER });
 }
 
 function isRepository(root: string): boolean {
@@ -52,7 +53,7 @@ function add(map: Map<string, Set<string>>, number: string, letter: string): voi
   map.set(number, set);
 }
 
-const PATH = /(?:^|\/)braids\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/([A-Z])-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/|$))?/;
+const PATH = /(?:^|\/)braids\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/([A-Z]{1,2})-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/|$))?/;
 
 /** Reads the braid folders and their strand folders under `<dir>/braids`; a missing or unreadable folder adds nothing. */
 function readFolder(dir: string, numbers: Set<number>, letters: Map<string, Set<string>>): void {
@@ -131,8 +132,6 @@ export function nextNumber(taken: Taken): string | null {
 
 /** The next strand letter for braid `number`: one after the highest taken. */
 export function nextLetter(taken: Taken, number: string): string | null {
-  const used = [...(taken.letters.get(number) ?? [])].sort();
-  const last = used.at(-1);
-  const next = last === undefined ? "A" : String.fromCharCode(last.charCodeAt(0) + 1);
-  return next > "Z" ? null : next;
+  const used = [...(taken.letters.get(number) ?? [])].sort(compareLetters);
+  return letterAfter(used.at(-1));
 }

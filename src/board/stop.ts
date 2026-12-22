@@ -152,6 +152,6 @@ export function stillPush(braid: string, hold: boolean, still: readonly StopThre
     body: `Still working: ${still.map((s) => stopItem(s, targets)).join(", ")}. Open their threads and stop them by hand if needed.`,
     tags: ["warning"],
     priority: "high",
-    click: null,
+    thread: null,
   };
 }

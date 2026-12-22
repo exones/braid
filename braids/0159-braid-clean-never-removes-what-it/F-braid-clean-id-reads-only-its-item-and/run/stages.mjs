@@ -1,0 +1,15 @@
+import { loadLiveBraids } from "../../../../dist/braids/branches.js";
+import { readGithub, runGh } from "../../../../dist/board/github.js";
+import { readSignals } from "../../../../dist/board/signals.js";
+import { readPlans } from "../../../../dist/board/plans.js";
+import { readT3 } from "../../../../dist/board/t3.js";
+import { readCacheMs } from "../../../../dist/board/ghcache.js";
+const root = process.argv[2];
+const T = async (n, f) => { const t = performance.now(); const r = await f(); console.log(n.padEnd(12), ((performance.now() - t) / 1000).toFixed(2), "s"); return r; };
+const braids = await T("braids", () => loadLiveBraids(root, undefined, undefined, []));
+console.log("braids", braids.length);
+const gh = await T("github", () => readGithub(root, runGh, 0, readCacheMs()));
+console.log("gh", gh.status.state, gh.prs.size);
+await T("signals", () => readSignals(root, gh));
+await T("plans", () => readPlans(root));
+await T("t3", () => readT3(root));

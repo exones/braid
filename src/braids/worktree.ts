@@ -4,7 +4,7 @@
 // so its callers can keep what they made of it. The CLI commands keep `fsTree`.
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { BRAID_FOLDER, LOG_FILE, STRAND_FOLDER, type WorkingFiles } from "./store.js";
+import { BRAID_FOLDER, LOG_FILE, setPrimedFiles, STRAND_FOLDER, type WorkingFiles } from "./store.js";
 
 type Entry = { readonly name: string; readonly isDir: boolean };
 
@@ -147,4 +147,48 @@ export async function readWorkingTree(root: string): Promise<WorkingFiles> {
   const next = await snapshot(root, last.get(key));
   last.set(key, next);
   return next.tree;
+}
+
+/**
+ * Reads `braids/` ahead for a command that reads the working tree with `fsTree`: every folder's listing and every
+ * `brief.md`, with parallel reads (190 ms one after another against 50 ms for 1,276 briefs, 0152/I), and hands them to
+ * `fsTree`. A folder with a link in it, one that can't be listed, and a brief that can't be read are left out, so `fsTree`
+ * reads them as before. Call it once at a read-only command's start; the answer is the working tree at that moment.
+ */
+export async function primeWorkingTree(root: string): Promise<void> {
+  const base = resolve(root);
+  const dirs = new Map<string, readonly Entry[]>();
+  const files = new Map<string, string>();
+  const jobs: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    let found;
+    try {
+      found = await readdir(join(base, dir), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    if (found.some((e) => e.isSymbolicLink())) {
+      return;
+    }
+    dirs.set(dir, found.map((e) => ({ name: e.name, isDir: e.isDirectory() })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)));
+    for (const e of found) {
+      if (e.isFile() && e.name === "brief.md") {
+        jobs.push(`${dir}/${e.name}`);
+      }
+    }
+    await Promise.all(found.filter((e) => e.isDirectory()).map((e) => walk(`${dir}/${e.name}`)));
+  };
+  await walk("braids");
+  await limited(
+    jobs,
+    async (file) => {
+      try {
+        files.set(file, await readFile(join(base, file), "utf8"));
+      } catch {
+        // read again by `fsTree`
+      }
+    },
+    16,
+  );
+  setPrimedFiles({ root: base, dirs, files });
 }

@@ -2,7 +2,7 @@
 
 All accessed 2026-12-04. "Read" says how much was read. Papers S1 to S8 were read from their PDF text (extracted with `pdftotext`) by section; the quotes in `report.md` were checked against that text. Web pages S9 to S29 were read by a fetch subagent that returned verbatim quotes; claims taken only from a fetch summary (not verbatim) are not used.
 
-Field lessons `[L1]` to `[L19]` are in [../lessons-sfil.md](../lessons-sfil.md); `[M1]` is the calculation in [run/small-n.py](run/small-n.py), output in [run/small-n.out.txt](run/small-n.out.txt).
+Field lessons `[L1]` to `[L19]` are in [../lessons-client-a.md](../lessons-client-a.md); `[M1]` is the calculation in [run/small-n.py](run/small-n.py), output in [run/small-n.out.txt](run/small-n.out.txt).
 
 ## Methodology papers
 

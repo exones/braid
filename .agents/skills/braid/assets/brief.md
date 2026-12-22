@@ -4,7 +4,7 @@ An item is a braid (`0012`) or one of its strands (`0012/A`): a folder under `br
 
 ## Fields
 
-- `status`: `Outline`, `To Do`, `In Progress` or `Done` (workflow, "Items are braids").
+- `status`: `Backlog`, `Planned`, `Working`, `Done` or `Dropped` (workflow, "Items are braids"); `braid new` writes `Planned` (`--status Backlog` for an outline). Change it only with `braid edit <id> --status`, `braid backlog` or `braid drop`, never by hand.
 - `labels`: `kind:story|task|spike` and `tier:S|M|L` (workflow, "Tiers"), plus `ui` for new or noticeably changed user-facing UI, `experiment` for an item whose proof is a comparison or measurement (its worker and reviewer load braid-experimenter), and `ask:<key>` for each [stop case](../references/stop-cases.md) the plan already shows.
 - `dependencies`: real prerequisites only. `order`: run order among a braid's strands, 10, 20, 30, so one can slot in between.
 - `related`: braids only; set as the skill's "Plan" step 3 says. Each link also gets a line under "Already decided".
@@ -109,7 +109,7 @@ Needs the user: <none, or per stop case `<key>: <what it is about, then what is 
 
 ## Impact
 
-- <shared piece changed>: <its users outside the item>; <what changes for them>, or the single line `none`
+- <area>: <what exactly; a shared piece with its other readers and writers and the search that found them>, or the single line `no impact outside its own code` (rules: braid-worker)
 
 ## Verified
 

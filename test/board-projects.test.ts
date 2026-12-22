@@ -32,6 +32,8 @@ interface Member {
 interface Card {
   id: string;
   lane: string;
+  heldFrom?: string | null;
+  heldByLimit?: string | null;
   project?: string;
 }
 interface Board {
@@ -117,7 +119,7 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   const { get } = await serve(() => members);
   const all = await get<All>("api/all");
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "To Do", "Done"]);
+  assert.deepEqual(all.body.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api"]);
   const demo = await get<Board>("api/board?project=demo");
   const api = await get<Board>("api/board?project=api");
@@ -349,8 +351,10 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   const acted: unknown[] = [];
   const { get, act } = await serve({ ...src, action: () => (body) => (acted.push(body), { ok: true }) });
   const served = await get<Board>("api/board");
-  const github = await src.github(false);
-  const own = model.toBoard(src.repo, await src.braids(), github, await src.t3(false), (src as unknown as { signals(g: unknown): unknown }).signals(github), (src as unknown as { start(): unknown }).start());
+  // The folder's own board, read as every reader reads it: the holds of its programmes are put over their braids there (0180).
+  const { readInputs } = (await load("../dist/board/inputs.js")) as { readInputs(s: unknown): Promise<{ braids: never; github: never; t3: never; sig: never; start: never }> };
+  const good = await readInputs(src);
+  const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start);
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
   assert.equal(served.body.project, "demo");
@@ -467,7 +471,9 @@ test("the demo serves four projects, one of them not ready and one whose read fa
   assert.ok(all.body.braids.some((c) => c.project === "mail"), "the last good snapshot's cards still show");
   const notes = all.body.projects.find((p) => p.name === "notes");
   assert.ok((notes?.problems.length ?? 0) > 0, "notes isn't ready");
-  assert.deepEqual(all.body.projects.find((p) => p.name === "api")?.problems, []);
+  // 0150: api has a strand braid can't read; the note lists the error and the rest of its cards are read.
+  assert.deepEqual(all.body.projects.find((p) => p.name === "api")?.problems.map((p) => p.key), ["check"]);
+  assert.equal((all.body.braids.find((c) => c.project === "api" && c.id === "0003") as unknown as { strands: { id: string; reason: string }[] }).strands.find((s) => s.id === "0003/A")?.reason, "unreadable");
 });
 
 test("a roster that can't be read while the board runs keeps the projects as they were", async () => {

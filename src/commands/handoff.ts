@@ -2,7 +2,7 @@
 // working tree), so a fresh coordinator session on the main checkout finds it from the number alone (.agents/skills/braid/references/handoff.md).
 import { loadKnownBraids } from "../braids/branches.js";
 import { treeOf } from "../braids/branches.js";
-import { UsageError, normaliseId } from "./braids.js";
+import { UsageError, normaliseId } from "./usage-error.js";
 
 export function handoffCommand(root: string, args: readonly string[]): string {
   if (args.length !== 1) {

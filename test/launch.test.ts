@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -83,6 +84,43 @@ test("a worker launch starts the branch with no worktree and prints the delegate
   assert.equal(events(root).length, 1);
 });
 
+test("a launch on a braid with a wait for the PM's go recorded before 0171 lifts it (0145): the go has come", async () => {
+  const { root, opts } = project();
+  const Rec = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown; loadRequests: (root: string) => { state: string; queue?: object }[]; loadRecord: (root: string) => { requests: { queue?: object; state: string; events: { by: string; text?: string }[] }[] } };
+  // The record as `braid wait --for pm` wrote it before 0171.
+  Rec.openRequest(root, { id: "0001", kind: "question", text: "the PM's go for 0001/B", at: NOW.toISOString(), thread: "mcp:launch:coord1234", to: "self", doneWhen: "queued", queue: { for: "pm", until: null } });
+  assert.equal(Rec.loadRequests(root).filter((r) => r.queue !== undefined).length, 1);
+  const { code, stderr } = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(code, 0);
+  assert.match(stderr, /^lifted the queue of 0001: \S+\n$/);
+  const lifted = Rec.loadRecord(root).requests.find((r) => r.queue !== undefined);
+  assert.deepEqual([lifted?.state, lifted?.events.at(-1)?.by, lifted?.events.at(-1)?.text], ["met", "coordinator", "launched worker 0001/B"]);
+  const again = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(again.stderr, "", "nothing left to lift");
+});
+
+test("a worker launch on a started braid in its programme's line is refused; a reviewer launch is not and leaves the line as it was (0171)", async () => {
+  const { root, opts } = project();
+  // pm/demo on origin, with 0001 (started) in its rows and its line.
+  const plan = ["---", "programme: demo", "title: Demo", "goal: g", "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "queue:", "  - 0001", "---", ""].join("\n");
+  git(root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm", "demo.md"), plan);
+  git(root, "add", "pm/demo.md");
+  git(root, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(root, "push", "-q", "origin", "pm/demo");
+  git(root, "switch", "-q", "main");
+  const commits = () => git(root, "rev-list", "--count", "origin/pm/demo").trim();
+  const before = commits();
+  await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 has started and stands in the line of pm\/demo, at place 1 of 1: wait for the PM's continue \(braid queue --take takes it out\); a reviewer or researcher may still launch; nothing was started/);
+  assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "", "no branch was made");
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const review = await run(root, ["0001/B", "--role", "review", "--thread", "mcp:launch:coord1234", "--pr", "7"], { ...opts, gh: () => ok(pr) });
+  assert.equal(review.code, 0);
+  git(root, "fetch", "-q", "origin");
+  assert.equal(commits(), before, "the line is as it was");
+  assert.ok(git(root, "show", "origin/pm/demo:pm/demo.md").includes("queue:\n  - 0001"));
+});
 test("a second worker launch is a no-op start and prints the same input", async () => {
   const { root, opts } = project();
   const args = ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"];
@@ -108,7 +146,7 @@ test("the model follows the item's tier: a tier L worker reads the L line, and o
 
 test("a review launch prints the PR, head and focus, with the reviewer's options as an object", async () => {
   const { root, opts } = project();
-  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "h", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
   const { json, code } = await run(root, ["0001/B", "--role", "review", "--thread", "mcp:launch:coord1234", "--pr", "7", "--focus", "the edge cases"], { ...opts, gh: () => ok(pr) });
   assert.equal(code, 0);
   assert.ok(json);
@@ -121,6 +159,20 @@ test("a review launch prints the PR, head and focus, with the reviewer's options
   assert.ok(task.includes("https://github.com/x/y/pull/7, head abcdef01. Focus: the edge cases."));
   assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "", "a review starts nothing");
   await assert.rejects(run(root, ["0001/B", "--role", "review"], opts), /needs --pr/);
+});
+
+test("a review launch with a PR URL names that repository's PR; a bare number whose head isn't the item's branch is refused", async () => {
+  const { root, opts } = project();
+  const other = { number: 16, url: "https://github.com/o/data/pull/16", state: "OPEN", baseRefName: "main", headRefName: "braid/0001/B-second-one", headRefOid: "0123456789abcdef0123456789abcdef01234567" };
+  const calls: string[][] = [];
+  const gh = (_r: string, a: readonly string[]) => (calls.push([...a]), ok(other));
+  const out = await run(root, ["0001/B", "--role", "review", "--pr", "https://github.com/o/data/pull/16"], { ...opts, gh });
+  assert.ok((out.json?.["task"] as string).includes("PR: https://github.com/o/data/pull/16, head 01234567."));
+  assert.deepEqual(calls[0]?.slice(0, 5), ["pr", "view", "16", "--repo", "o/data"]);
+  // The same number here is another item's PR in this repository: refused, nothing started.
+  const here = { ...other, url: "https://github.com/x/y/pull/16", headRefName: "braid/0002-other" };
+  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "16"], { ...opts, gh: () => ok(here) }), /PR #16 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "nope"], opts), /PR number or a PR URL/);
 });
 
 test("a research launch is shared, carries the question, and starts nothing", async () => {
@@ -138,7 +190,7 @@ test("a research launch is shared, carries the question, and starts nothing", as
 
 test("an item labelled experiment names braid-experimenter in its worker and review tasks; research and unlabelled items don't", async () => {
   const line = "Also use the braid-experimenter skill (sibling folder): this item measures or compares.";
-  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "h", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
   const task = async (root: string, opts: object, role: string) => {
     const extra = role === "review" ? ["--pr", "7"] : role === "research" ? ["--question", "Which?"] : ["--thread", "mcp:launch:coord1234"];
     const { json } = await run(root, ["0001/B", "--role", role, ...extra], { ...opts, gh: () => ok(pr) });
@@ -157,7 +209,8 @@ test("an item labelled experiment names braid-experimenter in its worker and rev
 
 test("--child records the child with its role and the checkout T3 gives; braid review records a review; old records read as review", async () => {
   const { root, opts } = project();
-  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/abc", worktreePath: "C:/t3/wt", pendingRequestCount: 0 } }));
+  // Each child has a checkout of its own: a second child in the worker's folder is refused (0159/A).
+  const t3 = (_root: string, args: readonly string[]) => Promise.resolve(ok({ thread: args[2] === "mcp:child:worker0001" ? { branch: "t3/abc", worktreePath: "C:/t3/wt", pendingRequestCount: 0 } : { branch: "t3/def", worktreePath: "C:/t3/wt2", pendingRequestCount: 0 } }));
   const out = await launchCommand(root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0001"], { ...opts, t3 });
   assert.match(out.stdout, /0001\/B: worker thread mcp:child:worker0001 recorded \(checkout C:\/t3\/wt, branch t3\/abc\)/);
   await reviewCommand(root, ["0001/B", "--thread", "mcp:child:review0001"], { t3 });
@@ -167,6 +220,14 @@ test("--child records the child with its role and the checkout T3 gives; braid r
   mkdirSync(join(root, ".braid"), { recursive: true });
   writeFileSync(reviewsFile(root), JSON.stringify([{ id: "0001/B", thread: "old-thread-1", at: "2026-01-01T00:00:00.000Z" }]));
   assert.equal(childRole(loadReviews(root)[0] as object), "review");
+});
+
+test("--child for a research child records its role; it works in its parent's checkout", async () => {
+  const { root, opts } = project();
+  const t3 = () => Promise.resolve(ok({ thread: { branch: null, worktreePath: null, pendingRequestCount: 0 } }));
+  const out = await launchCommand(root, ["0001/B", "--role", "research", "--child", "mcp:child:research0001"], { ...opts, t3 });
+  assert.match(out.stdout, /0001\/B: research thread mcp:child:research0001 recorded \(shared checkout/);
+  assert.deepEqual(loadReviews(root).map((r) => [r.id, r.thread, r.role, childRole(r)]), [["0001/B", "mcp:child:research0001", "research", "research"]]);
 });
 
 test("bad arguments are usage errors that start nothing", async () => {
@@ -265,8 +326,104 @@ test("Done is read as the board reads it: a merged PR frees a slot though the br
   await assert.rejects(run(root, ["0005", "--role", "sprinter", "--thread", PM], { ...opts, gh: prList(["0003", "OPEN"]) }), /already in flight/);
 });
 
+test("a dropped fast-lane fix frees its slot like a merged one (0162/A)", async () => {
+  const { root, opts } = await threeInFlight();
+  const file = join(root, "braids/0003-story/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("status: To Do", "status: Dropped"));
+  git(root, "commit", "-q", "-am", "0003 dropped");
+  assert.equal((await run(root, ["0005", "--role", "sprinter", "--thread", PM], opts)).code, 0, "0003 dropped: two in flight");
+});
+
 test("a sprinter --child without --thread is refused and records nothing", async () => {
   const { root, opts } = fastProject();
   await assert.rejects(launchCommand(root, ["0002", "--role", "sprinter", "--child", "mcp:child:sprinter0002"], { ...opts, t3: t3shows }), /needs --thread/);
   assert.deepEqual(loadReviews(root), []);
+});
+
+// 0134: a sprinter launch warns when no running programme names its PM thread, and refuses while the story's branch is checked out.
+test("a sprinter launch warns on stderr when no running plan has the PM thread, still printing the launch; a plan that names it is quiet", async () => {
+  const { root, opts } = fastProject();
+  const bare = await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts);
+  assert.equal(bare.code, 0);
+  assert.ok(bare.json, "the launch is still printed");
+  assert.equal(bare.stderr, `warning: no running programme has the PM thread ${PM} in its plan, so the board ties this sprinter to none\n`);
+  git(root, "switch", "-q", "-c", "pm/p");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm/p.md"), ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | - | Later | planned", "---", ""].join("\n"));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "plan");
+  git(root, "switch", "-q", "main");
+  assert.equal((await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts)).stderr, "");
+});
+
+test("a sprinter launch is refused, starting nothing, while the story's branch is checked out in a worktree, naming the folder", async () => {
+  const { root, opts } = fastProject();
+  const folder = join(root, "..", "wt-0002");
+  git(root, "branch", "braid/0002-story");
+  git(root, "worktree", "add", "-q", folder, "braid/0002-story");
+  await assert.rejects(launchCommand(root, ["0002", "--role", "sprinter", "--thread", PM], opts), (e: Error) => {
+    assert.match(e.message, /braid\/0002-story is checked out in .*wt-0002, so the sprinter's worker can't switch to it.*git worktree remove.*nothing was started/);
+    return true;
+  });
+  assert.deepEqual(loadReviews(root), [], "no record");
+  git(root, "worktree", "remove", folder);
+  assert.equal((await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts)).code, 0, "freed, it launches");
+});
+
+test("braid pr wait: a PR URL names its repository; --item refuses a bare number whose head isn't the item's branch", async () => {
+  const { prWaitCommand } = (await load("../../dist/commands/pr-wait.js")) as { prWaitCommand: (root: string, args: string[], opts: object) => Promise<{ code: number; stdout: string }> };
+  const { root } = project();
+  let clock = 0;
+  const calls: string[][] = [];
+  const view = (head: string) => ({ state: "OPEN", headRefOid: "a".repeat(40), statusCheckRollup: [], number: 3, url: "https://github.com/x/y/pull/3", headRefName: head });
+  const gh = (head: string) => (_r: string, a: readonly string[]) => (calls.push([...a]), ok(view(head)));
+  const bad = await prWaitCommand(root, ["3", "--item", "0001/B"], { gh: gh("braid/0002-other") });
+  assert.equal(bad.code, 2);
+  assert.match(bad.stdout, /PR #3 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  const url = await prWaitCommand(root, ["https://github.com/o/data/pull/3", "--item", "0001/B", "--timeout", "0.001"], { gh: gh("braid/0002-other"), sleep: async (ms: number) => void (clock += ms), now: () => clock });
+  assert.notEqual(url.code, 2, url.stdout);
+  assert.deepEqual(calls.at(-1)?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
+});
+
+test("a strand of an experiment-labelled braid gets the experimenter line too", async () => {
+  const { root, opts } = project();
+  git(root, "checkout", "-q", "braid/0001-alpha");
+  const file = join(root, "braids/0001-alpha/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("labels: []", "labels: ['experiment']"));
+  git(root, "commit", "-q", "-m", "braid label", "braids");
+  git(root, "push", "-q", "origin", "braid/0001-alpha");
+  git(root, "checkout", "-q", "main");
+  const { json } = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.match(json?.["task"] as string, /Also use the braid-experimenter skill/);
+});
+
+test("a launch of an item that is not ready names a command that accepts --force, and a wrong --item names the command asked for", async () => {
+  const { root, opts } = project();
+  // 0001/C waits for 0001/B; it needs labels, or the limits check stops before the ready check.
+  git(root, "checkout", "-q", "braid/0001-alpha");
+  const third = join(root, "braids/0001-alpha/C-third/brief.md");
+  writeFileSync(third, readFileSync(third, "utf8").replace("labels: []", "labels: ['kind:task', 'tier:M']"));
+  git(root, "commit", "-q", "-m", "labels of C", "braids");
+  git(root, "push", "-q", "origin", "braid/0001-alpha");
+  git(root, "checkout", "-q", "main");
+  await assert.rejects(run(root, ["0001/C", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts), /0001\/C is not ready: .* \(braid start 0001\/C --no-worktree --force starts it anyway\)/);
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "other", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  await assert.rejects(run(root, ["9999", "--role", "review", "--pr", "7"], { ...opts, gh: () => ok(pr) }), /no .*9999/);
+  const { itemBranch } = (await load("../../dist/commands/pr-ref.js")) as { itemBranch: (root: string, id: string, command: string) => Promise<string> };
+  await assert.rejects(itemBranch(root, "9999", "facts"), (error: Error) => error.message.includes("braid facts takes") && !error.message.includes("braid braid") && !error.message.includes("pr takes"));
+});
+
+test("braid launch --help prints its help line, and an unreadable brief names its file instead of an unexpected failure", () => {
+  const { root } = project();
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const help = spawnSync(process.execPath, [cli, "launch", "--help"], { cwd: root, encoding: "utf8" });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /^ {2}launch <id> --role /);
+  writeFileSync(join(root, "braids/0001-alpha/brief.md"), "---\nid: '0001'\ndelivery: story\n---\n");
+  git(root, "checkout", "-q", "-b", "bad");
+  git(root, "commit", "-q", "-m", "bad brief", "braids");
+  const bad = spawnSync(process.execPath, [cli, "launch", "0001/B", "--role", "research", "--question", "q"], { cwd: root, encoding: "utf8" });
+  assert.equal(bad.status, 2, bad.stderr);
+  assert.match(bad.stderr, /^error: braids\/0001-alpha\/brief\.md: /m);
+  assert.doesNotMatch(bad.stderr, /unexpected failure/);
 });

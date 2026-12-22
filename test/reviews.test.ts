@@ -95,12 +95,12 @@ function repo(): { root: string; env: Record<string, string>; wt: string } {
   return { root, env: { BRAID_WORKTREES_DIR: wt }, wt };
 }
 
-/** A fake T3: `thread list` lists no thread (children are never listed); `thread show` answers from `shown`, else "not found". */
-function t3(shown: Record<string, object>, calls: string[][] = []): T3Run {
+/** A fake T3: `thread list` lists `listed` (top-level threads; children are never listed); `thread show` answers from `shown`, else "not found". */
+function t3(shown: Record<string, object>, calls: string[][] = [], listed: object[] = []): T3Run {
   return (_root, args) => {
     calls.push([...args]);
     if (args[1] === "list") {
-      return Promise.resolve(ok([]));
+      return Promise.resolve(ok(listed));
     }
     const t = shown[args[2] ?? ""];
     return Promise.resolve(t === undefined ? unknown : ok({ thread: t }));
@@ -205,7 +205,7 @@ test("braid status shows a recorded running review thread as review running", as
   await reviewCommand(root, ["0001/B", "--thread", child(1)], { t3: t3({}) });
   const run = t3({ [child(1)]: { status: "running", relationshipToParent: "subagent", pendingRequestCount: 0 } });
   const out = await statusCommand(root, ["1"], { gh: () => ok([]), t3: run });
-  assert.match(out, /0001\/B {2}In Progress {2}Working .* thread review running /);
+  assert.match(out, /0001\/B {2}Working {2}Working .* thread review running /);
   assert.match(out, /0001\/C .* thread - /);
 });
 
@@ -312,7 +312,8 @@ test("clean leaves the recorded reviewers of an unmerged item alone", async () =
   const open = { number: 6, url: "https://github.com/o/r/pull/6", state: "OPEN", headRefName: "braid/0001/B-second", statusCheckRollup: [] };
   const shown = { [child(1)]: { status: "completed", relationshipToParent: "subagent", worktreePath: folders["aaa"], branch: "t3/aaa" } };
   const out = await cleanCommand(root, ["--yes"], { gh: () => ok([open]), t3: t3(shown) }, env);
-  assert.doesNotMatch(out, /review thread/);
+  assert.doesNotMatch(out, /^(removed|skip) .*review thread/m);
+  assert.match(out, /keep .*t3-aaa: the checkout of review thread .* of 0001\/B, whose PR is not merged/);
   assert.ok(existsSync(folders["aaa"] as string));
 });
 
@@ -537,7 +538,7 @@ test("a recorded running worker child is its item's worker with T3's link and pr
   const noPr = { status: { state: "ok" }, prs: new Map() };
   assert.equal(model.derive("In Progress", [], "0001/B", noPr, read, { now: new Date(), requests: new Map(), alarm: () => null }).activity, "agent");
   const out = await statusCommand(root, ["1"], { gh: () => ok([]), t3: run });
-  assert.match(out, /0001\/B {2}In Progress {2}Working .* thread running /);
+  assert.match(out, /0001\/B {2}Working {2}Working .* thread running /);
 });
 
 test("an item whose worker child finished while its PR's checks are pending doesn't read stalled", async () => {
@@ -627,8 +628,8 @@ test("a running research child is labelled research in status, the T3 snapshot a
   assert.deepEqual(view.providers[0]?.agents.map((a) => `${a.id}:${a.role}:${a.state}`), ["0001/B:researcher:running"]);
 });
 
-test("braid review of a thread in the caller's, the main or its parent's checkout records no folder or branch, and clean keeps it and names it", async () => {
-  const { root, env, folders, pr } = await mergedWithChildren(["coord", "par"]);
+test("braid review and braid launch --child refuse a child in the caller's, the main or its parent's checkout, and record nothing (0159/A)", async () => {
+  const { root, folders } = await mergedWithChildren(["coord", "par"]);
   const coord = folders["coord"] as string;
   const par = folders["par"] as string;
   git(coord, "checkout", "-q", "t3/coord");
@@ -641,28 +642,74 @@ test("braid review of a thread in the caller's, the main or its parent's checkou
     [child(3)]: sub(par, "t3/par", { parentThreadId: "parent-thread" }),
     "parent-thread": { status: "idle", worktreePath: par, branch: "t3/par" },
   });
-  assert.match(await reviewCommand(coord, ["0001/B", "--thread", child(1)], { t3: run }), /recorded \(no folder or branch recorded; braid clean keeps checkout .*t3-coord: it is the caller's own checkout\)/);
-  assert.match(await reviewCommand(coord, ["0001/B", "--thread", child(2)], { t3: run }), /it is the main checkout\)/);
-  assert.match((await launchCommand(root, ["0001/B", "--role", "worker", "--child", child(3)], { t3: run })).stdout, /t3-par: its parent thread parent-thread has the same checkout or branch\)/);
-  assert.deepEqual(loadReviews(root).map((r) => [r.folder, r.branch]), [[undefined, undefined], [undefined, undefined], [undefined, undefined]]);
-  const out = await cleanCommand(root, ["--yes"], { gh: () => ok([pr]), t3: run }, env);
-  assert.match(out, /removed 0001\/B: review thread .*: record only, kept checkout .*t3-coord: it is the caller's own checkout \(PR #6 merged\)/);
-  assert.match(out, /removed 0001\/B: worker thread .*: record only, kept checkout .*t3-par: its parent thread parent-thread /);
-  for (const path of [coord, par, join(root, "BRAID.md")]) {
-    assert.ok(existsSync(path), out);
-  }
-  assert.notEqual(git(root, "branch", "--list", "t3/coord"), "");
-  assert.notEqual(git(root, "branch", "--list", "t3/par"), "");
+  await assert.rejects(reviewCommand(coord, ["0001/B", "--thread", child(1)], { t3: run }), /t3-coord, which is the caller's own checkout: nothing was recorded.*braid launch 0001\/B --role research --child /s);
+  await assert.rejects(reviewCommand(coord, ["0001/B", "--thread", child(2)], { t3: run }), /which is the main checkout: nothing was recorded/);
+  await assert.rejects(launchCommand(root, ["0001/B", "--role", "worker", "--child", child(3)], { t3: run }), /t3-par, which is its parent thread parent-thread's checkout: nothing was recorded.*isolation: worktree/s);
   assert.deepEqual(loadReviews(root), []);
 });
 
-test("braid review records no folder that is already another recorded thread's", async () => {
+test("a child on the caller's branch in a folder of its own is recorded as kept, and clean keeps that checkout and names it", async () => {
+  const { root, env, folders, pr } = await mergedWithChildren(["coord", "kid"]);
+  const coord = folders["coord"] as string;
+  git(coord, "checkout", "-q", "t3/coord");
+  const run = t3({ [child(1)]: { status: "completed", relationshipToParent: "subagent", worktreePath: folders["kid"], branch: "t3/coord" } });
+  assert.match(await reviewCommand(coord, ["0001/B", "--thread", child(1)], { t3: run }), /recorded \(no folder or branch recorded; braid clean keeps checkout .*t3-kid: the caller's own checkout is on its branch t3\/coord\)/);
+  const out = await cleanCommand(root, ["0001/B", "--yes"], { gh: () => ok([pr]), t3: run }, env);
+  assert.match(out, /removed 0001\/B: review thread .*: record only, kept checkout .*t3-kid: the caller's own checkout is on its branch t3\/coord \(PR #6 merged\)/);
+  assert.ok(existsSync(coord));
+  assert.notEqual(git(root, "branch", "--list", "t3/coord"), "");
+  assert.deepEqual(loadReviews(root), []);
+});
+
+test("braid review refuses a folder that is already another recorded thread's", async () => {
   const { root } = repo();
   const folder = join(scratch, "t3-shared");
-  const run = t3({ [child(1)]: { status: "running", worktreePath: folder, branch: "t3/one" }, [child(2)]: { status: "running", worktreePath: folder, branch: "t3/one" } });
-  await reviewCommand(root, ["0001/B", "--thread", child(1)], { t3: run });
-  assert.match(await reviewCommand(root, ["0001/B", "--thread", child(2)], { t3: run }), /t3-shared: thread \S+ is recorded with that checkout or branch\)/);
-  assert.deepEqual(loadReviews(root).map((r) => r.folder), [folder, undefined]);
+  const run = t3({ [child(1)]: { status: "running", worktreePath: folder, branch: "t3/one" }, [child(2)]: { status: "running", worktreePath: folder, branch: "t3/two" } });
+  assert.match(await reviewCommand(root, ["0001/B", "--thread", child(1)], { t3: run }), /recorded \(checkout .*t3-shared, branch t3\/one\)/);
+  await assert.rejects(reviewCommand(root, ["0001/B", "--thread", child(2)], { t3: run }), /t3-shared, which is the checkout of review thread \S+ of 0001\/B: nothing was recorded/);
+  assert.deepEqual(loadReviews(root).map((r) => r.folder), [folder]);
+});
+
+test("kw5d: braid review run for a shared researcher from the coordinator's checkout is refused and names braid launch --role research", async () => {
+  const { root, folders } = await mergedWithChildren(["coord"]);
+  const coord = folders["coord"] as string;
+  git(coord, "checkout", "-q", "t3/coord");
+  const run = t3({ [child(1)]: { status: "running", relationshipToParent: "subagent", parentThreadId: "coord-thread", worktreePath: coord, branch: "t3/coord" }, "coord-thread": { status: "running", worktreePath: coord, branch: "t3/coord" } });
+  await assert.rejects(reviewCommand(coord, ["0001/B", "--thread", child(1)], { t3: run }), new RegExp(`a shared researcher is no review: braid launch 0001/B --role research --child ${child(1).replace(/[%:]/g, (c) => `\\${c}`)}`));
+  assert.deepEqual(loadReviews(root), []);
+  // The right command records it, sharing the checkout.
+  assert.match((await launchCommand(coord, ["0001/B", "--role", "research", "--child", child(1)], { t3: run })).stdout, /research thread .* recorded \(shared checkout/);
+});
+
+test("wap4: an old record whose folder is another record's is never removed, though T3 has forgotten its child", async () => {
+  const { root, env, folders, pr } = await mergedWithChildren(["aaa"]);
+  const aaa = folders["aaa"] as string;
+  // A worker of another item holds the folder; an older review record of 0001/B (made before refusals) holds it too. T3 knows neither thread.
+  recordReview(root, "0002", child(1), undefined, { folder: aaa, branch: "t3/aaa" }, "worker");
+  recordReview(root, "0001/B", child(2), undefined, { folder: aaa, branch: "t3/aaa" });
+  const src = { gh: () => ok([pr]), t3: t3({}) };
+  const dry = await cleanCommand(root, ["0001/B"], src, env);
+  assert.match(dry, new RegExp(`skip 0001/B: review thread ${child(2)}: checkout .*t3-aaa and branch t3/aaa \\(PR #6 merged\\): it is the checkout of worker thread ${child(1)} of 0002`));
+  const out = await cleanCommand(root, ["0001/B", "--yes"], src, env);
+  assert.match(out, /skip 0001\/B: review thread .*t3-aaa.*: it is the checkout of worker thread /);
+  assert.ok(existsSync(aaa), out);
+  assert.notEqual(git(root, "branch", "--list", "t3/aaa"), "");
+});
+
+test("9ufl: an old record whose folder is an idle thread's checkout in T3's list is never removed, though T3 has forgotten its child", async () => {
+  const { root, env, folders, pr } = await mergedWithChildren(["par"]);
+  const par = folders["par"] as string;
+  git(par, "checkout", "-q", "t3/par");
+  recordReview(root, "0001/B", child(1), undefined, { folder: par, branch: "t3/par" });
+  // The child is gone from T3; its parent, the coordinator, is idle and listed with its checkout.
+  const src = { gh: () => ok([pr]), t3: t3({}, [], [{ threadId: "coord-1", status: "idle", title: "a coordinator", worktreePath: par, branch: "t3/par" }]) };
+  const dry = await cleanCommand(root, [], src, env);
+  assert.doesNotMatch(dry, /would remove 0001\/B: review thread/);
+  assert.match(dry, /skip 0001\/B: review thread .*t3-par and branch t3\/par \(PR #6 merged\): T3 lists it as the checkout of thread coord-1/);
+  const out = await cleanCommand(root, ["--yes"], src, env);
+  assert.match(out, /skip 0001\/B: review thread .*t3-par.*: T3 lists it as the checkout of thread coord-1/);
+  assert.ok(existsSync(par), out);
+  assert.notEqual(git(root, "branch", "--list", "t3/par"), "");
 });
 
 test("clean keeps a parent's checkout that an older record, or T3 at clean time, gives as the child's", async () => {
@@ -678,4 +725,18 @@ test("clean keeps a parent's checkout that an older record, or T3 at clean time,
   assert.ok(existsSync(par));
   assert.notEqual(git(root, "branch", "--list", "t3/par"), "");
   assert.deepEqual(loadReviews(root), []);
+});
+
+test("clean keeps a merged sprinter's record on the day of the merge, for the programme's Sprinters section, and drops it the next day (0134)", async () => {
+  const { root, env } = await mergedWithChildren([]);
+  recordReview(root, "0001/B", child(1), undefined, null, "sprinter");
+  const pr = { ...merged(6, "braid/0001/B-second"), mergedAt: new Date(2026, 10, 19, 12, 0).toISOString() };
+  const src = { gh: () => ok([pr]), t3: t3({ [child(1)]: kid({ status: "completed" }) }) };
+  const same = await (cleanCommand as (...a: unknown[]) => Promise<string>)(root, ["--yes"], src, env, () => new Date(2026, 10, 19, 23, 0));
+  assert.match(same, new RegExp(`keep the record of 0001/B: sprinter thread ${child(1).replace(/[%.]/g, "\$&")}: PR #6 merged today`));
+  assert.equal(loadReviews(root).length, 1, "kept on the merge day");
+  resetGithubMemory();
+  const next = await (cleanCommand as (...a: unknown[]) => Promise<string>)(root, ["--yes"], src, env, () => new Date(2026, 10, 20, 8, 0));
+  assert.match(next, /removed 0001\/B: sprinter thread .*\(PR #6 merged\)/);
+  assert.deepEqual(loadReviews(root), [], "dropped the next day");
 });

@@ -10,7 +10,7 @@ How a braid's agents stop cleanly before a provider's usage limit and start agai
 
 ## On the board's texts
 
-- **Pause** (`Pause for <provider> …`): finish or undo the current step, commit and push, log a checkpoint, and end the turn with the `Paused:` line the text names (a worker its item id and head, a coordinator its number). Reply to no other thread. A coordinator messages no worker: the board paused them directly. Until a resume, a wake is noted, answered only as the text says, and the turn ends again.
+- **Pause** (`Pause for <provider> …`): do what it says, ending with the `Paused:` line it names. The board paused every agent itself: message no other thread. Until a resume, note each wake and end the turn again, as a hold text says too.
 - **The PM's summary** (`Direct pause: …`): launch nothing on that provider, note the pause in the plan file, end the turn. No reply.
 - **Resume** (`Resume: …`): check the state first (your checkpoint and log; a coordinator its branches, worktrees, threads and `braid next`), then go on. Run no `braid resume`.
 - **The PM's resume ask** (`… Paused braids: …`): resume each braid in your order with `braid resume <number> --limit`; it clears the board's record and sends each agent its resume text by code. `braid resume --limit --all` does every board pause of the repository.

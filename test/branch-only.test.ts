@@ -64,7 +64,7 @@ test("braid title works for a braid that exists only on its braid branch", { tim
 
 test("braid next finishes for a branch-only story and says it is a story", { timeout: 60_000 }, async () => {
   const out = await nextCommand(root, ["2"], src);
-  assert.match(out, /^none: 0002 is a story \(no strands\); status In Progress, no PR\n/);
+  assert.match(out, /^none: 0002 is a story \(no strands\); status Working, no PR\n/);
   assert.doesNotMatch(out, /all strands/);
 });
 

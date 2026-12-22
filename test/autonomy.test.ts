@@ -150,7 +150,7 @@ test("braid new and braid edit set and clear autonomy; a brief without it keeps 
   ok(root, "new", "Alpha", "--no-fetch");
   const folder = join(root, "braids/0001-alpha");
   const before = readFileSync(join(folder, "brief.md"), "utf8");
-  assert.equal(before, "---\nid: '0001'\ntitle: \"Alpha\"\nstatus: To Do\nlabels: []\ndependencies: []\ndelivery: epic\n---\n");
+  assert.equal(before, "---\nid: '0001'\ntitle: \"Alpha\"\nstatus: Planned\nlabels: []\ndependencies: []\ndelivery: epic\n---\n");
 
   ok(root, "edit", "1", "--autonomy", "steady");
   assert.equal(readFileSync(join(folder, "brief.md"), "utf8"), before.replace("delivery: epic\n", "delivery: epic\nautonomy: steady\n"));

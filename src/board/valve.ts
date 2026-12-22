@@ -21,10 +21,11 @@ import { McpError, type McpClient } from "../t3mcp/client.js";
 import { readT3Usage, stable, t3DbPath, type T3Thread } from "../usage/t3db.js";
 import { readLimits } from "../braids/limits.js";
 import type { BoardData, BraidCard, Signals } from "./model.js";
-import { checkerOf, type Programme } from "./programme.js";
+import { checkerOf, livePm, type Programme } from "./programme.js";
 import { readBrokeNow, writeBroke } from "./signals.js";
 import type { T3, T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
+import { recordEventRow } from "../trace/events.js";
 
 /** The three `limits:` keys of BRAID.md the valve reads. */
 export interface ValveLimits {
@@ -206,7 +207,7 @@ function coordinatorUnsafe(card: BraidCard, thread: string, t3: T3, sig: Signals
   if (agents.length > 0) {
     return `an agent of ${agents.map(([key]) => key).join(", ")} runs`;
   }
-  if (card.pause !== null) {
+  if (card.pause !== null || card.heldWith !== undefined) {
     return "the braid is paused or held";
   }
   if (sig.failures?.get(thread)?.kind === "limit") {
@@ -252,10 +253,10 @@ export function watched(board: BoardData, t3: T3, sig: Signals, usage: UsageOf |
     const unsafe = (requests: boolean) => coordinatorUnsafe(card, c.id, t3, sig, requests);
     out.push({ kind: "coordinator", who: card.id, thread: c.id, programme: card.programme, ref: null, items: t3.sizes?.get(c.id) ?? null, usage: usage?.(c.id) ?? null, unsafe: { size: unsafe(true), cache: unsafe(false), restart: unsafe(false) } });
   }
-  const only = board.programmes.filter((p) => p.section !== null).length === 1;
+  const only = board.programmes.filter(livePm).length === 1;
   for (const p of board.programmes) {
     const thread = p.thread;
-    if (p.section === null || thread === null || !live(thread)) {
+    if (!livePm(p) || thread === null || !live(thread)) {
       continue;
     }
     const unsafe = (requests: boolean) => pmUnsafe(p, thread, t3, only, requests);
@@ -325,8 +326,8 @@ export function markLong(board: BoardData, t3: T3, sig: Signals, usage: UsageOf 
   }
   return {
     ...board,
-    braids: board.braids.map((b) => (marks.has(`coordinator ${b.id}`) ? { ...b, long: marks.get(`coordinator ${b.id}`) ?? null } : b)),
-    programmes: board.programmes.map((p) => (marks.has(`pm ${p.slug}`) ? { ...p, long: marks.get(`pm ${p.slug}`) ?? null } : p)),
+    braids: board.braids.map((b) => (marks.has(`coordinator ${b.id}`) ? { ...b, valve: marks.get(`coordinator ${b.id}`) ?? null } : b)),
+    programmes: board.programmes.map((p) => (marks.has(`pm ${p.slug}`) ? { ...p, valve: marks.get(`pm ${p.slug}`) ?? null } : p)),
   };
 }
 
@@ -485,6 +486,7 @@ export function valve(opts: ValveOptions): Waker {
             continue;
           }
           asking.delete(w.thread);
+          recordEventRow(() => ({ at: Date.now(), kind: "valve-ask", actorThread: w.thread, exitCode: 0 }));
           writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: asked.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff: baseline, fresh: null, missing: null, manual: client === null });
           continue;
         }
@@ -502,6 +504,7 @@ export function valve(opts: ValveOptions): Waker {
           warn(`the fresh-session start of ${who} failed (${why}); retrying at each refresh`, `valve restart ${w.thread}`);
           continue;
         }
+        recordEventRow(() => ({ at: Date.now(), kind: "fresh-session", actorThread: w.thread, exitCode: 0 }));
         writeValve(root, w.thread, { ...(rec as ValveRecord), items: w.items, fresh: at.toISOString() });
       } catch (error) {
         warn(`the size valve of ${who} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record valve ${w.thread}`);

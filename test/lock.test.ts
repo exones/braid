@@ -19,6 +19,7 @@ const { locked, lockedAsync, takeOverStale, checkHeld } = (await import(stateUrl
   takeOverStale: (lock: string, staleMs?: number) => boolean;
   checkHeld: (name?: string) => void;
 };
+const { renameRetry } = (await import(stateUrl)) as { renameRetry: (from: string, to: string, rename?: (a: string, b: string) => void, pause?: (ms: number) => void) => void };
 const { writeBranch } = (await import(pathToFileURL(fileURLToPath(new URL("../dist/braids/gitbranch.js", import.meta.url))).href)) as {
   writeBranch: (root: string, b: object, change: () => { files: Map<string, string>; message: string }) => unknown;
 };
@@ -149,4 +150,19 @@ test("a branch write whose lock was taken over fails before it pushes or moves t
   assert.equal(spawnSync("git", ["rev-parse", "--verify", "-q", "refs/heads/data"], { cwd: root }).status, 1, "the local branch didn't move");
   assert.equal(run(join(base, "remote.git"), "branch", "--list", "data"), "", "nothing pushed");
   assert.equal(readFileSync(lock, "utf8"), "another writer");
+});
+
+test("a rename that fails for a moment (EPERM on Windows under load) is tried again; other errors and a lasting failure stand", () => {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  let calls = 0;
+  const pauses: number[] = [];
+  renameRetry("a", "b", () => { if (++calls < 4) throw fail("EPERM"); }, (ms) => pauses.push(ms));
+  assert.equal(calls, 4);
+  assert.equal(pauses.length, 3);
+  calls = 0;
+  assert.throws(() => renameRetry("a", "b", () => { calls++; throw fail("ENOENT"); }, () => {}), /ENOENT/);
+  assert.equal(calls, 1, "no retry for another error");
+  calls = 0;
+  assert.throws(() => renameRetry("a", "b", () => { calls++; throw fail("EBUSY"); }, () => {}), /EBUSY/);
+  assert.equal(calls, 10, "gives up after ten tries");
 });

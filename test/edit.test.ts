@@ -14,6 +14,8 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 // Git and braid run with a home inside the scratch folder, so no real config is read or written.
 const home = join(scratch, "home");
 mkdirSync(home);
+// Without --thread `braid log` takes the thread T3 runs it in; the tests read the `user` log.
+delete process.env["T3CODE_THREAD_ID"];
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   HOME: home,
@@ -104,7 +106,7 @@ test("a braid with two strands is created and edited entirely from the CLI", () 
       "---",
       "id: '0002'",
       'title: "Braids folder: the \\"format\\""',
-      "status: To Do",
+      "status: Planned",
       "labels: []",
       "dependencies: ['0001']",
       "delivery: epic",
@@ -127,7 +129,7 @@ test("a braid with two strands is created and edited entirely from the CLI", () 
       "---",
       "id: '0002/B'",
       'title: "Create and edit"',
-      "status: In Progress",
+      "status: Working",
       'labels: ["a", "b", "c"]',
       "dependencies: ['0002/A']",
       "order: 1",
@@ -138,10 +140,10 @@ test("a braid with two strands is created and edited entirely from the CLI", () 
   assert.equal(
     ok(root, "list"),
     [
-      "0001  Done         Fresh start",
-      '0002  To Do        Braids folder: the "format"',
-      "  0002/B  In Progress   1  Create and edit",
-      "  0002/A  To Do         -  Read braids",
+      "0001  Done     Fresh start",
+      '0002  Planned  Braids folder: the "format"',
+      "  0002/B  Working   1  Create and edit",
+      "  0002/A  Planned   -  Read braids",
       "",
       "Inbox: 0 leftovers, 0 ideas",
       "",
@@ -283,7 +285,7 @@ test("usage errors exit 1 and leave the brief alone", () => {
     [["strand", "new", "1/A", "X"], /give a braid id/],
     [["strand", "new", "9", "X"], /no braid 0009/],
     [["edit", "1"], /needs at least one/],
-    [["edit", "1", "--status", "Doing"], /status must be one of Outline, To Do, In Progress, Done; got: Doing/],
+    [["edit", "1", "--status", "Doing"], /status must be one of Backlog, Planned, Working, Done, Dropped; got: Doing/],
     [["edit", "1", "--order=-1"], /order must be a whole number or none/],
     [["edit", "1", "--delivery", "both"], /delivery must be epic or main/],
     [["edit", "1", "--dep", "1"], /0001 can't depend on itself/],
@@ -311,7 +313,8 @@ test("a malformed brief stops edits with exit 2", () => {
   writeFileSync(join(root, "braids", "0001-one", "brief.md"), "---\nid: '0001'\ntitle: One\nstatus: Doing\n---\n");
   const r = braid(root, ["edit", "1", "--status", "Done"]);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^error: braids\/0001-one\/brief\.md: line 4: status must be one of/);
+  // The unreadable item is the one edited: the command fails with its reason (after the one warning line about it, 0153).
+  assert.match(r.stderr, /^(warning: .*\n)?error: braids\/0001-one\/brief\.md: line 4: status must be one of/);
 });
 
 test("braid log creates and appends the thread file, stages it and never commits", () => {
@@ -326,7 +329,7 @@ test("braid log creates and appends the thread file, stages it and never commits
   const thread = "mcp:launch:5d80964a34704ff9";
   let r = run(["log", "1/A", "--thread", thread, "first"]);
   assert.equal(r.stderr, "");
-  assert.equal(r.stdout, "Logged 0001/A: braids/0001-logged/A-part/log-2026-11-13-5d80964a.md\n");
+  assert.equal(r.stdout, "Logged 0001/A: braids/0001-logged/A-part/log-2026-11-13-5d80964a.md (staged, not committed)\n");
   env1.BRAID_NOW = "2026-11-14T09:00:00Z";
   r = run(["log", "1/A", "--thread", thread, "--checkpoint", "--file", "-"], "line one\r\nline two\r\n");
   assert.equal(r.status, 0, r.stderr);
@@ -396,4 +399,32 @@ test("refs outside branches, like T3 checkpoints, don't take numbers or letters"
   git(root, "switch", "-q", "main");
   git(root, "branch", "-D", "draft");
   assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0002 braids/0002-next\n");
+});
+
+test("a repeated braid edit that changes nothing says so and writes no event", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  delete env.NODE_TEST_CONTEXT; // the dispatcher writes no event under the test runner (src/trace/events.ts)
+  const root = repo();
+  ok(root, "new", "Quiet", "--status", "Done");
+  const dbPath = join(home, ".braid", "trace.sqlite");
+  ok(root, "trace", "on", "--path", dbPath);
+  const events = (): string[] => {
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        return (db.prepare("SELECT kind FROM events ORDER BY id").all() as { kind: string }[]).map((r) => r.kind);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return [];
+    }
+  };
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  // The same edit again: nothing to write, so "Nothing changed" and no second event (known bad case: a changing edit still writes one).
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Nothing changed in 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  assert.equal(ok(root, "edit", "0001", "--title", "Quiet two"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit", "edit"]);
 });

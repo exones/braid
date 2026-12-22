@@ -1,0 +1,11 @@
+ M <tracked file 1>
+ M <tracked file 2>
+ M <tracked file 3>
+ M <tracked file 4>
+ M <tracked file 5>
+?? <untracked file 1>
+?? <untracked file 2>
+?? <untracked file 3>
+?? <untracked file 4>
+?? <untracked file 5>
+?? <untracked file 6>

@@ -93,3 +93,14 @@ test("a checkout named agento whose origin is braid.git: titles with either name
   // The role comes from the title with or without the emoji, and the Open thread button draws its emoji from it.
   assert.deepEqual([...read.idle].map(([k, v]) => [k, v.map((t) => t.role)]), [["0009", ["worker"]], ["0009/D", ["worker"]]]);
 });
+
+test("the repository name from origin: a GitHub URL, a POSIX path and a Windows path give the last part, never a path", async () => {
+  const { nameOfUrl } = (await load("../dist/braids/repo.js")) as { nameOfUrl: (url: string) => string | undefined };
+  assert.equal(nameOfUrl("https://github.com/exones/braid.git"), "braid");
+  assert.equal(nameOfUrl("git@github.com:exones/braid.git"), "braid");
+  assert.equal(nameOfUrl("https://github.com/exones/braid"), "braid");
+  assert.equal(nameOfUrl("/tmp/braid-start-x/t1/remote.git"), "remote");
+  assert.equal(nameOfUrl(String.raw`C:\Users\someone\AppData\Local\Temp\braid-start-x\t1\remote.git`), "remote");
+  assert.equal(nameOfUrl(String.raw`C:\Users\someone\repos\proj\ `.trimEnd()), "proj");
+  assert.equal(nameOfUrl("C:/Users/someone/repos/remote.git"), "remote");
+});

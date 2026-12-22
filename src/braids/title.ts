@@ -22,7 +22,7 @@ export interface ParsedTitle {
 
 /** Reads a thread title, with or without the leading emoji (older threads have none); null for any other title. */
 export function parseThreadTitle(text: string): ParsedTitle | null {
-  const m = /^(?:[^\x00-\x7F]+\s+)?(\S+) (\d{4}(?:\/[A-Z])?) (coordinator|worker|review|research|sprinter): (.*)$/.exec(text);
+  const m = /^(?:[^\x00-\x7F]+\s+)?(\S+) (\d{4}(?:\/[A-Z]{1,2})?) (coordinator|worker|review|research|sprinter): (.*)$/.exec(text);
   return m === null ? null : { repo: m[1] ?? "", id: m[2] ?? "", role: m[3] as TitleRole, title: m[4] ?? "" };
 }
 

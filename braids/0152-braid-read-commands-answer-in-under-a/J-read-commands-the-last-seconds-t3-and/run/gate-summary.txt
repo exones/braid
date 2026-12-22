@@ -1,0 +1,8 @@
+npm run verify -- -Tests (78 files, list in gate-files.txt), exit 0, 15 min 5 s: 776 tests, 776 pass, 0 fail, docs-gate passed, no leak
+docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=2302
+ℹ tests 776
+ℹ pass 776
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+exit 0
