@@ -5,7 +5,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
 import { ownerChipSearch, viewHasOwner } from "../../src/board/filter.ts";
-import { chipText, ownerQuestions } from "../../src/board/question-list.ts";
+import { chipText, isActive, ownerQuestions } from "../../src/board/question-list.ts";
 import { SEARCH_EVENT } from "./QuestionControls.tsx";
 
 /** Fired when a chip is clicked, so the phone shows its Requests tab. */
@@ -33,7 +33,9 @@ const useSearch = (): string => {
 /** `owner`: `{ programme: "<project>/<slug>" }` or `{ braid: "<project>/<number>" }`. Nothing renders when the owner has no open request, or `emptyText` when given. */
 export function RequestChip({ owner, emptyText }: { owner: ChipOwner; emptyText?: string }) {
   const search = useSearch();
-  const text = chipText(ownerQuestions(useContext(QuestionsContext), owner).map((q) => q.act));
+  const mine = ownerQuestions(useContext(QuestionsContext), owner);
+  // A braid card's chip still counts its Not active questions (0183/B, decision 9), and says so when all of them are.
+  const text = mine.length > 0 && !mine.some(isActive) ? `❓ ${mine.length} · not active` : chipText(mine.map((q) => q.act));
   if (text === "") {
     return emptyText === undefined ? null : <div className="mt-1.5 text-xs text-slate-500">{emptyText}</div>;
   }

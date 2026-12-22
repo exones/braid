@@ -261,7 +261,8 @@ test("an older reader: the record with T3 requests reads, the other requests rea
 
 test("the demo board: the group in the Questions panel, Needs You with the thread to open, the programme card's line, and one push", () => {
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), { ...demo.demoShown(NOW), plans: demo.demoPlans(NOW) }, demo.DEMO_START);
-  const q = board.questions.filter((x: any) => x.t3);
+  // The demo's snoozed T3 approval (0183/C) is out of the group.
+  const q = board.questions.filter((x: any) => x.t3 && x.snoozed == null);
   assert.deepEqual(q.map((x: any) => [x.id, x.rank, x.text]).sort(), [
     ["0006", "t3", "Which audit events should be kept longer than 90 days?"],
     ["0009/B", "t3", "A worker waits for your approval in T3"],

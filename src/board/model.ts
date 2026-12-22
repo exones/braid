@@ -24,6 +24,8 @@ import type { LimitsView } from "./limits.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
+import type { SnoozeMap } from "../braids/snooze.js";
+import { snoozedNow } from "./snoozed.js";
 
 /**
  * Left to right, what needs the user most first (0162/D, "Already decided" 3). Each lane answers "will it move without you?", and its name in
@@ -315,6 +317,18 @@ export interface BraidCard {
   readonly despite?: { readonly programme: string | null; readonly since: string };
   /** A held card of a running programme: the lane it was held from and where Go will put it (0171). */
   readonly heldNote?: { readonly was: string; readonly go: string };
+  /** Its open questions (its strands' too) the user snoozed (0183/C), soonest end first: the card keeps the lane it has without them and shows the badge. Absent: none. */
+  readonly snoozed?: readonly SnoozedMark[];
+}
+
+/** A snoozed question as a card's badge says it: "question snoozed until Mon 28 Dec". */
+export interface SnoozedMark {
+  readonly handle: string;
+  readonly item: string;
+  /** Until when (ISO). */
+  readonly until: string;
+  /** Its own snooze, or its programme's. */
+  readonly by: "question" | "programme";
 }
 
 /** A plan row in a programme's line with no braid card to show for it yet (0171, decision 10): `P73 · not planned yet`, `planning` while its braid is. */
@@ -492,6 +506,8 @@ export interface Signals {
   readonly lifecycle?: ReadonlyMap<string, Lifecycle>;
   /** What answering a request unblocks (`deriveBoard` sets it from the braids and the open requests). Absent: nothing. */
   readonly unblocks?: (r: Request) => readonly string[];
+  /** The user's last snooze event of each question (by code) and programme (`pm/<slug>`), from `snoozes/` (0183/C); read through `snoozedNow` (src/board/snoozed.ts). Absent: none. */
+  readonly snoozes?: SnoozeMap;
 }
 
 /** A broke condition a derivation saw: `holds` false drops its clock time, true starts or keeps it, null (not known) neither. */
@@ -689,6 +705,11 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   let asked = false;
   for (const r of mine) {
     const blocks = sig.unblocks?.(r) ?? [];
+    // A snoozed question (0183/C) asks nobody until its time: out of the lane and the needs, still asked, so nothing reads stalled.
+    if (snoozedNow(r, sig) !== null) {
+      coordinators = coordinators || (askerOf(r) === "coordinator" && r.kind !== "look");
+      continue;
+    }
     if (askerOf(r) === "pm") {
       user.push({ ...needOfAsk(r, sig.now, t3, null, blocks), ...markOf(r, sig) });
       continue;
@@ -1180,7 +1201,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     const lane = queuedLane(lifted.lane, self.status, slot, runsOrUnknown(braid.number, gh, t3), pausedBraid(braid.number, sig));
     const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
     const own = { ...lifted, lane };
-    return { ...stale, ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms };
+    return { ...stale, ...switchOf(braid.number, lane, sig, t3), waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx, self.status), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms, ...snoozedMarks(braid.number, sig) };
   }
   // A braid with strands is never worked on by a thread of its own (a thread on its branch is the coordinator),
   // so its own derive sees no agents. It counts when it has a request, or when its final PR is open with every
@@ -1289,7 +1310,17 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     waits: waitsOf(braid.number, sig, t3),
     long,
     alarms,
+    ...snoozedMarks(braid.number, sig),
   };
+}
+
+/** The badge of a braid's snoozed questions, its strands' too (0183/C), soonest end first; nothing when none is snoozed. */
+function snoozedMarks(number: string, sig: Signals): { readonly snoozed?: readonly SnoozedMark[] } {
+  const marks = openItemRequests(sig).flatMap((r): SnoozedMark[] => {
+    const s = braidOfId(r.id) === number ? snoozedNow(r, sig) : null;
+    return s === null ? [] : [{ handle: handleOf(r), item: r.id, until: s.until, by: s.by }];
+  });
+  return marks.length === 0 ? {} : { snoozed: marks.sort((a, b) => a.until.localeCompare(b.until)) };
 }
 
 /** Whether a timed wait's time is still to come (0075/G); its time passed, it no longer holds anything off, as when the board's wake closed it. */
