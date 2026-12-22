@@ -2,7 +2,7 @@
 // `accepted` event's `review`; for an item whose PR the list lacks, that one PR is read with `gh pr view`. A merged one is kept
 // (a merge is final) in memory and, in a read-only run, in `.braid/accepted-prs.json`, so each is read once. A failed read changes nothing
 // and is tried again at the next refresh. An item is merged only from GitHub's answer for that PR, never from the event alone.
-import type { Lifecycle } from "../braids/lifecycle.js";
+import { doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
 import { keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
 
@@ -48,6 +48,51 @@ function missing(gh: Github, life: ReadonlyMap<string, Lifecycle>): Map<string, 
   return out;
 }
 
+/**
+ * What to look up by head branch (0187/A, y0sm): an item whose last move is `started` on a branch, with no `done`, no
+ * accepted PR number and no PR in the list: its merged PR may have left the 500 newest. A miss isn't asked again for
+ * `RETRY_MS`; a merged hit is kept for the life of the process.
+ */
+const RETRY_MS = 10 * 60_000;
+const byBranch = new Map<string, { at: number; pr: PullRequest | null }>();
+function startedBranches(gh: Github, life: ReadonlyMap<string, Lifecycle>, now: number, hits: Map<string, PullRequest>): Map<string, string> {
+  const out = new Map<string, string>();
+  if (gh.status.state !== "ok") {
+    return out;
+  }
+  for (const [id, l] of life) {
+    const last = lastMove(l);
+    if (last?.kind === "started" && last.branch !== "" && !doneOn(l) && acceptedPrNumber(l) === null && !gh.prs.has(id)) {
+      const seen = byBranch.get(`${id} ${last.branch}`);
+      if (seen?.pr != null) {
+        hits.set(id, seen.pr);
+      } else if (seen === undefined || (seen.pr === null && now - seen.at >= RETRY_MS)) {
+        out.set(id, last.branch);
+      }
+    }
+  }
+  return out;
+}
+
+const listArgs = (branch: string): string[] => ["pr", "list", "--head", branch, "--state", "merged", "--limit", "5", "--json", FIELDS];
+
+/** The newest merged PR of the item from `gh pr list --head`'s answer, as `mergedOf` reads one. */
+function newestMerged(key: string, r: GhResult): PullRequest | null | undefined {
+  if (r.error !== undefined || r.status !== 0) {
+    return undefined;
+  }
+  try {
+    const list = JSON.parse(r.stdout) as { number: number }[];
+    const found = list
+      .map((raw) => mergedOf(key, { ...r, stdout: JSON.stringify({ state: "MERGED", ...raw }) }))
+      .filter((p): p is PullRequest => p !== null)
+      .sort((a, b) => b.number - a.number)[0];
+    return found ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A merged PR of this item from `gh pr view`'s answer; null for any other answer (failed, unreadable, open, closed, another item's branch). */
 function mergedOf(key: string, r: GhResult): PullRequest | null {
   if (r.error !== undefined || r.status !== 0) {
@@ -83,6 +128,15 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
       found.set(key, pr);
     }
   }
+  for (const [key, branch] of startedBranches(gh, life, Date.now(), found)) {
+    const pr = newestMerged(key, run(root, listArgs(branch)));
+    if (pr !== undefined) {
+      byBranch.set(`${key} ${branch}`, { at: Date.now(), pr });
+    }
+    if (pr !== undefined && pr !== null) {
+      found.set(key, pr);
+    }
+  }
   return joined(gh, found);
 }
 
@@ -100,10 +154,26 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
       return [key, pr] as const;
     }),
   );
-  return joined(gh, new Map(entries.filter((e): e is readonly [string, PullRequest] => e[1] !== null)));
+  const found = new Map(entries.filter((e): e is readonly [string, PullRequest] => e[1] !== null));
+  const looked = await Promise.all(
+    [...startedBranches(gh, life, Date.now(), found)].map(async ([key, branch]) => {
+      const pr = newestMerged(key, await run(root, listArgs(branch)));
+      if (pr !== undefined) {
+        byBranch.set(`${key} ${branch}`, { at: Date.now(), pr });
+      }
+      return [key, pr] as const;
+    }),
+  );
+  for (const [key, pr] of looked) {
+    if (pr !== undefined && pr !== null) {
+      found.set(key, pr);
+    }
+  }
+  return joined(gh, found);
 }
 
 /** Forgets what was kept in this process, for tests. */
 export function resetAcceptedPrs(): void {
   kept.clear();
+  byBranch.clear();
 }

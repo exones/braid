@@ -58,10 +58,16 @@ interface Check {
   readonly url: string;
 }
 
-/** When a run started; a queued re-run has none (or GitHub's zero date), and counts as the newest. */
+/**
+ * When a run started. A queued or running re-run has none (or GitHub's zero date) and counts as the newest; a finished
+ * run with none counts as the oldest, so it never outranks a newer run of the same check (0187/A, fzoz).
+ */
 function startedOf(r: Rollup): number {
   const t = Date.parse(r.startedAt ?? "");
-  return Number.isNaN(t) || /^0001-/.test(r.startedAt ?? "") ? Number.POSITIVE_INFINITY : t;
+  if (!Number.isNaN(t) && !/^0001-/.test(r.startedAt ?? "")) {
+    return t;
+  }
+  return r.status !== undefined && r.status.toUpperCase() === "COMPLETED" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
 }
 
 /**

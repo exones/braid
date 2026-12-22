@@ -35,13 +35,18 @@ Expected size: 9 leftovers, about 7.4 h by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each leftover assigned to 0187/A is fixed, or the report says why not and where it goes
+- [x] Each leftover assigned to 0187/A is fixed, or the report says why not and where it goes
   Proof: report.md maps every assigned id to its commit, or to its reason and new verdict; the count (9) matches triage.md.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code for the behaviour fixes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+One commit per leftover, each with a test that fails on the old code: 8hr9 and y0sm in `src/board/github.ts` and `accepted-prs.ts`, mipi in `statusOf`, l9nz in `newStrand`, jzu6 in `planNotes`, kncv and 6qg2 in `wait.ts`, fzoz in `pr-wait.ts`, to3q one `braid edit 0084/F --status Done`. Gate: `npm run verify -- -Tests` with the tests the change reaches.
+
