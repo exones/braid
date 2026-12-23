@@ -26,6 +26,24 @@
       "at": "2026-12-23T20:29:21.654Z",
       "by": "pm",
       "text": "A, approve. The plan is unchanged; the briefs are linked, and a short version of each is in the PM's chat. Work on the first strand starts right after your approval."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:02:07.187Z",
+      "by": "user",
+      "text": "B. Change something"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:02:07.187Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:02:07.187Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
