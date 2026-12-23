@@ -107,26 +107,34 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
 /**
  * What still works on the item, as `braid start` and the board read it: a running agent of it (a worker, reviewer or
  * sprinter), a running coordinator of a braid, an open PR (for a braid, its strands' too). A drop over these would leave
- * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`.
+ * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`. `busy` is what is
+ * known to be under way, `unread` each source that couldn't be read: what it hides is not "nothing under way".
  */
-async function underWay(root: string, id: string, src: Sources): Promise<string[]> {
+async function underWay(root: string, id: string, src: Sources): Promise<{ busy: string[]; unread: string[] }> {
   const number = id.slice(0, 4);
   const w = await read(root, number, "drop", src);
   const strand = id.includes("/");
   const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
-  const out: string[] = [];
+  const unread: string[] = [];
+  if (w.github.status.state !== "ok") {
+    unread.push(`GitHub could not be read (${w.github.status.reason})`);
+  }
+  if (w.t3.status.state !== "ok") {
+    unread.push(`T3 could not be read (${w.t3.status.reason})`);
+  }
+  const busy: string[] = [];
   if (!strand && w.t3.coordinators?.has(number) === true) {
-    out.push(`the coordinator of ${number} is running`);
+    busy.push(`the coordinator of ${number} is running`);
   }
   for (const c of cards) {
     if (c.running) {
-      out.push(`a ${c.threadRole ?? "agent"} of ${c.id} is running`);
+      busy.push(`a ${c.threadRole ?? "agent"} of ${c.id} is running`);
     }
     if (c.pr?.state === "open") {
-      out.push(`PR #${c.pr.number} of ${c.id} is open`);
+      busy.push(`PR #${c.pr.number} of ${c.id} is open`);
     }
   }
-  return out;
+  return { busy, unread };
 }
 
 /** The why of a drop, refused when it is empty, long, more than one line, or names a private detail (`checkPublicText`). */
@@ -172,9 +180,12 @@ export async function dropCommand(root: string, args: readonly string[], src: So
     throw new UsageError(`${f.id} is already Dropped (braid list --dropped); nothing was recorded`);
   }
   if (!force) {
-    const busy = await underWay(root, f.id, src);
+    const { busy, unread } = await underWay(root, f.id, src);
     if (busy.length > 0) {
-      throw new UsageError(`${f.id} has work under way: ${busy.join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
+      throw new UsageError(`${f.id} has work under way: ${[...busy, ...unread].join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
+    }
+    if (unread.length > 0) {
+      throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again, or drop it anyway with --force; nothing was recorded`);
     }
   }
   return recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");

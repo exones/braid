@@ -351,7 +351,9 @@ export function newStrand(root: string, args: readonly string[]): string {
   const dir = join(root, folder);
   mkdirSync(dir, { recursive: true });
   writeBrief(join(dir, "brief.md"), `${folder}/brief.md`, fields, "");
-  return `Created ${id} ${folder}\n`;
+  // l9nz (0187/A): a recorded Done outranks the new strand, so the braid would drop out of `braid list --open` unnoticed.
+  const note = doneOn(loadLifecycle(root).get(number)) ? `warning: braid ${number} reads Done on the record, so the new strand ${id} won't show it as open: braid edit ${number} --status Planned\n` : "";
+  return `Created ${id} ${folder}\n${note}`;
 }
 
 export function find(braids: readonly Braid[], raw: string | undefined, command: string): { item: Item; strand: boolean } {

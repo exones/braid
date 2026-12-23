@@ -25,7 +25,7 @@ const STATUS_WIDTH = Math.max(...STATUSES.map((s) => s.length));
 function strandLine(strand: Strand, withDeps = false): string {
   const order = strand.brief.order === null ? "-" : String(strand.brief.order);
   const deps = withDeps && strand.brief.dependencies.length > 0 ? `  (needs ${strand.brief.dependencies.join(", ")})` : "";
-  return `  ${strand.brief.id.padEnd(6)}  ${strand.brief.status.padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
+  return `  ${strand.brief.id.padEnd(6)}  ${(strand.unreadable === undefined ? strand.brief.status : "unreadable").padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
 }
 
 /**
@@ -141,7 +141,10 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
     return { stdout: "No open braids.\n", stderr };
   }
   const blocks = braids.map((braid) => {
-    const lines = [`${braid.brief.id}  ${braid.brief.status}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    const lines = [`${braid.brief.id}  ${braid.unreadable === undefined ? braid.brief.status : "unreadable"}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    if (braid.unreadable !== undefined) {
+      lines.push(`  can't be read: ${braid.unreadable.reason} (run braid check)`);
+    }
     if (braid.brief.related.length > 0) {
       lines.push(`  related: ${braid.brief.related.join(", ")}`);
     }
