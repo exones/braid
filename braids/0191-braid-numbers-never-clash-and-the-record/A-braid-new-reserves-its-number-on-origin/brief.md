@@ -63,19 +63,19 @@ Expected size: about 200 lines in 5 files, half of them tests.
 
 ## Completion
 
-- [ ] Two `braid new` runs at the same moment on two clones get two numbers, also when the record branch doesn't exist yet
+- [x] Two `braid new` runs at the same moment on two clones get two numbers, also when the record branch doesn't exist yet
   Proof: a test with two clones of one bare origin where the other clone reserves between this one's fetch and push (forced, not left to chance), with and without an existing record branch; plus two real processes started together. All fail on `main` (same number, or the second push not redone).
-- [ ] Offline, without a remote and with `--no-fetch`, `braid new` creates the braid, exits 0 and says the number isn't reserved and why; two runs at once in two worktrees of a clone without a remote get two numbers
+- [x] Offline, without a remote and with `--no-fetch`, `braid new` creates the braid, exits 0 and says the number isn't reserved and why; two runs at once in two worktrees of a clone without a remote get two numbers
   Proof: one test per case, checking stderr and the created folders.
-- [ ] A title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address is refused, with the words found and the advice to reword; nothing is reserved or created
+- [x] A title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address is refused, with the words found and the advice to reword; nothing is reserved or created
   Proof: a test with made-up names for each kind, which fails on `main`, and checks that the record branch's tip didn't move and no folder exists; the titles of all braids in `braids/` pass the check, or each hit is judged in report.md by kind and count only.
-- [ ] `braid check` warns when a folder's number is reserved for another folder, and is silent for a number with no reservation
+- [x] `braid check` warns when a folder's number is reserved for another folder, and is silent for a number with no reservation
   Proof: a test with both cases.
-- [ ] A number that is only reserved shows nowhere as an item, and existing lifecycle files read as before
+- [x] A number that is only reserved shows nowhere as an item, and existing lifecycle files read as before
   Proof: tests of `status`, `times`, `clean` and the board's model on a record with one `reserved` event; the existing lifecycle tests pass unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
