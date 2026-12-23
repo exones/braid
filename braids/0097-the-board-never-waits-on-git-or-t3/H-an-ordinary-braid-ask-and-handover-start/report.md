@@ -29,6 +29,9 @@ Readiness of the local runs: both sides from one seed (main `1973dc6a3`), a loca
 
 ## Open
 
+- The braid branch (with 0097/L) is merged in. Three files conflicted, docs only: `docs/board.md` takes the braid branch's two sentences on the head-branch lookup, which contain ours and add 0097/L's rules; `docs/cli.md` keeps both sides' changes to the `braid accept` row; `docs/decisions-history.md` keeps both new entries. No code conflicted.
+- The braid branch doesn't have `cdd8143e` (`main` with 0194/B) as an ancestor, so this PR still brings it.
+- By reading the merged code: the "blocks …" line and the recap still take the record the write saw, and nothing merged adds a `git` process to `ask` or `handover` (the braid branch changes only the async runner of the reads they use), so the pins should fit.
 - CI has not run yet. The pins of the new test and the lowered `braid ask` budget (13 to 10) are reasoned from the traces, not run: a mismatch prints the processes it saw.
 - Completion box 1's proof asks for three runs of each side with the script. That can't be met while local measurements are stopped: the coordinator decides.
 
@@ -51,7 +54,7 @@ Needs the user: none
 ## Verified
 
 - Local counts: `run/counts.csv`; log entry of 2026-12-23, `Measured:`.
-- Type check: `npm run typecheck`, exit 0, on the merged code with the new test.
+- Type check: `npm run typecheck`, exit 0, after the merge of the braid branch.
 
 ## Assumed or not checked
 
