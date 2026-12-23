@@ -373,3 +373,90 @@ test("finding 4: an answer a hold kept back says the same to a coordinator that 
   await w.wake();
   assert.match(last(w.sent, "co-0015-thread"), /held back until now by a hold or pause.*this wake is no Start/s);
 });
+
+const { settleOwed }: any = await load("../../dist/braids/pauses.js");
+const { goBraid }: any = await load("../../dist/braids/holds.js");
+const { sendOwed }: any = await load("../../dist/board/released.js");
+const { recordEvent }: any = await load("../../dist/braids/lifecycle.js");
+const { holdCommand }: any = await load("../../dist/commands/pauses.js");
+
+/** 0011 held, its hold texts sent, then released by a process killed before any go left: both its threads are owed one. */
+async function owedAfterKill(): Promise<string> {
+  const root = demo();
+  hold(root);
+  await board(root).tick();
+  elsewhere(root, { die: true }).now();
+  return root;
+}
+const goes = (sends: readonly Sent[]): Sent[] => sends.filter((s) => s.input.startsWith("Go from "));
+
+test("a second release counts only the go texts T3 took, names the others, and fails when it took none", async () => {
+  const some = await owedAfterKill();
+  const said = await releaseCommand(some, ["0011"], { t3: board(some, (thread) => thread === CO).run, gh: noGh });
+  assert.match(said, /sent the go text to 1 thread it had not reached\nnot told: 0011 pm \(.*\nthe board shows it as an FYI/);
+  const none = await owedAfterKill();
+  await assert.rejects(releaseCommand(none, ["0011"], { t3: board(none, () => false).run, gh: noGh }), /^UsageError: no thread got the go text:\n0011 was not paused; nothing changed\n[\s\S]*not told: 0011 coordinator \(co-0011\)/);
+});
+
+test("plans that can't be read send no owed go, and the entries stay", async () => {
+  const root = await owedAfterKill();
+  const b = board(root);
+  const plans = async () => {
+    throw new Error("no refs");
+  };
+  await sendOwed({ t3: b.run, plans }, root, null, () => ({ braids: loadLiveBraids(root), prs: new Map() }));
+  assert.deepEqual(b.sends, []);
+  assert.notDeepEqual(owedGoes(root), []);
+  await assert.rejects(readPlans(mkdtempSync(join(scratch, "no-git-")), true), /pm\/\*/);
+});
+
+test("an owed go of a braid that is Done by then tells nobody to go on, and is cleared", async () => {
+  const root = await owedAfterKill();
+  recordEvent(root, "0011", { kind: "done", at: at(1).toISOString(), pr: 1, merge: null, thread: null });
+  const restarted = board(root);
+  await restarted.tick();
+  assert.deepEqual(goes(restarted.sends), []);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+test("a release on another machine: the public release leaves the owed entry, and this board sends the go once", async () => {
+  const root = demo();
+  hold(root);
+  await board(root).tick();
+  goBraid(root, "0011");
+  assert.notDeepEqual(owedGoes(root), []);
+  const b = board(root);
+  await b.tick();
+  await b.tick();
+  assert.equal(goes(b.sends).filter((s) => s.thread === CO).length, 1);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+test("a thread whose hold text failed stays owed through the release, and gets its go", async () => {
+  const root = demo();
+  hold(root);
+  await board(root, (_thread, input) => !input.startsWith("Hold from ")).tick();
+  const b = board(root);
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  await b.tick();
+  assert.match(last(b.sends), /^Go from /);
+});
+
+test("a lock left by a killed process costs no write of the owed entries", async () => {
+  const root = demo();
+  hold(root);
+  await board(root).tick();
+  assert.notDeepEqual(owedGoes(root), []);
+  // Fresh: it reads as stale only after 30 s.
+  writeFileSync(join(root, ".braid", "pauses.json.lock"), "a killed process");
+  settleOwed(root, ["0011"]);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+test("--only that can't let the braid run says it is still held and how to go on", async () => {
+  const root = demo();
+  const b = board(root);
+  await holdCommand(root, ["--all", "stop", "--thread", "me"], { t3: b.run, gh: noGh });
+  writeFileSync(join(root, ".git", "refs", "heads", "braid-requests.lock"), "");
+  await assert.rejects(releaseCommand(root, ["0012", "--only"], { t3: b.run, gh: noGh }), /0012: it was not let run and is still held[\s\S]*braid release 0012 --only/);
+});

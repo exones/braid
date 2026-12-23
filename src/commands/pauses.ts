@@ -312,7 +312,7 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
   // The line first, while they are still held (0190/L).
   const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, readPlansSync(root), now)?.programme == null).map((p) => p.braid), options.gh);
   if (!goAll(root).on) {
-    return `no hold made by Hold all; nothing changed\n${await owedLine(root, null, options, unclaim)}`;
+    return owedLine(root, "no hold made by Hold all; nothing changed\n", null, options, unclaim);
   }
   const still = stillHeld(root, under, readPlansSync(root), now);
   const gone = under.filter((p) => !still.has(p.braid));
@@ -332,13 +332,22 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
   return noGo(out, `${lines.join("\n")}\n`);
 }
 
-/** A release with nothing left to do sends again only the go texts known not to have arrived (0190/L); the line saying so, or "". */
-async function owedLine(root: string, braids: readonly string[] | null, options: PauseOptions, unclaim: () => void): Promise<string> {
+/**
+ * A release with nothing left to do sends again only the go texts known not to have arrived (0190/L). Its output is `head`, then who
+ * was reached and who was not; refused as `noGo` does when T3 took none of them.
+ */
+async function owedLine(root: string, head: string, braids: readonly string[] | null, options: PauseOptions, unclaim: () => void): Promise<string> {
   // This command's own claim goes first: the entries are claimed again, one sender at a time.
   unclaim();
   const read = (numbers: readonly string[]) => ({ braids: live(root, numbers.flatMap((n) => loadKnownBraids(root, n)), options.gh ?? runGh), prs: new Map() });
   const sent = await sendOwed({ t3: options.t3 ?? runT3 }, root, braids, read, options.now ?? new Date());
-  return sent === 0 ? "" : `sent the go text to ${sent} thread${sent === 1 ? "" : "s"} it had not reached\n`;
+  const told = [...sent.told];
+  const lines = [
+    ...(told.length === 0 ? [] : [`sent the go text to ${told.length} thread${told.length === 1 ? "" : "s"} it had not reached`]),
+    ...unreachedLines({ failed: sent.failed, viaCoordinator: [], fyi: null }),
+    ...[...sent.fyis].map((handle) => `the board shows it as an FYI (${handle})`),
+  ];
+  return noGo({ told, failed: sent.failed }, head + lines.map((l) => `${l}\n`).join(""));
 }
 
 /**
@@ -445,7 +454,7 @@ async function releaseClaimed(root: string, braid: string, only: boolean, option
       const limit = clearPause(root, braid);
       if (limit === null) {
         markNoChange();
-        return `${braid} was not paused; nothing changed\n${await owedLine(root, [braid], options, unclaim)}`;
+        return owedLine(root, `${braid} was not paused; nothing changed\n`, [braid], options, unclaim);
       }
       const task = limit.task === null ? "" : `; if scheduled task ${limit.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${limit.thread} later`;
       return `${braid} resumed: cleared ${statusLine(pauseView(limit, now), now)}${task}\n`;
@@ -493,7 +502,7 @@ async function programmeReleased(root: string, slug: string, first: string | und
       throw new UsageError(`${slug} is not held; nothing changed (braid queue ${front} --at 1 puts ${front} first in its line)`);
     }
     markNoChange();
-    return `${slug}: not held; nothing changed\n${await owedLine(root, null, options, unclaim)}`;
+    return owedLine(root, `${slug}: not held; nothing changed\n`, null, options, unclaim);
   }
   const said = `${slug} released${out.gone.length === 0 ? "" : `: ${out.gone.map((p) => p.braid).join(", ")}`}; a braid's own hold stays\n`;
   const sent = await sendGo(run, root, out.gone, slug, t3.status.state === "ok" ? t3 : undefined, null, out.pm, out.stays, new Set(out.stays), options.gh, false, out.line);
@@ -512,7 +521,7 @@ export async function resumeHoldCommand(root: string, args: readonly string[], o
 }
 
 /** The failure lines of a go (each thread not told, the coordinator that was told instead) and the board FYI that makes them visible (0156). */
-function unreachedLines(reply: GoReply): string[] {
+function unreachedLines(reply: Pick<GoReply, "failed" | "viaCoordinator" | "fyi">): string[] {
   const handle = reply.fyi;
   return [
     ...reply.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}${reply.viaCoordinator.some((v) => v.thread === f.thread) ? "; its coordinator was told instead" : ""}`),
@@ -521,7 +530,7 @@ function unreachedLines(reply: GoReply): string[] {
 }
 
 /** The command's output; refused (exit 1, the text on standard error) only when no thread got the go. */
-function noGo(reply: GoReply, text: string): string {
+function noGo(reply: { readonly told: readonly unknown[]; readonly failed: readonly unknown[] }, text: string): string {
   if (reply.told.length === 0 && reply.failed.length > 0) {
     throw new UsageError(`no thread got the go text:\n${text.trimEnd()}`);
   }

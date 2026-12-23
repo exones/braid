@@ -610,8 +610,10 @@ ${c.pause.provider ?? ""}`;
   const stillHeld = async (root: string, braid: string, sent: string | null): Promise<boolean> => {
     await reread(sender, root);
     const { pauses } = knownPauses(root);
-    const p = pauses === null ? undefined : (await holdsNow(root, pauses, [braid], now())).get(braid);
-    return pauses === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
+    const read = pauses === null ? null : await holdsNow(sender, root, pauses, [braid], now());
+    const p = read?.holds.get(braid);
+    // Unknown, the records or the plans: no Go.
+    return read === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
   };
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
