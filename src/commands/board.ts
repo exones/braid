@@ -28,6 +28,8 @@ import { nudger } from "../board/nudge.js";
 import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
+import { userFirst } from "../board/userfirst.js";
+import { queuesWhile, t3QueueSource, type QueueSource } from "../usage/t3queue.js";
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -175,6 +177,9 @@ export const TOKEN_HEADER = "x-braid-token";
 
 const MERGE_BODY = /^[0-9a-f]{7,40}$/;
 
+/** What the coordinator is sent for the page's Merge; src/board/userfirst.ts knows it by these words. */
+export const mergeMessage = (pr: number, head: string): string => `Merge #${pr} at ${head}, from the board.`;
+
 /**
  * Merge on request: asks the coordinator that handed the PR over to merge it. Nothing is merged here.
  * The body is `{ id, head }`, the item and the head commit the confirmation showed; the server reads
@@ -208,7 +213,7 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
     if (thread === null) {
       throw new UsageError("Merge: no coordinator thread on the review request");
     }
-    const message = `Merge #${merge.pr} at ${current}, from the board.`;
+    const message = mergeMessage(merge.pr, current);
     const sent = await t3(root, ["thread", "send", thread, message]);
     if (sent.error !== undefined || sent.status !== 0) {
       const first = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
@@ -1546,6 +1551,8 @@ export interface Runners {
   readonly serviceHome?: string;
   /** The size valve's usage source (contexts and prompt caches); unless given, a real run reads T3's local database and a run with an injected `t3` (tests) has none. */
   readonly usage?: UsageSource;
+  /** The messages waiting in T3's threads; unless given, read as `usage` is: from T3's local database, or not at all with an injected `t3`. */
+  readonly queue?: QueueSource;
 }
 
 /** Sends a T3 sign-in push through `braid notify`'s settings; with notifications off or not set up there is nothing to send. */
@@ -1681,7 +1688,10 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   let signedIn: BoardSignIn | undefined;
   const hub = boardT3({ client: () => signedIn?.client() ?? null, ready: () => signedIn?.read() ?? Promise.resolve() });
   // The board's notices to one thread go out as one message per window (src/board/notices.ts).
-  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`) });
+  // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
+  const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
+  const queue = queuesWhile(() => (signedIn?.client() ?? null) !== null, queues);
+  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const paceWarn = keyedWarn();
   const steer = pausing
     ? steerer({
@@ -1690,7 +1700,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), tidier({ mcp: () => signedIn?.client() ?? null })),
+        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
         ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),
