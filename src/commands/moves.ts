@@ -125,10 +125,14 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   if (w.t3.status.state !== "ok") {
     unread.push(`T3 could not be read (${w.t3.status.reason})`);
   }
-  // A thread T3 gave no answer for is unread too (0097/J), unless its record or its title says it is another item's: that one is only a note.
+  // A thread T3 gave no answer for is unread too (0097/J), unless its records and its title name other items only: that one is just a note.
   const own = (key: string): boolean => (strand ? key === id : inScope({ braid: number }, key));
-  const placed = new Map([...[...w.t3.threads].flatMap(([key, list]) => list.map((t) => [t.id, key] as const)), ...loadReviews(root).map((r) => [r.thread, r.id] as const)]);
-  const elsewhere = (thread: string): boolean => !own(placed.get(thread) ?? id);
+  // One thread can be recorded for several items, so every placement counts.
+  const placed = [...[...w.t3.threads].flatMap(([key, list]) => list.map((t) => ({ thread: t.id, key }))), ...loadReviews(root).map((r) => ({ thread: r.thread, key: r.id }))];
+  const elsewhere = (thread: string): boolean => {
+    const at = placed.filter((p) => p.thread === thread);
+    return at.length > 0 && !at.some((p) => own(p.key));
+  };
   const silent = w.t3.unanswered ?? [];
   const mine = silent.filter((thread) => !elsewhere(thread));
   if (mine.length > 0) {
