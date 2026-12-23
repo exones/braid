@@ -11,7 +11,7 @@ order: 48
 
 For the user, who said on 2026-12-23 "braid speed bothers me a lot": `braid new`, `braid list --open`, a reviewer's `braid launch` and `braid queue` no longer wait for something they don't use.
 
-Expected size: about 200 lines in 10 files.
+Expected size: about 300 lines in 14 files.
 
 ## Start here
 
@@ -21,6 +21,12 @@ Expected size: about 200 lines in 10 files.
 - `src/commands/pr-ref.ts`, `itemBranch`: reads the whole project, GitHub and T3 to learn a branch name; used by a reviewer's `launch`, `pr wait` and `facts`.
 - `src/commands/queue.ts`, `liftInLine`: reads the requests again for every braid in the line; also used by `src/board/switch.ts`.
 
+- GitHub's refusal, read in the code on 2026-12-23, when it answered "GraphQL: API rate limit already exceeded" to `gh pr view` and `gh pr merge` (every agent of every project shares one account's 5000 points an hour):
+  - The PR list refused: `accept`, `clean`, `handover`, `facts` and `edit --status Done` refuse with `gh`'s words, but name no reset time.
+  - `liveRead` (`src/commands/braids.ts`) falls back to the stored statuses without a word; find which deciding commands go through it (`queue`, `release`, `hold` and others).
+  - `withAcceptedPrs` (`src/board/accepted-prs.ts`): up to 8 single lookups that get no answer say nothing, and the item reads as having no PR; a batch only prints a note, and the command goes on.
+  - `withOpen` (`src/board/github.ts`): when the second list (open PRs older than the 500 newest) is refused, those PRs are missing without a word.
+
 ## Change
 
 - `braid new` prints no "Open braids" line any more; `openBraidsLine` goes, with its test and its mentions in the docs.
@@ -28,6 +34,9 @@ Expected size: about 200 lines in 10 files.
 - `list --open` reads T3 over the sign-in first, the command line as fallback, within the same total limit. An unread T3 keeps today's note.
 - `itemBranch` takes the name from the braid's files and branches, without GitHub or T3.
 - `liftInLine` reads the requests once for the whole line and writes only for a braid that has an open wait.
+- A command that decides something refuses when GitHub didn't answer for an item it decides about, and changes nothing; it never reads that as "no PR" or as the stored status. A command that only prints says what it couldn't read.
+- When the reason is the rate limit, the message says so and names when it resets (`gh api rate_limit`, which costs nothing), for both the list and the single lookups.
+- Shared: `withAcceptedPrs`, `readPrStates` and `readGithub`, used by the board and nearly every command: the board keeps its last good read, as today.
 - Shared: `fetchRemotes` (`new`, `strand new`), `itemBranch` (`launch`, `pr wait`, `facts`), `liftInLine` (`queue`, the board's switch), `readThreads` (`list --open`).
 
 ## Already decided
@@ -58,6 +67,8 @@ Expected size: about 200 lines in 10 files.
   Proof: tests for a strand, a lone story, a braid with strands, and a braid that lives only on its branch; the check that the PR belongs to the item keeps its tests unchanged.
 - [ ] A line of 20 braids costs one read of the requests, and an open old wait in it is still lifted
   Proof: a test that counts the reads and one with an open wait.
+- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time
+  Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
