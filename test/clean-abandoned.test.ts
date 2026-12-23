@@ -228,13 +228,13 @@ test("a recorded thread T3 didn't answer for is asked once more before its recor
   writeFileSync(join(root, ".braid", "reviews.json"), JSON.stringify([{ id: "0001/A", thread: "rev-1", at: "2026-12-01T00:00:00Z" }]));
   const merged = [{ ...pr(5, "braid/0001/A-first", "MERGED"), mergedAt: "2026-12-01T00:00:00Z" }];
   const shows: string[] = [];
-  /** T3 lists nothing; `thread show rev-1` times out for the read's question and clean's first, then says it has no such thread. */
+  /** T3 lists nothing; `thread show rev-1` times out for the first read, which then counts as not whole; the second read and clean's own question hear that it has no such thread. */
   const slow = (_root: string, args: readonly string[]) => {
     if (args[1] === "list") {
       return Promise.resolve(ok([]));
     }
     shows.push(args[2] ?? "");
-    return Promise.resolve(shows.filter((s) => s === "rev-1").length <= 2 ? { status: 1, stdout: "", stderr: "timed out" } : { status: 1, stdout: "", stderr: "thread rev-1 not found" });
+    return Promise.resolve(shows.filter((s) => s === "rev-1").length <= 1 ? { status: 1, stdout: "", stderr: "timed out" } : { status: 1, stdout: "", stderr: "thread rev-1 not found" });
   };
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh: () => ok(merged), t3: slow }, env);
   assert.match(out, /dropped the record of 0001\/A: review thread rev-1: T3 doesn't know the thread/);

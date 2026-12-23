@@ -182,7 +182,7 @@ test("T3's command line hangs: nothing goes that its database doesn't clear, and
       assert.match(lineOf(out, f), /^(keep|skip) .*T3 could not be read/, out);
       assert.ok(existsSync(f), out);
     }
-    assert.match(out, /^skip .*thread kid.*: T3 could not be read, so its checkout is kept$/m, out);
+    assert.match(out, /^skip .*thread kid.*: T3 could not be read, so its checkout is kept: .+$/m, out);
     assert.ok(existsSync(child));
     for (const f of [item, review, plan]) {
       assert.match(lineOf(out, f), /^removed /, out);
@@ -388,10 +388,10 @@ test("T3's command line doesn't answer: a child's record without a folder of its
   const out = await cleanCommand(w.root, ["0001/A"], { ...src(w.prs), t3: () => Promise.resolve({ status: 1, stdout: "", stderr: "down" }) }, w.env);
   const line = (id: string) => out.split("\n").find((l) => l.includes(` thread ${id}:`)) ?? "";
   for (const id of ["bare", "shares"]) {
-    assert.match(line(id), /T3 could not be read, so its record stays \(it names no folder of its own\)$/, out);
+    assert.match(line(id), /T3 could not be read, so the record is kept$/, out);
   }
-  assert.match(line("went"), /so its record stays \(its folder is gone\)$/, out);
-  assert.match(line("kid"), /so its checkout is kept$/, out);
+  assert.match(line("went"), /so the record is kept$/, out);
+  assert.match(line("kid"), /so its checkout is kept: .+$/, out);
 });
 
 test("an unrecorded t3-* checkout whose completed subagent has a pending background task, or that is blocked on a thread wait, is kept though T3's live list lacks the thread; also when it shows only right before the removal", async () => {

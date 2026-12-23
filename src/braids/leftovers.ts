@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
-import { BUSY, UNOPENED } from "./remove-worktree.js";
+import { BUSY, UNOPENED, nameless, notePublic } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -236,15 +236,15 @@ export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<s
     case "empty":
       return null;
     case "repository":
-      return "not a worktree git lists, and it holds a repository of its own (a .git folder)";
+      return nameless("not a worktree git lists, and it holds a repository of its own (a .git folder)");
     case "unlinked":
-      return "not a worktree git lists, and it has no .git link, so braid can't tell what it holds";
+      return nameless("not a worktree git lists, and it has no .git link, so braid can't tell what it holds");
     case "linked": {
       const t = folderTree(common, o.path);
       if ("why" in t) {
-        return `not a worktree git lists, and ${t.why}`;
+        return notePublic(`not a worktree git lists, and ${t.why}`, "not a worktree git lists, and its files can't be checked");
       }
-      return trees().has(t.tree) ? null : "not a worktree git lists, and its files match no commit on origin";
+      return trees().has(t.tree) ? null : nameless("not a worktree git lists, and its files match no commit on origin");
     }
   }
 }
