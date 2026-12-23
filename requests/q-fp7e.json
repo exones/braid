@@ -28,6 +28,26 @@
       "at": "2026-12-23T20:34:35.186Z",
       "by": "pm",
       "text": "A, a third round. The rule works; one sentence is missing: a message that may be yours stays in the queue, because T3 doesn't show the PM who sent a waiting message or whether it has a screenshot. Then a fresh review and CI. After two fix rounds this is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:06:49.199Z",
+      "by": "pm",
+      "text": "A. A third round, with exactly the reviewer's sentence (\"Keep queued partly read ones and any that may be the user's (`t3_queue` shows no sender or attachments)\"), then a fresh review and CI. The user gave the PM tonight's decisions. The PR changes a skill, so its merge stays with the user in the morning: hand it over to the PM when green.",
+      "reason": "a third round for 0195, because the open finding could lose a message of the user's and the fix is one sentence, instead of the full process"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:06:49.200Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:06:49.200Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
