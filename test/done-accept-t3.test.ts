@@ -116,3 +116,16 @@ test("accept, next, start and launch give a slow thread list up to 2 minutes a c
   const fake = async () => ok([]);
   assert.deepEqual({ ...t3Reach("accept", { t3: fake, t3Limit: 5 }) }, { run: fake, limit: 5 });
 });
+
+test("accept reads with the slow runner and limit: a list that answers after the ordinary limit still lets it go on", async () => {
+  const w = world();
+  const slow = async (_root: string, args: readonly string[]) => {
+    if (args[1] === "list") {
+      await wait(500);
+    }
+    return ok([]);
+  };
+  // The ordinary runner and limit, which the board's and the other commands' reads use, give up: `accept` must take neither.
+  const ordinary = async () => stopped;
+  assert.match(await accept(w, { t3: ordinary, t3Limit: 100, slowT3: { run: slow, limit: 5000 } }), /^0002 accepted at /);
+});

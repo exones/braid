@@ -31,6 +31,7 @@ A user can try after it: release a hold from the command line right after settin
 | E accept, F check and launch, G programme card and metrics | after 0187 is in main, side by side |
 | H scratch runs and T3 | after 0097's early PR (0097/A and 0097/B) is in main |
 | I clean and requests | after 0088 and 0097/C are in main |
+| K the board's sign-in token never stays in the address (added after #681) | now, by itself |
 | J docs | last |
 
 ## Already decided
@@ -57,7 +58,7 @@ A user can try after it: release a hold from the command line right after settin
 - [ ] Every open inbox entry of 2026-12-22 has a verdict with evidence, and the PM has the sorted ideas with a top ten
   Proof: a script compares triage.md with the inbox listing taken at planning (216 ids, none missing); the message to the PM thread.
 - [ ] Every row `fix -> 0190/<letter>` is fixed in its strand, or that strand's report says why not and where it went
-  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 6, G 11, H 4, I 5).
+  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 7, G 13, H 4, I 5, K 2; F 1, G 2 and K 2 came from the review and live check of #681, after the triage).
 - [ ] The inbox matches triage.md
   Proof: a script compares `braid inbox --no-fetch` with triage.md after the last strand: no closed or fixed entry is open, and every idea still is.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated

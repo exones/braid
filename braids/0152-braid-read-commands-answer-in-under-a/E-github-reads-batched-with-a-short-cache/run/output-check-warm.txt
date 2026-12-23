@@ -1,4 +1,4 @@
-old: C:\Users\exon\AppData\Local\Temp\claude\58d6bd8d9d419759\5b63b3d1-10c2-42ba-8129-a31748a9f0af\scratchpad\base\dist\cli.js
+old: ~\AppData\Local\Temp\claude\58d6bd8d9d419759\5b63b3d1-10c2-42ba-8129-a31748a9f0af\scratchpad\base\dist\cli.js
 new: C:\worktrees\agento\t3-1529f5f0-50a0573a5c5f5935\dist\cli.js
 repo: C:\worktrees\agento\t3-1529f5f0-50a0573a5c5f5935
 

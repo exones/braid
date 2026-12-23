@@ -17,6 +17,7 @@ const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Pq: any = await load("../../dist/braids/planqueue.js");
+const Life: any = await load("../../dist/braids/lifecycle.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const CO = "c0001111-aaaa-4bbb-8ccc-333333333333";
@@ -81,6 +82,15 @@ function programme() {
 
 /** Every changed line is the queue key or one of its items. */
 const onlyQueueLines = (changed: readonly string[]): boolean => changed.length > 0 && changed.every((l) => /^[-+](queue:|  - \d{4}( \S+)?)$/.test(l));
+
+test("unqueue words its result from the record's status: a braid Done on the record is left Done, not sent back to Planned (0187/C, xuyz)", () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  Life.recordDone(p.w.root, "0004", 9);
+  const out = Q.unqueueCommand(p.w.root, ["4"]).stdout;
+  assert.match(out, /^Unqueued 0004 from pm\/demo: left Done \(/);
+  assert.doesNotMatch(out, /back to Planned/);
+});
 
 test("queue, --at, --order, unqueue, --take and a start each leave the expected line as one pushed commit to pm/<slug> changing only queue lines; the PM's worktree is left alone", () => {
   const p = programme();

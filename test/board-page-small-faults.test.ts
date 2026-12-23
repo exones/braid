@@ -32,9 +32,10 @@ const braid: any = {
 };
 
 test("the board's URL with a token is the board, not an item", () => {
-  assert.equal(route.tokenOfHash("#token=0a1b2c"), "0a1b2c");
+  const token = "0a1b2c".repeat(8);
+  assert.deepEqual(route.tokenOfHash(`#token=${token}`), { token });
   assert.equal(route.tokenOfHash("#/0003"), null);
-  assert.deepEqual(route.parseHash("#token=0a1b2c"), { id: null, inbox: false, tab: "brief", project: null, programme: null });
+  assert.deepEqual(route.parseHash(`#token=${token}`), { id: null, inbox: false, tab: "brief", project: null, programme: null });
 });
 
 test("the PM line says when the PM expects to answer, only while that time is ahead", () => {

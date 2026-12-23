@@ -35,7 +35,8 @@ import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
-import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
+import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
+import { SignInLine } from "./SignInLine.ts";
 import { isStale } from "../../src/board/live.ts";
 import { ageOf, clock } from "../../src/board/time.ts";
 
@@ -3236,6 +3237,7 @@ export function App() {
   const t3 = all.state === "ready" ? (all.data.t3SignIn ?? null) : null;
   const remoteNow = all.state === "ready" && all.data.remote;
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const signInNote = useSignInNote();
   // The route state re-renders on every hash change, so reading the hash here is current.
   const hashNow = location.hash;
   const onMetrics = metricsRoute(hashNow) !== null;
@@ -3302,6 +3304,7 @@ export function App() {
         {(limits !== null || t3 != null) && <LimitsStrip view={limits} now={now} onOpen={toggleLimits} lead={t3 == null ? undefined : <T3Button view={t3} remote={remoteNow} now={now} phone />} />}
         {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} titles={(n) => (all.state === "ready" ? (all.data.braids.find((b) => b.id === n)?.title ?? null) : null)} />}
         {several && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
+        <SignInLine note={signInNote} />
         {single !== undefined && single.problems.length > 0 && (
           <div role="note" aria-label="This project is not ready for braid" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
             <b>This project is not ready for braid.</b> The board shows what it can read.

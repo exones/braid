@@ -29,7 +29,7 @@ const warned = (warning: string | null): string => (warning === null ? "" : `war
 export { worktreesDir };
 
 /** Refuses a start of a held braid, whatever holds it (0180), `--force` too: that is for an item that isn't ready, the way past a hold is its release. A hold file that can't be read is unknown, so it refuses too. */
-function refuseHeld(root: string, number: string): void {
+export function refuseHeld(root: string, number: string): void {
   readablePauses(root);
   const h = holdsAt(root, readPlansSync(root), [number]).get(number);
   if (h === undefined) {
@@ -292,17 +292,20 @@ function alreadyStarted(root: string, id: string, own: BranchRef | undefined, fo
   if (at === undefined) {
     return null;
   }
-  if (normPath(at.path) !== normPath(folder)) {
+  // The worktree start would make, or the one the command runs in (a worker whose checkout T3 put on the branch).
+  const here = normPath(at.path) === normPath(root);
+  if (normPath(at.path) !== normPath(folder) && !here) {
     throw new UsageError(`${id} already has the branch ${name}, checked out in a worktree at ${at.path}, not in ${folder}; nothing was created`);
   }
+  const where = normPath(at.path) === normPath(folder) ? folder : at.path;
   if (braidTip !== undefined) {
     const base = git(root, ["rev-parse", "--verify", "--quiet", `${braidTip.branch}^{commit}`]).stdout.trim();
     if (base !== "" && git(root, ["merge-base", "--is-ancestor", base, at.head]).status !== 0) {
-      throw new UsageError(`${id} already has the branch ${name} in ${folder}, at ${at.head}, which does not contain its base ${braidTip.branch} (${base}); nothing was created`);
+      throw new UsageError(`${id} already has the branch ${name} in ${where}, at ${at.head}, which does not contain its base ${braidTip.branch} (${base}); nothing was created`);
     }
   }
   return `branch ${name} (already started)
 commit ${at.head}
-folder ${isAbsolute(folder) ? folder : resolve(folder)}
+folder ${isAbsolute(where) ? where : resolve(where)}
 `;
 }

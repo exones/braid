@@ -104,7 +104,8 @@ test("braid answer <handle> <letter> records the stored option's text, in any ca
   const free = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Go on?", "--option", "Yes"], w.opts));
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [free, "C"]), /has no option C \(it has A\)/, "a lone letter with no such option is refused");
   const text = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
-  assert.match(Cmd.answerCommand(w.root, w.root, [text, "A"]), /answered by the user: A\n$/, "no options stored: a letter stays a letter");
+  assert.throws(() => Cmd.answerCommand(w.root, w.root, [text, "A"]), /has no options, so A alone isn't an answer; say it in words/, "no options stored: a lone letter is refused with a hint");
+  assert.equal(record(w.root, text).state, "open", "and nothing was recorded");
   const named = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [named, "A short name"]), /answered by the user: A short name\n$/);
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [named, "x", "--file", "-"]), /as text or with --file, not both/);
