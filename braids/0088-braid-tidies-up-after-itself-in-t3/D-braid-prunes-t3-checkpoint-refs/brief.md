@@ -1,9 +1,9 @@
 ---
 id: '0088/D'
 title: "braid prunes T3 checkpoint refs"
-status: To Do
+status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
-dependencies: []
+dependencies: ['0088/K']
 order: 40
 ---
 
@@ -36,6 +36,9 @@ Expected size: about 400 lines in 6 files.
 - 0085 is in `main` and merged into this braid branch (2026-12-22).
 - 0088's PM, 2026-12-22: no older braid versions run anywhere, so no compatibility with older braid code; existing data still loads.
 - A data case: refs removed cost those threads' turn diffs and rewinds (0083 part 5). Dry run by default and the rule are the user's agreement; nothing else is removed.
+- 0088/E merged (2026-12-23): reuse its read-only reader, `src/t3/store.ts` (`readT3Store`, `t3StorePath`).
+- 0097's coordinator, 2026-12-22: the prune lives in its own module with only the call in `src/commands/clean.ts`; the step prints its name before it starts, and each git call has a time limit.
+- The PM, 2026-12-23: a data case again. Its request says what is deleted, the way back and that the list comes first. So the report shows a real way back (for example a local record of each deleted ref and its commit, and how long git keeps the commits), and the design says whether the board's sweep prunes refs before the user has turned it on.
 
 ## Out of scope
 
