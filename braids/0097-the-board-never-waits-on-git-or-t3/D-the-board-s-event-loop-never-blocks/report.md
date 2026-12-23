@@ -70,7 +70,7 @@ Needs the user: none
 - A snooze pressed, or a Hold written, while the board records an earlier snooze as told: two tests in `board-loop.test.ts`. With the build of 80a23bb7 both fail after 60 s with "the requests record is locked".
 - A braid with an unasked thread: no stall and no lane move (`board-no-false-stalls`), no programme stall (`programmes`), a Hold waits and Hold all says unknown (`board-hold-all`). Each fails with the build of 80a23bb7.
 - A process is killed when the worker thread that ran it stops: `board-offthread.test.ts`; it lives on with the build of 80a23bb7.
-- The null hand-off lookup in CI: with the hand-off commit in the same second as the local copy's, the builds of main and of 80a23bb7 both return null; one second later both find it. The fixture dates its commit later now.
+- The null hand-off lookup in CI: with the hand-off commit in the same second as the local copy's, the builds of main and of 80a23bb7 both return null; one second later both find it. On Windows the only failure at 80a23bb7 was the missing pin import. The fixture dates its commit later now.
 - `run/setup.mjs` made the data and the gate checkouts in an empty work folder; `run/load.mjs` refused data prepared straight into `saved`, and a side with no `build.json`.
 - Kept JSON, facts, fingerprint and Metrics view: four tests in `board-loop` and `metrics-speed`, each failing on main's build (2988 of 2988 characters written again; 4 reads of `resumed.json`; `COUNT(*)`; a new view for unchanged data).
 - A deleted thread is asked about once in three reads; 20 failed threads at most 6 at a time: `board-loop.test.ts`.
