@@ -110,14 +110,15 @@ const hold = (root: string, braid = "0011") => holdBraid(root, braid, { words: "
 
 /**
  * `braid release 0011` in a second process, with its own fake T3. `pause`: it stops at its first `gh` read until the file `resume`
- * appears. `die`: it exits at its first send, before the text leaves.
+ * appears. `die`: it exits at its first send, before the text leaves. `boardGo`: the board's Go on the card instead of the command.
  */
-function elsewhere(root: string, o: { pause?: boolean; die?: boolean } = {}) {
+function elsewhere(root: string, o: { pause?: boolean; die?: boolean; boardGo?: boolean } = {}) {
   const home = mkdtempSync(join(scratch, "home-"));
   const file = (name: string) => join(home, name);
   writeFileSync(file("run.mjs"), `
     import { existsSync, writeFileSync } from "node:fs";
     const { releaseCommand } = await import(${JSON.stringify(dist("commands/pauses.js"))});
+    const { goAction } = await import(${JSON.stringify(dist("board/holding.js"))});
     const sends = [];
     let paused = false;
     const run = async (_root, a, input) => {
@@ -138,7 +139,8 @@ function elsewhere(root: string, o: { pause?: boolean; die?: boolean } = {}) {
       }
       return { status: 1, stdout: "", stderr: "no gh" };
     };
-    await releaseCommand(${JSON.stringify(root)}, ["0011"], { t3: run, gh });
+    if (${o.boardGo === true}) await goAction(${JSON.stringify(root)}, run, () => undefined, () => new Date(), gh)({ braid: "0011" });
+    else await releaseCommand(${JSON.stringify(root)}, ["0011"], { t3: run, gh });
   `);
   const env = { ...process.env, HOME: home, USERPROFILE: home, BRAID_T3_DB: join(home, "none.sqlite") };
   const sends = (): Sent[] => (existsSync(file("sends.json")) ? JSON.parse(readFileSync(file("sends.json"), "utf8")) : []);
@@ -223,6 +225,16 @@ test("finding 2: a go lost with a process killed before its texts left is sent b
   await restarted.tick();
   assert.equal(restarted.sends.filter((s) => s.thread === CO).length, 1);
   assert.deepEqual(owedGoes(root), []);
+});
+
+test("finding 2: the board's Go, killed after it is recorded and before its texts left, is sent by the restarted board", async () => {
+  const root = demo();
+  hold(root);
+  await board(root).tick();
+  assert.deepEqual(elsewhere(root, { die: true, boardGo: true }).now(), []);
+  const restarted = board(root);
+  await restarted.tick();
+  assert.match(last(restarted.sends), QUEUED);
 });
 
 test("finding 2: a second release sends the go a killed one lost, and only that once", async () => {

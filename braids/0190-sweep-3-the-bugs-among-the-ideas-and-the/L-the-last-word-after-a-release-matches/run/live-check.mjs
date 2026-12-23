@@ -57,8 +57,9 @@ async function once(n) {
     const { releaseCommand } = await import(${JSON.stringify(dist("commands/pauses.js"))});
     const got = [];
     const run = async (_root, a, input) => {
-      if (a[1] !== "send") return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
+      // Every T3 call is slow, the list the release reads after clearing the hold too.
       await new Promise((r) => setTimeout(r, 4000 + Math.random() * 6000));
+      if (a[1] !== "send") return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
       got.push({ at: Date.now(), thread: a[2], input: input ?? "" });
       writeFileSync(${JSON.stringify(releaseLog)}, JSON.stringify(got));
       return { status: 0, stdout: "{}", stderr: "" };
