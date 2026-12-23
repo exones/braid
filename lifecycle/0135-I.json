@@ -13,6 +13,13 @@
       "head": "b81d16f7f15c9519643754c48e5587af49afb4a7",
       "review": "https://github.com/exones/braid/pull/722#issuecomment-8008750896",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-23T21:27:51.382Z",
+      "pr": 722,
+      "merge": "91d5f1f232219d8c2ab5406998e290f03ec2d011",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
