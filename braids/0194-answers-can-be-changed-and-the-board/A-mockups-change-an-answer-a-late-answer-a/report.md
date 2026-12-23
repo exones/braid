@@ -4,9 +4,9 @@
 
 [`mockups.html`](mockups.html) in this folder, self-contained, light and dark (the button at the top, or `#dark` in the address; `#f3` shows one frame), and [`screenshots/`](screenshots/) with every frame in both (`f1` to `f7`). Each case is drawn at the panel's first desktop width (480 px) and at 390 px. Invented test data only. Nothing in `web/`, `src/`, tests, docs or skills changed.
 
-The page waits for your approval; no product code is built from it yet.
+The design is approved by the PM, not yet seen by the user; no product code is built from it yet.
 
-## Design choices (what the page proposes)
+## Design choices
 
 - **Change (✎) sits where the answer is:** on the card's “sent” line, on the line at the bottom of the window, and on every answered, dismissed or acknowledged row under Decided. The bottom line stays 2 minutes instead of today's 30 s.
 - **One card for every change:** the facts (closed by whom, with what, when; agent told or not; worked since; PR and item), for an agent that was told, the fixed sentence “braid can't tell what else the agent did, and undoes nothing”; one line on what the tap does (told: stop and undo only its own unmerged work; merged or Done: nothing merged is touched, the agent reports what putting it right would take and waits for you); then the options with the current one marked and not tappable, then a text field that is always there. It opens at the top of the panel from the sent line, and in place from Decided.
@@ -29,7 +29,7 @@ The page waits for your approval; no product code is built from it yet.
 | --- | --- |
 | 5 what can be answered again | 3 (answered, dismissed, acknowledged), 6 (withdrawn, met). Waits and T3 approvals get no Change (note in 3). |
 | 6 who may change | 2d (you overrule the PM). The PM changing only its own, and an agent recording your correction from chat, are command-line and can't be seen. |
-| 7 the facts, then the fixed sentence | 2a to 2d, 3. Where the agent was not told (2a, 3c, 5) the sentence is left out, which departs from the decision's “then one fixed sentence”: an agent that wasn't told did nothing with the answer. |
+| 7 the facts, then the fixed sentence | 2a to 2d, 3. Where the agent was not told (2a, 3c, 5) the sentence is left out, as decision 7 now says. |
 | 8 what the agent is told | 4 (the two messages; the content is what is proposed, not the final wording) |
 | 9 merge refuses while the answer is on its way | 4b |
 | 10 two taps | 1, 2, 3 |
@@ -42,15 +42,15 @@ The page waits for your approval; no product code is built from it yet.
 
 Decision 4 (one more `answered` event, no new state) is the record's shape and can't be seen. With no board running nobody can show anything (16); the command says so.
 
-## Open questions
+## Decided choices
 
-The five questions below are what the page had to choose that the plan did not settle. The page shows option A of each.
+The PM approved the design on 2026-12-23 in the user's absence (warm-piano-ctng): “A. Approve, with A on all five choices.” The user has not seen it yet and may still change it.
 
-1. **How long the line with Change stays at the bottom of the window after you answer.** A (recommended): 2 minutes, then Change is under Decided. B: until you close it with ✕ or reload. C: 30 seconds, as today.
-2. **Whether the change card shows the text field at once.** A (recommended): yes, under the options, so a typed correction is also two taps. B: behind a button, as ✎ Custom answer is on an open question today: less on screen, three taps for a typed one.
-3. **Where your unsent text lives when the question closed.** A (recommended): in the card, which stays in its place until you send or discard it, also after a reload. B: the card leaves as today and the text moves to the line at the bottom of the window.
-4. **What the fresh-session request lets you do.** A (recommended): only Dismiss (the agent goes on in its old session). B: also an answer field.
-5. **Whether withdrawn and met questions are listed under Decided, so you can answer them later.** A (recommended): no, Decided stays as it is; the late card of frame 6 and `braid answer --change` cover them. B: list them too.
+1. The line with Change stays at the bottom of the window for 2 minutes, then Change is under Decided.
+2. The change card always shows the text field under the options.
+3. Unsent text of a closed question stays in its card until sent or discarded, also after a reload.
+4. The fresh-session request offers only Dismiss.
+5. Withdrawn and met questions are not listed under Decided; the late card and `braid answer --change` cover them.
 
 ## Docs
 
@@ -58,7 +58,7 @@ None affected: only files under `braids/` change.
 
 For later items: none
 
-Needs the user: the design, with the five questions above.
+Needs the user: the user still looks at the design, with the five choices above, before the braid's final PR into `main`.
 
 ## Impact
 

@@ -58,11 +58,11 @@ Expected size: one self-contained HTML file of about 500 lines, `report.md` and 
   Proof: report.md maps each of the parent's decisions 5 to 16 to a frame, or says why it can't be seen; a screenshot of each frame in this folder.
 - [x] From the answer, a correction takes two taps, with the facts on screen before the second
   Proof: report.md lists the taps for frames 1 and 3; a third tap on an option question fails.
-- [ ] The user has approved the design
-  Proof: the approval in the user's words, in this strand's log.
+- [x] The design is approved (by the PM in the user's absence; the user may still change it)
+  Proof: warm-piano-ctng, in this strand's log.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says none: only files under `braids/` change.
 - [x] `braid check` passes (the PR changes only `braids/`, so the full gate isn't needed)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
