@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
@@ -25,28 +25,48 @@ const TOKEN_KEY = "braid-token";
 
 /** Settled once every new token from the address has been checked against the stored one, in the order they were opened. */
 let checked: Promise<void> = Promise.resolve();
-/** How long a check may take before the stored token is kept and the actions go on with it. */
-const CHECK_TIMEOUT_MS = 5000;
+/** How long an action waits for a check before it goes on with the stored token. */
+const ACTION_WAIT_MS = 5000;
+/** How long a check itself may take, for a board on a loaded machine; after that the new token is given up. */
+const CHECK_TIMEOUT_MS = 30_000;
+/** Counts the token addresses opened: only the latest one's failed check is told. */
+let opened = 0;
 
-/** Replaces the stored token with `token` if the board accepts it. */
-async function check(token: string): Promise<void> {
+/** What the page says about the last token address: it held no usable token, or the board gave no answer about it. */
+export type SignInNote = "incomplete" | "unchecked" | null;
+let note: SignInNote = null;
+const noteListeners = new Set<() => void>();
+function setNote(next: SignInNote): void {
+  note = next;
+  noteListeners.forEach((listener) => listener());
+}
+export const signInNote = (): SignInNote => note;
+const onNote = (listener: () => void) => {
+  noteListeners.add(listener);
+  return () => void noteListeners.delete(listener);
+};
+export const useSignInNote = (): SignInNote => useSyncExternalStore(onNote, signInNote);
+
+/** Replaces the stored token with `token` if the board accepts it; `seq` is the address's place among those opened. */
+async function check(token: string, seq: number): Promise<void> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), CHECK_TIMEOUT_MS);
   try {
     const reply = await fetch("/api/session", { headers: { "x-braid-token": token }, signal: abort.signal });
     if (reply.status === 204) {
       sessionStorage.setItem(TOKEN_KEY, token);
+    } else if (reply.status !== 403) {
+      throw new Error("no answer about the token");
     }
   } catch {
     // Unreachable or too slow: the stored token stays.
+    if (seq === opened) {
+      setNote("unchecked");
+    }
   } finally {
     clearTimeout(timer);
   }
 }
-
-/** Whether the last token address held no usable token; the page says so, never with the value. */
-let incomplete = false;
-export const addressIncomplete = (): boolean => incomplete;
 
 /**
  * Takes the token of a token address (the opened URL, or one opened in the board's own tab; `tokenOfHash`) into session
@@ -60,7 +80,8 @@ function takeToken(): void {
   }
   history.replaceState(null, "", location.pathname + location.search);
   const { token } = found;
-  incomplete = token === null;
+  const seq = ++opened;
+  setNote(token === null ? "incomplete" : null);
   if (token === null) {
     return;
   }
@@ -68,19 +89,21 @@ function takeToken(): void {
     sessionStorage.setItem(TOKEN_KEY, token);
     return;
   }
-  checked = checked.then(() => check(token));
+  checked = checked.then(() => check(token, seq));
 }
 takeToken();
 // Added when this module loads, so before the page's route listener, which then reads the cleared hash.
 globalThis.addEventListener?.("hashchange", () => {
-  incomplete = false;
+  setNote(null);
   takeToken();
 });
 
-/** The session token to send, once any check of a new one is over. */
+/** The session token to send, once any check of a new one is over or has taken too long. */
 async function sessionToken(): Promise<string> {
   takeToken();
-  await checked;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([checked, new Promise<void>((resolve) => (timer = setTimeout(resolve, ACTION_WAIT_MS)))]);
+  clearTimeout(timer);
   return sessionStorage.getItem(TOKEN_KEY) ?? "";
 }
 

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { parseHash } from "../src/board/route.ts";
 
 // The page's session token (web/src/api.ts, 0190/C and 0190/K) with browser stand-ins: what an address opened in the board's own
@@ -48,7 +51,10 @@ Object.assign(globalThis, {
 });
 
 // A computed specifier keeps the page's module, which needs the browser's types, out of the Node typecheck.
-const { postAction, addressIncomplete } = (await import(new URL("../web/src/api.ts", import.meta.url).href)) as { postAction(name: string): Promise<unknown>; addressIncomplete(): boolean };
+const { postAction, signInNote } = (await import(new URL("../web/src/api.ts", import.meta.url).href)) as { postAction(name: string): Promise<unknown>; signInNote(): "incomplete" | "unchecked" | null };
+const { SignInLine } = (await import(new URL("../web/src/SignInLine.ts", import.meta.url).href)) as { SignInLine(props: { note: string | null }): null };
+/** The line as the page renders it now. */
+const line = (): string => renderToStaticMarkup(createElement(SignInLine, { note: signInNote() }));
 
 /** Opens the address `hash` in the tab, as following a link there does; returns the address left. */
 function visit(hash: string): string {
@@ -98,11 +104,20 @@ const DAMAGED: readonly [name: string, form: (t: string) => string, clean: boole
   ["a zero-width space", (t) => `#%E2%80%8Btoken=${t}%E2%80%8B`, true],
   ["a ?tab= after it", (t) => `#/token=${t}?tab=report`, true],
   ["the address twice", (t) => `#token=${t}#token=${t}`, true],
+  ["after an item", (t) => `#/0190#token=${t}`, true],
+  ["as an item's query", (t) => `#/0190?token=${t}`, true],
+  ["a colon for the =", (t) => `#token:${t}`, true],
+  ["no =", (t) => `#token${t}`, true],
+  ["a letter of the word lost", (t) => `#oken=${t}`, true],
+  ["the token alone", (t) => `#${t}`, true],
+  ["the token as a route", (t) => `#/p/braid/${t.toUpperCase()}`, true],
+  ["every character percent-encoded", (t) => `#/0190?x=${[...t].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("")}`, true],
+  ["run into a word", (t) => `#token=${t}thanks`, true],
   ["a cut token", (t) => `#token=${t.slice(0, 20)}`, false],
   ["a cut token and a dot", (t) => `#/token=${t.slice(0, 40)}.`, false],
   ["an empty value", () => "#token=", false],
-  ["run into a word", (t) => `#token=${t}thanks`, false],
   ["one digit too many", (t) => `#token=${t}0`, false],
+  ["one digit too many, alone", (t) => `#/0190/${t}0`, false],
   ["a space inside", (t) => `#token=${t.slice(0, 24)}%20${t.slice(24)}`, false],
 ];
 
@@ -113,7 +128,7 @@ test("a damaged token address is cleaned at once, and no part of its text reache
     const from = requests.length;
     assert.equal(visit(hash), "", `${name}: the address`);
     assert.equal(entries.at(-1), "/", `${name}: the history entry`);
-    assert.equal(addressIncomplete(), !clean, `${name}: the line about an incomplete address`);
+    assert.equal(signInNote(), clean ? null : "incomplete", `${name}: the line about an incomplete address`);
     assert.equal(await act(), C, `${name}: a token the board doesn't take leaves the good one`);
     for (const r of requests.slice(from)) {
       assert.ok([C, D].includes(r.token), `${name}: the damaged text is no token`);
@@ -136,7 +151,18 @@ test("a damaged address whose token the board accepts is used; a wrong or cut on
   }
   stored.set("braid-token", C);
   visit("#/0190");
-  assert.equal(addressIncomplete(), false, "the line goes with the next address");
+  assert.equal(signInNote(), null, "the line goes with the next address");
+});
+
+test("the incomplete-address line is rendered with fixed words and no part of the address", () => {
+  stored.set("braid-token", C);
+  accepted = C;
+  visit(`#/token=${D.slice(0, 20)}`);
+  assert.match(line(), /role="note".*The sign-in address was incomplete; <code>braid board --url<\/code> prints a fresh one\./);
+  assert.doesNotMatch(line(), /d4d4|token/i);
+  visit("#/0190");
+  assert.equal(line(), "");
+  assert.match(readFileSync(new URL("../web/src/App.tsx", import.meta.url), "utf8"), /<SignInLine note=\{signInNote\} \/>/, "the page renders it");
 });
 
 test("ordinary addresses still open what they name, and stay", () => {
@@ -150,6 +176,9 @@ test("ordinary addresses still open what they name, and stay", () => {
     ["#/programme/braid/autonomous-dev-machine", { ...BOARD, programme: "braid/autonomous-dev-machine" }],
     ["#/inbox", { ...BOARD, inbox: true }],
     ["#/metrics?programme=all&days=30&baseline=token", BOARD],
+    ["#/metrics?tab=trace&thread=thread:delegated-task:command%3Amcp%3Abbf53a69-4ebd-453b-966a-3109b31c620b%3Adelegate-task%3A41f05b85-1d48-4862-ad5e-2437f908db32&day=2026-12-23", { ...BOARD, tab: "trace" }],
+    [`#/p/${"a-very-long-project-name-".repeat(5)}/0190/K`, { ...item, project: "a-very-long-project-name-".repeat(5) }],
+    [`#/programme/${"deadbeef".repeat(5)}/${"a-very-long-programme-slug-".repeat(5)}`, { ...BOARD, programme: `${"deadbeef".repeat(5)}/${"a-very-long-programme-slug-".repeat(5)}` }],
     ["#/", BOARD],
   ] as const) {
     assert.deepEqual(parseHash(hash), route, hash);
@@ -160,7 +189,7 @@ test("ordinary addresses still open what they name, and stay", () => {
 /** Lets the page's pending promises run. */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test("a token check that never answers is given up, and the action goes with the old token", async () => {
+test("an action waits 5 s for a check, then goes with the old token; a check that never answers is given up and told", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     stored.set("braid-token", C);
@@ -174,10 +203,48 @@ test("a token check that never answers is given up, and the action goes with the
     mock.timers.tick(5000);
     await settle();
     assert.equal(sentWith, C);
+    assert.equal(signInNote(), null, "the check goes on");
+    mock.timers.tick(25_000);
+    await settle();
+    assert.equal(signInNote(), "unchecked");
+    assert.match(line(), /couldn&#x27;t be checked; open it again\./);
+    assert.doesNotMatch(line(), /d4d4/);
   } finally {
     checks = "at once";
     mock.timers.reset();
   }
+});
+
+test("a new token answered after more than 5 s is still taken", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    stored.set("braid-token", C);
+    accepted = D;
+    checks = "held";
+    visit(`#token=${D}`);
+    await settle();
+    mock.timers.tick(20_000);
+    held.shift()?.();
+    await settle();
+    assert.equal(await act(), D);
+    assert.equal(signInNote(), null);
+  } finally {
+    checks = "at once";
+    mock.timers.reset();
+  }
+});
+
+test("a board that can't be reached is told; one that refuses the token is not", async () => {
+  stored.set("braid-token", C);
+  accepted = C;
+  session = "unreachable";
+  visit(`#token=${D}`);
+  await settle();
+  assert.equal(signInNote(), "unchecked");
+  session = "answers";
+  visit(`#token=${D}`);
+  await settle();
+  assert.equal(signInNote(), null);
 });
 
 test("two links opened in a row are checked in order, and the later one wins", async () => {
