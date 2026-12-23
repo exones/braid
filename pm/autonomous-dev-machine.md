@@ -105,7 +105,6 @@ rows:
   - P92 | - | The board starts at login on macOS and Linux | backlog
 queue:
   - 0193 2026-12-22T23:40:47.229Z
-  - 0191 2026-12-23T19:37:08.466Z
 autonomy: free until 2026-12-23T09:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
