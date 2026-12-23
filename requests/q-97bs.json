@@ -1,0 +1,23 @@
+{
+  "code": "q-97bs",
+  "item": "0088/H",
+  "kind": "review",
+  "text": "review PR #660 at c6e163f",
+  "context": "Project braid (the CLI and board that run agents' work), programme \"Autonomous dev machine\". Braid 0088 makes braid tidy up after itself. This part came from a full disk: on 22 December the system drive was down to 0.4 GB free and nothing had warned of it.\n\n**What this PR adds.**\n- `braid doctor`, a read-only command: leftover checkouts with their size and why they stay, free disk space, and how much old run files take.\n- Two notes on the board: leftovers, and low disk space.\n- Deleting old run artifacts (screenshots, logs and other files agents saved while working). They hold 31.7 GB on this machine and nothing removes them today.\n\n**Why it needs a decision.** The last part deletes files for good.\n\n**When anything is deleted.** Not by merging or installing. Deletion starts only in a project where `braid clean --own-artifacts` has been run once. From then on `braid clean --yes` and the board's hourly sweep do it unattended.\n\n**What goes then:** the saved files of a braid that is Done or Dropped, once it finished more than 14 days ago and its newest file is older than that too.\n\n**What always stays:**\n- files that any project text on any known branch cites, and folders so cited\n- anything of a braid still going, or holding a git repository\n- everything, when a text, a branch or a setting can't be read, or when another known project has the same folder name\n\n**A list first:** yes. Until it is switched on, a dry `braid clean` lists what would go: today 35 entries (371 MB) in this project. Later deletions come without notice; `braid doctor` shows what was deleted in the last 30 days.\n\n**Turning it off:** `artifacts-keep: never` in BRAID.md. A number of days there replaces the 14.\n\n**Low-disk note.** It shows below the larger of 10 GB and 5 % of the drive, so on a nearly full large drive it appears at once after the install. `disk-low:` in BRAID.md changes the limit.\n\n**Checked.** Tests pass on Windows and Linux. Three reviews; the last found nothing blocking. The earlier ones found cases where files that should stay were deleted, all in test folders. They are fixed, each with a test in `test/artifacts-prune.test.ts`:\n- cited on another branch: \"a file cited on another branch stays\"\n- two projects with the same folder name: \"the folder is this project's alone only by its record\"\n- text right after the cited path: \"a citation with anything after the path keeps the file, and the folder; a sibling file goes\"\n\n**Not checked.** A real deletion on real files; only test folders were used. The board's notes were not looked at in a running board.\n\n**Known gaps, not fixed (leftover 2026-12-22-oddc).** A file cited only through a pattern, such as `gate-?.log`, in another braid's text can still go; none of the 251 citations here is written that way. Two runs at once can overwrite the record of what was deleted. Fix both before switching deletion on.\n\n**What the answer unblocks.** The merge into 0088's own branch, not into main, and then 0088/D (pruning old T3 git refs), which changes the same files.",
+  "words": "steady rabbit",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:660",
+  "pr": 660,
+  "head": "c6e163ffec88a8d4b5d5a9f76b5805d615f76a30",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:22:45.312Z",
+      "by": "coordinator"
+    }
+  ]
+}
