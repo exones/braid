@@ -6,6 +6,13 @@
       "at": "2026-12-23T00:30:25.890Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/J-the-artifact-prune-keeps-files-cited-by"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-23T02:06:34.762Z",
+      "head": "03310cf43412e42c7ccf8ccec0f9670658a12a0c",
+      "review": "https://github.com/exones/braid/pull/687#issuecomment-7975299677",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
