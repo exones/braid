@@ -190,3 +190,78 @@ test("a goal's own report without ## Impact passes while its strand's report fai
   assert.deepEqual(check(files), [`braids/0124-x/A-part/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
   assert.deepEqual(check(withReport("0124", "# r\n")), [`braids/0124-x/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
 });
+
+const { checkBraids: checkAll } = (await load("../../dist/braids/check.js")) as {
+  checkBraids: (root: string, opts?: object) => { errors: string[]; warnings: string[] };
+};
+/** The warnings of a folder with the given files. */
+function warned(files: Record<string, string>): string[] {
+  const root = mkdtempSync(join(scratch, "warn-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return checkAll(root, { related: false }).warnings;
+}
+const IMPACTED = "# r\n\n## Impact\n\nnone.\n";
+
+test("unticked boxes beside a finished report warn; a Done item, a goal's report, an item without a report and one below the cutoff don't (zfcm)", () => {
+  const boxes = completion("- [ ] a", "  Proof: x.", "- [ ] CI green", "  Proof: x.", "- [x] done", "  Proof: x.");
+  const at = (number: string, status: string, report = true) => ({
+    [`braids/${number}-x/brief.md`]: brief(number, status, boxes),
+    ...(report ? { [`braids/${number}-x/report.md`]: IMPACTED } : {}),
+  });
+  assert.deepEqual(warned(at("0124", "Working")), ["braids/0124-x/brief.md: report.md is written but the brief has unticked boxes (tick each one proved; braid accept refuses them): a"]);
+  assert.deepEqual(warned(at("0124", "Done")), []);
+  assert.deepEqual(warned(at("0124", "Dropped")), []);
+  assert.deepEqual(warned(at("0124", "Working", false)), []);
+  assert.deepEqual(warned(at("0090", "Working")), []);
+  assert.deepEqual(check(at("0124", "Working")), [], "a warning, not an error");
+  const strand = { "braids/0124-x/brief.md": brief("0124", "Working", boxes), "braids/0124-x/report.md": IMPACTED, "braids/0124-x/A-part/brief.md": brief("0124/A", "Working", boxes), "braids/0124-x/A-part/report.md": IMPACTED };
+  assert.deepEqual(warned(strand).map((w) => w.split(":")[0]), ["braids/0124-x/A-part/brief.md"]);
+});
+
+test("a kind:goal braid with a report and no strands is not checked as a story (97hb)", () => {
+  const files = {
+    "braids/0124-x/brief.md": brief("0124", "Working", completion("- [ ] a", "  Proof: x.")).replace("labels: []", "labels: ['kind:goal']"),
+    "braids/0124-x/report.md": "# goal total\n",
+  };
+  assert.deepEqual(check(files), []);
+  assert.deepEqual(warned(files), []);
+});
+
+test("an Impact heading that differs in level or case is named in the error (97hb)", () => {
+  const at = (heading: string) => check(withReport("0124", `# r\n\n${heading}\n\n- x\n`));
+  for (const heading of ["## impact", "### Impact", "# IMPACT:"]) {
+    assert.deepEqual(at(heading), [`braids/0124-x/report.md: lacks ## Impact (it has "${heading}": write the heading exactly as "## Impact") ${IMPACT_WHY("0124")}`]);
+  }
+  assert.deepEqual(at("```\n### Impact\n```"), [`braids/0124-x/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+  assert.deepEqual(at("## Impact on users"), [`braids/0124-x/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+});
+
+test("an unknown dependency and a circle of dependencies warn (m0fi)", () => {
+  const item = (id: string, status: string, ...deps: string[]) => brief(id, status).replace("dependencies: []", `dependencies: [${deps.map((d) => `'${d}'`).join(", ")}]`);
+  const files = (second: string) => ({
+    "braids/0001-a/brief.md": item("0001", "To Do", "0002", "0009"),
+    "braids/0002-b/brief.md": item("0002", second, "0003/A"),
+    "braids/0003-c/brief.md": item("0003", "To Do"),
+    "braids/0003-c/A-p/brief.md": item("0003/A", "To Do", "0001"),
+  });
+  const root = mkdtempSync(join(scratch, "deps-"));
+  for (const [path, text] of Object.entries(files("To Do"))) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  assert.deepEqual(checkAll(root).warnings, [
+    "braids/0001-a/brief.md: dependency 0009 is not in the working tree or on any braid or plan/ branch here (fetch, or check the id)",
+    "braids/0001-a/brief.md: dependencies go in a circle: 0001 -> 0002 -> 0003/A -> 0001 (none of them can start: change a dependency)",
+  ]);
+  assert.deepEqual(checkAll(root).errors, []);
+  // A Done item releases its dependants: no circle, and its own dependencies hold nothing.
+  assert.deepEqual(warned(files("Done")), []);
+  // A circle of finished items holds nothing; one with an unfinished member still warns.
+  const pair = (first: string, second: string) => ({ "braids/0001-a/brief.md": item("0001", first, "0002"), "braids/0002-b/brief.md": item("0002", second, "0001") });
+  assert.deepEqual(warned(pair("Dropped", "Dropped")), []);
+  assert.deepEqual(warned(pair("Dropped", "Done")), []);
+  assert.equal(warned(pair("Dropped", "To Do")).length, 1);
+});

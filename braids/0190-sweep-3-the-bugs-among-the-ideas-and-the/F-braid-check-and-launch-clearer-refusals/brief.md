@@ -45,13 +45,22 @@ Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 7 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at the last commit that changes code, linked in report.md.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. check.ts: warn on open boxes beside a report (accept's `openBoxes`, imported from done.ts, which E owns; unfinished items from the evidence cutoff only); a `kind:goal` braid without strands is a goal; warn on unknown dependencies and circles.
+2. evidence.ts: `lacks ## Impact` names a heading that differs only in level or case.
+3. launch.ts: name the unknown role and the four roles, then the usage.
+4. queue.ts `lineRefusal`: no start on the record → "never launched", naming `braid unqueue <n>`.
+5. thread-check.ts: check every given listed flag.
+6. A test for each that fails first; docs/cli.md and docs/braids-format.md.
