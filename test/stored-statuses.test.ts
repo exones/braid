@@ -262,6 +262,24 @@ test("the board offers Drop anyway after each refusal --force passes, and after 
   assert.equal(canForceDrop(usage), false, usage);
 });
 
+test("with GitHub or T3 unreadable, braid drop names what the other shows to be under way, then each unread source, and the board offers Drop anyway", async () => {
+  const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Working"), "braids/0002-b/brief.md": text("0002", "Working") });
+  const refusal = (id: string, src: Src) => moves.dropCommand(root, [id, "--why", "not needed"], src).then(() => assert.fail("dropped"), (e: Error) => e.message);
+  const running = t3With([{ threadId: "w", status: "running" }], { w: "0001" });
+  const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
+  const openPr = () => ok([{ number: 7, url: "https://github.com/o/r/pull/7", state: "OPEN", headRefName: "braid/0002-b", statusCheckRollup: [] }]);
+  const cases: [string, Src, RegExp][] = [
+    ["0001", { gh: noGh, t3: running }, /^0001 has work under way: a worker of 0001 is running; GitHub could not be read \(.+\)\. Stop it first, or drop it anyway with --force; nothing was recorded$/],
+    ["0002", { gh: openPr, t3: t3Down }, /^0002 has work under way: PR #7 of 0002 is open; T3 could not be read \(.+\)\. Stop it first, or drop it anyway with --force; nothing was recorded$/],
+    ["0001", { gh: noGh, t3: t3Down }, /^0001 can't be checked for work under way: GitHub could not be read \(.+\); T3 could not be read \(.+\); try again, or drop it anyway with --force; nothing was recorded$/],
+  ];
+  for (const [id, src, said] of cases) {
+    const message = await refusal(id, src);
+    assert.match(message.replace(/^UsageError: /, ""), said);
+    assert.equal(canForceDrop(message), true, message);
+  }
+});
+
 test("a dropped dependency holds its dependants, and next, start and the board say why", async () => {
   const strand = (id: string, status: string, deps: string[] = []) => text(id, status).replace("---\n\n", `dependencies: [${deps.map((d) => `'${d}'`).join(", ")}]\n---\n\n`);
   const { root } = repo({
