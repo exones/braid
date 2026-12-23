@@ -1,0 +1,25 @@
+{
+  "code": "q-j2e2",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Merge #715 into main at cdd8143e, after #723?",
+  "context": "Project braid, programme Autonomous dev machine. PR #715 brings three finished parts of braid 0097 (The board never waits on git or t3) into `main` early: 0097/A (the command line reads T3 over the sign-in), 0097/I (a build with main's notice gate) and 0097/J (the signed-in T3 read finds every agent).\n\nWhy now: `status`, `accept`, `next`, `start`, `launch` and `drop` read T3 through a command line that took 50 s here and 131 s in a large project. Over the sign-in they should need seconds. It also cancels a T3 read that passes its limit; until now `launch` could run on for minutes after it had printed its result.\n\nIt does not make `braid clean` faster. That is #732 (0097/B, braid clean ends in seconds), the next small PR.\n\nChecked: an independent review with nothing blocking, and the full tests green on Windows and Ubuntu at cdd8143e. No local tests ran, because they are stopped on the PC.\n\nOrder: after #723 (a merged PR that braid already knows isn't asked for again), which it contains. The answer unblocks #732 and lets other braids build on the faster reads.",
+  "options": [
+    "Merge it (the PM merges)",
+    "Leave it open"
+  ],
+  "words": "fluffy guitar",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:03:18.621Z",
+      "by": "coordinator"
+    }
+  ]
+}
