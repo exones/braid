@@ -80,7 +80,11 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
     setBusy(true);
     setError(null);
     try {
-      await postAction("hold", { project, ...body, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
+      const out = await postAction<{ text?: string }>("hold", { project, ...body, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
+      // What the board couldn't ask GitHub about is held as if open, and said.
+      if (out.text !== undefined) {
+        toast(out.text);
+      }
       setOpen(false);
       setWords("");
       setWaits("");

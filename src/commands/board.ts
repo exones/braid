@@ -303,6 +303,13 @@ export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRu
     if (card === undefined) {
       throw new UsageError(`Start: no braid ${id}`);
     }
+    // Start decides from the PRs of the braid and of what it depends on: one GitHub didn't answer for isn't read as stored here.
+    const mine = braids.find((b) => b.number === id);
+    const about = new Set([id, ...(mine === undefined ? [] : [mine, ...mine.strands]).flatMap((i) => i.brief.dependencies.map((d) => d.slice(0, 4)))]);
+    const silent = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
+    if (silent.length > 0) {
+      throw new UsageError(`Start: GitHub could not be read for ${silent.join(", ")} (${github.unread?.reason ?? ""}); nothing was started`);
+    }
     if (card.start.reason !== null) {
       throw new UsageError(`Start: ${card.start.reason}`);
     }

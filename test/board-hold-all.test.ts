@@ -134,8 +134,9 @@ function board(projects: readonly { name: string; root: string; t3: () => any }[
 }
 
 const record = (root: string, braid: string) => loadPauses(root).pauses.find((p: any) => p.braid === braid);
-const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 1, stdout: "", stderr: "no gh" }))(body, () => boardOf(root, t3, at));
-const noGh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 0, stdout: "[]", stderr: "" }))(body, () => boardOf(root, t3, at));
+/** GitHub answers, with no PR. */
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 const go = (root: string, run: any, t3: any, body: object, at: Date = NOW) => goAction(root, run, () => t3, () => at, noGh)(body, () => boardOf(root, t3, at));
 const goAll_ = (root: string, run: any, t3: any) => go(root, run, t3, { all: true });
 /** The hold a braid has now, whatever it is read from: its own, its programme's or Hold all's. */
@@ -877,7 +878,7 @@ function elsewhere(root: string, body: string): { thread: string; input: string 
       if (a[1] === "send") { sends.push({ thread: a[2], input: input ?? "" }); return { status: 0, stdout: "{}", stderr: "" }; }
       return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
     };
-    const gh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+    const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
     ${body}
     writeFileSync(${JSON.stringify(out)}, JSON.stringify(sends));
   `;

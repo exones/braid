@@ -8,10 +8,11 @@ import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole } from "../trace/threads.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
+import { statusWord } from "../braids/brief.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
+import { keptMerges, lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { requireAnswered } from "../board/ghfailure.js";
 import type { T3, T3Runner } from "../board/t3.js";
@@ -47,6 +48,58 @@ export function liveDeciding(root: string, braids: readonly Braid[], gh: GhRunne
   const read = liveRead(root, braids, gh);
   requireAnswered(read.github);
   return read.braids;
+}
+
+/** How long a hold waits for GitHub, all of its calls together. */
+export const HOLD_LIMIT_MS = 5_000;
+
+/**
+ * `gh` for one hold: its calls share `HOLD_LIMIT_MS` from the first one, and past that none is made. A hold is the user's stop,
+ * so it never waits long.
+ */
+export function holdGh(gh: GhRunner = runGh): GhRunner {
+  let until: number | undefined;
+  return (root, args) => {
+    until ??= Date.now() + HOLD_LIMIT_MS;
+    const left = until - Date.now();
+    return left > 0 ? gh(root, args, left) : { status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) };
+  };
+}
+
+/**
+ * The braids as a hold reads them; it never refuses. A braid GitHub didn't answer for counts as open: neither a stored Done nor
+ * an old answer makes it done, only the record or a merge GitHub already confirmed. `unanswered` are those, to be named.
+ * `gh` is a `holdGh`.
+ */
+export function liveHolding(root: string, braids: readonly Braid[], gh: GhRunner): { readonly braids: Braid[]; readonly unanswered: readonly string[]; readonly github: Github } {
+  const read = liveRead(root, braids, gh);
+  const { status, unread } = read.github;
+  const all = status.state === "unavailable" && status.absent !== true;
+  const ids = new Set(unread?.ids.map((id) => id.slice(0, 4)));
+  if (!all && ids.size === 0) {
+    return { braids: read.braids, unanswered: [], github: read.github };
+  }
+  const confirmed = new Map([...keptMerges(root, read.life), ...(read.github.status.state === "ok" ? read.github.prs : [])]);
+  const unstamped = <T extends { readonly brief: Braid["brief"] }>(item: T): T => (statusWord(item.brief.status) === "Done" ? { ...item, brief: { ...item.brief, status: "Planned" as const } } : item);
+  const unanswered: string[] = [];
+  const out = braids.map((braid, i) => {
+    if (!all && !ids.has(braid.number)) {
+      return read.braids[i] as Braid;
+    }
+    const sure = withStatuses({ ...unstamped(braid), strands: braid.strands.map(unstamped) }, read.life, confirmed);
+    const stored = withStatuses(braid, read.life, confirmed);
+    const is = finished(sure.brief.status) || finished(stored.brief.status) ? sure : stored;
+    if (!finished(is.brief.status)) {
+      unanswered.push(braid.number);
+    }
+    return is;
+  });
+  return { braids: out, unanswered: unanswered.sort(), github: read.github };
+}
+
+/** What a hold's reply says of the braids it holds that GitHub didn't answer for; null when it answered for all of them. */
+export function heldAsOpen(braids: readonly string[]): string | null {
+  return braids.length === 0 ? null : `GitHub didn't answer for ${[...braids].sort().join(", ")}: held as if open`;
 }
 
 /** A printing command's note when GitHub didn't answer; the lookups that got none name themselves (`withAcceptedPrs`). */

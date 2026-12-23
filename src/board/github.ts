@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { runProcess } from "../braids/offthread.js";
 import { traceEnd, traceProcess } from "../braids/processtrace.js";
+import { gitSync } from "../braids/gitio.js";
 import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
 import { noGithub, RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
 import { BRAID_BRANCH, STRAND_BRANCH } from "../braids/branches.js";
@@ -59,12 +60,12 @@ export interface GhResult {
   readonly error?: Error | undefined;
 }
 
-/** Runs `gh` with these arguments in `root`; replaced in tests. */
-export type GhRunner = (root: string, args: readonly string[]) => GhResult;
+/** Runs `gh` with these arguments in `root`; replaced in tests. `timeoutMs`: a shorter limit than the usual one (a hold's). */
+export type GhRunner = (root: string, args: readonly string[], timeoutMs?: number) => GhResult;
 
-export const runGh: GhRunner = (root, args) => {
+export const runGh: GhRunner = (root, args, timeoutMs = CALL_TIMEOUT_MS) => {
   traceProcess("gh", args);
-  const r = spawnSync("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS });
+  const r = spawnSync("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs });
   traceEnd("gh", args);
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error };
 };
@@ -303,7 +304,9 @@ function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
   if (Array.isArray(fetched) && vanished(mem, fetched)) {
     fetched = list(run, root, "all", cacheMs);
   }
-  return Array.isArray(fetched) ? assemble(root, mem, fetched) : unavailable(fetched, explain(root, run, fetched.reason));
+  const out = Array.isArray(fetched) ? assemble(root, mem, fetched) : unavailable(fetched, explain(root, run, fetched.reason));
+  noteSignedOut(root, out);
+  return out;
 }
 
 function assemble(root: string, mem: Memory, fetched: RawPr[] | Failed): Github {
@@ -372,6 +375,7 @@ export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: numb
   const read = (state: "open" | "all"): RawPr[] | Failed => parsed(cachedGh(run, root, listArgs(state, PLAIN_FIELDS), cacheMs));
   const all = read("all");
   const out = prStates(all, isFull(all) ? read("open") : null, cacheMs);
+  noteSignedOut(root, out);
   return out.status.state === "unavailable" && rateLimited(out.status.reason) ? { ...out, status: { ...out.status, reason: explain(root, run, out.status.reason) } } : out;
 }
 
@@ -381,6 +385,22 @@ export async function readPrStatesAsync(root: string, run: GhRunnerAsync = runGh
   const all = await read("all");
   const out = prStates(all, isFull(all) ? await read("open") : null);
   return out.status.state === "unavailable" && rateLimited(out.status.reason) ? { ...out, status: { ...out.status, reason: withReset(out.status.reason, await run(root, RATE_ARGS)) } } : out;
+}
+
+const said = new Set<string>();
+
+/**
+ * A project on GitHub whose `gh` has no login goes on with the stored statuses, as one without GitHub does, but not silently:
+ * one line on standard error, once in a process.
+ */
+function noteSignedOut(root: string, gh: Github): void {
+  if (gh.status.state !== "unavailable" || gh.status.absent !== true || said.has(root) || !/log(ged)? ?in/.test(gh.status.reason)) {
+    return;
+  }
+  said.add(root);
+  if (/github/i.test(gitSync(root, ["remote", "-v"]).stdout ?? "")) {
+    process.stderr.write(`note: GitHub was not read (${gh.status.reason}): no PR was looked at, the statuses are as stored\n`);
+  }
 }
 
 const isFull = (all: RawPr[] | Failed): boolean => Array.isArray(all) && all.length >= LIMIT;

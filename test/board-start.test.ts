@@ -409,3 +409,11 @@ test("a running coordinator titled in the new format (or with the checkout's old
   assert.equal(await lane("demo 0007 coordinator: Sample"), "In Progress", "no emoji");
   assert.equal(await lane("🧠 other 0007 coordinator: Sample"), "To Do", "another repository's coordinator");
 });
+
+test("Start refuses when GitHub didn't answer for an accepted PR of the braid", async () => {
+  const sample = board.demoSources();
+  const src: Sources = { ...sample, github: (fresh: boolean) => ({ ...(sample.github(fresh) as object), unread: { ids: ["0012"], reason: "gh failed: HTTP 502" } }) };
+  const t3 = fake();
+  await assert.rejects(board.startAction(src, scratch, t3.run, fakeGit().run)({ id: "0012" }), /Start: GitHub could not be read for 0012 \(gh failed: HTTP 502\); nothing was started/);
+  assert.equal(t3.calls.length, 0);
+});

@@ -125,11 +125,11 @@ export function target(w: World, letter: string | null): { branch: string; slug:
 export async function startCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const { number, letter, force, thread, branchOnly } = parse(args);
   const w = await read(root, number, "start", { ...src, braidOf: number });
-  // Whether it is ready is decided from the PRs; `--force` starts it whatever they say.
-  if (!force) {
+  const t = target(w, letter);
+  // Whether it is ready is decided from the PRs; `--force` starts it whatever they say. A drop needs no PR, so it is the reason given first.
+  if (!force && !(t.why === "dropped" || t.why?.startsWith("depends on dropped ") === true)) {
     requireAnswered(w.github);
   }
-  const t = target(w, letter);
   const id = letter === null ? number : `${number}/${letter}`;
   if (branchOnly) {
     const b = startBranch(root, w, t, id, letter, force, thread);

@@ -7,6 +7,7 @@ import type { ProjectInfo, TaggedProgramme } from "./api.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, IconButton, PauseIcon, PlayIcon, Shell, ThreadLink } from "./Hold.tsx";
+import { toast } from "./Lanes.tsx";
 
 const HoldAllIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -75,7 +76,12 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
     }
     setBusy(true);
     setError(null);
-    const failed = await perProject(chosen.map((i) => i.name), (project) => postAction("hold", { project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }));
+    const failed = await perProject(chosen.map((i) => i.name), async (project) => {
+      const out = await postAction<{ text?: string }>("hold", { project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
+      if (out.text !== undefined) {
+        toast(`${project}: ${out.text}`);
+      }
+    });
     setBusy(false);
     refresh();
     if (failed.length > 0) {

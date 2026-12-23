@@ -196,6 +196,27 @@ function viewed(key: string, r: GhResult): PullRequest | null | undefined {
 
 const viewArgs = (n: number): string[] => ["pr", "view", String(n), "--json", FIELDS];
 
+/**
+ * The merged PRs GitHub already confirmed for these items, from `.braid/accepted-prs.json` and `.braid/head-lookups.json`:
+ * what still counts as done when GitHub gives no answer.
+ */
+export function keptMerges(root: string, life: ReadonlyMap<string, Lifecycle>): Map<string, PullRequest> {
+  const out = new Map<string, PullRequest>();
+  const byNumber = keptFor(root);
+  const byBranch = lookupsFor(root);
+  byNumber.attach(root);
+  byBranch.attach(root);
+  for (const [id, l] of life) {
+    const n = acceptedPrNumber(l);
+    const last = lastMove(l);
+    const pr = n !== null ? byNumber.get(String(n)) : last?.kind === "started" && last.branch !== "" ? byBranch.get(`${id} ${last.branch}`)?.pr : undefined;
+    if (pr !== undefined && pr !== null && keyOfBranch(pr.branch ?? "") === id && (n !== null || (last?.kind === "started" && Date.parse(pr.mergedAt ?? "") >= Date.parse(last.at)))) {
+      out.set(id, pr);
+    }
+  }
+  return out;
+}
+
 function joined(gh: Github, found: ReadonlyMap<string, PullRequest>): Github {
   return found.size === 0 ? gh : { ...gh, prs: new Map([...gh.prs, ...found]) };
 }
@@ -393,23 +414,38 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
 export async function withAcceptedPrsAsync(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunnerAsync, braids: readonly Braid[] = []): Promise<Github> {
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
+  const unread: string[] = [];
+  let failed: GhResult | undefined;
+  const noAnswer = (key: string, r: GhResult): void => {
+    failed ??= r;
+    unread.push(key);
+  };
   const entries = await Promise.all(
     [...todo].map(async ([key, n]) => {
       const hit = cache?.get(String(n));
       const known = hit !== undefined && keyOfBranch(hit.branch ?? "") === key && ofThisRepo(gh, hit);
-      const pr = known ? hit : mergedOf(key, await run(root, viewArgs(n)));
-      if (pr !== null && !known) {
-        cache?.set(String(n), pr);
+      let pr: PullRequest | null | undefined = hit;
+      if (!known) {
+        const r = await run(root, viewArgs(n));
+        pr = viewed(key, r);
+        if (pr === undefined) {
+          noAnswer(key, r);
+        } else if (pr !== null) {
+          cache?.set(String(n), pr);
+        }
       }
-      return [key, pr] as const;
+      return [key, pr ?? null] as const;
     }),
   );
   const found = new Map(entries.filter((e): e is readonly [string, PullRequest] => e[1] !== null));
   const looked = await Promise.all(
     [...startedBranches(root, gh, life, Date.now(), found, braids, [...todo.keys()].filter((k) => !found.has(k)))].map(async ([key, branch]) => {
-      const pr = newestMerged(key, await run(root, listArgs(branch)));
+      const r = await run(root, listArgs(branch));
+      const pr = newestMerged(key, r);
       if (pr !== undefined) {
         rememberLookup(root, gh, key, branch, pr);
+      } else {
+        noAnswer(key, r);
       }
       return [key, pr] as const;
     }),
@@ -421,7 +457,8 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
   }
   // One write, and no wait for a lock another process holds: the board's event loop is not held up; the next refresh tries again.
   flushKept(root, 0);
-  return joined(gh, found);
+  const out = joined(gh, found);
+  return failed === undefined ? out : { ...out, unread: { ids: unread, reason: failureOf(failed) } };
 }
 
 /** Forgets what was kept in this process, for tests. */

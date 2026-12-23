@@ -103,21 +103,24 @@ function idle(): string {
 
 const MARK = /^0002 {2}Working {2}stale {2}T 0002$/m;
 
-/** A signed-in T3 with no thread, or one that answers nothing. */
+/** A running thread of another braid, as both ways list it. */
+const other = { threadId: "co-0009", title: "proj 0009 coordinator: x", status: "running", projectId: "p1", updatedAt: "2026-01-05T00:00:00Z", worktreePath: null, branch: null, pendingRequestCount: 0 };
+
+/** A signed-in T3 with that thread, or one that answers nothing. */
 const signedIn = (root: string, down = false) => async () => ({
   call: async () => ({}),
   callTool: async (tool: string) => {
     if (down) {
       throw new Error("T3 down");
     }
-    return tool === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: root }] } : { threads: [] };
+    return tool === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: root }] } : tool === "t3_thread_list" ? { threads: [other] } : { thread: other };
   },
 });
 
 test("signed in, list --open starts no t3 process and marks what the command line marks; unread, it marks none and says so", async () => {
   const root = idle();
   const calls: string[] = [];
-  const cli = (r: string, args: readonly string[]) => (calls.push(args.join(" ")), src().t3(r, args));
+  const cli = (_r: string, args: readonly string[]) => (calls.push(args.join(" ")), Promise.resolve({ status: 0, stdout: JSON.stringify(args[1] === "list" ? [other] : { thread: other }), stderr: "" }));
   const byCli = await Braids.listOpen(root, false, src().gh, cli);
   assert.match(byCli.stdout, MARK);
   assert.ok(calls.length > 0);
@@ -146,6 +149,8 @@ test("a line of 20 braids costs the reads of a line of one, and an open old wait
     }
     return count;
   };
+  // Read once before counting, so both counts start with the record in memory.
+  Requests.loadRequests(root);
   // No open wait in these: nothing is written.
   const none = line.filter((n) => n !== "0007");
   assert.equal(reads(none), reads(["0001"]));
