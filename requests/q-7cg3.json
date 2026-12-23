@@ -1,0 +1,26 @@
+{
+  "code": "q-7cg3",
+  "item": "0135",
+  "kind": "decision",
+  "text": "0135 (Work at the pace of the usage), early PR #690: may the coordinator add one import line to two test files, instead of a fix strand?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). Its early PR into main, #690, has one failing test in CI on Linux.\n\n0135/A (Pace and slots, in shadow) made it a rule that every test file first imports a small helper, the git pin, which gives the tests a scratch home folder, so that no test reads or changes the user's real braid folder. A test checks the rule. 0190 (Sweep #3) has since added two test files to main that don't have the import: board-page-small-faults.test.ts and board-page-token.test.ts. Neither braid's own CI could see this; it shows only on the merged code.\n\nThe fix is one import line at the top of each file. By the skill's rule, a failure on a PR into main gets its own fix strand with a worker, a PR, a review and two CI rounds. For two lines in tests that costs over an hour. Checked: all other tests ran without a failure on Linux; the Windows run was still going.\n\nRecommended: the coordinator adds the two lines, runs the two files and the rule's test, and pushes; the PR's independent review and CI then check that commit. If the running review finds something that blocks, a fix strand takes it. The answer unblocks the early PR into main.",
+  "options": [
+    "Coordinator adds the two lines",
+    "Run a fix strand"
+  ],
+  "words": "shiny ladder",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:30:50.544Z",
+      "by": "coordinator"
+    }
+  ]
+}
