@@ -17,6 +17,8 @@ export interface Pruned {
   readonly kept: number;
   /** Why part of it, or all, is still there. */
   readonly failed?: string;
+  /** Written before the deletion and dropped after it: an entry that still has it is of a run that was stopped half-way (0088/O). */
+  readonly going?: true;
 }
 
 export const prunedFile = (root: string): string => join(mainCheckout(root), ".braid", "pruned-artifacts.json");
@@ -68,8 +70,8 @@ export function readPruned(root: string): Pruned[] {
 }
 
 /**
- * Adds one entry and drops those older than `PRUNED_KEEP_DAYS`; only the same run's own earlier entry (same name and `at`) is replaced, so a later
- * run, or one going at the same time, loses nothing. Throws when it can't be written, or when what is there can't be read (writing would lose it).
+ * Adds one entry and drops those older than `PRUNED_KEEP_DAYS`. Two earlier entries of the same name are replaced: the same run's own (same `at`),
+ * and one of a run stopped half-way, whose deletion this run finishes; what that one listed counts, as it held the rest too. Throws when it can't be written, or when what is there can't be read (writing would lose it).
  */
 export function recordPruned(root: string, p: Pruned): void {
   const file = prunedFile(root);
@@ -78,8 +80,11 @@ export function recordPruned(root: string, p: Pruned): void {
     file,
     () => {
       const tmp = `${file}.${process.pid}.tmp`;
-      const earlier = read(file).filter((q) => !(q.name === p.name && q.at === p.at) && Date.parse(q.at) >= since);
-      writeFileSync(tmp, `${JSON.stringify([p, ...earlier], null, 1)}\n`);
+      const all = read(file);
+      const same = all.filter((q) => q.name === p.name && (q.at === p.at || q.going === true));
+      const bytes = p.failed === undefined ? Math.max(p.bytes, ...same.map((q) => q.bytes)) : p.bytes;
+      const earlier = all.filter((q) => !same.includes(q) && Date.parse(q.at) >= since);
+      writeFileSync(tmp, `${JSON.stringify([{ ...p, bytes }, ...earlier], null, 1)}\n`);
       renameRetry(tmp, file);
     },
     "the record of pruned artifacts",

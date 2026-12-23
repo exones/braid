@@ -64,23 +64,32 @@ Regression tests: one per numbered change, each red on the code before this stra
 - A whole-project comparison with `main`, repeated kills of the artifact prune, a run by hand on Linux: name them in report.md as not run.
 - Making `clean-sweep` off by default (the user decides at #706's merge).
 
+## Plan
+
+1. `src/t3/thread-folders.ts` and `store.ts`: every field read there is checked for the type and words T3 writes today (counted with one read-only query); anything else is "goes on" or "can't tell".
+2. `src/board/orphans.ts` picks the candidates from the threads table alone, then asks `childGoesOn` of `thread-folders.ts` for each.
+3. `src/board/sweep.ts`: `sweepOff` also names a missing, broken or misspelt BRAID.md; the log line names what went.
+4. `src/commands/clean.ts`: a closed PR's item that isn't Done or Dropped is skipped with its reason; the ignored-files line.
+5. `src/braids/remove-worktree.ts`: leftover links go with `unlink`, never a recursive delete; `isFile` trusts only ENOENT and ENOTDIR. `src/braids/pruned-record.ts`: one entry for a prune that was stopped and finished.
+6. Tests per change, docs, CI; then the tests alone on the old code in a draft PR.
+
 ## Completion
 
-- [ ] A thread whose folder has an unexpected type keeps every folder, and so does each other field in change 1
+- [x] A thread whose folder has an unexpected type keeps every folder, and so does each other field in change 1
   Proof: a test per field, red on the code before; the table in report.md.
-- [ ] No hourly clean starts on an empty, unparsable or cut-off BRAID.md, a misspelt `clean-sweep` key, or no BRAID.md, and the reason is said; the template's and this repository's BRAID.md still pass
+- [x] No hourly clean starts on an empty, unparsable or cut-off BRAID.md, a misspelt `clean-sweep` key, or no BRAID.md, and the reason is said; the template's and this repository's BRAID.md still pass
   Proof: a test per case through `sweepOff` and the sweeper, red on the code before for the cases that swept.
-- [ ] A subagent with any sign of going on isn't archived, and none is when the read can't tell
+- [x] A subagent with any sign of going on isn't archived, and none is when the read can't tell
   Proof: a test per sign (scheduled wake-up, background task, tool call, unknown run status), red on the code before.
-- [ ] An item whose PR closed without a merge keeps its worktree, branch and children's checkouts until it is Done or Dropped
+- [x] An item whose PR closed without a merge keeps its worktree, branch and children's checkouts until it is Done or Dropped
   Proof: a test through `braid clean --yes` in a scratch repository, red on the code before.
-- [ ] T3 hanging, an empty database and a cut-off one remove and archive nothing
+- [x] An empty or cut-off database, or one that can't be read, removes and archives nothing; with only T3's command line hanging, only merged, clean worktrees of a merged item (its old review checkout included) or a merged planning branch go, when the database shows no thread there (D0159.1), and clean says that the database decided
   Proof: tests that CI ran, named in report.md.
-- [ ] Changes 5 to 9 are done, or noted under "For later items:" with why
+- [x] Changes 5 to 9 are done, or noted under "For later items:" with why
   Proof: a test for each one done, the target of the junction intact.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

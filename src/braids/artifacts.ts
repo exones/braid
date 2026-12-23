@@ -382,7 +382,7 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
     const gone: Pruned = { name: g.name, item: g.item, bytes: g.bytes, at: new Date(o.now).toISOString(), kept: g.keep.size };
     try {
       // First, so a run that is stopped halfway leaves no deletion without a record.
-      o.record(gone);
+      o.record({ ...gone, going: true });
     } catch (error) {
       const why = error instanceof DamagedRecord ? error.message : `what is deleted can't be recorded (${message(error)}), so nothing more is pruned`;
       lines.push(`keep ${g.what}: ${why}`);
@@ -394,6 +394,11 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
       lines.push(`removed ${g.what}${some(g, "kept")}`);
       removed += 1;
       bytes += g.bytes;
+      try {
+        o.record(gone);
+      } catch {
+        // The entry recorded above stands, as of a run that was stopped.
+      }
       continue;
     }
     lines.push(`keep ${g.what}: ${why}`);

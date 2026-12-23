@@ -21,7 +21,9 @@ export interface StoredThread {
   project?: string;
   archived?: boolean;
   deleted?: boolean;
-  settled?: boolean;
+  /** Settled; a text is T3's own word (`active`: unsettled by hand). */
+  settled?: boolean | string;
+  pinned?: boolean;
   /** Its last run's status; `completed` when not given. */
   run?: string;
   /** The type of the workspace its run prepares. */
@@ -50,8 +52,10 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
   for (const t of threads) {
     const time = "2026-12-23T00:00:00.000Z";
     const lineage = { rootThreadId: t.parent ?? t.id, parentThreadId: t.parent ?? null, relationshipToParent: t.rel === undefined ? (t.parent === undefined ? null : "subagent") : t.rel };
-    const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : null };
-    add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload));
+    // Each a second after the one before: "oldest first" is the order they are given in.
+    const created = new Date(Date.parse("2026-12-01T00:00:00.000Z") + 1000 * ++n).toISOString();
+    const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : (t.settled || null), pinnedAt: t.pinned === true ? time : null };
+    add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created);
     add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }));
     for (const cwd of t.cwds ?? []) {
       add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
@@ -68,16 +72,16 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
   db.close();
 }
 
-/** A new store holding `threads`; `roots`: the folder of each project (`p1` has one no test uses). */
+/** A new store holding `threads`, or one archived thread when none is given (a database without any is not one T3 uses); `roots`: the folder of each project (`p1` has one no test uses). */
 export function t3Store(threads: readonly StoredThread[] = [], roots: Record<string, string> = {}): string {
   const file = join(scratch, `s${++n}.sqlite`);
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous = OFF; BEGIN");
-  db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT);
+  db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
     CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT);
     CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
     CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT);
-    CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT, type TEXT, status TEXT);
+    CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);
     CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT);
     CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
     CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT, schedule_json TEXT);
@@ -87,7 +91,7 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
   }
   db.exec("COMMIT");
   db.close();
-  addThreads(file, threads);
+  addThreads(file, threads.length === 0 ? [{ id: "someone", archived: true }] : threads);
   return file;
 }
 

@@ -4,13 +4,15 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { load } from "./support/done-fixtures.ts";
+import { t3Store, type StoredThread } from "./support/t3-store.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const T: any = await load("../../dist/board/tidy.js");
@@ -30,47 +32,12 @@ function repo(): string {
   return root;
 }
 
-interface Thread {
-  id: string;
-  project?: string;
-  parent?: string | null;
-  rel?: string | null;
-  settled?: string | null;
-  pinned?: string | null;
-  archived?: boolean;
-  deleted?: boolean;
-  run?: string;
-  /** The status of a question or approval it asked. */
-  request?: string;
-  /** The status of a command it ran. */
-  command?: string;
-}
+type Thread = StoredThread;
 
 /** A settled subagent of the deleted thread `gone`: the one thing the board archives. */
-const orphan = (id: string, over: Partial<Thread> = {}): Thread => ({ id, parent: "gone", rel: "subagent", settled: "settled", ...over });
+const orphan = (id: string, over: Partial<Thread> = {}): Thread => ({ id, parent: "gone", settled: true, ...over });
 const PARENTS: Thread[] = [{ id: "gone", deleted: true }, { id: "live-parent" }, { id: "archived-parent", archived: true }];
-
-function store(threads: Thread[], file = join(mkdtempSync(join(scratch, "s-")), "statev2.sqlite")): string {
-  const db = new DatabaseSync(file);
-  db.exec("CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, project_id TEXT, created_at TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT)");
-  db.exec("CREATE TABLE orchestration_v2_projection_runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT)");
-  db.exec("CREATE TABLE orchestration_v2_projection_runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT)");
-  db.exec("CREATE TABLE orchestration_v2_projection_turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT, type TEXT, status TEXT)");
-  const ask = db.prepare("INSERT INTO orchestration_v2_projection_runtime_requests VALUES (?, ?, ?)");
-  const item = db.prepare("INSERT INTO orchestration_v2_projection_turn_items VALUES (?, ?, ?, ?)");
-  const add = db.prepare("INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, ?, ?, ?)");
-  const run = db.prepare("INSERT INTO orchestration_v2_projection_runs VALUES (?, ?, ?)");
-  let n = 0;
-  for (const t of [...PARENTS, ...threads]) {
-    const payload = { lineage: { parentThreadId: t.parent ?? null, relationshipToParent: t.rel ?? null }, settledOverride: t.settled ?? null, pinnedAt: t.pinned ?? null };
-    add.run(t.id, t.project ?? "p1", at(n++).toISOString(), t.archived === true ? T0.toISOString() : null, t.deleted === true ? T0.toISOString() : null, JSON.stringify(payload));
-    run.run(`run-${t.id}`, t.id, t.run ?? "completed");
-    ask.run(`ask-${t.id}`, t.id, t.request ?? "resolved");
-    item.run(`cmd-${t.id}`, t.id, "command_execution", t.command ?? "completed");
-  }
-  db.close();
-  return file;
-}
+const store = (threads: Thread[]): string => t3Store([...PARENTS, ...threads]);
 
 const found = (threads: Thread[]): string[] => O.orphanSubagents(store(threads), "p1").value;
 
@@ -79,30 +46,54 @@ test("a settled, unarchived subagent whose parent is deleted is found, oldest fi
 });
 
 test("an answered question and a finished command don't hold a subagent back", () => {
-  assert.deepEqual(found([orphan("a", { request: "cancelled", command: "failed" })]), ["a"]);
+  assert.deepEqual(found([orphan("a", { request: "cancelled", item: ["command_execution", "failed"] })]), ["a"]);
 });
 
 const NEVER: [string, Thread][] = [
-  ["a top-level thread", { id: "x", settled: "settled" }],
+  ["a top-level thread", { id: "x", settled: true }],
   ["a fork of a deleted thread, which is no subagent", orphan("x", { rel: "fork" })],
   ["a subagent with a live parent", orphan("x", { parent: "live-parent" })],
   ["a subagent with an archived parent, which exists", orphan("x", { parent: "archived-parent" })],
   ["a subagent whose parent has no row: nothing says it was deleted", orphan("x", { parent: "never-heard-of" })],
-  ["a subagent that isn't settled", orphan("x", { settled: null })],
+  ["a subagent that isn't settled", orphan("x", { settled: false })],
   ["a subagent unsettled by hand", orphan("x", { settled: "active" })],
   ["an archived one", orphan("x", { archived: true })],
   ["a deleted one", orphan("x", { deleted: true })],
-  ["a pinned one", orphan("x", { pinned: T0.toISOString() })],
+  ["a pinned one", orphan("x", { pinned: true })],
   ["another project's", orphan("x", { project: "p2" })],
   ["one with an open question or approval", orphan("x", { request: "pending" })],
-  ...["pending", "running", "waiting"].map((status): [string, Thread] => [`one with a background command still ${status}`, orphan("x", { command: status })]),
+  ...["pending", "running", "waiting"].map((status): [string, Thread] => [`one with a background command still ${status}`, orphan("x", { item: ["command_execution", status] })]),
   ...["queued", "preparing", "starting", "running", "waiting"].map((status): [string, Thread] => [`one with a ${status} run`, orphan("x", { run: status })]),
+  // 0088/O: archived until then, though each still had something going on. The same signs as `braid clean`'s (src/t3/thread-folders.ts).
+  ["one with a scheduled wake-up", orphan("x", { scheduled: [1, "2026-12-24T10:00:00.000Z"] })],
+  ["one a webhook wakes", orphan("x", { scheduled: [1, null, "webhook"] })],
+  ["one with a pending background task", orphan("x", { tasks: [{ taskId: "t" }] })],
+  ["one with a tool call under way", orphan("x", { item: ["dynamic_tool", "running"] })],
+  ["one with a command in a status braid doesn't know", orphan("x", { item: ["command_execution", "paused"] })],
+  ["one with a subagent of its provider under way", orphan("x", { item: ["subagent", "idle"] })],
+  ["one that a subagent's result is on its way to", orphan("x", { owed: "claimed" })],
+  ["one with a run status braid doesn't know", orphan("x", { run: "a-new-status" })],
 ];
 for (const [name, thread] of NEVER) {
   test(`never ${name}`, () => {
     assert.deepEqual(found([thread]), []);
   });
 }
+
+test("never one whose own subagent, at any depth, still works, archived or not", () => {
+  const own = (over: Partial<Thread>): Thread[] => [orphan("x"), { id: "sub", parent: "x" }, { id: "deep", parent: "sub", ...over }];
+  assert.deepEqual(found(own({})), ["x"], "the control");
+  assert.deepEqual(found(own({ run: "running" })), []);
+  assert.deepEqual(found(own({ archived: true, tasks: [{ taskId: "t" }] })), []);
+});
+
+test("without a candidate no other thread's work is read", () => {
+  const file = store([orphan("x", { parent: "live-parent" })]);
+  const db = new DatabaseSync(file);
+  db.exec("DROP TABLE orchestration_v2_projection_runs");
+  db.close();
+  assert.deepEqual(O.orphanSubagents(file, "p1"), { value: [] });
+});
 
 // The step.
 
@@ -132,7 +123,7 @@ function client(f: Fake, root: string): any {
   };
 }
 
-const good: any = { board: { braids: [], programmes: [] } };
+const good: any = { board: { braids: [], programmes: [] }, github: { status: { state: "ok" }, prs: new Map() } };
 const archived = (f: Fake): string[] => f.calls.filter((c) => c.name === "t3_thread_organize").map((c) => `${c.args.action} ${c.args.threadId}`);
 
 function setup(file: string, f: Fake | null = { calls: [] }, over: Record<string, unknown> = {}) {
@@ -250,7 +241,7 @@ test("the board's thread never opens the database: it doesn't even load node:sql
     const client = { callTool: async (name, args) => (calls.push([name, args.threadId]), name === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: root }] } : { threads: [] }) };
     const work = [];
     const step = tidier({ mcp: () => client, log: () => {}, repos: () => new Set(), store: () => file, background: (w) => work.push(w) });
-    await step({ root, good: { board: { braids: [], programmes: [] } } }, new Date(), () => {});
+    await step({ root, good: { board: { braids: [], programmes: [] }, github: { status: { state: "ok" }, prs: new Map() } } }, new Date(), () => {});
     await Promise.all(work);
     const loaded = () => process.moduleLoadList.includes("NativeModule sqlite");
     const before = loaded();
@@ -314,6 +305,43 @@ test("a changed schema: nothing to do, naming the table or column", async () => 
     conn.exec(sql);
     conn.close();
     await nothingToDo(changed, why);
+  }
+});
+
+test("an empty, an emptied and a cut-off database, and a thread in a shape braid doesn't know: nothing is archived", async () => {
+  const empty = join(mkdtempSync(join(scratch, "e-")), "statev2.sqlite");
+  writeFileSync(empty, "");
+  await nothingToDo(empty, /has no table/);
+  const cut = store(many(400));
+  truncateSync(cut, Math.floor(readFileSync(cut).length / 2));
+  await nothingToDo(cut, /can't be read/);
+  const change = (sql: string): string => {
+    const file = store(many(1));
+    const db = new DatabaseSync(file);
+    db.exec(sql);
+    db.close();
+    return file;
+  };
+  await nothingToDo(change("UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json, '$.worktreePath', 5) WHERE thread_id = 'live-parent'"), /a thread's folder in another way than braid knows/);
+  const f: Fake = { calls: [] };
+  await setup(change("DELETE FROM orchestration_v2_projection_threads"), f).read(0);
+  assert.deepEqual(archived(f), []);
+});
+
+test("a T3 that takes the call and never answers it: nothing is archived, and the step ends", async () => {
+  const asked: string[] = [];
+  const server = createServer((req) => void req.on("data", (d: Buffer) => asked.push(String(d))));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`;
+    const s = setup(store(many(2)), null, { mcp: () => M.mcpClient(url, () => "token", { timeoutMs: 300 }) });
+    await s.read(0);
+    assert.match(s.warned[0] ?? "", /can't be read for tidying \(.*no answer within 300 ms/);
+    assert.ok(asked.length > 0, "T3 was asked");
+    assert.doesNotMatch(asked.join("\n"), /t3_thread_organize/);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

@@ -3,7 +3,8 @@
 // `.braid/clean-sweep.json` so a restarted board doesn't sweep again at once). The sweep is a child process the board never waits for: the
 // wake step only starts it, one at a time over every project, and reads its count when it ends. Signed out it starts nothing: an unrecorded
 // T3 checkout, a recorded child's or an orphan folder needs T3 to rule out a thread in it, and a sweep that removes only the rest is left to
-// the user's own `braid clean --yes`. BRAID.md `clean-sweep: off` stops it for one project (0088/M).
+// the user's own `braid clean --yes`. BRAID.md `clean-sweep: off` stops it for one project (0088/M), and so does a BRAID.md that is missing or
+// can't be trusted to say it (0088/O): empty, cut off, unparsable, or with a key that looks like a misspelt `clean-sweep`.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -12,6 +13,7 @@ import { gitAsync } from "../braids/gitio.js";
 import { ensureStateDir, mainCheckout, renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import type { Waker } from "./wake.js";
+import { STORE_DECIDED } from "../braids/remove-worktree.js";
 
 /** At most one sweep per project in this long. */
 export const SWEEP_EVERY_MS = 60 * 60_000;
@@ -42,8 +44,81 @@ function sweepSetting(braidMd: string): boolean | null | { readonly unknown: str
 /** A NUL or a replacement character: not UTF-8 text (UTF-16, say), so no line in it can be trusted. */
 const notText = (braidMd: string): boolean => /[\0\uFFFD]/.test(braidMd);
 
-/** BRAID.md on `origin/<main>`: its text, "" when that branch or the file doesn't exist, null when git can't say. */
-async function originBraidMd(root: string, main: string): Promise<string | null> {
+/** The lines of the file, a byte order mark left out. */
+const linesOf = (braidMd: string): string[] => braidMd.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
+/** The index of the `---` that closes the front matter; -1 when there is none. */
+const closing = (lines: readonly string[]): number => (lines[0]?.trimEnd() === "---" ? lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---") : -1);
+
+/** A value cut off or broken: a quote, list or map that doesn't close on its line. */
+const openValue = (v: string): boolean => /^["'[{]/.test(v) && !/^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[.*\]|\{.*\})\s*(?:#.*)?$/.test(v);
+
+/**
+ * What is wrong with the front matter, or null. It is a loose reading of the YAML people write in BRAID.md: `key: value` at any depth, list items,
+ * comments, and deeper lines that go on with a value. Any other line (a merge conflict's marks, prose from below a lost `---`) is wrong.
+ */
+function broken(braidMd: string): string | null {
+  const lines = linesOf(braidMd);
+  if (lines.every((l) => l.trim() === "")) {
+    return "is empty";
+  }
+  if (lines[0]?.trimEnd() !== "---") {
+    return "has no front matter";
+  }
+  const end = closing(lines);
+  if (end === -1) {
+    return "has front matter that isn't closed with ---";
+  }
+  let keys = 0;
+  // The depth of the key or list item whose value may go on in deeper lines (a text after `|` or `>`, or a long plain one); -1: none.
+  let text = -1;
+  for (const [i, line] of lines.slice(1, end).entries()) {
+    const depth = line.search(/\S/);
+    if (depth === -1 || line[depth] === "#" || (text !== -1 && depth > text)) {
+      continue;
+    }
+    const [, dash, key, rest] = /^\s*((?:-(?:\s+|$))*)(?:("[^"]*"|'[^']*'|[\w.-]+)\s*:)?(.*)$/.exec(line) ?? [];
+    const value = (rest ?? "").trim();
+    if ((dash === "" && key === undefined) || openValue(value)) {
+      return `has front matter that can't be parsed (line ${i + 2})`;
+    }
+    keys += key === undefined ? 0 : 1;
+    text = value !== "" && !/^["'[{#]/.test(value) ? depth : -1;
+  }
+  return keys === 0 ? "has front matter without a key" : null;
+}
+
+/** How many letters to add, drop or change to make `a` into `b`. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (const [i, c] of [...a].entries()) {
+    const next = [i + 1];
+    for (const [j, d] of [...b].entries()) {
+      next.push(Math.min((row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1, (row[j] ?? 0) + (c === d ? 0 : 1)));
+    }
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/**
+ * A key that looks like a misspelt `clean-sweep`, as written, or null: another separator or none, up to two letters off (two swapped are two), or
+ * the right word on a line `sweepSetting` doesn't read (a list item, a no-break space beside it).
+ */
+function misspelt(braidMd: string): string | null {
+  const lines = linesOf(braidMd);
+  const end = closing(lines);
+  for (const [i, line] of lines.entries()) {
+    // Below the front matter only a single word counts: prose may start with "Clean sweep:".
+    const key = (i < end ? /^\s*(?:-\s+)?["']?([^"'#:=]+?)["']?\s*[:=]/ : /^\s*["']?([\p{L}\p{N}\p{Pd}\p{Cf}_.]+)["']?\s*:/u).exec(line)?.[1];
+    if (key !== undefined && !/^[ \t]*(["']?)clean-sweep\1[ \t]*:/i.test(line) && distance(key.toLowerCase().replace(/[^a-z]/g, ""), "cleansweep") <= 2) {
+      return key;
+    }
+  }
+  return null;
+}
+
+/** BRAID.md on `origin/<main>`: its text, undefined when that branch or the file doesn't exist, null when git can't say. */
+async function originBraidMd(root: string, main: string): Promise<string | null | undefined> {
   const ref = `refs/remotes/origin/${main}`;
   const shown = await gitAsync(root, ["show", `${ref}:BRAID.md`]);
   if (shown.status === 0) {
@@ -52,19 +127,20 @@ async function originBraidMd(root: string, main: string): Promise<string | null>
   // `show` answers a broken branch like a missing one. A tree that reads and lists no BRAID.md has none,
   const tree = await gitAsync(root, ["ls-tree", "--name-only", ref, "--", "BRAID.md"]);
   if (tree.status === 0) {
-    return tree.stdout === "" && tree.stderr === "" ? "" : null;
+    return tree.stdout === "" && tree.stderr === "" ? undefined : null;
   }
   // and only a branch that doesn't exist fails this without a word.
   const there = await gitAsync(root, ["rev-parse", "--verify", "--quiet", ref]);
-  return there.status === 1 && there.stderr === "" ? "" : null;
+  return there.status === 1 && there.stderr === "" ? undefined : null;
 }
 
 /**
  * Why the board doesn't sweep this project by itself, or null when it does: BRAID.md in the main checkout, committed or not, and on
- * `origin/<main>`. Either saying `off` holds, and so does an unknown value or a copy that can't be read.
+ * `origin/<main>`. Either saying `off` holds, and so does an unknown value or a copy that can't be read or trusted (`broken`, `misspelt`). A copy
+ * that isn't there says nothing, but one of the two must be there: without a BRAID.md nobody could have turned the sweep off.
  */
 export async function sweepOff(root: string, main: string): Promise<string | null> {
-  let here: string | null = "";
+  let here: string | null | undefined;
   try {
     here = readFileSync(join(mainCheckout(root), "BRAID.md"), "utf8");
   } catch (error) {
@@ -74,24 +150,42 @@ export async function sweepOff(root: string, main: string): Promise<string | nul
   }
   let on = SWEEP_BY_DEFAULT;
   let off: string | null = null;
+  let found = false;
   for (const [where, text] of [["BRAID.md", here], [`BRAID.md on origin/${main}`, await originBraidMd(root, main)]] as const) {
+    if (text === undefined) {
+      continue;
+    }
     if (text === null || notText(text)) {
       return `${where} can't be read`;
     }
+    found = true;
     const says = sweepSetting(text);
-    if (says === false) {
-      off ??= `${where} has clean-sweep: off`;
-    } else if (says === true) {
-      on = true;
-    } else if (says !== null) {
+    if (typeof says === "object" && says !== null) {
       return `${where} clean-sweep: "${says.unknown}" is not on or off, so it counts as off`;
     }
+    if (says === false) {
+      off ??= `${where} has clean-sweep: off`;
+      continue;
+    }
+    const damage = broken(text);
+    if (damage !== null) {
+      return `${where} ${damage}, so it may have lost a clean-sweep: off`;
+    }
+    const key = misspelt(text);
+    if (key !== null) {
+      const wrong = key.toLowerCase() === "clean-sweep" ? "in a list or beside a space or quote that braid doesn't read" : "which looks like a misspelt clean-sweep";
+      return `${where} has "${key}", ${wrong}, so it counts as off`;
+    }
+    on ||= says === true;
+  }
+  if (!found) {
+    return `there is no BRAID.md, here or on origin/${main}, to turn it on or off`;
   }
   return off ?? (on ? null : "BRAID.md doesn't have clean-sweep: on");
 }
 
-/** What one sweep ended with: the counts of its last lines, or why it failed. */
-export type SweepResult = { readonly removed: number; readonly kept: number } | { readonly failed: string };
+/** What one sweep ended with: the counts of its last lines and what it removed, or why it failed. */
+export type SweepResult = { readonly removed: number; readonly kept: number; readonly names?: readonly string[]; /** T3's command line could not be read and its database decided. */ readonly byStore?: boolean } | { readonly failed: string };
 
 /** Runs one sweep in `root` and resolves when it ends; the board doesn't wait for the promise. */
 export type SweepRun = (root: string) => Promise<SweepResult>;
@@ -128,6 +222,22 @@ export function sweepCounts(stdout: string): { readonly removed: number; readonl
   return { removed, kept };
 }
 
+/** What a clean run removed, by its `removed` lines: each item, folder and branch, a folder by its name. For the local log only. */
+export function sweepNames(stdout: string): string[] {
+  const lines = [...stdout.matchAll(/^removed (.+?)\r?$/gm)].map((m) => m[1] ?? "").filter((l) => !/: (?:record only|no checkout)\b/.test(l));
+  return lines.map((l) =>
+    l.replace(/ \([^()]*\)(?:; .*)?$/, "").replace(/(^|\b(?:worktree|checkout|folder|artifacts) )((?:[A-Za-z]:)?[\\/].*?)(?= and branch |$)/g, (_, what: string, path: string) => `${what}${path.split(/[\\/]/).at(-1) ?? path}`),
+  );
+}
+
+/** Whether the clean run says that T3's database decided without T3's command line. */
+export const sweepByStore = (stdout: string): boolean => stdout.split("\n").some((l) => l.startsWith("note: ") && l.includes(STORE_DECIDED));
+
+/** How many removed things the log line names. */
+export const SWEEP_NAMES = 10;
+const named = (names: readonly string[]): string =>
+  names.length === 0 ? "" : ` (removed ${names.slice(0, SWEEP_NAMES).join("; ")}${names.length > SWEEP_NAMES ? ` and ${names.length - SWEEP_NAMES} more` : ""})`;
+
 /** `braid clean --yes` of `root` in a child process of this CLI, stopped after `SWEEP_LIMIT_MS`. */
 export const cliSweep: SweepRun = (root) =>
   new Promise((resolve) => {
@@ -146,7 +256,7 @@ export const cliSweep: SweepRun = (root) =>
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       if (code === 0) {
-        resolve(sweepCounts(stdout));
+        resolve({ ...sweepCounts(stdout), names: sweepNames(stdout), byStore: sweepByStore(stdout) });
         return;
       }
       const last = stderr.trim().split(/\r?\n/).filter((l) => !/^(still reading|checking |checked |removing |asking |reading |listing )/.test(l)).at(-1);
@@ -205,7 +315,7 @@ export function sweeper(opts: SweepOptions): Waker {
     void run(root)
       .catch((error: unknown): SweepResult => ({ failed: error instanceof Error ? error.message : String(error) }))
       .then((r) => {
-        log("failed" in r ? `${name}: clean sweep failed (${r.failed}); trying again in an hour` : `${name}: cleaned: removed ${r.removed}, kept ${r.kept}`);
+        log("failed" in r ? `${name}: clean sweep failed (${r.failed}); trying again in an hour` : `${name}: cleaned: removed ${r.removed}, kept ${r.kept}${named(r.names ?? [])}${r.byStore === true ? `; T3 could not be read, ${STORE_DECIDED}` : ""}`);
       })
       .finally(() => {
         busy = null;

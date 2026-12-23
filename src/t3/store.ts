@@ -21,7 +21,7 @@ export type Row = Readonly<Record<string, unknown>>;
 export type Select = (sql: string, ...params: readonly string[]) => readonly Row[];
 export type StoreRead<T> = { readonly value: T } | { readonly unavailable: string };
 
-/** Reads the store with `read`, once every table and column it names in `tables` is there. Never throws. */
+/** Reads the store with `read`, once every table and column it names in `tables` is there; one written `name!` must also be declared NOT NULL. Never throws. */
 export function readT3Store<T>(path: string, tables: Readonly<Record<string, readonly string[]>>, read: (select: Select) => T): StoreRead<T> {
   if (!existsSync(path)) {
     return { unavailable: `there is no T3 database at ${path}` };
@@ -37,13 +37,17 @@ export function readT3Store<T>(path: string, tables: Readonly<Record<string, rea
       return open.prepare(sql).all(...params) as Row[];
     };
     for (const [table, columns] of Object.entries(tables)) {
-      const have = new Set(select("SELECT name FROM pragma_table_info(?)", table).map((r) => r["name"]));
+      const have = new Map(select('SELECT name, "notnull" AS required FROM pragma_table_info(?)', table).map((r) => [r["name"], r["required"]]));
       if (have.size === 0) {
         return { unavailable: `T3's database has no table ${table}` };
       }
-      const missing = columns.find((c) => !have.has(c));
+      const missing = columns.map((c) => c.replace("!", "")).find((c) => !have.has(c));
       if (missing !== undefined) {
         return { unavailable: `T3's table ${table} has no column ${missing}` };
+      }
+      const loose = columns.find((c) => c.endsWith("!") && have.get(c.slice(0, -1)) !== 1);
+      if (loose !== undefined) {
+        return { unavailable: `T3's table ${table} may have no value in column ${loose.slice(0, -1)}` };
       }
     }
     return { value: read(select) };

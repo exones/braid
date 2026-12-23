@@ -1,28 +1,19 @@
 // The subagents of a deleted thread (0088/E, docs/board.md "Tidy threads"). T3 keeps them when their parent is deleted, hides them
-// from its lists and never archives them, so which they are comes from its database (src/t3/store.ts).
+// from its lists and never archives them, so which they are comes from its database (src/t3/store.ts). T3's archive cancels what a thread
+// has under way and unarchive doesn't bring it back, so whether one still works is `braid clean`'s own rule (0088/O, src/t3/thread-folders.ts).
 import { readT3Store, type StoreRead } from "../t3/store.js";
-import { LIVE_STATUSES } from "./t3-mcp.js";
+import { childGoesOn, readStoredThreads } from "../t3/thread-folders.js";
 
 const THREADS = "orchestration_v2_projection_threads";
-const RUNS = "orchestration_v2_projection_runs";
-const REQUESTS = "orchestration_v2_projection_runtime_requests";
-const ITEMS = "orchestration_v2_projection_turn_items";
-/** A turn item's statuses while it is still under way. */
-const UNFINISHED = "'pending', 'running', 'waiting'";
-const TABLES = {
-  [THREADS]: ["thread_id", "project_id", "created_at", "archived_at", "deleted_at", "payload_json"],
-  [RUNS]: ["thread_id", "status"],
-  [REQUESTS]: ["thread_id", "status"],
-  [ITEMS]: ["thread_id", "type", "status"],
-};
+const TABLES = { [THREADS]: ["thread_id", "project_id", "created_at", "archived_at", "deleted_at", "payload_json"] };
 
 /**
- * The thread ids of one T3 project that are all of: a subagent, settled, not archived, not deleted, not pinned, with no live run,
- * no open question or approval and no background command under way (T3's archive cancels these, and unarchive doesn't bring them
- * back), and whose parent's row says it is deleted. A parent with no row at all doesn't count: nothing says it was deleted. Oldest first.
+ * The thread ids of one T3 project that are all of: a subagent, settled, not archived, not deleted, not pinned, whose parent's row says it is
+ * deleted, and with nothing going on for it or its own subagents (`childGoesOn`). A parent with no row at all doesn't count: nothing says it
+ * was deleted. Oldest first. Every thread's work is read only when there is a candidate; when that read can't tell, none is given.
  */
 export function orphanSubagents(store: string, projectId: string): StoreRead<string[]> {
-  return readT3Store(store, TABLES, (select) =>
+  const found = readT3Store(store, TABLES, (select) =>
     select(
       `SELECT t.thread_id AS thread FROM ${THREADS} t
        JOIN ${THREADS} p ON p.thread_id = json_extract(t.payload_json, '$.lineage.parentThreadId')
@@ -30,12 +21,13 @@ export function orphanSubagents(store: string, projectId: string): StoreRead<str
          AND json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
          AND json_extract(t.payload_json, '$.settledOverride') = 'settled'
          AND json_extract(t.payload_json, '$.pinnedAt') IS NULL
-         AND NOT EXISTS (SELECT 1 FROM ${RUNS} r WHERE r.thread_id = t.thread_id AND r.status IN (${LIVE_STATUSES.map(() => "?").join(", ")}))
-         AND NOT EXISTS (SELECT 1 FROM ${REQUESTS} q WHERE q.thread_id = t.thread_id AND q.status = 'pending')
-         AND NOT EXISTS (SELECT 1 FROM ${ITEMS} i WHERE i.thread_id = t.thread_id AND i.type = 'command_execution' AND i.status IN (${UNFINISHED}))
        ORDER BY t.created_at, t.thread_id`,
       projectId,
-      ...LIVE_STATUSES,
     ).map((r) => String(r["thread"])),
   );
+  if ("unavailable" in found || found.value.length === 0) {
+    return found;
+  }
+  const stored = readStoredThreads(found.value, store);
+  return "why" in stored ? { unavailable: stored.why } : { value: found.value.filter((id) => childGoesOn(stored, id) === null) };
 }

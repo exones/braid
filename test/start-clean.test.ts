@@ -143,16 +143,21 @@ test("clean still removes a leftover -review checkout of a merged item (made bef
   git(root, "worktree", "add", "-q", "--detach", folder, head);
   const braidFolder = join(wt, "proj", "0001-review");
   git(root, "worktree", "add", "-q", "--detach", braidFolder, "braid/0001-alpha");
-  const done = merged(9, "braid/0001/B-second-one");
+  // Without the PR's head nothing shows that the commit is merged, though a branch on origin holds it (0088/O).
+  const kept = await cleanCommand(root, ["--yes"], src([merged(9, "braid/0001/B-second-one")]), env);
+  assert.match(kept, /skip 0001\/B: review checkout .*0001-B-review \(PR #9 merged\): .*its commits are not in/);
+  assert.ok(existsSync(folder) && existsSync(worker), "unmerged commits keep both");
+  resetGithubMemory();
+  const done = { ...merged(9, "braid/0001/B-second-one"), headRefOid: head };
   const dry = await cleanCommand(root, [], src([done]), env);
   assert.match(dry, /would remove 0001\/B: review checkout .*0001-B-review \(PR #9 merged\)/);
   assert.ok(existsSync(folder));
   const cleaned = await cleanCommand(root, ["--yes"], src([done]), env);
   assert.match(cleaned, /removed 0001\/B: review checkout/);
   assert.equal(existsSync(folder), false);
-  assert.ok(existsSync(worker), "the worker's worktree has unmerged commits, so it stays");
+  assert.equal(existsSync(worker), false, "its tip is the merged PR's head");
   resetGithubMemory();
-  const finalDone = merged(12, "braid/0001-alpha");
+  const finalDone = { ...merged(12, "braid/0001-alpha"), headRefOid: git(root, "rev-parse", "braid/0001-alpha") };
   const cleanedBraid = await cleanCommand(root, ["0001", "--yes"], src([done, finalDone]), env);
   assert.match(cleanedBraid, /removed 0001: review checkout .*0001-review/);
   assert.equal(existsSync(braidFolder), false);
