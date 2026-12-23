@@ -1,0 +1,26 @@
+{
+  "code": "q-pbac",
+  "item": "0135",
+  "kind": "decision",
+  "text": "0135 (Work at the pace of the usage): push my resolution of a one-line merge conflict with main, for the early PR?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). Its first two strands, 0135/A (Pace and slots, in shadow) and 0135/B (The pace on the board), are merged into the braid's branch, and the next step is the early PR into main.\n\nmain now has the early PR of 0190 (Sweep #3). Merging it into the braid's branch gave one conflict, in one line of web/src/App.tsx, the programme's details. 0135/B changed the word \"queued\" to \"waiting for the PM\" there; 0190 changed how the hold's time is printed. The resolution keeps both. Under the braid's preset a merge conflict in product code is never the coordinator's own decision, so it is asked.\n\nChecked: the resolved line holds exactly both changes, no conflict marks are left, and the pace code still finds the clock function that 0190 moved. Seven other files changed on both sides merged without a conflict. Not checked yet: the build and the tests on the merged code; CI runs them on the PR, and an independent review reads the merge too.\n\nRecommended: push it. The answer unblocks the early PR into main.",
+  "options": [
+    "Push it",
+    "Have a worker resolve it"
+  ],
+  "words": "proud cloud",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:06:25.610Z",
+      "by": "coordinator"
+    }
+  ]
+}
