@@ -76,6 +76,18 @@
       "by": "pm",
       "text": "2026-12-23T23:14:38.035Z",
       "reason": "#709 (0194/B into main) is green after the internet outage; its live check and the user's merge come next"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T19:47:44.197Z",
+      "by": "coordinator",
+      "text": "0194/B (Changed and late answers) is in main: PR #709, merge commit 0adfec9e5193d40040836d6b4dc17b8cc895c68e. 0093/B can start."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:47:44.204Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
