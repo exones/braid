@@ -418,7 +418,7 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const h = letter === null && "heldWith" in card ? card.heldWith : undefined;
   const free = letter === null && "despite" in card ? card.despite : undefined;
   const by = (slug: string | null): string => (slug === null ? "Hold all" : `pm/${slug}`);
-  const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
+  const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${h.since === null ? "not recorded" : clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
   return [head, ...pause, ...over, ...queue, ...requestLines(w, card)];
 }
 

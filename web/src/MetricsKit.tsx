@@ -1,5 +1,6 @@
 // What the Metrics views share (0132/F): number formats, role colours (the mockups' tokens, set in index.css), the hover tooltip.
 import { useState, type PointerEvent, type ReactNode } from "react";
+import { clock as boardClock } from "../../src/board/time.ts";
 
 const ROLE_VAR: Readonly<Record<string, string>> = { pm: "--s1", coordinator: "--s2", worker: "--s3", reviewer: "--s4", researcher: "--s5", sprinter: "--s6", checker: "--s7" };
 /** A role's colour as a CSS value (`var(--s2)`); unknown roles are grey. */
@@ -35,7 +36,7 @@ export function niceTicks(max: number): number[] {
 }
 
 /** Local `HH:MM` of a time. */
-export const clock = (ms: number): string => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+export const clock = (ms: number): string => boardClock(new Date(ms).toISOString(), new Date());
 
 /** A gap as `4h 12m`, `35m`, `50s`. */
 export function span(ms: number): string {

@@ -2,11 +2,14 @@
 const pad = (n: number): string => String(n).padStart(2, "0");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** A day without its time, as `clock` writes it: `Nov 23`. */
+export const dayWords = (d: Date): string => `${MONTHS[d.getMonth()] ?? ""} ${d.getDate()}`;
+
 /** Local time as `21:05`, with the date (`Nov 23 21:05`) when it isn't today's. */
 export function clock(iso: string, now: Date): string {
   const d = new Date(iso);
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return d.toDateString() === now.toDateString() ? time : `${MONTHS[d.getMonth()] ?? ""} ${d.getDate()} ${time}`;
+  return d.toDateString() === now.toDateString() ? time : `${dayWords(d)} ${time}`;
 }
 
 /** How old a read is, `40 s`, `5 min`, `3 h`; empty when there is none. */
