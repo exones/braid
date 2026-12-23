@@ -20,6 +20,7 @@ Expected size: about 250 lines in 7 files.
   - The large project has 1991 threads, this one 1350, all projects together 3462. At 22 rows a page that is about 90, 61 and 157 calls. 157 is over `MAX_PAGES` (100), which is the "cut off: too many pages" of `clean`.
   - This project's read took 15.49 s for about 61 calls, so about 0.25 s a call; about 90 calls then need about 23 s, over the 20 s budget.
   - The large project has 82 threads that are no subagent (about 4 pages), 57 unsettled ones (3 pages) and 20 live ones (2 pages).
+- `braid list --open` took 49 and 52 s in this project, twice in a row (the PM, 2026-12-23). On `main`, `readThreads` (`src/commands/coordinate.ts`) always reads T3 with the `t3` command line, whose thread list alone takes about 50 s here (`src/t3/read.ts`, header); inferred: that is nearly all of it, since the second run had GitHub's answer kept. From GitHub it asks the 500 newest PRs, the open ones when that list is full, and one call per accepted or started item neither the lists nor the kept files know.
 - `src/board/t3-mcp.ts`: `pages` (one page after the other, `PAGE`, `MAX_PAGES`), `listProject`, `listEvery`, `listLive`, `listUnsettled`.
 - `src/t3/read.ts`: `readSignedIn` reads `listProject` whole; `named` then drops the subagents, and `show` uses the rows to skip reading a thread that is idle.
 - `src/t3/live.ts`: `signedInThreads` reads `listEvery`; `src/commands/coordinate.ts` `readItem` uses it for old records of other braids.
@@ -30,6 +31,7 @@ Expected size: about 250 lines in 7 files.
 
 - The signed-in read of a command asks T3 for what its question needs, not for every thread the project ever had. The starting proposal: the project's threads that are no subagent (titles, idle coordinators), its unsettled ones and its live ones, both with subagents, side by side; the item's own recorded threads that none of them names are read by id.
 - First find out whether these lists together name every thread that works by `working`'s rule: can T3 mark a thread settled while it runs, waits, is blocked on a thread wait or has a pending background task? Use T3's published source or 0097/J's evidence and cite it. If a gap is left that a read by id doesn't close, stop with a proposal; one candidate is to read the whole list with several pages at once, by offset, checked against `total`.
+- `list --open` reads T3 over the sign-in first, the command line as fallback, within the same limit. 0097/M (Everyday reads stop waiting for what they don't need, #740) has this change already: take its `readThreads` in `src/commands/coordinate.ts`, and what calls it, word for word, so that the two merge without a conflict.
 - `clean`'s old records of other braids: a record's thread is asked by id only when these lists name it as working or can't tell. The list of every thread of all projects goes where nothing else needs it.
 - `pages` counts rows against `total` instead of stopping at a fixed number of pages; a list that is cut short or whose rows don't add up stays no answer (0097/J).
 - When the signed-in read still runs out of time, the note says how far it came (pages and rows of `total`), so the next cause is seen without a measurement.
@@ -52,6 +54,8 @@ Expected size: about 250 lines in 7 files.
 
 - [ ] In a project with 2000 threads of which 20 work, the signed-in read of `status`, `launch`, `accept` and `clean <id>` makes at most 15 list calls, and no old record of another braid is read by id unless it may work
   Proof: a test with a fake T3 that cuts a page after 22 rows, gives `total` and holds 2000 threads counts the calls per command; it fails on `main` (about 90 list calls, and the cut-off list for `clean`).
+- [ ] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line
+  Proof: a test with a `t3` runner that fails when it is called, and one that compares both ways with a running thread.
 - [ ] The read finds every working agent the whole list finds
   Proof: `test/support/agent-states.ts` over both ways gives the same agents for each state, with subagents at depth two, recorded and unrecorded, settled and not; the source for T3's rule on settled threads is cited in report.md.
 - [ ] A list cut short, or one whose rows don't add up to its `total`, is no answer, and `accept`, `launch` and `clean --yes` refuse or keep as they do today
