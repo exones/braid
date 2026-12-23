@@ -15,6 +15,7 @@ const Rec: any = await load("../../dist/braids/requests.js");
 const { holdBraid }: any = await load("../../dist/braids/holds.js");
 const { releaseCommand }: any = await load("../../dist/commands/pauses.js");
 const { loadBraids }: any = await load("../../dist/braids/store.js");
+const { recordEvent }: any = await load("../../dist/braids/lifecycle.js");
 
 const ASKER = "coord-thread-1111";
 const PM = "pm-thread-2222";
@@ -34,6 +35,7 @@ function setup() {
   git(w.root, "commit", "-q", "-m", "plan");
   git(w.root, "push", "-q", "-u", "origin", "pm/some-work");
   git(w.root, "checkout", "-q", "main");
+  recordEvent(w.root, "0002", { kind: "started", at: new Date().toISOString(), thread: null, branch: "braid/0002-story" });
 
   const opts = { ...w.opts, env: {} };
   const out = Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER], opts);
