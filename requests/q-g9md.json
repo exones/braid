@@ -1,0 +1,26 @@
+{
+  "code": "q-g9md",
+  "item": "0097/B",
+  "kind": "decision",
+  "text": "Accept the narrowed first box of 0097/B (braid clean ends in seconds, #656)? Without a T3 thread list, clean still asks about other braids' old records until 0097/K",
+  "context": "Project braid, programme of the board and its commands. Strand 0097/B (braid clean ends in seconds), PR #656 into the braid branch, not into main. It makes \"braid clean <id>\" end quickly without ever deleting something it can't be sure about.\n\nWhy this is asked: the first Completion box now promises less than planned, and a changed box is confirmed by whoever approved the plan. The PM agreed earlier to move the missing part into its own strand, but the box itself was never confirmed. The review asks for that.\n\nPlanned box: clean asks T3 only about the item's own records and their parents. Box now: that holds when clean gets T3's thread list over the sign-in; another braid's old record is then asked about only when the list says it works, doesn't list it, or doesn't say which tasks are pending. Without that list (signed out, or T3 doesn't answer) clean still asks about other braids' old records, so it stays slow there, up to its 60 second limit. The rest is strand 0097/K (A clean by id asks T3 only about its own threads), planned in this braid; it builds on 0088/K, which reads each thread's folder from T3's own database.\n\nChecked: the review of the last commit found nothing blocking. The full test suite is still running in CI; the PR merges only when it is green on Windows and Ubuntu.\n\nThe answer unblocks the merge of 0097/B and, after it, 0097/G (braid clean says what it is doing and stops a stuck step).",
+  "options": [
+    "Accept it, rest in 0097/K",
+    "Hold #656 for 0097/K"
+  ],
+  "words": "ancient banana",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T19:20:49.975Z",
+      "by": "coordinator"
+    }
+  ]
+}
