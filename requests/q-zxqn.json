@@ -1,0 +1,25 @@
+{
+  "code": "q-zxqn",
+  "item": "0190",
+  "kind": "decision",
+  "text": "Merge PR #694 at dd0e1228 into main (0190/K, the sign-in token never stays in the address), after a live check and after #689",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). Its third early PR into main is #694 (https://github.com/exones/braid/pull/694), with one strand: 0190/K (The board's sign-in token never stays in the address or on the page).\n\nWhy: the live check of #681 (the braid's early part with 0190/B, C and D) found that a damaged sign-in address was read as an item id, so its token stayed in the address and showed on the page. Now such an address is cleaned at once, a whole token in it is used only if the board accepts it, and a slow token check holds an action at most 5 seconds. The board's own check, who may act, and the token's lifetime and place are unchanged.\n\nChecked: three reviews of the strand, the last not blocking; a light review of this PR, not blocking at dd0e1228 (https://github.com/exones/braid/pull/694#issuecomment-7977118693); both CI checks green on that commit. The changed code is the same as in the reviewed strand. Not checked: no live check of this PR yet.\n\nOpen, both small and in the inbox: a token before the # reaches the board before the page can clean it (2026-12-23-w1u0), and a cut or broken-up token later after the # stays in the address (2026-12-23-x8bh). The board never prints either form.\n\nOrder: this is a plain request because braid handover finds one open PR per braid, and takes #689 (0190/A). braid accept looks the PR up by braid too, so #689 should merge first, then #694. The code of the two is independent. No other strand waits for this merge; the braid goes on.",
+  "options": [
+    "Merge it (the PM merges)",
+    "Send it back with findings"
+  ],
+  "words": "ancient tractor",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T03:16:38.866Z",
+      "by": "coordinator"
+    }
+  ]
+}
