@@ -28,7 +28,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/B, braid clean ends in seconds: idea sbie.
 - 0097/C, braid ask and the request writes start fewer git processes.
 - 0097/D, the board's event loop never blocks: leftovers jni7, 5phl, zqfe, d1zk.
-- 0097/E, the board answers at once after a start and on a refused action.
+- 0097/G, braid clean says what it is doing and stops a stuck step: leftover 5rby.
+- 0097/E, the board answers at once after a start and on a refused action: leftover z7y0.
 - 0097/F, docs.
 
 ## Already decided
@@ -56,7 +57,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - [ ] `braid clean <n> --yes` ends in seconds in a large project
   Proof: 0097/B's timing.
 - [ ] `braid ask` starts at most half of today's 36 git processes
-  Proof: 0097/C's before and after trace counts.
+  Proof: 0097/C's before and after trace counts, and 0097/H's in a used clone for an ask of a decision (0097/C reached 17 only for `--kind fyi`).
 - [ ] Docs from BRAID.md `docs` are brought up to date by the docs strand
   Proof: 0097/F's report lists each doc checked.
 

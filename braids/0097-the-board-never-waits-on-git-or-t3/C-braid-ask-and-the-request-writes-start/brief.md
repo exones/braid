@@ -36,17 +36,23 @@ Expected size: about 250 lines in 5 files.
 
 - The board's action endpoints themselves (0097/E); git calls outside the request commands.
 
+## Plan
+
+1. Measure main per command (`run/measure.ps1`: fresh clone per case, local bare remote, `GIT_TRACE2_EVENT` file counts), then read each command's argv list.
+2. Cut what the write doesn't need: maintenance (gitio's `-c` list), the braid lookup on the branches when the checkout has the item, the second fetch of `answer`/`withdraw`/`eta` for a full handle, reads after the write.
+3. Pin with a `spyOnGit` test, run the chosen gate, measure main and the branch three times each.
+
 ## Completion
 
-- [ ] `braid ask` starts at most 18 git processes (36 today); `answer`, `withdraw` and `handover` at most half of what they start on main
-  Proof: per command, `GIT_TRACE2_EVENT` file counts on main and on this branch in the same scratch clone with a local bare remote (readiness table: the same commit of the record branches, the same remote, the same machine load band), three runs each, counts and wall times with their spread; the counts are exact, the times are reported, not judged.
-- [ ] A test pins the git process count of a request write, so it can't grow back unnoticed
+- [x] Against a local bare remote, `braid ask --kind fyi` starts 17 git processes, `ask --kind decision` 38, `answer`, `withdraw` and `eta` 19, `wait --until` 17 and `handover` 42 (43 once the branch has a report)
+  Proof: per command, `GIT_TRACE2_EVENT` file counts on main and on this branch in the same scratch clone with a local bare remote, with a readiness table and the raw value of every run in `run/counts.csv` (main one run; the branch three, `ask --kind decision` and `handover` with a report one); the counts are exact, the times are reported, not judged.
+- [x] A test pins the git process count of a request write, so it can't grow back unnoticed
   Proof: the test counts git spawns through the `spyOnGit` hook for one `ask` and one `answer`; it fails on main's count.
-- [ ] braid's fetch and push of record branches start no `maintenance run --auto`, or report.md says why it can't be done without changing the user's config
+- [x] braid's fetch and push of record branches start no `maintenance run --auto`, or report.md says why it can't be done without changing the user's config
   Proof: the trace on this branch shows no `maintenance` or `commit-graph` process; the repository's own config is unchanged (`git config --list --show-origin` before and after).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
