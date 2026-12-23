@@ -94,6 +94,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-24, user (0190/H, Scratch runs never touch the real T3 or its sign-in; lazy-garden-2ap5 on 2026-12-22): adopted D0190.1, `BRAID_T3` gives a scratch setup its own T3 sign-in entry or turns T3 off for it. Documented in [development](development.md#keep-a-scratch-run-away-from-t3).
 - 2026-12-23, user (0191, Braid numbers never clash; silly-river-5s8y; built in 0191/A): adopted D0191.1, `braid new` reserves its number on `origin` as a `reserved` event in the braid's lifecycle file. D0129.1's "No lock or reservation" narrowed to strand letters; its former row is under former wording. Reason: two clones planning at once got the same number.
 - 2026-12-23, user (0192/B, CI runs the test suites; this computer runs the type check): adopted D0192.2: agents run the type check and at most the one test file they work on locally, and CI runs the suites. D0087.1, D0087.2 and D0123.1 changed; their former rows are under former wording. Reason: the agents' test runs overloaded the shared computer, and CI runs every test on every PR anyway.
 - 2026-12-23, user (0192/A, the skill lines of D0192.1; silly-river-5s8y): the skills now run gates through `braid gate` and stop only processes they started, by id. Reason: on 2026-11-25 an agent stopped about 70 processes that weren't its own, across projects.

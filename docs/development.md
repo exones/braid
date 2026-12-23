@@ -86,6 +86,35 @@ Both stop on the first native command with a nonzero exit code and return that c
 
 `scripts/Test-Node.ps1` gives each run its own empty temp folder (`TEMP`, `TMP` and `TMPDIR`) and fails the run, naming what is left, when a test leaves a `braid-*` folder or file in it (other tools' caches there, such as T3's `t3code/compile-cache`, are ignored) (the leak check); the folder is removed afterwards. A run that already failed only says how many are left. Every test temp folder is therefore named `braid-*` (`test/git-pin.test.ts` pins that). Every test file imports `test/support/git-pin.ts` first, so a file run directly (`node --test test/<file>.test.ts`) behaves the same: it pins `core.fsmonitor=false`, `gc.auto=0`, `maintenance.auto=false`, `core.fscache=true` and `core.preloadindex=true` through `GIT_CONFIG_COUNT`/`KEY`/`VALUE` for the process and every git it spawns (a global fsmonitor setting no longer starts a `git fsmonitor--daemon` per temp repo), and removes the temp folders its `mkdtempSync` calls made when the process ends. The pin also points `HOME` and `USERPROFILE` at an empty scratch folder (`braid-home-*`) for the test process and everything it spawns, so no test reaches your real `~/.braid` through a default path, and removes that folder at exit, under the runner too. Under the runner the cleanup of the other temp folders is off, so the leak check sees a test that forgot its own cleanup; each test removes its folders itself (`after` or `try/finally`). `test/git-pin.test.ts` fails when a test file doesn't import the pin first.
 
+### Keep a scratch run away from T3
+
+A scratch home alone doesn't isolate braid from T3: the OS secret store belongs to the user, not to a home folder, so `braid t3 logout` in a scratch home would delete the real sign-in, and a scratch board would read the real T3. One environment variable, `BRAID_T3` (`src/t3/switch.ts`), does:
+
+| `BRAID_T3` | The sign-in | T3 over MCP | The `t3` command line |
+| --- | --- | --- | --- |
+| not set, or empty | braid's entry (service `braid`, account `t3`) | with that sign-in | as [the board](board.md#t3-sign-in) says |
+| `off` | the store isn't opened | never | never started |
+| `own:<name>` (letters, digits and dashes, at most 40) | an entry of this setup's own, service `braid-scratch-<name>` (lower case) | only with a sign-in made under that name | never started |
+| anything else | as `off` | never | never started |
+
+With it set, commands say `T3 could not be read (T3 is off here …)` and go on where they do that for a T3 that isn't running; `braid accept` refuses, since a running worker can't be ruled out. `braid t3 status` and the board's start print the switch. Open thread opens nothing, and `braid t3 login` needs `--url`, since braid doesn't pick this computer's T3 for a scratch setup. The variable never holds a token: the token stays in the secret store only ([D123](decisions.md)).
+
+A live check or a scratch board, in PowerShell:
+
+```powershell
+$scratch = (New-Item -ItemType Directory (Join-Path ([IO.Path]::GetTempPath()) "braid-check-$PID")).FullName
+$env:HOME = $env:USERPROFILE = $scratch        # ~/.braid and ~/.t3
+$env:T3CODE_HOME = Join-Path $scratch '.t3'     # when it is set, T3's caches are read from there
+$env:BRAID_T3_DB = $null                        # T3's database is then the scratch home's
+$env:BRAID_T3 = 'off'                           # or own:check-1, to walk braid t3 login against a stand-in T3
+node dist/cli.js t3 status                      # says that T3 is off here
+node dist/cli.js board --no-open --no-pause
+```
+
+- The switch covers the sign-in, MCP and the `t3` process. T3's own files (its caches and its database, which braid only reads) are found through the home folder and the two variables above, so set those too.
+- It holds for the processes started with it. `braid board service` starts the board from a Task Scheduler task, which doesn't get it: don't use that command in a check.
+- After a check with `own:<name>`, `braid t3 logout` under the same name removes its entry.
+
 ## Measuring braid
 
 How fast braid's read commands are, and that their output stays the same, is measured by three scripts under `scripts/` and guarded in CI by a process budget. The commands are the ones in `scripts/braid-commands.mjs` (`--version`, `help`, `limits`, `decisions`, `check`, `view`, `autonomy`, `requests`, `facts`, `status`, `inbox --no-fetch`, `list`, each with a fixed argument set; `log` and the other writing commands are not reads and are not in it). They need `npm run build` first.
