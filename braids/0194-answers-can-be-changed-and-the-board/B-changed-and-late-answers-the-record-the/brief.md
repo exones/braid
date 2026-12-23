@@ -36,7 +36,8 @@ Expected size: about 450 lines in 9 files, half of them tests.
 
 ## Already decided
 
-- Starts after 0190/B and 0097/C are in `main`.
+- Starts after 0190/B (in PR #681) and 0097/C (in PR #686) are in `main`.
+- What 0097/C leaves in the request code, from its coordinator, to check against `main` at the start: `openRequest` takes an optional `peek`, which shows the record branch as the write fetched it; `addEvent` also takes a function that makes the event from the request the write finds; a full handle is resolved from the local record without a fetch, except for waits. So a change reads the request's state inside the write, never from the handle's lookup: the local record can be behind.
 - No new event kind, field, state or file. If one turns out to be needed, stop and propose it.
 - The wake wording is the worker's, within decision 8; short, one line, no quote or shell character (`safeText`).
 - An answer changed back to what it was is a change like any other. The same text as the current answer is refused as nothing to change.
