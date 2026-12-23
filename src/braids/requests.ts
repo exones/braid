@@ -776,6 +776,9 @@ function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
   return [...asker, ...(follower === undefined || (follower !== null && follower === r.thread) ? [] : [mark("follower", follower)])];
 }
 
+/** Whether a hold or a pause of the asking braid held this reader's wake back at some point, also when a later try failed for another reason. */
+export const heldBack = (r: Pick<Request, "events">, reader: Reader): boolean => r.events.some((e) => e.event === "reminded" && e.text === MARKS[reader].failed && e.reason === REASONS.held);
+
 /** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
 export function undelivered(r: Pick<Request, "events">): string | null {
   const asker = owed(r, "asker")?.failed?.reason;
