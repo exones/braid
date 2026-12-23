@@ -1,7 +1,7 @@
 ---
 id: '0100'
 title: "braid init and braid skills install"
-status: Planned
+status: Working
 labels: ["kind:goal"]
 dependencies: []
 related: ['0101', '0102', '0088', '0093', '0188', '0190', '0191']
