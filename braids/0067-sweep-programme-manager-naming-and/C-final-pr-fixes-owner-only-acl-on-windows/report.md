@@ -9,13 +9,13 @@
 
 ## Why
 
-The PM's live check of the final PR (#259 at e0cd47c) found the address file inheriting `~/.braid`'s ACL, which grants `EXON-PC\CodexSandboxUsers` access, and the install success line on a port a hand-started board held. Owner-only was the user's decision (0067/A).
+The PM's live check of the final PR (#259 at e0cd47c) found the address file inheriting `~/.braid`'s ACL, which grants `<PC>\CodexSandboxUsers` access, and the install success line on a port a hand-started board held. Owner-only was the user's decision (0067/A).
 
 ## Validation
 
 - `test/board-address.test.ts`: on Windows the real board's file lists only the current user, `(F)`, no inherited entry; the ACL seam sees the file empty; a failing ACL leaves no file and no temporary file. On POSIX the 0600 check is unchanged.
 - `test/board-service.test.ts`: install on a held port exits 1, prints no success line, names the way out, and `schtasks` saw only `/query` and `/create` (never `/run`); `resultText("0")` no longer says a clean exit.
-- Live, with a scratch `HOME`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` and port 7861 (the user's board on 7800 and the real `~/.braid` untouched): a hand-started board's file had `EXON-PC\exon:(F)` only, while its folder carried `CodexSandboxUsers:(I)(OI)(CI)(M)` and other inherited entries; `braid board service install --port 7861` printed the held-port message and exited 1; `remove` removed the task (no `braid board` task existed before or after).
+- Live, with a scratch `HOME`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` and port 7861 (the user's board on 7800 and the real `~/.braid` untouched): a hand-started board's file had `<PC>\<user>:(F)` only, while its folder carried `CodexSandboxUsers:(I)(OI)(CI)(M)` and other inherited entries; `braid board service install --port 7861` printed the held-port message and exited 1; `remove` removed the task (no `braid board` task existed before or after).
 - Gate `npm run verify`: passed (567 tests).
 
 ## Docs

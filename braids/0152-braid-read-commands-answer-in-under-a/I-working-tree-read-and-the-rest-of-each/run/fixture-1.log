@@ -6,7 +6,7 @@ round 5/8 done, 10 commands still running
 round 6/8 done, 10 commands still running
 round 7/8 done, 10 commands still running
 round 8/8 done, 10 commands still running
-repo: C:\Users\exon\.braid\artifacts\agento\0152\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+repo: ~\.braid\artifacts\agento\0152\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
 builds: A=33484632, A2=33484632, B=6a6ae808; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
 machine at start: CPU 39% busy, processes {"codex":2,"node":8,"claude":7,"git":1}, free disk 300 GB; CPU per round: 4 21 11 14 12 17 13 12
 
