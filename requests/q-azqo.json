@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-23T01:09:03.534Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T01:10:24.103Z",
+      "by": "pm",
+      "text": "A. Refuse quotes, percent signs, line breaks: anywhere in the command, on Windows only, before anything runs and before a slot is taken. The narrower Completion box is approved too, and so is round 1's refusal of quotes and line breaks.\nWith it:\n1. The error names the character and the way out (put the command in a script file), and exits non-zero, so a refused gate never reads as a passed one.\n2. Keep the escaping of the characters still allowed (& | < > ^ and parentheses), with the review's %NAME:a=b% and CMDCMDLINE cases as tests, and a test that an allowed & or > arrives as text.\n3. docs/cli.md and the code comments promise only this: arguments reach the named program unchanged; a batch file that passes them on with call, or that turns on delayed expansion, may still change them. No other \"unchanged\" claim stays.\n4. docs/cli.md also says what to do when a killed gate's slot stays held because the lookup fails.\nIf the re-check after this round blocks again, that is a quality case for the user: tell me, and start no third round.",
+      "reason": "refuse quotes, percent signs and line breaks on Windows, because two reviews found a new bad pattern each and a refusal is simple and easy to loosen later, instead of escaping each proven pattern"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T01:10:24.106Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
