@@ -75,7 +75,8 @@ Expected size: about 200 lines in 5 files, half of them tests.
   Proof: tests of `status`, `times`, `clean` and the board's model on a record with one `reserved` event; the existing lifecycle tests pass unchanged.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [x] The worker gate from BRAID.md passes
+- [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
+  Not ticked: the gate passed on 9df3e948, but not on the last fix. The user stopped heavy tests on this PC on 2026-12-23 while it waited for a slot; CI's full suite on the PR stands in for it.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

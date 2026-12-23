@@ -286,11 +286,12 @@ exec git-upload-pack "$@"
 for (const what of ["ref", "object"] as const) {
   const why = what === "ref" ? "another process holding the record's tracking ref" : "an object that can't be written";
   // A failed fetch, one `ls-remote`, then the fetch again: `git fetch --all` first, the record's own fetch after it.
-  for (const [which, from, to, connections] of [
+  const cases: [which: string, from: number, to: number, connections: number][] = [
     ["the record's own fetch", 2, 2, 4],
     // Both: `git fetch --all` fails five times, the record's own fetch twice.
     what === "ref" ? ["git fetch --all", 1, 1, 4] : ["both, seven times in a row", 1, 9, 10],
-  ] as const) {
+  ];
+  for (const [which, from, to, connections] of cases) {
     test(`${why} while origin answers is no offline, the number is reserved: ${which}`, () => {
       const w = world(true);
       const made = busy(w, what, from, to);

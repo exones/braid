@@ -84,12 +84,16 @@ Needs the user: none
 - Private titles and slugs are refused, the record's tip doesn't move and no folder appears: the test with made-up names. The titles and folder names of all 181 braids in `braids/` pass. Of the 525 items with strands, one strand title is a hit (a local path, `~/.braid/`, a false hit); strand titles aren't checked by this change.
 - `braid check` warns for a number reserved for another folder and is silent for its holder and for an unreserved number: its test.
 - A number that is only reserved shows nowhere: the last test compares `list`, `list --open`, `view`, `status`, `times`, `clean`, `check` and the board's card with and without the record. The existing lifecycle tests pass unchanged.
-- Process counts: `test/process-budget.test.ts` passes with its numbers unchanged.
-- @GATE@
+- Process counts: `test/process-budget.test.ts` is unchanged and passed in the gate on 9df3e948.
+- Run locally on the last fix, all passed: the 8 tests of a busy clone and of two worktrees above, and in `test/reserve.test.ts` offline, a declined and a five times refused push, a clone without a remote, a record worktree with and without a commit, `lostRace` and a second remote that is down; in `test/writing-reads.test.ts` the first `fetchBranch` test.
+- The gate on the commit before the last fix (9df3e948), `braid gate -- npm run verify -- -Tests <34 files>`: exit 0, 411 tests, 411 passed, 0 failed, 0 skipped.
 - Changed existing tests: `edit.test.ts` and `autonomy.test.ts` take the new warning out before they expect an empty stderr, and the failed-fetch test now covers `strand new`, since the brief changes `new`. `plan-queue.test.ts` allows the server's reason after "refused 5 times".
 
 ## Assumed or not checked
 
+- not checked: the worker gate on the last fix. It waited about an hour for a slot and never started; then the user stopped heavy tests on this PC (2026-12-23), so it was cancelled. CI's full suite on Windows and Ubuntu stands in for it. Until then the rest of the tests, `test/process-budget.test.ts` among them, haven't run on the last fix.
+- not checked: `npm run typecheck` after its last correction. Only one run was allowed; it found one error, a type in a table of `test/reserve.test.ts`, which was then given its type. The product code had no error. CI runs it.
+- inferred: a fetch that works, or finds no such branch, starts no extra process: `git ls-remote` stands only behind a failed fetch. `test/process-budget.test.ts` and `test/writing-reads.test.ts` check it in CI.
 - assumed: a push that arrives but whose answer is lost leaves the number reserved for the folder that is then created. It follows from keeping the last pick; no test cuts the connection.
 - inferred: a slug can't hold dots, slashes or colons, so an IP address or a Tailscale name written with hyphens (`203-0-113-7`) passes the slug check. Matching it would refuse version numbers.
 - not checked: no run against GitHub was made; all runs used a local bare repository. GitHub's refusal lines are taken from the public reports the review names, and the second form (`cannot lock ref '…': reference already exists`) from the pattern of the first.
