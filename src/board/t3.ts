@@ -203,6 +203,8 @@ export interface Where {
   readonly activeRun?: string | null;
   /** When that run began (ISO), when the read says it. */
   readonly runStartedAt?: string | null;
+  /** When the thread last changed (ISO), when T3 says. */
+  readonly updatedAt?: string | null;
   /** The pending questions, signed in (`t3_pending_request`); null or absent signed out or when T3 didn't give them. */
   readonly questions?: readonly PendingQuestion[] | null;
   /** True when this thread's read failed (signed in: `t3_thread_read` or its pending questions); what it waits on is unknown. */
@@ -244,6 +246,7 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       error: str(top?.["error"]),
       activeRun: str(t["activeRunId"]),
       runStartedAt: null,
+      updatedAt: str(t["updatedAt"]),
     };
   } catch {
     return null;
