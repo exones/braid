@@ -15,7 +15,7 @@ import { localPrefixes, scrub } from "../braids/cleanup-request.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
-import { live } from "./braids.js";
+import { live, recordStatuses } from "./braids.js";
 import { runGh, type GhRunner } from "../board/github.js";
 import { BY_COORDINATOR, BY_GO, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
 import { dependencyBlock, statusWord, type Status } from "../braids/brief.js";
@@ -674,8 +674,10 @@ export function unqueueCommand(root: string, args: readonly string[]): Said {
     return { queue: plan.queue.filter((e) => e !== out), message: `unqueue ${id}` };
   });
   const n = (out as QueueEntry | undefined)?.braid ?? null;
-  const s = n === null ? undefined : loadKnownBraids(root, n).find((b) => b.number === n)?.brief.status;
-  const back = n === null ? "out of the line, its row not planned yet" : (statusWord(s ?? "") ?? s) === "Working" ? "back to Working" : "back to Planned";
+  // The status the record gives (as `braid check --plan` reads it), not the stored one: a braid Done on the record isn't "back to Planned".
+  const s = n === null ? undefined : recordStatuses(root).get(n);
+  const word = statusWord(s ?? "") ?? s;
+  const back = n === null ? "out of the line, its row not planned yet" : word === "Working" ? "back to Working" : word === "Done" || word === "Dropped" ? `left ${word}` : "back to Planned";
   return { stdout: `Unqueued ${id} from pm/${p.slug}: ${back} (${w.plan.queue.length} left in the line, ${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
 

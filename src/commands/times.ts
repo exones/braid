@@ -95,7 +95,7 @@ export function line(t: ItemTimes): string {
   const parts = [
     t.launched === null ? "launched: no record (not started with braid start or launch)" : `launched ${when(t.launched)} UTC`,
     t.pr === null ? "PR: none found" : `PR #${t.pr.number} opened ${t.launched === null ? when(t.pr.createdAt) + " UTC" : `+${span(t.launched, t.pr.createdAt)}`}`,
-    t.handover === null ? "handover: no record" : span(base, t.handover) === "-" ? `handover ${when(t.handover)} UTC` : `handover +${span(base, t.handover)}`,
+    t.handover === null ? "handover: no record" : span(base, t.handover) === "-" ? `handover ${when(t.handover)} UTC` : `handover +${span(base, t.handover)}${t.launched === null ? " (from PR open)" : ""}`,
     t.pr === null ? "merged: no PR" : t.pr.mergedAt === null ? "merged: not yet" : `merged +${span(t.launched ?? t.pr.createdAt, t.pr.mergedAt)}${t.launched === null ? " (from PR open)" : ""} (PR to merge ${span(t.pr.createdAt, t.pr.mergedAt)})`,
   ];
   return `${t.id.padEnd(7)} ${parts.join(" · ")}`;

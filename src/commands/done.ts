@@ -126,16 +126,16 @@ export interface CheckHistory {
 }
 
 /** The `ci` checks of one commit as a rollup, or null when GitHub can't say. */
-export function commitChecks(h: CheckHistory, sha: string): { name: string; status: string; conclusion: string; startedAt?: string }[] | null {
+export function commitChecks(h: CheckHistory, sha: string): { name: string; status: string; conclusion: string; startedAt?: string; completedAt?: string }[] | null {
   const r = h.run(h.root, ["api", `repos/{owner}/{repo}/commits/${sha}/check-runs`]);
   if (r.error !== undefined || r.status !== 0) {
     return null;
   }
   try {
-    const runs = (JSON.parse(r.stdout) as { check_runs?: { name: string; status?: string; conclusion?: string | null; started_at?: string | null }[] }).check_runs ?? [];
+    const runs = (JSON.parse(r.stdout) as { check_runs?: { name: string; status?: string; conclusion?: string | null; started_at?: string | null; completed_at?: string | null }[] }).check_runs ?? [];
     // Newest run first, so a name's first entry is its newest run (a re-run replaces the older one).
     return runs
-      .map((c) => ({ name: c.name, status: (c.status ?? "completed").toUpperCase(), conclusion: (c.conclusion ?? "").toUpperCase(), ...(c.started_at ? { startedAt: c.started_at } : {}) }))
+      .map((c) => ({ name: c.name, status: (c.status ?? "completed").toUpperCase(), conclusion: (c.conclusion ?? "").toUpperCase(), ...(c.started_at ? { startedAt: c.started_at } : {}), ...(c.completed_at ? { completedAt: c.completed_at } : {}) }))
       .sort((a, b) => Date.parse(b.startedAt ?? "") - Date.parse(a.startedAt ?? "") || 0);
   } catch {
     return null;
