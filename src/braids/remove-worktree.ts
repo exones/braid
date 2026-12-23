@@ -282,6 +282,8 @@ export const UNOPENED = /^warning: could not open directory/m;
 
 /** How every reason src/t3/thread-folders.ts gives starts: a T3 thread has the folder, or may have it. Not for the user to settle here either. */
 export const STORE_SAYS = "T3's database";
+/** What clean's note says when T3's command line didn't answer and its database did; the board's sweep looks for it. */
+export const STORE_DECIDED = "T3's database alone decided";
 
 const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
 

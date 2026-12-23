@@ -267,7 +267,14 @@ const BROKEN: [name: string, text: string, why: RegExp][] = [
   ["a quote that isn't closed", '---\nmain: "main\n---\n', /can't be parsed \(line 2\)/],
   ["a list that isn't closed", "---\nmain: main\nci: [a,\n---\n", /can't be parsed \(line 3\)/],
   ["a merge conflict", "---\nmain: main\n<<<<<<< ours\nrun: a\n=======\nrun: b\n>>>>>>> theirs\n---\n", /can't be parsed \(line 3\)/],
-  ...["clean_sweep: off", "cleansweep: on", "clean-sweeps: off", "clean-swep: off", "claen-sweep: off", '"Clean_Sweep": off', "board:\n  clean_sweep: off", "list:\n  - clean-sweep: off"].map((l): [string, string, RegExp] => [`the key ${JSON.stringify(l)}`, `---\nmain: main\n${l}\n---\n`, /looks like a misspelt clean-sweep, so it counts as off/]),
+  ...["clean_sweep: off", "cleansweep: on", "clean-sweeps: off", "clean-swep: off", "claen-sweep: off", '"Clean_Sweep": off', "board:\n  clean_sweep: off"].map((l): [string, string, RegExp] => [`the key ${JSON.stringify(l)}`, `---\nmain: main\n${l}\n---\n`, /looks like a misspelt clean-sweep, so it counts as off/]),
+  // A no-break space is no space to the reader of the key, so the line would be neither read nor named.
+  ...["list:\n  - clean-sweep: off", "clean-sweep\u00A0: off", "\u00A0clean-sweep: off", "\u00A0\"clean-sweep\"\u00A0: off"].flatMap((l): [string, string, RegExp][] => [
+    [`the line ${JSON.stringify(l).replaceAll("\u00A0", "<U+00A0>")}`, `---\nmain: main\n${l}\n---\n`, /has "clean-sweep", in a list or beside a space or quote that braid doesn't read, so it counts as off/],
+    ...(l.startsWith("list") ? [] : [[`the line ${JSON.stringify(l).replaceAll("\u00A0", "<U+00A0>")} below the front matter`, `---\nmain: main\n---\n${l}\n`, /has "clean-sweep", in a list or beside/] as [string, string, RegExp]]),
+  ]),
+  ["a no-break space after the colon", "---\nmain: main\nclean-sweep:\u00A0off\n---\n", /has clean-sweep: off/],
+  ["no-break spaces around the value", "---\nmain: main\nclean-sweep: \u00A0off\u00A0\n---\n", /has clean-sweep: off/],
   ["a misspelt key below the front matter", "---\nmain: main\n---\nclean_sweep: off\n", /looks like a misspelt/],
 ];
 for (const [name, text, why] of BROKEN) {
@@ -341,6 +348,19 @@ test("the log line names what a sweep removed, a long list cut", async () => {
   }
   assert.equal(logged[0], `${basename(root)}: cleaned: removed 4, kept 1 (removed ${names.join("; ")})`);
   assert.match(logged[1] ?? "", /removed 13, kept 1 \(removed n0; .*; n9 and 3 more\)$/);
+});
+
+test("the log line says when T3's database decided without T3's command line (salty-lantern-h4ya)", async () => {
+  const f = fakeRun();
+  const logged: string[] = [];
+  const root = repo();
+  const step = S.sweeper({ mcp: () => ({}), run: f.run, log: (l: string) => logged.push(l) });
+  for (const [i, byStore] of [true, false].entries()) {
+    await step(project(root), at(60 * i), () => undefined);
+    f.end(i, { removed: 1, kept: 0, names: ["x"], byStore });
+    await settle();
+  }
+  assert.deepEqual(logged, [`${basename(root)}: cleaned: removed 1, kept 0 (removed x); T3 could not be read, T3's database alone decided`, `${basename(root)}: cleaned: removed 1, kept 0 (removed x)`]);
 });
 
 test("the counts of a clean run's output: worktrees, orphan folders and artifacts summed", () => {

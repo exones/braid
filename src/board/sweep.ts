@@ -13,6 +13,7 @@ import { gitAsync } from "../braids/gitio.js";
 import { ensureStateDir, mainCheckout, renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import type { Waker } from "./wake.js";
+import { STORE_DECIDED } from "../braids/remove-worktree.js";
 
 /** At most one sweep per project in this long. */
 export const SWEEP_EVERY_MS = 60 * 60_000;
@@ -99,14 +100,17 @@ function distance(a: string, b: string): number {
   return row[b.length] ?? 0;
 }
 
-/** A key that looks like a misspelt `clean-sweep`, as written, or null: another separator or none, or up to two letters off (two swapped are two). */
+/**
+ * A key that looks like a misspelt `clean-sweep`, as written, or null: another separator or none, up to two letters off (two swapped are two), or
+ * the right word on a line `sweepSetting` doesn't read (a list item, a no-break space beside it).
+ */
 function misspelt(braidMd: string): string | null {
   const lines = linesOf(braidMd);
   const end = closing(lines);
   for (const [i, line] of lines.entries()) {
     // Below the front matter only a single word counts: prose may start with "Clean sweep:".
-    const key = (i < end ? /^\s*(?:-\s+)?["']?([^"'#:=]+?)["']?\s*[:=]/ : /^[ \t]*["']?([\p{L}\p{N}\p{Pd}_.]+)["']?[ \t]*:/u).exec(line)?.[1];
-    if (key !== undefined && !/^\s*["']?clean-sweep["']?\s*:/i.test(line) && distance(key.toLowerCase().replace(/[^a-z]/g, ""), "cleansweep") <= 2) {
+    const key = (i < end ? /^\s*(?:-\s+)?["']?([^"'#:=]+?)["']?\s*[:=]/ : /^\s*["']?([\p{L}\p{N}\p{Pd}\p{Cf}_.]+)["']?\s*:/u).exec(line)?.[1];
+    if (key !== undefined && !/^[ \t]*(["']?)clean-sweep\1[ \t]*:/i.test(line) && distance(key.toLowerCase().replace(/[^a-z]/g, ""), "cleansweep") <= 2) {
       return key;
     }
   }
@@ -163,13 +167,14 @@ export async function sweepOff(root: string, main: string): Promise<string | nul
       off ??= `${where} has clean-sweep: off`;
       continue;
     }
-    const wrong = broken(text);
-    if (wrong !== null) {
-      return `${where} ${wrong}, so it may have lost a clean-sweep: off`;
+    const damage = broken(text);
+    if (damage !== null) {
+      return `${where} ${damage}, so it may have lost a clean-sweep: off`;
     }
     const key = misspelt(text);
     if (key !== null) {
-      return `${where} has "${key}", which looks like a misspelt clean-sweep, so it counts as off`;
+      const wrong = key.toLowerCase() === "clean-sweep" ? "in a list or beside a space or quote that braid doesn't read" : "which looks like a misspelt clean-sweep";
+      return `${where} has "${key}", ${wrong}, so it counts as off`;
     }
     on ||= says === true;
   }
@@ -180,7 +185,7 @@ export async function sweepOff(root: string, main: string): Promise<string | nul
 }
 
 /** What one sweep ended with: the counts of its last lines and what it removed, or why it failed. */
-export type SweepResult = { readonly removed: number; readonly kept: number; readonly names?: readonly string[] } | { readonly failed: string };
+export type SweepResult = { readonly removed: number; readonly kept: number; readonly names?: readonly string[]; /** T3's command line could not be read and its database decided. */ readonly byStore?: boolean } | { readonly failed: string };
 
 /** Runs one sweep in `root` and resolves when it ends; the board doesn't wait for the promise. */
 export type SweepRun = (root: string) => Promise<SweepResult>;
@@ -225,6 +230,9 @@ export function sweepNames(stdout: string): string[] {
   );
 }
 
+/** Whether the clean run says that T3's database decided without T3's command line. */
+export const sweepByStore = (stdout: string): boolean => stdout.split("\n").some((l) => l.startsWith("note: ") && l.includes(STORE_DECIDED));
+
 /** How many removed things the log line names. */
 export const SWEEP_NAMES = 10;
 const named = (names: readonly string[]): string =>
@@ -248,7 +256,7 @@ export const cliSweep: SweepRun = (root) =>
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       if (code === 0) {
-        resolve({ ...sweepCounts(stdout), names: sweepNames(stdout) });
+        resolve({ ...sweepCounts(stdout), names: sweepNames(stdout), byStore: sweepByStore(stdout) });
         return;
       }
       const last = stderr.trim().split(/\r?\n/).filter((l) => !/^(still reading|checking |checked |removing |asking |reading |listing )/.test(l)).at(-1);
@@ -307,7 +315,7 @@ export function sweeper(opts: SweepOptions): Waker {
     void run(root)
       .catch((error: unknown): SweepResult => ({ failed: error instanceof Error ? error.message : String(error) }))
       .then((r) => {
-        log("failed" in r ? `${name}: clean sweep failed (${r.failed}); trying again in an hour` : `${name}: cleaned: removed ${r.removed}, kept ${r.kept}${named(r.names ?? [])}`);
+        log("failed" in r ? `${name}: clean sweep failed (${r.failed}); trying again in an hour` : `${name}: cleaned: removed ${r.removed}, kept ${r.kept}${named(r.names ?? [])}${r.byStore === true ? `; T3 could not be read, ${STORE_DECIDED}` : ""}`);
       })
       .finally(() => {
         busy = null;

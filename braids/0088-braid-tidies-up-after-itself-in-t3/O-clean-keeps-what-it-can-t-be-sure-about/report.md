@@ -3,7 +3,7 @@
 ## What changed
 
 1. **T3's data in another shape** (`src/t3/thread-folders.ts`, `src/t3/store.ts`): each field read is checked for the types and words T3 writes today; the table below says what anything else does.
-2. **A broken BRAID.md** (`src/board/sweep.ts`): the hourly clean doesn't start when `BRAID.md`, in the checkout or on `origin/<main>`, is empty, has no front matter or no key in it, isn't closed with `---`, can't be parsed or misspells `clean-sweep`, or when there is none in either place. The board and `braid doctor` say which.
+2. **A broken BRAID.md** (`src/board/sweep.ts`): the hourly clean doesn't start when `BRAID.md`, in the checkout or on `origin/<main>`, is empty, has no front matter or no key in it, isn't closed with `---`, can't be parsed, misspells `clean-sweep` or has a no-break space beside it, or when there is none in either place. The board and `braid doctor` say which.
 3. **Archiving** (`src/board/orphans.ts`): the board picks its candidates from the threads table alone and asks `childGoesOn`, the function clean uses, about each. Without a candidate nothing else is read.
 4. **A closed PR** (`src/commands/clean.ts`): the item keeps its worktree, branch and children's checkouts until it is Done or Dropped, and clean says so.
 5. The sweep's log line names what went, ten names at most, then `and n more`. `sweepNames` takes names and branches only, no paths.
@@ -55,7 +55,22 @@ T3 hanging, an empty and a cut-off database, for clean (`test/clean-thread-folde
 - `an empty, an emptied and a cut-off database, and a thread in a shape braid doesn't know: nothing is archived`
 - `a T3 that takes the call and never answers it: nothing is archived, and the step ends`
 
-**A difference from the brief's words:** with only T3's command line hanging, a merged item's own worktree and a merged planning branch still go when T3's database reads and shows no thread in them. D0159.1 and D0088.2 decided that; every other folder stays.
+**With only T3's command line hanging** (the PM's answer, salty-lantern-h4ya, 2026-12-23): a merged item's worktree, its old review checkout and a merged planning branch's worktree go when T3's database shows no thread there. Every other folder stays, and all stay when the database can't be read either. Each of the three must be merged and clean at that moment. The tests, all in `test/clean-thread-folders.test.ts`:
+
+| Folder | New or changed file, unmerged commit | A commit made after the check | Database unreadable |
+| --- | --- | --- | --- |
+| the item's worktree, the old review checkout, the planning worktree (each test covers all three) | `T3's command line hangs: a new or changed file, or a commit that isn't merged, keeps …` | `a commit made after the check keeps …` | `T3's command line hangs: nothing goes that its database doesn't clear, …` |
+
+Two of these did not hold before, whether T3 answered or not, and are fixed in `src/commands/clean.ts`:
+
+- The old review checkout went also with a commit that some branch held but that wasn't merged (the commit itself stayed on that branch). It now needs its commit in the item's base or at or behind the merged PR's head. `test/start-clean.test.ts` pinned the old behaviour: its review checkout went though the PR's head was unknown. The test now shows it kept then, and removed once the head is known.
+- A commit made between the check and the removal kept the branch but not the folder. Both stay now.
+
+`braid clean` ends with `note: T3 could not be read (<why>); T3's database alone decided …`, once, in a dry run too, and the hourly clean's log line says it as well (`the log line says when T3's database decided without T3's command line`).
+
+## Review
+
+[First review](https://github.com/exones/braid/pull/726#issuecomment-8009165020): one blocking finding, box 5: the PM kept the code and reworded the box (salty-lantern-h4ya). The PM also agreed to the `going` mark. Its suggestion about a no-break space beside `clean-sweep` is fixed, in the front matter and below it.
 
 ## Docs
 
@@ -76,7 +91,7 @@ Needs the user: none
 
 ## Impact
 
-- components: `braid clean` and the board's hourly clean keep more (closed PRs' items, unknown data in T3's database) and remove a folder with an ignored junction; the board archives fewer subagents; `braid doctor` says why the sweep is off.
+- components: `braid clean` and the board's hourly clean keep more (closed PRs' items, unknown data in T3's database, and an old review checkout whose commit isn't merged) and remove a folder with an ignored junction; its note says when T3's database decided alone; the board archives fewer subagents; `braid doctor` says why the sweep is off.
 - data: `.braid/pruned-artifacts.json` entries may carry `going: true` while a prune runs. Entries written before read as they did.
 - upgrade: a project without a `BRAID.md`, or with a broken one, is no longer swept every hour.
 - docs: the files under Docs.
@@ -86,7 +101,8 @@ Needs the user: none
 
 - The code, tests included, type-checks: `npm run typecheck`, exit 0.
 - The shapes T3 writes today are the ones in the table: log, `Found:` of 2026-12-23, one read-only query, counts only.
-- CI's full suite, leak check included, is green on the final code, c71cfee0 (https://github.com/exones/braid/actions/runs/51431091174): Windows 2281 tests, 2278 passed, 0 failed, 3 skipped; Ubuntu 2281 tests, 2277 passed, 0 failed, 4 skipped.
+- CI was green on c71cfee0, the code before the review's fix (https://github.com/exones/braid/actions/runs/51431091174): Windows 2281 tests, 2278 passed, 0 failed, 3 skipped; Ubuntu 2281 tests, 2277 passed, 0 failed, 4 skipped.
+- Before the review's fix, `clean-sweep<U+00A0>: off` and `<U+00A0>clean-sweep: off` let the sweep start: the reviewer's run of `sweepOff` on that code.
 - The new tests fail on the code before this strand (9c8d5f95 with this PR's test files, b2265c7c, proof PR #727, closed): https://github.com/exones/braid/actions/runs/51431110860, Windows 2281 tests, 2198 passed, 80 failed, 3 skipped; Ubuntu 2281 tests, 2197 passed, 80 failed, 4 skipped. All 80 are in the test files this PR changes, 79 of them the same on both:
   - change 1: 39 cases of `T3's data in another shape keeps the folder: …`, `a new checkout asked for at a time that is no T3 time may be any folder`, and the database test of clean;
   - change 2: the 19 cases of `no sweep starts on a BRAID.md … that is broken: …`, `no BRAID.md in the checkout nor on origin/main starts no sweep; one of the two is enough`, and the doctor test;
@@ -97,10 +113,14 @@ Needs the user: none
   - change 9, Ubuntu only: `a skip-worktree file that can't be looked at keeps the folder`. The old code kept that folder too, for another reason (git could not open a folder in it), so this proves the new reason, not a loss;
   - `T3's signed-in client hangs: …`: the old code kept the folders too; it only waited 30 s instead of the test's 300 ms, an option this PR adds.
 - These new tests pass on the old code too, so they guard and prove no change: five field cases (a session's `cwd` 5 and null, an empty `workspace_root`, `next_run_at` no time, a schedule's type a number), `T3's command line hangs: …`, `a T3 that takes the call and never answers it: …`, `a new file that can't be read by its name keeps the folder, also an empty one`, and the BRAID.md files that must still be swept.
+- The new check passes the real database: the reviewer's one read-only run, 4745 threads, no open thread without a known place, 4.3 s for the first read and at most 0.8 s per project after it, within the archiving's 10 s limit ([review](https://github.com/exones/braid/pull/726#issuecomment-8009165020)).
 - `git worktree remove` leaves an ignored junction, and `unlink` leaves its target whole: log, `Found:` of 2026-12-23.
 
 ## Assumed or not checked
 
 - not run here, local tests stopped: every test and the worker gate.
-- inferred: the new check passes the real database, from the counts. The new code itself didn't read it, and its time there against the archiving's 10 s limit isn't measured.
+- not measured: how long clean takes to resolve every thread's folder on the real database (the reviewer compared folder paths as text).
+- inferred: the new unmerged and late commit tests fail on the code before this round for the old review checkout, and the late commit one for all three folders; no run had both.
+- pending: CI on the changes after the review: the no-break space cases, the unmerged and late commits, and the note.
+- A child recorded without a folder, or an unrecorded subagent's `t3-*` checkout, of an item whose PR closed follows the rule for unrecorded checkouts, not change 4 (from the review, by reading).
 - not run, out of scope: a whole-project comparison with `main`, repeated kills of the artifact prune, a run by hand on Linux.

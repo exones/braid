@@ -16,6 +16,7 @@ import { addThreads, useStore, type StoredThread } from "./support/t3-store.ts";
 const { recordReview, loadReviews, dropReviews }: any = await load("../../dist/braids/reviews.js");
 const { t3RunnerWith }: any = await load("../../dist/board/t3.js");
 const { signedInLive }: any = await load("../../dist/t3/live.js");
+const { sweepByStore }: any = await load("../../dist/board/sweep.js");
 const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
 const pr = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, statusCheckRollup: [], mergedAt: "2026-11-14T00:00:00Z" });
 const PLAN = "---\nprogramme: old\ntitle: T\ngoal: g\nthread: pm-thread\nlimit: 2\nstate: done\nhold:\nnext: x\ndigest:\nrows:\n  - P1 | - | x | done\n---\n# PM plan\n";
@@ -162,7 +163,8 @@ test("T3's command line hangs: nothing goes that its database doesn't clear, and
   await hangingCli(async (t3) => {
     process.env["BRAID_T3_DB"] = join(w.wt, "none.sqlite");
     const none = await cleanCommand(w.root, ["--yes"], { ...src(w.prs), t3 }, w.env);
-    assert.match(none, /note: T3 could not be read \(.*didn't answer/, none);
+    assert.match(none, /^note: T3 could not be read \(.*didn't answer.*\), and its database neither \(there is no T3 database/m, none);
+    assert.equal(sweepByStore(none), false);
     for (const f of Object.values(w.folders)) {
       assert.ok(existsSync(f), none);
     }
@@ -170,7 +172,12 @@ test("T3's command line hangs: nothing goes that its database doesn't clear, and
     assert.equal(gone(w.root, "braid/0001/A-first"), false);
     // A merged item's and a merged planning branch's own worktree go by the database alone (0159/D, 0088/K); every other folder stays.
     useStore(w.base);
+    const decided = /^note: T3 could not be read \(.*didn't answer.*\); T3's database alone decided whether a thread has a merged item's or planning branch's worktree$/gm;
+    const dry = await cleanCommand(w.root, [], { ...src(w.prs), t3 }, w.env);
+    assert.equal(dry.match(decided)?.length, 1, `a dry run says it, once\n${dry}`);
     const out = await cleanCommand(w.root, ["--yes"], { ...src(w.prs), t3 }, w.env);
+    assert.equal(out.match(decided)?.length, 1, out);
+    assert.ok(sweepByStore(out), "the board's sweep reads it there");
     for (const f of Object.values(rest)) {
       assert.match(lineOf(out, f), /^(keep|skip) .*T3 could not be read/, out);
       assert.ok(existsSync(f), out);
@@ -181,6 +188,61 @@ test("T3's command line hangs: nothing goes that its database doesn't clear, and
       assert.match(lineOf(out, f), /^removed /, out);
     }
   });
+});
+
+test("T3's command line hangs: a new or changed file, or a commit that isn't merged, keeps the merged item's worktree, its old review checkout and the merged planning worktree (0088/O, salty-lantern-h4ya)", async () => {
+  const w = world();
+  const three = [w.folders.item, w.folders.review, w.folders.plan];
+  useStore(w.base);
+  await hangingCli(async (t3) => {
+    const kept = async (why: RegExp): Promise<void> => {
+      for (const args of [[], ["--yes"]]) {
+        const out = await cleanCommand(w.root, args, { ...src(w.prs), t3 }, w.env);
+        for (const f of three) {
+          assert.match(lineOf(out, f), /^skip /, out);
+          assert.match(lineOf(out, f), why, out);
+          assert.ok(existsSync(f));
+        }
+      }
+    };
+    three.forEach((f) => writeFileSync(join(f, "new.txt"), "work"));
+    await kept(/uncommitted changes or untracked files/);
+    for (const f of three) {
+      rmSync(join(f, "new.txt"));
+      writeFileSync(join(f, "BRAID.md"), "changed");
+    }
+    await kept(/uncommitted changes or untracked files/);
+    for (const f of three) {
+      git(f, ...who, "commit", "-q", "-a", "-m", "not merged");
+      // On a branch of origin, so nothing but the merge is missing.
+      git(f, "push", "-q", "origin", `HEAD:refs/heads/elsewhere-${three.indexOf(f)}`);
+    }
+    await kept(/its commits are (not in|in no braid branch)/);
+  });
+  assert.equal(gone(w.root, "braid/0001/A-first") || gone(w.root, "plan/x"), false);
+});
+
+test("a commit made after the check keeps the merged item's worktree, its old review checkout and the merged planning worktree (0088/O)", async () => {
+  const w = world();
+  const three = [w.folders.item, w.folders.review, w.folders.plan];
+  useStore(w.base);
+  const seen = new Set<string>();
+  const progress = (l: string) => {
+    const f = three.find((x) => /^removing /.test(l) && lineOf(`${l} `, x) !== "");
+    if (f !== undefined && !seen.has(f)) {
+      seen.add(f);
+      git(f, ...who, "commit", "-q", "--allow-empty", "-m", "late");
+      git(f, "branch", `late-${seen.size}`);
+    }
+  };
+  const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+  const out = await cleanCommand(w.root, ["--yes"], { ...src(w.prs), t3: down, progress }, w.env);
+  assert.equal(seen.size, 3, out);
+  for (const f of three) {
+    assert.match(lineOf(out, f), /^skip .*(its tip moved since it was checked|its commits are not in)/, out);
+    assert.ok(existsSync(f));
+  }
+  assert.equal(gone(w.root, "braid/0001/A-first") || gone(w.root, "plan/x"), false);
 });
 
 test("T3's signed-in client hangs: the unrecorded T3 checkout and the orphan folder, which only it clears, stay (0088/O)", async () => {
