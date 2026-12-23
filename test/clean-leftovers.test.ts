@@ -1,10 +1,12 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, src, startCommand } from "./support/start-fixtures.ts";
 import { useStore } from "./support/t3-store.ts";
+import { canHide, hidden, ownGitConfig } from "./support/unopened.ts";
 
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -226,4 +228,89 @@ test("the plan, review and rest paths keep a locked folder a live thread owns or
   for (const f of folders) {
     assert.equal(existsSync(f), false, out);
   }
+});
+
+// 0088/N: what git is set to never hides work from clean.
+test("new files keep the folder where git is set not to show them, and so does a nested repository", async () => {
+  const { root, env, prs, a, b } = await finished();
+  git(root, "config", "status.showUntrackedFiles", "no");
+  mkdirSync(join(a, "made"));
+  writeFileSync(join(a, "made", "notes.md"), "keep me");
+  git(b, "init", "-q", "nested");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*uncommitted changes or untracked files/);
+  assert.ok(existsSync(join(a, "made", "notes.md")) && existsSync(join(b, "nested", ".git")));
+});
+
+test("a change git is set not to look at (core.ignoreStat) keeps the folder", async () => {
+  const { root, env, prs, a } = await finished();
+  git(root, "config", "core.ignoreStat", "true");
+  const tracked = git(a, "ls-files").split("\n")[0] as string;
+  rmSync(join(a, tracked));
+  git(a, "checkout", "--", tracked);
+  writeFileSync(join(a, tracked), "changed, and longer than it was");
+  assert.equal(git(a, "status", "--porcelain").trim(), "", "git status doesn't see it");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*files git is told not to check for changes/);
+  assert.ok(existsSync(join(a, tracked)));
+});
+
+test("a new file in a folder git can't open keeps the folder", { skip: !canHide }, async () => {
+  const restore = ownGitConfig();
+  try {
+    const { root, env, prs, a } = await finished();
+    const { file, undo } = hidden(root, a);
+    try {
+      const out = await cleanCommand(root, ["--yes"], src(prs), env);
+      assert.match(out, /skip 0001\/A: .*git could not open a folder in it/);
+    } finally {
+      undo();
+    }
+    assert.ok(existsSync(file));
+  } finally {
+    restore();
+  }
+});
+
+/** Why this system can't make a symbolic link, or false when it can. */
+const noLinks = ((): string | false => {
+  const dir = mkdtempSync(join(tmpdir(), "braid-link-"));
+  try {
+    symlinkSync(join(dir, "nothing"), join(dir, "link"), "file");
+    return false;
+  } catch (error) {
+    return `this system can't make symbolic links (${(error as NodeJS.ErrnoException).code ?? "unknown"})`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+
+test("a new folder holding only a link, to nothing or to an empty file, keeps the folder", { skip: noLinks }, async () => {
+  const { root, env, prs, a, b } = await finished();
+  const empty = join(root, "..", "empty-target");
+  writeFileSync(empty, "");
+  for (const [dir, target] of [[a, join(root, "..", "no-such-file")], [b, empty]] as const) {
+    mkdirSync(join(dir, "made"));
+    symlinkSync(target, join(dir, "made", "link"), "file");
+  }
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*uncommitted changes or untracked files/);
+  assert.ok(lstatSync(join(a, "made", "link")).isSymbolicLink() && lstatSync(join(b, "made", "link")).isSymbolicLink());
+});
+
+test("a changed skip-worktree file keeps the folder; a sparse checkout, whose skipped files aren't there, goes", async () => {
+  const { root, env, prs, a, b } = await finished();
+  const tracked = git(a, "ls-files").split("\n")[0] as string;
+  git(a, "update-index", "--skip-worktree", tracked);
+  writeFileSync(join(a, tracked), "changed, and longer than it was");
+  assert.equal(git(a, "status", "--porcelain").trim(), "", "git status doesn't see it");
+  git(b, "sparse-checkout", "set", "--no-cone", `/${tracked}`);
+  assert.match(git(b, "ls-files", "-v"), /^S /m, "files are skipped");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*files git is told not to check for changes/);
+  assert.ok(existsSync(join(a, tracked)));
+  assert.match(out, /removed 0001\/B/);
+  assert.equal(existsSync(b), false);
 });

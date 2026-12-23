@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fixtures.ts";
 import { useStore } from "./support/t3-store.ts";
+import { canHide, hidden, ownGitConfig } from "./support/unopened.ts";
 
 const { dropCommand } = (await load("../../dist/commands/moves.js")) as { dropCommand: (root: string, args: string[], src: object) => Promise<unknown> };
 
@@ -259,4 +260,26 @@ test("keep: a Dropped strand's checkout while T3 can't be read", async () => {
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh, t3: down }, env);
   assert.match(out, /skip 0001\/B: .*\(dropped\): T3 could not be read, so a thread in it can't be ruled out/);
   assert.ok(existsSync(tree("B")) && !gone(root, "braid/0001/B-second-one"));
+});
+
+test("keep: an orphan with a new file in a folder git can't open, though the files it can read match a commit on origin", { skip: !canHide }, async () => {
+  const restore = ownGitConfig();
+  try {
+    const { root, env, wt } = repo();
+    const path = join(wt, "proj", "orph-hidden");
+    mkdirSync(dirname(path), { recursive: true });
+    // `hidden` asks git about the checkout, so its record goes only after that.
+    git(root, "worktree", "add", "-q", "--detach", path, "origin/main");
+    const { file, undo } = hidden(root, path);
+    try {
+      rmSync(join(root, ".git", "worktrees", "orph-hidden"), { recursive: true, force: true });
+      const out = await cleanCommand(root, ["--yes"], { ...src() }, env);
+      assert.match(out, /keep orphan folder .*orph-hidden \(.*\): not a worktree git lists, and git could not open a folder in it/);
+    } finally {
+      undo();
+    }
+    assert.ok(existsSync(file));
+  } finally {
+    restore();
+  }
 });

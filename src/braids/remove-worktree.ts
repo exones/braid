@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
@@ -16,8 +16,13 @@ interface Out {
 
 function git(cwd: string, args: readonly string[]): Out {
   // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
-  const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER });
+  // `status` in git's own English words, so that its warning below is found whatever the user's language is.
+  const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER, ...(args[0] === "status" ? { env: { LC_ALL: "C" } } : {}) });
   const base = { status: r.error === undefined ? r.status : null, signal: r.signal, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  // `status` succeeds and only warns about a folder it can't open, and lists no file in it: that answer is no answer.
+  if (args[0] === "status" && UNOPENED.test(base.stderr)) {
+    return { ...base, status: 1, stderr: "git could not open a folder in it, so new files there would not show" };
+  }
   return r.error === undefined ? base : { ...base, error: r.error.message };
 }
 
@@ -39,18 +44,32 @@ export function failureReason(r: { readonly stderr: string; readonly error?: str
 
 const first = failureReason;
 
+/** Whether something that isn't a folder is at `path`, a link included, whatever it points to. */
+function isFile(path: string): boolean {
+  try {
+    return !lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The gitlinks of the checkout at `dir`, as paths relative to `dir`, whose folder holds a `.git` (initialised submodules); or the reason
  * to keep it: a submodule folder without `.git` that holds files, which `git status` doesn't report and `--force` would delete.
  */
 function submodules(dir: string, name = ""): string[] | { readonly why: string } {
-  const r = git(dir, ["ls-files", "-z", "--stage"]);
+  const r = git(dir, ["ls-files", "-z", "--stage", "-v"]);
   if (r.status !== 0) {
     return { why: `${name === "" ? "its worktree" : `submodule ${name}`} can't be read (${first(r)})` };
   }
-  const links = r.stdout
-    .split("\0")
-    .filter((e) => e.startsWith("160000 "))
+  const entries = r.stdout.split("\0");
+  // `-v` writes a lower-case tag for assume-unchanged (which `core.ignoreStat` sets) and `S` for skip-worktree: `status` doesn't look at such a
+  // file. A sparse checkout's `S` entries aren't on disk, so only one that is there may hide work.
+  if (entries.some((e) => /^[a-z] /.test(e) || (e.startsWith("S ") && isFile(join(dir, e.slice(e.indexOf("\t") + 1)))))) {
+    return { why: `${name === "" ? "its worktree" : `submodule ${name}`} has files git is told not to check for changes (assume-unchanged or skip-worktree)` };
+  }
+  const links = entries
+    .filter((e) => /^\S 160000 /.test(e))
     .map((e) => e.slice(e.indexOf("\t") + 1));
   for (const p of links) {
     const folder = join(dir, p);
@@ -99,7 +118,7 @@ function submoduleUnsafe(dir: string, name: string): string | null {
       return why;
     }
   }
-  const status = git(dir, ["status", "--porcelain", "--ignore-submodules=none"]);
+  const status = git(dir, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `submodule ${name} can't be read (${first(status)})`;
   }
@@ -148,7 +167,8 @@ function onRemote(dir: string): boolean {
 
 /**
  * The entries of `git status --porcelain -z` that are work: an untracked file or folder under the root `temp/` (the gate's scratch) or an
- * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays.
+ * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays. A link is never an empty file,
+ * whatever it points to, and an entry that can't be looked at stays.
  */
 function realChanges(dir: string, porcelainZ: string): string[] {
   const out: string[] = [];
@@ -164,13 +184,12 @@ function realChanges(dir: string, porcelainZ: string): string[] {
         continue;
       }
       try {
-        const st = statSync(join(dir, rel));
+        const st = lstatSync(join(dir, rel));
         if (st.isFile() && st.size === 0) {
           continue;
         }
       } catch {
-        // gone meanwhile: nothing to lose
-        continue;
+        // gone meanwhile, or a name that can't be looked at: keep; a later run sees what is there
       }
     }
     out.push(e);
@@ -199,7 +218,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
       return why;
     }
   }
-  const status = git(path, ["status", "--porcelain", "-z", "--ignore-submodules=none"]);
+  const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `its worktree can't be read (${first(status)})`;
   }
@@ -256,6 +275,9 @@ export type Removal = { readonly removed: true } | { readonly removed: false; re
 
 /** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
 export const BUSY = "busy, retry later";
+
+/** Git's warning for a folder it can't open (a path past Windows' 260 characters without `core.longpaths`, no permission); it still exits 0. */
+export const UNOPENED = /^warning: could not open directory/m;
 
 /** How every reason src/t3/thread-folders.ts gives starts: a T3 thread has the folder, or may have it. Not for the user to settle here either. */
 export const STORE_SAYS = "T3's database";
