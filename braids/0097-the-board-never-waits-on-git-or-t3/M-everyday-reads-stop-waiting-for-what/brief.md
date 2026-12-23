@@ -74,9 +74,14 @@ Then:
   Proof: tests for a strand, a lone story, a braid with strands, and a braid that lives only on its branch; the check that the PR belongs to the item keeps its tests unchanged.
 - [ ] A line of 20 braids costs one read of the requests, and an open old wait in it is still lifted
   Proof: a test that counts the reads and one with an open wait.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. One guard, `requireAnswered` (src/board/ghfailure.ts), for every command that decides from a PR; `withAcceptedPrs` names the items GitHub didn't answer for, the list readers treat a refused second list as unanswered and name a rate limit's reset.
+2. Then the reads: no open-braid count in `braid new`, `origin` alone with a limit, T3 over the sign-in for `list --open`, `itemBranch` from the braid's files, one read of the requests per line write.
