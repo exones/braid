@@ -456,7 +456,7 @@ test("a lock left by a killed process costs no write of the owed entries", async
 test("--only that can't let the braid run says it is still held and how to go on", async () => {
   const root = demo();
   const b = board(root);
-  await holdCommand(root, ["--all", "stop", "--thread", "me"], { t3: b.run, gh: noGh });
+  await holdCommand(root, ["--all", "stop", "--thread", "thread-of-the-user"], { t3: b.run, gh: noGh });
   writeFileSync(join(root, ".git", "refs", "heads", "braid-requests.lock"), "");
   await assert.rejects(releaseCommand(root, ["0012", "--only"], { t3: b.run, gh: noGh }), /0012: it was not let run and is still held[\s\S]*braid release 0012 --only/);
 });
