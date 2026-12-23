@@ -47,6 +47,13 @@ One commit per finding, its message naming it.
 - 0097/D (The board's event loop never blocks) merges later across src/board/, and 0097/J changes src/board/t3.ts and src/board/t3-mcp.ts: small hunks, and stay out of those two files.
 - An entry that turns out bigger than about half a day is not fixed here: the report says so with why.
 
+## Plan
+
+1. One rule in `src/board/released.ts` for go on, start nothing or back in the line; releases write the line while still held.
+2. A late go T3 refuses writes the FYI.
+3. Owed go texts in the local delivery file, sent by the board or a second release.
+4. The wake reads the same rule.
+
 ## Out of scope
 
 - The smaller finding of the same check, seen once and not compared with `main`: an answer can start about 1 s before the CLI's go when the release comes while holds go out. If the work shows its cause, name it under "For later items".
@@ -55,19 +62,19 @@ One commit per finding, its message naming it.
 
 ## Completion
 
-- [ ] The last word a coordinator gets matches the braid's place in the line, however the release and the board's late go overlap
+- [x] The last word a coordinator gets matches the braid's place in the line, however the release and the board's late go overlap
   Proof: a test with a second-process release and slow sends that pauses between the cleared hold and the line's write, red on the old code; and at least 15 runs of the live check's setup (a fake T3 with 4 to 10 s sends) with no wrong last text. One wrong last text fails it.
-- [ ] A go lost because the board was killed is seen, and a second release or the restarted board delivers it
+- [x] A go lost because the board was killed is seen, and a second release or the restarted board delivers it
   Proof: tests that stop the board after its Go is recorded and before the texts leave, and with a hold in flight that the CLI's go overtakes; red on the old code. An agent whose last text is the Hold fails it.
-- [ ] A late go that T3 refuses twice shows as an FYI on the board
+- [x] A late go that T3 refuses twice shows as an FYI on the board
   Proof: a test with a fake T3 that refuses the go twice, red on the old code.
-- [ ] A wake sent after a release tells nobody to go on whose braid never started or is in the line
+- [x] A wake sent after a release tells nobody to go on whose braid never started or is in the line
   Proof: tests for both states and for a running braid, which still reads "Go on where you left off".
-- [ ] An ordinary release still sends each agent exactly one go
+- [x] An ordinary release still sends each agent exactly one go
   Proof: the tests of 0190/A in `test/board-hold-all.test.ts` and `test/programme-switch.test.ts` pass, and one counts the go texts per thread.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at the last commit that changes code, linked in report.md.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
