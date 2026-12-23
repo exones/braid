@@ -12,12 +12,19 @@
   "doneWhen": "pr:724",
   "pr": 724,
   "head": "77096a86c5b41f226b26398c28528143d7b13719",
-  "eta": null,
+  "eta": "2026-12-23T22:47:50.973Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T21:16:46.109Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T21:17:50.973Z",
+      "by": "pm",
+      "text": "2026-12-23T22:47:50.973Z",
+      "reason": "live check at 77096a86 is running"
     }
   ]
 }
