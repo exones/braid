@@ -172,6 +172,10 @@ export function heldMoves(braid: TaggedCard): { readonly queue: boolean; readonl
 export function MoveButtons({ braid }: { braid: TaggedCard }) {
   const p = braid.project;
   const id = braid.id;
+  // A launch waiting for a slot moves by itself: only Hold applies.
+  if (braid.lane === "Queued" && braid.slotWait !== undefined) {
+    return null;
+  }
   if (braid.lane === "Done") {
     return braid.dropped === null ? null : <MoveButton label="Undo drop" verb="Undo drop" name="undrop" body={{ project: p, id }} icon={<UndoIcon />} hint="Undo drop: back to Backlog" />;
   }
@@ -503,7 +507,10 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
   const { drag, set } = useContext(DragContext);
   const [isFolded, toggle] = useFolded("Queued");
   const [over, setOver] = useState(false);
-  const lines = linesOf(cards, braids, scope);
+  // Launches waiting for a slot (0135, the pace queue) stand apart, above the lines of braids waiting for the PM.
+  const slotWaits = cards.filter((c): c is TaggedCard => !isRowItem(c) && c.slotWait !== undefined).sort((a, b) => (a.slotWait?.place ?? 0) - (b.slotWait?.place ?? 0));
+  const inLines = slotWaits.length === 0 ? cards : cards.filter((c) => !slotWaits.includes(c as TaggedCard));
+  const lines = linesOf(inLines, braids, scope);
   // A Planned braid of a programme with no line in this lane starts one: dropped anywhere outside the lines, at the end.
   const fresh = drag?.from === "planned" && !lines.some((l) => l.key === lineOfDrag(drag));
   return (
@@ -528,7 +535,14 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
       }}
       className={`-m-1 min-h-24 rounded-lg p-1 ${over ? DROP_RING : fresh ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}
     >
-      {lines.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
+      {slotWaits.length > 0 && (
+        <section aria-label="Waiting for a slot" data-slot-section>
+          <h4 className="mx-1 mb-1.5 text-xs font-semibold text-slate-700">Waiting for a slot ({slotWaits.length})</h4>
+          {slotWaits.map((b) => <div key={`${b.project}/${b.id}`}>{render(b, null)}</div>)}
+          {lines.length > 0 && <h4 className="mx-1 mb-1.5 mt-2 text-xs font-semibold text-slate-700">Waiting for the PM</h4>}
+        </section>
+      )}
+      {lines.length === 0 && slotWaits.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
       {lines.map((l) => {
         const folded = scope.heads !== "none" && isFolded(l.key);
         const next = l.cards[0];

@@ -143,10 +143,11 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
           marks[w.id] = { used: w.usedPercent, resetsAt: w.resetsAt };
         }
         for (const window of reading.verdict === "unknown" ? [] : readingDrops(was.marks, marks)) {
-          rows.push({ at: now, provider: id, kind: "reading-drop", window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse });
+          rows.push({ at: now, provider: id, kind: "reading-drop", window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse, usedBefore: was.marks[window]?.used ?? null, usedAfter: marks[window]?.used ?? null });
         }
         if (result.why === "move" || result.why === "start" || result.why === "resume") {
-          rows.push({ at: now, provider: id, kind: result.why, window: p.window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse });
+          const decided = p.windows.find((w) => w.id === p.window);
+          rows.push({ at: now, provider: id, kind: result.why, window: p.window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse, budgetUsed: decided?.budgetUsed ?? null, elapsed: decided?.elapsed ?? null });
         }
         const kept: Reservation[] = [];
         for (const r of was.reservations) {
@@ -158,7 +159,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
             rows.push({ at: now, provider: id, kind: end, braid, strand, role: r.role, thread: r.thread, slotsAfter: result.after, inUse, waitMs: now - Date.parse(r.at) });
           }
         }
-        providers[id] = { ...result.state, inUse, inUseAt: inUse === null ? was.inUseAt : at.toISOString(), gap: p.gap, band: p.band, window: p.window, marks, reservations: kept };
+        providers[id] = { ...result.state, resumedAt: result.why === "resume" ? at.toISOString() : result.state.paused ? null : was.resumedAt, inUse, inUseAt: inUse === null ? was.inUseAt : at.toISOString(), gap: p.gap, band: p.band, window: p.window, marks, reservations: kept };
       }
       return { pace: { ...pace, providers }, result: undefined };
     }, home);

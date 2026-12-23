@@ -298,7 +298,7 @@ test("a database from a newer braid is refused and left unchanged", async () => 
   db.close();
   const out = await traceCommand(["collect"], deps(p));
   assert.equal(out.code, 1);
-  assert.match(out.stderr, /schema version 99, newer than this braid's 2/);
+  assert.match(out.stderr, /schema version 99, newer than this braid's 3/);
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 0);
   // A launch never fails for it: the failure is counted.
   const { root } = project();

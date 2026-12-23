@@ -52,9 +52,11 @@ export interface ProviderState extends SlotState {
   /** Each window's last used share and reset, to see a reading drop (S4). */
   readonly marks: Readonly<Record<string, WindowMark>>;
   readonly reservations: readonly Reservation[];
+  /** When the slots last restarted after a limit pause (ISO), for the board's "resumed"; null when never. */
+  readonly resumedAt: string | null;
 }
 
-export const NEW_PROVIDER: ProviderState = { ...NEW_SLOTS, inUse: null, inUseAt: null, gap: null, band: null, window: null, marks: {}, reservations: [] };
+export const NEW_PROVIDER: ProviderState = { ...NEW_SLOTS, inUse: null, inUseAt: null, gap: null, band: null, window: null, marks: {}, reservations: [], resumedAt: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -117,6 +119,7 @@ function providerOf(raw: unknown): ProviderState {
     band: strOrNull(o.band),
     window: strOrNull(o.window),
     marks,
+    resumedAt: strOrNull(o.resumedAt),
     reservations: (Array.isArray(o.reservations) ? o.reservations : []).flatMap((r) => {
       const x = reservationOf(r);
       return x === null ? [] : [x];

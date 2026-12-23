@@ -135,7 +135,11 @@ export function actingText(view: LimitsView): string[] | null {
   if (watching.length === 0) {
     return ["This board acts for the pauses, resumes and wakes."];
   }
-  return watching.map((l) => `Watching: ${l.by ?? "another board acts"} for ${l.key.startsWith("repo-") ? `the wakes and reminders of ${l.label}` : `the pause and resume of ${l.label}`}.`);
+  const paced = view.pace?.mode === "shadow" || view.pace?.mode === "on";
+  return watching.flatMap((l) => {
+    const line = `Watching: ${l.by ?? "another board acts"} for ${l.key.startsWith("repo-") ? `the wakes and reminders of ${l.label}` : `the pause and resume of ${l.label}`}.`;
+    return l.key.startsWith("repo-") || !paced ? [line] : [line, `It also moves the slots for ${l.label}. This one only shows them.`];
+  });
 }
 
 /** The panel's pause line: when the board sent its pause texts and what came of them; null without a board pause. */
