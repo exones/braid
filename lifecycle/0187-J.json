@@ -1,0 +1,11 @@
+{
+  "id": "0187/J",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T02:47:09.586Z",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+      "branch": "braid/0187/J-drop-names-what-still-runs-and-board"
+    }
+  ]
+}
