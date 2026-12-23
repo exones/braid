@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-23T19:25:43.120Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T19:33:07.170Z",
+      "by": "pm",
+      "text": "A: move the load measurement, unchanged, to the braid, so it must pass before anything of 0097/D reaches main. Merging into the braid's own branch is easy to undo, and heavy load runs are stopped on this PC anyway. It moves a Completion box, so it is yours to decide."
     }
   ]
 }
