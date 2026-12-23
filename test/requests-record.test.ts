@@ -366,7 +366,7 @@ test("changing an answer starts the git processes an answer starts", async (t) =
   G.setReadRun();
   t.after(() => G.setReadRun(false));
   const none = () => ({ status: 1, stdout: "", stderr: "" });
-  const change = await processes(() => answerOrChange(root, root, [handle, "B", "--change"], { env: {}, gh: none, t3: () => Promise.resolve(none()) }));
+  const change = await processes(() => answerOrChange(root, root, [handle, "Up", "--change"], { env: {}, gh: none, t3: () => Promise.resolve(none()) }));
   assert.deepEqual(change, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
 });
 

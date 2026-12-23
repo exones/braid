@@ -40,8 +40,8 @@ function setup(kind = "question") {
 }
 
 for (const [name, kind, close] of [
-  ["the user's answer", "question", (f) => f.answer("A")],
-  ["the PM's answer", "question", (f) => f.answer("A", "--from", "pm", "--reason", "x")],
+  ["the user's answer", "question", (f) => f.answer("Half-up")],
+  ["the PM's answer", "question", (f) => f.answer("Half-up", "--from", "pm", "--reason", "x")],
   ["an acknowledged FYI", "look", (f) => f.answer("--ack")],
   ["a dismissed request", "question", (f) => f.answer("--dismiss")],
   ["a withdrawn request", "question", (f) => Cmd.withdrawCommand(f.w.root, [f.code, "--why", "x"])],
@@ -49,8 +49,8 @@ for (const [name, kind, close] of [
 ]) test(`a new answer to ${name} is recorded`, async () => {
   const f = setup(kind);
   close(f);
-  await (Cmd.answerOrChange ?? Cmd.answerCommand)(f.w.root, f.w.root, [f.code, "B", ...(Cmd.answerOrChange === undefined ? [] : ["--change"])], f.opts);
-  assert.equal(f.record().events.findLast((e) => e.event === "answered").text, "B");
+  await (Cmd.answerOrChange ?? Cmd.answerCommand)(f.w.root, f.w.root, [f.code, "Up", ...(Cmd.answerOrChange === undefined ? [] : ["--change"])], f.opts);
+  assert.equal(f.record().events.findLast((e) => e.event === "answered").text, "Up");
 });
 
 test("a thread that was told the old answer is told the changed one", async () => {
