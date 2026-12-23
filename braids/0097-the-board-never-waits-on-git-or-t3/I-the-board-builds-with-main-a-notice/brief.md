@@ -37,17 +37,23 @@ Expected size: about 80 lines in 6 files, plus the merge of `main`.
 
 - Any other change to the notice window, the wakes or the T3 reads.
 
+## Plan
+
+1. Merge `origin/main` (merge commit) and confirm the 10 type errors.
+2. One shared `T3CallOptions { signal?, sent? }` as the fourth argument of `T3Runner`; `NoticeRunner` is that type. Callers, `t3RunnerWith`, `cachedT3`, the gate and the test doubles follow.
+3. A `noticeGate` test on what the runner is given; typecheck, a mutation check, then the chosen test files.
+
 ## Completion
 
-- [ ] `main` merged into this branch typechecks and builds, with no cast or suppressed error at the runner types
+- [x] `main` merged into this branch typechecks and builds, with no cast or suppressed error at the runner types
   Proof: `npm run typecheck` prints the 10 errors on the merge before the fix and none after it; the diff shows no cast.
-- [ ] A queued notice's `sent` callback still runs once after its send, and never reaches the T3 runner as its signal; a signal given to the notice runner for a call that isn't a send reaches the T3 runner
+- [x] A queued notice's `sent` callback still runs once after its send, and never reaches the T3 runner as its signal; a signal given to the notice runner for a call that isn't a send reaches the T3 runner
   Proof: a test on `noticeGate` with a runner double that records its fourth argument; it fails when `sent` is passed in the signal's place. 0190/B's tests on notices and wakes pass.
-- [ ] On the merged code an aborted T3 read still stops, and an answer still reaches an agent once across a board restart
+- [x] On the merged code an aborted T3 read still stops, and an answer still reaches an agent once across a board restart
   Proof: 0097/A's tests of the limit, cancelling and the signed-in reads pass, and `test/board-wake-once.test.ts` passes; report.md names the files and their counts.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

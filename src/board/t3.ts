@@ -133,8 +133,16 @@ export interface T3Result {
   readonly queued?: boolean;
 }
 
+/** What a call may be told besides its arguments, each by name (0097/I): neither can be passed for the other. */
+export interface T3CallOptions {
+  /** Aborting it stops the call. */
+  readonly signal?: AbortSignal | undefined;
+  /** The notice gate (src/board/notices.ts) calls it right after a queued send went out; a runner that sends at once ignores it. */
+  readonly sent?: (() => Promise<void>) | undefined;
+}
+
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
-export type T3Runner = (root: string, args: readonly string[], input?: string, signal?: AbortSignal) => Promise<T3Result>;
+export type T3Runner = (root: string, args: readonly string[], input?: string, options?: T3CallOptions) => Promise<T3Result>;
 
 /** What a call that was cancelled, or that never started because its read was, gives back: no answer. */
 export const CANCELLED: T3Result = { status: null, stdout: "", stderr: "", error: Object.assign(new Error("cancelled"), { code: "ABORT_ERR" }) };
@@ -145,8 +153,9 @@ function t3Command(): string {
 }
 
 /** `t3` run with a call timeout of `timeoutMs`. */
-export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, signal) =>
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, options) =>
   new Promise((done) => {
+    const signal = options?.signal;
     if (signal?.aborted === true) {
       done(CANCELLED);
       return;
@@ -451,7 +460,7 @@ function archived(t: Json): boolean {
 }
 
 async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal }: T3Options = {}): Promise<T3> {
-  const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, signal));
+  const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, { signal }));
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([call(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
