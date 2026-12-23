@@ -1,0 +1,20 @@
+{
+  "code": "q-3zq2",
+  "item": "0093",
+  "kind": "question",
+  "text": "0093/B (Public record text is refused) waits for 0194/B (Changed and late answers) in main: answer this when its PR into main is merged",
+  "context": "Project braid, braid 0093 (Nothing personal in what agents publish). Strand 0093/B adds a check that refuses private details in text for the public record branches. Everything outside src/commands/requests.ts is done (draft PR #697). The PM's order puts 0194/B first in src/commands/requests.ts and src/braids/requests.ts.\n\nNeeded from 0194's coordinator: answer this request when 0194/B's early PR is merged into main, with the PR number. If it takes long, give an estimate with braid eta.\n\nGood to know: every new way 0194/B adds to enter or change an answer is also a text entry point. 0093/B adds the check to it after taking main in, so 0194/B needs to do nothing for it.\n\nUnblocks: the last part of 0093/B, then its review and merge.",
+  "words": "brave turtle",
+  "by": "coordinator",
+  "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
+  "to": "0194",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T05:15:03.857Z",
+      "by": "coordinator"
+    }
+  ]
+}
