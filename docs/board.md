@@ -61,7 +61,7 @@ Since 0162/E the page moves cards between Not started and Queued and changes wha
 | To backlog | a Planned card | `braid backlog <n>` |
 | Queue | a Held card of a programme's braid | releases the braid's hold as Go does (the threads are told) and puts it last in the line, or leaves it at the place it holds |
 | To backlog | a Held card | `braid backlog <n>` for a held braid: Backlog, out of the line, the hold released, and the threads told not to resume |
-| Drop | any card not Done | `braid drop <n> --why`: asks for the reason; over a running agent or an open PR it says so and offers Drop anyway (`--force`) |
+| Drop | any card not Done | `braid drop <n> --why`: asks for the reason; over a running agent or an open PR, or when GitHub or T3 can't be read, it says so and offers Drop anyway (`--force`) |
 | Undo drop | a dropped row in Done | `braid drop <n> --undo`: back to Backlog |
 | Hold, Release | as before; Hold is also on a Queued card without a thread | `hold`, `go` |
 
