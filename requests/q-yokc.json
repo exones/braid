@@ -28,6 +28,25 @@
       "at": "2026-12-23T12:20:30.905Z",
       "by": "pm",
       "text": "A: one more small round for both findings; it costs no extra waiting, because 0097/D must still be measured on a quiet PC before it can merge. It is the fourth round, so it is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T12:32:09.209Z",
+      "by": "user",
+      "text": "A: one more small round for both findings. It starts when 0097 is released: the user is pausing 0097 now, because the PC is overloaded."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:32:09.212Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:32:09.212Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
