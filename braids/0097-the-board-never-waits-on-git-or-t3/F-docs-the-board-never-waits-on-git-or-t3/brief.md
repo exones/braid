@@ -3,7 +3,7 @@ id: '0097/F'
 title: "Docs: The board never waits on git or t3"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K']
+dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L']
 order: 60
 ---
 
