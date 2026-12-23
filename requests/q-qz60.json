@@ -1,0 +1,27 @@
+{
+  "code": "q-qz60",
+  "item": "0196",
+  "kind": "question",
+  "text": "What should change in the plan of 0196 (No PM or coordinator thread is swamped with messages)?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. You chose \"Change something\" on the plan that keeps PM and coordinator threads from being swamped with messages, without saying what. Please say it in your own words, or pick the nearest answer and add a line.\n\nThe plan now:\n- 0196/A: the board counts what waits in each thread, keeps one message of its own there, and sends no reminder while messages are unread.\n- 0196/B: your message goes to the front at once. Above 10 waiting, the thread is told once to clear its queue, and not again until 3 or fewer wait. If more than 10 still wait 60 minutes after that, you get one push.\n- An early PR into main with A and B.\n- 0196/C: `braid news`, for news that needs no answer; it waits for the PM's next turn.\n- 0196/D: the programme card shows what waits unread; you choose from a mockup.\n- 0196/E: docs.\n\nThe answers:\n- A. Smaller: only A and B are built now; C and D go to the backlog.\n- B. Other rules or numbers: say which (10 waiting, 3 for short again, 60 minutes, the text of the message).\n- C. Another order: say what comes first, for example C before B.\n- D. Approve after all: the plan stays as it is.\n\nBriefs: https://github.com/exones/braid/tree/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped\n\nYour answer unblocks the planning PR and the start of 0196/A.",
+  "options": [
+    "Smaller: only A and B",
+    "Other rules or numbers",
+    "Another order",
+    "Approve after all"
+  ],
+  "words": "soft otter",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:02:42.029Z",
+      "by": "coordinator"
+    }
+  ]
+}
