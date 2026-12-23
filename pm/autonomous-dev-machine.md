@@ -7,8 +7,8 @@ limit: 9
 state: running
 hold:
 
-next: "Free until 09:00: merge the 0097 early PR, 0187 final and 0190 early PR after live checks; skill PRs wait for the user"
-digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
+next: "User: merge #677, answer crunchy-carrot-iue6 and curly-river-0h45; then #678 and #690 after their fixes and re-checks, 0088 early PR, 0194/B early PR"
+digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1165,3 +1165,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: curly-river-0h45 (a third fix round for 0097/D, The board's event loop never blocks) forwarded to the user with A recommended: quality after two rounds is the user's. Its load measurement waits for the new head.
 - 2026-12-23 08:25: PM: 0190 got its fresh session and the go for 0190/E, F, G and L side by side, built on 0187's braid branch at c086603e instead of waiting for #678 in main. Nothing of 0190 goes to main before #678.
 - 2026-12-23: 0088/K (braid clean never removes a folder an idle T3 thread still has) is in 0088's braid branch. The early PR waits for 0088/M (an off switch for the hourly clean). PM: built with the hourly clean on by default in every project; the user confirms that default at the merge, with a dry run's counts in front of them.
+- 2026-12-23 09:00: free mode ended, steady holds: merges into main, security, data, outward and third fix rounds are the user's. Morning digest sent. Merged overnight: #681, #685, #694, #693, #689 (and the plan PRs); #678 and #690 failed a live check on one point each and are being fixed. The usage reading is blind since 01:28 (T3 restart needed), so nothing pauses on a limit.
