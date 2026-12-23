@@ -52,7 +52,7 @@ export function delayGit(hook: ((args: readonly string[]) => Promise<void> | voi
 }
 
 /** The `git` commands that change no ref and no file a reader of refs or trees would see. Any other command counts as a write. */
-const READ_ONLY = new Set(["rev-parse", "for-each-ref", "ls-tree", "cat-file", "diff-tree", "log", "show", "merge-base", "rev-list", "diff", "status", "ls-files", "ls-remote", "hash-object", "config"]);
+const READ_ONLY = new Set(["rev-parse", "for-each-ref", "ls-tree", "cat-file", "diff-tree", "log", "show", "merge-base", "rev-list", "diff", "status", "ls-files", "check-ignore", "ls-remote", "hash-object", "config"]);
 let writes = 0;
 
 /** How many `git` commands that may change refs or trees this process has started: a value read between two equal counts is still current (0152/I). */

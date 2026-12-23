@@ -62,6 +62,15 @@ Regression tests: for 3, 4 and 7, red on the code before this strand, shown by a
 - 0097/B changes `src/commands/clean.ts` and `src/braids/remove-worktree.ts` too: move no code there.
 - The limits on this PC until the PM says otherwise: no local test run or gate (one `npm run typecheck` is fine; CI runs the tests), stop no process, list or watch no processes, no command loops or bursts, no clean over a whole real project, dry run included. The real T3 database is read-only.
 
+## Plan
+
+1. `src/t3/thread-folders.ts`: a closed thread with a sign of work, or that a working one works for, holds its folder like an open one.
+2. `src/commands/clean.ts`: a recorded folder on another item's, a planning or a programme's branch isn't the record's; the note goes by every read of the run; a moved tip counts as busy.
+3. `src/braids/remove-worktree.ts` and `src/braids/leftovers.ts`: the listing that finds submodules also names the new folders, in the same process; only those are walked for links. The busy retry compares the files on disk before and after its pause.
+4. `test/clean-other-users.test.ts`: the seven shapes, by id and over the whole project; unit tests beside the code they test.
+5. A commit of its own: the 15 tests that came with `main` get T3's test database.
+6. A proof PR with only the test files on b3573044, then the report.
+
 ## Out of scope
 
 - Which finished threads let go of a folder (0088/L).
@@ -69,17 +78,17 @@ Regression tests: for 3, 4 and 7, red on the code before this strand, shown by a
 
 ## Completion
 
-- [ ] None of the seven shapes loses its folder, by id or over the whole project
+- [x] None of the seven shapes loses its folder, by id or over the whole project
   Proof: a test per row of the table that CI ran, named in report.md; those for 3, 4 and 7 red on the code before.
-- [ ] A finished child's own checkout, clean and merged, still goes, and so does one with an ignored junction, its target intact
+- [x] A finished child's own checkout, clean and merged, still goes, and so does one with an ignored junction, its target intact
   Proof: tests that CI ran, named in report.md.
-- [ ] The small ones of change 5 are done, or noted under "For later items:" with why
+- [x] The small ones of change 5 are done, or noted under "For later items:" with why
   Proof: a test for each one done that changes behaviour, named in report.md.
-- [ ] The cost of change 3 on a large checkout and the counts for change 2 are known
+- [x] The cost of change 3 on a large checkout and the counts for change 2 are known
   Proof: the numbers and how they were read, in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

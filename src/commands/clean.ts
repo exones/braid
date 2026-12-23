@@ -14,7 +14,7 @@ import { GIT_MAX_BUFFER, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { BRAID_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../braids/branches.js";
+import { BRAID_BRANCH, STRAND_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { commitByFiles, refAbsentByFiles, refNamesByFiles } from "../braids/repo.js";
 import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github, type PullRequest } from "../board/github.js";
@@ -28,7 +28,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, dropGoneRecord, failureReason, folderAway, headOf, lockedWhy, nameless, notePublic, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, dropGoneRecord, failureReason, folderAway, headOf, lockedWhy, nameless, notePublic, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
@@ -141,13 +141,25 @@ let stored: StoredThreads | null = null;
 /** Reads T3's database now; set per run, with the threads T3's list named. Until then nothing is known, so everything is kept. */
 let readStored: () => StoredThreads = () => ({ why: "it was not read" });
 
+/** What the run's reads of T3's database gave, for the note at the end: whether one answered, and why the last one that didn't failed. Each removal reads it again, so both can be. */
+let storeSaid: { answered: boolean; why: string | null } = { answered: false, why: null };
+const readNow = (): StoredThreads => {
+  const read = readStored();
+  if ("why" in read) {
+    storeSaid.why = read.why;
+  } else {
+    storeSaid.answered = true;
+  }
+  return read;
+};
+
 /** Why a T3 thread, idle or not, keeps this folder, by the run's read. */
-const heldByThread = (folder: string, own: Own = NOBODY): string | null => folderHeld((stored ??= readStored()), folder, own);
+const heldByThread = (folder: string, own: Own = NOBODY): string | null => folderHeld((stored ??= readNow()), folder, own);
 
 /** The recorded child of an item that goes on, or may, by the last read; null when each is known to have stopped. */
 function childGoing(children: readonly ReviewRecord[]): string | null {
   for (const r of children) {
-    const goes = childGoesOn((stored ??= readStored()), r.thread);
+    const goes = childGoesOn((stored ??= readNow()), r.thread);
     if (goes !== null) {
       return `${childRole(r)} thread ${r.thread} of the item is not known to have stopped: ${goes}`;
     }
@@ -157,7 +169,7 @@ function childGoing(children: readonly ReviewRecord[]): string | null {
 
 /** The same by a new read, right before the folder is removed: a run takes minutes, and a thread may have started in it since. */
 function heldNow(folder: string, own: Own = NOBODY): string | null {
-  stored = readStored();
+  stored = readNow();
   return folderHeld(stored, folder, own);
 }
 
@@ -329,7 +341,7 @@ function unmergedHead(root: string, path: string, bases: readonly string[], prHe
 }
 
 /** Asked right before a worktree goes: its branch got a commit since it was found merged. */
-const movedSince = (root: string, path: string, commit: string): string | null => (headOf(root, path) === commit ? null : nameless("its tip moved since it was checked, retry later"));
+const movedSince = (root: string, path: string, commit: string): string | null => (headOf(root, path) === commit ? null : nameless(`${BUSY}: its tip moved since it was checked`));
 
 /** The commit of a ref by `git`, null when there is none. */
 const refCommit = (root: string, ref: string): string | null => {
@@ -420,6 +432,19 @@ function othersOf(root: string): Others {
   };
 }
 
+/**
+ * Why a recorded child's folder isn't item `id`'s to remove by the branch it is on (0088/P): a branch of another item, a planning branch or a programme's.
+ * That item's own rules decide about it, whatever its state. Null for the item's own branch, any other branch and none.
+ */
+function otherItems(branch: string | null, id: string): string | null {
+  if (branch === null || !/^(braid|plan|pm)\//.test(branch)) {
+    return null;
+  }
+  const strand = STRAND_BRANCH.exec(branch);
+  const item = strand === null ? BRAID_BRANCH.exec(branch)?.[1] : `${strand[1]}/${strand[2]}`;
+  return item === id ? null : `it is the worktree of ${item === undefined ? branch : `${item} (${branch})`}, not of ${id}: the rules for that one decide about it`;
+}
+
 /** Merged `plan/<slug>` branches (the PR that planned a goal) and their worktrees, kept when the worktree is dirty or in use. */
 function plans(root: string, yes: boolean, src: Sources, github: Github | undefined, listed: readonly Worktree[], here: string, held: Held, bases: readonly string[], out: Out): void {
   const lines = out.lines;
@@ -485,7 +510,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
 /**
  * The recorded review threads of a merged item (`braid review`). A record holds the folder and branch T3 gave for the reviewer's checkout
  * when it was recorded; they are removed when the folder is a registered worktree of this repository that nothing holds (`holder`), that is
- * no other record's folder (`othersOf`) and no other thread's (`heldByThread`), and the child is known to have stopped (`childGoesOn`); then the record goes. A branch is deleted
+ * on no other item's branch (`otherItems`), no other record's folder (`othersOf`) and no other thread's (`heldByThread`), and the child is known to have stopped (`childGoesOn`); then the record goes. A branch is deleted
  * only when it is a `t3/…` branch: forced when its tip is the merged PR's head or is on a remote-tracking ref of `origin` (no commit is lost), else with `git branch -d`, which keeps one with commits found nowhere else. A record without a folder (T3 gave none when it was recorded, or an older record) falls
  * back to T3: its `worktreePath` and `branch`, only for a subagent's thread; one T3 doesn't know loses its record. When T3 can't be
  * read, everything is kept. A research child ran in its parent's checkout, as did a child whose checkout was recorded as not its own
@@ -510,7 +535,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
   };
   /** T3's database still says whether a child goes on when T3 gives no answer, and then the item's branch stays (0088/K). */
   const noteGoing = (r: ReviewRecord): void => {
-    const goes = childGoesOn((stored ??= readStored()), r.thread);
+    const goes = childGoesOn((stored ??= readNow()), r.thread);
     if (goes !== null) {
       going ??= `${childRole(r)} thread ${r.thread} of the item is not known to have stopped: ${goes}`;
     }
@@ -561,6 +586,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     let rawBranch: string | null;
     let skip: string | null = null;
     let fromGit = false;
+    let another = false;
     if (childRole(r) === "research" || childRole(r) === "sprinter" || kept !== null) {
       // Older research records hold the parent's checkout and branch: ignore them.
       const shared = r.folder ?? where?.worktreePath;
@@ -600,7 +626,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     const what = `${label}: ${folder === null ? none : `checkout ${folder}`}${branch === null ? "" : ` and branch ${branch}`} (${end})`;
     const status = where?.status?.toLowerCase() ?? "";
     const runs = status === "running" ? "still running" : LIVE.has(status) ? `still going on (${status})` : null;
-    const goes = runs ?? childGoesOn((stored ??= readStored()), r.thread);
+    const goes = runs ?? childGoesOn((stored ??= readNow()), r.thread);
     if (goes !== null) {
       going ??= `${childRole(r)} thread ${r.thread} of the item is not known to have stopped: ${goes}`;
     }
@@ -613,6 +639,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
       fromGit = true;
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
+    } else if (tree !== undefined && (skip = otherItems(tree.branch, id)) !== null) {
+      another = true;
     } else if (folder !== null && (skip = others(folder, r)) !== null) {
       // set above: another record's checkout, whatever this one says (0159/A)
     } else if (goes !== null) {
@@ -626,7 +654,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
-      named(folder ?? kept?.folder, "kept", folder === null ? kept?.why : skip, goes !== null || folder === null || skip.startsWith(STORE_SAYS));
+      // Another item's worktree isn't marked: that item's lines, or the last sweep, say what becomes of it.
+      named(another ? null : (folder ?? kept?.folder), "kept", folder === null ? kept?.why : skip, goes !== null || folder === null || skip.startsWith(STORE_SAYS));
       if (fromGit && folder !== null) {
         need(out, tree?.path ?? folder, skip, id);
       }
@@ -777,6 +806,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
   stored = null;
+  storeSaid = { answered: false, why: null };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
   // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
   // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
@@ -1066,7 +1096,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         if (tree !== undefined) {
           mark(out, tree.path, "removed");
         }
-        stored = readStored();
+        stored = readNow();
         const woken = childGoing(last);
         if (woken !== null) {
           lines.push(`${tree === undefined ? "" : `removed ${item.id}: worktree ${tree.path} (${end.label}); `}kept branch ${ref.branch} of ${item.id}: ${woken}`);
@@ -1106,9 +1136,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const orphanCount = o.removed + o.kept === 0 ? "" : `orphan folders: ${o.removed} ${yes ? "removed" : "would be removed"}, ${o.kept} kept\n`;
   // Ignored files are no work (`worktreeUnsafe`), so nothing else says that they go too.
   const ignored = removed + o.removed === 0 ? "" : `files git ignores (build output, node_modules, a local .env) ${yes ? "went" : "would go"} with each removed folder\n`;
-  const byStore = stored !== null && !("why" in stored);
-  const nor = stored !== null && "why" in stored ? `, and its database neither (${stored.why})` : "";
-  const notes = t3Down === null ? "" : `note: T3 could not be read (${t3Down})${byStore ? `; ${STORE_DECIDED} whether a thread has a merged item's or planning branch's worktree` : nor}\n`;
+  const { answered: byStore, why: storeWhy } = storeSaid;
+  const nor = storeWhy === null ? "" : byStore ? `; at one point the database couldn't be read either (${storeWhy})` : `, and its database neither (${storeWhy})`;
+  const notes = t3Down === null ? "" : `note: T3 could not be read (${t3Down})${byStore ? `; ${STORE_DECIDED} whether a thread has a merged item's or planning branch's worktree` : ""}${nor}\n`;
   const head = lines.length === 0 ? "nothing to clean\n" : `${lines.join("\n")}\n`;
   return `${head}${count}${orphanCount}${ignored}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
 }

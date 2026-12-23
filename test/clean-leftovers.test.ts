@@ -13,7 +13,7 @@ import { canHide, hidden, ownGitConfig } from "./support/unopened.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, unblocksOf, openRequest }: any = await load("../../dist/braids/requests.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
-const { failRemovalForTest, setRetryPauseForTest, warnStatusForTest, worktreeKept, publicWhy }: any = await load("../../dist/braids/remove-worktree.js");
+const { failRemovalForTest, removeWorktree, setRetryPauseForTest, warnStatusForTest, worktreeKept, publicWhy }: any = await load("../../dist/braids/remove-worktree.js");
 setRetryPauseForTest(0);
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -86,6 +86,50 @@ test("a busy folder is retried once, then listed as busy and not asked about", a
     failRemovalForTest(undefined);
   }
   assert.equal(existsSync(a), false);
+});
+
+test("a file written or changed while a busy folder waits for its retry keeps it as busy; what the first try deleted doesn't (0088/P)", async () => {
+  const tryOnce = async (first: (dir: string) => void, meanwhile: (dir: string) => void) => {
+    const { root, a } = await finished();
+    let tries = 0;
+    let asked = 0;
+    failRemovalForTest(() => {
+      if (++tries > 1) {
+        return false;
+      }
+      first(a);
+      return "Directory not empty";
+    });
+    try {
+      // `held` is asked before the first try and again after the pause.
+      const r = removeWorktree(root, a, [], false, () => {
+        if (++asked === 2) {
+          meanwhile(a);
+        }
+        return null;
+      });
+      return { r, a, tries };
+    } finally {
+      failRemovalForTest(undefined);
+    }
+  };
+  const half = (dir: string): void => {
+    rmSync(join(dir, ".git"));
+    rmSync(join(dir, "BRAID.md"));
+  };
+  const nothing = (): void => undefined;
+  for (const first of [nothing, half]) {
+    for (const meanwhile of [(dir: string) => writeFileSync(join(dir, "braids", "late.md"), "work"), (dir: string) => writeFileSync(join(dir, "braids", "0001-alpha", "brief.md"), "changed, and longer")]) {
+      const { r, a, tries } = await tryOnce(first, meanwhile);
+      assert.deepEqual(r, { removed: false, why: "busy, retry later: a file in it was written while it was being removed" });
+      assert.equal(tries, 1);
+      assert.ok(existsSync(join(a, "braids")));
+    }
+    const { r, a, tries } = await tryOnce(first, nothing);
+    assert.deepEqual(r, { removed: true });
+    assert.equal(tries, 2);
+    assert.equal(existsSync(a), false);
+  }
 });
 
 test("repeated runs keep one cleanup request, and it blocks nothing", async () => {
