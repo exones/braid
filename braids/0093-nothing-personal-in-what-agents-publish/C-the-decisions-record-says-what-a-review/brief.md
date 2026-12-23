@@ -39,11 +39,11 @@ Expected size: about 1 line in 1 file.
 
 ## Completion
 
-- [ ] D0093.1 and every other doc say what the braid-reviewer skill says about private data in a PR
+- [x] D0093.1 and every other doc say what the braid-reviewer skill says about private data in a PR
   Proof: report.md quotes both texts and the search over `docs/` and `README.md` for other places; a place that still says "anywhere in the diff" would fail it.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on Windows and Ubuntu
+- [x] The worker gate from BRAID.md passes, and CI is green on Windows and Ubuntu
   Proof: the gate's exit code and the CI run in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
