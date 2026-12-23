@@ -1,0 +1,23 @@
+{
+  "code": "q-bzth",
+  "item": "0097",
+  "kind": "review",
+  "text": "review PR #693 at f17312e",
+  "context": "Project braid, programme \"Autonomous dev machine\", goal 0097 (The board never waits on git or t3): on a busy machine, braid's commands should end in seconds.\n\nThis PR (#693) brings one finished part of that goal into main early: 0097/C (braid ask and the request writes start fewer git processes). Asking, answering, withdrawing, handing over, waiting and giving an estimate start fewer git processes: from 43 to 38 for a question or decision, from 43 to 17 for a notice, from 23 to 19 for an answer by its full name. An answer by the short name saves nothing.\n\nWhy it comes alone: it replaces PR #686, which also held 0097/A (reading T3 over the sign-in). The live check found that 0097/A misses agents that still run, so that part stays out until its fix, 0097/J, is done. The live check passed for this part.\n\nChecked at f17312e7: CI passed on Windows and Ubuntu; an independent review found that the split lost and added nothing against the version reviewed before; it typechecks on main without 0097/A.\n\nMerging it unblocks 0194/B (Changed and late answers) and 0093/B, which both build on it.",
+  "words": "busy mango",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:693",
+  "pr": 693,
+  "head": "f17312e77917a81052ede9197c6a6adbae45f3ea",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T03:22:29.329Z",
+      "by": "coordinator"
+    }
+  ]
+}
