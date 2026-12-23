@@ -27,6 +27,7 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
 - **Say it once.** A write that takes in commits made on the old branch after the move prints one warning: another machine still writes `braid-requests`; update braid there.
 - **Never write the old branch**, and never delete it.
 - `src/braids/requests.ts` and every message, help text and comment in `src/` and `scripts/`: the new name, from the constant where text is built.
+- **`braid new` names a clash it can see** (the PM, from 0191/A's live check, 2026-12-23): a braid planned offline keeps a number that isn't reserved; when another clone has reserved that number since, today only `braid check` says so. The next `braid new` in that checkout prints the same warning, one line per such folder, from the record it has just read: `reservedElsewhere` in `src/braids/check.ts`, shared, not copied. It changes nothing else about the run, and starts no more git processes.
 - `docs/cli.md`, `docs/board.md`, `docs/braids-format.md`, `docs/getting-started.md`, `docs/development.md`: the name; getting-started also gets the go-back steps.
 - Shared: the `REQUESTS` spec and `gitbranch.ts`, used by every request, hold, snooze and lifecycle reader and writer, the board included. `braid-inbox` uses the same code and has no old name: its behaviour stays the same.
 
@@ -68,6 +69,8 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
   Proof: a test records every `git` call of a write, an offline write and `braid clean --yes`; none names the old branch as a push or `update-ref` target.
 - [ ] With nothing to take in, a request write and a read start no more git processes than on `main`
   Proof: 0097/C's process count test passes with its numbers unchanged, on a moved project with the old branch still there.
+- [ ] After an offline plan whose number another clone then reserved, the next `braid new` still succeeds and prints one line naming both folders; without a clash it prints nothing more
+  Proof: a test with two clones and a bare origin, which fails before the change; and one without a clash.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; a search for `braid-requests` outside `braids/`, `epics/` and the history finds only the old-name constant, its tests and the text about the move.
 - [ ] The worker gate from BRAID.md passes
