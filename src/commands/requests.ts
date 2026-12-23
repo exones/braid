@@ -840,7 +840,10 @@ const answerEnding =
     // A lone letter that names none of the stored options is a slip, not an answer: refused inside the write.
     const letter = /^\s*([a-z])\s*[.)]?\s*$/i.exec(text ?? "")?.[1];
     const options = r.options ?? [];
-    if (letter !== undefined && options.length > 0 && optionAnswer(r, text ?? "") === text) {
+    if (letter !== undefined && options.length === 0) {
+      throw new UsageError(`${handleOf(r)} (${r.id}) has no options, so ${letter.toUpperCase()} alone isn't an answer; say it in words (for example "${letter.toUpperCase()}: <what you mean>"); nothing changed`);
+    }
+    if (letter !== undefined && optionAnswer(r, text ?? "") === text) {
       const has = OPTION_LETTERS.slice(0, options.length).join(", ");
       throw new UsageError(`${handleOf(r)} (${r.id}) has no option ${letter.toUpperCase()} (it has ${has}): give one of them, or the answer in words; nothing changed`);
     }
@@ -926,7 +929,7 @@ export function withdrawCommand(root: string, args: readonly string[]): string {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-const ETA_USAGE = 'usage: braid eta <name|code> <duration|time> ["<why>"] [--by coordinator|pm]  (a duration: 2h, 90m, 1h30m, 2d; a time: 16:30, or 2026-11-24T09:00)';
+const ETA_USAGE = 'usage: braid eta <name|code> <duration|time> ["<why>"] [--by coordinator|pm]  (a duration: 2h, 90m, 1h30m, 2d; a time: 16:30, or 2026-11-24T09:00; a time with no zone is this machine\'s local time, and the answer names the zone)';
 
 /**
  * When an estimate given as `2h`, `90m`, `1h30m`, `2d` (from now), `16:30` (today, or tomorrow once it has passed)
@@ -953,6 +956,13 @@ export function etaAt(raw: string, now: Date): string | null {
   }
   const iso = /^\d{4}-\d{2}-\d{2}/.test(raw) ? Date.parse(raw) : Number.NaN;
   return Number.isNaN(iso) || iso <= now.getTime() ? null : new Date(iso).toISOString();
+}
+
+/** The machine's time zone at `at`, as `local time, UTC+02:00`: what a bare `16:30` was read in. */
+export function zoneOf(at: Date): string {
+  const off = -at.getTimezoneOffset();
+  const abs = Math.abs(off);
+  return `local time, UTC${off < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
 }
 
 /** `in 40 min`, `in 2h 10m`, `in 1d 3h`. */
@@ -1003,7 +1013,7 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(`braid eta: ${handleOf(r)} is ${r.state}${last === null ? "" : ` (closed ${stamp(last.at)})`}; an estimate is only for an open request; nothing changed`);
   }
   const whom = whomOf(r).trim();
-  return `${handleOf(r)} (${r.id}${whom === "" ? "" : `, ${whom}`}): expected by ${clock(at, now)} (${inSpan(Date.parse(at) - now.getTime())})${before === null || before === at ? "" : `; was ${clock(before, now)}`}\n${warned(done.warning)}`;
+  return `${handleOf(r)} (${r.id}${whom === "" ? "" : `, ${whom}`}): expected by ${clock(at, now)} (${inSpan(Date.parse(at) - now.getTime())}; ${zoneOf(new Date(at))})${before === null || before === at ? "" : `; was ${clock(before, now)}`}\n${warned(done.warning)}`;
 }
 
 /** Whom a request is for, as `braid requests` says it. */

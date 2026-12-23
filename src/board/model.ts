@@ -623,6 +623,11 @@ const ACTION_WORDS = "The coordinator asks you to:";
 
 /** "The PM asks you: …", or "The PM asks you to: …" for something only the user can do. */
 export const askWords = (kind: Request["kind"]): string => (kind === "action" ? "The PM asks you to:" : "The PM asks you:");
+/** An FYI's text without the ask's own words ("The PM asks you:", an escalation's, a forward's): it asks nothing. */
+export function withoutAskWords(text: string): string {
+  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => text.startsWith(`${w} `));
+  return words === undefined ? text : text.slice(words.length + 1);
+}
 
 /** The PM's own request as a need: always on the user's side, pushed at once. */
 export function needOfAsk(r: Request, now: Date, t3: T3, who: string | null = null, blocks: readonly string[] = []): Need {
@@ -765,9 +770,8 @@ function fyiLineOf(user: readonly Need[]): PmLine | null {
   if (fyi === undefined || user.some((n) => n.kind !== "look" && n.kind !== "review")) {
     return null;
   }
-  // The line says FYI itself, so the ask's own words ("The PM asks you:", an escalation's, a forward's) go.
-  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => fyi.text.startsWith(`${w} `));
-  const said = words === undefined ? fyi.text : fyi.text.slice(words.length + 1);
+  // The line says FYI itself, so the ask's own words go.
+  const said = withoutAskWords(fyi.text);
   return { text: `${fyi.by === "pm" ? "FYI from the PM" : "FYI"}: ${said}`, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
 }
 

@@ -7,12 +7,12 @@
 // limit pause under a hold stays the braid's record in `.braid/pauses.json`. Every reader and writer here works on one view of the
 // three, one record per braid as before, and each write splits it again. A hold in `.braid/pauses.json` from before the upgrade
 // still reads (marked `local` in memory) and stays there until it is released or replaced: its words never go to the public branch.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
 import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, writtenHolds, type HoldsRead, type PublicHold, type SwitchChange } from "./holdrecord.js";
 import { locked, mainCheckout, REQUESTS } from "./requests.js";
-import { LockError } from "./state.js";
+import { LockError, renameRetry } from "./state.js";
 
 export const PAUSERS = ["coordinator", "pm", "board"] as const;
 export type Pauser = (typeof PAUSERS)[number];
@@ -435,7 +435,7 @@ function pubChanges(before: ReadonlyMap<string, PublicHold>, after: ReadonlyMap<
 function writeJson(file: string, value: unknown): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  renameSync(tmp, file);
+  renameRetry(tmp, file);
 }
 
 function writeLocal(root: string, parts: Parts, local: readonly Pause[], delivery: Delivery): void {
@@ -719,7 +719,7 @@ export function markResumed(root: string, providers: readonly string[], at: Date
       }
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
-      renameSync(tmp, file);
+      renameRetry(tmp, file);
     },
     "the pauses store",
   );
@@ -751,7 +751,7 @@ export function editResumed(root: string, key: string, change: (old: unknown) =>
       map[key] = change(map[key]);
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
-      renameSync(tmp, file);
+      renameRetry(tmp, file);
     },
     "the pauses store",
   );

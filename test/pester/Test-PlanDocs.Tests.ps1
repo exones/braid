@@ -31,7 +31,7 @@ console.log(JSON.stringify(issues))
     param([Parameter(Mandatory)][string]$Relative, [string]$Text = 'x')
     $path = Join-Path $script:Work $Relative
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
-    Set-Content -LiteralPath $path -Value $Text
+    [System.IO.File]::WriteAllText($path, "$Text`n")
   }
 
   function Save-Commit {
@@ -83,12 +83,36 @@ Describe 'Test-PlanDocs.ps1' {
     $run.Text | Should -Match 'braid check failed'
   }
 
-  It 'says so when no Markdown file changed, and ignores a deleted one' {
-    Remove-Item -LiteralPath (Join-Path $script:Work 'braids/0001-a/brief.md')
+  It 'says so when no Markdown file changed' {
+    Set-RepoFile 'docs/other.md'
     Save-Commit | Out-Null
     $run = Invoke-PlanDocs @('-Base', $script:Base)
     $run.Code | Should -Be 0 -Because $run.Text
     $run.Text | Should -Match 'links: no changed Markdown files'
+  }
+
+  It 'fails on trailing whitespace in a changed file under braids, as the docs gate does' {
+    Set-RepoFile 'braids/0002-b/report.md' "one`ntwo  "
+    Save-Commit | Out-Null
+    $run = Invoke-PlanDocs @('-Base', $script:Base)
+    $run.Code | Should -Be 1 -Because $run.Text
+    $run.Text | Should -Match 'trailing whitespace or CR line ending in braids/0002-b/report\.md:2'
+    Set-RepoFile 'braids/0002-b/report.md' "one`ntwo"
+    Save-Commit | Out-Null
+    (Invoke-PlanDocs @('-Base', $script:Base)).Code | Should -Be 0
+  }
+
+  It 'link-checks every tracked Markdown file, also outside braids, when a file under braids is deleted or renamed' {
+    Set-RepoFile 'README.md' 'BROKEN link to a braid'
+    Set-RepoFile 'inspiration/x.md' 'BROKEN reference'
+    $script:Base = Save-Commit
+    Invoke-RepoGit @('mv', 'braids/0001-a', 'braids/0001-renamed')
+    Set-RepoFile 'braids/0001-renamed/brief.md' 'BROKEN before the change'
+    Save-Commit | Out-Null
+    $run = Invoke-PlanDocs @('-Base', $script:Base)
+    $run.Code | Should -Be 1 -Because $run.Text
+    $run.Text | Should -Match 'README\.md: broken link'
+    $run.Text | Should -Not -Match 'inspiration'
   }
 
   It 'exits 2 when the CLI is not built or git cannot list the files' {
