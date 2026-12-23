@@ -29,6 +29,26 @@
       "at": "2026-12-22T23:20:54.379Z",
       "by": "pm",
       "text": "Recommend A: nothing is copied or deleted, going back is one push, and moving the inbox can come later. A also covers two related things: each new braid number is recorded on this branch as one small public line (the number, the folder name, the thread), and the new name goes into four skill files and AGENTS.md, which you merge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T00:11:56.962Z",
+      "by": "pm",
+      "text": "A: it moves by itself and the old branch stays. Decided by the PM in free mode; the user, 2026-12-23: \"you are in free mode, please make all the decisions that you possibly can, and especially if they are quite easy to roll back\". Going back is one push, as the design says, and the old branch is never deleted without the user's word. The reserved event for new numbers is approved with it. The new name in the skills and AGENTS.md stays a PR the user merges, as AGENTS.md says; keep it in 0191/C.",
+      "reason": "A, because nothing is copied or deleted and one push goes back, instead of mirroring or moving the inbox too; decided in the user's free mode"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:11:56.964Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:11:56.964Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
