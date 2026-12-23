@@ -194,7 +194,7 @@ jobs:
           BRAID_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npm run verify:full
 
-      # 0194/C, for this PR only: screenshots of the demo board, as evidence; it decides nothing.
+      # 0194/C, for this PR only, removed again: screenshots of the demo board, as evidence; it decides nothing.
       - name: Board screenshots
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.fast.outputs.skip != 'true' }}
         continue-on-error: true
