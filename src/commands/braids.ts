@@ -11,7 +11,7 @@ import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import type { T3, T3Runner } from "../board/t3.js";
 import { isStale, lastActivity } from "../braids/stale.js";
@@ -36,10 +36,10 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
   return liveRead(root, braids, gh, cacheMs).braids;
 }
 
-/** `live`, with the record and the GitHub read it used. */
+/** `live`, with the record and the GitHub read it used. PRs outside the list are looked up only for `braids` (`lifeOf`). */
 function liveRead(root: string, braids: readonly Braid[], gh: GhRunner, cacheMs?: number): { braids: Braid[]; life: ReturnType<typeof loadLifecycle>; github: Github } {
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), life, gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), lifeOf(life, braids), gh);
   const prs = github.status.state === "ok" ? github.prs : new Map();
   return { braids: braids.map((b) => withStatuses(b, life, prs)), life, github };
 }

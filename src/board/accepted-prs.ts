@@ -4,6 +4,7 @@
 // and is tried again at the next refresh. An item is merged only from GitHub's answer for that PR, never from the event alone.
 import { doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
+import type { Braid } from "../braids/store.js";
 import { keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
 
 const FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
@@ -149,33 +150,122 @@ function joined(gh: Github, found: ReadonlyMap<string, PullRequest>): Github {
   return found.size === 0 ? gh : { ...gh, prs: new Map([...gh.prs, ...found]) };
 }
 
+/**
+ * The record's entries a command decides from: the items of these braids and of the braids they depend on. A command that
+ * decides about some braids passes these to `withAcceptedPrs`, so its lookups don't grow with the project's record.
+ */
+export function lifeOf(life: ReadonlyMap<string, Lifecycle>, braids: readonly Braid[]): ReadonlyMap<string, Lifecycle> {
+  const numbers = new Set(braids.flatMap((b) => [b, ...b.strands].flatMap((i) => [i.brief.id, ...i.brief.dependencies].map((id) => id.slice(0, 4)))));
+  return new Map([...life].filter(([id]) => numbers.has(id.slice(0, 4))));
+}
+
+// The bound of one command's lookups, whatever the project holds: up to `SINGLE` are one `gh` call each, more go into at
+// most `BATCHES` queries of `BATCH`. What is left, or what GitHub doesn't answer, stays unknown and is named.
+const SINGLE = 8;
+const BATCH = 50;
+const BATCHES = 4;
+const PROGRESS_AFTER_MS = 2000;
+
+/** One PR to look up: an accepted item's by its number, a started item's by its head branch. */
+type Ask = { readonly key: string; readonly n: number } | { readonly key: string; readonly branch: string };
+
+const NODE = `{${FIELDS.split(",").join(" ")}}`;
+const aliasOf = (ask: Ask, i: number): string =>
+  "n" in ask
+    ? `a${i}:pullRequest(number:${ask.n})${NODE}`
+    : `a${i}:pullRequests(headRefName:${JSON.stringify(ask.branch)},states:MERGED,first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes${NODE}}`;
+
+/** `gh` fills `{owner}` and `{repo}` from the project's repository. */
+const batchArgs = (asks: readonly Ask[]): string[] => ["api", "graphql", "-F", "owner={owner}", "-F", "name={repo}", "-f", `query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${asks.map(aliasOf).join(" ")}}}`];
+
+/** What a single call or a batch's alias says: a merged PR, null for an answer without one, undefined for no answer. */
+function answerOf(ask: Ask, raw: unknown): PullRequest | null | undefined {
+  if (typeof raw !== "object" || raw === null) {
+    return undefined;
+  }
+  if ("n" in ask) {
+    return mergedOf(ask.key, { status: 0, stdout: JSON.stringify(raw), stderr: "" });
+  }
+  const nodes = (raw as { nodes?: unknown }).nodes;
+  return Array.isArray(nodes) ? newestMerged(ask.key, { status: 0, stdout: JSON.stringify(nodes), stderr: "" }) : undefined;
+}
+
+/** The batch's repository object; `gh` exits non-zero when one alias errors (a PR number that isn't there), with the rest in its output. */
+function repositoryOf(r: GhResult): Record<string, unknown> {
+  if (r.error !== undefined) {
+    return {};
+  }
+  try {
+    return (JSON.parse(r.stdout) as { data?: { repository?: Record<string, unknown> | null } }).data?.repository ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** A line on standard error once the lookups have taken a few seconds: what is read and how many are left. */
+function progress(since: number, left: number, of: number): void {
+  if (Date.now() - since >= PROGRESS_AFTER_MS) {
+    process.stderr.write(`reading merged PRs from GitHub: ${left} of ${of} left\n`);
+  }
+}
+
 /** `gh` with the accepted items' PRs outside its list added (merged ones only). */
 export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunner): Github {
+  const since = Date.now();
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
   const found = new Map<string, PullRequest>();
+  const asks: Ask[] = [];
   for (const [key, n] of todo) {
     const hit = cache?.get(String(n));
-    const known = hit !== undefined && keyOfBranch(hit.branch ?? "") === key;
-    const pr = known ? hit : mergedOf(key, run(root, viewArgs(n)));
-    if (pr !== null) {
-      found.set(key, pr);
-      if (!known) {
-        cache?.set(String(n), pr);
-        cache?.flush();
-      }
+    if (hit !== undefined && keyOfBranch(hit.branch ?? "") === key) {
+      found.set(key, hit);
+    } else {
+      asks.push({ key, n });
     }
   }
   for (const [key, branch] of startedBranches(root, gh, life, Date.now(), found)) {
-    const pr = newestMerged(key, run(root, listArgs(branch)));
-    if (pr !== undefined) {
-      rememberLookup(root, gh, key, branch, pr);
+    asks.push({ key, branch });
+  }
+  const take = (ask: Ask, pr: PullRequest | null | undefined): void => {
+    if (!("n" in ask) && pr !== undefined) {
+      rememberLookup(root, gh, ask.key, ask.branch, pr);
     }
     if (pr !== undefined && pr !== null) {
-      found.set(key, pr);
+      found.set(ask.key, pr);
+      if ("n" in ask) {
+        cache?.set(String(ask.n), pr);
+        cache?.flush();
+      }
     }
+  };
+  const unknown: string[] = [];
+  if (asks.length <= SINGLE) {
+    asks.forEach((ask, i) => {
+      progress(since, asks.length - i, asks.length);
+      take(ask, "n" in ask ? (mergedOf(ask.key, run(root, viewArgs(ask.n))) ?? undefined) : newestMerged(ask.key, run(root, listArgs(ask.branch))));
+    });
+  } else {
+    // The newest items first: what is left out past the bound is the oldest.
+    const newest = [...asks].sort((a, b) => b.key.localeCompare(a.key));
+    for (let at = 0; at < newest.length && at < BATCH * BATCHES; at += BATCH) {
+      progress(since, newest.length - at, newest.length);
+      const part = newest.slice(at, at + BATCH);
+      const answers = repositoryOf(run(root, batchArgs(part)));
+      part.forEach((ask, i) => {
+        const pr = answerOf(ask, answers[`a${i}`]);
+        take(ask, pr);
+        if (pr === undefined) {
+          unknown.push(ask.key);
+        }
+      });
+    }
+    unknown.push(...newest.slice(BATCH * BATCHES).map((a) => a.key));
   }
   lookups.get(root)?.flush();
+  if (unknown.length > 0) {
+    process.stderr.write(`note: the PRs of ${unknown.length} item${unknown.length === 1 ? "" : "s"} could not be looked up (${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ", …" : ""}); they read as stored\n`);
+  }
   return joined(gh, found);
 }
 

@@ -43,9 +43,16 @@ Expected size: about 250 lines in 8 files.
 - git processes of ask and handover (0097/H), and `braid clean`.
 - What `status` and `accept` ask T3 without a thread list: 0097/K (A clean by id asks T3 only about its own threads).
 
+## Plan
+
+1. Narrow at one place each: `live` (src/commands/braids.ts) looks up only the items of the braids passed in and of what they depend on; `read` and `readItem` (coordinate.ts) do the same for a read of one braid (never for a read that commits alarms); `braid queue --take` passes the programme's braids; the sprinter's launch passes the fixes in flight.
+2. Bound (src/board/accepted-prs.ts): up to 8 lookups are one `gh` call each, as before; more go into at most 4 `gh api graphql` queries of 50, newest items first. What is left or unanswered stays unknown and is named on standard error.
+3. Progress on standard error once the lookups have run for 2 s.
+4. `braid accept` repeats a timed-out GitHub read once; never a write.
+
 ## Completion
 
-- [ ] `queue <n>`, `queue --take`, `release` (one braid and `--programme`) and a hold (one braid and a programme's) make at most a fixed number of `gh` calls
+- [ ] `queue <n>`, `queue --take`, `release` (one braid and `--programme`) and a hold (one braid and a programme's) make at most a fixed number of `gh` calls, and `clean <id>`, `launch` and `accept` look up only the braids they need
   Proof: a test with a fake `gh` runs each on a project with 20 and with 2000 accepted items outside the PR list and counts the calls: equal in both, under the bound named in report.md; it fails on the code before this strand.
 - [ ] Each of them decides the same as before in every case it can tell
   Proof: a table test over the item states (merged and kept, merged and not kept, open, closed, branch deleted, GitHub down) compares the decision with the one expected; a stale kept miss or a failed read never makes a braid start, a hold skip an agent, or a release go through.
