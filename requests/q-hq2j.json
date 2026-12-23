@@ -12,12 +12,19 @@
   "doneWhen": "pr:689",
   "pr": 689,
   "head": "45dee3f38f74819eecffbd3e984a2d9ecae6cea8",
-  "eta": null,
+  "eta": "2026-12-23T05:19:22.762Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T02:39:21.870Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T03:19:22.762Z",
+      "by": "pm",
+      "text": "2026-12-23T05:19:22.762Z",
+      "reason": "the live check of PR #689 runs"
     }
   ]
 }
