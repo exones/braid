@@ -1,0 +1,26 @@
+{
+  "code": "q-rq3d",
+  "item": "0097/M",
+  "kind": "decision",
+  "text": "0097/M (Everyday reads stop waiting): may the time limit for the record write move to 0097/N?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0097 (The board never waits on git or t3), strands 0097/M (Everyday reads stop waiting for what they don't need, PR #740) and 0097/N (A write to the record makes fewer trips to GitHub, not started).\n\n0097/M gives the fetch and the remote lookup of \"braid new\" and \"braid strand new\" a limit of 60 seconds. Its third Completion box says no fetch of theirs runs past its limit. Since 0191/A (braid new reserves its number on origin), \"braid new\" also writes a reservation to the record, and that write has its own fetch, lookup and push without a limit. That code is shared by every record write and is what 0097/N reworks.\n\nProposal: move the limit for the record write to 0097/N, as a new Completion box there, tested together with its rules for lost and refused pushes. The box in 0097/M then says it covers the lookup of taken numbers, not the reservation's write.\n\nChecked: read in the code by the worker, the reviewer and the coordinator.\n\nThe answer unblocks the last box of 0097/M and so its merge into the braid branch.",
+  "options": [
+    "A: move it to 0097/N",
+    "B: do it in 0097/M"
+  ],
+  "words": "yellow table",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:14:39.579Z",
+      "by": "coordinator"
+    }
+  ]
+}
