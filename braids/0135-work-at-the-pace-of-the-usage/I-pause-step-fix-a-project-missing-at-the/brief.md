@@ -35,15 +35,21 @@ Expected size: about 90 lines in 5 files, tests included.
 
 - A wider isolation of each project inside each step, the leftover 2026-12-23-z32b (Small rest from the re-check of 0135/H), and anything else.
 
+## Plan
+
+1. Tests only (the step with a missing project first and last; three broken `limits:` forms through `paceTick`), pushed for a red CI run.
+2. `tick` leaves a project whose `loadPauses` throws out of `readable` with one warning; `leases` reads records project by project; `misplacedKeys` takes the one rule.
+3. Docs, report, a second CI run.
+
 ## Completion
 
-- [ ] With a listed project's folder missing from the start, a healthy project at 99% used is paused, in both list orders, and the reply counting, the resumes and the holds go on
+- [x] With a listed project's folder missing from the start, a healthy project at 99% used is paused, in both list orders, and the reply counting, the resumes and the holds go on
   Proof: tests through the pause step that hand it the missing project first and last; one warning naming the project over several refreshes. CI is red on the commit that has only the tests, and green with the fix.
-- [ ] The three broken forms save nothing, say so, and 2% is saved after the repair
+- [x] The three broken forms save nothing, say so, and 2% is saved after the repair
   Proof: a test per form through `paceTick`, red and green in the same two CI runs; a well-formed `BRAID.md` that sets no key still sets nothing.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md is replaced by CI for this strand (the user's stop of local tests)
+- [x] The worker gate from BRAID.md is replaced by CI for this strand (the user's stop of local tests)
   Proof: the two CI runs named in report.md; nothing is reported as run locally.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
