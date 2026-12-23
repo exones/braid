@@ -40,6 +40,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - Related to 0088 (braid tidies up after itself in T3, on `braid/0088-braid-tidies-up-after-itself-in-t3`), agreed with its coordinator on 2026-12-22. 0097 owns how processes are spawned and awaited. 0088/A adds `-c core.fsmonitor=false` to gitio's shared argument list, and every new runner or spawn site 0097 adds goes through that list. Whichever braid merges into `main` second keeps the setting on every git spawn. 0088/B was dropped, so d1zk comes here (0097/D). 0088/D later adds a prune step to `braid clean`: 0088's coordinator merges `main` in first and keeps the step inside 0097/B's scope and timeout rules.
 - Related to 0186 (longer T3 limits for accept, next, start and launch, merged 2026-12-22 as 5621d7b): 0097/A keeps those limits as the CLI fallback's.
 - Leftovers jni7, zqfe, d1zk, 5phl were routed here by 0170/A; f9y0, sqmn and idea sbie by the PM on 2026-12-22, and pruw by 0187's coordinator, who leaves f9y0, sqmn and pruw out of its sweep.
+- Moved from 0097/D (The board's event loop never blocks) word for word by the user on 2026-12-23 (humble-tiger-7wib), because load runs are stopped on the PC; "this branch" is then the braid branch. Nothing of 0097/D goes into `main` before this box is met, also not in an early PR. It is the box "With three gates running, the board's event-loop delay stays under 200 ms …" under Completion.
 
 ## Out of scope
 
@@ -50,6 +51,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
 
 - [ ] With three gates running, the board's `/`, `/api/projects` and `/api/all` answer within 1 s at p99, including the first minute after a board start, and the board's data is never older than 60 s
   Proof: 0097/D's and 0097/E's load runs, with their readiness tables, in their reports.
+- [ ] With three gates running, the board's event-loop delay stays under 200 ms at p99, and `/`, `/api/projects`, `/api/all` and `/api/metrics` answer within 1 s at p99, over 15 minutes of real 30 s refreshes
+  Proof: an isolated board on a copy of the real projects' data (as 0141 did; never the user's service), on main and on this branch, same data, same three gates (`npm run verify` in three separate scratch checkouts), each run 15 minutes, with a readiness table per side (CPU load band, gates running, refreshes seen, T3 signed in); request latencies by a probe every 2 s and the loop-delay lines from the log. A known bad case first: the probe sees a deliberate 2 s blocking step.
 - [ ] A refused board action answers within 1 s; an accepted `answer` finishes at least twice as fast as today's 22 to 27 s on the same load
   Proof: 0097/E's measurement against background.md's numbers.
 - [ ] `braid accept`, `next`, `start`, `launch`, `drop` and `status` read T3 in seconds when signed in, and make no T3 call after their limit
