@@ -3,11 +3,12 @@
 // `.braid/clean-sweep.json` so a restarted board doesn't sweep again at once). The sweep is a child process the board never waits for: the
 // wake step only starts it, one at a time over every project, and reads its count when it ends. Signed out it starts nothing: an unrecorded
 // T3 checkout, a recorded child's or an orphan folder needs T3 to rule out a thread in it, and a sweep that removes only the rest is left to
-// the user's own `braid clean --yes`.
+// the user's own `braid clean --yes`. BRAID.md `clean-sweep: off` stops it for one project (0088/M).
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gitAsync } from "../braids/gitio.js";
 import { ensureStateDir, mainCheckout, renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import type { Waker } from "./wake.js";
@@ -16,6 +17,53 @@ import type { Waker } from "./wake.js";
 export const SWEEP_EVERY_MS = 60 * 60_000;
 /** A sweep still running after this is stopped; the next one is due an hour after it started. */
 export const SWEEP_LIMIT_MS = 30 * 60_000;
+
+/** Whether the board sweeps a project whose BRAID.md says nothing about it; `false` would make it off unless `clean-sweep: on`. */
+const SWEEP_BY_DEFAULT: boolean = true;
+
+/** What a BRAID.md's `clean-sweep:` says: on, off, nothing (null), or the value braid doesn't know. */
+function sweepSetting(braidMd: string): boolean | null | { readonly unknown: string } {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(braidMd)?.[1] ?? braidMd;
+  const raw = /^[ \t]*clean-sweep[ \t]*:(.*)$/m.exec(front)?.[1]?.trim();
+  if (raw === undefined) {
+    return null;
+  }
+  const value = raw.replace(/^(["'])(.*)\1$/, "$2");
+  return value === "on" ? true : value === "off" ? false : { unknown: raw };
+}
+
+/**
+ * Why the board doesn't sweep this project by itself, or null when it does: BRAID.md in the main checkout, committed or not, and on
+ * `origin/<main>`. Either saying `off` holds, and so does an unknown value or a copy that can't be read. One git process.
+ */
+export async function sweepOff(root: string, main: string): Promise<string | null> {
+  let here = "";
+  try {
+    here = readFileSync(join(mainCheckout(root), "BRAID.md"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      return "BRAID.md can't be read";
+    }
+  }
+  const there = await gitAsync(root, ["show", `refs/remotes/origin/${main}:BRAID.md`], { LC_ALL: "C" });
+  // No such file there, or no such branch (no origin): that copy says nothing.
+  if (there.status !== 0 && !/does not exist in|exists on disk, but not in|invalid object name/.test(there.stderr)) {
+    return `BRAID.md on origin/${main} can't be read`;
+  }
+  let on = SWEEP_BY_DEFAULT;
+  let off: string | null = null;
+  for (const [where, text] of [["BRAID.md", here], [`BRAID.md on origin/${main}`, there.status === 0 ? there.stdout : ""]] as const) {
+    const says = sweepSetting(text);
+    if (says === false) {
+      off ??= `${where} has clean-sweep: off`;
+    } else if (says === true) {
+      on = true;
+    } else if (says !== null) {
+      return `${where} clean-sweep: "${says.unknown}" is not on or off, so it counts as off`;
+    }
+  }
+  return off ?? (on ? null : "BRAID.md doesn't have clean-sweep: on");
+}
 
 /** What one sweep ended with: the counts of its last lines, or why it failed. */
 export type SweepResult = { readonly removed: number; readonly kept: number } | { readonly failed: string };
@@ -98,7 +146,7 @@ export function sweeper(opts: SweepOptions): Waker {
   let busy: string | null = null;
   /** When each project's last sweep started, as this board knows it (the file is read once per project). */
   const last = new Map<string, Date | null>();
-  return async ({ root }, at, warn) => {
+  return async ({ root, good }, at, warn) => {
     if (opts.mcp() === null) {
       warn("signed out of T3: the board doesn't sweep leftover checkouts (braid clean --yes) until it is signed in", "sweep signed out");
       return;
@@ -114,13 +162,21 @@ export function sweeper(opts: SweepOptions): Waker {
       return;
     }
     last.set(root, at);
+    const name = basename(mainCheckout(root));
+    // The slot is taken while BRAID.md is read, so another project's step can't start a sweep meanwhile.
+    busy = root;
+    const off = await sweepOff(root, good.start.main).catch((error: unknown) => `BRAID.md can't be read (${error instanceof Error ? error.message : String(error)})`);
+    if (off !== null) {
+      // Asked again when the next sweep is due; `.braid/clean-sweep.json` keeps only sweeps that started.
+      busy = null;
+      warn(`${name}: no clean sweep: ${off}`, `sweep off ${root} ${off}`);
+      return;
+    }
     try {
       writeLastSweep(root, at);
     } catch (error) {
       warn(`the sweep's time (.braid/clean-sweep.json) can't be written (${error instanceof Error ? error.message : String(error)}); this board still sweeps once an hour`, "sweep memory");
     }
-    const name = basename(mainCheckout(root));
-    busy = root;
     void run(root)
       .catch((error: unknown): SweepResult => ({ failed: error instanceof Error ? error.message : String(error) }))
       .then((r) => {

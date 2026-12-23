@@ -1,0 +1,49 @@
+# 0088/M report
+
+## What changed
+
+- **A switch for the board's hourly clean.** BRAID.md `clean-sweep: off` stops it for one project; `on` is the default. `off` holds when the main checkout's BRAID.md (committed or not) or the one on `origin/<main>` says it. Any other value, or a copy that can't be read, counts as off. The board reads the two copies only when a sweep is due (one `git show`), says `<project>: no clean sweep: <why>` once on standard error, and `braid doctor` has the same line (and `sweepOff` in `--json`). A `braid clean` someone runs is unchanged.
+- **The default is one constant**, `SWEEP_BY_DEFAULT` in `src/board/sweep.ts`: set to `false`, the sweep is off unless a copy says `clean-sweep: on` (and neither says `off`). The docs that name the default would change with it.
+- **A scheduled wake-up is a sign of work** (leftover 2026-12-23-1s9e). A finished item's recorded child with an enabled task in T3's `scheduled_tasks` that has a next run hasn't stopped, so its folder and the item's worktree and branch stay. A one-off that ran has no next run and doesn't count.
+
+## Why
+
+Before, the hourly clean could only be stopped by signing the board out, `access: cli` or `--no-pause`, which each turn off more. A thread T3 is going to wake may come back to a removed folder.
+
+## Docs
+
+- Updated: `docs/board.md` ("Clean sweep", new part "Turning it off"), `docs/cli.md` ("braid clean": the stopped child and the hourly run; "braid doctor"), `docs/getting-started.md` (the BRAID.md keys), `docs/decisions.md` (D0088.2 amended, D0088.3 added).
+- Unchanged: `README.md`, `docs/autonomy.md`, the CLI's help and usage lines, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (no statement in them became untrue).
+
+## Open
+
+- An `off` line is found by the next due sweep, so turning the sweep on again can take up to an hour.
+- A signed-out board still says it doesn't sweep until signed in, also for a project that is off: the setting is read only when a sweep is due.
+- A T3 whose database has no `scheduled_tasks` table (or other columns) now reads as a changed layout: clean keeps every folder and says why.
+- `braid check` doesn't check the `clean-sweep` value; the board and doctor name a wrong one.
+
+For later items: list `clean-sweep` in the skill's BRAID.md template (`.agents/skills/braid/assets/braid-md.md`), which needs the user's go.
+
+Needs the user: none
+
+## Impact
+
+- components: the board starts no sweep for a project whose BRAID.md says `clean-sweep: off` or an unknown value; `braid doctor` prints one more line then; `braid clean` keeps a finished item's recorded child, worktree and branch while that child has a scheduled wake-up.
+- upgrade: a project without the line sweeps as before. `braid clean` now needs T3's `scheduled_tasks` table; without it, it keeps every folder.
+- docs: the files under "Docs" above; the new optional BRAID.md key `clean-sweep`.
+- client communication: README unchanged; no skill changed.
+
+## Verified
+
+- The new tests fail on the code before: log entry `Measured:` of 2026-12-23 (31 pass, 6 fail).
+- Worker gate, `braid gate -- npm run verify -- -Tests <15 files>`: exit 0; 198 tests, 198 pass, 0 fail, 0 skipped. The files: board-orphans, board-sweep, clean-abandoned, clean-guards, clean-item, clean-leftovers, clean-programmes, clean-thread-folders, clean-request, clean-sweep, doctor, reviews, thread-folders, trace-sources, usage-t3 (those using what changed, the synthetic T3 store included).
+- The off switch, per copy, per value and per due sweep: `test/board-sweep.test.ts`; the doctor line: `test/doctor.test.ts`.
+- The scheduled wake-up: `test/thread-folders.test.ts` and `test/clean-thread-folders.test.ts` (the item's checkout and branch stay).
+- T3's real database has the table and columns: log entry `Measured:` of 2026-12-23 (read-only).
+- `braid t3 set --access cli` is the exact command and applies without a restart: `src/commands/t3.ts` usage line, and `client()` in `src/t3/signin.ts` reads the setting on each call.
+
+## Assumed or not checked
+
+- assumed: T3 sets `next_run_at` on every task that will still wake its thread, and only on those (the PM's read-only look at T3's database).
+- inferred: what else `access: cli` turns off is read from the code and `docs/board.md`, not run.
+- not checked: a live board with the setting; the full suite (CI runs it).

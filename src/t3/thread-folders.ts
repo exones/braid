@@ -14,6 +14,7 @@ const ITEMS = "orchestration_v2_projection_turn_items";
 const SUBAGENTS = "orchestration_v2_projection_subagents";
 const REQUESTS = "orchestration_v2_projection_runtime_requests";
 const PROJECTS = "projection_projects";
+const SCHEDULED = "scheduled_tasks";
 const TABLES = {
   [THREADS]: ["thread_id", "project_id", "archived_at", "deleted_at", "payload_json"],
   [RUNS]: ["thread_id", "status", "requested_at", "payload_json"],
@@ -23,6 +24,7 @@ const TABLES = {
   [SUBAGENTS]: ["thread_id", "completion_delivery_state"],
   [REQUESTS]: ["thread_id", "status"],
   [PROJECTS]: ["project_id", "workspace_root"],
+  [SCHEDULED]: ["thread_id", "enabled", "next_run_at"],
 };
 /** The statuses of work that is over; any other one, a new one of a later T3 included, counts as going on. */
 const OVER = "'completed', 'interrupted', 'failed', 'cancelled'";
@@ -63,6 +65,8 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     // A subagent's result that T3 still owes its parent wakes the parent.
     owed: select(`SELECT thread_id AS id FROM ${SUBAGENTS} WHERE completion_delivery_state IN ('claimed', 'pending')`),
     requests: select(`SELECT thread_id AS id FROM ${REQUESTS} WHERE status = 'pending'`),
+    // A scheduled task with a next run wakes its thread; a one-off that ran stays enabled with none.
+    scheduled: select(`SELECT thread_id AS id FROM ${SCHEDULED} WHERE enabled = 1 AND next_run_at IS NOT NULL`),
   }));
   if ("unavailable" in read) {
     return { why: read.unavailable };
@@ -77,6 +81,7 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
       busy.set(String(row["id"]), what(row));
     }
   };
+  note(r.scheduled, () => "it has a scheduled wake-up");
   note(r.requests, () => "it waits for an answer");
   note(r.owed, () => "a subagent's result is on its way to it");
   note(r.items, (i) => `a ${i["type"] === "subagent" ? "subagent" : i["type"] === "dynamic_tool" ? "tool call" : "command"} is ${String(i["status"])}`);

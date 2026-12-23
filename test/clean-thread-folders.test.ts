@@ -150,6 +150,7 @@ test("a finished item's recorded child: idle, its checkout goes; going on in any
     ["a pending background task", { tasks: [{ taskId: "t", kind: "command" }] }],
     // T3 shows a thread blocked on a thread wait as a running run with an unfinished tool call.
     ["blocked on a thread wait", { run: "running", item: ["dynamic_tool", "running"] }],
+    ["a scheduled wake-up", { scheduled: [1, "2026-12-24T10:00:00.000Z"] }],
   ];
   for (const [name, over] of ways) {
     useStore([coord(w.root), kid(child, over)]);
