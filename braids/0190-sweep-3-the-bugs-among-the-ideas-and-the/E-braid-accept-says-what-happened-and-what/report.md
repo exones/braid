@@ -34,11 +34,11 @@ Needs the user: none
 
 ## Verified
 
-Which tests ran where. Heavy testing on this machine was stopped during the review fix round (the coordinator passed on the user's word), so the final code has not passed the worker gate.
+Which tests ran where. Heavy testing on this machine was stopped during the review fix round (the user's word, passed on by the coordinator), so the local gate did not run on the final code. CI's full suite ran instead (request smooth-button-lyko, B).
 
 - Locally, on the final code (cfd3218e): `braid gate -- node --test test/accept-says.test.ts`: tests 12, pass 12, fail 0; and `npm run typecheck`: exit 0.
 - Locally, at 37c99411 only (before the review fixes): the worker gate, `braid gate -- npm run verify -- -Tests <26 files>`: tests 337, pass 337, fail 0. The picker suggested every test ("several braid branches match braid/0190-*"), so the set was chosen by hand: accept-says, done, done-merge, done-record, done-accept-t3, coordinate, programme-autonomy, merge-gate, evidence, requests-awaited, holds, thread-check, accepted-prs, github-cache, head-branch-lookup, launch, start, start-clean, stale-gone, states, readiness, unreadable-other-items, process-budget, branch-only, trace-events, pm-requests.
-- Only in CI, on the final head: the other 25 files of that set and the rest of the suite (the checks on PR #705).
+- CI's full suite on the final code (run at 4b4334fa, whose code is that of cfd3218e): both checks green, https://github.com/exones/braid/actions/runs/51327630937. Ubuntu: tests 2079, pass 2075, fail 0; Pester 156 passed, 2 skipped. Windows: tests 2079, pass 2078, fail 0; Pester 158 passed.
 - Not at all: a red run of the six tests added in the review fix round against the old code.
 - Locally, the first six tests fail on the code before this strand (7fbd9bfd): tests 6, pass 0, fail 6 (j456 reproduced: `no braid 0003 (braid accept takes a braid number)`): "an open PR refused without --head names the PR's head (rkem)", "a failure after the merge names the step and the command; the rerun writes the log entry once (lkh2)", "a failed commit of the log entry leaves the checkout clean, so the rerun can write it (lkh2)", "a log entry committed but not pushed is pushed by the rerun, not written again (lkh2)", "a PR stuck in a GitHub stack is refused with the PRs below and the unstack step (8r3c)", "a merged story this checkout doesn't have yet is found on origin's main (j456)".
 - The review fixes' tests: "a rerun after an id typed unpadded writes no second entry, also after a failed push", "an unpushed log entry is merged with what landed on origin meanwhile, and pushed", "a merge that conflicts is aborted and names the step to do by hand", "an unpushed log entry is not pushed together with other unpushed commits", "a rerun records Done before its log-entry checks, and its refusal doesn't call the item unaccepted", "main's copy never serves a braid whose PR is open or whose braid branch is still on origin".
@@ -48,7 +48,7 @@ Which tests ran where. Heavy testing on this machine was stopped during the revi
 ## Assumed or not checked
 
 - inferred: without the guard on main's copy, a goal's final PR could be accepted from an older planning copy that lacks the strands (the accept checks only the strands of the copy it read); the guard's test was not run against the unguarded code.
-- not checked on the final code: the other tests of the worker gate locally (CI runs them); the two unticked Completion boxes are the gate and the red run of the review fixes' tests.
+- not run: the worker gate locally on the final code (CI's full suite ran instead), and the red run of the review fixes' tests, so the Completion box on failing-before tests stays unticked.
 - assumed: `gh pr merge` prints GitHub's "part of a stack" sentence on stderr, as the inbox entry quotes it; no real stacked PR was tried.
 - assumed: the REST pull request resource gives `stack.number` as documented; without it the message says where to read it.
 - inferred: the other callers of `read` behave as before for braids found locally, since the fallback runs only when none has the number.
