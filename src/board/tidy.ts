@@ -18,7 +18,7 @@ import { repoNameOf } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import type { BoardData, BraidCard } from "./model.js";
 import { FULL_EVERY_MS, LIVE_STATUSES, listUnsettled, projectIdAt } from "./t3-mcp.js";
-import type { Json } from "./t3.js";
+import { working, type Json, type WorkingContext } from "./t3.js";
 import type { Waker } from "./wake.js";
 
 /** A braid's state as the tidy step reads it from its card; null: a state it leaves alone (Working, Needs you, Backlog). */
@@ -46,6 +46,8 @@ export interface TidyInput {
    * project has the same repository name. Absent: not checked (tests of the other rules).
    */
   readonly projectId?: string;
+  /** What says whether a pending background task still works (`working`): the listed threads and the PRs' checks. Absent: every task counts. */
+  readonly work?: WorkingContext;
 }
 
 export interface TidyStep {
@@ -118,9 +120,8 @@ function untouchable(row: Json, input: TidyInput): boolean {
     (typeof pending === "number" && pending > 0) ||
     input.pms.has(str(row["threadId"]) ?? "") ||
     LIVE.has(str(row["status"]) ?? "") ||
-    // Work still under way though the status reads idle or completed: a background task or a wait on another thread.
-    (Array.isArray(row["pendingBackgroundTasks"]) && row["pendingBackgroundTasks"].length > 0) ||
-    row["blockedOnThreadWait"] === true ||
+    // Work still under way though the status reads idle or completed: a live background task or a wait on another thread.
+    working(row, input.work) ||
     row["archived"] === true
   );
 }
@@ -290,7 +291,10 @@ export function tidier(opts: TidyOptions): Waker {
     }
     last.set(root, { at: at.getTime(), states });
     const pms = new Set(good.board.programmes.flatMap((p) => (p.thread === null ? [] : [p.thread])));
-    const { steps, seen } = tidyPlan(rows, { repos: reposOf(root), braids, records: loadReviews(root), pms, projectId });
+    // A PR watch counts only while its PR's checks are pending; a merged or closed PR's watch is over, a PR the board didn't read counts.
+    const prs = good.github.status.state === "ok" ? new Map([...good.github.prs.values(), ...(good.github.planning?.values() ?? [])].map((p) => [p.number, p.state === "open" && p.checks === "pending"] as const)) : undefined;
+    const threads = new Map(rows.flatMap((r) => (str(r["threadId"]) === null ? [] : [[str(r["threadId"]) as string, r] as const])));
+    const { steps, seen } = tidyPlan(rows, { repos: reposOf(root), braids, records: loadReviews(root), pms, projectId, work: { threads, ...(prs === undefined ? {} : { prs }) } });
     const before = readTidy(root);
     const memory = pruned(before, seen, at);
     const count = { settle: 0, snooze: 0 };

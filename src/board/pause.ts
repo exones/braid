@@ -3,6 +3,7 @@
 import { leftOf, percent } from "../braids/percent.js";
 import { reasonOf, type NoAnswer, type Pause, type PauseTarget, type Replies, type StopThread } from "../braids/pauses.js";
 import type { Lane } from "./model.js";
+import { clock } from "./time.js";
 
 /** Past `resumeAt` by this much with the record still there, the mark says the resume was due. */
 export const DUE_MS = 15 * 60_000;
@@ -25,15 +26,7 @@ export function stalledSince(pause: Pause): string {
   return new Date(dueAt(pause) + STALL_MS).toISOString();
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** Local time as `21:05`, with the date (`Nov 23 21:05`) when it isn't today's. */
-export function clock(iso: string, now: Date): string {
-  const d = new Date(iso);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return d.toDateString() === now.toDateString() ? time : `${MONTHS[d.getMonth()] ?? ""} ${d.getDate()} ${time}`;
-}
+export { clock };
 
 /** `18 min`, `3 h`, `2 d`. */
 function span(ms: number): string {
@@ -392,7 +385,9 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
 /** The line `braid status` prints under a paused braid. */
 export function statusLine(view: PauseView, now: Date): string {
   const p = view.record;
-  const by = p.by === "board" ? "by the board" : `by ${p.by === "pm" ? "PM" : "coordinator"} ${p.thread}`;
+  // A hold's `who` says who held it (`--by user`); `by` is only the kind of thread that recorded it.
+  const holder = p.who ?? p.by;
+  const by = p.by === "board" ? "by the board" : `by ${holder === "user" ? "the user" : holder === "pm" ? "PM" : "coordinator"} ${p.thread}`.trim();
   const task = p.task === null ? "" : `, task ${p.task}`;
   if (reasonOf(p) === "hold") {
     // The board's Hold records no thread: its `by` says only which kind of thread would have recorded it.

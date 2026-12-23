@@ -22,7 +22,7 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, runT3Slow, unfinished, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
+import { readT3, runT3, runT3Slow, t3Note, unfinished, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
 import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
 import type { ListThreads, SignIn, storedSignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
@@ -34,6 +34,8 @@ export interface Sources {
   readonly t3?: T3Runner;
   /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
   readonly t3Limit?: number;
+  /** A test's stand-in for the slow runner and its limit (`accept`, `next`, `start`, `launch`, `drop`), so the choice between the two is seen end to end. */
+  readonly slowT3?: { readonly run: T3Runner; readonly limit: number };
   /** The age of a GitHub answer this read may use (the short cache); absent: GitHub is read now. Only `braid status` sets it. */
   readonly githubCacheMs?: number;
   /** The age of a T3 answer (`thread list`, `thread show`) this read may use (0152/J); absent: T3 is asked now. Only `braid status` sets it, and only with the real T3 runner. */
@@ -66,7 +68,10 @@ export const T3_SLOW_LIMIT_MS = 130_000;
 
 /** What the T3 read of `command` uses: the board's and the other commands' limits, or the longer ones of the commands that rule out a running agent. A test's runner and limit win. */
 export function t3Reach(command: string, src: Sources): { readonly run: T3Runner; readonly limit: number; readonly callMs?: number } {
-  const slow = command === "accept" || command === "next" || command === "start" || command === "launch";
+  const slow = command === "accept" || command === "next" || command === "start" || command === "launch" || command === "drop";
+  if (slow && src.slowT3 !== undefined) {
+    return src.slowT3;
+  }
   return { run: src.t3 ?? (slow ? runT3Slow : runT3), limit: src.t3Limit ?? (slow ? T3_SLOW_LIMIT_MS : T3_LIMIT_MS), ...(slow && src.t3 === undefined ? { callMs: SLOW_CALL_TIMEOUT_MS } : {}) };
 }
 
@@ -96,7 +101,8 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
     const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
     const part = unfinished(tally);
-    if (t3.status.state === "ok" && part === null) {
+    // An agent already found settles the question, whatever else didn't answer.
+    if (t3.status.state === "ok" && (part === null || (t3.threads.get(key) ?? []).length > 0)) {
       return t3;
     }
     if (attempt === 2) {
@@ -213,7 +219,9 @@ export async function read(root: string, number: string, command: string, src: S
         const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
         return without;
       },
-      accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+      // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
+      // act share this read, some with a cache age of their own, and never do.
+      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -283,9 +291,9 @@ export async function readItem(root: string, number: string, command: string, sr
     if (others.length === 0) {
       return mine;
     }
-    const rows = src.threads === undefined ? null : await src.threads();
-    if (rows === null) {
-      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in)`);
+    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads();
+    if ("why" in rows) {
+      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
       return [...mine, ...others];
     }
     // A row that doesn't say which tasks are pending can't be called idle: its `show` is asked.
@@ -433,9 +441,10 @@ export function unreadable(w: World, next: boolean): string {
     out += `note: GitHub could not be read (${w.github.status.reason}); ${next ? "an open PR would not show" : "PRs and checks are missing and lanes come from stored statuses"}
 `;
   }
-  if (w.t3.status.state !== "ok") {
-    out += `note: T3 could not be read (${w.t3.status.reason}); ${next ? "a running agent can't be ruled out" : "threads show as ?"}
-`;
+  if (next) {
+    out += t3Note(w.t3);
+  } else if (w.t3.status.state !== "ok") {
+    out += `note: T3 could not be read (${w.t3.status.reason}); threads show as ?\n`;
   }
   return out;
 }
@@ -495,7 +504,9 @@ export function notReady(w: World, s: StrandCard): string | null {
   const deps = strand?.brief.dependencies ?? [];
   const blocked = dependencyBlock(deps, (d) => w.cards.get(d)?.status);
   const b = branchState(w.refs, w.braid.number, letter);
-  if (s.status === "Dropped") {
+  if (strand?.unreadable !== undefined) {
+    return `its brief can't be read (${strand.unreadable.reason}); run braid check`;
+  } else if (s.status === "Dropped") {
     return "dropped";
   } else if (s.lane === "Done") {
     return "done";

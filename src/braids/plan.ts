@@ -524,7 +524,7 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
       const is = r.braid === null || done === null ? undefined : done.get(r.braid);
       if (is === true) {
         notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is Done: the board reads it done; write done`);
-      } else if (is === false) {
+      } else if (is === false && notDoneKnown) {
         notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is not Dropped: the board reads the row from the braid's lane; record the drop with braid drop ${r.braid ?? ""} --why "<reason>"`);
       }
       continue;

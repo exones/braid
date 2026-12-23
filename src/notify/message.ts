@@ -5,7 +5,7 @@
 // merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
 import { compareIds } from "../braids/letters.js";
-import type { BoardData, Need } from "../board/model.js";
+import { withoutAskWords, type BoardData, type Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
 import type { LongTurn } from "../board/long.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS } from "../board/pm.js";
@@ -102,13 +102,14 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
   const slug = /^pm\/(.+)$/.exec(id)?.[1];
   const thread = clickOf(link);
   const item = pushItem(id, need);
+  const said = need.kind === "look" ? withoutAskWords(need.text) : need.text;
   return {
     key: needKey(item, "Waiting", need),
     item,
     kind: "need",
     title: `${repo} ${slug ?? id}: ${need.kind === "look" ? "FYI from the PM" : "the PM asks"}`,
     // A programme request has no item to name: its handle leads the act line.
-    body: withBoard(slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text), thread),
+    body: withBoard(slug === undefined ? lines(coded(need, title), askLine(need), said) : lines(coded(need, askLine(need) ?? ""), said), thread),
     tags: ["compass"],
     // The PM's look or FYI blocks nothing, as a coordinator's.
     priority: need.kind === "look" ? "default" : "high",
@@ -142,7 +143,7 @@ function needPush(repo: string, id: string, title: string, lane: PushLane, need:
   const fyi = need.kind === "look";
   const escalated = !forward && !fyi && need.via !== undefined;
   // An escalation says so in its title, so its line doesn't repeat it. An FYI's title says FYI, whoever sent it (priority stays high when escalated or forwarded).
-  const text = forward ? need.text.replace(FORWARDED_WORDS, "The PM asks you:") : escalated ? need.text.replace(`${ESCALATED_WORDS} `, "") : need.text;
+  const text = fyi ? withoutAskWords(need.text) : forward ? need.text.replace(FORWARDED_WORDS, "The PM asks you:") : escalated ? need.text.replace(`${ESCALATED_WORDS} `, "") : need.text;
   const item = pushItem(id, need);
   return {
     key: needKey(item, lane, need),
