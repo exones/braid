@@ -1,70 +1,86 @@
 ---
 id: '0135/C'
-title: "The gate: queued launches, priority and aging"
-status: To Do
-labels: ["kind:story", "tier:L"]
+title: "The gate: one braid order, nothing new over pace"
+status: Planned
+labels: ["kind:story", "tier:L", "ui"]
 dependencies: ['0135/A', '0135/B']
 order: 30
 ---
 
 ## Goal
 
-With `braid pace on`, launches wait for room instead of piling on: a worker or reviewer launch with no free slot is queued, the board ranks the queue (finishing first, then the programme's rank, the plan's rows and the strand order), keeps no item waiting past the maximum wait, reserves a freed slot for the first in line and wakes the thread that asked, which launches it. Held and queued stay apart. In `shadow`, the same ranking runs as a shadow queue and is logged, so the user can compare before turning the gate on.
+With `braid pace on`, braid starts no new braid while usage is over pace, and says why; braids in Working go on to their end. Each programme has one priority order over Working and Queued: a braid keeps its place when it is taken from the line, and the user drags it in either lane. The pace panel says in plain words what braid does or would do.
 
-Expected size: about 900 lines in 10 files.
+Expected size: about 700 lines in 14 files.
 
 ## Start here
 
-- `braids/0135-work-at-the-pace-of-the-usage/brief.md`: decisions 5, 6, 8 to 13.
-- 0135/A's `src/pace/` and `braid launch`'s scheduler call; 0135/B's approved mockups for the queued card's words.
-- `src/board/wake.ts`, `src/board/notices.ts`: the `Wake:` notices and the one-message-per-window gate the queued wake goes through.
-- `src/braids/pauses.ts` (holds, read only) and `src/board/programme.ts`, `src/board/plans.ts` (the plan's rows and the programme a braid belongs to; after 0134, a sprinter's programme from its launch record).
-- `src/board/nudge.ts`, `src/board/remind.ts`, the stall logic: a coordinator waiting on a queued launch is waiting, not stalled.
+- `braids/0135-work-at-the-pace-of-the-usage/brief.md`: "Amended by the user, 2026-12-24", which wins over the older decisions.
+- `src/commands/queue.ts` (`takeFirst`, `takeNamed`, `startableWhy`): the one place where a braid leaves the line, so the one gate.
+- `src/braids/plan.ts` (`QueueEntry`, `setQueue`) and `src/braids/planqueue.ts`: the line in the plan file. Today a take removes the entry, so the place is lost.
+- `src/board/queuewake.ts` (the PM's `Queue:` message), `src/board/lane-moves.ts` (Queue, Order, Back to the queue), `src/board/model.ts` (the lanes).
+- `src/pace/` (`read.ts`, `view.ts`, `launch.ts`), `src/board/pace-view.ts` (the panel's words), `docs/design/board-mockups/pace-*.html`.
 
 ## Change
 
-- `braid launch` (gate `on`): no free slot and no reservation for this item: add it to the provider's queue (item, project, role, stage, the asking `--thread`, queued at), print `queued: no free slot on <provider> (<in use> of <slots>); <n>th in line; the board wakes this thread` and exit 4; launch nothing and make no branch. A reservation for the item: take it and go on as today. No `--thread`: grant with a warning (nothing to wake).
-- The board (acting for the provider): rank the queue (decision 10, aging by decision 12), skip held braids (decision 13), on a free slot reserve it for the first item and wake its thread once (`Wake: <item> (<title>) has a slot on <provider>: run braid launch <item> --role <role> again`); an unused reservation expires after its time and the item goes back to its place.
-- The one ranked list of programmes across all projects, set by the user on the board as 0135/B's approved mockups show (and with `braid pace rank <project>/<slug> …`), a new programme at the bottom; stored where 0135/F's findings and the re-plan put it; `braid pace` lists the queue with each item's place and wait.
-- The board's card and panel: "waiting for a slot", "Nth in line · waiting …", as built in 0135/B from the approved mockups, now on real data; a queued braid isn't stalled or nudged. The programme priority list and "(priority N)" in a card's details are built here (`docs/design/board-mockups/pace-programmes.html`, `pace-queued-card.html`).
-- Remove "(with 0135/C; until then no launch waits)" from the panel's `on` line (0135/B): with this strand launches do wait.
-- The decision log: queued, reserved, woken, granted, expired, skipped-held rows.
-- From the spike (the braid's S7, S8; 0135/F cases 3, 7, 8, 9, 10, 14):
-  - The launch's checks: limits (exit 3), then holds and 0171's line refusal, then the pace (exit 4).
-  - A queue entry follows its braid's fresh session after a hand-off. A wake T3 refuses drops the entry and tells the coordinator or the PM. An item whose reservation expired twice goes behind the next one, keeping its wait.
-  - Time under a provider-limit pause doesn't count toward `max-wait`. `served-by-age` is logged. An item waiting twice `max-wait`, and finishing work waiting on one provider longer than `max-wait` (Q2), shows in Needs You.
-  - The order (Q3): finishing first everywhere, then the programme's rank, then continuing before starting inside a programme, then the braid's place in its programme and the strand's order.
-  - The rank (Q5): a `rank:` number in each programme's plan file on `pm/<slug>`, written by the board's ranking control through the plan's existing writer; a programme without one ranks after those with one, in the order first seen.
-- Shared: `braid launch`'s exit codes (a new 4, documented), the stall and nudge rules.
+Mockups first (`ui`): the Working lane with places and dragging, a line that waits for the pace, and the panel's new words in `shadow`, `on` and `off`, desktop and phone, on realistic data. Then stop: the user approves them before the board part is built.
+
+**The order**
+- `src/braids/plan.ts`, `planqueue.ts`: a taken braid stays in the programme's list, marked as taken, so one list holds the order of both lanes. The worker confirms the form after listing every reader of `queue`; each reader that means "the line" must leave taken braids out (the take, the wake, `lineOf`, `lineRefusal`, the counts, the board's places).
+- Back to the queue (the board, `braid queue <n>`, `braid wait <n> --for pm`) without `--at` clears the mark: the braid is Queued at the place it kept. A Done or Dropped braid leaves the list at the next write.
+- A started braid not in the list (plans written before this change) shows after the listed ones, oldest start first; nothing is rewritten until someone moves it.
+- `src/board/`: Working sorted by this order within a programme, with the place on the card, draggable as Queued is; `braid queue` lists both parts and `--order` takes both. A drag changes the order only: it never starts, stops or queues a braid.
+
+**The gate**
+- `braid queue --take`, mode `on`, over pace: takes nothing, prints one line, for example `over pace on <provider>: 58% of the week's budget used, 48% of the week gone; nothing new starts until usage is back on pace`, and leaves the line as it is. It covers Planned braids and started ones that went back to the line. `shadow`: takes as today and prints and logs what it would have done. `off`: as today.
+- Over pace means the band `over` or `considerably-over` of the provider that runs the braid's workers (`BRAID.md` `models.worker`, for its next item's tier and kind). No other provider counts: a reviewer's provider over pace never stops a start. No fresh reading, no measured window or an unreadable `pace.json`: not over pace, and the take says so.
+- `braid queue --take <number>` (a braid the user or the PM names) goes ahead over pace, with a line saying so. `braid launch` and the board's Start are not gated.
+- `src/board/queuewake.ts`: over pace (mode `on`) no `Queue:` message says that a slot is free. When the pace comes back, the PM's thread gets one `Queue:` message if the line has a startable braid and the programme a free slot; without it an idle PM would never take again.
+- The decision log (`pace_decisions`): one row per take held back or, in `shadow`, that would have been, with the numbers behind it; no new column unless one is needed.
+
+**The launch queue is not built**
+- `braid launch` prints no pace line. Its log rows, the slot moves and the reservations stay as they are, unseen, as evidence for a later worker cap.
+- Remove what 0135/B drew for launches waiting for a slot (the cards "Waiting for a slot", "Nth in line", the pill "N launches waiting for a slot", their demo data) from the board, its docs and mockups.
+
+**The panel's words** (leftovers 2026-12-23-7mc9 and -j47u)
+- What is running, in one line that adds up with the agents listed above it, for example "Working now: 3 workers, 2 reviewers, 4 coordinators, 1 PM", counting only agents working at this moment. No "allowed" number and no slot squares: nothing limits agents.
+- What it means for you: "Under pace: new braids can start", "Over pace: no new braid starts until usage is back on pace; running braids finish", and in `shadow` "Only measuring: nothing waits today".
+- No "shadow", "sets the pace", "points under", "granted" or "slot" on the page; `braid pace` and the page use the same words. The command keeps `off|shadow|on` and explains each.
+- `modeWords` for `on` says what `on` now does, here and in `docs/design/board-mockups/pace-modes.html`; remove "For now `on` behaves as `shadow`" from `docs/cli.md`.
+- Shared: the plan file's `queue:` list, read by every programme's board and PM; `braid queue --take`, run by every PM.
 
 ## Already decided
 
-- The braid's decisions 5, 6 and 8 to 13. Exit 3 (limits) keeps its meaning and is checked first; 4 is only "queued for pace".
-- Fix rounds sent to an existing worker are not launches and are never queued.
-- The queue survives a board restart (it is in `pace.json`); a queue entry whose braid is Done or whose PR closed is dropped.
+- The user, 2026-12-24 (brown-camel-rgqx A): one order for Working and Queued; over pace nothing new starts; running braids finish; the user or the PM can send a braid back to the queue by hand.
+- The PM, 2026-12-24 (bright-monkey-kbn5 A): launches of a started braid never wait; no launch queue, reservations or wake messages for launches. A started braid that went back to the queue waits in the line like a new one. The pause at the provider's limit stays the safety net.
+- The order is per programme, as the line is. The programme's `limit` stays the cap on braids at once.
+- A stop at `over` and a start again at on pace, with no further damping: the programme's `limit` bounds a burst.
 
 ## Out of scope
 
-- The PM's room and skill changes: 0135/D. Researchers, coordinators, PMs, sprinters and checkers are never queued (the settled model, 2026-12-22).
-- Preempting or holding running agents.
+- Moving the lowest braid back to the queue by itself, and a cap on workers: later, only if the measurements show the need.
+- A ranked list of programmes, aging and a maximum wait: they ordered the launch queue.
+- Skill changes (0135/D). Stopping or holding a running agent; any write to holds.
 
 ## Completion
 
-- [ ] With the gate on, a launch with no free slot is queued with exit 4 and no side effect, and with a reservation it launches
-  Proof: launch tests: queued (exit 4, no branch, the queue entry), reserved (normal output), no `--thread` (grant and warning), gate off and shadow (unchanged).
-- [ ] The board ranks the queue by finishing first, then programme rank, then continuing before starting, then the braid's place and strand order (Q3), and an item past the maximum wait goes first
-  Proof: ranking tests on a fixed queue, one per key; an aging test on a fake clock where a lowest-rank item under constant contention is granted within the maximum wait plus one free slot, failing without aging.
-- [ ] A held braid's queued item is never granted, and is back at its place with its wait when the hold lifts; the scheduler writes no hold
-  Proof: tests with a hold set and lifted mid-queue; a test that `.braid/pauses.json` is untouched by every scheduler path.
-- [ ] A freed slot is reserved for the first in line and its thread is woken once; an unused reservation expires and the item keeps its place
-  Proof: board tick tests with a fake T3 (one wake through the notice gate, expiry after the reservation time); a board restart test keeping queue and reservations.
-- [ ] One live queued launch on the user's machine, woken by the board and launched by its thread
-  Proof: report.md: the launch's exit 4 output, the board's wake in the thread, the second launch, and their decision-log rows.
+- [ ] Over pace with the mode `on`, `braid queue --take` takes nothing and says why, for a Planned braid and for a started one in the line; under pace, on pace, in `shadow` and `off` it takes as today
+  Proof: command tests per mode and band, with the plan file unchanged when nothing is taken; they fail without the gate.
+- [ ] Only the workers' provider decides, and an unknown pace never blocks
+  Proof: tests with the reviewers' provider far over and the workers' under (takes), a stale reading, no window and an unreadable `pace.json` (takes, and says so).
+- [ ] A worker or reviewer launch of a started braid never waits
+  Proof: launch tests far over pace with the mode `on`: normal output, exit 0, no pace line.
+- [ ] A braid keeps its place when it is taken and gets it back when it returns to the queue; a drag in either lane changes only the order
+  Proof: plan tests (take, back, `--order`, Done leaves), one test per reader of the line showing that a taken braid is not in it, and a plan file from before this change loading unchanged.
+- [ ] When the pace comes back, the PM of a programme with a startable line and a free slot gets one message, and none while over pace
+  Proof: board tick tests with a fake T3: over, back, once; the full programme and the empty line send nothing.
+- [ ] The page matches the approved mockups and the panel's words are plain
+  Proof: the user's approval, screenshots on desktop and phone, and a test that the old words are gone from the page.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+  Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
-Failure modes the tests cover (tier L): the woken thread never relaunches (reservation expiry); the woken thread is gone (wake fails: the reservation expires, the item stays queued and the board shows it); two boards fail over mid-grant (the lease: no double reservation); a queued item's braid is held, dropped or Done; `pace.json` unreadable (no gate, as 0135/A).
+Failure modes the tests cover (tier L): a taken braid counted as in the line, so its worker launches are refused (`lineRefusal`); two writers of the plan file at once (a drag during a take: neither change lost); a braid taken but never started; the board restarted while over pace; a mode change while the line waits; a rise in usage between two readings (the take acts on the last fresh one).
