@@ -1,0 +1,25 @@
+{
+  "code": "q-jgtl",
+  "item": "0196",
+  "kind": "plan",
+  "text": "Approve the plan of 0196 (No PM or coordinator thread is swamped with messages), with the briefs linked",
+  "context": "Project braid, programme pm/autonomous-dev-machine. You asked to see the briefs of the plan that keeps PM and coordinator threads from being swamped with messages. Here they are, with what is true when each is done:\n\n- [0196, the whole braid](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/brief.md): fewer messages, yours first, one \"clear your queue\" message, and you are told once if that isn't enough.\n- [0196/A (what waits is known; one board message per thread)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/A-the-board-sees-what-waits-in-a-thread/brief.md): one query gives count, age and writer; two notices to a busy thread become one message; no reminder while messages are unread.\n- [0196/B (you go first; clear the queue once)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/B-the-user-goes-first-and-a-swamped-thread/brief.md): your message moves to the front at once; above 10 waiting the thread is told once, and not again until 3 or fewer wait; if over 10 still wait 60 minutes after it was read, you get one push. The text of the message is in this brief.\n- Then an early PR into main with A and B.\n- [0196/C (braid news)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/C-braid-news-news-that-needs-no-answer/brief.md): news that needs no answer waits for the PM's next turn, one entry per braid. Needs skill lines you approve separately.\n- [0196/D (the programme card shows what waits unread)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/D-the-programme-card-shows-what-waits/brief.md): you choose from a mockup first.\n- [0196/E (docs)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/E-docs-no-pm-or-coordinator-thread-is/brief.md).\n\nNot checked yet: whether the board's own T3 sign-in may move messages in another thread. The live check of the early PR shows it.\n\nYour approval merges the planning PR and starts 0196/A.",
+  "options": [
+    "Approve",
+    "Change something"
+  ],
+  "words": "polite table",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:28:39.796Z",
+      "by": "coordinator"
+    }
+  ]
+}
