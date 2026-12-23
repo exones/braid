@@ -12,12 +12,19 @@
   "doneWhen": "pr:678",
   "pr": 678,
   "head": "e0edfb51add096bf14b78732e3cf7decb430519b",
-  "eta": null,
+  "eta": "2026-12-23T06:37:57.458Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T04:20:36.892Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T04:37:57.458Z",
+      "by": "pm",
+      "text": "2026-12-23T06:37:57.458Z",
+      "reason": "the PM's live check of this PR is running; the merge follows when it passes"
     }
   ]
 }
