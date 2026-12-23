@@ -196,9 +196,9 @@ test("a dropped braid's hold is over, as a Done one's: the board's Hold refuses 
 });
 
 test("hold text naming this machine's user or host name, a Tailscale name or an IP address is refused, from the CLI and the board's Hold form; other words pass", async () => {
-  const names = ["exon", "DESKTOP-ABC1"];
+  const names = ["robin", "DESKTOP-ABC1"];
   const refused: [string, RegExp][] = [
-    ["ask exon about it", /user or host name/],
+    ["ask robin about it", /user or host name/],
     ["on my laptop desktop-abc1", /user or host name/],
     ["Tailscale host mybox.tail1234.ts.net is down", /Tailscale name/],
     ["the server at 10.0.0.12 is down", /IP address/],
@@ -209,7 +209,7 @@ test("hold text naming this machine's user or host name, a Tailscale name or an 
     assert.throws(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), why, text);
     assert.throws(() => Holds.checkHoldText(".", { words: "fine", waitsFor: text }, names), /what the hold waits for would be published/, text);
   }
-  for (const text of ["exonerate the build", "release 1.2 at 12:30", "the PM's go after 0162/B", "the T3 restart"]) {
+  for (const text of ["the robins are back", "release 1.2 at 12:30", "the PM's go after 0162/B", "the T3 restart"]) {
     assert.doesNotThrow(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), text);
   }
   // This machine's real names, through the commands and the board.
