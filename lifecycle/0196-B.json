@@ -1,0 +1,11 @@
+{
+  "id": "0196/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T23:18:35.132Z",
+      "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+      "branch": "braid/0196/B-the-board-moves-a-swamped-thread-s"
+    }
+  ]
+}
