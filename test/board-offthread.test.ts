@@ -92,8 +92,11 @@ test("a worker thread that stops fails what it ran, and the next call starts ano
   assert.equal((await lost).code, undefined);
   // Its process went with it: the thread held its timeout, so nothing else would end it.
   const alive = () => {
+    const pid = Number(readFileSync(pidFile, "utf8"));
     try {
-      return process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+      process.kill(pid, 0);
+      // On Linux a killed process stays a zombie here, because the thread that would have collected it is gone.
+      return process.platform !== "linux" || !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, "utf8"));
     } catch {
       return false;
     }

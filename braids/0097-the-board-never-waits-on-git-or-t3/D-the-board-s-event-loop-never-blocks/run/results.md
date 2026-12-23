@@ -4,9 +4,11 @@ Side A: base f3b528d5. Side B in `bad` and `B1`: 4bfd2ee2; in `B2`: that plus th
 
 One run each: no verdict between the sides. The next runs use the copy that both builds read (`prepare.mjs`), on both sides.
 
+Next, on the final code, 15 minutes each, in this order: main (A), branch (B), main again (A'), branch again (B'). The two main runs show the noise. Two runs a side are too few for a "faster" or "slower" verdict: if both of the branch's values lie outside both of main's, by more than main's two differ from each other, that is an indication; otherwise it is "can't decide". Box 3's limits are judged on each branch run by itself.
+
 What decides box 3: the loop's p99 over the whole 15 minutes, from the run's one histogram ("loop over the window"), under 200 ms, and each path's p99 over all its answers in them, at most 1 s. The per-minute p99s and how many minutes reached 200 ms are reported beside them and decide nothing.
 
-The work folder is made with `setup.mjs`: `data`, `gates <repository> <commit>`, then `side A` and `side B` from built checkouts. `load.mjs` starts nothing when the saved data's paths don't point into `template`, a side has no `build.json` or was built from uncommitted changes, or a gate checkout is missing. These runs' data was prepared the same way by hand.
+The work folder is made with `setup.mjs`: `data`, `gates <repository> <commit>`, then `side A <checkout>` and `side B <checkout>`, which build the checkouts themselves. `load.mjs` starts nothing when the saved data's paths don't point into `template`, a side has no `build.json` or was built from uncommitted changes, or a gate checkout is missing. These runs' data was prepared the same way by hand.
 ```
 
 bad (side B): settle 1 min, measured 4 min, T3 in, ready after 84 s

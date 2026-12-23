@@ -1,7 +1,7 @@
 // Makes the work folder `load.mjs` reads, in three steps (each replaces what it makes):
 //   node setup.mjs <work folder> data                              the projects' data: prepare.mjs into `template`, then a pristine copy, `saved`
 //   node setup.mjs <work folder> gates <repository> <commit>       `g1`..`g3`: checkouts of one commit with their own node_modules, for the three gates
-//   node setup.mjs <work folder> side <A|B> <built checkout>       one side: that checkout's `dist`, with the commit it was built from in `build.json`
+//   node setup.mjs <work folder> side <A|B> <checkout>             one side: builds that checkout and takes its `dist`, with the commit in `build.json`
 // The data is prepared as `template` because its paths are absolute: prepared straight into `saved`, the board would change `saved` itself.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -35,7 +35,13 @@ if (step === "data") {
   }
 } else if (step === "side") {
   const [side, checkout] = rest;
-  const changed = run("git", ["status", "--porcelain", "--", "src", "web", "package.json"], checkout);
+  // Built here, from nothing: a `dist` that was there could be of another commit than HEAD.
+  gone(join(checkout, "dist"));
+  const built = spawnSync("npm run build", { cwd: checkout, shell: true, windowsHide: true, stdio: ["ignore", "ignore", "inherit"] });
+  if (built.status !== 0) {
+    throw new Error(`npm run build: exit ${built.status}`);
+  }
+  const changed = run("git", ["status", "--porcelain", "--", "src", "web", "package.json", "package-lock.json", "tsconfig.json", "tsconfig.build.json"], checkout);
   const to = join(work, side);
   const modules = join(to, "node_modules");
   // The link goes first and alone: what it points to is the checkout's own.
@@ -49,6 +55,6 @@ if (step === "data") {
   symlinkSync(join(resolve(checkout), "node_modules"), modules, "junction");
   writeFileSync(join(to, "build.json"), JSON.stringify({ commit: run("git", ["rev-parse", "HEAD"], checkout), uncommitted: changed !== "" }));
 } else {
-  throw new Error("node setup.mjs <work folder> data | gates <repository> <commit> | side <A|B> <built checkout>");
+  throw new Error("node setup.mjs <work folder> data | gates <repository> <commit> | side <A|B> <checkout>");
 }
 console.log(`${step}: done`);
