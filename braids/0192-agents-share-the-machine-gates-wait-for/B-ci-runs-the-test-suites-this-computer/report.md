@@ -2,8 +2,8 @@ In this repository GitHub's CI now runs the test suites, and agents run only the
 
 What changed:
 
-- **`BRAID.md`:** `gate.worker` is `npm run typecheck`. Four lines replace the four on the test picker, the gates, CI and `verify:full`, and are shorter: who runs what, the one-file exception and its command, the draft PR and batched fixes, and what stays (green CI before any merge, live checks, `verify:full` only when the user asks, a quiet moment agreed with the PM for measurements).
-- **Docs updated:** `AGENTS.md`, `README.md` (Contributing), `docs/development.md` (setup, "Running the CLI", "The gates", the picker, "Contributing"), `docs/getting-started.md` ("Two gates"), `docs/cli.md` (the `braid gate --` example runs one test file), `docs/roadmap.md`.
+- **`BRAID.md`:** `gate.worker` is `npm run typecheck`. Four lines replace the four on the test picker, the gates, CI and `verify:full`, and are shorter: no agent runs a suite, the one-file exception and its command, the draft PR (opened early, marked ready by the worker before its final report) and batched fixes, and what stays (green CI before any merge, live checks, `verify:full` only when the user asks, a quiet moment agreed with the PM for measurements).
+- **Docs updated:** `AGENTS.md`, `README.md` (Contributing), `docs/development.md` (setup, "Running the CLI" with the commands for one Node.js test file and one Pester file, "The gates", the picker, "Contributing"), `docs/getting-started.md` ("Two gates"), `docs/cli.md` (the `braid gate --` example runs one test file), `docs/roadmap.md`.
 - **Decisions:** new row D0192.2 and its dated line. D0087.1, D0087.2 and D0123.1 carry the change; their former rows are under "Former wording" in the history.
 - **Docs checked, unchanged:** `docs/board.md`, `docs/autonomy.md`, `docs/braids-format.md`, `docs/npm-distribution.md` and the CLI's help text describe the gate in general or what CI runs, and stay true.
 
@@ -18,12 +18,12 @@ Read for gates and tests: every file under `.agents/skills/`. No skill was chang
 | `braid-worker/SKILL.md:54` | "Run focused tests while you work." | More than the one file being worked on. Its test picker part applies only "where `BRAID.md` says a test picker only suggests", which it no longer does. |
 | `braid-worker/SKILL.md:45` | `braid gate -- <command>` for "another full test suite or build" | Reads as if a worker may run a full suite; the build part fits. |
 | `braid-worker/SKILL.md:67` | the report includes "the gate's output with its test counts" | The type check has no test counts. |
+| `braid-worker/SKILL.md:23` | "Before trusting a gate, probe or 'green'", see that it "fails on a known bad case" | For a test, possible locally only within the one file the worker runs. |
 | `braid-worker/SKILL.md:24` and `braid/assets/brief.md:54` | the proof for simple code: "new test X fails before the change and passes after" | Possible only when X is in the one file the worker runs; otherwise CI shows the pass only. |
 | `braid/assets/brief.md:68` | "the gate's output in report.md's Verified section, with the test counts" | Same: no test counts. |
 | `braid-reviewer/SKILL.md:45` | the reviewer may run "the gate or targeted tests" to confirm a suspicion | A reviewer runs no chosen tests here; the gate (the type check) is fine. |
+| `braid-worker/SKILL.md:69` | the PR is opened at "Deliver", with no draft and no step that marks it ready | Here it opens early as a draft, and the worker runs `gh pr ready` before its final report. Line 70 fits: the worker reads the checks once, ends its run, and the coordinator waits for CI. |
 | `braid-reviewer/SKILL.md:31` and `braid-pm/SKILL.md:120` | "re-run at least one claim" under Verified | Fits only when the claim isn't a test run; for that one, read CI's log. |
-
-Not a contradiction but a difference: `braid-worker/SKILL.md`, "Deliver", opens the PR at the end and leaves CI to the coordinator, while the rule has a draft PR open early and the worker read CI's result.
 
 ## Remaining hits of the search
 
@@ -48,12 +48,15 @@ Needs the user: process: the PR changes `BRAID.md` and `AGENTS.md`, which the us
 ## Verified
 
 - No doc still tells an agent to run a suite or a chosen set of test files here: `git grep -n -i -E "npm run verify|npm run test|quick gate|worker gate|test picker|gate\.worker|full suite|verify:full|focused test|node --test|Test-Pester"` over the Markdown, PowerShell, TypeScript and YAML files, the hits explained above.
-- The worker gate: `braid gate` ran `npm run typecheck` (`tsc` for the CLI and for the board's web app), exit 0 in 13 s. No tests in it.
-- The briefs and the front matter read: `braid check`, exit 0, "braids OK: 181 braids, 345 strands".
+- The worker gate: `braid gate` ran `npm run typecheck` (`tsc` for the CLI and for the board's web app), exit 0, after the merge of the braid branch (with `main` in it) too. No tests in it.
+- The briefs and the front matter read: `braid check`, exit 0, "braids OK: 182 braids, 355 strands".
 - A wrong file name runs every suite: read in `scripts/Test-Node.ps1`, which adds `test` when no argument is an existing path.
+
+- One Pester file: read in `scripts/Test-Pester.ps1`, whose `-Path` replaces the default `test/pester`.
+- `main`'s new text, merged with the braid branch, brought no line that tells an agent to run tests locally: the same search over the lines the merge added.
 
 ## Assumed or not checked
 
 - assumed: the test suites and the docs link check pass; no local test ran, CI on the PR's head shows it.
-- inferred: `braid gate -- npm run test -- test/<file>` runs that one file, from `scripts/Test-Node.ps1` and `docs/cli.md`; it was not run because of the stop on local tests.
+- inferred: `braid gate -- npm run test -- test/<file>` runs that one file, from `scripts/Test-Node.ps1` and `docs/cli.md`; neither it nor the Pester command was run, because of the stop on local tests.
 - assumed: a CI run takes 20 to 35 minutes, the brief's figure.

@@ -46,9 +46,9 @@ models:
 - Read installed skills; don't edit them. Documented setup may install/reuse the shared Node.js toolchain. Tests use temporary skill destinations and toolchain stores, never the real installations.
 - Items are braids in `braids/`, kept with the installed `braid` CLI ([format](docs/braids-format.md)). Edit briefs and reports directly, then run `braid check`.
 - Project facts and hard limits are in [AGENTS.md](AGENTS.md).
-- CI runs the tests, this computer doesn't. `gate.worker` is only the type check; the proof is CI's full suite on the PR's final code, and nothing merges before both `ci.checks` are green on it. `gate.braid` is `none` for the same reason.
-- Workers, reviewers and live checkers run no test suite and no chosen set of test files here. While writing, a worker may run the one test file it works on, one at a time: `npm run build`, then `braid gate -- npm run test -- test/<file>` (in PowerShell write each `--` as `'--'`). Check the file name: a wrong one runs every test.
-- Open a draft PR early, push, and read CI's result (`gh pr checks <pr>`, a failed job's log with `gh run view <run-id> --log-failed`). A run takes about 20 to 35 minutes, so batch fixes; review findings go back to the worker together with the CI result.
+- CI runs the tests, this computer doesn't: `gate.worker` is only the type check, `gate.braid` is `none`. The proof is CI's full suite: nothing merges before both `ci.checks` are green on the PR's final code.
+- No agent runs a test suite or a chosen set of test files here. While writing, a worker may run the one test file it works on, one at a time: `npm run build`, then `braid gate -- npm run test -- test/<file>` (in PowerShell write each `--` as `'--'`; a wrong name runs every test). [Pester's command](docs/development.md#running-the-cli).
+- A worker opens a draft PR early and batches fixes (a CI run takes 20 to 35 minutes); while working it may read its CI, without polling. Before its final report it marks the PR ready (`gh pr ready <pr>`; a draft can't merge) and ends its run; the coordinator waits for CI.
 - Live checks of the product stay. A speed measurement, or a fault that shows only on this computer, needs a quiet moment agreed with the PM. `npm run verify:full` runs here only when the user asks.
 - Past epics are in `epics/` (read-only); those before 006 are in the Git tag `archive/process-v1`.
 - The braid skills are developed here in `.agents/skills/`. Other projects get them through `scripts/Install-Skills.ps1`.

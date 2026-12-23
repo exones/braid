@@ -38,11 +38,11 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 After `npm run build`, run `node dist/cli.js <command>`, for example `node dist/cli.js help`. The commands and exit codes are in [the CLI reference](cli.md).
 
-One test file: `npm run build`, then `npm run test -- test/<file>.test.ts` (a wrong file name runs every test). An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). Pester suites, which CI runs: `pwsh -NoProfile -File scripts/Test-Pester.ps1`. New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
+One test file: `npm run build`, then `npm run test -- test/<file>.test.ts` (a wrong file name runs every test). An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). One Pester file: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/<file>.Tests.ps1`, for an agent after `braid gate --` (without `-Path` it runs every Pester suite, which CI does). New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
 
 ## The gates
 
-CI runs the test suites; agents don't run them on the user's computer (D0192.2). `gate.worker` in [BRAID.md](../BRAID.md) is `npm run typecheck`, before every PR. While writing, a worker may also run the one test file it works on, one at a time: `braid gate -- npm run test -- test/<file>.test.ts` after a build. The proof is CI's full suite on the PR's final code: nothing merges before it is green. `gate.braid` is `none` (D0087.2).
+CI runs the test suites; agents don't run them on the user's computer (D0192.2). `gate.worker` in [BRAID.md](../BRAID.md) is `npm run typecheck`, before every PR. While writing, a worker may also run the one test file it works on, one at a time: `braid gate -- npm run test -- test/<file>.test.ts` after a build, or [the Pester command](#running-the-cli). The proof is CI's full suite on the PR's final code: nothing merges before it is green. `gate.braid` is `none` (D0087.2).
 
 `npm run verify` and `npm run verify:full` are for a person who wants more before pushing, and for CI. Both run `scripts/Verify.ps1`, which selects the toolchain first.
 
