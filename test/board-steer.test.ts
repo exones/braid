@@ -1163,3 +1163,48 @@ test("through the gate: a failed resume send is delivered once when T3 is back, 
   assert.equal(toThread(t3, a as string).length, sent.length, "not sent again once delivered");
   assert.ok(okAfter > 0);
 });
+
+// 0135/H: a listed project that can't be read doesn't stop the pause of the others.
+for (const [how, broken] of [
+  ["whose BRAID.md can't be opened", () => {
+    const root = mkdtempSync(join(scratch, "broken-"));
+    mkdirSync(join(root, "BRAID.md"));
+    return root;
+  }],
+  ["whose folder is missing", () => join(scratch, "gone")],
+] as const) {
+  for (const saved of [false, true]) {
+    test(`at 99% the healthy project pauses with a second listed project ${how}, ${saved ? "with" : "without"} limits.json`, async () => {
+      const { root, caches } = project();
+      cache(caches, "claude", 99, NOW);
+      cache(caches, "codex", 20, NOW);
+      writeFileSync(join(HOME, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "healthy", path: root }, { name: "broken", path: broken() }] }));
+      if (saved) {
+        writeFileSync(join(HOME, "limits.json"), JSON.stringify({ version: 1, sessionLeft: 10, weeklyLeft: 10 }));
+      }
+      try {
+        await board(root, caches, fakeT3(), { now: NOW }).tick();
+        assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0070"]);
+      } finally {
+        rmSync(join(HOME, "projects.json"), { force: true });
+        rmSync(join(HOME, "limits.json"), { force: true });
+      }
+    });
+  }
+}
+
+test("a project the pause step can't read is skipped with one warning over several refreshes", async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const stale = good(root, caches, NOW);
+  rmSync(join(root, "BRAID.md"));
+  mkdirSync(join(root, "BRAID.md"));
+  const warnings: string[] = [];
+  const s = steerer({ home: HOME, t3: fakeT3().run, now: () => NOW, caches, warn: (l: string) => warnings.push(l) });
+  for (let i = 0; i < 3; i++) {
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, stale);
+    await s.idle();
+  }
+  assert.equal(warnings.filter((w) => w.includes("the limits pause skips")).length, 1, warnings.join("\n"));
+});

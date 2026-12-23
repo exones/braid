@@ -169,8 +169,8 @@ function warnNoPace(root: string, error: unknown): void {
 /**
  * Reads the view of one project: the providers of BRAID.md `models`, then any provider a running thread uses, each from T3's cache
  * file (`caches`, `$T3CODE_HOME/caches` unless given), with the machine thresholds (`home`, `~/.braid` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
- * running providers only, with the reason in `note`. A pace that can't be computed (another project's unreadable
- * BRAID.md) is null with one warning; the thresholds are then this project's own if the machine's seed can't be computed.
+ * running providers only, with the reason in `note`. A pace that can't be computed is null with
+ * one warning; the thresholds are then this project's own if the machine's seed can't be computed.
  */
 export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>): LimitsView {
   let limits: Limits | null = null;

@@ -4,7 +4,7 @@
 // `braid limits set session|weekly "<n>% left"` writes one.
 import { join } from "node:path";
 import { LimitsError, readLimits, readModelLines, readProviders, roleLines, t3Home, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
-import { differNotes, machineProjects, MachineLimitsError, parseLeft, readMachineLimits, setMachineLimit, sourceText, withMachine, type MachineLimits } from "../braids/machine-limits.js";
+import { differNotes, machineProjects, MachineLimitsError, parseLeft, readMachineLimits, setMachineLimit, sourceText, unreadableNote, withMachine, type MachineLimits } from "../braids/machine-limits.js";
 import { percent, thresholdText } from "../braids/percent.js";
 import { braidHome } from "../notify/config.js";
 import { parse, str } from "./args.js";
@@ -51,9 +51,11 @@ function block(r: ProviderReading): string {
 
 /** The machine thresholds' lines: the values with where they came from, an unreadable file's note, and one note per project whose own key differs. */
 export function thresholdLines(machine: MachineLimits, notes: readonly string[]): string[] {
+  const blocked = machine.unreadable.length > 0;
   return [
-    `thresholds (this machine): session holds at ${thresholdText(machine.sessionLeft)}% left (${sourceText(machine.source.session)}); weekly at ${thresholdText(machine.weeklyLeft)}% left (${sourceText(machine.source.weekly)})`,
+    `thresholds (this machine): session holds at ${thresholdText(machine.sessionLeft)}% left (${sourceText(machine.source.session, blocked)}); weekly at ${thresholdText(machine.weeklyLeft)}% left (${sourceText(machine.source.weekly, blocked)})`,
     ...(machine.error === null ? [] : [`note: ${machine.error}; the defaults are used and the file is left as it is`]),
+    ...machine.unreadable.map(unreadableNote),
     ...notes,
   ];
 }
@@ -115,10 +117,11 @@ export function limitsCommand(root: string, args: readonly string[], options: Li
     }
     const readings = readProviders(options.caches ?? join(t3Home(), "caches"), lines, limits, options.now ?? new Date());
     const pausing = readings.some((r) => r.verdict === "pause");
-    const notes = differNotes(machine, machineProjects(home, root));
-    const shown = thresholdLines(machine, notes);
+    const differ = differNotes(machine, machineProjects(home, root));
+    const shown = thresholdLines(machine, differ);
+    const notes = [...machine.unreadable.map(unreadableNote), ...differ];
     const stdout = values.json === true
-      ? `${JSON.stringify({ limits, providers: readings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source, error: machine.error }, ...(notes.length === 0 ? {} : { notes }) }, null, 2)}\n`
+      ? `${JSON.stringify({ limits, providers: readings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source, error: machine.error, unreadable: machine.unreadable }, ...(notes.length === 0 ? {} : { notes }) }, null, 2)}\n`
       : `${[...readings.map(block), shown.join("\n")].join("\n\n")}\n`;
     return { stdout, stderr: "", code: pausing ? PAUSE_EXIT : 0 };
   } catch (error) {

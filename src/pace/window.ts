@@ -39,6 +39,7 @@ export function bandOf(gap: number, bands: Bands = DEFAULT_BANDS): Band {
 export interface WindowPace {
   readonly id: string;
   readonly kind: WindowReading["kind"];
+  readonly monthly?: boolean;
   /** The percent used the pace aims at (the threshold minus `aim` points). */
   readonly aim: number;
   /** The share of the aim used, in percent (0 to 100 and past). */
@@ -65,7 +66,7 @@ export function windowPace(w: WindowReading, now: Date, aimPoints: number, bands
   const elapsed = past ? 0 : Math.min(1, Math.max(0, 1 - (Date.parse(w.resetsAt) - now.getTime()) / (w.windowMins * 60_000)));
   const budgetUsed = (100 * used) / aim;
   const gap = 100 * elapsed - budgetUsed;
-  return { id: w.id, kind: w.kind, aim, budgetUsed, elapsed: 100 * elapsed, gap, band: bandOf(gap, bands), windowMins: w.windowMins, short: w.windowMins < SHORT_WINDOW_MINS };
+  return { id: w.id, kind: w.kind, ...(w.monthly === true ? { monthly: true } : {}), aim, budgetUsed, elapsed: 100 * elapsed, gap, band: bandOf(gap, bands), windowMins: w.windowMins, short: w.windowMins < SHORT_WINDOW_MINS };
 }
 
 export interface ProviderPace {

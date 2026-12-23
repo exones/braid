@@ -14,6 +14,8 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const M = await load("../dist/braids/machine-limits.js");
 const { limitsCommand } = await load("../dist/commands/limits.js");
 const { readLimitsView } = await load("../dist/board/limits.js");
+const { paceTick } = await load("../dist/pace/tick.js");
+const { keyedWarn } = await load("../dist/commands/board.js");
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-machine-limits-"));
@@ -144,4 +146,101 @@ test("a BRAID.md with either form still loads: braid check is clean, braid limit
     const r = limitsCommand(root, ["--json"], { caches: caches(50), now: NOW, home: join(h, ".braid") });
     assert.equal(JSON.parse(r.stdout).thresholds.weeklyLeft, 3, `${name}: the project seeds it with no list`);
   }
+});
+
+// 0135/H: a project that can't be read is not one that sets nothing: no guess is saved, and the others go on.
+const TWO = `---\n${MODELS}\nlimits:\n  weekly: 2% left\n---\n`;
+const BROKEN: Record<string, (root: string) => void> = {
+  "a typo in limits:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  weekyl: 2% left\n---\n`),
+  "a missing folder": (root) => rmSync(root, { recursive: true, force: true }),
+  "a missing BRAID.md": (root) => rmSync(join(root, "BRAID.md")),
+  "a BRAID.md in a merge conflict": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\n<<<<<<< HEAD\nlimits:\n  weekly: 2% left\n=======\nlimits:\n  weekly: 3% left\n>>>>>>> other\n---\n`),
+  "a lost indent under limits:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\nweekly: 2% left\n---\n`),
+  "an emptied limits: block": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  # weekly: 2% left\n---\n`),
+  "a front matter that no longer closes": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  weekly: 2% left\n`),
+  "a directory in BRAID.md's place": (root) => {
+    rmSync(join(root, "BRAID.md"));
+    mkdirSync(join(root, "BRAID.md"));
+  },
+};
+function broken(how: string): { two: string; silent: string; h: string } {
+  const two = project("two", "limits:\n  weekly: 2% left");
+  const silent = project("silent", "");
+  const h = home({ two, silent });
+  BROKEN[how]?.(two);
+  return { two, silent, h };
+}
+
+for (const how of Object.keys(BROKEN)) {
+  test(`the acting board saves no seed while the only project that says 2% has ${how}; after the repair it saves 2%`, () => {
+    const { two, silent, h } = broken(how);
+    const warnings: string[] = [];
+    const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map(), states: new Map() }, board: { limits: null } } }];
+    const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn: (l: string) => warnings.push(l) });
+    tick();
+    assert.equal(existsSync(join(h, "limits.json")), false);
+    assert.equal(warnings.length, 1, warnings.join("\n"));
+    assert.match(warnings[0] ?? "", /two's thresholds can't be read .*not saved until then.*braid projects remove two/);
+    const meanwhile = M.readMachineLimits(h, silent);
+    assert.deepEqual([meanwhile.weeklyLeft, meanwhile.sessionLeft], [10, 10]);
+    rmSync(join(two, "BRAID.md"), { recursive: true, force: true });
+    mkdirSync(two, { recursive: true });
+    writeFileSync(join(two, "BRAID.md"), TWO);
+    tick();
+    assert.equal(JSON.parse(readFileSync(join(h, "limits.json"), "utf8")).weeklyLeft, 2);
+    assert.equal(warnings.length, 1);
+  });
+}
+
+test("an unreadable projects.json saves no seed and is named; repaired, the next tick saves 2%", () => {
+  const two = project("two", "limits:\n  weekly: 2% left");
+  const silent = project("silent", "");
+  const h = home({ two, silent });
+  const list = readFileSync(join(h, "projects.json"), "utf8");
+  writeFileSync(join(h, "projects.json"), "{oops");
+  const warnings: string[] = [];
+  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn: (l: string) => warnings.push(l) });
+  tick();
+  assert.equal(existsSync(join(h, "limits.json")), false);
+  assert.equal(warnings.length, 1, warnings.join("\n"));
+  assert.match(warnings[0] ?? "", /the project list can't be read \(.*projects\.json is not valid JSON.*not saved until then/);
+  assert.match(limitsCommand(silent, [], { caches: caches(50), now: NOW, home: h }).stdout, /note: the project list can't be read/);
+  assert.throws(() => limitsCommand(silent, ["set", "session", "5% left"], { home: h }), /nothing was written: repair or remove projects\.json/);
+  writeFileSync(join(h, "projects.json"), list);
+  tick();
+  assert.equal(JSON.parse(readFileSync(join(h, "limits.json"), "utf8")).weeklyLeft, 2);
+});
+
+test("through the board's warn, ticks while a project stays broken say it once, and again when the reason changes", () => {
+  const { two, silent, h } = broken("a missing folder");
+  const written: string[] = [];
+  const warn = keyedWarn((l: string) => written.push(l));
+  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn });
+  tick();
+  tick();
+  tick();
+  assert.equal(written.length, 1, written.join(""));
+  mkdirSync(two, { recursive: true });
+  tick();
+  tick();
+  assert.equal(written.length, 2, written.join(""));
+  assert.match(written[1] ?? "", /^braid board: note: two's thresholds can't be read \(it has no BRAID\.md\)/);
+});
+
+test("braid limits names the project in the way and why; braid limits set writes nothing rather than guess the other key", () => {
+  const { silent, h } = broken("a missing folder");
+  const read = () => limitsCommand(silent, [], { caches: caches(50), now: NOW, home: h }).stdout;
+  assert.match(read(), /note: two's thresholds can't be read \(its folder is missing\).*not saved until then.*braid projects remove two/);
+  assert.match(read(), /not saved while a project can't be read/);
+  const json = JSON.parse(limitsCommand(silent, ["--json"], { caches: caches(50), now: NOW, home: h }).stdout);
+  assert.deepEqual(json.thresholds.unreadable, [{ name: "two", why: "its folder is missing", listed: true }]);
+  assert.match(json.notes[0], /two's thresholds can't be read/);
+  assert.throws(() => limitsCommand(silent, ["set", "session", "5% left"], { home: h, now: NOW }), /two \(its folder is missing\).*nothing was written.*braid projects remove two/);
+  assert.equal(existsSync(join(h, "limits.json")), false);
+  // With a file, set works as before and nothing is said.
+  writeFileSync(join(h, "limits.json"), JSON.stringify({ version: 1, sessionLeft: 4, weeklyLeft: 4 }));
+  assert.match(limitsCommand(silent, ["set", "session", "5% left"], { home: h, now: NOW }).stdout, /session holds at 5% left/);
+  assert.doesNotMatch(read(), /can't be read/);
 });

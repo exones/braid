@@ -86,19 +86,20 @@ export function printed(w: Pick<WindowPace, "budgetUsed" | "elapsed">): { readon
 
 const points = (gap: number): string => `${Math.abs(gap)} point${Math.abs(gap) === 1 ? "" : "s"} ${gap > 0 ? "under" : "over"}`;
 
-/** `on pace (2 points under)`, `10 points over`: how a gap reads. */
-export const gapWords = (gap: number): string => (gap === 0 ? "on pace, exactly on the clock" : Math.abs(gap) <= 5 ? `on pace (${points(gap)})` : points(gap));
+/** `on pace (2 points under)`, `10 points over`: how a gap reads. The band, when known, decides "on pace", so the words agree with the pill. */
+export const gapWords = (gap: number, band?: Band | null): string =>
+  gap === 0 ? "on pace, exactly on the clock" : (band === undefined || band === null ? Math.abs(gap) <= 5 : band === "on") ? `on pace (${points(gap)})` : points(gap);
 
 /** What a window is called in a sentence. */
-export const spanOf = (kind: PaceWindowView["kind"]): string => (kind === "session" ? "session" : kind === "weekly" ? "week" : "month");
+export const spanOf = (w: Pick<PaceWindowView, "kind" | "monthly">): string => (w.monthly === true ? "month" : w.kind === "weekly" ? "week" : "session");
 
 export const percentText = (n: number): string => `${Math.round(n)}%`;
 
 /** `46% left · used 58% of the week's budget (up to 93%), 48% of the week gone · ` and the gap (drawn bold). */
 export function windowWords(w: PaceWindowView): { readonly lead: string; readonly gap: string } {
   const p = printed(w);
-  const span = spanOf(w.kind);
-  return { lead: `${percentText(w.left)} left · used ${p.spent}% of the ${span}'s budget (up to ${Math.round(w.aim)}%), ${p.gone}% of the ${span} gone`, gap: gapWords(p.gap) };
+  const span = spanOf(w);
+  return { lead: `${percentText(w.left)} left · used ${p.spent}% of the ${span}'s budget (up to ${Math.round(w.aim)}%), ${p.gone}% of the ${span} gone`, gap: gapWords(p.gap, w.band) };
 }
 
 /** The extra line of a window shorter than a day; null for a longer one. */
@@ -215,6 +216,10 @@ function slotState(p: PaceProviderView, mode: PaceMode, paused: boolean, now: Da
   }
   const reserved = p.reserved > 0 ? ` · ${p.reserved} reserved` : "";
   const free = p.slots - running - p.reserved;
+  // At a threshold `braid launch` refuses (exit 3), so a spare slot starts nothing.
+  if (free > 0 && !p.frozen && p.windows.some((w) => w.left <= w.thresholdLeft)) {
+    return `${of}${reserved}: the limit is reached and no launch starts until the reset`;
+  }
   return free > 0 ? `${of}${reserved} · ${free === 1 ? "one spare" : `${free} spare`}: a new launch starts at once` : `${of}${reserved}`;
 }
 
@@ -262,19 +267,19 @@ export interface DecisionLine {
 const windowSpan = (window: string | null): string => (window === null ? "window" : /month/i.test(window) ? "month" : /seven_day|week/i.test(window) ? "week" : "session");
 
 /** `week: used 58% of its budget, 48% gone · 10 points over`; rows from before migration 3 give the gap only. */
-function paceReason(r: LoggedRow): string {
+function paceReason(r: LoggedRow, monthly: boolean): string {
   if (r.budgetUsed === null || r.elapsed === null) {
-    return r.gap === null ? "" : gapWords(Math.round(r.gap));
+    return r.gap === null ? "" : gapWords(Math.round(r.gap), r.band as Band | null);
   }
   const p = printed({ budgetUsed: r.budgetUsed, elapsed: r.elapsed });
-  return `${windowSpan(r.window)}: used ${p.spent}% of its budget, ${p.gone}% gone · ${p.gap === 0 ? "on the clock" : points(p.gap)}${r.band === "considerably-over" ? ": far over" : ""}`;
+  return `${monthly ? "month" : windowSpan(r.window)}: used ${p.spent}% of its budget, ${p.gone}% gone · ${p.gap === 0 ? "on the clock" : points(p.gap)}${r.band === "considerably-over" ? ": far over" : ""}`;
 }
 
 
 const STAGE_PLACE = (r: LoggedRow): string => (r.rank === null ? "no free slot" : `${ordinal(r.rank)} in line${r.stage === null ? "" : ` (${r.stage})`}`);
 
 /** One log row as the panel prints it. */
-export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number): DecisionLine {
+export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number, monthly = false): DecisionLine {
   const item = r.braid === null ? null : { braid: r.braid, strand: r.strand, role: r.role };
   const line = (pill: string, tone: DecisionLine["tone"], text: string): DecisionLine => ({ at: r.at, pill, tone, item, text });
   const running = r.inUse === null ? "" : ` (${r.inUse} running, ${slotCount(r.slotsBefore ?? 0)})`;
@@ -282,7 +287,7 @@ export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number
     case "move": {
       const up = (r.slotsAfter ?? 0) > (r.slotsBefore ?? 0);
       const moved = `${r.slotsBefore ?? "?"} → ${slotCount(r.slotsAfter ?? 0)}`;
-      return line(mode === "shadow" ? `would go ${moved}` : moved, up ? "under" : r.band === "considerably-over" ? "far" : "over", paceReason(r));
+      return line(mode === "shadow" ? `would go ${moved}` : moved, up ? "under" : r.band === "considerably-over" ? "far" : "over", paceReason(r, monthly));
     }
     case "start":
       return line(`${slotCount(r.slotsAfter ?? 0)}`, "plain", "pacing starts from the agents running");
@@ -316,7 +321,7 @@ export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number
 /** The recent decisions, newest first, with a "no move" line on top while the reading is frozen. */
 export function decisionLines(p: PaceProviderView, board: PaceBoard): DecisionLine[] {
   const mode = board.mode ?? "shadow";
-  const lines = p.decisions.map((r) => decisionLine(r, mode, board.settings?.reservationMs ?? 0));
+  const lines = p.decisions.map((r) => decisionLine(r, mode, board.settings?.reservationMs ?? 0, p.windows.some((w) => w.id === r.window && w.monthly === true)));
   if (p.frozen && p.ageMinutes !== null && board.settings !== null) {
     const at = Date.parse(board.readAt) - p.ageMinutes * 60_000 + board.settings.staleMs;
     return [{ at, pill: "no move", tone: "pause", item: null, text: `reading ${Math.round(p.ageMinutes)} min old: frozen, slots stay` }, ...lines];

@@ -258,7 +258,7 @@ test("in shadow the panel's mode line says no launch waits, and doesn't say that
   assert.equal(V.modeWords("shadow"), "braid shows what it would do. No launch waits.");
 });
 
-test("another listed project's unreadable BRAID.md leaves the view working, without a pace, with one warning", () => {
+test("another listed project's unreadable BRAID.md leaves the view and its pace working, with no warning", () => {
   for (const seeded of [true, false]) {
     const root = project(`${MODELS}\nlimits:\n  session: 3% left\n  weekly: 3% left`);
     const broken = fresh("broken");
@@ -278,9 +278,23 @@ test("another listed project's unreadable BRAID.md leaves the view working, with
     } finally {
       process.stderr.write = write;
     }
-    assert.equal(view.pace, null, `seeded ${seeded}`);
+    assert.equal(view.pace?.mode, "shadow", `seeded ${seeded}`);
     assert.equal(view.providers.length, 4);
     assert.deepEqual([view.limits.sessionLeft, view.limits.weeklyLeft], seeded ? [2, 2] : [3, 3], "without limits.json, this project's own thresholds");
-    assert.equal(told.filter((l) => l.startsWith(`braid board: the pace is not shown for ${root}: `)).length, 1, told.join(""));
+    assert.deepEqual(told.filter((l) => l.startsWith("braid board: the pace is not shown")), []);
   }
+});
+
+// 0135/H: three texts that have to be true.
+test("at the limit with no agents no launch is promised; a monthly window is a month; the gap's words follow the band", () => {
+  const p = paceOf("on", "codex");
+  const free = { ...p, slots: 2, inUse: 0, inUseAt: demoNow.toISOString(), reserved: 0, frozen: false, resumedAt: null, waiting: [], acting: true };
+  assert.match(V.slotWords(free, "on", false, demoNow), /a new launch starts at once$/);
+  const spent = { ...free, windows: free.windows.map((w: any) => ({ ...w, left: w.thresholdLeft })) };
+  assert.equal(V.slotWords(spent, "on", false, demoNow), "0 of 2 in use: the limit is reached and no launch starts until the reset");
+  const w = p.windows[0];
+  const month = { ...w, kind: "session", monthly: true };
+  assert.match(V.windowWords(month).lead, /of the month's budget.*of the month gone$/);
+  const edge = { ...w, budgetUsed: 53.3, elapsed: 48, gap: -5.3, band: "over" };
+  assert.equal(V.windowWords(edge).gap, "5 points over");
 });

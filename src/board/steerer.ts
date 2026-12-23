@@ -177,10 +177,12 @@ export function steerer(opts: SteererOptions): Steerer {
       // The thresholds are the machine's (0135, src/braids/machine-limits.ts); the other keys the project's.
       return { lines: readModelLines(root), limits: limitsHere(root, opts.home) };
     } catch (error) {
-      if (error instanceof LimitsError) {
-        return null;
+      // A project that can't be read has no lines; the pause step goes on for the others.
+      if (!(error instanceof LimitsError)) {
+        const why = error instanceof Error ? error.message : String(error);
+        warn(`the limits pause skips ${root}: ${why}`, `skip ${root} ${why}`);
       }
-      throw error;
+      return null;
     }
   };
   const readingOf = (root: string, provider: string, at: Date): ProviderReading | null => {
