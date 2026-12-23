@@ -44,8 +44,8 @@ Expected size: about 150 lines in 3 files.
 
 ## Completion
 
-- [ ] `braid clean <n>` asks T3 only about item `<n>`'s records and their parents
-  Proof: a test with records of several braids counts the thread reads and shows only item `<n>`'s and their parents' are read; it fails with today's walk.
+- [x] Over the sign-in's thread list, `braid clean <n>` asks T3 about item `<n>`'s records and their parents, and about another braid's record only when the list says it works, doesn't list it, or doesn't say which tasks are pending (without a list: 0097/K)
+  Proof: `test/clean-item.test.ts`, "asks T3 about another braid's old record only when the thread list says it works or doesn't list it" (idle, running, pending task, not listed, no pending-tasks field, and no list) and "signed in reads only the item's records and their parents" (the signed read with six idle listed records of another braid).
 - [x] After the T3 limit clean starts no T3 call and ends
   Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept.
 - [x] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine

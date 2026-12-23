@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, scratch, src, startCommand } from "./support/start-fixtures.ts";
@@ -455,4 +455,46 @@ test("a half-deleted folder git can't open a folder of is kept, and the public r
   } finally {
     warnStatusForTest("");
   }
+});
+
+/** A new folder `nd/` that holds only a link: to nothing in worktree `a`, to an empty file in `b`. False where Windows gives no right to make one. */
+function linked(w: Awaited<ReturnType<typeof twoMerged>>): boolean {
+  const empty = join(dirname(w.a), "empty-target");
+  writeFileSync(empty, "");
+  try {
+    for (const [tree, target] of [[w.a, join(dirname(w.a), "no-target")], [w.b, empty]] as const) {
+      mkdirSync(join(tree, "nd"));
+      symlinkSync(target, join(tree, "nd", "link"), "file");
+    }
+  } catch (error) {
+    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
+      return false;
+    }
+    throw error;
+  }
+  return true;
+}
+
+test("a link to nothing and a link to an empty file are work: the worktree stays (0097/B)", async (t) => {
+  const w = await twoMerged();
+  if (!linked(w)) {
+    return t.skip("no right to create a link");
+  }
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*uncommitted changes or untracked files/);
+  assert.ok(existsSync(w.a) && existsSync(w.b));
+});
+
+test("a link to nothing and a link to an empty file keep a half-deleted folder too (0097/B)", async (t) => {
+  const w = await twoMerged();
+  if (!linked(w)) {
+    return t.skip("no right to create a link");
+  }
+  rmSync(join(w.a, ".git"));
+  rmSync(join(w.b, ".git"));
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*half deleted and holds uncommitted or untracked files: nd\/link/);
+  assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files: nd\/link/);
+  assert.ok(existsSync(w.a) && existsSync(w.b));
 });

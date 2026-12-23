@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
@@ -193,13 +193,13 @@ function realChanges(dir: string, porcelainZ: string): string[] {
         continue;
       }
       try {
-        const st = statSync(join(dir, rel));
+        // `lstat`: a link is work whatever it points at, nothing or an empty file too.
+        const st = lstatSync(join(dir, rel));
         if (st.isFile() && st.size === 0) {
           continue;
         }
       } catch {
-        // gone meanwhile: nothing to lose
-        continue;
+        // can't be looked at: it stays; one that is really gone costs a later run
       }
     }
     out.push(e);
@@ -340,7 +340,8 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
         }
       }
     }
-    const status = run(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
+    // In git's own words, whatever its language, as the warning below is matched by them.
+    const status = git(root, [...at, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"], { env: { ...options.env, LC_ALL: "C" } });
     // git exits 0 when it can't open a folder, and leaves that folder's new files out: no answer (0097/B).
     const unopened = `${status.stderr}${statusWarning}`.split(/\r?\n/).find((l) => l.includes("could not open directory"));
     if (status.status !== 0 || unopened !== undefined) {

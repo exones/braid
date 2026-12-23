@@ -4,7 +4,7 @@
 
 - **T3 over the sign-in.** `readItem` goes through `readSnapshot`, and the `thread show` calls for the item's records and their parents through `signedShowRunner` (`t3_thread_read`). Without the sign-in the `t3` command line is used as before. A read that hit its limit starts no further T3 call, and every checkout it can't rule on is kept. Only `thread_not_found` means "no such thread".
 - **With 0097/J (merged in).** The signed read lists the project once and reads by id every recorded thread that works or that the list doesn't name, other braids' old records included. What T3 doesn't answer is unread, never "nothing running".
-- **A removal that stopped part-way** (folder without `.git`, its record still names it) is finished: folder, record and local branch go when what is left is committed or ignored. It stays when it holds uncommitted or untracked files (named in the terminal), submodules, or a lock other than T3's creation lock. Clean no longer runs `git worktree prune`; it drops only the record of the folder that is gone. Every `git status` lists all untracked files. A half-deleted folder git can't open a folder of (`could not open directory`, which git gives with exit 0) is kept as unreadable.
+- **A removal that stopped part-way** (folder without `.git`, its record still names it) is finished: folder, record and local branch go when what is left is committed or ignored. It stays when it holds uncommitted or untracked files (named in the terminal), submodules, or a lock other than T3's creation lock. Clean no longer runs `git worktree prune`; it drops only the record of the folder that is gone. Every `git status` lists all untracked files, and a link counts as work whatever it points at (`lstat`; a failed one keeps the entry), so a new folder holding only a link to nothing or to an empty file stays. A half-deleted folder git can't open a folder of (`could not open directory`, which git gives with exit 0) is kept as unreadable; that `status` runs with `LC_ALL=C`.
 - **The public cleanup request** carries only reasons somebody gave a public text. Any other reason is published as "braid can't remove it", so a new one is private until it gets a text. git's error line, a lock's words and file, folder, submodule, branch and tag names stay in the terminal. The folder's own name and item are still listed, as before.
 - **A worktree whose folder and the folder above it are gone** (a drive or share that isn't there) keeps its git record and branch. So does one you deleted together with its parent; `git worktree prune` drops it then.
 - **A thread list page that gets no answer** is asked once more, at 15 s a call instead of 30 (`signedInThreads`). After 0097/J a signed-in machine asks for that list only when the signed read of the project failed first; the list pages every project and had no retry, so one dropped connection or slow page lost it. Which of the possible causes a field report hit isn't known.
@@ -13,7 +13,7 @@
 
 ## What stays
 
-- **Without a thread list, a clean by id still asks other braids' old records one by one.** The coordinator moved "a clean by id asks only its own threads" out of this strand, into its own strand after 0088/K (0097/K), so the first Completion box is unticked.
+- **Without a thread list, a clean by id still asks other braids' old records one by one.** That rule belongs to 0097/K (a clean by id asks T3 only about its own threads); the PM agreed, and the first Completion box says what this strand delivers. With a list, a record is also asked about when its row doesn't say which tasks are pending.
 - The line "T3 could not be read, so its checkout is kept" is unchanged here: 0088/K changes it on its branch and covers both a record that names no folder and a folder that is already gone. A folder that is still there when the line is printed is marked kept and not removed later in the run.
 
 ## Stopped part-way: the PM's questions
@@ -36,6 +36,8 @@ No git step and no delete in clean has a time limit, and progress is printed bef
 0088/N (clean sees new files whatever git is set to) fixes the same gap for whole worktrees with a pattern of its own (`UNOPENED`); the two patterns become one when both are in `main`. This PR changes neither its `git()` nor `submodules()`.
 
 The same trial merge against `origin/braid/0088/N-clean-sees-new-files-whatever-git-is-set` conflicts in the files above and in `src/braids/remove-worktree.ts`: one hunk in `submoduleUnsafe`, where this PR adds the `kept` helper (keep it, together with 0088/N's lines around it; any reason 0088/N adds there is published as "braid can't remove it" until it goes through `kept` or `nameless`).
+
+0088/N is to fix the link check in the same lines of `realChanges`; it had not pushed that when this was run.
 
 Two things the merge won't flag: `remove-worktree.ts` merges by itself, but 0088 keeps `git worktree prune` after a removal in `removeWorktree`, which must stay removed (it drops half-deleted records); check the merged file. And 0088's orphan-folder reasons (`src/braids/leftovers.ts`) will be published as "braid can't remove it" until those that name nothing are passed through `nameless`.
 
@@ -65,7 +67,7 @@ Needs the user: none
 - This round, new tests seen failing without their fix, on the working tree committed as fc7c0f0a0 (the retry moved to `src/t3/live.ts` before that commit): the whole locked worktree, the public-text rule, the gone parent folder, the relative `gitdir`, the page asked twice and the "record is kept" line failed without the source changes; the locked worktree with its folder gone failed with the `locked` guard removed. With the fix, the page and record tests passed, and the five in `clean-leftovers` passed.
 - `braid gate -- npm run verify -- -Tests clean-item, clean-guards, t3-cli-signed-read, clean-unreadable, banned-words` on 2dc5d67bd: 46 tests, 44 pass, 2 fail. Both failures were this strand's own tests in `clean-item`: the fake project list named no records, so the signed read of 0097/J asked for each; and a 20 s time assert failed on a loaded machine (it passed alone). Both tests are changed in the next commit; 0097/J's tests are unchanged.
 - The first of those two, run alone after the change: passed.
-- `npm run typecheck` on fc7c0f0a0's source: exit 0.
+- `npm run typecheck` on the final source and tests (the commit with the link fix): exit 0.
 - `braid gate -- npm run verify -- -Tests clean-leftovers, clean-request` on 7b6957a9a, running when local tests were stopped and finished before the 13:20 limit: 46 tests, 46 pass, 0 fail.
 - Timing, a big other project (log entries of 2026-12-22, made before the merges), a dry run of a finished item, signed in, CPU load 100 %, 188 records, each run once, nothing removed: installed braid 78 s with "T3 didn't answer within 60 s"; this branch 11 s, 6.0 s of it T3 over the sign-in.
 
@@ -74,8 +76,9 @@ Needs the user: none
 - not run: the worker gate on the final code. Local tests were stopped by the user's decision on 2026-12-23; CI on the pushed head is the full run.
 - not run: `clean-submodules`, `clean-pool`, `clean-large-index`, `clean-sweep`, `clean-programmes`, `reviews`, `t3-agent-states-cli`, `t3-agent-states-signed` in this round, and `clean-item` as a whole after its two tests changed (the changed time assert wasn't run at all). CI runs them.
 - not measured: the timing above after the merge of 0097/J, which reads more recorded threads by id.
-- not run: the test for a folder git can't open (added after the tests stopped, with a faked git answer), and `npm run typecheck` on that last change; CI runs both.
-- assumed: git words that warning in English; a translated git would not be matched.
+- not run: the test for a folder git can't open (added after the tests stopped, with a faked git answer); CI runs it.
+- not run: the two link tests; CI runs them. A Windows without the right to create a link skips them, so there only Ubuntu covers the four cases.
+- not checked: `LC_ALL=C` against a translated git; none was available.
 - assumed: `t3_thread_read` gives the fields `thread show` does for a recorded thread; not compared on live data.
 - assumed: a page lost while braid is blocked in git answers on the second try; tested against a stub server only.
 - not checked: `--yes` in a real project.
