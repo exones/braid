@@ -42,7 +42,7 @@ Expected size: about 400 lines in 10 files.
 
 ## Out of scope
 
-- The record, the wake and the CLI (0194/B); the restart card (0194/D); the Merge button.
+- The record, the CLI, and when and to whom a wake is sent (0194/B); only its characters are changed here; the restart card (0194/D); the Merge button.
 
 ## Completion
 
