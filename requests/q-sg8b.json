@@ -1,0 +1,27 @@
+{
+  "code": "q-sg8b",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Add two speed strands to 0097 (0097/M everyday reads, 0097/N fewer trips to GitHub per write)?",
+  "context": "Project braid, programme Autonomous dev machine, braid 0097 (The board never waits on git or t3). The user wants braid's everyday commands to be fast. A reading of the code shows what they still wait on after 0097's strands, and some of it has no strand yet. Seconds are estimates; nothing new was measured.\n\n0097/M, Everyday reads stop waiting for what they don't need: `list --open` and `launch --child` read T3 over the sign-in instead of the slow command line; `new` stops reading the whole project only to print a count, and fetches only origin with a time limit; a reviewer's launch takes the branch name from the braid's files; `queue` reads the requests once. The change to `new` must be agreed with 0191/A (braid new reserves its number on origin).\n\n0097/N, Fewer trips to GitHub per write: a write to the record branch pushes first and fetches only if refused; `accept` saves once instead of two or three times; `forward` drops an extra fetch; `ask` prints as soon as the request is saved. It touches how records are written, so it needs a careful review.\n\nBoth would run after 0097/H (An ordinary braid ask and handover start fewer git processes) and before 0097/K, 0097/G and 0097/E. The answer decides whether the two strands are planned; the running work goes on meanwhile.",
+  "options": [
+    "Yes, both",
+    "Only 0097/M now",
+    "Neither, keep the order"
+  ],
+  "words": "windy basket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:46:49.622Z",
+      "by": "coordinator"
+    }
+  ]
+}
