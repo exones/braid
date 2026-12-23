@@ -6,7 +6,7 @@ import { normPath } from "../braids/worktrees.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, isAbsolute } from "node:path";
-import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
+import { braidAt, braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
@@ -26,6 +26,7 @@ import { readT3, runT3, runT3Slow, working, type T3, type T3Runner, type T3Tally
 import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
 import type { ListThreads } from "../t3/live.js";
 import { FormatError } from "../braids/frontmatter.js";
+import { mainBranch } from "./start.js";
 import { UsageError } from "./usage-error.js";
 
 export interface Sources {
@@ -185,12 +186,26 @@ export interface World {
   readonly now: Date;
 }
 
+/**
+ * `braids` with braid `number` as origin's main has it when no other source does: a merged story whose branch is gone,
+ * before this checkout pulls it (j456). Main is fetched only then; a fetch that fails leaves what was fetched before.
+ */
+function withMerged(root: string, number: string, braids: Braid[]): Braid[] {
+  if (braids.some((b) => b.number === number)) {
+    return braids;
+  }
+  const main = mainBranch(root);
+  gitSync(root, ["fetch", "-q", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
+  const merged = braidAt(root, `origin/${main}`, number);
+  return merged === null ? braids : [...braids, merged];
+}
+
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => loadLiveBraids(root, undefined, undefined, skipped),
+      braids: () => withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped)),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
