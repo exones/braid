@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "0097: agent reads in the large project and braid list; #736 (0093) for the user; at 07:00 four slots"
+next: "early PRs of 0097/O and 0196; #736 to the user after its check; 07:00 four slots"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -38,7 +38,7 @@ rows:
   - P14 | 0098 | Board and CLI polish | planned
   - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | done
   - P16 | 0010 | Runs, checkpoints, resuming | planned
-  - P18 | 0100 | braid init and braid skills install | planned
+  - P18 | 0100 | braid init and braid skills install | running
   - P19 | 0101 | The update story: braid skills update and updating braid as a whole | planned
   - P17 | - | Questions carry likely answers; the board offers them | dropped
   - P26 | 0099 | The machine stays healthy | planned
@@ -1258,3 +1258,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23 22:55: the user: "Okay, if you accept this modification I approve. And you can start building." 0196 approved with the user's order of a clean-up (the board queues its message first; it marks the boundary) and starts now, ahead of the priority order; it keeps a slot at 07:00. The user: cheerful-banana-t9t9 yes: #729 (0195) merged as 46d5c573. #690 (0135, early part) passed its third live check at a6286201; merge when CI is green, then the install. 0088/O merged; 0088/P runs, #706 is a draft until then.
 - 2026-12-23 23:40: #690 (0135, early part: the pace in shadow) merged by the PM as 37b8a466 after its third live check, and that main installed at 23:31 (board and skills; trace database copied first; limits.json at 2% / 2%). First runs: `braid clean` of one item in the large project 68 s instead of 786 s, but its signed-in T3 read runs out of 20 s and the command line out of 60 s, so agents show "?" there; `braid list` takes 50 s here. Both go to 0097 as its next strand, ahead of N, G and E. Skill news sent to six coordinators and two PMs. Disk down to 21 GB, mostly new checkouts of the large project: no new ones until 30 GB, one agent removes finished ones with every check. PM answers: soft-donkey-cske A (a hold always works), yellow-table-rq3d A, purple-parrot-as4y A, quick-bucket-gefo A. 0196 started; the board may cancel in another thread (tested). early-carrot-m9kq: the user renews braid's T3 sign-in before 2026-12-28 17:49.
 - 2026-12-24 00:10: the user: "I'm out, try answering yourself especially when it's relatively easy to redo/undo". The user: thirsty-castle-1v51 A: #745 (0192/C, local test runs give way) merged as 85d2e267; 0192 Done. The user: early-carrot-m9kq, not now; a reminder is set for 2026-12-27 10:00. 0097: the slow T3 read is explained (T3 cuts list pages to about 22 threads); 0097/O (a signed-in T3 read ends in seconds in a large project) runs next, early PR. PM answers: windy-chair-z7qm A, brave-bucket-siie A. C: 37 GB free, clean-up of finished checkouts goes on.
+- 2026-12-24 00:25: 0100 (braid init and braid skills install) planned (#735 merged into its branch) and started. 0196/A (one message per thread, no reminders while unread) merged into its braid branch; B (the automatic clean-up) running, then an early PR. Disk: 63 GB free after removing 12 finished review checkouts in everix. #736 (0093, final PR) in live check; its merge is the user's (skills change). #706 (0088) needs 0088/Q first (a nested repository in an ignored folder). The user on pacing (0135): few braids that finish beat many that share slots; noted for 0135/C: limit started braids first, hand out worker slots by braid order.
