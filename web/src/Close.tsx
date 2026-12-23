@@ -91,11 +91,11 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
  * `project/handle`). Pinned to the bottom of the window, so they show wherever the page is scrolled and in either phone
  * view; they go by themselves after a while, or with ✕.
  */
-export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> }) {
+export function SendNotices({ closed, projects }: { closed: ReadonlyMap<string, Closed>; projects: readonly string[] }) {
   const { sends } = useSends();
   const unsent = useUnsent();
   const changing = useChanging();
-  const gone = noticesOf(sends, unsent, changing === null ? null : sendKey(changing.project, changing.handle));
+  const gone = noticesOf(sends, unsent, changing === null ? null : sendKey(changing.project, changing.handle), closed, projects);
   if (gone.length === 0) {
     return null;
   }

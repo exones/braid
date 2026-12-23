@@ -149,7 +149,17 @@ export const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
   return closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (option !== undefined && closed.answer === `${letter}. ${option}`));
 };
 
-/** The kept texts whose request is no longer open (`listed`) and that no send recorded: their cards are late ones. */
+/** `list` with `refused` on the entry of `key`, if it still holds the text that was sent: what was typed since never left. */
+export const markRefused = <Q>(list: readonly Unsent<Q>[], key: string, sent: string, refused: string): Unsent<Q>[] => list.map((u) => (unsentKey(u) === key && u.send === sent ? { ...u, refused } : u));
+
+/** The kept texts the record already shows as the user's answer: they arrived, so they go, a change card's draft left by a reload too. */
+export const arrivedTexts = <Q>(list: readonly Unsent<Q>[], closed: ReadonlyMap<string, Closed>): Unsent<Q>[] => list.filter((u) => recorded(u, closed.get(unsentKey(u))));
+
+/**
+ * The kept texts whose request is no longer open (`listed`) and that no send recorded: their cards are late ones. While a
+ * send of a request is recorded and its line is still there, the line shows instead (`noticesOf` asks here, so for a kept
+ * text it is one of the two).
+ */
 export function lateOnes<Q>(unsent: readonly Unsent<Q>[], listed: ReadonlySet<string>, sends: readonly Pick<Send, "project" | "handle" | "phase">[], closed: ReadonlyMap<string, Closed>): Unsent<Q>[] {
   return unsent.filter((u) => u.change !== true && !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent"));
 }
@@ -162,12 +172,12 @@ export function withLate<Q extends { readonly project: string; readonly handle: 
 }
 
 /**
- * The lines the bottom of the window shows: sends whose request left the open list, except those a card says (one that is
- * open, `changing`, or the card of unsent text). A change card's draft is no card: a change that fails after it was closed
- * is said here.
+ * The lines the bottom of the window shows: sends whose request left the open list, except those a card says: the open
+ * change card (`changing`), or the late card of a kept text in a shown project.
  */
-export function noticesOf(sends: readonly Send[], unsent: readonly Unsent[], changing: string | null): Send[] {
-  const carded = new Set([...unsent.filter((u) => u.change !== true).map(unsentKey), ...(changing === null ? [] : [changing])]);
+export function noticesOf(sends: readonly Send[], unsent: readonly Unsent[], changing: string | null, closed: ReadonlyMap<string, Closed>, projects: readonly string[]): Send[] {
+  const late = lateOnes(unsent, new Set(), sends, closed).filter((u) => projects.includes(u.project));
+  const carded = new Set([...late.map(unsentKey), ...(changing === null ? [] : [changing])]);
   return sends.filter((s) => s.gone !== null && !carded.has(sendKey(s.project, s.handle)) && !(s.change === true && s.phase === "sending"));
 }
 
@@ -179,17 +189,18 @@ export interface Stored {
   setItem(key: string, value: string): void;
 }
 
-/** The kept list of one tab. Each change starts from what is stored now, so another tab's texts stay. */
+/**
+ * The kept list of one tab. Each change starts from what is stored now, so another tab's texts stay. After a failed write,
+ * what this tab changed and couldn't store lies over what is stored until a write succeeds.
+ */
 export function unsentStore<Q>(storage: () => Stored) {
   let list: readonly Unsent<Q>[] = [];
-  // A write that failed leaves the storage behind this tab's list, which then counts.
-  let unwritten = false;
+  /** By request: the entry this tab couldn't store; null: one it couldn't drop. */
+  const unwritten = new Map<string, Unsent<Q> | null>();
   const reread = (): void => {
-    if (unwritten) {
-      return;
-    }
     try {
-      list = parseUnsent<Q>(storage().getItem(UNSENT_KEY));
+      const stored = parseUnsent<Q>(storage().getItem(UNSENT_KEY));
+      list = [...stored.filter((u) => !unwritten.has(unsentKey(u))), ...[...unwritten.values()].filter((u) => u !== null)];
     } catch {
       // no storage: kept in this tab
     }
@@ -200,12 +211,18 @@ export function unsentStore<Q>(storage: () => Stored) {
     reread,
     change(edit: (now: readonly Unsent<Q>[]) => readonly Unsent<Q>[]): void {
       reread();
+      const before = new Map(list.map((u) => [unsentKey(u), u]));
       list = edit(list);
       try {
         storage().setItem(UNSENT_KEY, JSON.stringify(list));
-        unwritten = false;
+        unwritten.clear();
       } catch {
-        unwritten = true;
+        const after = new Map(list.map((u) => [unsentKey(u), u]));
+        for (const key of new Set([...before.keys(), ...after.keys()])) {
+          if (before.get(key) !== after.get(key)) {
+            unwritten.set(key, after.get(key) ?? null);
+          }
+        }
       }
     },
   };

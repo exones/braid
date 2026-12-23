@@ -11,8 +11,8 @@ import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts"
 import { ANSWER_MAX } from "./api.ts";
 import { ChangeButton, CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { ChangeCard, type Subject } from "./Change.tsx";
-import { keepText, setChanging, submit, unsentOf, useChanging, useSends, useUnsent } from "./sends.ts";
-import { lateOnes, openedAfter, sendKey, withLate, type After, type Closed } from "../../src/board/sends.ts";
+import { dropRecorded, keepText, setChanging, submit, unsentOf, useChanging, useSends, useUnsent } from "./sends.ts";
+import { arrivedTexts, lateOnes, openedAfter, sendKey, withLate, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
@@ -628,6 +628,12 @@ export function QuestionsPanel({ questions, openKeys, decided, open, setOpen, re
   const changing = useChanging();
   const { sends } = useSends();
   const changingKey = changing === null ? null : sendKey(changing.project, changing.handle);
+  // A kept text the record shows as the answer arrived: it goes.
+  useEffect(() => {
+    for (const u of arrivedTexts(unsent, closedOf(decided))) {
+      dropRecorded(u.project, u.handle, u.send);
+    }
+  }, [unsent, decided]);
   const late = lateOnes(unsent, openKeys, sends, closedOf(decided)).filter((u) => projects.includes(u.project) && sendKey(u.project, u.handle) !== changingKey);
   const listed = withLate(questions, late, projects);
   const { active, notActive, snoozed } = splitActive(listed.list);

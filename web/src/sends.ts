@@ -2,7 +2,7 @@
 // in the middle of a send still shows it as sending.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
-import { UNSENT_KEY, afterRecorded, dropUnsent, keepUnsent, parseSends, refusal, sendKey, settle, stageOf, unsentStore, type Send, type Unsent } from "../../src/board/sends.ts";
+import { UNSENT_KEY, afterRecorded, dropUnsent, keepUnsent, markRefused, parseSends, refusal, sendKey, settle, stageOf, unsentStore, type Send, type Unsent } from "../../src/board/sends.ts";
 import { SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { answerRequest, closeRequest } from "./api.ts";
 
@@ -102,6 +102,8 @@ export const useUnsent = (): readonly Kept[] => useSyncExternalStore(subscribe, 
 export const unsentOf = (project: string, handle: string): Kept | undefined => unsent.list().find((u) => keyed(u) === sendKey(project, handle));
 export const keepText = (u: Kept): void => writeUnsent((now) => keepUnsent(now, u));
 export const discardText = (project: string, handle: string): void => writeUnsent((now) => dropUnsent(now, sendKey(project, handle)));
+/** Says on the kept text why it was refused, only if it is still the one that was sent. */
+export const refuseText = (project: string, handle: string, sent: string, why: string): void => writeUnsent((now) => markRefused(now, sendKey(project, handle), sent, why));
 /** Drops the kept text only if it is still the one that was recorded. */
 export const dropRecorded = (project: string, handle: string, sent: string | undefined): void => writeUnsent((now) => afterRecorded(now, sendKey(project, handle), sent));
 

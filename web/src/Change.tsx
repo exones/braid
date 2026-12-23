@@ -7,7 +7,7 @@ import type { AnswerFacts } from "../../src/board/answerfacts.ts";
 import { ANSWER_MAX, factsOfAnswer } from "./api.ts";
 import { Sending, useRequestSend } from "./Close.tsx";
 import { CodeChip } from "./App.tsx";
-import { discardText, dropRecorded, dropSend, keepText, noteOf, submit, unsentOf, type Kept } from "./sends.ts";
+import { discardText, dropRecorded, dropSend, keepText, noteOf, refuseText, submit, unsentOf, type Kept } from "./sends.ts";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const TONE: Readonly<Record<NonNullable<FactRow["tone"]>, string>> = { ok: "text-green-800", warn: "text-amber-800", bad: "font-semibold text-red-800" };
@@ -28,6 +28,8 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
   const sending = at === "sending" || at === "still";
   const [read, setRead] = useState<Read>({ state: "loading" });
   const [again, setAgain] = useState(0);
+  // Why the latest send failed, when more was typed since and the kept text can't carry it.
+  const [said, setSaid] = useState<string | null>(null);
   const [typed, setTyped] = useState(kept !== undefined && !kept.option ? kept.send : "");
   // Read when the card opens, not at each refresh of the board; a send of this page under way is waited for first.
   useEffect(() => {
@@ -69,6 +71,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
     if (facts === null || sending || value.trim() === "") {
       return;
     }
+    setSaid(null);
     keep(value, label, option);
     const going = unsentOf(project, handle);
     const over = facts.closed.at;
@@ -97,9 +100,9 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
       done();
       return;
     }
-    const still = unsentOf(project, handle);
-    if (still !== undefined && refused !== undefined) {
-      keepText(refused.refused === undefined ? still : { ...still, refused: refused.refused });
+    if (going !== undefined && refused?.refused !== undefined) {
+      refuseText(project, handle, going.send, refused.refused);
+      setSaid(unsentOf(project, handle)?.send === going.send ? null : refused.refused);
     }
   };
   const onSubmit = (e: FormEvent) => {
@@ -110,7 +113,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
   const rows = facts === null ? [] : late ? lateRows(facts, subject.id, now) : factRows(facts, subject.id, now);
   const then = facts === null ? null : thenLine(facts);
   const showThen = facts !== null && facts.had && (!late || rows.length > 0);
-  const banner = kept?.refused ?? null;
+  const banner = kept?.refused ?? said;
   const lead = facts !== null && late ? lateBanner(facts, banner !== null || (pending !== null && at !== null), now) : null;
   const after = facts !== null && (facts.outcome !== null || facts.closed.event !== "answered");
   return (
@@ -200,7 +203,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
             value={typed}
             maxLength={ANSWER_MAX}
             placeholder={fieldHint(subject.options.length, late)}
-            onChange={(e) => { setTyped(e.target.value); keep(e.target.value, e.target.value.trim(), false); }}
+            onChange={(e) => { setTyped(e.target.value); setSaid(null); keep(e.target.value, e.target.value.trim(), false); }}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11 max-md:basis-full"
           />
         )}

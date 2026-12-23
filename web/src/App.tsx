@@ -3334,7 +3334,7 @@ export function App() {
             }
           </Status>
         )}
-        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} />}
+        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} projects={selected} />}
         {route.programme !== null && all.state === "ready" && <ProgrammeDetails name={route.programme} list={all.data.programmes} />}
         {route.id !== null && resolved !== null && all.state === "ready" && <DetailsPanel id={route.id} tab={route.tab} project={"name" in resolved ? resolved.name : ""} unknown={"unknown" in resolved ? resolved.unknown : null} tick={tick} />}
       </div>
