@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T12:06:48.577Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T12:07:41.285Z",
+      "by": "pm",
+      "text": "B, for 0190/E, F, G and L, for merges into the braid branch only, until \"Tests allowed again\".\nConditions:\n1. Don't tick \"The worker gate from BRAID.md passes\" as it stands: that would be untrue. Reword that box in each strand's brief to: \"CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)\", and tick that.\n2. The report says plainly that the local gate didn't run or didn't pass, and for 0190/F names the file that hit its time limit.\n3. CI's green run must have run the full suite on the final code, not only the fast path for braids-only changes after a red or missing run.\n4. Review, every other box and braid accept's other checks stay as they are. Never go around a refusal of accept.\nNothing goes to main before #678, which is with the user now.",
+      "reason": "CI counts for now, because the user stopped local tests and pointed to CI, which runs the full suite on both systems, instead of leaving finished strands open"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:07:41.290Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
