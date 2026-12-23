@@ -60,6 +60,12 @@ test("a thread with no folder: in its sessions' folder, its parent's or the proj
 test("a recorded child and its subagents don't keep the item's folder once stopped; a top-level thread, a fork and one T3's database lacks do", () => {
   assert.equal(held([coord, kid(), { id: "native", folder: F, parent: "kid" }], KID), null);
   assert.equal(held([coord, kid({ archived: true })], KID), null);
+  // A live run counts though the thread is archived or deleted.
+  for (const gone of [{ archived: true }, { deleted: true }]) {
+    assert.match(held([coord, kid(), { id: "sub", folder: F, parent: "kid", run: "running", ...gone }], KID) ?? "", /thread kid goes on \(its subagent sub: its run is running\)/);
+    assert.match(M.childGoesOn(M.readStoredThreads([], t3Store([coord, kid({ run: "running", ...gone })])), "kid") ?? "", /its run is running/);
+    assert.equal(M.childGoesOn(M.readStoredThreads([], t3Store([coord, kid(gone)])), "kid"), null);
+  }
   assert.match(held([coord, kid()]) ?? "", /thread kid$/, "not recorded for this item");
   assert.match(held([{ id: "kid", folder: F }], KID) ?? "", /thread kid$/);
   assert.match(held([coord, kid({ rel: "fork" })], KID) ?? "", /thread kid$/);

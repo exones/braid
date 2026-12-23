@@ -3,7 +3,7 @@
 - **The rule.** Any thread that is neither archived nor deleted keeps its folder, whatever its state, title or project, subagents included. A folder is also kept when the database is missing, locked, cut off or laid out in another way, when it lacks a thread T3 lists, and when a thread without a folder there may be in this one. The line gives the reason.
 - **When it is read.** Once for the whole run (all candidates), and again right before each removal. A thread that started in the folder meanwhile keeps it, and so does a second read that fails.
 - **Where.** Every path that removes a folder: a merged, Dropped or closed item's worktree, a recorded child's checkout, an old review checkout, `plan/` branches, detached `plan-*`, `pm-*`, unrecorded `t3-*`, and orphan folders. `braid clean <id>` takes the same path as the whole-project run.
-- **The one exception.** A finished item's own recorded worker and reviewer subagents, and their subagents, don't keep its folders once the database shows each has stopped: no live run, no pending background task, no unfinished command, tool call or subagent, no result or answer on its way. One that goes on keeps its checkout, its record and the item's branch (leftover 2026-12-22-uln9). A recorded top-level thread gets no exception.
+- **The one exception.** A finished item's own recorded worker and reviewer subagents, and their subagents, don't keep its folders once the database shows each has stopped: no live run, no pending background task, no unfinished command, tool call or subagent, no result or answer on its way. One that goes on keeps its checkout, its record and the item's worktree and branch (leftover 2026-12-22-uln9); clean asks again right before that worktree goes and right before the branch goes. A live run counts also when its thread is archived or deleted. A recorded top-level thread gets no exception.
 - **T3's command line doesn't answer** (the PM's rule, 2026-12-23): a merged, pushed, clean worktree of an item or planning branch may still go when the database is readable and shows no thread in it but the item's own stopped children. When the database can't be read either, it stays and the line says why.
 - **The line for a recorded child in that state** says "its checkout is kept" only when a folder is recorded and exists; otherwise that only the record stays, and why.
 - **An unrecorded `t3-*` checkout whose subagent still works** (found by the review of 0097/J) is covered. Clean's check against T3's live statuses is still made, but the database check follows it with no exception, in the plan and right before the removal. A test holds this for a `completed` subagent with a pending background task and for one blocked on a thread wait, neither in the live list.
@@ -33,7 +33,8 @@ Docs updated: `docs/cli.md` (what clean never removes, which thread has a folder
 
 Open:
 
-- Each real removal costs one more read of the database, about 1 to 2.5 s on this loaded machine.
+- Each real removal of a folder or of a finished item's branch costs one more read of the database, about 1 to 2.5 s on this loaded machine.
+- If T3 changes its database layout, clean keeps every folder and only its own lines say so; the board's disk view shows nothing (the review's suggestion 4, not built here).
 - A finished checkout whose thread was a top-level one, or was never recorded, now stays until that thread is archived or deleted in T3. 0088/L takes up folders only finished work holds.
 
 Decisions:
@@ -56,7 +57,9 @@ Needs the user: none
 ## Verified
 
 - Every path keeps the checkout of an idle, settled, other-project and subagent thread, with list rows shaped like T3's real ones; an archived or deleted thread holds nothing: `test/clean-thread-folders.test.ts`, nine folders, one per path, each also shown to go when no thread has it.
-- All seven tests of that file fail on the code before this strand: 0 pass, 7 fail.
+- The first seven tests of that file fail on the code before this strand: 0 pass, 7 fail. The eighth came with the review round and was not run on it.
+- A recorded child that starts again just before its own checkout goes, before the item's worktree goes, or with only the branch left: the item's worktree and branch stay, for the whole project and for `clean <id>` (same file, the eighth test).
+- A live run of an archived or a deleted subagent counts: `test/thread-folders.test.ts`.
 - A thread that appears between the first read and the removal, a child that starts again there, and a second read that fails: kept (same file).
 - T3's command line down, with the database readable and empty of threads, naming a thread, and unreadable, each for the whole project and for `clean <id>`: same file.
 - Missing, locked, cut-off and changed databases, and threads without a folder: `test/thread-folders.test.ts`.
@@ -68,12 +71,13 @@ Needs the user: none
   | before | 66 worktrees | 41 |
   | after | 56 worktrees | 51 |
 
-  The 10 that differ are all unrecorded `t3-*` checkouts an open thread still has. No folder the new code would remove has a thread other than the item's own recorded children and their subagents. In one more run of the old code T3 timed out; it is not counted.
+  The folders by name, with the ones a thread still has marked: [run/dry-runs.md](run/dry-runs.md) (written by `run/lists.mjs`). The 10 that differ are all unrecorded `t3-*` checkouts an open thread still has. No folder the new code would remove has a thread other than the item's own recorded children and their subagents. In one more run of the old code T3 timed out; it is not counted. The dry runs were made before the review round; its two code changes don't touch them: one acts only on real removals, the other only on archived or deleted threads that still work, and the database has none (0 of 1323).
 - The worker gate, `braid gate -- npm run verify -- -Tests <files>`, in several runs because of the 30-minute limit, all exit 0:
   - thread-folders, clean-thread-folders, clean-abandoned, clean-guards, clean-item, clean-leftovers, clean-programmes, clean-request, clean-sweep, reviews: `tests 127, pass 127, fail 0`
   - clean-pool, clean-submodules, clean-unreadable, clean-large-index, start-clean, done-record, doctor, board-t3-mcp, t3, artifacts-prune, cli: `tests 124, pass 124, fail 0`
   - board-disk, board-sweep, process-budget, startup-modules, and again thread-folders and clean-thread-folders with their last tests: `tests 55, pass 55, fail 0`
   - git-pin and thread-folders, after the fix below: `tests 20, pass 20, fail 0`
+  - after the review round, git-pin, thread-folders, clean-thread-folders, clean-abandoned, clean-guards, clean-item, clean-leftovers, clean-programmes, clean-request, clean-sweep, reviews: `tests 133, pass 133, fail 0`; the other files of the earlier runs were not run again
 - The first Ubuntu CI run, at ffc3fe9c, failed one test of 2095: `test/git-pin.test.ts`, because `test/thread-folders.test.ts` makes a temporary folder and didn't import the git pin first. It does now. My set had left `git-pin` out.
 - The picker suggested every test, because `src/cli.ts` and the shared fixtures changed. The set is the files that run clean, the readers it touches, and the board's sweep; the rest is left to CI.
 

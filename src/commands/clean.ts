@@ -138,9 +138,9 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
   return kept ?? lockKept(path);
 };
 
-const removeWorktree = (root: string, path: string, safe: readonly string[], unlock: boolean, own: Own = NOBODY): ReturnType<typeof removeChecked> => {
+const removeWorktree = (root: string, path: string, safe: readonly string[], unlock: boolean, own: Own = NOBODY, also: () => string | null = () => null): ReturnType<typeof removeChecked> => {
   progress(`removing ${path}`);
-  return removeChecked(root, path, safe, unlock, () => heldNow(path, own));
+  return removeChecked(root, path, safe, unlock, () => heldNow(path, own) ?? also());
 };
 
 type Own = OwnChildren;
@@ -153,6 +153,17 @@ let readStored: () => StoredThreads = () => ({ why: "it was not read" });
 
 /** Why a T3 thread, idle or not, keeps this folder, by the run's read. */
 const heldByThread = (folder: string, own: Own = NOBODY): string | null => folderHeld((stored ??= readStored()), folder, own);
+
+/** The recorded child of an item that goes on, or may, by the last read; null when each is known to have stopped. */
+function childGoing(children: readonly ReviewRecord[]): string | null {
+  for (const r of children) {
+    const goes = childGoesOn((stored ??= readStored()), r.thread);
+    if (goes !== null) {
+      return `${childRole(r)} thread ${r.thread} of the item is not known to have stopped: ${goes}`;
+    }
+  }
+  return null;
+}
 
 /** The same by a new read, right before the folder is removed: a run takes minutes, and a thread may have started in it since. */
 function heldNow(folder: string, own: Own = NOBODY): string | null {
@@ -901,7 +912,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
       const children = loadReviews(root).filter((r) => r.id === item.id);
       const own: Own = itemDone ? new Map(children.filter((r) => childRole(r) === "worker" || childRole(r) === "review").map((r) => [r.thread, r.folder ?? null])) : NOBODY;
       // A recorded child that goes on keeps the item's branch, wherever its checkout is.
-      let going = itemDone ? null : (children.map((r) => childGoesOn((stored ??= readStored()), r.thread)).find((why) => why !== null) ?? null);
+      let going = itemDone ? null : childGoing(children);
+      // Asked again right before the item's worktree and before its branch goes. A sprinter's record of today isn't asked about, as in `reviewThreads`.
+      const last = children.filter((r) => !(childRole(r) === "sprinter" && mergedToday(mergedPr?.mergedAt, now())));
       // A closed PR of an item that goes on leaves its children's records for when the item finishes (0088/G).
       if (itemDone) {
         going = await reviewThreads(root, yes, item.id, end.label, mergedPr?.head, mergedPr?.mergedAt, now(), w.t3.status.state === "ok", t3Run, listed, held, (others ??= othersOf(root)), own, out, only === null ? again : undefined);
@@ -991,11 +1004,12 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
           continue;
         }
         if (tree !== undefined && existsSync(tree.path)) {
-          const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path), own);
+          let woken: string | null = null;
+          const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path), own, () => (woken = childGoing(last)));
           if (!r.removed) {
             lines.push(`skip ${what}: ${r.why}`);
             mark(out, tree.path, "kept", r.why, item.id);
-            need(out, tree.path, r.why, item.id);
+            need(out, tree.path, woken === null ? r.why : null, item.id);
             continue;
           }
         } else if (listedTree !== undefined) {
@@ -1003,6 +1017,12 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         }
         if (tree !== undefined) {
           mark(out, tree.path, "removed");
+        }
+        stored = readStored();
+        const woken = childGoing(last);
+        if (woken !== null) {
+          lines.push(`${tree === undefined ? "" : `removed ${item.id}: worktree ${tree.path} (${end.label}); `}kept branch ${ref.branch} of ${item.id}: ${woken}`);
+          continue;
         }
         // Merged by the check above (its tip in the base on origin, or the merged PR's head): forced, as `git branch -d` would compare with this checkout's HEAD.
         const b = deleteBranchAt(root, ref.branch, ref.commit);

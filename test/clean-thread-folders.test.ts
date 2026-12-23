@@ -258,3 +258,35 @@ test("an unrecorded t3-* checkout whose completed subagent has a pending backgro
     assert.ok(existsSync(folder));
   }
 });
+
+test("a recorded child that starts again just before a removal keeps the item's worktree and branch too, for the whole project and for one item", async () => {
+  for (const args of [["--yes"], ["0001/A", "--yes"]]) {
+    // Before the child's own checkout goes: that checkout, the item's worktree and its branch stay. Before the item's worktree goes: the last two do.
+    for (const at of ["child", "item"] as const) {
+      const w = world();
+      const { item, child } = w.folders;
+      const file = useStore(w.base);
+      let woke = false;
+      const progress = (l: string) => {
+        if (!woke && /^removing /.test(l) && lineOf(`${l} `, w.folders[at]) !== "") {
+          woke = true;
+          addThreads(file, [{ id: "again", folder: child, parent: "kid", run: "running" }]);
+        }
+      };
+      const out = await cleanCommand(w.root, args, { ...src(w.prs), progress }, w.env);
+      assert.ok(woke, out);
+      assert.match(lineOf(out, item), /^skip 0001\/A: worktree .*worker thread kid of the item is not known to have stopped: .*its subagent again: its run is running/, out);
+      assert.ok(existsSync(item));
+      assert.equal(gone(w.root, "braid/0001/A-first"), false);
+      assert.equal(existsSync(child), at === "child");
+      assert.doesNotMatch(out, /ask(ed)? you/);
+    }
+    // After the worktree went, or with none: the branch alone stays.
+    const v = world();
+    git(v.root, "worktree", "remove", "--force", v.folders.item);
+    const file = useStore(v.base);
+    const out = await cleanCommand(v.root, args, { ...src(v.prs), progress: (l: string) => /^removing /.test(l) && lineOf(`${l} `, v.folders.child) !== "" && addThreads(file, [{ id: "again", folder: v.folders.child, parent: "kid", run: "running" }]) }, v.env);
+    assert.match(out, /^kept branch braid\/0001\/A-first of 0001\/A: worker thread kid of the item is not known to have stopped/m, out);
+    assert.equal(gone(v.root, "braid/0001/A-first"), false);
+  }
+});

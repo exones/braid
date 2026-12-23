@@ -155,10 +155,10 @@ function olderThan(folder: string, since: number | null): boolean {
 /** What shows that the thread, or a subagent of it at any depth, hasn't stopped; null when all of them have. */
 function busyOf(threads: ReadonlyMap<string, StoredThread>, id: string): string | null {
   const family = new Set([id]);
-  // A set grows while it is walked: each member's subagents join it, whether archived or not.
+  // A set grows while it is walked: each member's subagents join it. An archived or deleted one that still works counts too.
   for (const member of family) {
     const t = threads.get(member);
-    if (t?.busy != null && t.open) {
+    if (t?.busy != null) {
       return member === id ? t.busy : `its subagent ${member}: ${t.busy}`;
     }
     for (const child of threads.values()) {
@@ -170,7 +170,7 @@ function busyOf(threads: ReadonlyMap<string, StoredThread>, id: string): string 
   return null;
 }
 
-/** Why a recorded child counts as going on: it hasn't stopped, or the read can't tell. Null when it has stopped, is archived or deleted, or T3 has no such thread. */
+/** Why a recorded child counts as going on: it hasn't stopped, or the read can't tell. Null when it has stopped, archived or deleted ones too, or T3 has no such thread. */
 export function childGoesOn(stored: StoredThreads, id: string): string | null {
   if ("why" in stored) {
     return `${STORE_SAYS} can't say whether thread ${id} has stopped (${stored.why})`;
