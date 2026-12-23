@@ -16,7 +16,7 @@ Expected size: about 350 lines in 7 files.
 ## Start here
 
 - `../A-mockups-change-an-answer-a-late-answer-a/mockups.html` and its report: the approved design, binding.
-- 0194/B's report: the action's input and the facts it returns.
+- 0194/B's report: the action's input (`facts: true`, then `change`) and the facts it returns. The "no undo" sentence of the Questions panel in `docs/board.md` becomes untrue with this item.
 - `web/src/Questions.tsx`: `Opened` (its typed text goes when the question leaves the list), `DecidedRow`, `useAnswering`; `web/src/sends.ts` and `src/board/sends.ts`: `settle` drops a refused send's line after 30 s (`KEPT_MS`), and the typed text with it.
 - `test/board-sends.test.ts`, `test/board-questions.test.ts`.
 
@@ -25,6 +25,7 @@ Expected size: about 350 lines in 7 files.
 - `web/src/Questions.tsx`: Change on a just-sent answer and in Decided, with the facts and the options; the late answer's "send anyway"; the changed row.
 - `src/board/sends.ts`, `web/src/sends.ts`: a refused answer with text, and text typed into a question that closed, are kept on the device until sent or thrown away by the user.
 - `src/board/questions.ts`, `web/src/api.ts`: what Decided needs (the options, the earlier answer) and the action's call.
+- `src/board/answerfacts.ts`: when an answer the agent had was changed and the new one isn't delivered yet, the facts before another change also say that braid can't tell what else the agent did (`had` from `knownBefore` too, not only from the newest answer's delivery; the review of PR #700), with a test.
 - `src/board/demo.ts`: a changed answer, a late one, and one whose PR merged, so the demo shows every state.
 - Shared: `src/board/sends.ts`, used by the Questions panel and the cards; the card's answer line gets the same behaviour.
 
