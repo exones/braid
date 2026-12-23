@@ -22,11 +22,13 @@ Expected size: about 80 lines in 5 files.
 
 - Bring the docs from `BRAID.md` `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (why the CLI reads T3 over the sign-in, why the board doesn't await a first read), help text.
 - `docs/board.md`, from 0097/L's review: say that `braid status <n>` looks up the PRs of the whole project, also when it shows one braid.
+- `docs/board.md`, "Falling back", from 0097/O's review: a list whose rows don't add up to its total sends the board to the command line, except the settled list, which isn't checked (D0097.3).
+- The one test name that calls the settled list "only shown" (`test/t3-cli-signed-read.test.ts`, 0097/O's review): drop those words; the board messages the idle coordinators in it.
 - List in report.md each doc checked as updated or unchanged.
 
 ## Already decided
 
-- Docs only; no code change.
+- Docs only; no code change, except the one test name under Change.
 
 ## Out of scope
 
