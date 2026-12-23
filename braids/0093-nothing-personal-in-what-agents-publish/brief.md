@@ -16,6 +16,7 @@ braid is a public repository, and so are its record branches. Everything braid's
 - 0093/A: the reviewer rule, the cleanup of the tree and the home folder path test: the story the user approved on 2026-12-21, unchanged.
 - 0093/B: the record commands refuse private details, the user's idea 2026-11-29-bii6, added on 2026-12-22.
 - 0093/C: a wording fix in the decisions record, found by the review of the final PR.
+- 0093/D: `main` with 0191/A comes in, and `braid new` uses this braid's check.
 
 ## Already decided
 
