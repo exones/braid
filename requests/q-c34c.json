@@ -8,7 +8,7 @@
   "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
   "to": "0093",
   "doneWhen": "pr:677",
-  "eta": "2026-12-23T15:00:37.995Z",
+  "eta": "2026-12-23T13:00:00.000Z",
   "events": [
     {
       "event": "opened",
@@ -47,6 +47,13 @@
       "at": "2026-12-23T09:00:30.638Z",
       "by": "board",
       "text": "sent to the 0093 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T09:01:00.133Z",
+      "by": "coordinator",
+      "text": "2026-12-23T13:00:00.000Z",
+      "reason": "PR #677 is still open and ready (CI green, live check passed, mergeable). Only the user can merge it, since it changes skills, and they haven't answered calm-kitten-it15 yet. 14:00 is a guess; 0093 has nothing left to do on it."
     }
   ]
 }
