@@ -1,0 +1,23 @@
+{
+  "code": "q-mb3w",
+  "item": "0187",
+  "kind": "review",
+  "text": "review PR #678 at 23e8d9c",
+  "context": "Project braid, programme \"Autonomous dev machine\". Braid 0187, Sweep #2: the small unowned fixes, went through 206 open leftovers and fixed only the ones still true and worth fixing. This is its final PR into main.\n\nWhat it changes: the CLI finds old open PRs past the 500 newest, shows an unreadable brief as unreadable, answers --help on every command, and braid drop refuses while GitHub or T3 can't be read unless forced (the board then offers Drop anyway). The board, the plan-only CI check and the installer get small fixes; the installer now stops the installed package's own board.\n\nChecked: every part and the whole PR were reviewed independently with nothing blocking left, and CI is green on Ubuntu and Windows at this head. No skill, AGENTS.md, CLAUDE.md or BRAID.md change. New storage is one cache file, accepted by the user.\n\nNot proven live: the installer has never stopped a real process (the first install after the merge is that check), and the Drop anyway button was not clicked in a browser.\n\nLeft out: what braid clean deletes when only finished records hold a folder; braid 0088 takes that over.\n\nThe answer unblocks: the fixes reach main, and the third sweep (0190) can build on them.",
+  "words": "funny panda",
+  "by": "coordinator",
+  "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:678",
+  "pr": 678,
+  "head": "23e8d9c7d40d1a66fd6642c64d8d0d339120b500",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:47:44.448Z",
+      "by": "coordinator"
+    }
+  ]
+}
