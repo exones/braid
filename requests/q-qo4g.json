@@ -1,0 +1,26 @@
+{
+  "code": "q-qo4g",
+  "item": "0097/H",
+  "kind": "decision",
+  "text": "Prove 0097/H's process counts by its CI test instead of runs on the PC?",
+  "context": "Project braid, programme Autonomous dev machine, strand 0097/H (An ordinary braid ask and handover start fewer git processes, PR #731). The code is written: `ask` and `handover` start 3 git processes fewer each.\n\nIts first Completion box asks for counts in a used clone, on `main` and on the branch, three runs each with a tracing script on the PC. The counts before the change exist (ask 25, handover 42 on the braid branch; 28 and 46 on `main`); those after it don't, because local measurements are stopped. The targets of 18 and 23 aren't reached: 22 and 39 are expected. The box allows that when the report says what is left and why.\n\nA changes only the proof: the earlier counts, plus a CI test that pins the number of git processes of both commands on a generated project; the report says that the final counts in a real clone are expected, not measured. B leaves the box open, and the strand with it, until local runs are allowed again.\n\n0097/N (A write to the record makes fewer trips to GitHub) waits for this strand.",
+  "options": [
+    "Yes, the CI test proves it",
+    "Wait for local runs"
+  ],
+  "words": "funny pickle",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:24:08.257Z",
+      "by": "coordinator"
+    }
+  ]
+}
