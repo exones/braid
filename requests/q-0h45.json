@@ -1,0 +1,27 @@
+{
+  "code": "q-0h45",
+  "item": "0097/D",
+  "kind": "decision",
+  "text": "Allow a third fix round on 0097/D (The board's event loop never blocks, #676)? After the merge with 0097/J, a remembered 'no such thread' can hide a running agent, and CI is red",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3). Strand 0097/D (The board's event loop never blocks), PR #676, moves the board's slow reads off its main loop so pages answer within a second.\n\nIts two fix rounds are used, and the last review (at 743e6ed3) had nothing blocking. Since then its worker merged in 0097/J (The signed-in T3 read finds every agent the command line finds), whose rule is: what can't be read is \"unread\", never \"nothing running\". Together they show two faults, both around 0097/D's memory of \"T3 has no such thread\" in src/board/t3.ts:\n\n1. Found by the worker, in the board's signed-out (command-line) read: T3 said it has no such thread, the thread is recorded again, and T3 refuses the next read. The old answer is applied to the new record for up to 5 minutes. A running agent then doesn't show, and a Hold, a limit pause or a Go could miss it (that last part is read from the code, not run). With a fake t3, main finds the agent at the next read, this branch after 5 minutes.\n2. CI is red at 71a7281a on Ubuntu: 1 of 2075 tests fails, 0097/J's own test for braid clean. Clean removed three test folders although T3 gave no answer for one thread. Likely cause (from reading the code, not reproduced): an earlier test in the same process got \"no such thread\" for the same thread id, and the memory answered instead of T3. A braid clean typed by hand starts with an empty memory, so it is not expected to delete wrongly; the round has to prove that.\n\nWindows CI and a fresh deep re-check of the merge are still running; the re-check also looks for other places of the same kind.\n\nWhy it is asked: under the preset steady, a fix round after the second is not the coordinator's to start.\n\nWhat the answer unblocks: 0097/D can't merge while CI is red. It also still needs the load measurement on a quiet PC, best run after this fix so that the measured code is the merged code. After it comes 0097/E (needs C and D).",
+  "options": [
+    "One more round: both faults with tests, plus what the running re-check finds blocking (recommended)",
+    "One more round that takes the memory of 'no such thread' out of the read; more t3 calls per read",
+    "Stop 0097/D here"
+  ],
+  "words": "curly river",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T06:38:07.852Z",
+      "by": "coordinator"
+    }
+  ]
+}
