@@ -1,4 +1,5 @@
 // Stalled cards say why a thread failed (docs/board.md, "Why a thread failed").
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";

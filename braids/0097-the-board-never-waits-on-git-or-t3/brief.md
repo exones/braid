@@ -35,6 +35,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/K, A clean by id asks T3 only about its own threads.
 - 0097/L, Queue, release and hold look up only the PRs they need.
 - 0097/M, Everyday reads stop waiting for what they don't need, and 0097/N, A write to the record makes fewer trips to GitHub: added by the PM on 2026-12-23 (windy-basket-sg8b), because the user said "braid speed bothers me a lot". They run after 0097/H and before 0097/K, 0097/G and 0097/E.
+- 0097/O, A signed-in T3 read ends in seconds in a large project: added on the PM's order of 2026-12-23. It runs next, before 0097/N, 0097/G and 0097/E, is cut from `main` and goes into `main` early.
 - 0097/F, docs.
 
 ## Already decided

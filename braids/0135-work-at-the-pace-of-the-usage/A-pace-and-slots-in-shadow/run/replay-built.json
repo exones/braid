@@ -1,0 +1,105 @@
+{
+ "from": "2026-12-05T23:00Z",
+ "to": "2026-12-22T13:20Z",
+ "settings": {
+  "bands": {
+   "under": 5,
+   "over": -5,
+   "considerablyOver": -15,
+   "wildlyUnder": 20
+  },
+  "periodMs": 900000,
+  "floor": 1,
+  "aim": 5,
+  "staleMs": 3600000,
+  "reservationMs": 1200000
+ },
+ "providers": {
+  "Claude_Everix": {
+   "90": {
+    "threshold": 90,
+    "days": 16.6,
+    "unknownShare": 0.316,
+    "bandShare": {
+     "unknown": 0.316,
+     "over": 0.45,
+     "considerably-over": 0.157,
+     "on": 0.064,
+     "wildly-under": 0.014
+    },
+    "moves": 16,
+    "movesPerDay": 1,
+    "slots": {
+     "p50": 1,
+     "p90": 1,
+     "max": 12
+    },
+    "launches": 1046,
+    "wouldQueue": 1003,
+    "wouldQueueShare": 0.959
+   },
+   "97": {
+    "threshold": 97,
+    "days": 16.6,
+    "unknownShare": 0.316,
+    "bandShare": {
+     "unknown": 0.316,
+     "on": 0.232,
+     "over": 0.427,
+     "considerably-over": 0.012,
+     "wildly-under": 0.014
+    },
+    "moves": 16,
+    "movesPerDay": 1,
+    "slots": {
+     "p50": 1,
+     "p90": 1,
+     "max": 12
+    },
+    "launches": 1046,
+    "wouldQueue": 1001,
+    "wouldQueueShare": 0.957
+   }
+  },
+  "cursor": {
+   "90": {
+    "threshold": 90,
+    "days": 16.6,
+    "unknownShare": 0.341,
+    "bandShare": {
+     "unknown": 0.341,
+     "considerably-over": 0.659
+    },
+    "moves": 0,
+    "movesPerDay": 0,
+    "slots": {
+     "p50": 1,
+     "p90": 1,
+     "max": 1
+    },
+    "launches": 431,
+    "wouldQueue": 423,
+    "wouldQueueShare": 0.981
+   },
+   "97": {
+    "threshold": 97,
+    "days": 16.6,
+    "unknownShare": 0.341,
+    "bandShare": {
+     "unknown": 0.341,
+     "considerably-over": 0.659
+    },
+    "moves": 0,
+    "movesPerDay": 0,
+    "slots": {
+     "p50": 1,
+     "p90": 1,
+     "max": 1
+    },
+    "launches": 431,
+    "wouldQueue": 423,
+    "wouldQueueShare": 0.981
+   }
+  }
+ }
+}

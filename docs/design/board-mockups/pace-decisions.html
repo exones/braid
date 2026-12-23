@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · recent decisions</title><link rel="stylesheet" href="pace.css"></head><body>
+<h1>Recent decisions, in the limits panel under each provider (newest first)</h1>
+<p>Slot moves and launches only: why something started, waited, or why the slots changed. A week's budget is the usage up to 93%.</p>
+<h2>Shadow (the default): everything is “would”</h2>
+<div class="log" style="width:980px"><b>Recent decisions · Claude_Everix</b> <span class="pill">shadow: nothing waits</span><table>
+<tr><td>15:30</td><td><span class="pill slot">would wait</span></td><td><b>0013/A</b> Sample webhooks · worker</td><td>no free slot (4 running, 3 slots)</td></tr>
+<tr><td>15:15</td><td><span class="pill over">would go 4 → 3 slots</span></td><td></td><td>week: used 58% of its budget, 48% gone · 10 points over</td></tr>
+<tr><td>14:40</td><td><span class="pill">granted</span></td><td><b>0012/A</b> Sample CSV import · reviewer</td><td>a slot was free</td></tr>
+<tr><td>13:05</td><td><span class="pill under">would go 3 → 4 slots</span></td><td></td><td>week: used 39% of its budget, 46% gone · 7 points under</td></tr>
+<tr><td>12:50</td><td><span class="pill">reading drop</span></td><td></td><td>usage fell 71% → 0% with no reset; slots unchanged until the next reading</td></tr>
+</table></div>
+<h2>On: what happened</h2>
+<div class="log" style="width:980px"><b>Recent decisions · Claude_Everix</b> <span class="pill slot">on</span><table>
+<tr><td>19:20</td><td><span class="pill">woken</span></td><td><b>0002/B</b> Sample search · reviewer</td><td>a slot freed; first in line (finishing), waited 1 h</td></tr>
+<tr><td>19:05</td><td><span class="pill far">4 → 1 slot</span></td><td></td><td>week: used 70% of its budget, 50% gone · 20 points over: far over</td></tr>
+<tr><td>18:10</td><td><span class="pill over">served by age</span></td><td><b>0009/C</b> Sample export · worker</td><td>waited 12 h, so it went first</td></tr>
+<tr><td>17:00</td><td><span class="pill slot">waiting for a slot</span></td><td><b>0015/A</b> Sample billing · worker</td><td>3rd in line (starting)</td></tr>
+<tr><td>16:40</td><td><span class="pill">reservation expired</span></td><td><b>0006/A</b> Sample audit log · worker</td><td>granted, but no agent started within 20 min</td></tr>
+<tr><td>16:00</td><td><span class="pill pause">no move</span></td><td></td><td>reading 74 min old: frozen, slots stay</td></tr>
+</table><p class="mut">The full log: <code>braid pace log</code> (kept when tracing is on).</p></div>
+</body></html>
