@@ -26,7 +26,7 @@ The user sees the pace where they already look. No real launch waits until 0135/
 | Panel, shadow | [193](../../../docs/design/board-screenshots/193-pace-shadow-panel.png) | [pace-modes](../../../docs/design/board-mockups/pace-modes.html) |
 | Panel, off | [194](../../../docs/design/board-screenshots/194-pace-off-panel.png) | [pace-modes](../../../docs/design/board-mockups/pace-modes.html) |
 | Frozen chip (the demo has no old reading: the page's data was changed for this shot) | [195](../../../docs/design/board-screenshots/195-pace-frozen-chip.png) | [pace-bar](../../../docs/design/board-mockups/pace-bar.html) |
-| Card waiting for the PM | [196](../../../docs/design/board-screenshots/196-pace-waiting-for-the-pm.png) | [pace-two-waits](../../../docs/design/board-mockups/pace-two-waits.html) |
+| Queued lane, waiting for the PM (side panels collapsed) | [196](../../../docs/design/board-screenshots/196-pace-waiting-for-the-pm.png) | [pace-two-waits](../../../docs/design/board-mockups/pace-two-waits.html) |
 | Phone width, limits panel | [197](../../../docs/design/board-screenshots/197-pace-phone-panel.png) | none drawn |
 
 ## Differences from the mockups
@@ -45,6 +45,7 @@ Numbers are the review's; the others it listed now match.
 - 24: the details panel has no "(priority 1)": ranking comes with 0135/C.
 - 26: there is no programme priority list: it comes with 0135/C, which builds its action.
 - 28: the terminal line for "no board" is 0135/A's, not the mockup's example.
+- Not in the review: the "Waiting for the PM" heading is the board's programme group, with the words on their own line and the count at the right, not "(n)".
 - Not in the review: the card keeps its "shadow: would have waited for a slot" badge, as walk-through step 7 draws it.
 
 ## Docs
