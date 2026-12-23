@@ -42,6 +42,12 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
 
 - `src/commands/gate.ts`, the slot count, a memory cap, CI's own concurrency, `.agents/skills/`, `BRAID.md` beyond that one warning.
 
+## Plan
+
+1. `test/pester/Test-Node.Tests.ps1` first, pushed alone: its CI run is the "fails before the change" proof (Pester runs early in `verify:full`).
+2. `scripts/Test-Node.ps1`, outside CI: on Windows the script's own priority class becomes below normal (never raised) and is restored at the end, so `node` and everything under it inherit it; on Linux `node` starts through `nice -n 10`, which replaces itself with `node` (no extra process stays). Concurrency is the smaller of 6 and half the cores. An argument that is neither an option nor an option's value must exist, else the run stops before `node`.
+3. Docs (`docs/development.md`, decision D0192.3, the warning in `BRAID.md`), then report.md with the slot comparison.
+
 ## Completion
 
 - [ ] Outside CI a test run and the test processes under it have a low priority, on Windows and on Linux; in CI the priority is unchanged
