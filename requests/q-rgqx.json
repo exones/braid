@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-23T23:25:44.821Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T23:27:57.354Z",
+      "by": "user",
+      "text": "A. One order for Working and Queued, and when over pace nothing new starts; running braids finish. The user or the PM can still send a braid back to the queue by hand. (The user, 2026-12-24.)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:27:57.356Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:27:57.356Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
