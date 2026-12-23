@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-23T22:27:53.293Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T22:28:21.149Z",
+      "by": "pm",
+      "text": "A. Merged by the PM over REST at a6286201. The install follows now; 0135/C waits for the 24 hours of the shadow log and my go. Local tests stay off, CI proves.",
+      "reason": "merged, because the live check passed, CI is green, the review is clean and the way back was tried; the user allowed merges tonight"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T22:28:21.150Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
