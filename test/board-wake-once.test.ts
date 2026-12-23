@@ -229,8 +229,9 @@ test("Retry on the second answer of a message whose first mark is still being wr
   let release = (): void => {};
   const wait = new Promise<void>((done) => (release = done));
   let marks = 0;
-  const run = (root: string, args: string[], input?: string, options?: { sent?: () => Promise<void> }) =>
+  const run = (root: string, args: string[], input?: string, options?: { sent?: () => Promise<void>; check?: unknown }) =>
     gate.run(root, args, input, {
+      ...options,
       sent: async () => {
         if (++marks === 1) {
           await wait;

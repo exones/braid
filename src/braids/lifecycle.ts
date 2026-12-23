@@ -156,15 +156,27 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
   const all = [...currentFiles(root, REQUESTS, at)];
   const files = all.filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
   const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`)).map(([, blob]) => blob));
+  const map = byId(files.map(([path]) => path), texts);
+  cache.set(root, { key, map });
+  return map;
+}
+
+/** The lifecycles these files hold, by item id; a file that doesn't parse is left out. */
+function byId(paths: readonly string[], texts: readonly (string | null)[]): ReadonlyMap<string, Lifecycle> {
   const map = new Map<string, Lifecycle>();
-  files.forEach(([path], i) => {
+  paths.forEach((path, i) => {
     const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);
     if (l !== null) {
       map.set(l.id, l);
     }
   });
-  cache.set(root, { key, map });
   return map;
+}
+
+/** `loadLifecycle` from a write's view of the record branch (0097/H). */
+export function viewLifecycle(view: BranchView): ReadonlyMap<string, Lifecycle> {
+  const paths = view.paths().filter((path) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
+  return byId(paths, view.readMany(paths));
 }
 
 /** `loadLifecycle` for the board, read without blocking the process. */
@@ -182,13 +194,7 @@ export async function loadLifecycleAsync(root: string): Promise<ReadonlyMap<stri
   }
   const files = [...(await currentFilesAsync(root, REQUESTS, at))].filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
   const texts = await catBatch(root, files.map(([, blob]) => blob));
-  const map = new Map<string, Lifecycle>();
-  files.forEach(([path], i) => {
-    const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);
-    if (l !== null) {
-      map.set(l.id, l);
-    }
-  });
+  const map = byId(files.map(([path]) => path), texts);
   cache.set(root, { key, map });
   return map;
 }

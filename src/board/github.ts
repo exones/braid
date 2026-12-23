@@ -340,16 +340,28 @@ function pick(closed: readonly RawPr[], merged: readonly RawPr[], open: readonly
  * PR merged (`braid list`, `braid view`). Any failure gives `unavailable` with the reason.
  */
 export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: number): Github {
-  let fetched = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
-  if (typeof fetched === "string") {
-    return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
+  const read = (state: "open" | "all"): RawPr[] | string => parsed(cachedGh(run, root, listArgs(state, PLAIN_FIELDS), cacheMs));
+  const all = read("all");
+  return prStates(all, isFull(all) ? read("open") : null, cacheMs);
+}
+
+/** `readPrStates` for the board, read now, without blocking the process. */
+export async function readPrStatesAsync(root: string, run: GhRunnerAsync = runGhAsync): Promise<Github> {
+  const read = async (state: "open" | "all"): Promise<RawPr[] | string> => parsed(await run(root, listArgs(state, PLAIN_FIELDS)));
+  const all = await read("all");
+  return prStates(all, isFull(all) ? await read("open") : null);
+}
+
+const isFull = (all: RawPr[] | string): boolean => typeof all !== "string" && all.length >= LIMIT;
+
+/** `open` is the list of open PRs, read only when `all` came back full; null otherwise. */
+function prStates(all: RawPr[] | string, open: RawPr[] | string | null, cacheMs?: number): Github {
+  if (typeof all === "string") {
+    return { status: { state: "unavailable", reason: all }, prs: new Map() };
   }
-  const full = fetched.length >= LIMIT;
-  if (full) {
-    fetched = withOpen(fetched, parsed(cachedGh(run, root, listArgs("open", PLAIN_FIELDS), cacheMs)));
-  }
+  const fetched = open === null ? all : withOpen(all, open);
   const of = (state: string) => fetched.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
-  return { status: { state: "ok" }, full, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
+  return { status: { state: "ok" }, full: open !== null, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
 }
 
 /** Forgets what was read, for tests. */

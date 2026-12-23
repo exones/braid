@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { runProcess, type ProcessError } from "../braids/offthread.js";
 import { childRole, dropEndedChecks, loadReviews, type ReviewRecord } from "../braids/reviews.js";
+import type { NoticeCheck } from "./notices.js";
 import { callFailure, CALL_TIMEOUT_MS, SLOW_CALL_TIMEOUT_MS } from "./timeout.js";
 import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
 import { parseSteeringTitle, parseThreadTitle, titleRepoName } from "../braids/title.js";
@@ -152,12 +153,14 @@ export interface T3Result {
   readonly queued?: boolean;
 }
 
-/** What a call may be told besides its arguments, each by name (0097/I): neither can be passed for the other. */
+/** What a call may be told besides its arguments, each by name (0097/I): none can be passed for another. */
 export interface T3CallOptions {
   /** Aborting it stops the call. */
   readonly signal?: AbortSignal | undefined;
   /** The notice gate (src/board/notices.ts) calls it right after a queued send went out; a runner that sends at once ignores it. */
   readonly sent?: (() => Promise<void>) | undefined;
+  /** What the notice gate asks right before it sends (0194/B); a runner that sends at once ignores it. */
+  readonly check?: NoticeCheck | undefined;
 }
 
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
@@ -242,6 +245,8 @@ export interface Where {
   readonly activeRun?: string | null;
   /** When that run began (ISO), when the read says it. */
   readonly runStartedAt?: string | null;
+  /** When the thread last changed (ISO), when T3 says. */
+  readonly updatedAt?: string | null;
   /** The pending questions, signed in (`t3_pending_request`); null or absent signed out or when T3 didn't give them. */
   readonly questions?: readonly PendingQuestion[] | null;
   /** True when this thread's read failed (signed in: `t3_thread_read` or its pending questions); what it waits on is unknown. */
@@ -299,6 +304,7 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       error: str(top?.["error"]),
       activeRun: str(t["activeRunId"]),
       runStartedAt: null,
+      updatedAt: str(t["updatedAt"]),
     };
   } catch {
     return null;
