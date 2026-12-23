@@ -388,7 +388,7 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
       kept += going.length - going.indexOf(g);
       break;
     }
-    const why = removeListed(base, g.path, g.files, g.keep);
+    const { why, left } = removeListed(base, g.path, g.files, g.keep);
     if (why === null) {
       lines.push(`removed ${g.what}${some(g, "kept")}`);
       removed += 1;
@@ -398,7 +398,7 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
     lines.push(`keep ${g.what}: ${why}`);
     kept += 1;
     try {
-      o.record({ ...gone, failed: why });
+      o.record({ ...gone, bytes: g.bytes - left, failed: why });
     } catch {
       // The entry recorded above stands; the line says what happened.
     }
@@ -409,22 +409,28 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
 const message = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
 
 /**
- * Removes the listed files of `unit` that aren't kept, then its folders left empty; null when that went, else why not. Only what was listed and
- * judged: a file written or changed since the listing (the texts take a while to read) stays.
+ * Removes the listed files of `unit` that aren't kept, then its folders left empty; `why` is null when that went, else why not, and `left` the bytes
+ * of the listed files still there. Only what was listed and judged: a file written or changed since the listing (the texts take a while to read)
+ * stays. One already gone (another run, or by hand) counts as removed.
  */
-function removeListed(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): string | null {
+function removeListed(base: string, unit: string, files: readonly Found[], keep: ReadonlySet<string>): { readonly why: string | null; readonly left: number } {
   let failed = 0;
   let changed = 0;
+  let left = 0;
   for (const f of files.filter((f) => !keep.has(f.rel))) {
     const path = join(base, ...f.rel.split("/"));
     try {
       if (stamp(lstatSync(path)) !== f.at) {
         changed += 1;
+        left += f.bytes;
         continue;
       }
       rmSync(path, { force: true, maxRetries: 2, retryDelay: 500 });
-    } catch {
-      failed += 1;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        failed += 1;
+        left += f.bytes;
+      }
     }
   }
   try {
@@ -435,9 +441,9 @@ function removeListed(base: string, unit: string, files: readonly Found[], keep:
     // Already gone (a file), or not empty after all: looked at below.
   }
   if (failed > 0) {
-    return `${failed} file${failed === 1 ? "" : "s"} couldn't be removed`;
+    return { why: `${failed} file${failed === 1 ? "" : "s"} couldn't be removed`, left };
   }
-  return changed > 0 || (keep.size === 0 && existsSync(unit)) ? "a file was written in it meanwhile and stays" : null;
+  return { why: changed > 0 || (keep.size === 0 && existsSync(unit)) ? "a file was written in it meanwhile and stays" : null, left };
 }
 
 /** Removes the empty folders under `dir`, deepest first; whether `dir` itself is empty then. */
