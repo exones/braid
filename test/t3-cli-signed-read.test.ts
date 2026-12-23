@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { acceptCommand, ok, world } from "./support/done-fixtures.ts";
+import { acceptCommand, brief, git, ok, world } from "./support/done-fixtures.ts";
 import { detailOf, listItem, MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -464,6 +464,17 @@ test("in a project of 2000 threads of which 20 work, status, launch, accept and 
     ...Array.from({ length: 37 }, (_, i) => thread(`sub-open-${i}`, "x", 2000 + i, child(false))),
     ...Array.from({ length: 1869 }, (_, i) => thread(`old-${i}`, "x", i, child(true))),
   ];
+  // `launch` reads T3 for a strand ready to start, whose brief and BRAID.md name a model.
+  const put = (path: string, text: string) => {
+    mkdirSync(join(w.root, path, ".."), { recursive: true });
+    writeFileSync(join(w.root, path), text);
+  };
+  put("braids/0001-alpha/B-second/brief.md", brief("0001/B", "To Do").replace("labels: []", "labels: ['kind:task', 'tier:M']"));
+  put("BRAID.md", "---\nmain: main\nci: [verify]\nmodels:\n  worker:\n    task: claude_ok / claude-sonnet-5-5 / effort=medium\n---\n");
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "a strand to launch");
+  git(w.root, "push", "-q", "origin", "braid/0001-alpha", "HEAD:refs/heads/main");
+  git(w.root, "fetch", "-q", "origin");
   for (let i = 0; i < 200; i++) {
     recordReview(w.root, "0009", `old-${i}`, undefined, null, "worker");
   }
