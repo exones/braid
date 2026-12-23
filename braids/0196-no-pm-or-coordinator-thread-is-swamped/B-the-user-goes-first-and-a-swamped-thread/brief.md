@@ -35,7 +35,7 @@ From the board: <n> messages wait in this thread, the oldest since <time>. Clear
 2. Write each message you have read to one worklist file outside the repository (the user's messages first, in their exact words), then cancel it from the queue at once, before you work on it. What you couldn't read in full stays in the queue.
 3. Work from the file: the user's messages, then the rest by braid, acting only on each braid's newest state after a look at what is still open. Decisions and merges keep their usual rules.
 4. At the end list the queue once more and treat what came after the time you noted the same way, once. The rest waits for your next turn.
-5. End with one summary; name what in the file is still to do.
+5. End with one summary: what was done, how many messages came in since the time you noted, and what in the file is still to do.
 ```
 
 - Shared: `broke.json`'s keys (`src/board/signals.ts`), also read by the size valve and the nudge: a new prefix, no change to theirs.
@@ -59,6 +59,8 @@ From the board: <n> messages wait in this thread, the oldest since <time>. Clear
   Proof: tests of the decision and of the calls to a mocked T3: 5 agents' messages then 2 of the user's give two moves in order; already in front gives none.
 - [ ] A thread with 11 waiting gets the text once at the front; none at 10, none while it stays over 3, one more after it was at 3 and is over 10 again
   Proof: a test that steps a clock through 11, 25, 12, 3, 11, also across a board restart; two swamped threads get theirs in two refreshes.
+- [ ] The text covers the user's four points: the start time is noted, messages are copied to a worklist file and cancelled at once, what came after the start time is read too, and there is only one more look
+  Proof: a test on the built text checks for each of the four, and for the count and the oldest time filled in.
 - [ ] A thread that stays swamped is told to the user once, with the numbers
   Proof: the same clock test goes on 60 minutes after the message was read: one push, the mark, no second push; the mark goes at 3.
 - [ ] A refused or failed move leaves no "clear your queue" message at the end of a queue

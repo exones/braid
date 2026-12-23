@@ -14,7 +14,7 @@ Programme pm/autonomous-dev-machine (idea 2026-12-23-ak0f). A PM's or coordinato
 
 Seen on 2026-12-23: one PM had 58 messages waiting, the oldest over 8 hours old, three of them the user's; while it worked, the queue grew to 76. T3 gives a thread one message per turn, and reports of finished helpers go ahead of everything.
 
-The user: "I think we should do it quickly because it's been like this for several times already"; "even if you unswamp and while unswamping you can receive messages and then you get another unswamping, etc. So I don't know what to do about it."
+The user: "I think we should do it quickly because it's been like this for several times already"; "even if you unswamp and while unswamping you can receive messages and then you get another unswamping, etc. So I don't know what to do about it."; "when you start the sweep, the Q messages continue to accumulate, and you should still read those that arrived after you started the sweep".
 
 ## Start here
 
@@ -32,7 +32,7 @@ Found at planning (2026-12-23; read-only, on the live T3 database, plus the tool
 The shape, after the PM's change of the goal:
 
 - **Sending less comes first**, then the safety net. Reading everything that waits in one turn is the PM's normal way at every wake (0195, a skill rule). The board's "clear your queue" message is only the safety net: once, and not again until that queue has been short. Never a chain, no repeated passes: one more look at the end, the rest at the next turn.
-- **A message is taken off the queue as soon as it is read in full and written to a worklist file**; the work goes from the file. A thread that kept its messages until the work was done let its queue grow from 58 to 76.
+- **A message is taken off the queue as soon as it is read in full and written to a worklist file**; the work goes from the file. A thread that kept its messages until the work was done let its queue grow from 58 to 76; once it copied each message to the file and cancelled it at once, it went from 78 to 3 (the PM's report). The user, on that way of working: it "works very well".
 - **A user's message is moved to the front by the board at once**, instead of the first guess "swamped when one waits over 15 minutes": no turn of the agent is needed for it. So swamped is only: more than 10 waiting.
 - **Early PR into main after 0196/A and 0196/B**: together they notice, send less and act. 0196/C works only once the skill lines below are merged. The mockup of 0196/D holds up nothing.
 - T3's database is read as before (D0110.1: temporary, may break with a T3 update): when it can't be read, the counts are unknown and the board behaves as today.
