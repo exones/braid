@@ -1,0 +1,11 @@
+{
+  "id": "0088/O",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T19:44:43.670Z",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+      "branch": "braid/0088/O-clean-keeps-what-it-can-t-be-sure-about"
+    }
+  ]
+}
