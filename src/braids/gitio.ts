@@ -14,7 +14,11 @@ export interface GitOut {
  * `core.fsmonitor=true` (one daemon per worktree otherwise).
  */
 const NO_FSMONITOR = ["-c", "core.fsmonitor=false"] as const;
-const FLAGS = ["-c", "core.quotePath=false", ...NO_FSMONITOR] as const;
+/**
+ * The settings every `git` command of braid runs with: paths unquoted, no fsmonitor daemon (0088/A), and no automatic maintenance (a fetch or
+ * push otherwise starts `maintenance run --auto` and `commit-graph write`, 0097/C). The user's own `git` commands still maintain the repository.
+ */
+const FLAGS = ["-c", "core.quotePath=false", ...NO_FSMONITOR, "-c", "maintenance.auto=false"] as const;
 const CAT_BATCH: readonly string[] = ["git", ...NO_FSMONITOR, "cat-file", "--batch"];
 
 /**
@@ -73,7 +77,7 @@ export function noteSyncGit(args: readonly string[], argv: readonly string[]): v
 /** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147): `gitSync` uses this unless a caller passes its own `maxBuffer`. */
 export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
-/** Options of `gitSync`; the rest (`core.quotePath=false`, `core.fsmonitor=false`, `windowsHide`, UTF-8 text) is the same for every caller. */
+/** Options of `gitSync`; the rest (`FLAGS`, `windowsHide`, UTF-8 text) is the same for every caller. */
 export interface GitSyncOptions {
   readonly input?: string;
   readonly env?: NodeJS.ProcessEnv;

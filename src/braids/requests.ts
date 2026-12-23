@@ -433,13 +433,15 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
  * the open requests on the branch as it is then, so two requests opened at once never share them. Any number stay open per
  * item and asker: only a wait (to the same braid, or a timed wait) or a review withdraws its asker's earlier one on the item,
  * "replaced by <handle>"; a question withdraws nothing, and the other asker's stays.
- * `replaced`: the handles of those withdrawn.
+ * `replaced`: the handles of those withdrawn. `peek` sees the branch as fetched, for what the caller would otherwise
+ * read again after the write (0097/C).
  */
-export function openRequest(root: string, request: NewRequest): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
+export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
   let code = "";
   let words: string | undefined;
   let replaced: string[] = [];
   const result = writeRecord(root, (view) => {
+    peek?.(view);
     const all = viewAll(view).requests;
     code = newCode((c) => view.has(pathOf(c)));
     const open = takenWords(all);
@@ -705,22 +707,25 @@ export async function recordEndedAsync(root: string, request: NewRequest, ending
 /** The event that closed a request, or null while it is open. */
 export const closing = (r: Pick<Request, "events">): RequestEvent | null => r.events.findLast((e) => FINAL[e.event] !== undefined) ?? null;
 
+/** The event to append, or what makes it from the request as the write finds it. */
+type EventOf = RequestEvent | ((r: Request) => RequestEvent);
+
 /**
  * Appends an event to one open request by its code (`braid eta`, the board's reminders), the `eta` field following
  * an `eta` event. Checked again inside the write: a closed request is left and returned with `added: false`. Null: no such code.
  */
-export function addEvent(root: string, code: string, event: RequestEvent): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
+export function addEvent(root: string, code: string, event: EventOf): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
   const job = addJob(code, event);
   return job.outcome(writeRecord(root, job.change));
 }
 
 /** `addEvent` for the board: the same write, without blocking the process. */
-export async function addEventAsync(root: string, code: string, event: RequestEvent): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
+export async function addEventAsync(root: string, code: string, event: EventOf): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
   const job = addJob(code, event);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-function addJob(code: string, event: RequestEvent): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
+function addJob(code: string, make: EventOf): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
   let found: Request | null = null;
   let added = false;
   return {
@@ -732,6 +737,7 @@ function addJob(code: string, event: RequestEvent): { change: Change; outcome: (
       if (found === null || !added) {
         return { files: new Map(), message: "" };
       }
+      const event = typeof make === "function" ? make(found) : make;
       const next = withEvent(event.event === "eta" && event.text !== undefined ? { ...found, eta: event.text } : found, event);
       found = next;
       return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.event}` };
