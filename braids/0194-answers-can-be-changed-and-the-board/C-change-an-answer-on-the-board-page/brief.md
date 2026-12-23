@@ -44,6 +44,14 @@ Expected size: about 400 lines in 10 files.
 
 - The record, the CLI, and when and to whom a wake is sent (0194/B); only its characters are changed here; the restart card (0194/D); the Merge button.
 
+## Plan
+
+1. Tests first, pushed in a draft PR so CI shows them red (no local tests on this PC).
+2. Wake: an answer and reason on one line as written, sent on standard input (`src/board/wake.ts`).
+3. Facts: `had` across earlier answers, a full PR list reads as unknown; Decided gets the options, the answer before and whether the agent has the new one.
+4. Page: unsent text kept in `src/board/sends.ts` (one place for where it shows), a change / late card (`web/src/Change.tsx`), Change on the sent line, the bottom line (2 minutes) and Decided rows.
+5. Demo data and facts, docs, report. Then judge the scripted run in CI.
+
 ## Completion
 
 - [ ] A correction takes two taps on an option question, with the facts on screen before the second, at desktop width and 390 px
