@@ -12,12 +12,19 @@
   "doneWhen": "pr:709",
   "pr": 709,
   "head": "4806f9b04c725c4a6a3dd0eb8b418fdec68659d0",
-  "eta": null,
+  "eta": "2026-12-23T21:34:11.744Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T19:25:47.359Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T19:34:11.744Z",
+      "by": "pm",
+      "text": "2026-12-23T21:34:11.744Z",
+      "reason": "A light live check runs at 4806f9b0; then the merge goes to the user"
     }
   ]
 }
