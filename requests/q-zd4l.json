@@ -1,0 +1,23 @@
+{
+  "code": "q-zd4l",
+  "item": "0192",
+  "kind": "review",
+  "text": "review PR #720 at 1e9e957",
+  "context": "Project braid, programme Autonomous dev machine, braid 0192 (Agents share the machine: gates wait for a slot, no stray kills).\n\n**What to merge:** PR #720 into `main`, https://github.com/exones/braid/pull/720, at 1e9e9577. Text only, no code. It changes `BRAID.md`, `AGENTS.md` and five skills, so the user merges it.\n\n**What it does**\n- The CI rule (0192/B, the user's \"Ci rule yes\"): agents run no test suite and no chosen set of test files on the user's computer. The worker gate is the type check; a worker may run the one test file it works on. CI's full suite is the proof, and nothing merges before both checks are green.\n- The skill lines (0192/A, asked for in silly-river-5s8y): gates run through `braid gate`, and an agent stops only a process it started, by its id. No skill got longer.\n\n**Checked:** three independent reviews, nothing blocking at this head; CI's full suite green on Ubuntu and Windows at this head.\n**Not checked:** no local test ran for the CI rule, so its one-file test command hasn't been tried; no fresh agent has followed the new skill lines yet.\n\n**What the merge unblocks:** the rule holds for every agent in this repository, and after the install the skill lines hold on this computer. PR #713 (the skill lines alone) is contained in it and is closed. 0192/C (Local test runs give way to other work) follows and doesn't wait for this merge.",
+  "words": "snowy island",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:720",
+  "pr": 720,
+  "head": "1e9e957792662ac2cbe357c529fc290af160b680",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:18:32.898Z",
+      "by": "coordinator"
+    }
+  ]
+}
