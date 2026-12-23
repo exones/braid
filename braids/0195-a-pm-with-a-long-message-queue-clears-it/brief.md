@@ -24,7 +24,7 @@ One new item in "Running", as close to 130 words as possible and at most about 1
 
 - **When:** at every wake where more than one message waits in the PM's own queue, all of them together in this turn; also when the user or the board asks.
 - **How:** note the start time. The user's messages first. Holds and pauses are applied before any launch, steer or merge. Then the rest by braid, acting only on each braid's newest state, after a look at what is still open. Decisions and merges keep their usual rules.
-- **Cancel:** read a message in full, add it to a worklist file (run id, sender, what it asks, state; handles, PR heads and links exactly; the user's messages in their exact words, at the top), never overwriting open entries, then cancel it from the queue at once and work from the file. A message not read in full stays in the queue, as do all of the user's: `t3_queue` shows no attachments, so a cancel could lose a screenshot. The user's are still read first and written to the file verbatim. A kept message arrives again later as its own turn; once handled (the file says it is done), it isn't acted on twice. The file lies where a compaction or a fresh session finds it, never in a commit; a hand-off names it while it has open entries. After a compaction the PM goes on from the file.
+- **Cancel:** read a message in full, add it to a worklist file (run id, sender, what it asks, state; handles, PR heads and links exactly; the user's messages in their exact words, at the top), never overwriting open entries, then cancel it from the queue at once and work from the file. A message not read in full stays in the queue, as does any that may be the user's: `t3_queue` shows no sender or attachments, so a cancel could lose a screenshot. The user's are still read first and written to the file verbatim. A kept message arrives again later as its own turn; once handled (the file says it is done), it isn't acted on twice. The file lies where a compaction or a fresh session finds it, never in a commit; a hand-off names it while it has open entries. After a compaction the PM goes on from the file.
 - **What arrived meanwhile:** before ending, list the queue once more and take in the user's messages and anything that changes an answer just given. The rest waits for the next turn, which again takes everything together. No repeated passes.
 - **End** with one summary to the user.
 - **Prevent:** a short command (an answer, a plan line, a request) is run in the PM's own turn, not by a helper.
@@ -32,7 +32,7 @@ One new item in "Running", as close to 130 words as possible and at most about 1
 
 Nothing else in the skill changes. No code.
 
-The PM changed this on 2026-12-23, after the brief was written (log, `Decided:`): when (every wake, not above 10), what arrived meanwhile (one more look, not up to three passes), still growing (new), cancel (after writing to the file, not after dealing with it; never the user's messages) and the length (was at most about 130 words).
+The PM changed this on 2026-12-23, after the brief was written (log, `Decided:`): when (every wake, not above 10), what arrived meanwhile (one more look, not up to three passes), still growing (new), cancel (after writing to the file, not after dealing with it; never one that may be the user's) and the length (was at most about 130 words).
 
 ## Plan
 
