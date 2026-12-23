@@ -156,6 +156,9 @@ const BROKEN: Record<string, (root: string) => void> = {
   "a missing BRAID.md": (root) => rmSync(join(root, "BRAID.md")),
   "a BRAID.md in a merge conflict": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\n<<<<<<< HEAD\nlimits:\n  weekly: 2% left\n=======\nlimits:\n  weekly: 3% left\n>>>>>>> other\n---\n`),
   "a lost indent under limits:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\nweekly: 2% left\n---\n`),
+  "an indented limits:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\n  limits:\n    weekly: 2% left\n---\n`),
+  "a lost limits: line": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\n  weekly: 2% left\n---\n`),
+  "limits: misspelt as limit:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimit:\n  weekly: 2% left\n---\n`),
   "an emptied limits: block": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  # weekly: 2% left\n---\n`),
   "a front matter that no longer closes": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  weekly: 2% left\n`),
   "a directory in BRAID.md's place": (root) => {

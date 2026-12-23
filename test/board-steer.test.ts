@@ -1208,3 +1208,42 @@ test("a project the pause step can't read is skipped with one warning over sever
   }
   assert.equal(warnings.filter((w) => w.includes("the limits pause skips")).length, 1, warnings.join("\n"));
 });
+
+// 0135/I: a listed project whose folder is missing from the start is left out of the step, and every other project's step goes on.
+for (const order of ["first", "last"] as const) {
+  test(`a missing project handed to the pause step ${order} stops nobody: the healthy one is paused, counted, held and resumed, with one warning`, async () => {
+    const { root, caches } = project();
+    cache(caches, "claude", 99, NOW);
+    cache(caches, "codex", 20, NOW);
+    setPause(root, { braid: "0071", reason: "hold", words: "freeze", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", by: "pm", at: NOW.toISOString() });
+    const shown = new Map<string, unknown>();
+    const t3 = fakeT3({ shown: (id) => shown.get(id) });
+    const clock = { now: NOW };
+    const warnings: string[] = [];
+    const s = steerer({ home: HOME, t3: t3.run, now: () => clock.now, caches, warn: (l: string) => warnings.push(l) });
+    const gone = join(scratch, "gone-project");
+    const missing = () => s.observe({ name: "gone-project", root: gone, repo: "gone", folder: () => gone }, { braids: [], t3: threads(), sig: { plans: [] }, board: { braids: [], limits: null, programmes: [] } });
+    const healthy = () => s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, threads(), false));
+    const tick = async () => {
+      for (const observe of order === "first" ? [missing, healthy] : [healthy, missing]) {
+        observe();
+      }
+      await s.idle();
+    };
+    const limitPause = () => records(root).find((r: { braid: string }) => r.braid === "0070");
+    await tick();
+    assert.equal(limitPause()?.reason, "limit", warnings.join("\n"));
+    assert.ok(t3.texts().some((c) => c.args[2] === "work-71" && /^Hold from the PM: /.test(c.input ?? "")), "the held braid's worker got the hold text");
+    shown.set(COORD, ANSWERED());
+    shown.set(WORK, ANSWERED());
+    clock.now = later(3);
+    await tick();
+    assert.equal(limitPause()?.replies.outcome, "paused", "the replies are counted");
+    clock.now = later(60);
+    cache(caches, "claude", 2, clock.now);
+    await tick();
+    assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
+    assert.equal(warnings.filter((w) => w.includes("gone-project")).length, 1, warnings.join("\n"));
+    assert.equal(warnings.filter((w) => w.includes("the limits pause failed")).length, 0, warnings.join("\n"));
+  });
+}
