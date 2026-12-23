@@ -241,6 +241,46 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   assert.equal(s.sent.length, 1);
 });
 
+test("a PM whose turns keep failing is nudged once more, then reads stalled: a running turn says nothing of how the last one ended", async () => {
+  const w = world();
+  const s = sender();
+  const run = async (m: number, pm: string) => {
+    const r = pmRefresh(w.root, at(m), pm);
+    await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  await run(0, "idle");
+  await run(10, "idle");
+  assert.equal(s.sent.length, 1);
+  // The nudged turn fails: news once, nudged again ten minutes on. Every later turn fails too.
+  await run(11, "running");
+  await run(12, "failed");
+  await run(22, "failed");
+  assert.equal(s.sent.length, 2);
+  await run(23, "running");
+  await run(24, "failed");
+  await run(35, "failed");
+  const late = await run(45, "failed");
+  assert.equal(s.sent.length, 2, "no further nudge");
+  assert.equal(late.need.kind, "stalled");
+});
+
+test("a nudged programme set stopped and later resumed, with nothing else changed, is nudged again", async () => {
+  const w = world();
+  const s = sender();
+  const run = async (m: number, state: string) => {
+    const r = pmRefresh(w.root, at(m), "idle", state);
+    await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  await run(0, "running");
+  await run(10, "running");
+  await run(11, "stopped");
+  await run(12, "running");
+  await run(22, "running");
+  assert.equal(s.sent.length, 2);
+});
+
 test("a held programme is never nudged", async () => {
   const w = world();
   const s = sender();
