@@ -1,0 +1,25 @@
+{
+  "code": "q-fpse",
+  "item": "0088",
+  "kind": "decision",
+  "text": "Should the board's hourly clean be on by default in every project?",
+  "context": "Project braid, programme Autonomous dev machine, braid 0088 (braid tidies up after itself in T3).\n\nThe board will run `braid clean` by itself once an hour in every project it acts for: it removes the worktrees and local branches of finished, merged and pushed work. 0088/K (braid clean never removes a folder an idle T3 thread still has) is merged into the braid branch, so a folder that a T3 thread still has is kept. An early PR brings this to main. 0088/M (The board's hourly clean has its own off switch) adds `clean-sweep: off` in a project's BRAID.md.\n\nThe question: should the hourly clean be on by default in every project, or off until a project turns it on? On means the board starts cleaning the other projects within an hour after the install. 0088/G, which built it, was agreed as on. Work goes on with A meanwhile; the answer is needed before the early PR merges.\n\nChecked: a dry run on this repository, 56 worktrees would go, none with a thread other than the finished items' own stopped children.",
+  "options": [
+    "On by default everywhere",
+    "Off until turned on"
+  ],
+  "words": "sleepy monkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T07:49:43.668Z",
+      "by": "coordinator"
+    }
+  ]
+}
