@@ -8,9 +8,10 @@ import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type Pro
 import { threadShort } from "../braids/logs.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
-import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
+import { claimOwed, clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readGithub, runGh, type GhRunner } from "../board/github.js";
 import { lineFirst, sendGo, type GoReply } from "../board/holding.js";
+import { sendOwed } from "../board/released.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlans, readPlansSync } from "../board/plans.js";
@@ -292,6 +293,15 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
     throw new UsageError(ALL_HOLDS_USAGE);
   }
   readablePauses(root);
+  const claim = claimOwed(root, null);
+  try {
+    return await goAllClaimed(root, options, claim.done);
+  } finally {
+    claim.done();
+  }
+}
+
+async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => void): Promise<string> {
   const run = options.t3 ?? runT3;
   // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
   const t3 = await readT3(root, { run });
@@ -302,7 +312,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   // The line first, while they are still held (0190/L).
   const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, readPlansSync(root), now)?.programme == null).map((p) => p.braid), options.gh);
   if (!goAll(root).on) {
-    return "no hold made by Hold all; nothing changed\n";
+    return `no hold made by Hold all; nothing changed\n${await owedLine(root, null, options, unclaim)}`;
   }
   const still = stillHeld(root, under, readPlansSync(root), now);
   const gone = under.filter((p) => !still.has(p.braid));
@@ -320,6 +330,15 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
     ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
   ];
   return noGo(out, `${lines.join("\n")}\n`);
+}
+
+/** A release with nothing left to do sends again only the go texts known not to have arrived (0190/L); the line saying so, or "". */
+async function owedLine(root: string, braids: readonly string[] | null, options: PauseOptions, unclaim: () => void): Promise<string> {
+  // This command's own claim goes first: the entries are claimed again, one sender at a time.
+  unclaim();
+  const read = (numbers: readonly string[]) => ({ braids: live(root, numbers.flatMap((n) => loadKnownBraids(root, n)), options.gh ?? runGh), prs: new Map() });
+  const sent = await sendOwed({ t3: options.t3 ?? runT3 }, root, braids, read, options.now ?? new Date());
+  return sent === 0 ? "" : `sent the go text to ${sent} thread${sent === 1 ? "" : "s"} it had not reached\n`;
 }
 
 /**
@@ -389,6 +408,16 @@ export async function resumeLimitCommand(root: string, args: readonly string[], 
  * programme's hold, Hold all) is refused with the commands that say what is meant, and nothing changes (0180); `--only` is one of them.
  */
 async function releaseBraid(root: string, braid: string, only: boolean, options: PauseOptions): Promise<string> {
+  // The running board leaves this braid's go texts to this command (0190/L).
+  const claim = claimOwed(root, [braid]);
+  try {
+    return await releaseClaimed(root, braid, only, options, claim.done);
+  } finally {
+    claim.done();
+  }
+}
+
+async function releaseClaimed(root: string, braid: string, only: boolean, options: PauseOptions, unclaim: () => void): Promise<string> {
   readablePauses(root);
   const now = options.now ?? new Date();
   const by = (over: NonNullable<ReturnType<typeof switchesOver>>): string => (over.programme === null ? "Hold all" : `its programme pm/${over.programme.slug}`);
@@ -416,7 +445,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
       const limit = clearPause(root, braid);
       if (limit === null) {
         markNoChange();
-        return `${braid} was not paused; nothing changed\n`;
+        return `${braid} was not paused; nothing changed\n${await owedLine(root, [braid], options, unclaim)}`;
       }
       const task = limit.task === null ? "" : `; if scheduled task ${limit.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${limit.thread} later`;
       return `${braid} resumed: cleared ${statusLine(pauseView(limit, now), now)}${task}\n`;
@@ -444,6 +473,15 @@ function sentLines(sent: GoReply): string {
 
 /** `braid resume --programme <slug>` and `braid release --programme <slug> [--first <n>]` (0180): ends the programme's hold and sends the go texts. */
 async function releaseProgrammeCommand(root: string, slug: string, first: string | undefined, usage: string, options: PauseOptions): Promise<string> {
+  const claim = claimOwed(root, null);
+  try {
+    return await programmeReleased(root, slug, first, usage, options, claim.done);
+  } finally {
+    claim.done();
+  }
+}
+
+async function programmeReleased(root: string, slug: string, first: string | undefined, usage: string, options: PauseOptions, unclaim: () => void): Promise<string> {
   const front = first === undefined ? undefined : braidOf(root, first, usage);
   readablePauses(root);
   const run = options.t3 ?? runT3;
@@ -455,7 +493,7 @@ async function releaseProgrammeCommand(root: string, slug: string, first: string
       throw new UsageError(`${slug} is not held; nothing changed (braid queue ${front} --at 1 puts ${front} first in its line)`);
     }
     markNoChange();
-    return `${slug}: not held; nothing changed\n`;
+    return `${slug}: not held; nothing changed\n${await owedLine(root, null, options, unclaim)}`;
   }
   const said = `${slug} released${out.gone.length === 0 ? "" : `: ${out.gone.map((p) => p.braid).join(", ")}`}; a braid's own hold stays\n`;
   const sent = await sendGo(run, root, out.gone, slug, t3.status.state === "ok" ? t3 : undefined, null, out.pm, out.stays, new Set(out.stays), options.gh, false, out.line);

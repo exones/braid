@@ -210,6 +210,74 @@ test("finding 1: the board's late go, read while a release in another process is
   assert.match(last(b.sends), QUEUED);
 });
 
+test("finding 2: a go lost with a process killed before its texts left is sent by the restarted board, once", async () => {
+  const root = demo();
+  hold(root);
+  const before = board(root);
+  await before.tick();
+  assert.match(last(before.sends), /^Hold from /);
+  assert.deepEqual(elsewhere(root, { die: true }).now(), []);
+  const restarted = board(root);
+  await restarted.tick();
+  assert.match(last(restarted.sends), QUEUED);
+  await restarted.tick();
+  assert.equal(restarted.sends.filter((s) => s.thread === CO).length, 1);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+test("finding 2: a second release sends the go a killed one lost, and only that once", async () => {
+  const root = demo();
+  hold(root);
+  const b = board(root);
+  await b.tick();
+  elsewhere(root, { die: true }).now();
+  const said = await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  assert.match(said, /^0011 was not paused; nothing changed\nsent the go text to 2 threads it had not reached\n$/);
+  assert.match(last(b.sends), QUEUED);
+  assert.equal(await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh }), "0011 was not paused; nothing changed\n");
+});
+
+test("finding 2: a hold text in flight that the release's go overtakes, then the board is killed: the restarted board sends the go", async () => {
+  const root = demo();
+  hold(root);
+  const release = elsewhere(root);
+  writeFileSync(join(scratch, "killed.mjs"), `
+    import { spawnSync } from "node:child_process";
+    import { writeFileSync } from "node:fs";
+    const { steerer } = await import(${JSON.stringify(dist("board/steerer.js"))});
+    const { readInputs, readStartContext } = await import(${JSON.stringify(dist("board/inputs.js"))});
+    const { deriveBoard } = await import(${JSON.stringify(dist("board/model.js"))});
+    const { readPlans } = await import(${JSON.stringify(dist("board/plans.js"))});
+    const { readSignals } = await import(${JSON.stringify(dist("board/signals.js"))});
+    const { loadLiveBraids } = await import(${JSON.stringify(dist("braids/branches.js"))});
+    const root = ${JSON.stringify(root)};
+    const run = async (_root, a, input) => {
+      if (a[1] !== "send") return { status: 1, stdout: "", stderr: "not here" };
+      // The release runs whole while this hold text is on its way; the text then arrives, and the board dies.
+      const r = spawnSync(process.execPath, [${JSON.stringify(release.script)}], { cwd: root, encoding: "utf8", env: ${JSON.stringify(release.env)} });
+      writeFileSync(${JSON.stringify(join(scratch, "killed.json"))}, JSON.stringify({ status: r.status, stderr: r.stderr, hold: input }));
+      process.exit(0);
+    };
+    const c = { id: ${JSON.stringify(CO)}, link: null, provider: "claude", model: null };
+    const t3 = { status: { state: "ok" }, coordinators: new Map(), idleCoordinators: new Map([["0011", c]]), threads: new Map(), idle: new Map(), states: new Map(), links: new Map() };
+    const gh = { status: { state: "ok" }, prs: new Map() };
+    const s = steerer({ t3: run, warn: () => {} });
+    const read = await readInputs({ braids: () => loadLiveBraids(root), github: () => gh, t3: async () => t3, signals: (g) => readSignals(root, g), plans: () => readPlans(root), start: () => readStartContext(root) });
+    const board = deriveBoard("repo", read.braids, read.github, read.t3, read.sig, read.start).board;
+    s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: read.braids, github: gh, t3, board, sig: read.sig });
+    await s.idle();
+  `);
+  const r = spawnSync(process.execPath, [join(scratch, "killed.mjs")], { cwd: root, encoding: "utf8", env: release.env });
+  assert.equal(r.status, 0, r.stderr);
+  const killed = JSON.parse(readFileSync(join(scratch, "killed.json"), "utf8"));
+  assert.equal(killed.status, 0, killed.stderr);
+  assert.match(killed.hold, /^Hold from /);
+  assert.match(last(release.sends()), QUEUED, "the release's own go left before the hold text arrived");
+  const restarted = board(root);
+  await restarted.tick();
+  assert.match(last(restarted.sends), QUEUED);
+});
+
 test("finding 3: a late go T3 refuses twice shows as an FYI on the board", async () => {
   const root = demo();
   hold(root);
@@ -230,4 +298,18 @@ test("finding 3: a late go T3 refuses twice shows as an FYI on the board", async
   assert.match(fyi[0].context, /0011 coordinator thread co-0011 couldn't be reached \(the send failed twice\)/);
   await b.tick();
   assert.equal(tries, 2, "reported once, not tried again");
+});
+
+test("an ordinary release sends each agent one go, from the command and then from the board", async () => {
+  const root = demo();
+  hold(root);
+  const b = board(root);
+  await b.tick();
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  await b.tick();
+  await b.tick();
+  const goes = b.sends.filter((s) => s.input.startsWith("Go from "));
+  assert.deepEqual(goes.map((s) => s.thread).sort(), [...new Set(goes.map((s) => s.thread))].sort());
+  assert.deepEqual(goes.filter((s) => s.thread === CO).length, 1);
+  assert.deepEqual(owedGoes(root), []);
 });

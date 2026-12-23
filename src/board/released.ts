@@ -4,7 +4,7 @@
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { loadPublicHolds, primeHolds } from "../braids/holdrecord.js";
 import { lastMove, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { claimOwed, knownPauses, owedGoes, reasonOf, settleOwed, type Owed, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { openRequest } from "../braids/requests.js";
 import { planRuns } from "../braids/sprinters.js";
 import type { Braid } from "../braids/store.js";
@@ -117,9 +117,10 @@ async function sendLate(s: Sender, root: string, to: { readonly item: string; re
 /**
  * One thread's go, late: after a hold text to it (0086/E), or owed since a killed process. Nothing while the braid is held. A limit
  * pause the Go put back keeps its own threads waiting (`limitReaches`). A braid the record now says is Dropped gets nothing, and one
- * in the backlog the backlog text, not a go: its release resumes nothing. `held`: the braid is still held.
+ * in the backlog the backlog text, not a go: its release resumes nothing. `held`: the thread is still owed its go. `own`: the caller
+ * sent the hold text that was in flight.
  */
-export async function lateGo(s: Sender, root: string, braid: string, t: PauseTarget, read: () => Read, at: Date): Promise<"held" | "done"> {
+export async function lateGo(s: Sender, root: string, braid: string, t: PauseTarget, read: () => Read, at: Date, own = false): Promise<"held" | "done"> {
   await reread(s, root);
   const all = knownRecords(s, root);
   if (all === null || (await holdsNow(root, all, [braid], at)).has(braid)) {
@@ -137,11 +138,12 @@ export async function lateGo(s: Sender, root: string, braid: string, t: PauseTar
     const unstarted = t.kind === "coordinator" && waiting === null && unstartedIn(known, braid, life);
     await sendLate(s, root, { item: t.item, kind: t.kind, thread: t.thread }, moved === "backlog" ? backlogText(braid, null) : releasedText(braid, t, { limit: waiting, unstarted, line }));
   }
+  settleOwed(root, [braid], t.thread, own);
   return "done";
 }
 
 /** A PM's late go: one text naming the braids of `braids` whose hold is gone, with their places. Returns the braids still held. */
-export async function latePmGo(s: Sender, root: string, thread: string, braids: readonly string[], at: Date): Promise<readonly string[]> {
+export async function latePmGo(s: Sender, root: string, thread: string, braids: readonly string[], at: Date, own = false): Promise<readonly string[]> {
   await reread(s, root);
   const pauses = knownRecords(s, root);
   if (pauses === null) {
@@ -166,8 +168,50 @@ export async function latePmGo(s: Sender, root: string, thread: string, braids: 
       const plans = await readPlans(root).catch(() => []);
       await sendLate(s, root, to(go), pmGoText(go, null, "user", limited.filter((l) => go.includes(l.braid)), go.flatMap((b) => lineOf(plans, b) ?? [])));
     }
+    settleOwed(root, released, thread, own);
   }
   return braids.filter((b) => holds.has(b));
+}
+
+/**
+ * The go texts still owed for these braids (null: all) whose hold is gone and that no other process is sending (0190/L): the running
+ * board's at each refresh, and a second release's. Returns how many threads were sent to.
+ */
+export async function sendOwed(s: Sender, root: string, braids: readonly string[] | null, read: (braids: readonly string[]) => Read, at: Date = new Date()): Promise<number> {
+  const due = owedGoes(root).filter((o) => braids === null || braids.includes(o.braid));
+  if (due.length === 0) {
+    return 0;
+  }
+  await reread(s, root);
+  const pauses = knownRecords(s, root);
+  if (pauses === null) {
+    return 0;
+  }
+  const holds = await holdsNow(root, pauses, due.map((o) => o.braid), at);
+  const free = [...new Set(due.filter((o) => !holds.has(o.braid)).map((o) => o.braid))];
+  if (free.length === 0) {
+    return 0;
+  }
+  const { claimed, done } = claimOwed(root, free, true);
+  try {
+    const threads = new Set<string>();
+    const pms = new Map<string, Owed[]>();
+    let source: Read | null = null;
+    for (const o of claimed) {
+      if (o.kind === "pm") {
+        pms.set(o.thread, [...(pms.get(o.thread) ?? []), o]);
+      } else if ((await lateGo(s, root, o.braid, { thread: o.thread, kind: o.kind, item: o.item }, () => (source ??= read(free)), at)) === "done") {
+        threads.add(o.thread);
+      }
+    }
+    for (const [thread, theirs] of pms) {
+      await latePmGo(s, root, thread, theirs.map((o) => o.braid).sort(), at);
+      threads.add(thread);
+    }
+    return threads.size;
+  } finally {
+    done();
+  }
 }
 
 /**

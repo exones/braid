@@ -23,10 +23,10 @@ import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { primeHolds } from "../braids/holdrecord.js";
-import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
-import { holdsNow, lateGo, latePmGo, reread, type Read, type Sender } from "./released.js";
+import { holdsNow, lateGo, latePmGo, reread, sendOwed, type Read, type Sender } from "./released.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
 import type { Good } from "./feed.js";
@@ -618,17 +618,23 @@ ${c.pause.provider ?? ""}`;
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
    * last word (`lateGo`, src/board/released.ts). With a newer hold recorded, or an unreadable hold file (unknown, 0086/F), nothing more.
    */
-  const goAfter = (root: string, braid: string, t: PauseTarget): Promise<"held" | "done"> => lateGo(sender, root, braid, t, () => readOf(root), now());
-  /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. */
+  const goAfter = (root: string, braid: string, t: PauseTarget): Promise<"held" | "done"> => lateGo(sender, root, braid, t, () => readOf(root), now(), true);
+  /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. The thread is owed a go from before the send (0190/L). */
   const holdSend = async (root: string, braid: string, t: PauseTarget, text: string): Promise<boolean> => {
+    oweGo(root, [{ braid, thread: t.thread, kind: t.kind, item: t.item }], true);
     const ok = await send(root, t.thread, text);
-    await goAfter(root, braid, t);
+    if ((await goAfter(root, braid, t)) === "held") {
+      landed(root, braid, t.thread);
+    }
     return ok;
   };
   /** The PM's hold text for these braids, then the rule above: one go text naming the braids whose hold went meanwhile. */
   const pmHoldSend = async (root: string, thread: string, braids: readonly string[], text: string): Promise<boolean> => {
+    oweGo(root, braids.map((braid) => ({ braid, thread, kind: "pm" as const, item: braid })), true);
     const ok = await send(root, thread, text);
-    await latePmGo(sender, root, thread, braids, now());
+    for (const braid of await latePmGo(sender, root, thread, braids, now(), true)) {
+      landed(root, braid, thread);
+    }
     return ok;
   };
 
@@ -707,6 +713,8 @@ ${c.pause.provider ?? ""}`;
           continue; // Go came already: nothing to stop or send
         }
         const stopped = new Set(await stopAll([held], at, `braid board: hold of braid ${p.braid}`, mcp));
+        // A stopped thread waits for a go from now, whether or not its hold text gets sent.
+        oweGo(root, targets.filter((t) => stopped.has(t.thread)).map((t) => ({ braid: p.braid, thread: t.thread, kind: t.kind, item: t.item })), false);
         const failed: string[] = [];
         for (const [i, x] of targets.entries()) {
           if (!(await stillHeld(root, p.braid, replies.sent))) {
@@ -903,6 +911,13 @@ ${c.pause.provider ?? ""}`;
     }
   };
 
+  /** 2a. Go texts still owed (0190/L): a released thread a killed board or command never told gets its go. */
+  const owed = async (seen: readonly Seen[], repos: ReadonlySet<string>): Promise<void> => {
+    for (const s of seen.filter((x) => repos.has(x.project.root) && x.good.t3.status.state === "ok")) {
+      await sendOwed(sender, s.project.root, null, () => readOf(s.project.root), now());
+    }
+  };
+
   /** Takes or renews this board's leases: the repositories it acts for, and a test of the provider accounts it acts for. */
   const leases = (seen: readonly Seen[]): { repos: Set<string>; acts: (provider: string | null) => boolean } => {
     const acting = opts.acting;
@@ -964,6 +979,7 @@ ${c.pause.provider ?? ""}`;
       await still(readable, at, acts, repos, mcp);
       await look(readable, at, repos, mcp);
       await resume(readable, at, acts);
+      await owed(readable, repos);
       await hold(readable, at, repos, mcp);
       await pause(readable, at, acts, mcp);
       blind(seen, at, acts);
