@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-23T23:24:02.274Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T23:25:40.956Z",
+      "by": "pm",
+      "text": "Replaced by a question with a smaller first step, after weighing the cons"
     }
   ]
 }
