@@ -26,14 +26,15 @@ Read in T3's code and database on 2026-12-23, read-only, nothing sent or cancell
 
 - **One query gives every waiting message**: thread, run id, time, writer, full text. 1 to 23 ms with 79 waiting, no process, no call per thread. It must name T3's partial index (`status IN ('queued', 'preparing', 'starting', 'running', 'waiting') AND status = 'queued'`); `status = 'queued'` alone scans every run: 0.4 to 1.0 s.
 - **Who wrote it.** The user: `createdBy` is `user`. An agent: `senderThreadId` is set. The board's own messages (answers, Hold, Go, reminders) and scheduled ones have no `senderThreadId`; a helper's report has `delegatedCompletion`, a notification `notification`. In the newest 3,000 no agent's message had an attachment or more than 16,000 characters.
+- **A message sent with mode `queue` lands last among the messages**, and the send gives its run id.
 - **Order.** T3 keeps three lanes (helpers' reports, notifications, messages) and each time takes the oldest of the three first in line; only messages can be reordered. So a helper's report isn't always first, but one older than the message in front goes before it. The board can't change that.
 - **Cancel** is refused once the message has started ("is not queued"), and so are edit and reorder. A cancelled message keeps its full text in T3's database: 201 of 201 cancelled before their start had it. That is a second copy.
 - **May the board's T3 sign-in cancel in another thread? By T3's code, yes; not tried.** `t3_queue` passes the same check (`writesThreads`) as `t3_thread_organize`, which the board already uses on other threads with this sign-in. 0196/B tries it first, on a scratch thread.
 
 The shape:
 
-- **By code, bounded, never lost.** A sweep takes exactly the messages waiting at one moment. Each is on disk before it is cancelled. The details and the cases are in 0196/B.
-- **At most one message of the board waits in a thread**; it is edited, never followed by a second. So a sweep never triggers a sweep, and needs no "not again until short" rule. "Short again" now only ends the alarm.
+- **By code, bounded, never lost.** The user's order (2026-12-23): "queue sweep start message first, Check where it landed. Save all the messages before it in the queue and then remove those. Like this, it's safe". That message is the boundary: nothing behind it is touched, and it ends up in front by itself. Each message is on disk before it is cancelled. The details and the cases are in 0196/B.
+- **At most two messages of the board wait in a thread**: one with its notices (0196/A, edited) and one that points to the worklist (0196/B). So a sweep never triggers a sweep, and needs no "not again until short" rule. "Short again" now only ends the alarm.
 - **The user's messages stay in the queue, at its front**, and are never swept.
 - **The agent** reads the file at the start of its turn, handles what it holds then, newest state per braid first, and ends the turn, so the user can get in between.
 - **Early PR into main after 0196/A and 0196/B.**
@@ -67,7 +68,7 @@ Related braids:
 
 ## Completion
 
-- [ ] The running board knows what waits in every PM's and coordinator's thread, with one query per refresh, and keeps at most one waiting message of its own there; no reminder while messages are unread
+- [ ] The running board knows what waits in every PM's and coordinator's thread, with one query per refresh, and keeps at most one waiting message with its notices there; no reminder while messages are unread
   Proof: 0196/A's tests; the live check compares one thread's number with `t3_queue` list in the same minute.
 - [ ] The user's messages wait behind no message that can be overtaken, and are never swept
   Proof: 0196/A's and 0196/B's tests; the live check on a scratch thread.
