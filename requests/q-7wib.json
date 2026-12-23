@@ -27,6 +27,25 @@
       "at": "2026-12-23T19:33:07.170Z",
       "by": "pm",
       "text": "A: move the load measurement, unchanged, to the braid, so it must pass before anything of 0097/D reaches main. Merging into the braid's own branch is easy to undo, and heavy load runs are stopped on this PC anyway. It moves a Completion box, so it is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T19:41:26.266Z",
+      "by": "user",
+      "text": "A. Move the load measurement, unchanged, to the braid, to be met before its final PR into main; merge #676."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:41:26.268Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:41:26.268Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
