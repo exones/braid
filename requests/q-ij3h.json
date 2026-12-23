@@ -1,0 +1,21 @@
+{
+  "code": "q-ij3h",
+  "item": "0190",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, with the go for 0190/E, F and G",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). Strands A, B, C, D and K are merged into the braid branch; E, F and G are next and start once #678 (0187, Sweep #2) is in main. This coordinator session is long, so the hand-off is written at 987a94aad on the braid branch. A fresh session is needed to launch E, F and G. It can start with the go for them; nothing runs until then.",
+  "words": "yellow kettle",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T03:18:26.351Z",
+      "by": "coordinator"
+    }
+  ]
+}
