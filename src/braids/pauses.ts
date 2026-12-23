@@ -361,11 +361,6 @@ export interface Owed {
 const owedKey = (o: Pick<Owed, "braid" | "thread">): string => `owed/${o.braid}/${o.thread}`;
 /** How long another process's mark counts: past it, its pid may be another program's. */
 const BUSY_MS = 10 * 60_000;
-/**
- * How long a write of the owed entries waits for the lock: longer than a killed holder's lock takes to read as stale (30 s), so a
- * lost process costs no entry (a lost `settleOwed` is a second go, a lost `oweGo` no memory of one).
- */
-const OWED_WAIT_MS = 45_000;
 /** The marks this process holds now. */
 const marks = new Set<string>();
 const markKey = (file: string, o: Owed, field: "flight" | "claim"): string => `${file}\n${owedKey(o)}\n${field}`;
@@ -433,8 +428,6 @@ function editOwed(root: string, change: (o: Owed, file: string) => Owed | null, 
         }
       },
       "the pauses store",
-      undefined,
-      OWED_WAIT_MS,
     );
   } catch {
     // the lock or the disk: the send goes on; only the memory of it is lost
@@ -455,10 +448,9 @@ export function landed(root: string, braid: string, thread: string): void {
 /**
  * A go reached these braids' entries (of `thread`, or all), or its failure is reported: they are owed nothing more. One with a hold
  * text still in flight stays, as that text may land after the go, unless `own` (the sender of that hold text says it has returned).
- * `keep`: entries the caller knows are still owed.
  */
-export function settleOwed(root: string, braids: readonly string[], thread: string | null = null, own = false, keep: (o: Owed) => boolean = () => false): void {
-  editOwed(root, (o, file) => (!braids.includes(o.braid) || (thread !== null && o.thread !== thread) || (!own && busy(file, o, "flight")) || keep(o) ? o : null));
+export function settleOwed(root: string, braids: readonly string[], thread: string | null = null, own = false): void {
+  editOwed(root, (o, file) => (!braids.includes(o.braid) || (thread !== null && o.thread !== thread) || (!own && busy(file, o, "flight")) ? o : null));
 }
 
 /**
