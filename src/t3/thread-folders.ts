@@ -1,6 +1,6 @@
 // Which T3 thread has a folder, for `braid clean` (0088/K): from T3's database (store.ts), because T3's thread lists name no folder. One read
 // answers for every folder. The rule is keep: a thread that is neither archived nor deleted keeps the folder it is in, whatever its state or
-// title, and so does anything the read can't tell (no database, a changed layout, a thread with no folder that may be in this one).
+// title; an archived or deleted one keeps it while it still works (0088/P); and so does anything the read can't tell (no database, a changed layout, a thread with no folder that may be in this one).
 // The board's archiving asks the same `childGoesOn` (src/board/orphans.ts, 0088/O). A value of a type or a word T3 doesn't write today counts
 // as "goes on" or "can't tell", never as "free"; the values T3 writes were read from a real database (0088/O, report.md).
 import { statSync } from "node:fs";
@@ -37,6 +37,8 @@ interface StoredThread {
   readonly id: string;
   /** Neither archived nor deleted. */
   readonly open: boolean;
+  /** Keeps the folder it is in: it is open, or it or a subagent of it still works. */
+  readonly holds: boolean;
   /** The thread it is a subagent of; null for a top-level thread and a fork. */
   readonly parent: string | null;
   /** The thread that waits for its work: its parent, but for a fork. A relationship braid doesn't know counts here and not as a subagent. */
@@ -83,7 +85,7 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
       json_type(payload_json, '$.lineage') AS lineage, json_type(payload_json, '$.lineage.parentThreadId') AS hasParent, json_extract(payload_json, '$.lineage.parentThreadId') AS parent,
       json_type(payload_json, '$.lineage.relationshipToParent') AS hasRel, json_extract(payload_json, '$.lineage.relationshipToParent') AS rel FROM ${THREADS}`),
     roots: select(`SELECT project_id AS id, workspace_root AS root FROM ${PROJECTS}`),
-    sessions: select(`SELECT s.thread_id AS id, json_extract(s.payload_json, '$.cwd') AS cwd FROM ${SESSIONS} s JOIN ${THREADS} t ON t.thread_id = s.thread_id WHERE t.archived_at IS NULL AND t.deleted_at IS NULL AND json_extract(t.payload_json, '$.worktreePath') IS NULL`),
+    sessions: select(`SELECT s.thread_id AS id, json_extract(s.payload_json, '$.cwd') AS cwd FROM ${SESSIONS} s JOIN ${THREADS} t ON t.thread_id = s.thread_id WHERE json_extract(t.payload_json, '$.worktreePath') IS NULL`),
     runs: select(`SELECT thread_id AS id, status, ifnull(json_type(payload_json, '$.workspacePreparation'), 'null') AS has, json_extract(payload_json, '$.workspacePreparation.type') AS prepares, requested_at AS since FROM ${RUNS} WHERE status IS NULL OR status NOT IN (${OVER}, 'rolled_back')`),
     // T3's own signs of background work: a provider thread's pending tasks, and an unfinished command, tool or subagent (T3's partial index).
     // `json_array_length` is 0 for anything that is no list, so the type is asked too.
@@ -166,12 +168,22 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     normed.set(p, known);
     return known;
   };
+  const worksFor = (row: Row): string | null => (row["rel"] === "fork" ? null : text(row["parent"]));
+  /** Every thread `busyOf` finds a sign for: those with one, and up from them all they work for (the set grows while it is walked). */
+  const working = new Set(busy.keys());
+  for (const id of working) {
+    const above = worksFor(rows.get(id) ?? {});
+    if (above !== null) {
+      working.add(above);
+    }
+  }
   const threads = new Map<string, StoredThread>();
   for (const [id, row] of rows) {
     const open = row["archived"] === null && row["deleted"] === null;
+    const holds = open || working.has(id);
     let known: readonly string[] | null | undefined;
-    const places = (): readonly string[] | null => (known === undefined ? (known = open ? (placesOf(row, new Set())?.map(norm) ?? null) : []) : known);
-    threads.set(id, { id, open, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: row["rel"] === "fork" ? null : text(row["parent"]), folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
+    const places = (): readonly string[] | null => (known === undefined ? (known = holds ? (placesOf(row, new Set())?.map(norm) ?? null) : []) : known);
+    threads.set(id, { id, open, holds, parent: row["rel"] === "subagent" ? text(row["parent"]) : null, worksFor: worksFor(row), folder: text(row["folder"]), places, since: cwds.has(id) ? null : (preparing.get(id) ?? null), busy: busy.get(id) ?? null });
   }
   for (const id of listed) {
     if (!threads.has(id)) {
@@ -249,7 +261,7 @@ export function folderHeld(stored: StoredThreads, folder: string, own: OwnChildr
   // A thread that surely has the folder says more than one that may: this is the answer only when no thread does.
   let unsure = forgotten === undefined ? null : cantTell(`it has no thread ${forgotten}, which is recorded for the item`);
   for (const t of threads.values()) {
-    if (!t.open) {
+    if (!t.holds) {
       continue;
     }
     const child = childOf(t);
@@ -263,7 +275,7 @@ export function folderHeld(stored: StoredThreads, folder: string, own: OwnChildr
       continue;
     }
     if (child === null) {
-      return `${STORE_SAYS} has it as the checkout of thread ${t.id}`;
+      return `${STORE_SAYS} has it as the checkout of thread ${t.id}${t.open ? "" : `, which is archived or deleted but goes on (${busyOf(threads, t.id) ?? "it works"})`}`;
     }
     const goes = childGoesOn(stored, child);
     if (goes !== null) {

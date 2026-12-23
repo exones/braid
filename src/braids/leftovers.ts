@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
-import { BUSY, UNOPENED, nameless, notePublic } from "./remove-worktree.js";
+import { BUSY, UNOPENED, nameless, newLink, notePublic } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -189,6 +189,11 @@ export function folderTree(common: string, folder: string): { readonly tree: str
     const nested = /^160000 \S+ \d+\t(.+)$/m.exec(staged.stdout)?.[1];
     if (nested !== undefined) {
       return { why: `it holds a submodule or nested repository (${nested}), whose files braid can't check without its git folder` };
+    }
+    // Nor does `add` see a new folder that holds only a link to nothing or to an empty folder (0088/P).
+    const fresh = gitSync(folder, ["ls-files", "-z", "--others", "--directory", "--exclude-standard"], { env, maxBuffer: GIT_MAX_BUFFER });
+    if (fresh.status !== 0 || newLink(folder, fresh.stdout.split("\0"), (args, input) => gitSync(folder, args, { env, input, maxBuffer: GIT_MAX_BUFFER }), true) !== null) {
+      return { why: "it holds a new folder with a link in it, or one git can't list" };
     }
     const w = gitSync(folder, ["write-tree"], { env });
     const tree = w.status === 0 ? w.stdout.trim() : "";
