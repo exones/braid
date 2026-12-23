@@ -1,0 +1,27 @@
+{
+  "code": "q-7p2l",
+  "item": "0097/C",
+  "kind": "decision",
+  "text": "0097/C (braid ask and the request writes start fewer git processes), PR #675: may its first Completion box be lowered to what was reached, with the rest as a later strand?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/C (braid ask and the request writes start fewer git processes), PR #675.\nThe box asks: braid ask starts at most 18 git processes; answer, withdraw and handover at most half of main.\nMeasured, main to branch, in a fresh clone with a local remote: ask --kind fyi 40 to 17; ask --kind decision (what agents mostly use) 43 to 38, one run each; answer 23 to 19; withdraw 25 to 19; eta 30 to 19; wait --until 23 to 17; handover 46 to 42. Main was counted once per command.\nWhy it falls short: one record write alone takes 16 to 17 of these processes, so half isn't reachable for answer and withdraw. An ordinary ask spends 21 of its 38 on the line that says what the answer blocks, because it reads every braid's branches. handover spends most of its count on the recap it prints. A clone that ran braid before probably needs fewer; that is inferred, not measured.\nDoing more: an ordinary ask can get to about 24 with about 80 lines, but the \"blocks\" line could then leave out a braid or dependency that exists only on a branch. handover can lose 3.\nThe proposal: lower the box to the counts reached, say plainly in the report that ordinary asks barely improved, and plan a small strand of 0097 that measures a used clone first and then cuts the \"blocks\" line and the recap.\nWhat the answer unblocks: 0097/C into main in an early PR, which 0093/B, 0191, row P89 and 0190/I wait for. Its review and CI are still running; the merge needs both clean.",
+  "options": [
+    "Yes, take C as it is, the rest later",
+    "First cut ordinary asks to about 24",
+    "Keep the box, C stays open"
+  ],
+  "words": "noisy parrot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:17:19.180Z",
+      "by": "coordinator"
+    }
+  ]
+}
