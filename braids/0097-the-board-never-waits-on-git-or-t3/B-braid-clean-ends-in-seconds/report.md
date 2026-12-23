@@ -51,6 +51,7 @@ Updated: `docs/cli.md` (`braid clean <number>`, the thread list retry, the half-
 
 - User decision (lazy-forest-nsjl, 2026-12-22): "A. Yes, delete ignored files too, as a normal clean does". The half-deleted delete includes ignored files.
 - The coordinator's, third round: item-only reads by id move to their own strand after 0088/K.
+- User decision (ancient-banana-g9md): "accept the narrowed box; the rest is 0097/K" (the first Completion box).
 - The retry sits in `src/t3/live.ts`, not in `src/board/t3-mcp.ts`, which 0097/D owns in its round; so only clean's and the one-braid read's whole list gets it.
 
 For later items: **A record's parent thread that T3 doesn't answer for.** `braid clean` decides whether a recorded child's folder is its parent's checkout with `parentsCheckout` (`src/commands/clean.ts`). When T3 gives no answer for the parent thread it returns null, so the folder is judged as the child's own and can be removed; the parent's id is noted as unanswered, and nothing reads it. The same on `main`. The rule elsewhere is that an unanswered thread keeps the folder. Also: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR). A dry run says "would remove" for a worktree under a lock other than T3's, and `--yes` then keeps it. The same one retry could serve the other list readers in `src/board/t3-mcp.ts`.
@@ -65,8 +66,7 @@ Needs the user: none
 
 ## Verified
 
-- CI on 3e9184e88, the head before the fourth round: `verify (ubuntu-latest)` and `verify (windows-latest)` passed, the link tests and the unopenable-folder test among them.
-
+- CI on d78f26cbd, the final code ([run 51416177547](https://github.com/exones/braid/actions/runs/51416177547)): `verify (ubuntu-latest)` 2077 tests, 2075 pass, 0 fail, 2 skipped; `verify (windows-latest)` 2077 tests, 2076 pass, 0 fail, 1 skipped. In both logs the new tests ran and passed, none of them skipped: the thread list after the T3 limit, the answer without a `thread`, the link to a folder, the two link tests and the unopenable folder.
 - 0097/B's gate before the merge of 0097/J and 0097/I: `npm run verify` on 3d9927c68: 1639 tests, 1639 pass, 0 fail. On 760230a00: `clean-leftovers` and `clean-request`, 41 pass, 0 fail.
 - This round, new tests seen failing without their fix, on the working tree committed as fc7c0f0a0 (the retry moved to `src/t3/live.ts` before that commit): the whole locked worktree, the public-text rule, the gone parent folder, the relative `gitdir`, the page asked twice and the "record is kept" line failed without the source changes; the locked worktree with its folder gone failed with the `locked` guard removed. With the fix, the page and record tests passed, and the five in `clean-leftovers` passed.
 - `braid gate -- npm run verify -- -Tests clean-item, clean-guards, t3-cli-signed-read, clean-unreadable, banned-words` on 2dc5d67bd: 46 tests, 44 pass, 2 fail. Both failures were this strand's own tests in `clean-item`: the fake project list named no records, so the signed read of 0097/J asked for each; and a 20 s time assert failed on a loaded machine (it passed alone). Both tests are changed in the next commit; 0097/J's tests are unchanged.
@@ -77,10 +77,9 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- not run: anything in the fourth round (the limit on the thread list, the answer without a thread, the folder-link test): local tests are stopped by the user. CI on the pushed head runs them; none was seen failing without its fix. The second Completion box is unticked until then.
 - not checked: a Windows junction (not a symlink) to a folder inside a new folder.
-
-- not run: the worker gate, on any code after 760230a00 as a whole. Local tests were stopped by the user's decision on 2026-12-23; CI is the full run (passed on 3e9184e88, pending on the pushed head).
+- not run: the local worker gate on the final code (local tests were stopped by the user on 2026-12-23); CI is the full run.
+- not seen: the tests of the fourth round, the link tests and the unopenable-folder test failing without their fix.
 - not measured: the timing above after the merge of 0097/J, which reads more recorded threads by id.
 - not checked: `LC_ALL=C` against a translated git; none was available.
 - assumed: `t3_thread_read` gives the fields `thread show` does for a recorded thread; not compared on live data.
