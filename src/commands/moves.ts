@@ -10,8 +10,9 @@ import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { loadReviews } from "../braids/reviews.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
-import { runGh, type GhRunner } from "../board/github.js";
-import { inScope, t3Note, threadsNamed } from "../board/t3.js";
+import { agentsDir } from "../braids/worktree-folders.js";
+import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
+import { inScope, itemAt, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live } from "./braids.js";
@@ -125,13 +126,23 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   if (w.t3.status.state !== "ok") {
     unread.push(`T3 could not be read (${w.t3.status.reason})`);
   }
-  // A thread T3 gave no answer for is unread too (0097/J), unless its records and its title name other items only: that one is just a note.
+  // A thread T3 gave no answer for is unread too (0097/J), unless every sign of where it belongs names other items only: that one is just a note.
   const own = (key: string): boolean => (strand ? key === id : inScope({ braid: number }, key));
-  // One thread can be recorded for several items, so every placement counts.
-  const placed = [...[...w.t3.threads].flatMap(([key, list]) => list.map((t) => ({ thread: t.id, key }))), ...loadReviews(root).map((r) => ({ thread: r.thread, key: r.id }))];
+  // The signs: every record of it (its item, folder and branch) and, for a running thread in T3's list, its row's title, folder and branch.
+  const agents = agentsDir(root);
+  const records = loadReviews(root);
+  const at = (folder: string | null | undefined, branch: string | null | undefined): (string | null)[] => [itemAt(agents, folder ?? null)?.key ?? null, branch == null ? null : keyOfBranch(branch)];
   const elsewhere = (thread: string): boolean => {
-    const at = placed.filter((p) => p.thread === thread);
-    return at.length > 0 && !at.some((p) => own(p.key));
+    const rows = (w.t3.occupied ?? []).filter((o) => o.id === thread);
+    // A row that names no folder: T3's answer could have placed the thread in the item's checkout.
+    if (rows.some((o) => o.folder === null)) {
+      return false;
+    }
+    const signs = [
+      ...rows.flatMap((o) => [o.titled ?? null, ...at(o.folder, o.branch)]),
+      ...records.filter((r) => r.thread === thread).flatMap((r) => [r.id, ...at(r.folder ?? r.kept?.folder, r.branch)]),
+    ].filter((key) => key !== null);
+    return signs.length > 0 && !signs.some(own);
   };
   const silent = w.t3.unanswered ?? [];
   const mine = silent.filter((thread) => !elsewhere(thread));
