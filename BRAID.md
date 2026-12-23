@@ -47,7 +47,7 @@ models:
 - Items are braids in `braids/`, kept with the installed `braid` CLI ([format](docs/braids-format.md)). Edit briefs and reports directly, then run `braid check`.
 - Project facts and hard limits are in [AGENTS.md](AGENTS.md).
 - CI runs the tests, this computer doesn't: `gate.worker` is only the type check, `gate.braid` is `none`. The proof is CI's full suite: nothing merges before both `ci.checks` are green on the PR's final code.
-- No agent runs a test suite or a chosen set of test files here. While writing, a worker may run the one test file it works on, one at a time: `npm run build`, then `braid gate -- npm run test -- test/<file>` (in PowerShell write each `--` as `'--'`; a wrong name runs every test). [Pester's command](docs/development.md#running-the-cli).
+- No agent runs a test suite or a chosen set of test files here. While writing, a worker may run the one test file it works on, one at a time: `npm run build`, then `braid gate -- npm run test -- test/<file>` (in PowerShell write each `--` as `'--'`). [Pester's command](docs/development.md#running-the-cli).
 - A worker opens a draft PR early and batches fixes (a CI run takes 20 to 35 minutes); while working it may read its CI, without polling. Before its final report it marks the PR ready (`gh pr ready <pr>`; a draft can't merge) and ends its run; the coordinator waits for CI.
 - Live checks of the product stay. A speed measurement, or a fault that shows only on this computer, needs a quiet moment agreed with the PM. `npm run verify:full` runs here only when the user asks.
 - Past epics are in `epics/` (read-only); those before 006 are in the Git tag `archive/process-v1`.
