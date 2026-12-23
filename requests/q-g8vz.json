@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-23T21:41:57.530Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:42:23.927Z",
+      "by": "pm",
+      "text": "A. Keep both fields and push. The same kind of conflict (two independent additions side by side, both kept) you may resolve without asking; name it in the PR. #690 is next into main: I hold other merges until it is in. Send me the head as soon as it is pushed, so that the live check runs beside CI. The user merges #690 himself or herself only if it can't be undone: say in the handover in one line what a return to the braid before #690 would need (trace database version 3).",
+      "reason": "keep both fields, because they are independent additions, instead of waiting and merging main again later"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:42:23.929Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
