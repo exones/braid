@@ -124,3 +124,11 @@ test("doctor shows the last artifact entries the prune deleted", async () => {
     assert.ok(said.includes(`warning: the record of deletions ${P.prunedFile(r.root)} can't be read, so nothing is deleted: check it, then rename or remove it`), said);
   }
 });
+
+test("doctor says when BRAID.md turns the board's hourly clean off", async () => {
+  const w = await withLeftover();
+  const say = () => D.doctorCommand(w.root, [], { home: w.h, env: w.env, free: fakeFree(200 * GB), now: () => NOW });
+  assert.doesNotMatch(await say(), /clean sweep: off/);
+  writeFileSync(join(w.root, "BRAID.md"), "---\nclean-sweep: off\n---\n");
+  assert.match(await say(), /board's hourly clean sweep: off \(BRAID\.md has clean-sweep: off\)/);
+});

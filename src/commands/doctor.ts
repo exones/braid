@@ -5,6 +5,7 @@
 // project's `~/.braid/artifacts/<repo>` with its largest items, of all of `~/.braid/artifacts`, and of `~/.braid/nuget` (shown, never pruned).
 // Sizes come from the cache in `~/.braid/sizes.json`, the stalest measured within a budget.
 import { basename, dirname } from "node:path";
+import { sweepOff } from "../board/sweep.js";
 import { partialText, storageAsks, storageOf, humanBytes, type Storage } from "../braids/artifacts.js";
 import { isLow, limitOf, lowDiskLine, readDrives, readThreshold, statfsReader, type DriveRead, type FreeReader } from "../braids/disk.js";
 import { gitSync } from "../braids/gitio.js";
@@ -15,6 +16,7 @@ import { measure } from "../braids/sizes.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { braidHome } from "../notify/config.js";
 import { readProjects, samePath } from "../projects/list.js";
+import { mainBranch } from "./start.js";
 import { UsageError } from "./usage-error.js";
 
 /** How long doctor may spend starting size walks; the rest show as not measured yet. */
@@ -56,6 +58,8 @@ interface ProjectOut {
   readonly storage: Storage;
   /** What the artifact prune deleted in the last 30 days, newest first. */
   readonly pruned: readonly Pruned[];
+  /** Why the board's hourly clean doesn't run here (BRAID.md `clean-sweep:`); null when it does. */
+  readonly sweepOff: string | null;
   readonly warnings: readonly string[];
 }
 
@@ -138,7 +142,7 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
     }
     return { name: d.name, free: d.free, size: d.size, limit: limitOf(threshold, d.size), low };
   });
-  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), pruned: readPruned(p.root), warnings };
+  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), pruned: readPruned(p.root), sweepOff: await sweepOff(p.root, mainBranch(p.root)), warnings };
 }
 
 /** A dry run of the whole-project `braid clean`: what it would keep. Null when it fails (said on progress). */
@@ -155,7 +159,7 @@ function text(projects: readonly ProjectOut[], now: Date): string {
     out.push(`${p.name} (${p.root})`);
     const from = p.source === "record" ? `as braid clean --yes left them ${ago(p.at ?? "", now)}` : p.source === "dry run" ? "from a dry run of braid clean just now" : "";
     if (p.source === null) {
-      out.push("  leftovers: no braid clean --yes recorded yet: braid doctor --clean makes a dry run now (minutes), or the board's hourly sweep records one");
+      out.push(`  leftovers: no braid clean --yes recorded yet: braid doctor --clean makes a dry run now (minutes)${p.sweepOff === null ? ", or the board's hourly sweep records one" : ""}`);
     } else if (p.leftovers.length === 0) {
       out.push(`  leftovers: none (${from})`);
     } else {
@@ -163,6 +167,9 @@ function text(projects: readonly ProjectOut[], now: Date): string {
       for (const f of [...p.leftovers].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1))) {
         out.push(`    ${f.path}  ${f.item ?? (f.orphan ? "orphan" : "-")}  ${f.bytes === undefined ? "size not measured yet" : humanBytes(f.bytes)}  ${f.why}`);
       }
+    }
+    if (p.sweepOff !== null) {
+      out.push(`  board's hourly clean sweep: off (${p.sweepOff})`);
     }
     if (p.inUse.count > 0) {
       out.push(`  in use: ${p.inUse.count} checkout${p.inUse.count === 1 ? "" : "s"} of work still going on, ${partialText(p.inUse)} (not leftovers; they go once their work is merged)`);
