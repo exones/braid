@@ -21,7 +21,7 @@ braid is a public repository, and so are its record branches. Everything braid's
 - It grew from a story into two strands on the PM's Go of 2026-12-22. 0093/A goes into `main` first, through an early PR from this braid's branch; 0093/B starts after 0097/C is in `main` and comes with the final PR.
 - No docs strand: both strands update the docs they make untrue in their own PR, and only the command reference and the decisions record are expected to change.
 - The user merges the PRs into `main`: the braid changes skills.
-- Identifiers are described generically in briefs, logs, reports, PR text and board asks. Git history isn't rewritten.
+- Identifiers are described generically in briefs, logs, reports, PR text and board asks. Git history isn't rewritten here; whether to rewrite it is the user's separate, open decision.
 - Related to 0092 (Shorter skills: a small core, rules in code, a light path, Backlog on `main`): it later shrinks the same skills. This braid merges first; 0092 keeps the rule.
 
 ## Out of scope
