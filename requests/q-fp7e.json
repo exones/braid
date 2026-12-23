@@ -1,0 +1,27 @@
+{
+  "code": "q-fp7e",
+  "item": "0195",
+  "kind": "question",
+  "text": "0195 (A PM with a long message queue clears it in one turn): still blocking after 2 fix rounds; allow a third, one-sentence round?",
+  "context": "Project braid, story 0195 (A PM with a long message queue clears it in one turn), run in the fast lane. It adds one rule to the programme manager's skill: read all waiting messages in one turn, copy each to a worklist file, cancel it from the queue.\n\nPR 729 still has one blocking review finding after the two fix rounds the fast lane allows, so the sprinter stopped. The rule keeps the user's messages in the queue, but the T3 queue tool shows neither attachments nor who sent a message. A message of the user's that reads like an agent's could be cancelled, and its screenshot lost. The reviewer read this in the tool's code; the loss itself was not tried.\n\nThe reviewer's fix is one sentence: \"Keep queued partly read ones and any that may be the user's (t3_queue shows no sender or attachments)\". Everything else in the review is settled. Review: https://github.com/exones/braid/pull/729#issuecomment-8007845944\n\nThe answer decides whether PR 729 gets a third fix round and a re-check, or 0195 leaves the fast lane.",
+  "options": [
+    "Allow a third round",
+    "Move to the full process",
+    "Stop here"
+  ],
+  "words": "jolly anchor",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A86f1b4f5-7e37-433d-bae8-1d988789f3f0%3Adelegate-task%3Ac447eb2c-8c49-4a15-adc9-c6cbcfae969a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:33:32.956Z",
+      "by": "coordinator"
+    }
+  ]
+}
