@@ -27,6 +27,12 @@
       "by": "pm",
       "text": "2026-12-23T21:19:12.420Z",
       "reason": "A light live re-check runs; then the merge goes to the user"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T19:40:23.613Z",
+      "by": "coordinator",
+      "text": "The live re-check of 16fe450c found one blocking fault; a new request follows with the fixed head"
     }
   ]
 }
