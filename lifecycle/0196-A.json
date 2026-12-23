@@ -1,0 +1,11 @@
+{
+  "id": "0196/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T22:02:16.769Z",
+      "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+      "branch": "braid/0196/A-the-board-sees-what-waits-in-a-thread"
+    }
+  ]
+}
