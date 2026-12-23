@@ -31,8 +31,8 @@ export interface KeptOptions<V> {
   readonly bytes: number;
   /** Also loaded and written by a run that isn't read-only. Nothing is saved at exit: the owner calls `flush`. */
   readonly everyRun?: boolean;
-  /** A value that is true for good: a save never replaces one in the file with one that isn't. */
-  readonly final?: (value: V) => boolean;
+  /** Whether the value the file has stays instead of the one being saved: it is the better of the two. */
+  readonly keeps?: (inFile: V, saved: V) => boolean;
 }
 
 /** A `Map` that a read-only run fills from, and adds to, its file in `.braid/`. */
@@ -96,15 +96,16 @@ export class KeptMap<V> {
   }
   /**
    * Writes what was added since the last write now, so a command cut off later has kept it. One writer at a time, under the
-   * file's lock; a lock that can't be had or a write that fails changes nothing, and the next flush tries again.
+   * file's lock, waited for up to `waitMs`; a lock that can't be had or a write that fails changes nothing, and the next flush
+   * tries again.
    */
-  flush(): void {
+  flush(waitMs = 1_000): void {
     const file = this.path;
     if (file === null || this.fresh.size === 0 || !existsSync(join(file, ".."))) {
       return;
     }
     try {
-      locked(file, () => this.save(), "a cache", () => {}, 1_000);
+      locked(file, () => this.save(), "a cache", () => {}, waitMs);
     } catch {
       // only a missed speed-up
     }
@@ -136,7 +137,7 @@ export class KeptMap<V> {
         const value = this.map.get(key) as V;
         const stored = this.o.store(value);
         const there = all.get(key);
-        if (this.o.final !== undefined && !this.o.final(value) && there !== undefined && this.o.final(there as V)) {
+        if (there !== undefined && this.o.keeps?.(there as V, value) === true) {
           continue;
         }
         if (stored !== null) {

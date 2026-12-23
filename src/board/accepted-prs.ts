@@ -23,11 +23,21 @@ export function acceptedPrNumber(life: Lifecycle | undefined): number | null {
 }
 
 const isPr = (v: unknown): v is PullRequest => typeof v === "object" && v !== null && typeof (v as PullRequest).number === "number" && typeof (v as PullRequest).url === "string" && (v as PullRequest).state === "merged" && typeof (v as PullRequest).branch === "string";
+/** The `<owner>/<repo>` of a PR's URL, lower-cased; null for another form. */
+const repoOf = (url: string): string | null => /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/\d+/.exec(url)?.[1]?.toLowerCase() ?? null;
+
+/** Whether a kept PR may be one of this repository: not when its URL and those of the list name different ones (a copied `.braid`). */
+function ofThisRepo(gh: Github, pr: PullRequest): boolean {
+  const own = [...gh.prs.values()].map((p) => repoOf(p.url)).find((r) => r !== null);
+  const its = repoOf(pr.url);
+  return own === undefined || its === null || its === own;
+}
+
 const kept = new Map<string, KeptMap<PullRequest>>();
 const keptFor = (root: string): KeptMap<PullRequest> => {
   let k = kept.get(root);
   if (k === undefined) {
-    k = new KeptMap<PullRequest>({ file: "accepted-prs.json", key: /^\d+$/, store: (v) => v, load: (s) => (isPr(s) ? s : undefined), entries: 2000, bytes: 1_000_000, everyRun: true });
+    k = new KeptMap<PullRequest>({ file: "accepted-prs.json", key: /^\d+$/, store: (v) => v, load: (s) => (isPr(s) ? s : undefined), entries: 20_000, bytes: 8_000_000, everyRun: true });
     k.attach(root);
     kept.set(root, k);
   }
@@ -67,21 +77,26 @@ interface Looked {
 }
 const isLooked = (v: unknown): v is Looked => typeof v === "object" && v !== null && typeof (v as Looked).at === "number" && ((v as Looked).pr === null || isPr((v as Looked).pr));
 const lookups = new Map<string, KeptMap<Looked>>();
+/** The file's found PR stays against a miss, and against an older PR of the same branch and repository another process found. */
+const newerFound = (inFile: Looked, saved: Looked): boolean =>
+  isLooked(inFile) && inFile.pr !== null && (saved.pr === null || (saved.pr.number < inFile.pr.number && saved.pr.branch === inFile.pr.branch && repoOf(saved.pr.url) === repoOf(inFile.pr.url)));
 const lookupsFor = (root: string): KeptMap<Looked> => {
   let k = lookups.get(root);
   if (k === undefined) {
-    k = new KeptMap<Looked>({ file: "head-lookups.json", key: /^\S+ \S+$/, store: (v) => v, load: (s) => (isLooked(s) ? s : undefined), entries: 2000, bytes: 1_000_000, everyRun: true, final: (v) => isLooked(v) && v.pr !== null });
+    k = new KeptMap<Looked>({ file: "head-lookups.json", key: /^\S+ \S+$/, store: (v) => v, load: (s) => (isLooked(s) ? s : undefined), entries: 2000, bytes: 1_000_000, everyRun: true, keeps: newerFound });
     lookups.set(root, k);
   }
   return k;
 };
-/** Keeps an answer; a deciding command's miss stays in this process. A found PR is written at once, misses by `flush`. */
+/** Keeps an answer until the next `flushKept`; a deciding command's miss stays in this process. */
 function rememberLookup(root: string, gh: Github, key: string, branch: string, pr: PullRequest | null): void {
-  const kept = lookupsFor(root);
-  kept.set(`${key} ${branch}`, { at: Date.now(), pr }, pr !== null || gh.cacheMs !== undefined);
-  if (pr !== null) {
-    kept.flush();
-  }
+  lookupsFor(root).set(`${key} ${branch}`, { at: Date.now(), pr }, pr !== null || gh.cacheMs !== undefined);
+}
+
+/** Writes what the lookups of this process added, both files in one go each. */
+function flushKept(root: string, waitMs?: number): void {
+  kept.get(root)?.flush(waitMs);
+  lookups.get(root)?.flush(waitMs);
 }
 
 function startedBranches(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, now: number, hits: Map<string, PullRequest>): Map<string, string> {
@@ -95,7 +110,9 @@ function startedBranches(root: string, gh: Github, life: ReadonlyMap<string, Lif
     const last = lastMove(l);
     if (last?.kind === "started" && last.branch !== "" && !doneOn(l) && acceptedPrNumber(l) === null && !gh.prs.has(id)) {
       const name = `${id} ${last.branch}`;
-      const seen = kept.get(name);
+      const stored = kept.get(name);
+      // A kept PR of another branch or repository (a damaged or copied file) is no answer.
+      const seen = stored?.pr != null && (stored.pr.branch !== last.branch || !ofThisRepo(gh, stored.pr)) ? undefined : stored;
       const sinceStart = seen?.pr != null && Date.parse(seen.pr.mergedAt ?? "") >= Date.parse(last.at);
       // An answer of this process (or, for a read command, of the file) that is young enough to stand.
       const recent = seen !== undefined && gh.cacheMs !== 0 && !(gh.cacheMs === undefined && kept.fromDisk(name)) && now >= seen.at && now - seen.at < RETRY_MS;
@@ -218,7 +235,7 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
   const asks: Ask[] = [];
   for (const [key, n] of todo) {
     const hit = cache?.get(String(n));
-    if (hit !== undefined && keyOfBranch(hit.branch ?? "") === key) {
+    if (hit !== undefined && keyOfBranch(hit.branch ?? "") === key && ofThisRepo(gh, hit)) {
       found.set(key, hit);
     } else {
       asks.push({ key, n });
@@ -235,7 +252,6 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
       found.set(ask.key, pr);
       if ("n" in ask) {
         cache?.set(String(ask.n), pr);
-        cache?.flush();
       }
     }
   };
@@ -259,10 +275,11 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
           unknown.push(ask.key);
         }
       });
+      flushKept(root);
     }
     unknown.push(...newest.slice(BATCH * BATCHES).map((a) => a.key));
   }
-  lookups.get(root)?.flush();
+  flushKept(root);
   if (unknown.length > 0) {
     process.stderr.write(`note: the PRs of ${unknown.length} item${unknown.length === 1 ? "" : "s"} could not be looked up (${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ", …" : ""}); they read as stored\n`);
   }
@@ -276,11 +293,10 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
   const entries = await Promise.all(
     [...todo].map(async ([key, n]) => {
       const hit = cache?.get(String(n));
-      const known = hit !== undefined && keyOfBranch(hit.branch ?? "") === key;
+      const known = hit !== undefined && keyOfBranch(hit.branch ?? "") === key && ofThisRepo(gh, hit);
       const pr = known ? hit : mergedOf(key, await run(root, viewArgs(n)));
       if (pr !== null && !known) {
         cache?.set(String(n), pr);
-        cache?.flush();
       }
       return [key, pr] as const;
     }),
@@ -300,7 +316,8 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
       found.set(key, pr);
     }
   }
-  lookups.get(root)?.flush();
+  // One write, and no wait for a lock another process holds: the board's event loop is not held up; the next refresh tries again.
+  flushKept(root, 0);
   return joined(gh, found);
 }
 
