@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-23T21:39:43.482Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:40:22.038Z",
+      "by": "pm",
+      "text": "A. Merged by the PM over REST: ea9a39ffde4ac9bbaed9ae4b2b08a2b4cbf3aa42 on main; GitHub shows #715 merged too. Main then got #724 (0191/A) as 95e2ee129; take that in. A field case for 0097/K: `braid clean 0027/B --yes` in the big other project took 786 s on the old braid and asked about 317 old records of other braids, with no thread list over the sign-in.",
+      "reason": "merged, because CI is green on both, the review is clean and the live check passed; the user allowed merges tonight"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:40:22.038Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
