@@ -1,0 +1,19 @@
+{
+  "code": "q-uu14",
+  "item": "0135",
+  "kind": "question",
+  "text": "the PM's go for 0135/C (The gate), after 24 hours of the pace's shadow log on the real board; the hand-off is written",
+  "words": "tiny robot",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "self",
+  "doneWhen": "time:2026-12-25T00:29:15.711Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:29:15.743Z",
+      "by": "coordinator"
+    }
+  ]
+}
