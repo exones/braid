@@ -27,6 +27,12 @@
       "by": "coordinator",
       "text": "2026-12-23T05:44:21.474Z",
       "reason": "PR #686 (0097's early PR) waits for PR #678 (0187's final PR, Sweep 2) to merge, then takes main in once, with conflicts in three docs, then CI, a check of that change and the PM's merge. An estimate: #678's merge time isn't in 0097's hands."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T02:52:05.638Z",
+      "by": "coordinator",
+      "text": "replaced by silly-pillow-65n0"
     }
   ]
 }

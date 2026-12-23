@@ -1,0 +1,19 @@
+{
+  "code": "q-65n0",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/B (Changed and late answers) starts once PR #693 (0097/C, fewer git processes per request) is in main",
+  "words": "silly pillow",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0097",
+  "doneWhen": "pr:693",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:52:05.638Z",
+      "by": "coordinator"
+    }
+  ]
+}
