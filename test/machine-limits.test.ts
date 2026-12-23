@@ -15,6 +15,7 @@ const M = await load("../dist/braids/machine-limits.js");
 const { limitsCommand } = await load("../dist/commands/limits.js");
 const { readLimitsView } = await load("../dist/board/limits.js");
 const { paceTick } = await load("../dist/pace/tick.js");
+const { keyedWarn } = await load("../dist/commands/board.js");
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-machine-limits-"));
@@ -154,6 +155,8 @@ const BROKEN: Record<string, (root: string) => void> = {
   "a missing folder": (root) => rmSync(root, { recursive: true, force: true }),
   "a missing BRAID.md": (root) => rmSync(join(root, "BRAID.md")),
   "a BRAID.md in a merge conflict": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\n<<<<<<< HEAD\nlimits:\n  weekly: 2% left\n=======\nlimits:\n  weekly: 3% left\n>>>>>>> other\n---\n`),
+  "a lost indent under limits:": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\nweekly: 2% left\n---\n`),
+  "an emptied limits: block": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  # weekly: 2% left\n---\n`),
   "a front matter that no longer closes": (root) => writeFileSync(join(root, "BRAID.md"), `---\n${MODELS}\nlimits:\n  weekly: 2% left\n`),
   "a directory in BRAID.md's place": (root) => {
     rmSync(join(root, "BRAID.md"));
@@ -207,6 +210,23 @@ test("an unreadable projects.json saves no seed and is named; repaired, the next
   writeFileSync(join(h, "projects.json"), list);
   tick();
   assert.equal(JSON.parse(readFileSync(join(h, "limits.json"), "utf8")).weeklyLeft, 2);
+});
+
+test("through the board's warn, ticks while a project stays broken say it once, and again when the reason changes", () => {
+  const { two, silent, h } = broken("a missing folder");
+  const written: string[] = [];
+  const warn = keyedWarn((l: string) => written.push(l));
+  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn });
+  tick();
+  tick();
+  tick();
+  assert.equal(written.length, 1, written.join(""));
+  mkdirSync(two, { recursive: true });
+  tick();
+  tick();
+  assert.equal(written.length, 2, written.join(""));
+  assert.match(written[1] ?? "", /^braid board: note: two's thresholds can't be read \(it has no BRAID\.md\)/);
 });
 
 test("braid limits names the project in the way and why; braid limits set writes nothing rather than guess the other key", () => {

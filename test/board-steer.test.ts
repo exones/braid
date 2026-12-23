@@ -1192,3 +1192,19 @@ for (const [how, broken] of [
     });
   }
 }
+
+test("a project the pause step can't read is skipped with one warning over several refreshes", async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const stale = good(root, caches, NOW);
+  rmSync(join(root, "BRAID.md"));
+  mkdirSync(join(root, "BRAID.md"));
+  const warnings: string[] = [];
+  const s = steerer({ home: HOME, t3: fakeT3().run, now: () => NOW, caches, warn: (l: string) => warnings.push(l) });
+  for (let i = 0; i < 3; i++) {
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, stale);
+    await s.idle();
+  }
+  assert.equal(warnings.filter((w) => w.includes("the limits pause skips")).length, 1, warnings.join("\n"));
+});

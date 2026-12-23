@@ -139,7 +139,28 @@ function unreadableWhy(root: string): string | null {
   if (/^(?:<{7}|={7}|>{7})/m.test(front ?? text)) {
     return "its BRAID.md has merge conflict markers";
   }
-  return front === undefined ? "its BRAID.md has no front matter that closes" : null;
+  return front === undefined ? "its BRAID.md has no front matter that closes" : misplacedKeys(front);
+}
+
+/** A lost indent or an emptied `limits:` block reads as "sets nothing" with no error. */
+function misplacedKeys(front: string): string | null {
+  const lines = front.split(/\r?\n/);
+  if (lines.some((l) => /^(?:session|weekly):/.test(l))) {
+    return "its BRAID.md has a session: or weekly: key outside limits:";
+  }
+  const start = lines.findIndex((l) => /^limits:/.test(l));
+  if (start === -1) {
+    return null;
+  }
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) {
+      break;
+    }
+    if (/^\s+[^#\s]/.test(line)) {
+      return null;
+    }
+  }
+  return "its BRAID.md's limits: has no key under it";
 }
 
 function thresholdsOf(name: string, root: string, listed: boolean): ProjectThresholds {

@@ -90,6 +90,19 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /** `dist/web`, next to the compiled `dist/commands/board.js`. */
+/** A warning that prints once per key and text: a changed reason is said again. One without a key always prints. */
+export function keyedWarn(write: (line: string) => void = (l) => void process.stderr.write(l)): (line: string, once?: string) => void {
+  const told = new Set<string>();
+  return (line, once) => {
+    const key = `${once ?? ""}\n${line}`;
+    if (once !== undefined && told.has(key)) {
+      return;
+    }
+    told.add(key);
+    write(`braid board: ${line}\n`);
+  };
+}
+
 export function defaultWebDir(): string {
   return fileURLToPath(new URL("../web", import.meta.url));
 }
@@ -1613,6 +1626,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   const hub = boardT3({ client: () => signedIn?.client() ?? null, ready: () => signedIn?.read() ?? Promise.resolve() });
   // The board's notices to one thread go out as one message per window (src/board/notices.ts).
   const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`) });
+  const paceWarn = keyedWarn();
   const steer = pausing
     ? steerer({
         t3,
@@ -1623,7 +1637,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
-        ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: (l: string) => void process.stderr.write(`braid board: ${l}\n`) }) } : {}),
+        ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),
         ...(run.notifier === undefined
           ? {
               push: (root: string, p: Parameters<ReturnType<typeof limitPusher>>[0]) => pusherOf(root)(p),
