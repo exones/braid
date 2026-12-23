@@ -256,6 +256,18 @@ export function dropGoneRecord(root: string, path: string): void {
   }
 }
 
+/** The reason without names, for the reasons that quote something the user named (files, a lock's words) or a system message. */
+const publicReasons = new Map<string, string>();
+
+/** What may be published of `why` (the cleanup request is on a public branch): `why` itself unless it names something. */
+export const publicWhy = (why: string): string => publicReasons.get(why) ?? why;
+
+/** Registers what may be published of `why`; a check done in a worker thread hands it on. */
+export function notePublic(why: string, published: string): string {
+  publicReasons.set(why, published);
+  return why;
+}
+
 /** How many file names a refusal of a half-deleted folder lists. */
 const NAMED = 5;
 
@@ -271,7 +283,7 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
   // Only T3's creation lock is one the removal may lift (`removeWorktree`); git itself keeps any other locked worktree.
   const lock = lockReason(root, path);
   if (lock !== null && !/^t3-create-/.test(lock)) {
-    return `its worktree is locked${lock === "" ? "" : ` (${lock})`}`;
+    return notePublic(`its worktree is locked${lock === "" ? "" : ` (${lock})`}`, "its worktree is locked");
   }
   const scratch = mkdtempSync(join(tmpdir(), "braid-half-"));
   try {
@@ -291,7 +303,7 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
     const staged = run(["ls-files", "-z", "--stage"]);
     const flagged = run(["ls-files", "-z", "-v"]);
     if (staged.status !== 0 || flagged.status !== 0) {
-      return `its worktree can't be read (${first(staged.status !== 0 ? staged : flagged)})`;
+      return notePublic(`its worktree can't be read (${first(staged.status !== 0 ? staged : flagged)})`, "its worktree can't be read");
     }
     if (staged.stdout.split("\0").some((e) => e.startsWith("160000 "))) {
       return "its folder is half deleted and it has submodules, whose commits can't be checked";
@@ -303,18 +315,21 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       for (const flag of ["--no-assume-unchanged", "--no-skip-worktree"]) {
         const cleared = run(["update-index", flag, "-z", "--stdin"], `${hidden.join("\0")}\0`);
         if (cleared.status !== 0) {
-          return `its worktree can't be read (${first(cleared)})`;
+          return notePublic(`its worktree can't be read (${first(cleared)})`, "its worktree can't be read");
         }
       }
     }
     const status = run(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
     if (status.status !== 0) {
-      return `its worktree can't be read (${first(status)})`;
+      return notePublic(`its worktree can't be read (${first(status)})`, "its worktree can't be read");
     }
     const work = status.stdout.split("\0").filter((e) => e !== "" && !e.startsWith(" D ")).map((e) => e.slice(3));
     if (work.length > 0) {
       const names = work.slice(0, NAMED).join(", ");
-      return `its folder is half deleted and holds uncommitted or untracked files: ${names}${work.length > NAMED ? `, … (${work.length} in all)` : ""}`;
+      return notePublic(
+        `its folder is half deleted and holds uncommitted or untracked files: ${names}${work.length > NAMED ? `, … (${work.length} in all)` : ""}`,
+        `its folder is half deleted and holds ${work.length} uncommitted or untracked file${work.length === 1 ? "" : "s"}`,
+      );
     }
     const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
     return headUnsafe(root, head, safe);
@@ -462,6 +477,7 @@ export function removeWorktree(root: string, path: string, safe: readonly string
       return { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
     }
   };
+  const half = halfDeleted(root, path) !== null;
   let r = attempt();
   if (r.status !== 0 && holdsFolder.test(`${r.stderr} ${r.error ?? ""}`)) {
     pause(retryPause);
@@ -470,7 +486,9 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   // No `git worktree prune`: it drops the record of every folder without its `.git`, and a half-deleted one is finished by its record (0097/B).
   if (r.status !== 0) {
     relock();
-    return { removed: false, why: holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})` };
+    const why = holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})`;
+    // A failed delete of a half-deleted folder names the file it stopped at.
+    return { removed: false, why: half ? notePublic(why, "worktree not removed (its half-deleted folder couldn't be deleted)") : why };
   }
   if (existsSync(path)) {
     relock();

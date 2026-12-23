@@ -376,3 +376,20 @@ test("the prune for a folder that is gone leaves a half-deleted folder its recor
   assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files/);
   assert.match(git(w.root, "worktree", "list"), /0001-B/);
 });
+
+test("the public cleanup request counts the kept files and names none of them, nor a lock's words; clean's line does (0097/B)", async () => {
+  const w = await twoMerged();
+  writeFileSync(join(w.a, "acme-merger-plan.txt"), "x");
+  writeFileSync(join(w.a, "other.txt"), "x");
+  git(w.root, "worktree", "lock", "--reason", "for the acme audit", w.b);
+  rmSync(join(w.a, ".git"));
+  rmSync(join(w.b, ".git"));
+  const out = await cleanCommand(w.root, ["--yes"], src(w.prs), w.env);
+  assert.match(out, /holds uncommitted or untracked files: acme-merger-plan\.txt, other\.txt/);
+  assert.match(out, /its worktree is locked \(for the acme audit\)/);
+  const [q] = cleanups(w.root);
+  const published = `${q.text}\n${q.context}`;
+  assert.match(published, /holds 2 uncommitted or untracked files/);
+  assert.match(published, /its worktree is locked/);
+  assert.doesNotMatch(published, /acme|other\.txt/);
+});

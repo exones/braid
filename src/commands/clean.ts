@@ -27,7 +27,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, pool as inPool, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
@@ -211,7 +211,8 @@ function mark(out: Out, path: string, what: "removed" | "kept"): void {
 /** The worktree the line just pushed names stays because of `why`, which only the user can settle (0085/C). */
 function need(out: Out, path: string, why: string | null, item: string | null): void {
   if (why !== null && userCanAct(why)) {
-    out.needs.set(norm(path), { path, why, line: out.lines.length - 1, item });
+    // The request is public: only what of the reason names nothing; the line above keeps the names.
+    out.needs.set(norm(path), { path, why: publicWhy(why), line: out.lines.length - 1, item });
   }
 }
 

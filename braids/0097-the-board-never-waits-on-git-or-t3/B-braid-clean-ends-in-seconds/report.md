@@ -25,13 +25,13 @@ Test picker: the suggestion was 121 of 175 files (`coordinate.ts` and `clean.ts`
 
 Open (from the PM's case, to file): give clean's git steps and the delete a time limit with a line saying which step hit it, and print progress before each git step; treat a `.git`-still-there half delete (deletions only, clean started the removal) by writing a removal marker before removing.
 
-Open (seen, not changed): on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status` and `git worktree remove --force` (as before this PR). Names of kept files appear in clean's line and so in the public cleanup request (scrubbed of user names and home folder).
+Kept names are not published: clean's line in the terminal names the files (five, then the count) and a lock's words; the cleanup request on the public `braid-requests` gets the same reason with only the count ("holds 7 uncommitted or untracked files"), "its worktree is locked", or no system message, from a public variant of each such reason (`publicWhy` in `remove-worktree.ts`, handed over from the check workers), not cut out of the text. The request is the only place clean's reason goes: `recordMergedDone` writes no reason, and clean sends no notification, log entry or PR comment (`rg "worktreeKept|removeWorktree|syncCleanupRequest" src`).
 
 Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
 
 Decisions: signed in, `readItem` waits for the sign-in read before it starts the blocking GitHub and git reads, because the read only runs when the event loop does and a minute of blocked loop used up its budget; the cost is the T3 time (about 6 s) in series.
 User decision (request lazy-forest-nsjl, 2026-12-22): "A. Yes, delete ignored files too, as a normal clean does". The half-deleted delete stays, ignored files included, with no extra listing of files such as `.env`.
-For later items: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
+For later items: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR; the half-deleted path clears the flags). Also: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
 Needs the user: none
 
 ## Impact
@@ -44,11 +44,12 @@ Needs the user: none
 
 ## Verified
 
-- Gate: `npm run verify` (the picker's suggestion) on the last code commit 3d9927c68: 1639 tests, 1639 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b5.log`); later commits change only report and log.
+- Gate: `npm run verify` (the picker's suggestion) on the last code commit 3d9927c68: 1639 tests, 1639 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b5.log`); then, after the public-reason change, only the files it reaches (no gate): `node --test --test-concurrency=1 test/clean-leftovers.test.ts test/clean-request.test.ts`: 41 tests, 41 pass, 0 fail (`~/.braid/artifacts/agento/0097/names.log`); CI runs the rest.
 - Half-deleted worktree: `test/clean-leftovers.test.ts`, "a clean stopped part-way through a delete is finished by the next run": dry run removes nothing; `--yes` removes the folder, record and branch; the folder with an untracked file stays.
 - A locked half-deleted worktree is not touched: folder, record, lock and local branch are there afterwards: "a half-deleted worktree under a lock other than T3's…".
 - A half-deleted folder with uncommitted or untracked files is kept and they are named: "keeps modified and staged files, whatever git's config or index flags hide" (modified, staged, `--assume-unchanged`, `--skip-worktree`, `core.ignoreStat`) and "keeps untracked files that are not ignored…" (a user config with `core.excludesFile` ignoring the file and `status.showUntrackedFiles=no`; `temp/` and an empty file; seven files: five named and "(7 in all)").
 - `status.showUntrackedFiles=no` in a whole and a half-deleted worktree: "untracked files are seen whatever…".
+- The public request names no file and no lock words, the terminal does: "the public cleanup request counts the kept files…" in `test/clean-leftovers.test.ts` (fails with the public variant taken out of `need`).
 - A folder that is gone loses only its own record: "the prune for a folder that is gone leaves a half-deleted folder its record".
 - Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
 - After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
