@@ -44,6 +44,7 @@ Expected size: about 450 lines in 9 files, half of them tests; `src/board/valve.
 - The board is the only sender. The command never sends to T3 itself: a send queued from inside a turn is what crossed before.
 - The fresh session doesn't have to close the request; the board has.
 - Before a long wait the fresh session starts at once and finds the wait in its hand-off, as today.
+- The fresh-session card offers only Dismiss (the parent's decision 17), and the user may still change that: decide it in one place, named in report.md.
 - The user chose this knowing it changes skills; the skills must end shorter.
 
 ## Out of scope

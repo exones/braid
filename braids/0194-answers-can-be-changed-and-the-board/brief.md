@@ -39,7 +39,7 @@ By this plan, on changed and late answers:
 4. **One mechanism, no new state.** A new answer to a closed request is one more `answered` event on the same record. The newest closing event already decides a request's state (`parseRecord`, `closing`), so earlier answers stay in the history and nothing else is stored. A late answer (the request was withdrawn or met a moment earlier) is the same event.
 5. **What can be answered again:** a request the user or the PM answered, acknowledged or dismissed, and one that was withdrawn or met. Not a wait, and not a T3 approval, which is answered in T3.
 6. **Who:** the user can change any answer, the PM's too. The PM can change only its own (`--from pm --reason`), never the user's. An agent may record the user's correction given in chat, as it records an answer today.
-7. **What a changed answer means when the old one was acted on.** braid undoes nothing and says so. Before the user confirms, they see what braid knows: who closed the request, with what and when; whether the agent was told, and when; whether its thread has worked since; whether the item's PR has merged or the item is Done. Then one fixed sentence: braid can't tell what else the agent did and undoes nothing.
+7. **What a changed answer means when the old one was acted on.** braid undoes nothing and says so. Before the user confirms, they see what braid knows: who closed the request, with what and when; whether the agent was told, and when; whether its thread has worked since; whether the item's PR has merged or the item is Done. Then, when the agent had the old answer, one fixed sentence (braid can't tell what else the agent did and undoes nothing) and one line saying what the agent will be told to do. An agent that never had it did nothing with it, so the sentence is left out.
 8. **What the agent is told:** the new answer, the old one and when it was given, then: stop work that rests on the old answer; undo only what is still yours and unmerged; for anything merged, deleted or sent, say what happened and what putting it right would take, and wait for the user's word. If the old answer never reached the agent, it gets only the new one, as a normal answer.
 9. **The one irreversible step braid runs itself is guarded:** `braid accept --merge` refuses while a changed or late answer on that item hasn't reached its asking thread.
 10. **Two taps:** Change on the answer, which shows the facts of decision 7 above the options, then the new option, which sends. No further dialog. This amends D118 ("no undo"): the first answer still goes at once.
@@ -52,6 +52,11 @@ On fresh sessions:
 14. **The open request is the only memory.** Going on in the old session means withdrawing it, and then nothing starts. Right before the send the board reads the request and the thread again. It sends only when the request is open, the thread is idle with nothing queued, no agent of the braid runs, and the braid isn't held or paused.
 15. **Work after the request cancels it.** If the thread ran again after the request was opened (an answer, a CI wake, the PM's message), the board withdraws the request and tells the thread once, instead of starting over its work. A send still queued in T3 when the request is withdrawn is cancelled there (`t3_queue`).
 16. **The user is asked only for what only they can do.** While the board can't start the session (signed out of T3, or the start keeps failing) for 20 minutes, the request reaches the user and says so in plain words: what is wrong, and that the session starts by itself once it is fixed. The PM is not asked in between. With no board running nobody can start it or escalate it, so the command itself says so and the agent passes it on in its last message (0194/D).
+
+The design (0194/A), approved by the PM in the user's absence on 2026-12-23 (warm-piano-ctng), on the user's word to decide what is easy to undo:
+
+17. The choices: the bottom line with Change stays 2 minutes; the change card always shows the text field; unsent text of a closed question stays in its card until sent or discarded; the fresh-session request offers only Dismiss; withdrawn and met questions are not listed under Decided.
+18. The user sees the mockups afterwards and may still change them, so each of these choices is built to be changed in one small place. No final PR goes into `main` before the user has seen the design.
 
 Related braids:
 
@@ -81,6 +86,8 @@ Related braids:
   Proof: 0194/C's test closes a question while text is typed and while it is being sent; the text is still there, also after a reload, and reaches the fake T3.
 - [ ] No fresh session needs the user or the PM, and none starts over work already begun
   Proof: 0194/D's tests replay the crossings of 2hlm, 075a and h4of and the missed start of ke3w; each fails on `main`.
+- [ ] The user has seen the design, and what they changed is built
+  Proof: the user's words in the braid's log, before the final PR.
 - [ ] The braid and braid-pm skills together are shorter than before
   Proof: `wc -w` over both skill folders on `main` and on the final PR's head, in report.md; more words fails.
 

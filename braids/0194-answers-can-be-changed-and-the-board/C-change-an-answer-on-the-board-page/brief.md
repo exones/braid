@@ -31,6 +31,7 @@ Expected size: about 350 lines in 7 files.
 ## Already decided
 
 - Starts after 0194/B, and after 0190/C and 0187/D are in `main` (both edit the page).
+- The parent's decision 17 holds the approved choices. The user may still change them (18): the 2 minutes is one constant, and the text field, the place of the unsent text and what Decided lists are each decided in one place, named in report.md.
 - Nothing is sent without a tap: a late answer waits for "send anyway".
 - The facts are read when Change is tapped, not from the last refresh; while they load, the options can't be pressed.
 
