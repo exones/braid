@@ -1,0 +1,26 @@
+{
+  "code": "q-gefo",
+  "item": "0192",
+  "kind": "decision",
+  "text": "One gate slot or two on this computer: keep two?",
+  "context": "Project braid, programme Autonomous dev machine, braid 0192 (Agents share the machine: gates wait for a slot, no stray kills).\n\nThe decision: `braid gate` lets two gates (a project's checks before a PR) run at once on one computer, across all projects; the others wait. Should that stay two, or become one? You asked for a recommendation with 0192/C (Local test runs give way to other work), now merged into the braid branch.\n\nRecommendation: keep two.\n- Read in the code: with one gate slot every run waits for the rest of the running gate. There is no line, and after 10 minutes a waiting run gives up and has to be started again.\n- In this repository the gate is now only the type check, about 2 seconds on CI's machines. With one slot it could wait behind another project's gate of many minutes.\n- A project whose gate waits for a lock of its own holds its slot while it waits. With one slot that would stop every other project's gate.\n- This repository's local test runs now have a low priority and run at most 6 files at once, half of before on this computer.\n\nWhat speaks for one: two long gates of other projects can still run at once and load the computer. Their priority is not lowered by this change.\n\nNot measured: how long gates run and wait on this computer, and its load with one and with two. Those measurements wait for the PM's word, so the recommendation rests on the code, CI and earlier records.\n\nWhat the answer unblocks: the last Completion box of 0192. Keeping two changes nothing in the code; one slot would be a small change for every project that uses `braid gate`.",
+  "options": [
+    "A: keep two",
+    "B: change to one",
+    "C: decide after the measurements"
+  ],
+  "words": "quick bucket",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:27:42.566Z",
+      "by": "coordinator"
+    }
+  ]
+}
