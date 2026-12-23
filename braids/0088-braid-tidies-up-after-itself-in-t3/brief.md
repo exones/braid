@@ -29,6 +29,7 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/G | braid finds and removes leftover checkouts: the whole-project `braid clean` also covers Dropped items, closed PRs, orphan folders and checkouts kept for a slow T3, and the acting board runs it by itself | L | |
 | 0088/H | braid doctor and the board show leftover checkouts and low disk, with artifact and NuGet totals; `braid clean` prunes Done braids' old artifacts, keeping cited files | L | G |
 | 0088/M | The board's hourly clean has its own off switch (`clean-sweep: off` in BRAID.md) | S | K |
+| 0088/N | clean sees new files whatever git is set to (the review of the early PR) | S | M |
 | 0088/F | Docs: braid tidies up after itself in T3 | S | A, D, E, G, H |
 
 Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
