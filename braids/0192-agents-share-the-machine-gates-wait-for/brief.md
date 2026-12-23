@@ -26,6 +26,8 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 
 ## Change
 
+**Order (the PM's Go, 2026-12-23):** first the `braid gate` code, its tests and the docs that describe the code; open the PR with those and end the run. The skill files come last and only when the coordinator says so, after 0093/A is in `main` and `main` is merged in. If it isn't by the time the code is reviewed, the coordinator splits: this PR goes into `main` with the code alone, and the skill lines become a second, small PR. Until then, leave the skill files and their Completion boxes alone, and let no doc say the skills already call `braid gate`.
+
 - `src/commands/gate.ts`:
   - **A slot is held until the gate's command has ended too.** The slot file also records the process id of the command `braid gate` started; a slot is taken over only when both are gone. Today a `braid gate` killed outright frees its slot while its tests run on, so three can run.
   - **`braid gate -- <command>`** runs that command under a slot instead of the one in `BRAID.md`. For a gate that needs its own arguments (this repository's `npm run verify -- -Tests <files>`), a path-scoped gate, or another full test suite or build.
@@ -48,8 +50,9 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 - **Who gets the next free slot:** whichever waiting run asks first after it frees; each asks once a second. There is no line, so a worker that starts over after exit 75 loses no place: it has the same chance as the others, and misses only a slot that frees and is taken in the seconds between its two runs. Keeping places would need a file per waiter and their cleanup, more than a few lines, so it is left out (the PM's condition); report.md says so.
 - The board shows no "waits for a gate slot" on the card: the reason in the command's output is enough (the PM, silly-panda-qgfa). A card line needs a mockup first and belongs with the machine's load on the board (part 2 of 2026-12-22-h85f).
 - A project whose gate command takes a machine-wide lock of its own keeps working, but holds a gate slot while it waits for that lock. everix4 is one. Such a project can drop its lock from `BRAID.md`; that is its own change, which the PM passes on after the install, so report.md names it under `For later items:`.
+- **Load (the PM, 2026-12-23: the PC has been at 97 to 100% CPU for an hour):** one test run at a time in this braid, about 15 test files at most; CI runs the rest.
 - Words: a **gate slot** is this story's; 0135's are **agent slots** per provider. Never write a bare "slot" in a skill or a doc where both could be meant.
-- Related to 0093 (Nothing personal in what agents publish, on `braid/0093-nothing-personal-in-what-agents-publish`): both edit the braid, braid-worker and braid-reviewer skills. this story's worker starts once 0093/A (Skills, tree and test keep personal data out) is in `main` through its own early PR, not after the whole of 0093.
+- Related to 0093 (Nothing personal in what agents publish, on `braid/0093-nothing-personal-in-what-agents-publish`): both edit the braid, braid-worker and braid-reviewer skills. the code doesn't wait for it; the skill lines wait until 0093/A (Skills, tree and test keep personal data out) is in `main`.
 - Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): it decides how many agents may start, by usage; this story decides how many gates run, by machine. They share no file or state.
 - Related to 0099 (The machine stays healthy, on `main`): it keeps the memory cap, the cleanup and the disk; this story takes only these two ideas.
 - 0088 (braid tidies up after itself in T3) changes one line of `src/commands/gate.ts`, the environment of the started command; whichever merges second keeps both.
@@ -73,7 +76,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 ## Completion
 
 - [ ] Several workers in two projects run their gates at once: at most two run, the others wait, name who holds the slots, and all finish
-  Proof: a new test starts six gates across two projects on one temporary home, each fake gate recording its start and end; at no time do more than two overlap, every waiting run named the holders, all six exit 0. Known bad case: with the slot check bypassed in a scratch build, the same test fails.
+  Proof: a new test starts six gates across two projects on one temporary home, each fake gate a light stand-in that only sleeps (never a real suite) and records its start and end; at no time do more than two overlap, every waiting run named the holders, all six exit 0. Known bad case: with the slot check bypassed in a scratch build, the same test fails.
 - [ ] A slot whose `braid gate` was killed while its command still runs stays held, and frees when the command ends
   Proof: a new test kills only the `braid gate` process on Windows and Ubuntu; it fails before the change and passes after.
 - [ ] `braid gate -- <command>` runs that command under a slot and passes its exit code through, arguments with spaces included; without a slot after the wait's limit it exits 75 with the holders named and nothing started
