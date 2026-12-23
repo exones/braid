@@ -31,6 +31,12 @@
       "at": "2026-12-23T02:33:45.478Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T02:37:03.448Z",
+      "by": "board",
+      "text": "PR #686 head moved to bbcec3c"
     }
   ]
 }
