@@ -46,13 +46,24 @@ Expected size: 8 entries, about 8.7 h of work by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 8 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- New `src/board/time.ts`: `clock` (moved from `pause.ts`, re-exported there) and `ageOf`; the page's cards, dialogs and Questions panel use it (7jwr(2)).
+- `route.ts` reads a `#token=` hash as the bare board and `tokenOfHash` extracts it; `api.ts` also takes it on `hashchange` (xqn5(5)).
+- `BlockLine` wraps its list, only the pill stays unbroken (xqn5(1)).
+- `pmLine` carries `eta` while it is ahead, and the card and details show it; `viaNote` says "just now" (ruls(1), ruls(2)).
+- `PmLine.more` counts the other requests with the PM, the braid card's across strands; card and details show "+N more" (meog(1)).
+- Questions rows and opened cards of a project whose read failed get a dashed edge and the age of the read (or4x(2)).
+- The demo's sample error is built from `STATUSES` (dupg).
+- Screenshots: headless browser on `braid board --demo` with a scratch home and its own port; states the demo lacks are injected into the page's replies.

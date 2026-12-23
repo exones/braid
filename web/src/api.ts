@@ -3,6 +3,7 @@ import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
+import { tokenOfHash } from "../../src/board/route.ts";
 import type { ControlView, Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
@@ -22,23 +23,50 @@ const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
 const TOKEN_KEY = "braid-token";
 
-/** The session token: taken once from the `#token=` fragment of the opened URL, then kept in session storage. */
-function sessionToken(): string | null {
-  const fromUrl = /^#token=([0-9a-f]+)$/.exec(location.hash)?.[1];
-  if (fromUrl !== undefined) {
-    sessionStorage.setItem(TOKEN_KEY, fromUrl);
-    history.replaceState(null, "", location.pathname + location.search);
+/** Settled once a new token from the address has been checked against the stored one. */
+let checked: Promise<void> = Promise.resolve();
+
+/**
+ * Takes the token of a `#token=` address (the opened URL, or one opened in the board's own tab) into session storage and
+ * removes it from the address at once. A stored token is replaced only by one the board accepts (`GET /api/session`), so an
+ * old address leaves the page working.
+ */
+function takeToken(): void {
+  const token = tokenOfHash(location.hash);
+  if (token === null) {
+    return;
   }
-  return sessionStorage.getItem(TOKEN_KEY);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (sessionStorage.getItem(TOKEN_KEY) === null) {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    return;
+  }
+  checked = fetch("/api/session", { headers: { "x-braid-token": token } }).then(
+    (reply) => {
+      if (reply.status === 204) {
+        sessionStorage.setItem(TOKEN_KEY, token);
+      }
+    },
+    () => undefined,
+  );
 }
-sessionToken();
+takeToken();
+// Added when this module loads, so before the page's route listener, which then reads the cleared hash.
+globalThis.addEventListener?.("hashchange", takeToken);
+
+/** The session token to send, once any check of a new one is over. */
+async function sessionToken(): Promise<string> {
+  takeToken();
+  await checked;
+  return sessionStorage.getItem(TOKEN_KEY) ?? "";
+}
 
 /** Runs the board action `name` on the server with the session token; the reply is the action's result. The body carries the `project` the action is for (docs/board.md, "Several projects"). */
 export async function postAction<T = unknown>(name: string, body: object = {}): Promise<T> {
   const response = await fetch(`/api/action/${encodeURIComponent(name)}`, {
     method: "POST",
     // x-braid-request: a header a cross-site page can't send without a CORS preflight; the Tailscale listener requires it (D60).
-    headers: { "content-type": "application/json", "x-braid-token": sessionToken() ?? "", "x-braid-request": "1" },
+    headers: { "content-type": "application/json", "x-braid-token": await sessionToken(), "x-braid-request": "1" },
     body: JSON.stringify(body),
   });
   return readReply<T>(response);
@@ -48,7 +76,7 @@ export async function postAction<T = unknown>(name: string, body: object = {}): 
 export async function postT3<T = unknown>(verb: "login" | "cancel" | "logout"): Promise<T> {
   const response = await fetch(`/api/t3/${verb}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-braid-token": sessionToken() ?? "", "x-braid-request": "1" },
+    headers: { "content-type": "application/json", "x-braid-token": await sessionToken(), "x-braid-request": "1" },
     body: "{}",
   });
   return readReply<T>(response);
