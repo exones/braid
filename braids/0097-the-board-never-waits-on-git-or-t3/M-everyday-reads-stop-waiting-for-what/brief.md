@@ -62,9 +62,9 @@ Then:
 
 ## Completion
 
-- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time; except a hold, which always goes on, counts an unanswered braid as open and names it (the PM, soft-donkey-cske); at most ten names and "and <n> more" count as naming them (the PM, windy-chair-z7qm)
+- [x] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time; except a hold, which always goes on, counts an unanswered braid as open and names it (the PM, soft-donkey-cske); at most ten names and "and <n> more" count as naming them (the PM, windy-chair-z7qm)
   Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
-- [ ] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
+- [x] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
   Proof: a test whose `gh` and `t3` runners fail when called; it fails before the change.
 - [x] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of their lookup of taken numbers runs past its limit (the reservation's own write is 0097/N's); `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
   Proof: tests with a second remote that fails when it is asked, with no `origin`, and with a fetch that never answers.

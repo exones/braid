@@ -89,10 +89,13 @@ Needs the user: none
 - CI's full suite is green on the final code, a67825771 (run 51457487042), the new and changed tests included:
   - [Ubuntu](https://github.com/exones/braid/actions/runs/51457487042/job/159014103423): 2438 tests, 2434 passed, 0 failed, 4 skipped; Pester 173 passed, 0 failed, 2 skipped.
   - [Windows](https://github.com/exones/braid/actions/runs/51457487042/job/159014103812): 2438 tests, 2437 passed, 0 failed, 1 skipped; Pester 175 passed, 0 failed.
+- Boxes 1 and 2, the new tests on the old code: draft PR #752 (never merged, closed; head e9a011f468c4a7da1f1eb3b56576f3fee761bf87) had `src/` and `web/` as at the merge base and `test/` as here. [Its Ubuntu run](https://github.com/exones/braid/actions/runs/51464046734/job/159036396090): 101 of 2456 failed. Its `test/` differed: `ghfailure.test.ts` removed (its module didn't exist), and 20 probe tests added at the end of `lookup-bound.test.ts`, one per command and refusal with the same assertions, asking `release` as `release --programme --first`; no existing assertion changed.
+  - Box 2: `braid new starts no gh and no t3 process` failed with "braid new called gh", from `readPrStates`.
+  - Box 1: all 20 probe tests and the 4 original ones failed. No refusal at all: `queue` (list, second list, single lookup), `release --first` (all four), `clean` (second list, single lookup, batch). `queue` with a batch went past GitHub to "already in the line". A wrong answer instead of naming GitHub: `accept` "it has no PR" (single lookup, batch), `edit --status Done` "has no merged PR" (second list, single lookup, batch). Refused already, lacking only the reset time: `accept` (list, second list), `clean` (list), `edit --status Done` (list).
 - CI at 6393d582 failed on Ubuntu with 66 tests (job 158986992247) and at 7e9f0445b with 9 (job 158999080592); the causes are fixed as listed above.
 
 ## Assumed or not checked
 
-- assumed: the new refusal and hold tests, and `test/new-offline.test.ts`, fail on the code before this change: not run. The Proof lines of Completion boxes 1 and 2 ask for it, so both stay open.
+- assumed: the new hold tests fail on the code before this change: their reasons in the probe's log weren't gone through.
 - assumed: `gh`'s words for a rate limit, a missing login and a missing GitHub remote, and GraphQL's `NOT_FOUND` for a PR number that isn't there, are as matched: read from known messages, not provoked.
 - not measured: how much faster `new`, `list --open`, `launch` and `queue` are.
