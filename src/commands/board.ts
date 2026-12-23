@@ -26,6 +26,8 @@ import { nudger } from "../board/nudge.js";
 import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
+import { userFirst } from "../board/userfirst.js";
+import { t3QueueSource, type QueueSource } from "../usage/t3queue.js";
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -1527,6 +1529,8 @@ export interface Runners {
   readonly serviceHome?: string;
   /** The size valve's usage source (contexts and prompt caches); unless given, a real run reads T3's local database and a run with an injected `t3` (tests) has none. */
   readonly usage?: UsageSource;
+  /** The messages waiting in T3's threads; unless given, read as `usage` is: from T3's local database, or not at all with an injected `t3`. */
+  readonly queue?: QueueSource;
 }
 
 /** Sends a T3 sign-in push through `braid notify`'s settings; with notifications off or not set up there is nothing to send. */
@@ -1658,7 +1662,10 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   let signedIn: BoardSignIn | undefined;
   const hub = boardT3({ client: () => signedIn?.client() ?? null, ready: () => signedIn?.read() ?? Promise.resolve() });
   // The board's notices to one thread go out as one message per window (src/board/notices.ts).
-  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`) });
+  // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
+  const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
+  const queue: QueueSource = () => ((signedIn?.client() ?? null) === null ? null : queues());
+  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const steer = pausing
     ? steerer({
         t3,
@@ -1666,7 +1673,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), tidier({ mcp: () => signedIn?.client() ?? null })),
+        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {
