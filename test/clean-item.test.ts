@@ -1,10 +1,11 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
 
 // 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
@@ -418,4 +419,77 @@ test("clean --yes keeps a no-folder record when T3 answers without a thread", as
   const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn }, w.env);
   assert.match(out, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
   assert.doesNotMatch(out, /dropped the record of 0001\/A: review thread nofolder/);
+});
+
+test("the whole-project dry run, signed in, never starts the t3 command line; a thread T3 no longer lists is asked by its id, and not found is an answer", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "gone-1", undefined, null, "review");
+  recordReview(w.root, "0002", "gone-2", undefined, null, "review");
+  // The production path: no `t3` runner and no `signIn` handed in. A `t3` in a home folder of the test's own says so when it is started, and stands before any real one.
+  const home = join(dirname(w.wt), "fake-home");
+  const started = join(home, "started");
+  mkdirSync(join(home, ".t3", "bin"), { recursive: true });
+  writeFileSync(join(home, ".t3", "bin", "t3.cmd"), `@echo started>>"${started}"\r\n@exit /b 1\r\n`);
+  writeFileSync(join(home, ".t3", "bin", "t3"), `#!/bin/sh\necho started >> '${started}'\nexit 1\n`, { mode: 0o755 });
+  const t3 = await startT3Mock();
+  const row = (threadId: string, worktreePath: string | null, parent: string | null) => ({ threadId, projectId: "p1", title: threadId, status: "completed", updatedAt: "2026-12-22T10:00:00.000Z", settled: false, relationshipToParent: parent === null ? null : "subagent", pendingBackgroundTasks: [], detail: { worktreePath, branch: null, parentThreadId: parent } });
+  t3.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads: [row("coord", w.root, null), row("rev1", w.one, "coord"), row("rev2", w.two, "coord"), row("other-thread", null, "coord")] };
+  const store = { read: async () => ({ token: MOCK_TOKEN, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), issuer: "x", mcpUrl: t3.url, clientId: "c" }) };
+  const saved = { HOME: process.env["HOME"], USERPROFILE: process.env["USERPROFILE"] };
+  try {
+    Object.assign(process.env, { HOME: home, USERPROFILE: home });
+    const live = () => Promise.resolve({ threads: [] });
+    const out = await cleanCommand(w.root, [], { gh: src(w.prs).gh, live, threads: async () => ({ why: "not in this test" }), signInStore: { store, settings: () => ({ access: "auto", localOnly: true }) } }, w.env);
+    assert.equal(existsSync(started), false, "the t3 command line was started");
+    assert.doesNotMatch(out, /T3 could not be read|T3 didn't answer/);
+    assert.match(out, /would remove 0001\/A: review thread rev1: checkout .*t3-one/);
+    assert.match(out, /would drop the record of 0001\/A: review thread gone-1: T3 doesn't know the thread/);
+    // The read asks only about what the list lacks; then each record and each parent is asked once.
+    const reads = t3.requests.filter((r) => r.params?.["name"] === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId as string);
+    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-1", "gone-2", "gone-2", "other-thread", "rev1", "rev2"]);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+    await t3.close();
+  }
+});
+
+test("clean never keeps a checkout silently: with T3 unread, whole or for one thread, a line names each folder and why", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+  const live = () => Promise.resolve({ threads: [] });
+  const none = { status: 1, stdout: "", stderr: "T3 is not running" };
+  const down = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: () => Promise.resolve(none), live }, w.env);
+  const lines = down.split("\n");
+  for (const folder of [w.one, w.two]) {
+    assert.ok(lines.some((l) => l.startsWith("skip 0001/A: review thread rev") && l.endsWith(`: T3 could not be read, so its checkout is kept: ${folder}`)), down);
+  }
+  assert.match(down, /skip 0001\/A: review thread nofolder: T3 could not be read, so the record is kept$/m);
+  assert.match(down, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
+  // One thread gets no answer: its own line says so, the others' say that T3's read isn't whole.
+  const one = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: (r: string, args: readonly string[]) => (args[2] === "rev1" ? Promise.resolve(none) : w.t3(r, args)), live }, w.env);
+  assert.ok(one.split("\n").includes(`skip 0001/A: review thread rev1: T3 didn't answer for the thread, so the record is kept, with its checkout ${w.one}`), one);
+  assert.ok(one.split("\n").includes(`skip 0001/A: review thread rev2: T3 could not be read, so its checkout is kept: ${w.two}`), one);
+  assert.match(one, /note: T3 could not be read \(it gave no answer for thread rev1\)/);
+});
+
+test("a kept checkout is not said to wait for a merge when its item's PR is merged or its record is a programme's", async () => {
+  const w = await world();
+  const add = (name: string) => {
+    const path = join(dirname(w.one), name);
+    git(w.root, "worktree", "add", "-q", "--detach", path, "origin/main");
+    return path;
+  };
+  recordReview(w.root, "0001/A", "spr", undefined, { folder: add("t3-spr"), branch: null }, "sprinter");
+  recordReview(w.root, "pm/plan", "check", undefined, { folder: add("t3-check"), branch: null }, "review");
+  const prs = w.prs.map((p) => ({ ...p, mergedAt: new Date().toISOString() }));
+  const out = await cleanCommand(w.root, [], { gh: src(prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }) }, w.env);
+  assert.match(out, /keep .*t3-spr: the checkout of sprinter thread spr of 0001\/A, whose record is kept/);
+  assert.match(out, /keep .*t3-check: the checkout of review thread check of pm\/plan, whose record is kept/);
+  assert.match(out, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
 });
