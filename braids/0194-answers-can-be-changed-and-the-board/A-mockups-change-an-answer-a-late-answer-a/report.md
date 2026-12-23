@@ -9,7 +9,7 @@ The design is approved by the PM, not yet seen by the user; no product code is b
 ## Design choices
 
 - **Change (✎) sits where the answer is:** on the card's “sent” line, on the line at the bottom of the window, and on every answered, dismissed or acknowledged row under Decided. The bottom line stays 2 minutes instead of today's 30 s.
-- **One card for every change:** the facts (closed by whom, with what, when; agent told or not; worked since; PR and item), for an agent that was told, the fixed sentence “braid can't tell what else the agent did, and undoes nothing”; one line on what the tap does (told: stop and undo only its own unmerged work; merged or Done: nothing merged is touched, the agent reports what putting it right would take and waits for you); then the options with the current one marked and not tappable, then a text field that is always there. It opens at the top of the panel from the sent line, and in place from Decided.
+- **One card for every change:** the facts (closed by whom, with what, when; agent told or not; worked since; PR and item), for an agent that had the old answer, the fixed sentence “braid can't tell what else the agent did, and undoes nothing”; one line on what the tap does (told: stop and undo only its own unmerged work; merged or Done: nothing merged is touched, the agent reports what putting it right would take and waits for you); then the options with the current one marked and not tappable, then a text field that is always there. It opens at the top of the panel from the sent line, and in place from Decided.
 - **After a change** the Decided row reads “changed by you”, shows the old answer struck through, and says whether the agent has the new one. While it hasn't, the row says braid won't merge the item.
 - **Too late** the card stays where it is, turns red, keeps the text or the tapped option, and offers “Send it anyway” and “Discard”. It also covers the PM answering first: the facts are shown, and sending overrules.
 - **Fresh session:** a muted line on the braid's or programme's card while it is on its way; after 20 minutes of being unable to start, a `do` request with the cause, “Sign in to T3” where that is the cause, and only Dismiss.
@@ -29,7 +29,7 @@ The design is approved by the PM, not yet seen by the user; no product code is b
 | --- | --- |
 | 5 what can be answered again | 3 (answered, dismissed, acknowledged), 6 (withdrawn, met). Waits and T3 approvals get no Change (note in 3). |
 | 6 who may change | 2d (you overrule the PM). The PM changing only its own, and an agent recording your correction from chat, are command-line and can't be seen. |
-| 7 the facts, then the fixed sentence | 2a to 2d, 3. Where the agent was not told (2a, 3c, 5) the sentence is left out, as decision 7 now says. |
+| 7 the facts, then the fixed sentence | 2a to 2d, 3, 5, 6. The sentence shows where the agent had the old answer (2b, 2c, 2d, 3d, 6d); where it never had one (2a, 3b, 3c, 5, 6b) it is left out, as decision 7 now says. |
 | 8 what the agent is told | 4 (the two messages; the content is what is proposed, not the final wording) |
 | 9 merge refuses while the answer is on its way | 4b |
 | 10 two taps | 1, 2, 3 |
@@ -67,7 +67,7 @@ no impact outside its own code
 ## Verified
 
 - Frames 1 to 7 render, light and dark: `screenshots/f1-light.png` to `screenshots/f7-dark.png`, taken with headless Chrome and a throwaway profile.
-- The page's script runs to the end: every frame's screenshot run read its height from the title the script sets last (f1 1055, f2 2683, f3 2425, f4 1414, f5 721, f6 2114, f7 1347 px).
+- The page's script runs to the end: every frame's screenshot run read its height from the title the script sets last (f1 1055, f2 2689, f3 2391, f4 1414, f5 721, f6 2068, f7 1347 px).
 - `braid check`: exit 0, `braids OK: 179 braids, 334 strands` (one warning, about the shipped `free` preset, not this change).
 
 ## Assumed or not checked
