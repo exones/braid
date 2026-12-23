@@ -347,6 +347,9 @@ test("braid pace shows the windows, the slots and the reading's age; off|shadow|
   const live = paceCommand(root, [], { home, caches, now: at, alive: () => true }).stdout;
   assert.match(live, /gap −1\.7 \(on; set by seven_day\); reading 3 min old/);
   assert.match(live, /seven_day +59% of the aim \(85% used\) at 57% of the window: gap −1\.7, on/);
+  // The tick has no count and the last good one is old: the count's time says it too.
+  paceAt(home, { Claude_Everix: { slots: 2, inUse: null, inUseAt: new Date(at.getTime() - 5 * MIN).toISOString(), reservations: [] } });
+  assert.match(paceCommand(root, [], { home, caches, now: at, alive: () => true }).stdout, /in use unknown, reserved 0, free unknown \(counted 5 min ago: in use unknown\)/);
   assert.equal(paceCommand(root, ["off"], { home }).stdout.startsWith("pace off"), true);
   assert.equal(S.readPace(home).mode, "off");
   assert.match(paceCommand(root, ["set", "floor", "0"], { home }).stdout, /floor 0/);

@@ -60,6 +60,8 @@ CI on the first push (07f5a16c) failed 3 tests outside that run's files (`marks`
 
 The review's findings 2 to 5 are fixed and tested; finding 6 (the screenshot on the user's board) is for the PM's live check. Its suggestion to drop the second `windowPace` computation is not done: the page needs the windows when the verdict is unknown, while `braid pace` strips them, so it is not a simple removal.
 
+Not changed, from the re-check of c7d2c3a1: the pace cached for all projects is cleared only by the timed refresh. After a refresh from a T3 event, a file change or `?fresh=1`, the pace on the page can be up to one refresh interval behind the rest of the board (suggestion 2). Its other two suggestions are fixed: `braid pace` again adds ": in use unknown" to an old count when the tick has none, and `docs/board.md` says a shadow wait shows no panel lines.
+
 For later items: none.
 
 Needs the user: none.
