@@ -28,6 +28,24 @@
       "at": "2026-12-23T06:39:23.181Z",
       "by": "pm",
       "text": "I recommend A, with one condition: a remembered 'T3 has no such thread' never decides that an agent is not running when braid holds, pauses, releases or cleans; there it asks T3 again. B is simpler, but the board would ask T3 about hundreds of old records at every read. Not urgent: only 0097/D and 0097/E wait for it. It is yours because it is a third fix round."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T09:43:35.245Z",
+      "by": "user",
+      "text": "A. One more round: both faults with tests, plus what the running re-check finds blocking (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T09:43:35.246Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T09:43:35.246Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
