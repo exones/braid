@@ -323,6 +323,31 @@ export function threadLabel(id: string, title: string | null): string {
   return name === "" ? short : name.length > 44 ? `${name.slice(0, 43)}…` : name;
 }
 
+/**
+ * The labels of a list of threads (`threadLabel`), where titles that would read the same get a short id each, the shortest tail of
+ * their ids (4 characters or more) that tells them apart.
+ */
+export function threadLabels(threads: readonly { readonly id: string; readonly title: string | null }[]): Map<string, string> {
+  const labels = new Map(threads.map((t) => [t.id, threadLabel(t.id, t.title)]));
+  const same = new Map<string, string[]>();
+  for (const [id, label] of labels) {
+    same.set(label, [...(same.get(label) ?? []), id]);
+  }
+  for (const [label, ids] of same) {
+    if (ids.length < 2) {
+      continue;
+    }
+    let length = 4;
+    while (new Set(ids.map((id) => id.slice(-length))).size < ids.length) {
+      length += 1;
+    }
+    for (const id of ids) {
+      labels.set(id, `${label} · ${id.slice(-length)}`);
+    }
+  }
+  return labels;
+}
+
 export function localDay(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -355,11 +380,11 @@ export interface Stats {
 /** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
 export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
   const read = readEffective(db, q);
-  const groups = new Map<string, { calls: number; effective: number; counted: number; label?: string }>();
+  const groups = new Map<string, { calls: number; effective: number; counted: number; title?: string | null }>();
   let effective = 0;
   let counted = 0;
   for (const c of read.calls) {
-    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { label: threadLabel(c.thread, c.title) } : {}) };
+    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { title: c.title } : {}) };
     g.calls += 1;
     g.effective += c.effective;
     if (counts?.(c) === true) {
@@ -369,7 +394,8 @@ export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: Ef
     groups.set(keyOf(c, by), g);
     effective += c.effective;
   }
-  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(g.label === undefined ? {} : { label: g.label }), ...(counts === undefined ? {} : { counted: g.counted }) }));
+  const labels = by === "thread" ? threadLabels([...groups].map(([id, g]) => ({ id, title: g.title ?? null }))) : null;
+  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) }));
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
   return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, ...(counts === undefined ? {} : { counted }) };
 }
