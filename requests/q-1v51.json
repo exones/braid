@@ -24,6 +24,25 @@
       "at": "2026-12-23T23:02:46.096Z",
       "by": "pm",
       "text": "A, merge PR #745 at 1636104fc. It changes BRAID.md (removes a warning that is no longer true), so the merge is yours. Reviews clean, CI green on both; not run on this PC, because local tests are stopped."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T23:07:18.000Z",
+      "by": "user",
+      "text": "A. Merge it (the user, in chat: \"A\"). Merged by the PM over REST at 1636104fc."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:07:18.001Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:07:18.001Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
