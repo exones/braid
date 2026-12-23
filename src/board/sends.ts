@@ -47,6 +47,9 @@ export function refusal(message: string): { readonly phase: "failed" | "closed";
   return { phase: / is already (answered|withdrawn|met)\b/.test(message) ? "closed" : "failed", note };
 }
 
+/** The typed answer of a send that was not recorded, for its box; empty for any other send. */
+export const refusedText = (s: Send | null | undefined): string => (s?.phase === "failed" && s.press === "text" ? s.label : "");
+
 /** The list as the record shows it now (`open`: the keys of the open requests): a send whose request left is marked, and dropped `KEPT_MS` later. */
 export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number): Send[] {
   return sends.flatMap((s) => {

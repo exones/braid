@@ -58,7 +58,7 @@ export interface HeldProgramme {
  * `refuseHeld` (the board) leaves it as it is (`already`).
  */
 export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[] } = {}): HeldProgramme {
-  checkHoldText(root, h);
+  checkHoldText(root, h, undefined, `pm/${slug}`);
   const read = planFor(o.plans ?? readPlansSync(root), slug);
   const open = openBraids(read.plan, read.sprinters);
   const records = readablePauses(root);

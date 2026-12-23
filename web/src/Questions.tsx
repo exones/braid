@@ -11,7 +11,7 @@ import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts"
 import { ANSWER_MAX } from "./api.ts";
 import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { submit } from "./sends.ts";
-import { openedAfter, sendKey, type After, type Closed } from "../../src/board/sends.ts";
+import { openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
@@ -240,11 +240,13 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
  * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
-function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
+export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
   const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
   const [context, setContext] = useState(true);
-  const [custom, setCustom] = useState(false);
-  const [typed, setTyped] = useState("");
+  // A refused answer stays in its box, also when the card opens again or the page was reloaded (0093/B).
+  const refused = refusedText(pending);
+  const [custom, setCustom] = useState(refused !== "");
+  const [typed, setTyped] = useState(refused);
   const box = useRef<HTMLDivElement>(null);
   const stale = useContext(StaleReadsContext).get(q.project);
   // A block body: returning what scrollIntoView gives (a promise in newer Chrome) would make React call it as the cleanup.
