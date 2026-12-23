@@ -27,6 +27,25 @@
       "at": "2026-12-23T19:31:14.553Z",
       "by": "pm",
       "text": "A: accept it, the rest is already planned as 0097/K. Nothing is lost: clean is fast when signed in to T3, and stays slow, at most 60 seconds, only when signed out or when T3 doesn't answer. It changes a Completion box, so it is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T19:35:51.242Z",
+      "by": "user",
+      "text": "A: accept the narrowed box; the rest is 0097/K. Merge #656 once CI is green on both systems."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:35:51.244Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:35:51.244Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
