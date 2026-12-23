@@ -1,0 +1,26 @@
+{
+  "code": "q-cske",
+  "item": "0097/M",
+  "kind": "decision",
+  "text": "0097/M (Everyday reads stop waiting): should a hold still work while GitHub refuses calls?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0097 (The board never waits on git or t3), strand 0097/M (Everyday reads stop waiting for what they don't need), PR #740.\n\nThe strand makes every command that decides from a pull request refuse when GitHub doesn't answer, for example when the shared hourly limit is used up. That was the PM's order after the limit was reached on 2026-12-23. The worker applied it to every such command, as the brief says, so \"braid hold --programme\" and \"braid hold --all\" (Hold all on the board too) now refuse as well. Before, they went on.\n\nA hold is how the user stops all agents. It reads pull requests only to leave out braids that are already finished. With the change, the stop can be out of reach for up to an hour, just when many agents have used up the limit.\n\nProposal: a hold always goes on. A braid GitHub didn't answer for counts as open, so it is held, and the message names those braids. At worst a finished braid is held for nothing. Everything that lets work go on (release, Go, queue, launch, start, accept, clean) still refuses. This changes the wording of one Completion box, which is why it is asked.\n\nChecked: read in the code of the PR. No test has run on this yet; CI is running.\n\nThe answer unblocks: the fix in #740 and its merge into the braid branch, then 0097/N (A write to the record makes fewer trips to GitHub).",
+  "options": [
+    "A: hold always works",
+    "B: hold refuses too"
+  ],
+  "words": "soft donkey",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:09:58.279Z",
+      "by": "coordinator"
+    }
+  ]
+}
