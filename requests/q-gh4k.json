@@ -1,0 +1,23 @@
+{
+  "code": "q-gh4k",
+  "item": "0187",
+  "kind": "review",
+  "text": "review PR #678 at e0edfb5",
+  "context": "Project braid, programme \"Autonomous dev machine\". Braid 0187, Sweep #2: the small unowned fixes, went through 206 open leftovers and fixed only the ones still true and worth fixing. This is its final PR into main, at a new head: it replaces the earlier hand-over.\n\nWhat it changes: the CLI finds old open PRs past the 500 newest, shows an unreadable brief as unreadable and answers --help on every command. braid drop refuses while GitHub or T3 can't be read unless forced, naming what it knows is still running; the board then offers Drop anyway. Every braid board service command refuses unknown arguments. The board, the plan-only CI check and the installer get small fixes.\n\nNew since the earlier hand-over: main is merged in, and the fault the live check found is fixed (drop hid a running agent when GitHub could not be read), together with board service remove -h, which really removed the board's Windows task.\n\nChecked: every part and the whole PR were reviewed independently with nothing blocking left, and CI is green on Ubuntu and Windows at this head. No skill, AGENTS.md, CLAUDE.md or BRAID.md change by this braid. New storage is one cache file, accepted by the user.\n\nNot proven live: the installer has never stopped a real process; the first install after the merge is that check.\n\nThe answer unblocks: the fixes reach main, and the third sweep (0190) can build on them.",
+  "words": "humble rocket",
+  "by": "coordinator",
+  "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:678",
+  "pr": 678,
+  "head": "e0edfb51add096bf14b78732e3cf7decb430519b",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T04:20:36.892Z",
+      "by": "coordinator"
+    }
+  ]
+}
