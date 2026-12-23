@@ -34,7 +34,7 @@ braid's own section:
 - components: the `braid` CLI, the board, the skills, and the record branches (`braid-requests`, the programmes' `pm/<slug>`).
 - data: briefs, logs and reports in `braids/`, local state in `.braid/`, the record branches.
 - install: the npm package and `scripts/Install-Skills.ps1`.
-- upgrade: older briefs, `.braid/` state and installed skills in other projects still work.
+- upgrade: data braid already wrote (briefs, `.braid/` state, the record branches) still loads, here and in other projects. No older braid version needs support: braid is unreleased and installed at its latest everywhere, until versioned releases and an update path exist (0101).
 - docs: `docs` in `BRAID.md`.
 - client communication: news of a skill change to running coordinators and PMs (the PM, after the merge into `main`); the README for users.
 ```

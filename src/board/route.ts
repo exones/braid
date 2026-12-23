@@ -25,8 +25,14 @@ function decodeProject(name: string): string {
   }
 }
 
+/** The session token in the `#token=<hex>` fragment of the board's URL, or null. */
+export function tokenOfHash(hash: string): string | null {
+  return /^#token=([0-9a-f]+)$/.exec(hash)?.[1] ?? null;
+}
+
 export function parseHash(hash: string): Route {
-  const [full = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  // The URL's token is no item: the page takes it (web/src/api.ts) and shows the board.
+  const [full = "", query = ""] = tokenOfHash(hash) === null ? hash.replace(/^#\/?/, "").split("?") : [];
   const programme = /^programme\/([^/]+)\/([^/]+)$/.exec(full);
   if (programme !== null) {
     return { id: null, inbox: false, tab: "brief", project: null, programme: `${decodeProject(programme[1] ?? "")}/${decodeProject(programme[2] ?? "")}` };

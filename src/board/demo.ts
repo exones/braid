@@ -1,5 +1,6 @@
 // Sample braids with faked GitHub, T3 and requests for `braid board --demo`: every state and every
 // reason shows. Nothing here reads the repository, `gh` or `t3`, and nothing is written.
+import { STATUSES } from "../braids/brief.js";
 import { loadTree, type Braid, type Tree } from "../braids/store.js";
 import { GITHUB_TODO, type Problem } from "../braids/readiness.js";
 import { ACKNOWLEDGED, DISMISSED, newRecord, type NewRequest, type Request } from "../braids/requests.js";
@@ -641,7 +642,7 @@ export function apiPanelSignals(now: Date = new Date()): ReadSignals {
 
 /** `api`: braid check reports the strand of `API_PANEL_FILES` whose status it doesn't accept (0150). */
 export function apiProblems(): Problem[] {
-  return [{ key: "check", reason: "braid check reports 1 error (first: braids/0003-openapi-docs/A-spec/brief.md: status must be one of Outline, To Do, In Progress, Done; got: In Review)", todo: "run braid check and fix them" }];
+  return [{ key: "check", reason: `braid check reports 1 error (first: braids/0003-openapi-docs/A-spec/brief.md: status must be one of ${STATUSES.join(", ")}; got: In Review)`, todo: "run braid check and fix them" }];
 }
 
 /** `notes`: a project still on Backlog.md, with an incomplete BRAID.md. */
