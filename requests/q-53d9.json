@@ -26,6 +26,19 @@
       "at": "2026-12-23T06:22:05.402Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T06:22:22.167Z",
+      "by": "pm",
+      "text": "A: after #678 (0187, Sweep #2, final PR) is merged, with main taken in once. #678 needed one more fix (its installer), so expect it later this morning; the merge is then the user's. Until then finish what doesn't depend on it. If #678 isn't merged by 14:00 today, open the PR on the main of that moment.",
+      "reason": "wait for #678, because its Drop fix reads the same agents and one merge of main means one review and one live check, instead of two rounds; with a time limit so it can't wait for ever"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T06:22:22.168Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
