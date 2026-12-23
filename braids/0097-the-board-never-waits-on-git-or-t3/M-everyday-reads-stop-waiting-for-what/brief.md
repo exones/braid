@@ -29,13 +29,18 @@ Expected size: about 300 lines in 14 files.
 
 ## Change
 
+First, as its own commits (the PM, 2026-12-23: this part comes first):
+
+- A command that decides something refuses when GitHub didn't answer for an item it decides about, and changes nothing; it never reads that as "no PR" or as the stored status. A command that only prints says what it couldn't read.
+- When the reason is the rate limit, the message says so and names when it resets (`gh api rate_limit`, which costs nothing), for both the list and the single lookups.
+
+Then:
+
 - `braid new` prints no "Open braids" line any more; `openBraidsLine` goes, with its test and its mentions in the docs.
 - `fetchRemotes` fetches `origin` only, with a time limit; without a remote named `origin` it fetches all, as today. When the fetch fails or runs out of time, `strand new` refuses as today and names `--no-fetch`; so does `new`, until 0191/A is in: then `new` does what 0191/A says.
 - `list --open` reads T3 over the sign-in first, the command line as fallback, within the same total limit. An unread T3 keeps today's note.
 - `itemBranch` takes the name from the braid's files and branches, without GitHub or T3.
 - `liftInLine` reads the requests once for the whole line and writes only for a braid that has an open wait.
-- A command that decides something refuses when GitHub didn't answer for an item it decides about, and changes nothing; it never reads that as "no PR" or as the stored status. A command that only prints says what it couldn't read.
-- When the reason is the rate limit, the message says so and names when it resets (`gh api rate_limit`, which costs nothing), for both the list and the single lookups.
 - Shared: `withAcceptedPrs`, `readPrStates` and `readGithub`, used by the board and nearly every command: the board keeps its last good read, as today.
 - Shared: `fetchRemotes` (`new`, `strand new`), `itemBranch` (`launch`, `pr wait`, `facts`), `liftInLine` (`queue`, the board's switch), `readThreads` (`list --open`).
 
@@ -57,6 +62,8 @@ Expected size: about 300 lines in 14 files.
 
 ## Completion
 
+- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time
+  Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
 - [ ] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
   Proof: a test whose `gh` and `t3` runners fail when called; it fails before the change.
 - [ ] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of theirs runs past its limit; `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
@@ -67,8 +74,6 @@ Expected size: about 300 lines in 14 files.
   Proof: tests for a strand, a lone story, a braid with strands, and a braid that lives only on its branch; the check that the PR belongs to the item keeps its tests unchanged.
 - [ ] A line of 20 braids costs one read of the requests, and an open old wait in it is still lifted
   Proof: a test that counts the reads and one with an open wait.
-- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time
-  Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
