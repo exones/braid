@@ -1,0 +1,26 @@
+{
+  "code": "q-8bed",
+  "item": "0190/K",
+  "kind": "decision",
+  "text": "0190/K (The board's sign-in token never stays in the address or on the page): may this stricter handling of the board's token be merged once it is reviewed and green?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers), strand 0190/K.\nThe problem: the board's own address carries a token that allows actions on the board. When that address is slightly damaged, for example by a dot or a slash a chat program adds, the page doesn't recognise the token: it stays in the address bar and is shown in an error text. It could end up in a screenshot or the browser history. Found in the live check of PR #681.\nWhat changes: the page recognises damaged token addresses, removes them from the address at once and never shows the value. A token check that hangs no longer blocks the page.\nWhat doesn't change: the board's own check, who may act, how long a token lives and where it is kept.\nWhy you are asked: what a page exposes of a secret is always your decision under the autonomy setting (steady), also when a change only makes it stricter.\nHow it is proven: tests over a list of damaged addresses with made-up tokens; the real board is not opened.\nWhat the answer unblocks: the merge of this strand into the braid branch. It is being built now, to be ready.",
+  "options": [
+    "Yes, merge it when green",
+    "No, leave it out"
+  ],
+  "words": "funny feather",
+  "key": "security",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:04:26.168Z",
+      "by": "coordinator"
+    }
+  ]
+}
