@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { runProcess } from "../braids/offthread.js";
 import { traceEnd, traceProcess } from "../braids/processtrace.js";
 import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
+import { noGithub, RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
 import { BRAID_BRANCH, STRAND_BRANCH } from "../braids/branches.js";
 import { cachedGh } from "./ghcache.js";
 
@@ -30,10 +31,13 @@ export interface PullRequest {
 
 export type GithubState =
   | { readonly state: "ok" }
-  | { readonly state: "unavailable"; readonly reason: string };
+  /** `absent`: there is no GitHub to ask (`noGithub`), so nothing was refused or left unanswered. */
+  | { readonly state: "unavailable"; readonly reason: string; readonly absent?: boolean };
 
 export interface Github {
   readonly status: GithubState;
+  /** Items whose single or batched PR lookup got no answer (`withAcceptedPrs`): whether their PR merged isn't known. */
+  readonly unread?: { readonly ids: readonly string[]; readonly reason: string };
   /** The PR to show per item key (`0006` or `0006/A`): the open one, else the newest merged one, else the newest closed (unmerged) one. */
   readonly prs: ReadonlyMap<string, PullRequest>;
   /** Merged PRs of planning branches (`plan/<slug>`), by head branch: the PR number. `braid clean` removes those branches. */
@@ -165,9 +169,10 @@ const memory = new Map<string, Memory>();
 
 const LIMIT = 500;
 /** A full list may have cut off older open PRs (0187/A, 8hr9): add the ones the open list has and it lacks. */
-const withOpen = (fetched: RawPr[], open: RawPr[] | string): RawPr[] => {
-  if (typeof open === "string") {
-    return fetched;
+const withOpen = (fetched: RawPr[], open: RawPr[] | Failed): RawPr[] | Failed => {
+  // Without it those PRs would be missing without a word: the whole read is unanswered.
+  if (!Array.isArray(open)) {
+    return open;
   }
   const known = new Set(fetched.map((p) => p.number));
   return [...fetched, ...open.filter((p) => !known.has(p.number))];
@@ -176,14 +181,14 @@ const withOpen = (fetched: RawPr[], open: RawPr[] | string): RawPr[] => {
 const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", String(LIMIT), "--json", fields];
 const PLAIN_FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
 
-function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: number): RawPr[] | string {
+function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: number): RawPr[] | Failed {
   if (state === "open") {
     return parsed(cachedGh(run, root, listArgs("open"), cacheMs));
   }
   // The check rollup of every PR ever opened is most of the cost of `gh pr list --state all` (8 s against 2.4 s on a
   // repository of 500 PRs) and only an open PR shows it: read the open ones with it and the rest without.
   const open = parsed(cachedGh(run, root, listArgs("open"), cacheMs));
-  if (typeof open === "string") {
+  if (!Array.isArray(open)) {
     return open;
   }
   const joined = (opened: readonly RawPr[], all: readonly RawPr[]): RawPr[] | null => {
@@ -197,7 +202,7 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
     return [...(merged as RawPr[]), ...opened.filter((p) => !known.has(p.number))];
   };
   const all = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
-  if (typeof all === "string") {
+  if (!Array.isArray(all)) {
     return all;
   }
   const first = joined(open, all);
@@ -207,14 +212,21 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
   // `all` knows an open PR that `open` doesn't: its entry is older (or the PR opened between the two calls). Read `open`
   // again now (0.7 s), and store it, so the next command in the window finds the two entries agreeing.
   const again = parsed(cachedGh(run, root, listArgs("open"), cacheMs === undefined ? undefined : 0));
-  if (typeof again === "string") {
+  if (!Array.isArray(again)) {
     return again;
   }
   // Still a PR without its checks (it opened after that read too): one full read with them.
   return joined(again, all) ?? parsed(run(root, listArgs("all")));
 }
 
-function parsed(r: GhResult): RawPr[] | string {
+/** A call that gave no list: why, and whether there is no GitHub to ask at all. */
+interface Failed {
+  readonly reason: string;
+  readonly absent?: boolean;
+}
+
+/** Why a `gh` call failed, in one line. */
+export function failureOf(r: GhResult): string {
   if (r.error !== undefined) {
     return callFailure("GitHub", "gh", r.error);
   }
@@ -225,12 +237,26 @@ function parsed(r: GhResult): RawPr[] | string {
     const first = r.stderr.trim().split("\n")[0] ?? "";
     return `gh failed${first === "" ? "" : `: ${first}`}`;
   }
-  try {
-    return JSON.parse(r.stdout) as RawPr[];
-  } catch {
-    return "gh gave unreadable output";
-  }
+  return "gh gave unreadable output";
 }
+
+function parsed(r: GhResult): RawPr[] | Failed {
+  if (r.error === undefined && r.status === 0) {
+    try {
+      return JSON.parse(r.stdout) as RawPr[];
+    } catch {
+      // falls through to the reason
+    }
+  }
+  return { reason: failureOf(r), ...(noGithub(r) ? { absent: true } : {}) };
+}
+
+/** `reason`, with when the limit resets when that is why GitHub refused. */
+export function explain(root: string, run: GhRunner, reason: string): string {
+  return rateLimited(reason) ? withReset(reason, run(root, RATE_ARGS)) : reason;
+}
+
+const unavailable = (failed: Failed, reason = failed.reason): Github => ({ status: { state: "unavailable", reason, ...(failed.absent === true ? { absent: true } : {}) }, prs: new Map() });
 
 /**
  * Reads the PRs of braid and strand branches. The first call lists every PR; later calls list only
@@ -251,11 +277,14 @@ export function readGithub(root: string, run: GhRunner = runGh, ttlMs: number = 
 export async function readGithubAsync(root: string, run: GhRunnerAsync = runGhAsync): Promise<Github> {
   const mem = memoryOf(root);
   let fetched = parsed(await run(root, listArgs(firstRead(mem) ? "all" : "open")));
-  if (typeof fetched !== "string" && vanished(mem, fetched)) {
+  if (Array.isArray(fetched) && vanished(mem, fetched)) {
     fetched = parsed(await run(root, listArgs("all")));
   }
-  if (typeof fetched !== "string" && fetched.length >= LIMIT) {
+  if (Array.isArray(fetched) && fetched.length >= LIMIT) {
     fetched = withOpen(fetched, parsed(await run(root, listArgs("open"))));
+  }
+  if (!Array.isArray(fetched) && rateLimited(fetched.reason)) {
+    return unavailable(fetched, withReset(fetched.reason, await run(root, RATE_ARGS)));
   }
   return assemble(root, mem, fetched);
 }
@@ -271,15 +300,15 @@ const vanished = (mem: Memory, fetched: readonly RawPr[]): boolean => {
 function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
   const mem = memoryOf(root);
   let fetched = list(run, root, firstRead(mem) ? "all" : "open", cacheMs);
-  if (typeof fetched !== "string" && vanished(mem, fetched)) {
+  if (Array.isArray(fetched) && vanished(mem, fetched)) {
     fetched = list(run, root, "all", cacheMs);
   }
-  return assemble(root, mem, fetched);
+  return Array.isArray(fetched) ? assemble(root, mem, fetched) : unavailable(fetched, explain(root, run, fetched.reason));
 }
 
-function assemble(root: string, mem: Memory, fetched: RawPr[] | string): Github {
-  if (typeof fetched === "string") {
-    return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
+function assemble(root: string, mem: Memory, fetched: RawPr[] | Failed): Github {
+  if (!Array.isArray(fetched)) {
+    return unavailable(fetched);
   }
   mem.full = mem.full === true || fetched.length >= LIMIT;
   mem.open = new Set(fetched.filter((p) => p.state === "OPEN").map((p) => p.number));
@@ -341,14 +370,15 @@ function pick(closed: readonly RawPr[], merged: readonly RawPr[], open: readonly
  */
 export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: number): Github {
   let fetched = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
-  if (typeof fetched === "string") {
-    return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
-  }
-  const full = fetched.length >= LIMIT;
-  if (full) {
+  const full = Array.isArray(fetched) && fetched.length >= LIMIT;
+  if (Array.isArray(fetched) && full) {
     fetched = withOpen(fetched, parsed(cachedGh(run, root, listArgs("open", PLAIN_FIELDS), cacheMs)));
   }
-  const of = (state: string) => fetched.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
+  if (!Array.isArray(fetched)) {
+    return unavailable(fetched, explain(root, run, fetched.reason));
+  }
+  const rows = fetched;
+  const of = (state: string) => rows.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
   return { status: { state: "ok" }, full, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
 }
 

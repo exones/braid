@@ -12,7 +12,8 @@ import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { live } from "./braids.js";
+import { liveDeciding } from "./braids.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
@@ -137,6 +138,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   if (role === "worker") {
     // When each Done item was done is a history walk that nothing here shows (0152/F).
     const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
+    requireAnswered(w.github);
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
     warning += t3Note(w.t3);
@@ -247,7 +249,7 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
     ),
   ];
   // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone. Only the fixes are read.
-  const braids = live(root, loadKnownBraids(root).filter((b) => fixes.includes(b.number)), gh);
+  const braids = liveDeciding(root, loadKnownBraids(root).filter((b) => fixes.includes(b.number)), gh);
   const inFlight = [
     ...fixes,
   ].filter((fixId) => {

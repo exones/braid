@@ -1,6 +1,7 @@
 // `braid start <id>`: what a coordinator does before launching a worker, in one command: the
 // item's branch from its base, pushed, and a worktree for the worker. The first step that fails
 // stops it; nothing is rolled back beyond what was never created.
+import { requireAnswered } from "../board/ghfailure.js";
 import { dependencyBlock } from "../braids/brief.js";
 import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync } from "node:fs";
@@ -124,6 +125,10 @@ export function target(w: World, letter: string | null): { branch: string; slug:
 export async function startCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const { number, letter, force, thread, branchOnly } = parse(args);
   const w = await read(root, number, "start", { ...src, braidOf: number });
+  // Whether it is ready is decided from the PRs; `--force` starts it whatever they say.
+  if (!force) {
+    requireAnswered(w.github);
+  }
   const t = target(w, letter);
   const id = letter === null ? number : `${number}/${letter}`;
   if (branchOnly) {

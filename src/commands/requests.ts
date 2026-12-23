@@ -643,6 +643,9 @@ export const namedCode = (root: string, raw: string, command: string): string =>
 /** The PRs of the project when GitHub can be read, else none: only an item's Done reading needs them. */
 function prsOf(root: string, run: GhRunner, cacheMs?: number): ReadonlyMap<string, PullRequest> {
   const g = readGithub(root, run, undefined, cacheMs);
+  if (g.status.state === "unavailable" && g.status.absent !== true) {
+    process.stderr.write(`note: GitHub could not be read (${g.status.reason}); statuses are as stored\n`);
+  }
   return g.status.state === "ok" ? g.prs : new Map();
 }
 

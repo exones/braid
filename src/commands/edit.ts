@@ -1,5 +1,6 @@
 // braid new, braid strand new, braid edit and braid brief: the only way braids and
 // strands are made and changed, so nobody edits brief.md front matter by hand.
+import { requireAnswered } from "../board/ghfailure.js";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
@@ -87,6 +88,7 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
   if (github.status.state !== "ok") {
     throw new UsageError(`${id}: --status Done needs its merged PR, and GitHub could not be read (${github.status.reason}); nothing changed`);
   }
+  requireAnswered(github);
   const pr = braid === undefined ? null : countedMerge(braid, id, life, github.prs);
   if (pr === null) {
     throw new UsageError(`${id} has no merged PR that makes it Done: Done comes from the merge (braid accept); an item finished without one is dropped with braid drop ${id} --why "<reason>"; nothing changed`);

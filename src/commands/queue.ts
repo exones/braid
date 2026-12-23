@@ -15,7 +15,7 @@ import { localPrefixes, scrub } from "../braids/cleanup-request.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
-import { live, recordStatuses } from "./braids.js";
+import { liveDeciding, recordStatuses } from "./braids.js";
 import { runGh, type GhRunner } from "../board/github.js";
 import { BY_COORDINATOR, BY_GO, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
 import { dependencyBlock, statusWord, type Status } from "../braids/brief.js";
@@ -290,7 +290,7 @@ function lines(root: string, slug: string | undefined, now: Date): string {
 
 /** Whether the braid may join a line (0171, decision 1): Planned or started (Working), as every reader sees it (the record, the PRs, the stored status). */
 function queueableCheck(root: string, number: string, gh: GhRunner): { readonly title: string; readonly started: boolean } {
-  const braid = live(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
+  const braid = liveDeciding(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
@@ -468,7 +468,7 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
     if (mine.length === 0) {
       continue;
     }
-    const known = live(root, mine.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh);
+    const known = liveDeciding(root, mine.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh);
     const word = (status: Status): string => statusWord(status) ?? status;
     // A finished braid never goes (back) to the line: it gets today's Go (0171, decision 1).
     const over = new Set(known.filter((b) => word(b.brief.status) === "Done" || word(b.brief.status) === "Dropped").map((b) => b.number));
@@ -630,7 +630,7 @@ function startableCheck(root: string, about: readonly string[], opts: QueueOptio
   const wanted = new Set(about);
   const read = (): ReturnType<typeof startableWhy> => {
     const deps = known.filter((b) => wanted.has(b.number)).flatMap((b) => b.brief.dependencies.map((d) => d.slice(0, 4)));
-    const braids = live(root, known.filter((b) => wanted.has(b.number) || deps.includes(b.number)), opts.gh ?? runGh);
+    const braids = liveDeciding(root, known.filter((b) => wanted.has(b.number) || deps.includes(b.number)), opts.gh ?? runGh);
     return startableWhy(braids, holdsAt(root, readPlansSync(root), braids.map((b) => b.number), (opts.now ?? (() => new Date()))()), limited);
   };
   let checked = read();
@@ -721,7 +721,7 @@ export function lineRefusal(root: string, number: string, gh: GhRunner): string 
   if (at === null) {
     return null;
   }
-  const b = live(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
+  const b = liveDeciding(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
   const s = b === undefined ? undefined : (statusWord(b.brief.status) ?? b.brief.status);
   return s !== "Working" ? null : `${number} has started and stands in the line of pm/${at.slug}, at place ${at.place} of ${at.of}: wait for the PM's continue (braid queue --take takes it out); a reviewer or researcher may still launch; nothing was started`;
 }

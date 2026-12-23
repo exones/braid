@@ -15,7 +15,7 @@ import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
 import { inScope, itemAt, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
-import { live } from "./braids.js";
+import { liveDeciding } from "./braids.js";
 import type { Said } from "./inbox.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 
@@ -37,7 +37,7 @@ function findItem(root: string, raw: string | undefined, usage: string, gh: GhRu
   const [number, letter] = id.split("/");
   // The record is read as the remote has it: a move made elsewhere counts before this one is refused or made.
   fetchBranch(root, REQUESTS);
-  const braid: Braid | undefined = live(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
+  const braid: Braid | undefined = liveDeciding(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
@@ -122,6 +122,9 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   const unread: string[] = [];
   if (w.github.status.state !== "ok") {
     unread.push(`GitHub could not be read (${w.github.status.reason})`);
+  }
+  if (w.github.unread !== undefined) {
+    unread.push(`GitHub could not be read for ${w.github.unread.ids.join(", ")} (${w.github.unread.reason})`);
   }
   if (w.t3.status.state !== "ok") {
     unread.push(`T3 could not be read (${w.t3.status.reason})`);

@@ -21,7 +21,8 @@ import { runT3, type T3, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { titleRepoName } from "../braids/title.js";
-import { live } from "./braids.js";
+import { liveDeciding } from "./braids.js";
+import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { UsageError } from "./usage-error.js";
 import { loadBraids } from "../braids/store.js";
 import { markDone } from "../braids/sprinters.js";
@@ -198,8 +199,11 @@ function waitsForOf(values: Values): string | null {
 /** Which of these braids read Done (`live`); briefs that can't be read count as open, so the hold still reaches them. */
 function doneOf(root: string, numbers: ReadonlySet<string>, gh: GhRunner): string[] {
   try {
-    return live(root, loadBraids(root).filter((b) => numbers.has(b.number)), gh).flatMap((b) => (finished(b.brief.status) ? [b.number] : []));
-  } catch {
+    return liveDeciding(root, loadBraids(root).filter((b) => numbers.has(b.number)), gh).flatMap((b) => (finished(b.brief.status) ? [b.number] : []));
+  } catch (error) {
+    if (error instanceof Unanswered) {
+      throw error;
+    }
     return [];
   }
 }
@@ -275,6 +279,8 @@ export async function pauseAllCommand(root: string, args: readonly string[], opt
     plans: () => readPlans(root),
     start: () => readStartContext(root),
   });
+  // Which braids are open is read from their PRs too.
+  requireAnswered(read.github);
   const view = deriveBoard(titleRepoName(root), read.braids, read.github, read.t3, read.sig, read.start).board.holdAll;
   const kept = (braids: readonly string[]): string => (braids.length === 0 ? "" : `already held, they keep their own hold and Hold all holds them too: ${braids.join(", ")}\n`);
   const at = options.now ?? new Date();
@@ -303,7 +309,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
   const t3 = await snapshot(root, options);
   const now = options.now ?? new Date();
-  const braids = live(root, loadKnownBraids(root), options.gh ?? runGh).filter((b) => !finished(b.brief.status)).map((b) => b.number);
+  const braids = liveDeciding(root, loadKnownBraids(root), options.gh ?? runGh).filter((b) => !finished(b.brief.status)).map((b) => b.number);
   // Who is held by it now, with whom the board told: a braid added after it has no record of its own.
   const under = [...holdsAt(root, readPlansSync(root), braids, now).values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
   if (!goAll(root).on) {
@@ -405,7 +411,12 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
     said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} ${out.programme !== null && out.all ? "stay" : "stays"} held, until its next hold\n${out.next}`;
   } else {
     // Whether anything holds it: an outdated local record holds nothing, so clearing it sends no text and moves nothing in the line.
-    const held = holdsAt(root, readPlansSync(root), [braid], now).has(braid);
+    const hold = holdsAt(root, readPlansSync(root), [braid], now).get(braid);
+    const held = hold !== undefined;
+    if (hold !== undefined && hold.via === undefined && reasonOf(hold) === "hold") {
+      // Its place in the line and its go text are decided from its PRs: refused before the hold is lifted.
+      liveDeciding(root, loadKnownBraids(root, braid), options.gh ?? runGh);
+    }
     const cleared = goBraid(root, braid, readPlansSync(root));
     if (cleared !== null && !held) {
       return `${braid} was not held: an old record that held nothing is cleared; nothing was sent\n`;

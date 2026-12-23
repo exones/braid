@@ -13,6 +13,7 @@ import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } 
 import { readCacheMs } from "../board/ghcache.js";
 import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import type { T3, T3Runner } from "../board/t3.js";
 import { isStale, lastActivity } from "../braids/stale.js";
 
@@ -31,9 +32,26 @@ function strandLine(strand: Strand, withDeps = false): string {
 /**
  * Each item's status as every reader sees it (src/braids/lifecycle.ts `statusOf`): the record's events, the PRs
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
+ * For printing only: what GitHub didn't answer is said on standard error. A command that decides takes `liveDeciding`.
  */
 export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number, bounded = false): Braid[] {
-  return liveRead(root, braids, gh, cacheMs, bounded).braids;
+  const read = liveRead(root, braids, gh, cacheMs, bounded);
+  sayUnread(read.github);
+  return read.braids;
+}
+
+/** `live` for a command that decides from it: refused when GitHub didn't answer for one of the items (`requireAnswered`). */
+export function liveDeciding(root: string, braids: readonly Braid[], gh: GhRunner = runGh): Braid[] {
+  const read = liveRead(root, braids, gh);
+  requireAnswered(read.github);
+  return read.braids;
+}
+
+/** A printing command's note when GitHub didn't answer; the lookups that got none name themselves (`withAcceptedPrs`). */
+function sayUnread(github: Github): void {
+  if (github.status.state === "unavailable" && github.status.absent !== true) {
+    process.stderr.write(`note: GitHub could not be read (${github.status.reason}); statuses are as stored\n`);
+  }
 }
 
 /**

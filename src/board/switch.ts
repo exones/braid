@@ -11,7 +11,7 @@ import { readablePauses, type Pause } from "../braids/pauses.js";
 import { entryId, type Plan, type QueueEntry } from "../braids/plan.js";
 import { editHold, insertAt, type HoldWrite } from "../braids/planqueue.js";
 import { planRuns } from "../braids/sprinters.js";
-import { live } from "../commands/braids.js";
+import { liveDeciding } from "../commands/braids.js";
 import { dropFromLine, goOf, liftInLine, type GoPlace } from "../commands/queue.js";
 import { UsageError } from "../commands/usage-error.js";
 import { runGh, type GhRunner } from "./github.js";
@@ -24,7 +24,7 @@ const firstLine = (error: unknown): string => (error instanceof Error ? (error.m
 /** The braids of these that started and aren't over, in number order: what has a place in the line besides the Planned ones. */
 function startedOf(root: string, numbers: readonly string[], gh: GhRunner): string[] {
   const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
-  return live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh)
+  return liveDeciding(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh)
     .filter((b) => word(b.brief.status) === "Working" || (word(b.brief.status) === "Planned" && b.strands.some((s) => word(s.brief.status) === "Done")))
     .map((b) => b.number)
     .sort();
@@ -161,7 +161,7 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     const plan = planFor(plans, slug).plan;
     const gh = o.gh ?? runGh;
     if (first !== undefined) {
-      const braid = live(root, loadKnownBraids(root, first), gh).find((b) => b.number === first);
+      const braid = liveDeciding(root, loadKnownBraids(root, first), gh).find((b) => b.number === first);
       const status = braid === undefined ? "not found" : (statusWord(braid.brief.status) ?? braid.brief.status);
       const own = holds.get(first);
       const why = !plan.rows.some((r) => r.braid === first) ? `it has no row in the plan of pm/${slug}` : status !== "Planned" && status !== "Working" ? `it is ${status}` : own !== undefined && own.via === undefined ? `it has a hold of its own (braid release ${first})` : null;
@@ -181,7 +181,9 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
       sure([b]);
       return t3 !== undefined && runningOf(b, t3).length > 0;
     };
-    const idle = planRuns(plan) ? startedOf(root, before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid), gh) : [];
+    const stopped = before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid);
+    // Every braid the release frees is read, so GitHub refuses before anything is written, not under the go texts.
+    const idle = planRuns(plan) ? startedOf(root, before.map((p) => p.braid), gh).filter((b) => stopped.includes(b)) : [];
     try {
       write = editHold(root, slug, (tip) => {
         placed.clear();
@@ -227,7 +229,7 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
 /** Where these braids stand for a go text: `done` (Done or Dropped), or `unstarted` (never started). Others, and unread ones, are absent. */
 export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, "done" | "unstarted"> {
   try {
-    return idleOf(live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh));
+    return idleOf(liveDeciding(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh));
   } catch {
     return new Map();
   }
@@ -276,6 +278,8 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     throw new UsageError(`${braid}: ${hold.unknown}: whether pm/${hold.slug} is held isn't known, so no braid of it is let run; repair the plan first; nothing changed`);
   }
   const before = holdsAt(root, plans, [braid], now).get(braid) as Pause;
+  // Read before anything is written: the go for its coordinator says whether it starts or continues.
+  const known = liveDeciding(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
   if (hold !== null && (!hold.line || hold.run === NO_TIME)) {
     // Held only by records from before 0180, or by a bare `state: held`: the programme gets its switch, with a time, first. Else letting
     // its last tagged braid run would end its hold, and nothing would say that this braid was let run after it.
@@ -288,7 +292,6 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
   letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
   dropFromLine(root, braid);
-  const known = live(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
   return { gone: before, programme: hold?.slug ?? null, all: all !== null, next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
 }
 

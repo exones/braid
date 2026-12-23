@@ -5,6 +5,8 @@
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
 import { primeHolds } from "../braids/holdrecord.js";
+import { loadKnownBraids } from "../braids/branches.js";
+import { liveDeciding } from "../commands/braids.js";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { UsageError } from "../commands/usage-error.js";
@@ -277,6 +279,11 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   return { ok: true, ...(line.length === 0 ? {} : { line, text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
+/** A Go puts these braids back in the line by their PRs: refused before anything is lifted when GitHub doesn't answer for them. */
+function decidable(root: string, braids: readonly string[], gh: GhRunner | undefined): void {
+  liveDeciding(root, loadKnownBraids(root).filter((b) => braids.includes(b.number)), gh);
+}
+
 /**
  * Go (0086/E): `{ braid | programme | all }`. `all` (Go all, 0086/F) clears only the holds Hold all made. A braid's Go
  * clears its own hold; one held only by a switch is refused, naming the choices, unless `only` lets just it run while the switch stays on
@@ -297,6 +304,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       // Who was held by it, with whom the board told, as it was before: some have no record of their own.
       const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
       knowsHeads(root, under.map((p) => p.braid), snapshot(), "Go all");
+      decidable(root, under.map((p) => p.braid), gh);
       if (!goAll(root).on) {
         throw new UsageError("Go all: no hold made by Hold all here");
       }
@@ -320,6 +328,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         // The page asks which is meant ({ only } or { programme, first }); a plain Go never guesses (0180).
         throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
       }
+      decidable(root, [target.braid], gh);
       const gone = goBraid(root, target.braid, plans);
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);

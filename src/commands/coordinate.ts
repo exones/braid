@@ -251,7 +251,7 @@ export async function read(root: string, number: string, command: string, src: S
     }
   }
   // A narrowed read looked up one braid's PRs only: another braid's merged item may read as not merged, so it commits no alarms.
-  if (only === undefined) {
+  if (only === undefined && github.unread === undefined) {
     sig.commit(alarms);
   }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
@@ -450,6 +450,9 @@ export function unreadable(w: World, next: boolean): string {
   if (w.github.status.state !== "ok") {
     out += `note: GitHub could not be read (${w.github.status.reason}); ${next ? "an open PR would not show" : "PRs and checks are missing and lanes come from stored statuses"}
 `;
+  }
+  if (w.github.unread !== undefined) {
+    out += `note: GitHub could not be read for ${w.github.unread.ids.join(", ")} (${w.github.unread.reason}); whether their PR merged isn't known\n`;
   }
   if (next) {
     out += t3Note(w.t3);
