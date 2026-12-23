@@ -3,7 +3,7 @@ id: '0088/F'
 title: "Docs: braid tidies up after itself in T3"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0088/A', '0088/D', '0088/E', '0088/G', '0088/H', '0088/I', '0088/J', '0088/K', '0088/L']
+dependencies: ['0088/A', '0088/D', '0088/E', '0088/G', '0088/H', '0088/I', '0088/J', '0088/K', '0088/L', '0088/M']
 order: 60
 ---
 
