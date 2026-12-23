@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T22:27:42.566Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T22:28:41.227Z",
+      "by": "pm",
+      "text": "A. Keep two. Revisit after the measurements, when the user allows them. `braid clean` for your own strands is allowed after tonight's install, one item at a time.",
+      "reason": "two slots stay, because one slot would block quick checks behind long gates and nothing is measured yet, instead of changing it on a guess"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T22:28:41.228Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
