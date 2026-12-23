@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T06:36:04.061Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T06:37:51.980Z",
+      "by": "coordinator",
+      "text": "CI came back red at this head from what looks like the same cause; asked again with that"
     }
   ]
 }
