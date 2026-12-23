@@ -72,9 +72,11 @@ Two of these did not hold before, whether T3 answered or not, and are fixed in `
 
 [First review](https://github.com/exones/braid/pull/726#issuecomment-8009165020): one blocking finding, box 5: the PM kept the code and reworded the box (salty-lantern-h4ya). The PM also agreed to the `going` mark. Its suggestion about a no-break space beside `clean-sweep` is fixed, in the front matter and below it.
 
+[Re-check at 4abbd9b2](https://github.com/exones/braid/pull/726#issuecomment-8009445911): nothing blocking. Its four suggestions go to 0088/P (clean checks every folder's other users); none is built here.
+
 ## Docs
 
-- Updated: `docs/cli.md`, `docs/board.md`, `docs/getting-started.md`, `docs/decisions.md` (D0088.4), the help text of `braid clean` in `src/cli.ts`.
+- Updated: `docs/cli.md`, `docs/board.md`, `docs/getting-started.md`, `docs/decisions.md` (D0088.4, D0159.1), the help text of `braid clean` in `src/cli.ts`.
 - Unchanged, searched for clean, sweep, closed PR and archiving: `README.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
 ## Open
@@ -101,7 +103,7 @@ Needs the user: none
 
 - The code, tests included, type-checks: `npm run typecheck`, exit 0.
 - The shapes T3 writes today are the ones in the table: log, `Found:` of 2026-12-23, one read-only query, counts only.
-- CI was green on c71cfee0, the code before the review's fix (https://github.com/exones/braid/actions/runs/51431091174): Windows 2281 tests, 2278 passed, 0 failed, 3 skipped; Ubuntu 2281 tests, 2277 passed, 0 failed, 4 skipped.
+- CI's full suite, leak check included, is green on the final code, 4abbd9b2 (https://github.com/exones/braid/actions/runs/51441194645): Windows 2292 tests, 2289 passed, 0 failed, 3 skipped; Ubuntu 2292 tests, 2288 passed, 0 failed, 4 skipped. The commit after it changes only `braids/`.
 - Before the review's fix, `clean-sweep<U+00A0>: off` and `<U+00A0>clean-sweep: off` let the sweep start: the reviewer's run of `sweepOff` on that code.
 - The new tests fail on the code before this strand (9c8d5f95 with this PR's test files, b2265c7c, proof PR #727, closed): https://github.com/exones/braid/actions/runs/51431110860, Windows 2281 tests, 2198 passed, 80 failed, 3 skipped; Ubuntu 2281 tests, 2197 passed, 80 failed, 4 skipped. All 80 are in the test files this PR changes, 79 of them the same on both:
   - change 1: 39 cases of `T3's data in another shape keeps the folder: …`, `a new checkout asked for at a time that is no T3 time may be any folder`, and the database test of clean;
@@ -112,7 +114,7 @@ Needs the user: none
   - change 6, Windows only: `an ignored junction (a linked node_modules) goes with the folder; what it points to stays whole` (elsewhere git removes the link itself);
   - change 9, Ubuntu only: `a skip-worktree file that can't be looked at keeps the folder`. The old code kept that folder too, for another reason (git could not open a folder in it), so this proves the new reason, not a loss;
   - `T3's signed-in client hangs: …`: the old code kept the folders too; it only waited 30 s instead of the test's 300 ms, an option this PR adds.
-- These new tests pass on the old code too, so they guard and prove no change: five field cases (a session's `cwd` 5 and null, an empty `workspace_root`, `next_run_at` no time, a schedule's type a number), `T3's command line hangs: …`, `a T3 that takes the call and never answers it: …`, `a new file that can't be read by its name keeps the folder, also an empty one`, and the BRAID.md files that must still be swept.
+- These new tests, as they stood in that proof run, pass on the old code too, so they guard and prove no change: five field cases (a session's `cwd` 5 and null, an empty `workspace_root`, `next_run_at` no time, a schedule's type a number), `T3's command line hangs: …`, `a T3 that takes the call and never answers it: …`, `a new file that can't be read by its name keeps the folder, also an empty one`, and the BRAID.md files that must still be swept.
 - The new check passes the real database: the reviewer's one read-only run, 4745 threads, no open thread without a known place, 4.3 s for the first read and at most 0.8 s per project after it, within the archiving's 10 s limit ([review](https://github.com/exones/braid/pull/726#issuecomment-8009165020)).
 - `git worktree remove` leaves an ignored junction, and `unlink` leaves its target whole: log, `Found:` of 2026-12-23.
 
@@ -121,6 +123,5 @@ Needs the user: none
 - not run here, local tests stopped: every test and the worker gate.
 - not measured: how long clean takes to resolve every thread's folder on the real database (the reviewer compared folder paths as text).
 - inferred: the new unmerged and late commit tests fail on the code before this round for the old review checkout, and the late commit one for all three folders; no run had both.
-- pending: CI on the changes after the review: the no-break space cases, the unmerged and late commits, and the note.
 - A child recorded without a folder, or an unrecorded subagent's `t3-*` checkout, of an item whose PR closed follows the rule for unrecorded checkouts, not change 4 (from the review, by reading).
 - not run, out of scope: a whole-project comparison with `main`, repeated kills of the artifact prune, a run by hand on Linux.

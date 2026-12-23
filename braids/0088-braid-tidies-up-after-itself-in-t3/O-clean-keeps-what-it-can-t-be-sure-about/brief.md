@@ -83,7 +83,7 @@ Regression tests: one per numbered change, each red on the code before this stra
   Proof: a test per sign (scheduled wake-up, background task, tool call, unknown run status), red on the code before.
 - [x] An item whose PR closed without a merge keeps its worktree, branch and children's checkouts until it is Done or Dropped
   Proof: a test through `braid clean --yes` in a scratch repository, red on the code before.
-- [ ] An empty or cut-off database, or one that can't be read, removes and archives nothing; with only T3's command line hanging, only merged, clean worktrees of a merged item (its old review checkout included) or a merged planning branch go, when the database shows no thread there (D0159.1), and clean says that the database decided
+- [x] An empty or cut-off database, or one that can't be read, removes and archives nothing; with only T3's command line hanging, only merged, clean worktrees of a merged item (its old review checkout included) or a merged planning branch go, when the database shows no thread there (D0159.1), and clean says that the database decided
   Proof: tests that CI ran, named in report.md.
 - [x] Changes 5 to 9 are done, or noted under "For later items:" with why
   Proof: a test for each one done, the target of the junction intact.
