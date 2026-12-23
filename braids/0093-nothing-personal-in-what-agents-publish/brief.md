@@ -31,11 +31,11 @@ braid is a public repository, and so are its record branches. Everything braid's
 
 ## Completion
 
-- [ ] The skills make personal or private data in a PR a Blocking finding, no identifier of this machine is left in the tree on `main`, and a test fails on a home folder path
+- [x] The skills make personal or private data in a PR a Blocking finding, no identifier of this machine is left in the tree on `main`, and a test fails on a home folder path
   Proof: 0093/A's boxes, each ticked with its proof; the counting script on the final PR's head gives 0 for each kind 0093/A cleaned.
-- [ ] The commands that publish text on a record branch refuse private details, name what they found, and never lose an answer the user typed
+- [x] The commands that publish text on a record branch refuse private details, name what they found, and never lose an answer the user typed
   Proof: 0093/B's boxes, each ticked with its proof.
-- [ ] report.md written: what the braid delivered and what stays open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what the braid delivered and what stays open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the final PR.
 
 ## Autonomy
