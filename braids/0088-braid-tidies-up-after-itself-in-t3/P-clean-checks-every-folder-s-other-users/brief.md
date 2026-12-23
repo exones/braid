@@ -40,6 +40,12 @@ It ran on 0097/B's code, which lacks this braid's strands. The middle column is 
 3. **A new folder with only a link stays (7).** Before anything is deleted, a link that isn't tracked and isn't ignored counts as an untracked file, also when it points to nothing or to an empty folder, at any depth. An ignored one (a linked `node_modules`) goes as 0088/O made it. A dry run says the same as a real run.
 4. **Tests in the check's shape for all seven,** through `braid clean --yes` in a scratch repository, by id and over the whole project where the table says so. When one of 1, 2, 5 and 6 fails, fix it here and say so in the report.
 
+5. **Small ones from 0088/O's re-check** (https://github.com/exones/braid/pull/726#issuecomment-8009445911), each only if it is a few lines; otherwise a line under "For later items:" that stands on its own:
+   - The note that T3's database alone decided goes by the last read, so it can say the database couldn't be read after it already decided a removal. It must say what happened in the run (`src/commands/clean.ts`, `heldNow` and the note at the end).
+   - The one retry of a busy folder (`removeWorktree`) asks again about threads and commits, but not about files written during the pause. A new file must keep the folder. The files the first try already deleted must not make a half-removed folder read as changed.
+   - "its tip moved since it was checked, retry later" clears by itself, so it must not reach the cleanup request (`userCanAct`).
+   - `docs/cli.md`: for a late commit the old review checkout gives another reason than the text says, and it goes when that commit is itself merged.
+
 ## Failure modes
 
 - Change 1 must not keep a child's own checkout that sits on its own item's branch.
@@ -67,6 +73,8 @@ Regression tests: for 3, 4 and 7, red on the code before this strand, shown by a
   Proof: a test per row of the table that CI ran, named in report.md; those for 3, 4 and 7 red on the code before.
 - [ ] A finished child's own checkout, clean and merged, still goes, and so does one with an ignored junction, its target intact
   Proof: tests that CI ran, named in report.md.
+- [ ] The small ones of change 5 are done, or noted under "For later items:" with why
+  Proof: a test for each one done that changes behaviour, named in report.md.
 - [ ] The cost of change 3 on a large checkout and the counts for change 2 are known
   Proof: the numbers and how they were read, in report.md.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
