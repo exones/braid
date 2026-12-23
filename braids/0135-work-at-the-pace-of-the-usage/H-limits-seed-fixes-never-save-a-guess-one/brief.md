@@ -27,6 +27,7 @@ Expected size: about 250 lines in 9 files, tests included.
 - **No save while a listed project is unreadable.** Without `limits.json`, readers use the seed of the projects that can be read, and the default 10% left where none of those sets the key. The first tick after the repair saves the right value.
 - **`braid limits set`** with no file yet and an unreadable project: it would save a guess for the other key, so it writes nothing and names the project and the two ways out (repair it, or `braid projects remove <name>`). With a file it works as today.
 - **It is said:** one warning on the board's stderr (once per project and reason, as the other warnings) and one note in `braid limits` and its `--json`: which project, why, that the thresholds are not saved until then, and `braid projects remove <name>` if the project is gone.
+- **An unreadable project list** (added by the coordinator, 2026-12-23): when `~/.braid/projects.json` exists but can't be read (corrupt, another version, can't be opened), save nothing, use the current project's values meanwhile (the default where it sets none), and say so in the same two places, naming the file and the reason. `braid limits set` with no `limits.json` writes nothing then either. A missing or empty list works as before.
 - **The pause goes on for the others** (2026-12-23-vl5i): an unreadable listed project, a missing folder included, never throws out of the seed or the pause step. The healthy projects pause at their threshold as they do on `main`.
 - Small texts in `src/board/pace-view.ts`, each a few lines; if one grows past that, leave it and report it under `For later items:`:
   - with the limit reached and no agents running, the slot line must not say "a new launch starts at once", since `braid launch` refuses with exit 3; say that the limit is reached and no launch starts until the reset;
@@ -59,7 +60,7 @@ Expected size: about 250 lines in 9 files, tests included.
 ## Completion
 
 - [x] While a listed project is unreadable `limits.json` is not written, and after the repair the next tick saves 2%
-  Proof: tests of `paceTick` on a temporary home where the only project that says 2% has a typo in `limits:`, a missing folder, a `BRAID.md` in a merge conflict; each asserts no file and one warning naming the project, then the repair and 2% in the file. All fail before the change.
+  Proof: tests of `paceTick` on a temporary home where the only project that says 2% has a typo in `limits:`, a missing folder, a `BRAID.md` in a merge conflict; each asserts no file and one warning naming the project, then the repair and 2% in the file. All fail before the change. Also a `paceTick` test with a corrupt `projects.json` (no file, one warning), then repaired and 2% saved; it fails before the change.
 - [x] `braid limits` names the project in the way and why, and `braid limits set` never saves a guess for the other key
   Proof: tests of the text, of `--json` and of the refusal; the file's absence is checked after it.
 - [x] An unreadable project doesn't stop the pause of the others, with and without `limits.json`

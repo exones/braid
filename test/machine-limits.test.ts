@@ -189,6 +189,26 @@ for (const how of Object.keys(BROKEN)) {
   });
 }
 
+test("an unreadable projects.json saves no seed and is named; repaired, the next tick saves 2%", () => {
+  const two = project("two", "limits:\n  weekly: 2% left");
+  const silent = project("silent", "");
+  const h = home({ two, silent });
+  const list = readFileSync(join(h, "projects.json"), "utf8");
+  writeFileSync(join(h, "projects.json"), "{oops");
+  const warnings: string[] = [];
+  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn: (l: string) => warnings.push(l) });
+  tick();
+  assert.equal(existsSync(join(h, "limits.json")), false);
+  assert.equal(warnings.length, 1, warnings.join("\n"));
+  assert.match(warnings[0] ?? "", /the project list can't be read \(.*projects\.json is not valid JSON.*not saved until then/);
+  assert.match(limitsCommand(silent, [], { caches: caches(50), now: NOW, home: h }).stdout, /note: the project list can't be read/);
+  assert.throws(() => limitsCommand(silent, ["set", "session", "5% left"], { home: h }), /nothing was written: repair or remove projects\.json/);
+  writeFileSync(join(h, "projects.json"), list);
+  tick();
+  assert.equal(JSON.parse(readFileSync(join(h, "limits.json"), "utf8")).weeklyLeft, 2);
+});
+
 test("braid limits names the project in the way and why; braid limits set writes nothing rather than guess the other key", () => {
   const { silent, h } = broken("a missing folder");
   const read = () => limitsCommand(silent, [], { caches: caches(50), now: NOW, home: h }).stdout;

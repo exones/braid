@@ -36,6 +36,8 @@ export interface Unreadable {
   readonly name: string;
   readonly why: string;
   readonly listed: boolean;
+  /** True for `projects.json` itself: which projects there are is unknown. */
+  readonly list?: true;
 }
 
 interface Stored {
@@ -161,19 +163,25 @@ function thresholdsOf(name: string, root: string, listed: boolean): ProjectThres
   };
 }
 
-/** The projects the seed and the notes read: `~/.braid/projects.json`'s, or the current project when the list is empty or unreadable. */
+/** The projects the seed and the notes read: `~/.braid/projects.json`'s, or the current project when the list is empty or unreadable (then nothing is saved). */
 export function machineProjects(home: string = braidHome(), current: string | null = null): ProjectThresholds[] {
+  return projectsOf(home, current).projects;
+}
+
+/** The projects, and why `projects.json` couldn't be read (null when it read or is absent). */
+function projectsOf(home: string, current: string | null): { projects: ProjectThresholds[]; listError: string | null } {
   let list: { name: string; path: string }[] = [];
+  let listError: string | null = null;
   try {
     list = readProjects(home);
-  } catch {
-    list = [];
+  } catch (error) {
+    listError = error instanceof Error ? error.message : String(error);
   }
   const listed = list.length > 0;
   if (!listed && current !== null) {
     list = [{ name: "this project", path: current }];
   }
-  return list.map((p) => thresholdsOf(p.name, p.path, listed));
+  return { projects: list.map((p) => thresholdsOf(p.name, p.path, listed)), listError };
 }
 
 /** The seed: the lowest value of each key among the projects that set it (fewest percent left: the latest hold), with the project it came from; the default only when none sets it. */
@@ -209,9 +217,12 @@ export function readMachineLimits(home: string = braidHome(), current: string | 
     const d: ThresholdSource = { kind: "default", from: null };
     return { sessionLeft: DEFAULT_LIMITS.sessionLeft, weeklyLeft: DEFAULT_LIMITS.weeklyLeft, source: { session: d, weekly: d }, error: error.message, unreadable: [] };
   }
-  const projects = machineProjects(home, current);
+  const { projects, listError } = projectsOf(home, current);
   const seed = seedOf(projects);
-  const unreadable = projects.flatMap((p) => (p.unreadable === null ? [] : [{ name: p.name, why: p.unreadable, listed: p.listed }]));
+  const unreadable: Unreadable[] = [
+    ...(listError === null ? [] : [{ name: "projects.json", why: listError, listed: false, list: true as const }]),
+    ...projects.flatMap((p) => (p.unreadable === null ? [] : [{ name: p.name, why: p.unreadable, listed: p.listed }])),
+  ];
   return { sessionLeft: seed.sessionLeft, weeklyLeft: seed.weeklyLeft, source: { session: { kind: "seed", from: seed.from.session }, weekly: { kind: "seed", from: seed.from.weekly } }, error: null, unreadable };
 }
 
@@ -260,7 +271,7 @@ export function setMachineLimit(key: ThresholdKey, left: number, home: string = 
     }
     if (read.unreadable.length > 0) {
       const which = read.unreadable.map((u) => `${u.name} (${u.why})`).join(", ");
-      const ways = read.unreadable.map((u) => (u.listed ? `repair it, or \`braid projects remove ${u.name}\`` : "repair its BRAID.md")).join("; ");
+      const ways = read.unreadable.map((u) => (u.list ? "repair or remove projects.json" : u.listed ? `repair it, or \`braid projects remove ${u.name}\`` : "repair its BRAID.md")).join("; ");
       throw new MachineLimitsError(`the thresholds of ${which} can't be read, so the other threshold would be saved as a guess; nothing was written: ${ways}`);
     }
     const next = { sessionLeft: key === "session" ? left : read.sessionLeft, weeklyLeft: key === "weekly" ? left : read.weeklyLeft };
@@ -288,7 +299,8 @@ export function sourceText(s: ThresholdSource, blocked = false): string {
 
 /** Said by `braid limits` and the board's standard error for each project in the way of the save. */
 export function unreadableNote(u: Unreadable): string {
-  return `note: ${u.name}'s thresholds can't be read (${u.why}): the machine's session and weekly thresholds are not saved until then${u.listed ? `; if the project is gone, \`braid projects remove ${u.name}\`` : ""}`;
+  const what = u.list ? "the project list" : `${u.name}'s thresholds`;
+  return `note: ${what} can't be read (${u.why}): the machine's session and weekly thresholds are not saved until then${u.listed ? `; if the project is gone, \`braid projects remove ${u.name}\`` : ""}`;
 }
 
 /** One note per project whose own key differs from the machine value: it is ignored. */
