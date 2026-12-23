@@ -21,8 +21,6 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
 
 ## Change
 
-The design below is a proposal until the user has answered the data request (see "Already decided").
-
 - **Start from the old branch.** The first write creates `braid-records` from the tip of `braid-requests`, with the write's own commit on top. Both branches share their history, so no file is copied or rewritten.
 - **Take in late writes.** A commit on the old branch (origin's, or this clone's own unpushed ones) that `braid-records` doesn't contain is taken in by the next write, as a merge with the old tip as second parent. A file changed on both sides goes through the record's existing merge, which keeps every event. What was taken in is then an ancestor: Git's history is the only state, and there is no marker, setting or switch-over date.
 - **Read both until then.** Reads show the new branch with such late commits on top, so a hold or an answer written by a machine not yet updated counts at once. Before the first write, reads show the old branch.
@@ -34,7 +32,7 @@ The design below is a proposal until the user has answered the data request (see
 
 ## Already decided
 
-- Waiting for the user (`ask:data`): the design above, and whether `braid-inbox` moves in too. This strand doesn't start before the answer; the answer goes here.
+- The design above is decided (golden-wagon-eaxf, A, by the PM in the user's free mode, 2026-12-23): nothing is copied or deleted, and one push goes back. `braid-inbox` doesn't move in, and nothing is mirrored to the old branch.
 - What happens to a write in flight:
   - two updated machines create `braid-records` at once: the second push is refused, fetched and redone on top (0191/A);
   - a process of the old version on the same machine: it takes the same lock file (`.braid/requests.lock`, name kept), so writes take turns, and its commit is taken in as a late write;

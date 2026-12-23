@@ -19,7 +19,7 @@ Sources: inbox ideas 2026-12-17-jwpf (with its duplicates 2026-11-25-1hox and 20
 - The user, from the ten proposed ideas (silly-river-5s8y): "Silver river A but don't take #7"; these are numbers 3 and 10. The name `braid-records` was agreed on 2026-12-15.
 - The user, for the whole programme: "don't overblow skills, try to see how to make easier, don't create spaghetti states and lean more to realiable calls like with requests".
 - The number is reserved as one more event in the item's existing lifecycle file, through the record's existing writer. No new file kind, folder, command or stored status.
-- How the branch moves is the user's decision, asked with the plan; 0191/B's brief holds the proposed design. 0191/B doesn't start before that answer.
+- How the branch moves (golden-wagon-eaxf, A, decided by the PM in the user's free mode, 2026-12-23): by itself, the old branch kept, no mirror, and `braid-inbox` stays a branch of its own. 0191/B's brief holds the design. The `reserved` event is approved with it.
 - The old branch `braid-requests` is never deleted without the user's word.
 - Not part of this braid: strand letters (they can clash the same way, but a braid has one coordinator), and anything else for teams (0188/B F2 to F7).
 - Order: 0191/A first, since its retry when two machines create the branch at once is also what the move needs; then 0191/B; then the docs.

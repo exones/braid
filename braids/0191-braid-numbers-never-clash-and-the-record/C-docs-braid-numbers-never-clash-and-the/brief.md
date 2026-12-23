@@ -26,7 +26,7 @@ Expected size: about 60 lines in 12 files, mostly one word each.
 
 ## Already decided
 
-- The edits to the skills and `AGENTS.md` are part of the plan the user approves; they reach `main` only with the braid's final PR.
+- The edits to the skills and `AGENTS.md` (the new name only) reach `main` only with the braid's final PR, which the user merges.
 
 ## Out of scope
 
