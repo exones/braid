@@ -10,7 +10,7 @@ import { cleanCommand, git, load, repo, scratch, src, startCommand } from "./sup
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, unblocksOf, openRequest }: any = await load("../../dist/braids/requests.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
-const { failRemovalForTest, setRetryPauseForTest }: any = await load("../../dist/braids/remove-worktree.js");
+const { failRemovalForTest, setRetryPauseForTest, warnStatusForTest, worktreeKept, publicWhy }: any = await load("../../dist/braids/remove-worktree.js");
 setRetryPauseForTest(0);
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -441,4 +441,18 @@ test("a half-deleted worktree whose record names it by a relative path is finish
   const out = await cleanCommand(w.root, ["0001/A", "--yes"], src(w.prs), w.env);
   assert.match(out, /removed 0001\/A/);
   assert.equal(existsSync(w.a), false);
+});
+
+test("a half-deleted folder git can't open a folder of is kept, and the public reason names no folder (0097/B)", async () => {
+  const w = await twoMerged();
+  rmSync(join(w.a, ".git"));
+  assert.equal(worktreeKept(w.root, w.a), null, "the control: nothing else keeps it");
+  warnStatusForTest("warning: could not open directory 'acme-plans/': Permission denied\n");
+  try {
+    const why = worktreeKept(w.root, w.a);
+    assert.match(why, /its worktree can't be read \(warning: could not open directory 'acme-plans\/'/);
+    assert.equal(publicWhy(why), "its worktree can't be read");
+  } finally {
+    warnStatusForTest("");
+  }
 });

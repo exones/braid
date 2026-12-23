@@ -30,6 +30,14 @@ export function failRemovalForTest(hook: ((path: string) => boolean | string) | 
   fault = hook;
 }
 
+/** What a test adds to the stderr of the half-deleted folder's `git status`. */
+let statusWarning = "";
+
+/** Sets or clears (`""`) a warning git would give while it reads a half-deleted folder, for tests. */
+export function warnStatusForTest(text: string): void {
+  statusWarning = text;
+}
+
 /** Why a git call failed, as one short line: the spawn error's message first, else git's first line of stderr; never stdout. */
 export function failureReason(r: { readonly stderr: string; readonly error?: string; readonly status?: number | null; readonly signal?: string | null }): string {
   // Exit 0 is no failure: a caller that reaches here with it (git said nothing and succeeded, but the check failed) gets "no message", not "exit 0".
@@ -333,8 +341,10 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       }
     }
     const status = run(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
-    if (status.status !== 0) {
-      return notePublic(`its worktree can't be read (${first(status)})`, "its worktree can't be read");
+    // git exits 0 when it can't open a folder, and leaves that folder's new files out: no answer (0097/B).
+    const unopened = `${status.stderr}${statusWarning}`.split(/\r?\n/).find((l) => l.includes("could not open directory"));
+    if (status.status !== 0 || unopened !== undefined) {
+      return notePublic(`its worktree can't be read (${unopened ?? first(status)})`, "its worktree can't be read");
     }
     const work = status.stdout.split("\0").filter((e) => e !== "" && !e.startsWith(" D ")).map((e) => e.slice(3));
     if (work.length > 0) {
