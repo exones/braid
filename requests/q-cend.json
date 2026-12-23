@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T23:45:55.967Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T23:46:24.035Z",
+      "by": "pm",
+      "text": "A. Accept the size of 0196/B.\nBefore the early PR reaches me: the fix for two boards sweeping one thread has a test that fails without it, and so have the two unheld protections. In the PR text, state plainly which messages are never moved (the user's own, the board's hold and release) and that an agent's own hold or Go can be; the marker message should tell the reader to look for holds and Gos in the worklist first.\nFor the live check, list how to try it with a scratch home and a fake T3, without touching real threads. And say what a first install does to threads that are already swamped (for example a PM with 30 queued messages): whether the board sweeps them at once, and how to switch it off.",
+      "reason": "the extra size is the recovery of lost messages and its failure cases, because the user asked above all that no message gets lost, instead of cutting the alarm or the restore"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:46:24.036Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
