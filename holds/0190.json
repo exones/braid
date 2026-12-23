@@ -1,0 +1,15 @@
+{
+  "braid": "0190",
+  "events": [
+    {
+      "at": "2026-12-23T12:32:56.821Z",
+      "hold": {
+        "words": "The user pauses the braids that are not close to a merge: the PC is overloaded. Commit and push what you have, stop every worker, reviewer and subagent at a clean point, and start nothing until the release.",
+        "by": "coordinator",
+        "who": "user",
+        "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+        "at": "2026-12-23T12:32:55.460Z"
+      }
+    }
+  ]
+}
