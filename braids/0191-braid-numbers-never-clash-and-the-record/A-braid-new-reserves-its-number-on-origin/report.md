@@ -29,7 +29,7 @@ Two people or agents planning at the same moment on two clones got the same numb
 
 ## Size
 
-About 320 added lines of product code and 490 of tests, against the 200 expected: the proofs ask for a forced race, three offline cases, a declined push and every reader, and the reviews added the failed local fetch and GitHub's wording. No scope was added.
+About 330 added lines of product code and 520 of tests, against the 200 expected: the proofs ask for a forced race, three offline cases, a declined push and every reader, and the reviews added the failed local fetch and GitHub's wording. No scope was added.
 
 ## Docs
 
@@ -62,7 +62,7 @@ Needs the user: none
 - Two plans in two worktrees of one clone, each on its own plan branch, neither committed nor pushed (the clash seen in another project on 2026-12-23): with `origin` reachable they get two numbers and both `reserved` events are on `origin` before any plan branch is; with `origin` unreachable they get two numbers too, and each run says that its number isn't reserved and why. Two tests; both also pass on the build of 9df3e948, so nothing had to be fixed.
 - An offline `braid new` isn't slower beyond the noise of a busy machine, `run/offline.mjs`, the builds taking turns:
 
-  | Origin | 9df3e948 | With the fix |
+  | Origin | 9df3e948 | df3a6365 |
   | --- | --- | --- |
   | a missing folder, median of 5 | 14.1 s (12.4 to 31.9) | 12.4 s (8.8 to 19.4) |
   | a refused port, median of 5 | 15.5 s (14.2 to 26.6) | 14.4 s (10.8 to 28.5) |
@@ -75,7 +75,7 @@ Needs the user: none
   | --- | --- | --- | --- |
   | ae44187b (before) | 15, in 6 of 6 trials | 7, in 5 of 6 trials | 0 |
   | 9df3e948 | 0 | 0 | 0 |
-  | with this round's fix | 0 | 0 | 0 |
+  | df3a6365 | 0 | 0 | 0 |
 
 - GitHub's wording for a lost push race is matched, and a lock file on the server, a declining hook and a protected branch are not: a test on the literal status lines.
 - An orphan worktree on the record branch, a second remote that is down, and the server's reason after five refusals: their tests in `test/reserve.test.ts`.
@@ -85,16 +85,26 @@ Needs the user: none
 - Private titles and slugs are refused, the record's tip doesn't move and no folder appears: the test with made-up names. The titles and folder names of all 181 braids in `braids/` pass. Of the 525 items with strands, one strand title is a hit (a local path, `~/.braid/`, a false hit); strand titles aren't checked by this change.
 - `braid check` warns for a number reserved for another folder and is silent for its holder and for an unreserved number: its test.
 - A number that is only reserved shows nowhere: the last test compares `list`, `list --open`, `view`, `status`, `times`, `clean`, `check` and the board's card with and without the record. The existing lifecycle tests pass unchanged.
-- Process counts: `test/process-budget.test.ts` is unchanged and passed in the gate on 9df3e948.
-- Run locally on the last fix, all passed: the 8 tests of a busy clone and of two worktrees above, and in `test/reserve.test.ts` offline, a declined and a five times refused push, a clone without a remote, a record worktree with and without a commit, `lostRace` and a second remote that is down; in `test/writing-reads.test.ts` the first `fetchBranch` test.
-- The gate on the commit before the last fix (9df3e948), `braid gate -- npm run verify -- -Tests <34 files>`: exit 0, 411 tests, 411 passed, 0 failed, 0 skipped.
+- With `origin` away a read (`fetchBranch`, `fetchBranchAsync`) and the fetch of `braid strand new` and `braid list --open` start one `git fetch` and no `git ls-remote`, and the fetch of `braid new` one of each: the test "with origin away a read…" in `test/writing-reads.test.ts`, which counts the processes; it passed in the CI run below. A read after a fetch that fails while `origin` answers makes one connection too (`test/reserve.test.ts`).
+- Process counts: `test/process-budget.test.ts` is unchanged and passed in the CI run below.
+- CI on the final code (3d740e64), https://github.com/exones/braid/actions/runs/51332032538, both `verify` jobs green:
+
+  | System | Node tests | Passed | Failed | Skipped | Pester passed | Pester failed | Pester skipped |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Windows | 2025 | 2024 | 0 | 1 | 152 | 0 | 0 |
+  | Ubuntu | 2025 | 2021 | 0 | 4 | 150 | 0 | 2 |
+
+- `npm run typecheck` on the final code: exit 0.
+- Run locally on the product code of df3a6365, all passed: the 8 tests of a busy clone and of two worktrees above, and in `test/reserve.test.ts` offline, a declined and a five times refused push, a clone without a remote, a record worktree with and without a commit, `lostRace` and a second remote that is down; in `test/writing-reads.test.ts` the first `fetchBranch` test.
+- The local gate last ran on 9df3e948, `braid gate -- npm run verify -- -Tests <34 files>`: exit 0, 411 tests, 411 passed, 0 failed, 0 skipped.
 - Changed existing tests: `edit.test.ts` and `autonomy.test.ts` take the new warning out before they expect an empty stderr, and the failed-fetch test now covers `strand new`, since the brief changes `new`. `plan-queue.test.ts` allows the server's reason after "refused 5 times".
 
 ## Assumed or not checked
 
-- not checked: the worker gate on the last fix. It waited about an hour for a slot and never started; then the user stopped heavy tests on this PC (2026-12-23), so it was cancelled. CI's full suite on Windows and Ubuntu stands in for it. Until then the rest of the tests, `test/process-budget.test.ts` among them, haven't run on the last fix.
-- not checked: `npm run typecheck` after its last correction. Only one run was allowed; it found one error, a type in a table of `test/reserve.test.ts`, which was then given its type. The product code had no error. CI runs it.
-- inferred: a fetch that works, or finds no such branch, starts no extra process: `git ls-remote` stands only behind a failed fetch. `test/process-budget.test.ts` and `test/writing-reads.test.ts` check it in CI.
+- not checked: the local worker gate on the code after 9df3e948. It waited about an hour for a slot and never started; then the user stopped local tests on this PC (2026-12-23). CI's full suite stands in for it.
+- not checked: nothing was run locally on 3d740e64, which gives reads and `braid strand new` their one fetch back, except the typecheck. The race check, the offline timings and the runs against older builds above were made on df3a6365.
+- inferred: those race counts and timings hold for 3d740e64 too. It changes no step of `braid new` or of the record's writes, only where the code of the fetch stands.
+- inferred: a read with an address that never answers waits about 21 s less than on df3a6365. The number of connections is tested, the time isn't measured.
 - assumed: a push that arrives but whose answer is lost leaves the number reserved for the folder that is then created. It follows from keeping the last pick; no test cuts the connection.
 - inferred: a slug can't hold dots, slashes or colons, so an IP address or a Tailscale name written with hyphens (`203-0-113-7`) passes the slug check. Matching it would refuse version numbers.
 - not checked: no run against GitHub was made; all runs used a local bare repository. GitHub's refusal lines are taken from the public reports the review names, and the second form (`cannot lock ref '…': reference already exists`) from the pattern of the first.
