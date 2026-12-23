@@ -23,7 +23,7 @@ Previous hand-off: 2026-12-23T0451Z-after-A-and-K-in-main.md
 
 # Not in the brief or the log
 
-- Rules for this PC until the PM says otherwise: no local tests (CI only, one `npm run typecheck` is fine), stop no process, run no script that lists processes, no command loops, no bursts of parallel commands. The PC's virus protection cut its network over that. Every agent gets this in its brief.
+- Rules for this PC until the PM says otherwise: no local tests (CI only, one `npm run typecheck` is fine), stop no process, run no script that lists processes, no command loops, no bursts of parallel commands. Every agent gets this in its brief.
 - From 2026-12-24 07:00 only one braid runs at a time; everything must be pushed at a clean point by about 06:30.
 - CI in place of the local gate (smooth-button-lyko, option B) was given for E, F, G and L only. 0192/B changed the skills and BRAID.md in `main` on who runs tests: read them after the merge; a new strand's gate box should follow them.
 - A test that must fail on the old code runs in CI: a throwaway branch `probe/...` with the new tests over the old `src/`, as a draft PR titled "Do not merge", closed and deleted after its log is read. Ubuntu answers in about 5 minutes. It found a test that proved nothing.
