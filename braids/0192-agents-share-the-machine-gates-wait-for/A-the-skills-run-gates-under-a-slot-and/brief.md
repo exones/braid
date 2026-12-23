@@ -55,3 +55,10 @@ Expected size: one or two changed lines in each of 5 skill files, 4 docs.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. braid-worker, "Work": one line for running gates under a gate slot (with exit 75 and the extra wait), one for stopping only your own processes; words saved from repeats in the same file.
+2. The pointers in braid, braid-reviewer, braid-researcher and braid-pm name gate slots and stopping processes.
+3. Docs: `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` (D-gate-slots, D0192.1) and its history.
+4. The gate as the new text says, through the built CLI with a temporary home: the tests that read the skills or the docs, plus the gate's own.
