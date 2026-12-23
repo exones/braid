@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-23T06:37:57.458Z",
       "reason": "the PM's live check of this PR is running; the merge follows when it passes"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T05:52:57.563Z",
+      "by": "board",
+      "text": "PR #678 head moved to c086603"
     }
   ]
 }
