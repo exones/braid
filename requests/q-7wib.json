@@ -1,0 +1,26 @@
+{
+  "code": "q-7wib",
+  "item": "0097/D",
+  "kind": "decision",
+  "text": "Move the load measurement of 0097/D (The board's event loop never blocks, #676) to the braid, before its final PR into main? The code is reviewed; only this box waits for a quiet PC",
+  "context": "Project braid, programme of the board and its commands. Strand 0097/D (The board's event loop never blocks), PR #676 into the braid branch, not into main. It keeps the board answering while git, gh and T3 are slow, and makes a hold reach every agent.\n\nWhy this is asked: the code is finished and its review found nothing blocking, but one Completion box can't be met now. It asks for a load measurement: the board under three test runs, 15 minutes per run, main against the branch, on a quiet PC. Local tests and load runs are stopped with no end date, and the PM ruled that CI doesn't replace this measurement. A strand merges only with every box ticked, so 0097/D waits, and with it 0097/E (The board answers at once after a start and on a refused action) and 0097/F (the docs strand).\n\nThe proposal: move the measurement box unchanged from 0097/D to the braid itself, to be met before the braid's final PR into main. The strand then merges into the braid branch and the next strands go on. Nothing from 0097/D reaches main unmeasured. The risk: if the measurement fails later, the fix is a new strand on top of more code.\n\nChecked: the review of the last commit; the full test suite is green on Ubuntu and still running on Windows. The answer unblocks the merge of 0097/D, then 0097/E and 0097/F.",
+  "options": [
+    "Move it, merge #676",
+    "Keep it, #676 waits"
+  ],
+  "words": "humble tiger",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T19:25:43.120Z",
+      "by": "coordinator"
+    }
+  ]
+}
