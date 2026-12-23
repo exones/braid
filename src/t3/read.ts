@@ -107,7 +107,7 @@ function where(state: Json, detail: Json | null, extra: { questions: readonly Pe
   return {
     status: statusOf(state),
     worktreePath: str(detail?.["worktreePath"]),
-    branch: str(detail?.["branch"]),
+    branch: null,
     pending: typeof pending === "number" ? pending : 0,
     relationshipToParent: str(detail?.["relationshipToParent"]) ?? str(state["relationshipToParent"]),
     parent: str(detail?.["parentThreadId"]) ?? str(state["parentThreadId"]),

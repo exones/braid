@@ -100,7 +100,7 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
   const since = Date.now();
   for (let attempt = 1; ; attempt += 1) {
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
-    const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
+    const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, signIn: src.signIn ?? null, ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
     const part = unfinished(tally);
     // An agent already found settles the question, whatever else didn't answer.
     if (t3.status.state === "ok" && (part === null || (t3.threads.get(key) ?? []).length > 0)) {
