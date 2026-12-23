@@ -178,3 +178,9 @@ test("the default period ends with yesterday: today's partial day is not a whole
   assert.equal(new Date(later.after.until).getTime(), new Date(2026, 11, 4).getTime(), "ends at today's midnight");
   assert.equal(later.after.days, 7);
 });
+
+test("a baseline from today is refused for want of a whole past day, and one day is said in the singular", () => {
+  const { home } = fixture(CHANGE);
+  assert.throws(() => stats(home, ["baseline", "save", "now", "--since", "2026-12-04"]), /at least one whole past day/);
+  assert.match(stats(home, ["baseline", "save", "one", "--since", "2026-12-03"]).stdout, /\(1 day, /);
+});

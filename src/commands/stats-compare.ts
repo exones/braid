@@ -56,7 +56,7 @@ export function baselineCommand(positionals: readonly string[], p: Parsed, home:
   const since = midnight(p.since);
   const until = p.until === null ? midnight(now) : ceilDay(p.until);
   if (until.getTime() <= since.getTime()) {
-    throw new UsageError("--until must be after --since");
+    throw new UsageError(p.until === null ? "a baseline needs at least one whole past day: it ends at the last midnight, so give --since before today" : "--until must be after --since");
   }
   const baseline: Baseline = { name, programme: p.programme ?? null, project: p.project ?? null, since: since.toISOString(), until: until.toISOString(), created: now.toISOString() };
   try {
@@ -64,8 +64,10 @@ export function baselineCommand(positionals: readonly string[], p: Parsed, home:
   } catch (error) {
     return { stdout: "", stderr: `${error instanceof Error ? error.message : String(error)}\n`, code: 1 };
   }
-  return { stdout: `Saved baseline "${name}": ${day(baseline.since)} to ${day(new Date(until.getTime() - 1).toISOString())} (${dayCount(since, until)} days, ${scopeText(baseline)}). No database was changed.\n`, stderr: "", code: 0 };
+  return { stdout: `Saved baseline "${name}": ${day(baseline.since)} to ${day(new Date(until.getTime() - 1).toISOString())} (${daysWords(dayCount(since, until))}, ${scopeText(baseline)}). No database was changed.\n`, stderr: "", code: 0 };
 }
+
+const daysWords = (n: number): string => `${n} day${n === 1 ? "" : "s"}`;
 
 const scopeText = (b: { programme: string | null; project: string | null }): string => [b.programme === null ? null : `programme ${b.programme}`, b.project === null ? null : `project ${b.project}`].filter((x) => x !== null).join(", ") || "everything";
 
