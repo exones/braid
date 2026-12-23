@@ -1,0 +1,23 @@
+{
+  "code": "q-1v51",
+  "item": "0192",
+  "kind": "review",
+  "text": "review PR #745 at 1636104",
+  "context": "Project braid, programme Autonomous dev machine, braid 0192 (Agents share the machine: gates wait for a slot, no stray kills). This is its last PR; the merge finishes the braid.\n\n**What to merge:** PR #745 into `main`, https://github.com/exones/braid/pull/745, at 1636104f. It changes one script, its tests and docs, and removes one warning from `BRAID.md`, so the user merges it.\n\n**What it does** (0192/C, Local test runs give way to other work)\n- A test run of this repository on the user's computer has a low priority, with everything it starts, and runs at most 6 test files at once (12 before on this computer). CI is unchanged there.\n- A mistyped test file name, or a pattern that matches nothing, now stops the run. Before, it started every suite. That is why the warning in `BRAID.md` goes.\n\nAlready in `main`: at most two gates at once on the computer (PR #685), and the skill lines and the rule that CI runs the test suites (PR #720).\n\n**Checked:** the script's change was reviewed twice and the final PR once, nothing blocking at this head; both CI checks are green on Ubuntu and Windows at this head. The new tests cover the priority, the limit of 6 and the wrong names on both systems.\n**Not checked:** nothing ran on the user's computer. Measurements there wait for the PM's word, and the choice of two gate slots is looked at again after them.\n\n**What the merge unblocks:** it finishes 0192. Nothing else waits for it.",
+  "words": "thirsty castle",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:745",
+  "pr": 745,
+  "head": "1636104fc7201bcb86adaad3548865cb00806376",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T23:02:16.656Z",
+      "by": "coordinator"
+    }
+  ]
+}
