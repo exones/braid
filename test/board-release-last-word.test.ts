@@ -209,3 +209,25 @@ test("finding 1: the board's late go, read while a release in another process is
   await ticked;
   assert.match(last(b.sends), QUEUED);
 });
+
+test("finding 3: a late go T3 refuses twice shows as an FYI on the board", async () => {
+  const root = demo();
+  hold(root);
+  const release = elsewhere(root);
+  let tries = 0;
+  const b = board(root, (_thread, input) => {
+    if (input.startsWith("Hold from ")) {
+      release.now();
+      return true;
+    }
+    tries += 1;
+    return false;
+  });
+  await b.tick();
+  assert.equal(tries, 2);
+  const fyi = loadRequests(root).filter((r: any) => r.kind === "look");
+  assert.equal(fyi.length, 1);
+  assert.match(fyi[0].context, /0011 coordinator thread co-0011 couldn't be reached \(the send failed twice\)/);
+  await b.tick();
+  assert.equal(tries, 2, "reported once, not tried again");
+});

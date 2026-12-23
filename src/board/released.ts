@@ -105,11 +105,12 @@ async function lifeNow(root: string, before: ReadonlyMap<string, Lifecycle> = ne
   return new Map([...before, ...(fresh ?? [])]);
 }
 
-/** Sends one go or backlog text. */
+/** Sends one go or backlog text; one T3 refuses twice shows as an FYI on the board (`reportUnreached`). */
 async function sendLate(s: Sender, root: string, to: { readonly item: string; readonly kind: PauseTarget["kind"]; readonly thread: string }, text: string): Promise<void> {
   const out = await deliver(s.t3, root, to.thread, text);
   if (!out.ok) {
     s.warn?.(`a send to ${to.thread.slice(0, 8)} failed (${out.reason})`, `send ${to.thread} ${out.reason}`);
+    reportUnreached(root, { failed: [{ ...to, reason: out.reason }], viaCoordinator: [] });
   }
 }
 
