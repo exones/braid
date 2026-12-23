@@ -31,6 +31,12 @@ Expected size: about 1 line in 1 file.
 
 - Skills, code and tests. Past briefs, logs and reports.
 
+## Plan
+
+- Reword D0093.1 in `docs/decisions.md` to the braid-reviewer rule, with the reason.
+- Search `docs/` and `README.md` for other places stating the older rule.
+- Type check and `braid check`, PR, one wait for CI, then the boxes and report.md.
+
 ## Completion
 
 - [ ] D0093.1 and every other doc say what the braid-reviewer skill says about private data in a PR
