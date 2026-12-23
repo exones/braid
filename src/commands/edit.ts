@@ -327,9 +327,10 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   checkPublicName(root, title, folderSlug, str(values, "slug") !== undefined, names);
   const braids = loadBraids(root);
   const repository = mainCheckoutOf(root) !== null;
-  const unreserved = !repository ? "not a Git repository" : values["no-fetch"] === true ? "--no-fetch" : null;
-  // Whether origin can be reached is the reservation's to find out: this fetch may fail for another remote or a ref another process here is moving.
-  const notFetched = unreserved === null ? fetchProblem(root) : null;
+  const notFetched = repository && values["no-fetch"] !== true ? fetchProblem(root) : null;
+  // Only an origin that doesn't answer rules the reservation out: the fetch may also fail for another remote or in this clone.
+  const offline = notFetched?.offline ?? null;
+  const unreserved = !repository ? "not a Git repository" : values["no-fetch"] === true ? "--no-fetch" : offline !== null ? `can't reach origin (${offline})` : null;
   const open = openBraidsLine(root);
   // The number is picked last, so the fields are checked without it.
   const base: BriefFields = { id: "", title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
@@ -361,7 +362,7 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   if (made.unreserved !== null) {
     warnings.push(`warning: number ${made.number} isn't reserved on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
   } else if (notFetched !== null) {
-    warnings.push(`warning: number ${made.number} is reserved, but ${notFetched}: a number used on a branch that wasn't fetched is not seen\n`);
+    warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }
   return { stdout: `Created ${made.number} ${made.folder}\n${open}`, stderr: warnings.join("") };
 }

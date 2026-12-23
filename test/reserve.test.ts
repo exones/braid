@@ -24,7 +24,8 @@ const { timesCommand }: any = await load("../dist/commands/times.js");
 const { cleanCommand }: any = await load("../dist/commands/clean.js");
 const { resetGithubMemory }: any = await load("../dist/board/github.js");
 const { checkBraids }: any = await load("../dist/braids/check.js");
-const { lostRace }: any = await load("../dist/braids/gitbranch.js");
+const { fetchBranchAsync, lostRace }: any = await load("../dist/braids/gitbranch.js");
+const { REQUESTS }: any = await load("../dist/braids/requests.js");
 const { withoutT3 }: any = await load("../scripts/measure-braid.mjs");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-reserve-"));
@@ -196,6 +197,30 @@ test("two runs at once in two worktrees of a clone without a remote get two numb
   assert.deepEqual(both.map(created).sort(), ["0001", "0002"]);
 });
 
+for (const reachable of [true, false]) {
+  test(`two plans in two worktrees of one clone, neither committed nor pushed, get two numbers, with origin ${reachable ? "reachable" : "unreachable"}`, () => {
+    const w = world(true);
+    if (!reachable) {
+      git(w.alice, "remote", "set-url", "origin", join(scratch, "gone.git"));
+    }
+    const plans = ["one", "two"].map((name) => {
+      const root = join(mkdtempSync(join(scratch, "wt-")), "wt");
+      git(w.alice, "worktree", "add", "-q", "-b", `plan/${name}`, root, "main");
+      return root;
+    });
+    for (const [i, root] of plans.entries()) {
+      const number = `000${i + 2}`;
+      const r = braid(root, "new", `Plan ${i + 1}`);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(created(r), number);
+      assert.match(r.stderr, reachable ? /^$/ : UNRESERVED(number, "can't reach origin \\("));
+      assert.match(git(root, "status", "--porcelain"), /^\?\? braids\/$/, "the folder is not committed");
+    }
+    assert.deepEqual(w.reserved(), reachable ? ["0002 0002-plan-1", "0003 0003-plan-2"] : []);
+    assert.equal(git(w.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads"), "braid-requests\nmain", "no plan branch is on origin");
+  });
+}
+
 test("a record branch checked out in a worktree doesn't stop braid new, and that worktree stays as it is", () => {
   const w = world(true);
   const other = join(mkdtempSync(join(scratch, "wt-")), "wt");
@@ -217,27 +242,38 @@ test("a worktree on the record branch before its first commit doesn't stop braid
 });
 
 /**
- * Makes alice's fetches number `from` to `to` lose the record's tracking ref to another process of her clone. Her `origin` runs a script in place
- * of `git-upload-pack`: during those fetches it moves origin's record, so the ref has to change, and holds the ref's lock file; at the next fetch
- * the lock is gone. Returns how many fetches she ran.
+ * Makes git's connections number `from` to `to` from alice's clone to origin fail there, although origin answers each. Her `origin` runs a script in
+ * place of `git-upload-pack`: during those connections it moves origin's record, so there is something to fetch, and puts a file in the way;
+ * at the next connection the file is gone. `ref`: the lock file of the record's tracking ref. `object`: a file where the new commit's object
+ * needs a folder. A `git ls-remote` counts as a connection too, and nothing is in its way. Returns how many connections she made.
  */
-function collide(w: ReturnType<typeof world>, from: number, to: number): () => number {
+function busy(w: ReturnType<typeof world>, what: "ref" | "object", from: number, to: number): () => number {
   const dir = join(w.origin, "..");
-  const log = join(dir, "fetches.txt");
+  const log = join(dir, "connections.txt");
   const script = join(dir, "upload-pack.sh");
   const origin = slashed(w.origin);
-  const lock = `${slashed(w.alice)}/.git/refs/remotes/origin/braid-requests.lock`;
+  const own = `${slashed(w.alice)}/.git`;
+  const kept = slashed(join(dir, "in-the-way.txt"));
   writeFileSync(
     script,
     `#!/bin/sh
 echo x >> '${slashed(log)}'
 n=$(($(wc -l < '${slashed(log)}')))
-rm -f '${lock}'
+[ -f '${kept}' ] && rm -f "$(cat '${kept}')" '${kept}'
 if [ "$n" -ge ${from} ] && [ "$n" -le ${to} ]; then
   ( unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e
-    c=$(git --git-dir='${origin}' commit-tree -p braid-requests -m "$n" 'braid-requests^{tree}') && git --git-dir='${origin}' update-ref refs/heads/braid-requests "$c" ) </dev/null >/dev/null
-  : > '${lock}'
+    i=0
+    while :; do
+      i=$((i + 1))
+      c=$(git --git-dir='${origin}' commit-tree -p braid-requests -m "$n $i" 'braid-requests^{tree}') || exit 1
+      file='${own}/refs/remotes/origin/braid-requests.lock'
+      [ '${what}' = object ] && file="${own}/objects/$(echo "$c" | cut -c1-2)"
+      [ -e "$file" ] || break
+    done
+    git --git-dir='${origin}' update-ref refs/heads/braid-requests "$c"
+    : > "$file"
+    printf '%s' "$file" > '${kept}' ) </dev/null >/dev/null
 fi
 exec git-upload-pack "$@"
 `,
@@ -247,39 +283,49 @@ exec git-upload-pack "$@"
   return () => readFileSync(log, "utf8").trim().split("\n").length;
 }
 
-for (const [which, from, to, fetches] of [
-  ["git fetch --all", 1, 1, 3],
-  ["the record's own fetch", 2, 2, 3],
-  // More than `git fetch --all` is tried, so the record's own fetch meets them too.
-  ["both, seven times in a row", 1, 7, 8],
-] as const) {
-  test(`another process of this clone holding the record's tracking ref is no offline, the number is reserved: ${which}`, () => {
+for (const what of ["ref", "object"] as const) {
+  const why = what === "ref" ? "another process holding the record's tracking ref" : "an object that can't be written";
+  // A failed fetch, one `ls-remote`, then the fetch again: `git fetch --all` first, the record's own fetch after it.
+  for (const [which, from, to, connections] of [
+    ["the record's own fetch", 2, 2, 4],
+    // Both: `git fetch --all` fails five times, the record's own fetch twice.
+    what === "ref" ? ["git fetch --all", 1, 1, 4] : ["both, seven times in a row", 1, 9, 10],
+  ] as const) {
+    test(`${why} while origin answers is no offline, the number is reserved: ${which}`, () => {
+      const w = world(true);
+      const made = busy(w, what, from, to);
+      const r = braid(w.alice, "new", "Login page");
+      assert.doesNotMatch(r.stderr, /isn't reserved/);
+      // Only a `git fetch --all` that never got through is named; the number is reserved all the same.
+      assert.match(r.stderr, to === 9 ? /^warning: number 0002 is reserved, but git fetch failed: [^\n]*\n$/ : /^$/);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(w.reserved(), ["0002 0002-login-page"]);
+      assert.equal(made(), connections, "origin is asked once, and each failed fetch was run again");
+      assert.equal(created(braid(w.bob, "new", "Billing export")), "0003");
+    });
+  }
+
+  test(`${why} for good stops braid new with git's reason, instead of an unreserved number while origin answers`, async () => {
     const w = world(true);
-    const ran = collide(w, from, to);
+    busy(w, what, 1, 99);
     const r = braid(w.alice, "new", "Login page");
-    // Only a `git fetch --all` that never got through is named; the number is reserved all the same.
-    assert.match(r.stderr, to === 7 ? /^warning: number 0002 is reserved, but git fetch failed: [^\n]*\n$/ : /^$/);
-    assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(w.reserved(), ["0002 0002-login-page"]);
-    assert.equal(ran(), fetches, "each fetch that lost the ref was run again");
-    assert.equal(created(braid(w.bob, "new", "Billing export")), "0003");
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /^error: the requests record can't be brought up to date: git fetch failed 5 times, though origin answers: (?:error|fatal): .*Run the command again.*Nothing was changed\.\n$/);
+    assert.match(r.stderr, what === "ref" ? /braid-requests\.lock/ : /object|write|file/);
+    assert.deepEqual(w.reserved(), []);
+    assert.deepEqual(folders(w.alice), []);
+    // A write that may stay local does, and doesn't blame origin.
+    const kept = life.recordEvent(w.alice, "0001", { kind: "planned", at: "2026-12-02T10:00:00.000Z", thread: null });
+    assert.match(JSON.stringify(kept), /git fetch failed, though origin answers \(/);
+    // The board's reads take the same steps without blocking.
+    const read = await fetchBranchAsync(w.alice, REQUESTS);
+    assert.deepEqual([read.state, read.reached], ["offline", true]);
+    git(w.alice, "config", "--unset", "remote.origin.uploadpack");
+    const file = readFileSync(join(w.origin, "..", "in-the-way.txt"), "utf8");
+    rmSync(file);
+    assert.equal(braid(w.alice, "new", "Login page").stderr, "");
   });
 }
-
-test("a lock file left on the tracking ref stops braid new with the reason, instead of an unreserved number while origin is there", () => {
-  const w = world(true);
-  life.recordEvent(w.bob, "0001", { kind: "planned", at: "2026-12-02T10:00:00.000Z", thread: null });
-  const before = w.tip();
-  const lock = join(w.alice, ".git", "refs", "remotes", "origin", "braid-requests.lock");
-  writeFileSync(lock, "");
-  const r = braid(w.alice, "new", "Login page");
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /^error: the requests record can't be brought up to date: .*braid-requests.*run the command again, and remove that file.*Nothing was changed\.\n$/);
-  assert.equal(w.tip(), before);
-  assert.deepEqual(folders(w.alice), []);
-  rmSync(lock);
-  assert.equal(braid(w.alice, "new", "Login page").stderr, "");
-});
 
 test("a lost push race is told from git's and GitHub's own lines; a lock file left on the server and a declined push are no race", () => {
   const ref = "refs/heads/braid-requests";

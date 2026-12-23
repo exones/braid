@@ -29,41 +29,60 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
-/** How many times a fetch that lost a ref's lock to another process here is run. */
+/** How many times a failed fetch is run while the remote answers. */
 export const FETCH_TRIES = 5;
 
-/**
- * Whether a fetch failed on a ref of this clone that another Git process was moving (the board, another `braid`): the remote was reached, so
- * the fetch is run again and never read as offline (0191/A). The words are Git's own (`LC_ALL=C`), older and newer.
- */
-export const refLocked = (stderr: string): boolean => /cannot lock ref|incorrect old value provided|reference already exists|unable to create '[^\n]*\.lock'/i.test(stderr);
+/** The wait in ms before try `tries + 1` of a fetch: short, longer each time, and random, so processes that got in each other's way don't meet again. */
+export const fetchPause = (tries: number): number => Math.round(tries * (50 + Math.random() * 150));
 
-/** Brings remote-tracking branches up to date when the repository has a remote; what went wrong, or null. */
-export function fetchProblem(root: string): string | null {
+/** Why `git fetch` failed; `offline`: `origin` doesn't answer, with its own reason. */
+export interface FetchProblem {
+  readonly why: string;
+  readonly offline: string | null;
+}
+
+/**
+ * Brings remote-tracking branches up to date when the repository has a remote; what went wrong, or null. A fetch can fail in this clone with
+ * every remote there (another Git process moves a ref or writes the same object), and Git's words don't tell which it was. So the remotes
+ * are asked after the first failure, and the fetch is run again only when all answer: none is waited for more than twice (0191/A).
+ */
+export function fetchProblem(root: string): FetchProblem | null {
   if (!isRepository(root)) {
     return null;
   }
-  const remotes = git(root, ["remote"]);
-  if (remotes.status !== 0 || remotes.stdout.trim() === "") {
+  const listed = git(root, ["remote"]);
+  const remotes = listed.status === 0 ? listed.stdout.split(/\r?\n/).filter((r) => r !== "") : [];
+  if (remotes.length === 0) {
     return null;
   }
-  const fetch = () => gitSync(root, ["fetch", "--all", "--quiet"], { maxBuffer: GIT_MAX_BUFFER, env: { LC_ALL: "C" } });
-  let r = fetch();
-  for (let tries = 1; r.status !== 0 && refLocked(r.stderr) && tries < FETCH_TRIES; tries++) {
-    r = fetch();
+  const reason = (r: { stderr: string; error?: Error | undefined }): string => (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
+  for (let tries = 1; ; tries++) {
+    const r = git(root, ["fetch", "--all", "--quiet"]);
+    if (r.status === 0) {
+      return null;
+    }
+    const said = reason(r);
+    const why = `git fetch failed${said === "" ? "" : `: ${said}`}`;
+    if (tries === 1) {
+      for (const remote of remotes.sort((a, b) => Number(b === "origin") - Number(a === "origin"))) {
+        const asked = git(root, ["ls-remote", remote, "HEAD"]);
+        if (asked.status !== 0) {
+          return { why, offline: remote === "origin" ? reason(asked) : null };
+        }
+      }
+    }
+    if (tries >= FETCH_TRIES) {
+      return { why, offline: null };
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, fetchPause(tries));
   }
-  if (r.status === 0) {
-    return null;
-  }
-  const reason = (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
-  return `git fetch failed${reason === "" ? "" : `: ${reason}`}`;
 }
 
 /** `fetchProblem` for a command that stops on a failed fetch. */
 export function fetchRemotes(root: string): void {
   const problem = fetchProblem(root);
   if (problem !== null) {
-    throw new GitError(`${problem}; run with --no-fetch to check only the branches this clone knows`);
+    throw new GitError(`${problem.why}; run with --no-fetch to check only the branches this clone knows`);
   }
 }
 

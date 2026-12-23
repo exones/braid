@@ -5,7 +5,7 @@
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { blobMap } from "./kept.js";
 import { join } from "node:path";
-import { FETCH_TRIES, GitError, refLocked } from "./numbers.js";
+import { FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
@@ -44,7 +44,7 @@ interface GitStepOut {
   readonly stderr: string;
   readonly error?: Error | undefined;
 }
-type Step = { readonly kind: "git"; readonly args: readonly string[]; readonly options: Options } | { readonly kind: "load"; readonly blobs: readonly string[] };
+type Step = { readonly kind: "git"; readonly args: readonly string[]; readonly options: Options } | { readonly kind: "load"; readonly blobs: readonly string[] } | { readonly kind: "wait"; readonly ms: number };
 type Gen<T> = Generator<Step, T, GitStepOut | Map<string, string> | undefined>;
 
 function* gitG(args: readonly string[], options: Options = {}): Gen<GitStepOut> {
@@ -64,6 +64,9 @@ function drive<T>(root: string, gen: Gen<T>): T {
   let step = gen.next();
   while (step.done !== true) {
     const s = step.value;
+    if (s.kind === "wait") {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, s.ms);
+    }
     // `load` is a prefetch only the asynchronous driver does; the blocking view reads on demand.
     step = gen.next(s.kind === "git" ? gitSync(root, s.args, { maxBuffer: 64 * 1024 * 1024, ...s.options }) : undefined);
   }
@@ -77,6 +80,9 @@ async function driveAsync<T>(root: string, gen: Gen<T>): Promise<T> {
     const s = step.value;
     if (s.kind === "git") {
       step = gen.next(await gitAsync(root, s.args, s.options.env, s.options.input));
+    } else if (s.kind === "wait") {
+      await new Promise((done) => setTimeout(done, s.ms));
+      step = gen.next(undefined);
     } else {
       const texts = await catBatch(root, s.blobs);
       step = gen.next(new Map(s.blobs.flatMap((blob, i) => (texts[i] === null || texts[i] === undefined ? [] : [[blob, texts[i] as string] as const]))));
@@ -175,22 +181,36 @@ function localOnly(b: BranchSpec, why: string): string {
   return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (${push})`;
 }
 
-/** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
-export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote was reached, but the ref here stayed locked. */ readonly locked?: true };
+/** What a fetch found: the remote has the branch (`present`), has none (`absent`), or the fetch failed (`offline`): what is here may be old. */
+export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote answered: the fetch failed in this clone. */ readonly reached?: true };
 
-/** The one fetch of the branch into its tracking ref, run again while another process here is moving that ref. `LC_ALL=C` fixes Git's words, which are matched. */
-function* fetchRefG(b: BranchSpec): Gen<GitStepOut> {
+/**
+ * The one fetch of the branch into its tracking ref. A failure doesn't say by its words whether the remote is away or this clone is busy (another
+ * process moves the ref, or writes the same object), so the remote is asked once, after the first one. When it answers, the fetch is run again;
+ * when it doesn't, it is offline, and no connection is waited for more than twice (0191/A). `LC_ALL=C`: Git's words for an absent branch are matched.
+ */
+function* fetchRefG(b: BranchSpec): Gen<FetchResult> {
   for (let tries = 1; ; tries++) {
     const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
-    if (f.status === 0 || tries >= FETCH_TRIES || !refLocked(f.stderr)) {
-      return f;
+    if (f.status === 0) {
+      return { state: "present" };
     }
+    if (fetchMessageIsAbsent(f.stderr)) {
+      return { state: "absent" };
+    }
+    const why = reasonLine(f.stderr || String(f.error ?? "") || f.stdout);
+    if (tries === 1 && (yield* gitG(["ls-remote", REMOTE, local(b)])).status !== 0) {
+      return { state: "offline", why };
+    }
+    if (tries >= FETCH_TRIES) {
+      return { state: "offline", why, reached: true };
+    }
+    yield { kind: "wait", ms: fetchPause(tries) };
   }
 }
 
-/** A failed fetch: the remote has no such branch, or it couldn't be done. */
-const fetchFailed = (f: GitStepOut): FetchResult =>
-  fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout), ...(refLocked(f.stderr) ? { locked: true as const } : {}) };
+/** A failed fetch in a message: whether the remote was reached, and Git's reason. */
+const failedFetch = (f: { readonly why: string; readonly reached?: true }): string => (f.reached === true ? `git fetch failed, though ${REMOTE} answers (${f.why})` : `can't reach ${REMOTE} (${f.why})`);
 
 function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   // The config file says whether `origin` is there, with no process (0152/I); an unusual config asks Git.
@@ -198,11 +218,7 @@ function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
   // One round trip (0152/F): the fetch tells an absent branch by Git's own message, where `ls-remote` then `fetch` was two.
-  const f = yield* fetchRefG(b);
-  if (f.status === 0) {
-    return { state: "present" };
-  }
-  return fetchFailed(f);
+  return yield* fetchRefG(b);
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -653,20 +669,18 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
   return { local: mine?.[1] ?? null, remote: row(tracking(b))?.[1] ?? null };
 }
 
-/** `fetchBranchG` for a write: one process when the fetch works; the remote is asked what is wrong only when it fails. */
+/** `fetchBranchG` for a write: one process when the fetch works; a remote that isn't set is told only when it fails. */
 function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   const f = yield* fetchRefG(b);
-  if (f.status === 0) {
-    return { state: "present" };
-  }
-  if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
+  if (f.state === "offline" && f.reached !== true && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return fetchFailed(f);
+  return f;
 }
 
-/** A write that must reach the remote while a ref here stays locked: the remote is there, so this isn't offline. */
-const refStuck = (b: BranchSpec, why: string): GitError => new GitError(`${b.what} can't be brought up to date: ${why}. Another git process here holds the ref, or left its .lock file behind: run the command again, and remove that file if no git process is running. Nothing was changed.`);
+/** A write that must reach the remote when the fetch keeps failing in this clone: the remote is there, so this isn't offline. */
+const fetchStuck = (b: BranchSpec, why: string): GitError =>
+  new GitError(`${b.what} can't be brought up to date: git fetch failed ${FETCH_TRIES} times, though ${REMOTE} answers: ${why}. Run the command again; if git names a .lock file and no git process is running, remove that file first. Nothing was changed.`);
 
 /** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
@@ -737,10 +751,10 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     const fetched: FetchResult = push ? yield* fetchForWriteG(b) : { state: "offline", why: "not pushed" };
     const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
     if (worktree !== undefined && (fetched.state !== "present" || remote === null)) {
-      if (fetched.state === "offline" && fetched.locked === true) {
-        throw refStuck(b, fetched.why);
+      if (fetched.state === "offline" && fetched.reached === true) {
+        throw fetchStuck(b, fetched.why);
       }
-      const why = fetched.state === "offline" ? `can't reach ${REMOTE} (${fetched.why})` : `${REMOTE} has no ${b.branch}`;
+      const why = fetched.state === "offline" ? failedFetch(fetched) : `${REMOTE} has no ${b.branch}`;
       throw new NotPushedError(b, why, worktree);
     }
     // A branch deleted on the remote is pushed again from the local copy, or the last fetched one.
@@ -755,13 +769,13 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     checkHeld(`${b.lock}.lock`);
     if (fetched.state === "offline") {
       if (options.mustPush === true) {
-        if (fetched.locked === true) {
-          throw refStuck(b, fetched.why);
+        if (fetched.reached === true) {
+          throw fetchStuck(b, fetched.why);
         }
-        throw new NotPushedError(b, `can't reach ${REMOTE} (${fetched.why})`);
+        throw new NotPushedError(b, failedFetch(fetched));
       }
       yield* moveLocalG(b, commit, l);
-      return { commit, pushed: false, warning: push ? localOnly(b, `can't reach ${REMOTE} (${fetched.why})`) : null };
+      return { commit, pushed: false, warning: push ? localOnly(b, failedFetch(fetched)) : null };
     }
     // A record branch holds no LFS files, so LFS's pre-push has nothing to verify or upload: GIT_LFS_SKIP_PUSH skips its lock check (set per URL or not) and leaves the project's other hooks alone.
     const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" } });
