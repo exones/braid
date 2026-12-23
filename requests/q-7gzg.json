@@ -1,0 +1,26 @@
+{
+  "code": "q-7gzg",
+  "item": "0196",
+  "kind": "plan",
+  "text": "Approve the plan of 0196 (No PM or coordinator thread is swamped with messages): 4 work strands and a docs strand",
+  "context": "Project braid, programme pm/autonomous-dev-machine. On 2026-12-23 one PM thread had 58 messages waiting, three of them the user's, and the queue grew while the PM worked.\n\nThis plan has the board send less, put the user's messages first, tell a swamped thread once to clear its queue, and tell the user once when that isn't enough.\n\nStrands, in order:\n- 0196/A (what waits is known; one message of the board per thread, no reminder while messages are unread)\n- 0196/B (the user goes first; \"clear your queue\" once; the user is told once when a thread stays swamped)\n- then an early PR into main with A and B\n- 0196/C (`braid news`: news that needs no answer waits for the PM's next turn; a new command and a small local file)\n- 0196/D (the programme card shows what waits unread; mockup first, for the user)\n- 0196/E (docs)\n\nChecked by reading: one database query of 1 to 23 ms gives count, age and writer for all threads. Not checked: whether the board's own T3 sign-in may move messages in another thread; the live check of the early PR shows it.\n\nTwo choices to confirm: a waiting user message is moved to the front at once, so it is no longer a reason to call a thread swamped; and 0196/C needs three skill lines, which the PM takes to the user.\n\nThe answer unblocks the planning PR; the braid then stays Planned until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "purple feather",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:18:23.158Z",
+      "by": "coordinator"
+    }
+  ]
+}
