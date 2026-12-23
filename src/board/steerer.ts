@@ -1002,14 +1002,12 @@ ${c.pause.provider ?? ""}`;
         })
         .map((s) => s.project.root),
     );
-    const records = seen.flatMap((s): Held[] => {
-      try {
-        return boardRecords([s]);
-      } catch {
-        // a project that can't be read: its providers are taken when it reads again
-        return [];
-      }
-    });
+    let records: Held[] = [];
+    try {
+      records = boardRecords(seen);
+    } catch {
+      // a pauses file that can't be read: its providers are taken when it reads again
+    }
     const ids = new Set([...seen.flatMap((s) => (s.good.board.limits?.providers ?? []).map((p) => p.instanceId)), ...records.flatMap((h) => (h.pause.provider == null ? [] : [h.pause.provider]))]);
     const mine = new Set([...ids].filter((id) => acting.hold(providerKey(id), id)));
     return { repos, acts: (provider) => provider !== null && mine.has(provider) };

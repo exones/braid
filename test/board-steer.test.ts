@@ -13,6 +13,7 @@ import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer, COUNT_MS } = await load("../dist/board/steerer.js");
+const { actingBoard } = await load("../dist/board/acting.js");
 const steer = await load("../dist/board/steer.js");
 const { readLimitsView } = await load("../dist/board/limits.js");
 const { repliesLine } = await load("../dist/board/limits-view.js");
@@ -1245,5 +1246,28 @@ for (const order of ["first", "last"] as const) {
     assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
     assert.equal(warnings.filter((w) => w.includes("gone-project")).length, 1, warnings.join("\n"));
     assert.equal(warnings.filter((w) => w.includes("the limits pause failed")).length, 0, warnings.join("\n"));
+  });
+}
+
+// 0135/I: the leases read the records project by project, so a missing project doesn't hide a provider only a record names.
+for (const order of ["first", "last"] as const) {
+  test(`an acting board with a missing project listed ${order} still takes a provider known only from a board record and resumes it`, async () => {
+    const { root, caches } = project();
+    cache(caches, "claude", 2, NOW);
+    boardRecord(root, "0070", later(-60), AGENTS);
+    const t3 = fakeT3();
+    const acting = actingBoard({ home: mkdtempSync(join(scratch, "home-")), staleMs: 90_000, now: () => NOW });
+    const s = steerer({ home: HOME, t3: t3.run, now: () => NOW, caches, acting, warn: () => {} });
+    const gone = join(scratch, "gone-project");
+    const missing = () => s.observe({ name: "gone-project", root: gone, repo: "gone", folder: () => gone }, { braids: [], t3: threads(), sig: { plans: [] }, board: { braids: [], limits: null, programmes: [] } });
+    const healthy = () => {
+      const g = good(root, caches, NOW, threads(), false);
+      s.observe({ name: "p", root, repo: "repo", folder: () => root }, { ...g, board: { ...g.board, limits: null } });
+    };
+    for (const observe of order === "first" ? [missing, healthy] : [healthy, missing]) {
+      observe();
+    }
+    await s.idle();
+    assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
   });
 }
