@@ -12,12 +12,19 @@
   "doneWhen": "pr:686",
   "pr": 686,
   "head": "da850e775b7d098e179ea58f4677af265582023e",
-  "eta": null,
+  "eta": "2026-12-23T05:33:45.799Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T01:33:02.093Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T02:33:45.799Z",
+      "by": "pm",
+      "text": "2026-12-23T05:33:45.799Z",
+      "reason": "the PM's live check runs, and PR #686 first takes main in: merged with #681 it does not compile (fix strand 0097/I), then CI and a short re-check"
     }
   ]
 }
