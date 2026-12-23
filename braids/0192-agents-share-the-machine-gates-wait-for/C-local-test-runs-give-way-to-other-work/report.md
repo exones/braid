@@ -39,7 +39,7 @@ Processes (code and inferred; none counted on this computer):
 
 - One test file under `braid gate` on Windows: `braid gate` (node), `cmd.exe`, npm (node), npm's script shell, `pwsh`, the `node --test` runner, one `node` for the file, plus what the file itself starts. `braid gate`, its `cmd.exe` and `pwsh` are read in the code; npm's shell and node's one-process-per-file default are assumed from npm's and Node's behaviour. On Linux there is no `cmd.exe`, and `nice` turns into `node`.
 - A run of 6 files: the runner and up to 6 file processes at once, each with its own children. 88 of 185 test files import `node:child_process` (code, `rg -l`), so some start many short-lived processes; how many is not counted.
-- Fewer files at once (6 instead of 12 on a computer with 24 cores or more; here 12, per the brief) halves the file processes and their children alive at once. The total started over a full run is the same, spread over a longer time (inferred).
+- Fewer files at once (6 here instead of 12, the 12 from the brief) halves the file processes and their children alive at once. The total started over a full run is the same, spread over a longer time (inferred).
 - A waiting `braid gate` adds one idle `node` process and starts nothing on Linux. On Windows, only when the holder's `braid gate` and shell are dead, each waiter asks `powershell.exe` for the shell's children once, and again every 30 seconds while that fails (code: `orphansOf`).
 
 For the recommendation (inferred): one slot mainly protects against two long gates of other projects at once; in this repository the gate is now too short to matter, and one slot would make it wait behind those. Keeping two looks right unless two long gates at once are still a problem.
@@ -54,7 +54,7 @@ Needs the user: none. (`BRAID.md` changes by one removed warning, as the brief a
 
 ## Impact
 
-- components: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify` (`Verify.ps1` calls it), `npm run verify:full` and CI. In CI only the missing-file check is new; `Verify.ps1` passes existing files or none.
+- components: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify` (`Verify.ps1` calls it), `npm run verify:full` and CI. In CI only the missing-file check is new; `Verify.ps1` passes existing files or none. Searched `rg -n "Test-Node|npm run test|test-concurrency"` outside `braids/` and `epics/`: the callers are `package.json` and `Verify.ps1`; `test/support/git-pin.ts` relies on the leak check, which is unchanged; the rest are docs.
 - docs: a local test run's low priority, its limit of 6 files and the missing-file error.
 
 ## Verified
