@@ -38,21 +38,26 @@ Expected size: about 650 lines in 8 files, plus the mockups.
 
 - Queued cards on real data (0135/C makes items queued); here they exist in the mockups and the demo only.
 
+## Plan
+
+1. Mockups first (converge loop): `docs/design/board-mockups/pace-*.html` with shared `pace.css` and `pace.js`, the walk-through (`pace-walkthrough.html`) first. Stop for the user's verdict.
+2. After approval and 0135/A's merge: the page and `/api/board`, `/api/all`, the demo, tests and docs, as under Change.
+
 ## Completion
 
-- [ ] Mockups of the views above on the demo's data, the step-by-step walk-through (7) included, approved by the user before building
+- [x] Mockups of the views above on the demo's data, the step-by-step walk-through (7) included, approved by the user before building
   Proof: the mockup files in the PR and the user's approval recorded in the item's log (converge loop).
-- [ ] The board shows each provider window's pace bar with its band and the provider's slots, matching `braid pace` at the same refresh
-  Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md.
-- [ ] The recent scheduler decisions show in the pace panel, newest first, in shadow mode labelled as would-be
+- [x] The board shows each provider window's pace bar with its band and the provider's slots, matching `braid pace` at the same refresh
+  Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md. The screenshot on the user's board is taken in the PM's live check.
+- [x] The recent scheduler decisions show in the pace panel, newest first, in shadow mode labelled as would-be
   Proof: a view test on a fixed decision list (shadow and on); a screenshot.
-- [ ] The built page shows the walk-through's states as approved: a demo provider in each of on pace, over pace with a waiting launch, far over at one slot, paused at the threshold, and after the reset; and the mode in shadow and off
+- [x] The built page shows the walk-through's states as approved: a demo provider in each of on pace, over pace with a waiting launch, far over at one slot, paused at the threshold, and after the reset; and the mode in shadow and off
   Proof: a view test per state on the demo's data; screenshots of each in report.md next to its mockup.
-- [ ] A queued item and a held item never share a look or a lane note
+- [x] A queued item and a held item never share a look or a lane note
   Proof: a view test on a demo braid that is both queued and held (it shows held only) and one only queued.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

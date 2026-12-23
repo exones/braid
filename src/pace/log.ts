@@ -3,7 +3,7 @@
 // never stops a launch or a tick.
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "../trace/config.js";
-import { openTrace, type PACE_KINDS } from "../trace/db.js";
+import { openTrace, readTrace, type PACE_KINDS } from "../trace/db.js";
 
 export type PaceKind = (typeof PACE_KINDS)[number];
 
@@ -26,6 +26,12 @@ export interface PaceRow {
   readonly stage?: string | null;
   readonly rank?: number | null;
   readonly waitMs?: number | null;
+  /** The deciding window's share of its aim used and share of time gone, in percent (migration 3). */
+  readonly budgetUsed?: number | null;
+  readonly elapsed?: number | null;
+  /** A reading drop's used share before and after (migration 3). */
+  readonly usedBefore?: number | null;
+  readonly usedAfter?: number | null;
 }
 
 /** Writes the rows when tracing is on; nothing otherwise. Returns whether tracing was on. */
@@ -46,12 +52,12 @@ export function logPace(rows: readonly PaceRow[], home: string = braidHome()): b
     const db = openTrace(config.path);
     try {
       const insert = db.prepare(
-        "INSERT INTO pace_decisions (at, provider, window, gap, band, slots_before, slots_after, in_use, kind, project, braid, strand, role, thread, stage, rank, wait_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO pace_decisions (at, provider, window, gap, band, slots_before, slots_after, in_use, kind, project, braid, strand, role, thread, stage, rank, wait_ms, budget_used, elapsed, used_before, used_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       );
       db.exec("BEGIN IMMEDIATE");
       try {
         for (const r of rows) {
-          insert.run(r.at, r.provider, r.window ?? null, r.gap ?? null, r.band ?? null, r.slotsBefore ?? null, r.slotsAfter ?? null, r.inUse ?? null, r.kind, r.project ?? null, r.braid ?? null, r.strand ?? null, r.role ?? null, r.thread ?? null, r.stage ?? null, r.rank ?? null, r.waitMs ?? null);
+          insert.run(r.at, r.provider, r.window ?? null, r.gap ?? null, r.band ?? null, r.slotsBefore ?? null, r.slotsAfter ?? null, r.inUse ?? null, r.kind, r.project ?? null, r.braid ?? null, r.strand ?? null, r.role ?? null, r.thread ?? null, r.stage ?? null, r.rank ?? null, r.waitMs ?? null, r.budgetUsed ?? null, r.elapsed ?? null, r.usedBefore ?? null, r.usedAfter ?? null);
         }
         db.exec("COMMIT");
       } catch (error) {
@@ -71,17 +77,21 @@ export interface LoggedRow extends Required<Omit<PaceRow, "kind">> {
   readonly kind: string;
 }
 
-/** The rows since `since` (ms), oldest first; null when tracing is off. */
-export function readPaceLog(since: number, home: string = braidHome()): LoggedRow[] | null {
+/** The rows since `since` (ms), oldest first; null when tracing is off. `readOnly` (the board) neither creates nor migrates the
+ * database, and reads no rows from one without them. */
+export function readPaceLog(since: number, home: string = braidHome(), readOnly = false): LoggedRow[] | null {
   const config = traceOn(home);
   if (config === null) {
     return null;
   }
-  const db = openTrace(config.path);
+  const db = readOnly ? readTrace(config.path, 3) : openTrace(config.path);
+  if (db === null) {
+    return [];
+  }
   try {
     const rows = db
       .prepare(
-        "SELECT at, provider, window, gap, band, slots_before AS slotsBefore, slots_after AS slotsAfter, in_use AS inUse, kind, project, braid, strand, role, thread, stage, rank, wait_ms AS waitMs FROM pace_decisions WHERE at >= ? ORDER BY at, id",
+        "SELECT at, provider, window, gap, band, slots_before AS slotsBefore, slots_after AS slotsAfter, in_use AS inUse, kind, project, braid, strand, role, thread, stage, rank, wait_ms AS waitMs, budget_used AS budgetUsed, elapsed, used_before AS usedBefore, used_after AS usedAfter FROM pace_decisions WHERE at >= ? ORDER BY at, id",
       )
       .all(since);
     return rows as unknown as LoggedRow[];
@@ -99,7 +109,11 @@ export function unslottedShare(now: number, hours = 24, home: string = braidHome
   if (config === null) {
     return null;
   }
-  const db = openTrace(config.path);
+  // Read only: the board and `braid pace` never create or migrate the database.
+  const db = readTrace(config.path, 1);
+  if (db === null) {
+    return null;
+  }
   try {
     const rows = db
       .prepare(

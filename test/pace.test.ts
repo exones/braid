@@ -347,6 +347,9 @@ test("braid pace shows the windows, the slots and the reading's age; off|shadow|
   const live = paceCommand(root, [], { home, caches, now: at, alive: () => true }).stdout;
   assert.match(live, /gap −1\.7 \(on; set by seven_day\); reading 3 min old/);
   assert.match(live, /seven_day +59% of the aim \(85% used\) at 57% of the window: gap −1\.7, on/);
+  // The tick has no count and the last good one is old: the count's time says it too.
+  paceAt(home, { Claude_Everix: { slots: 2, inUse: null, inUseAt: new Date(at.getTime() - 5 * MIN).toISOString(), reservations: [] } });
+  assert.match(paceCommand(root, [], { home, caches, now: at, alive: () => true }).stdout, /in use unknown, reserved 0, free unknown \(counted 5 min ago: in use unknown\)/);
   assert.equal(paceCommand(root, ["off"], { home }).stdout.startsWith("pace off"), true);
   assert.equal(S.readPace(home).mode, "off");
   assert.match(paceCommand(root, ["set", "floor", "0"], { home }).stdout, /floor 0/);
@@ -355,7 +358,7 @@ test("braid pace shows the windows, the slots and the reading's age; off|shadow|
   assert.equal(paceCommand(root, ["log"], { home }).code, 1, "tracing off: the log says so");
 });
 
-test("the decision log: a row per verdict and per move, numbers, ids, roles and labels only (migration 2)", () => {
+test("the decision log: a row per verdict and per move, numbers, ids, roles and labels only (migrations 2 and 3)", () => {
   const home = fresh("home");
   const db = join(home, "trace.sqlite");
   writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: db, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
@@ -372,12 +375,12 @@ test("the decision log: a row per verdict and per move, numbers, ids, roles and 
   const d = new DatabaseSync(db);
   const cols = (d.prepare("PRAGMA table_info(pace_decisions)").all() as { name: string; type: string }[]);
   assert.deepEqual(cols.map((c) => c.name), ALLOWED_COLUMNS.pace_decisions);
-  assert.equal((d.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "2");
+  assert.equal((d.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "3");
   assert.throws(() => d.prepare("INSERT INTO pace_decisions (at, provider, kind) VALUES (1, 'x', 'because the coordinator said so')").run(), /CHECK constraint/);
   d.close();
 });
 
-test("a version 1 trace database is migrated to 2 by adding the table; v1's tables are unchanged", () => {
+test("a version 1 trace database is migrated to the current schema by adding the table; v1's tables are unchanged", () => {
   const dir = fresh("db");
   const path = join(dir, "t.sqlite");
   const db = new DatabaseSync(path);
@@ -389,8 +392,22 @@ test("a version 1 trace database is migrated to 2 by adding the table; v1's tabl
   raw.exec("DROP TABLE pace_decisions; UPDATE meta SET value = '1' WHERE key = 'schema_version'");
   raw.close();
   const again = openTrace(path);
-  assert.equal((again.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "2");
+  assert.equal((again.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "3");
   assert.deepEqual(again.prepare("SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'pace_%' ORDER BY name").all(), v1);
   assert.equal(again.prepare("SELECT COUNT(*) AS n FROM pace_decisions").get().n, 0);
+  again.close();
+});
+
+test("a version 2 trace database gains the four printed columns and keeps its rows", () => {
+  const path = join(fresh("db"), "t.sqlite");
+  openTrace(path).close();
+  const raw = new DatabaseSync(path);
+  raw.exec("INSERT INTO pace_decisions (at, provider, kind) VALUES (1, 'p', 'granted')");
+  for (const column of ["budget_used", "elapsed", "used_before", "used_after"]) raw.exec(`ALTER TABLE pace_decisions DROP COLUMN ${column}`);
+  raw.exec("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
+  raw.close();
+  const again = openTrace(path);
+  assert.deepEqual((again.prepare("PRAGMA table_info(pace_decisions)").all() as { name: string }[]).map((c) => c.name), ALLOWED_COLUMNS.pace_decisions);
+  assert.equal(again.prepare("SELECT COUNT(*) AS n FROM pace_decisions").get().n, 1);
   again.close();
 });

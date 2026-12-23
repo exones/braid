@@ -2,11 +2,11 @@
 // here at once (version 1), so later strands fill tables rather than change the format; a later change is a numbered
 // migration (`MIGRATIONS`): each adds tables and changes none of the earlier ones (2: the pace's decision log, 0135). Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
 // tool inputs or outputs (the privacy rule; `ALLOWED_COLUMNS` is checked by a test).
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const BUSY_MS = 5_000;
 
 export class TraceError extends Error {}
@@ -21,7 +21,7 @@ export const ALLOWED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   limits: ["id", "at", "provider", "window", "used_pct", "resets_at"],
   prices: ["model", "since", "input", "cache_read", "cache_write_5m", "cache_write_1h", "output", "reasoning"],
   cursors: ["file", "session", "agent", "project", "size", "offset", "head", "title", "hint", "role"],
-  pace_decisions: ["id", "at", "provider", "window", "gap", "band", "slots_before", "slots_after", "in_use", "kind", "project", "braid", "strand", "role", "thread", "stage", "rank", "wait_ms"],
+  pace_decisions: ["id", "at", "provider", "window", "gap", "band", "slots_before", "slots_after", "in_use", "kind", "project", "braid", "strand", "role", "thread", "stage", "rank", "wait_ms", "budget_used", "elapsed", "used_before", "used_after"],
 };
 
 /** The verdicts and moves the pace logs (0135, decision 17, S4, S6): labels only. */
@@ -30,6 +30,8 @@ export const PACE_KINDS = ["move", "start", "resume", "granted", "would-queue", 
 /**
  * The numbered migrations after version 1, by the version they bring the database to. Each only adds: a table, an index.
  * 2 (0135, decided by the user 2026-12-05): the pace's decision log, one row per slot move and per launch verdict.
+ * 3 (0135/B): the numbers the board's decision lines print (all nullable): the deciding window's budget used and time gone, and a
+ * reading drop's used share before and after.
  */
 export const MIGRATIONS: Readonly<Record<number, string>> = {
   2: `
@@ -41,6 +43,12 @@ CREATE TABLE pace_decisions (
   project TEXT, braid TEXT, strand TEXT, role TEXT, thread TEXT, stage TEXT, rank INTEGER, wait_ms INTEGER
 );
 CREATE INDEX pace_decisions_at ON pace_decisions (at);
+`,
+  3: `
+ALTER TABLE pace_decisions ADD COLUMN budget_used REAL;
+ALTER TABLE pace_decisions ADD COLUMN elapsed REAL;
+ALTER TABLE pace_decisions ADD COLUMN used_before REAL;
+ALTER TABLE pace_decisions ADD COLUMN used_after REAL;
 `,
 };
 
@@ -151,6 +159,25 @@ export function openTrace(path: string, now: Date = new Date()): DatabaseSync {
       version = versionOf(db);
     }
     migrate(db, version);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** The database for reading only: null when there is none, or when its schema is older than `from` or newer than this braid's. Never creates or migrates. */
+export function readTrace(path: string, from: number): DatabaseSync | null {
+  if (!existsSync(path)) {
+    return null;
+  }
+  const db = new DatabaseSync(path, { readOnly: true, timeout: BUSY_MS });
+  try {
+    const version = versionOf(db);
+    if (version < from || version > SCHEMA_VERSION) {
+      db.close();
+      return null;
+    }
     return db;
   } catch (error) {
     db.close();

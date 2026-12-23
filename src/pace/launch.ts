@@ -3,6 +3,7 @@
 // launch wait or fail (the gate is 0135/C). A grant records a reservation under the lock, so two launches at once can't both
 // take the last slot. No acting board for the provider, an unreadable `pace.json`, or an in-use count older than two board
 // ticks: it grants and says so. `--child` ties the newest open reservation of the item and role to its thread.
+import { IN_USE_STALE_MS } from "./count.js";
 import { join } from "node:path";
 import { ACTING_STALE_MS, actingDir, live, providerKey, readLease } from "../board/acting.js";
 import { braidHome } from "../notify/config.js";
@@ -10,7 +11,6 @@ import { logPace, type PaceRow } from "./log.js";
 import { PaceFileError, providerState, readPace, updatePace, type Reservation } from "./state.js";
 
 /** An in-use count older than this (two of the board's 30 s refreshes, with room for a slow T3 list) is unknown (S6). */
-export const IN_USE_STALE_MS = 2 * 60_000;
 
 export interface PaceAsk {
   readonly provider: string;

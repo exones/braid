@@ -9,6 +9,8 @@ import { reasonOf, type Pause, type Replies } from "../braids/pauses.js";
 import { isNear } from "./limits-view.js";
 import type { T3 } from "./t3.js";
 import type { ActingLine } from "./acting.js";
+import type { PaceBoard } from "./pace-view.js";
+import { paceBoard, paceHome } from "../pace/view.js";
 
 /** ok: all above their thresholds; near: within `NEAR_POINTS` of one; over: at or below one; paused: a limit pause record names the provider; unknown: no usable reading; blind (0074/E): a provider in use whose reading has been unusable for over 30 minutes; unmeasured: T3 can't read this provider (cursor). */
 export type ChipState = "ok" | "near" | "over" | "paused" | "unknown" | "blind" | "unmeasured";
@@ -59,6 +61,8 @@ export interface LimitsView {
   readonly note: string | null;
   /** Which board acts for the repository and for each provider account (0074/B); absent when this board pauses nothing. */
   readonly acting?: readonly ActingLine[];
+  /** The pace (0135): the windows, slots and recent decisions per provider; the same numbers as `braid pace`. */
+  readonly pace?: PaceBoard | null;
 }
 
 const emptiest = (windows: readonly WindowReading[], kind: WindowReading["kind"]): WindowReading | null =>
@@ -155,7 +159,7 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
  * file (`caches`, `$T3CODE_HOME/caches` unless given), with the machine thresholds (`home`, `~/.braid` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
  * running providers only, with the reason in `note`.
  */
-export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string): LimitsView {
+export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>): LimitsView {
   let limits: Limits | null = null;
   let lines: ModelLine[] = [];
   let note: string | null = null;
@@ -172,7 +176,12 @@ export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string,
   const named = [...new Set(lines.map((l) => l.instanceId))];
   const extra = runningProviders(t3).filter((id) => !named.includes(id));
   const readings = [...named, ...extra].map((id) => readProvider(caches, id, lines.filter((l) => l.instanceId === id), effective, now));
-  return buildView(readings, effective, t3, pauses, now, note);
+  const view = buildView(readings, effective, t3, pauses, now, note);
+  // The pace is the machine's: the projects of one board's refresh share one computation.
+  const key = `${paceHome(home)}\n${caches}`;
+  const pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches });
+  shared?.set(key, pace);
+  return { ...view, pace };
 }
 
 /**
@@ -217,11 +226,15 @@ export function mergeLimits(views: readonly { readonly project: string; readonly
   });
   const first = present[0];
   const acting = [...new Map(present.flatMap((p) => p.view.acting ?? []).map((a) => [a.key, a])).values()];
+  // The pace is the machine's: one per machine, so the projects' providers join by name.
+  const paces = present.flatMap((p) => (p.view.pace === undefined || p.view.pace === null ? [] : [p.view.pace]));
+  const pace = paces[0] === undefined ? null : { ...paces[0], providers: [...new Map(paces.flatMap((p) => p.providers).map((v) => [v.instanceId, v])).values()] };
   return {
     limits: first?.view.limits ?? DEFAULT_LIMITS,
     readAt: present.map((p) => p.view.readAt).sort().at(-1) ?? "",
     providers,
     note: present.flatMap((p) => (p.view.note === null ? [] : [p.view.note]))[0] ?? null,
     ...(present.some((p) => p.view.acting !== undefined) ? { acting } : {}),
+    ...(pace === null ? {} : { pace }),
   };
 }

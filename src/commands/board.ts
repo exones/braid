@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { paceTick } from "../pace/tick.js";
+import { PACE_MODES, type PaceMode } from "../pace/state.js";
 import { gitAsync } from "../braids/gitio.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
@@ -620,6 +621,9 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
   };
 }
 
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
+
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
@@ -643,7 +647,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
-    limits: (threads, pauses) => readLimitsView(root, threads, pauses),
+    limits: (threads, pauses) => readLimitsView(root, threads, pauses, new Date(), undefined, undefined, sharedPace),
     valve: () => {
       try {
         return { limits: valveLimits(root), records: readValve(root), usage: boardUsage() };
@@ -723,14 +727,14 @@ const demoAction: Action = async () => {
   return { ok: true, demo: true };
 };
 
-export function demoSources(t3Down = false, notReady = false): Sources {
+export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   return {
     ...(notReady ? { readiness: () => demoProblems() } : {}),
     repo: "demo",
     braids: demoBraids,
     github: () => demoGithub(),
     t3: () => Promise.resolve(demoT3(t3Down)),
-    limits: (threads, pauses) => demoLimits(threads, pauses),
+    limits: (threads, pauses) => demoLimits(threads, pauses, new Date(), paceMode),
     signals: () => demoShown(),
     plans: () => Promise.resolve(demoPlans()),
     tree: () => demoTree(),
@@ -1111,6 +1115,7 @@ export function startBoardWith(
     feeds = next;
   };
   const refreshAll = (): void => {
+    sharedPace.clear();
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
     sync();
@@ -1488,7 +1493,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
 }
 
 /** The four sample projects of `braid board --demo`: the full sample (`demo`), a small one (`api`), one whose reads fail after the first (`mail`) and one that isn't ready (`notes`). */
-export function demoMembers(t3Down = false, notReady = false): Member[] {
+export function demoMembers(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Member[] {
   const accept: Sources["action"] = () => demoAction;
   const small = (repo: string, braids: () => Braid[], github: () => Github, signals: () => ReadSignals, tree: () => Tree, problems: () => Problem[] | null, plans: () => PlanRead[] = () => []): Sources => {
     const listed = problems();
@@ -1518,7 +1523,7 @@ export function demoMembers(t3Down = false, notReady = false): Member[] {
     },
   };
   return [
-    { name: "demo", src: demoSources(t3Down, notReady) },
+    { name: "demo", src: demoSources(t3Down, notReady, paceMode) },
     { name: "api", src: small("api", () => loadTree(apiPanelTree(), [], true), apiGithub, () => apiPanelSignals(), apiPanelTree, apiProblems, apiPlans) },
     { name: "mail", src: mail },
     { name: "notes", src: small("notes", () => [], () => ({ status: { state: "ok" }, prs: new Map() }), () => ({ ...apiSignals(), requests: new Map() }), apiTree, notesProblems) },
@@ -1548,10 +1553,14 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const fixedPort = portArg === undefined ? 0 : Number(portArg);
   const afterPort = pat === -1 ? afterHost : [...afterHost.slice(0, pat), ...afterHost.slice(pat + 2)];
-  const { value: only, rest } = valueFlag(afterPort, "--project", "a project name from the project list (braid projects list)");
+  const { value: only, rest: afterProject } = valueFlag(afterPort, "--project", "a project name from the project list (braid projects list)");
+  const { value: demoPaceMode, rest } = valueFlag(afterProject, "--demo-pace", "a pace mode: on, shadow or off");
+  if (demoPaceMode !== undefined && !PACE_MODES.includes(demoPaceMode as PaceMode)) {
+    throw new UsageError(`--demo-pace needs a pace mode: on, shadow or off; got: ${demoPaceMode}`);
+  }
   const unknown = rest.filter((a) => !flags.includes(a));
   if (unknown.length > 0) {
-    throw new UsageError(`braid board takes only ${flags.join(", ")}, --host <address>, --port <n>, --project <name>; got: ${unknown.join(" ")}`);
+    throw new UsageError(`braid board takes only ${flags.join(", ")}, --host <address>, --port <n>, --project <name>, --demo-pace <mode>; got: ${unknown.join(" ")}`);
   }
   // `--service`: the run of `braid board service`'s task (0067/B). Its output also goes to ~/.braid/board-<port>.log,
   // opened first so even a refused start says why, and it stops when its headless console closes (the task stopped).
@@ -1564,7 +1573,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const t3Down = args.includes("--demo-t3-down");
   const notReady = args.includes("--demo-not-ready");
-  const demo = args.includes("--demo") || t3Down || notReady;
+  const demo = args.includes("--demo") || t3Down || notReady || demoPaceMode !== undefined;
   // The list is read before anything listens: one braid can't read stops the start (ProjectsFileError, exit 2).
   const listed = run.projects ?? (() => readProjects());
   const list = demo ? [] : listed();
@@ -1640,7 +1649,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   if (!several) {
     served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub, notices, boardUsage), notify: notifierOf(root) }));
   } else if (demo) {
-    const members = demoMembers(t3Down, notReady).filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
+    const members = demoMembers(t3Down, notReady, demoPaceMode as PaceMode | undefined ?? "on").filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
     served = () => members;
   } else {
     // One Sources and one notifier per listed project, kept while its name and path stay; the list is read again at each refresh.

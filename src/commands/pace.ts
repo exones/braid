@@ -4,17 +4,14 @@
 //   braid pace off|shadow|on             the machine's mode (`shadow` by default: computes, shows and logs; gates nothing)
 //   braid pace set <key> <value>         aim, pace-stale, floor, period, reservation
 //   braid pace log [--since <iso|2h|1d>] [--json]  the decision log (tracing on)
-import { join } from "node:path";
-import { ACTING_STALE_MS, actingDir, live, providerKey, readLease } from "../board/acting.js";
-import { t3Home } from "../braids/limits.js";
-import { machineProjects, readMachineLimits, type MachineLimits } from "../braids/machine-limits.js";
+import type { PaceProviderView } from "../board/pace-view.js";
+import { readMachineLimits, type MachineLimits } from "../braids/machine-limits.js";
 import { percent, thresholdText } from "../braids/percent.js";
 import { braidHome } from "../notify/config.js";
-import { readPaceLog, unslottedShare, type LoggedRow } from "../pace/log.js";
-import { IN_USE_STALE_MS } from "../pace/launch.js";
-import { linesOf, paceOf, paceReading, slottedProviders } from "../pace/read.js";
-import { PACE_MODES, PaceFileError, providerState, readPace, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
-import type { ProviderPace } from "../pace/window.js";
+import { readPaceLog, type LoggedRow } from "../pace/log.js";
+import { countOf, IN_USE_STALE_MS } from "../pace/count.js";
+import { PACE_MODES, PaceFileError, readPace, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
+import { paceViews } from "../pace/view.js";
 import { parse, str } from "./args.js";
 import { thresholdLines } from "./limits.js";
 import { UsageError } from "./usage-error.js";
@@ -47,57 +44,9 @@ function settingsText(s: PaceSettings): string {
   return `aim ${thresholdText(s.aim)} points below the threshold, pace-stale ${minutes(s.staleMs)}, floor ${s.floor}, period ${minutes(s.periodMs)}, reservation ${minutes(s.reservationMs)}`;
 }
 
-interface ProviderView {
-  readonly instanceId: string;
-  readonly pace: ProviderPace;
-  /** Minutes since T3 checked; null when never. */
-  readonly ageMinutes: number | null;
-  readonly frozen: boolean;
-  readonly slots: number | null;
-  readonly inUse: number | null;
-  readonly inUseAt: string | null;
-  readonly reserved: number;
-  readonly free: number | null;
-  readonly acting: boolean;
-  readonly paused: boolean;
-  readonly unslottedShare: number | null;
-}
-
-function views(root: string, pace: PaceFile, machine: MachineLimits, opts: PaceOptions, home: string, now: Date): ProviderView[] {
-  const roots = [...new Set([root, ...machineProjects(home, root).map((p) => p.root)])];
-  const lines = linesOf(roots);
-  const ids = [...new Set([...slottedProviders(lines), ...Object.keys(pace.providers)])];
-  let shares: Map<string, number> | null = null;
-  try {
-    shares = unslottedShare(now.getTime(), 24, home);
-  } catch {
-    shares = null;
-  }
-  return ids.map((id) => {
-    const reading = paceReading(id, lines, machine, pace.settings, now, opts.caches ?? join(t3Home(), "caches"), root);
-    const p = paceOf(reading, pace.settings, now);
-    const s = providerState(pace, id);
-    const open = s.reservations.filter((r) => now.getTime() - Date.parse(r.at) < pace.settings.reservationMs).length;
-    const ageMinutes = reading.checkedAt === null ? null : (now.getTime() - Date.parse(reading.checkedAt)) / 60_000;
-    return {
-      instanceId: id,
-      pace: p,
-      ageMinutes,
-      frozen: ageMinutes !== null && ageMinutes * 60_000 > pace.settings.staleMs,
-      slots: s.slots,
-      inUse: s.inUse,
-      inUseAt: s.inUseAt,
-      reserved: open,
-      free: s.slots === null || s.inUse === null ? null : Math.max(0, s.slots - s.inUse - open),
-      acting: live(readLease(join(actingDir(home), `${providerKey(id)}.json`)), now, ACTING_STALE_MS, opts.alive),
-      paused: s.paused,
-      unslottedShare: shares?.get(id) ?? null,
-    };
-  });
-}
-
-function providerText(v: ProviderView, now: Date): string {
-  const counted = v.inUseAt === null ? "never counted" : now.getTime() - Date.parse(v.inUseAt) > IN_USE_STALE_MS ? `counted ${minutes(now.getTime() - Date.parse(v.inUseAt))} ago: in use unknown` : `counted ${minutes(now.getTime() - Date.parse(v.inUseAt))} ago`;
+function providerText(v: Omit<PaceProviderView, "windows" | "decisions" | "waiting" | "resumedAt">, now: Date): string {
+  const count = countOf(v.inUse, v.inUseAt, now);
+  const counted = count.ageMs === null ? "never counted" : `counted ${minutes(count.ageMs)} ago${count.ageMs > IN_USE_STALE_MS ? ": in use unknown" : ""}`;
   const slots = v.slots === null ? "slots: not yet set (no acting board has run its pace)" : `slots ${v.slots}, in use ${v.inUse ?? "unknown"}, reserved ${v.reserved}, free ${v.free ?? "unknown"} (${counted})`;
   const pace = v.pace.gap === null ? `no pace: ${v.pace.why ?? ""}` : `gap ${signed(v.pace.gap)} (${v.pace.band ?? ""}; set by ${v.pace.window ?? ""})`;
   const age = v.ageMinutes === null ? "no reading" : `reading ${minutes(v.ageMinutes * 60_000)} old${v.frozen ? ", frozen" : ""}`;
@@ -130,7 +79,8 @@ function status(root: string, json: boolean, opts: PaceOptions, home: string, no
   if (pace.mode === "off") {
     return json ? { stdout: `${JSON.stringify({ mode: "off" }, null, 2)}\n`, stderr: "" } : { stdout: `pace ${MODE_TEXT.off}\n`, stderr: "" };
   }
-  const list = views(root, pace, machine, opts, home, now);
+  // The page's extra fields (its printed windows, its decisions, its queue) are not part of this command's output.
+  const list = paceViews(root, pace, machine, { home, now, ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.alive === undefined ? {} : { alive: opts.alive }) }).map(({ windows: _w, decisions: _d, waiting: _q, resumedAt: _r, ...rest }) => rest);
   if (json) {
     return { stdout: `${JSON.stringify({ mode: pace.mode, settings: pace.settings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source }, providers: list }, null, 2)}\n`, stderr: "" };
   }
