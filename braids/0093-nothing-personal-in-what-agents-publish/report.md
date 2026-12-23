@@ -4,7 +4,7 @@ braid's agents no longer publish personal or private data unnoticed: a review bl
 - **0093/B, Public record text is refused when it names private details** (#697, in this PR): one check, `src/braids/private-text.ts`, in front of every command and board action that publishes the caller's text: ask, handover, forward, answer (also changed and late), withdraw, eta, the waits, hold, drop, note, inbox drop, `accept --review` and the board's answer, Hold and Drop. It finds local paths, this machine's user and host name, Tailscale names and IP addresses, names the field and the words, and says what to write instead. A refused answer stays in its box on the board.
 - **0093/C, The decisions record says what a review blocks on**: D0093.1 follows the reviewer skill's wording, found by the review of this PR.
 - **0093/D, braid new uses the one check for private details** (#739): `main` with 0191/A came in, `braid new` checks its title and `--slug` with this braid's check, and a question an agent asks in T3 that names a private detail is recorded as "The question names private details: read it in T3".
-- **0093/E, The new test files import the git pin first**: two test files follow a rule that came with `main` (#690), found by CI on this PR.
+- **0093/E, The new test files import the git pin first** (#746): two test files follow a rule that came with `main` (#690), found by CI on this PR.
 
 What stays open:
 - The check knows only the names of the machine it runs on. Another person's or a client's name passes, so a passed check is no promise; the docs say so and the reviewer still looks.
@@ -33,9 +33,10 @@ Needs the user: process: the braid and braid-reviewer skills are reworded in thi
 - 0093/B: its boxes and proofs are in [its report](B-public-record-text-is-refused-when-it/report.md); the second review is not blocking, https://github.com/exones/braid/pull/697#issuecomment-8008947742; CI run 51432443781, the full suite on Windows and Ubuntu, 0 failures.
 - 0093/C: [its report](C-the-decisions-record-says-what-a-review/report.md); review not blocking, https://github.com/exones/braid/pull/737#issuecomment-8010177782.
 - 0093/D: [its report](D-braid-new-uses-the-one-check-for-private/report.md); review not blocking, https://github.com/exones/braid/pull/739#issuecomment-8011285231; CI run 51447635765, the full suite on Windows and Ubuntu, 2251 tests, 0 failures.
+- 0093/E: [its report](E-the-new-test-files-import-the-git-pin/report.md); review not blocking, https://github.com/exones/braid/pull/746#issuecomment-8012581870; the full suite with `main` at 37b8a4660 on its code commit 9bb14d1d, Windows and Ubuntu, 2321 tests, 0 failures.
 
 ## Assumed or not checked
 
-- not checked: a local test run on the final code of 0093/B, 0093/C and 0093/D. The user stopped local tests on 2026-12-23; CI ran the full suite instead.
+- not checked: a local test run on the final code of 0093/B to 0093/E. The user stopped local tests on 2026-12-23; CI ran the full suite instead.
 - inferred: the tests added last in 0093/B and those of 0093/D fail when the check is missing; the reviews judged this by reading.
 - not checked by hand: the installed CLI and the board with this version. The PM's live check of this PR covers it.
