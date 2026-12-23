@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-23T00:35:13.817Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T00:36:05.368Z",
+      "by": "pm",
+      "text": "Recommend A, with A on all five choices. I looked at the frames: a misclick is fixed in two taps, and before the second one the card shows whether the agent already has the old answer and whether anything was merged. Nothing is built from the design before your answer."
     }
   ]
 }
