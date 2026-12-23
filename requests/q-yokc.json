@@ -1,0 +1,27 @@
+{
+  "code": "q-yokc",
+  "item": "0097/D",
+  "kind": "decision",
+  "text": "Allow one more small fix round on 0097/D (The board's event loop never blocks, #676)? A hold already sent can miss an agent, and asking T3 again can take so long that a hold never goes out",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3). Strand 0097/D (The board's event loop never blocks), PR #676, moves the board's slow reads off its main loop so pages answer within a second.\n\nThe user allowed a third fix round (curly-river-0h45), on the condition that a remembered \"T3 has no such thread\" never decides that an agent isn't running when braid holds, pauses, releases, starts or cleans. That round is done at c548ed7e. The earlier fault is fixed, and Release, Go, clean, a new hold and a limit pause ask T3 again.\n\nThe fresh review still blocks, on two new findings; the coordinator checked both in the code:\n1. A hold that was already sent still goes by the memory. An agent T3 once didn't know, and that runs again, gets no hold text for at least 5 minutes, and Hold all can show \"held\" meanwhile. That breaks the condition.\n2. Asking again covers every old record of the braid, finished ones too, in each read for 5 minutes. On a board that is signed out of T3, with many records or a slow T3, those reads can run past their time limit and be dropped, so a hold or a limit pause might never go out. This is from reading the code; no run has shown it.\n\nBoth only concern the board while it reads T3 over the command line (signed out, or after a failed read over the sign-in). Both fixes are a few lines plus tests: use the same question for a hold already sent, and ask again only about the threads remembered as missing.\n\nCI at this head: Ubuntu green, Windows still running. Local tests are stopped by the user.\n\nWhy it is asked: fix rounds after the second are the user's to allow.\n\nWhat the answer unblocks: 0097/D's merge into the braid branch and then 0097/E (The board answers at once after a start). 0097/D also still needs its load measurement, best run on the fixed code; nothing waits longer for this round than for the measurement. The early PR into main doesn't depend on it.",
+  "options": [
+    "One more small round for these two findings (recommended)",
+    "Accept finding 1 as it is, fix only finding 2",
+    "Stop 0097/D here"
+  ],
+  "words": "wooden otter",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T12:18:39.518Z",
+      "by": "coordinator"
+    }
+  ]
+}
