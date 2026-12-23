@@ -3,7 +3,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, test } from "node:test";
@@ -144,7 +144,8 @@ test("above the threshold every plain agent's message is in the file and gone fr
   t3.agent("file", {}, { attachments: [{ id: "x" }] });
   t3.agent("output", { run: { outputSchema: { type: "object" } } });
   t3.agent("news", {}, { somethingNew: { a: 1 } });
-  const stay = ["user", "hold", "report", "note", "scheduled", "file", "output", "news"];
+  t3.agent("mine", {}, { createdBy: "user" });
+  const stay = ["user", "hold", "report", "note", "scheduled", "file", "output", "news", "mine"];
   ids(10).forEach((r) => t3.agent(r));
   const b = boardOver(t3);
   await b.refresh(0);
@@ -262,7 +263,7 @@ test("the agent starts the message in the middle of a sweep: the command says mo
   t3.set(notes(t3)[0] as string, "running");
   const out = worklistCommand("r", [], { store: b.store, env: OWN, now: () => at(0.5), held: notHeld });
   assert.match(out, /25 open/);
-  assert.match(out, /5 more are on their way: run it again before you end/);
+  assert.match(out, /5 more are on their way: run it once more\./);
   assert.doesNotMatch(out, /state of a30\b/);
   await b.refresh(1);
   accounted(t3, b, ids(30));
@@ -345,27 +346,150 @@ test("a saved message T3 no longer has at all is opened, not kept as on its way"
   assert.deepEqual(Object.values(b.states()), Array(12).fill("open"));
 });
 
-test("started between the save and the cancel: delivered; edited: the new text; cancelled by its sender: withdrawn", async () => {
+/** A board of its own on `t3`, whose calls to T3 go through `around`. */
+const boardWith = (t3: ReturnType<typeof fakeT3>, home: string, around: (call: () => Promise<any>, name: string) => Promise<any>) =>
+  boardOver({ ...t3, client: { ...t3.client, callTool: (name: string, a: any) => around(() => t3.client.callTool(name, a), name) } }, { store: W.worklistStore({ home }) });
+
+test("two boards on one thread: while one sweeps, the other does nothing", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const home = mkdtempSync(join(scratch, "home-"));
+  const others: string[] = [];
+  const b = boardWith(t3, home, (call, name) => (others.push(name), call()));
+  let first = true;
+  const a = boardWith(t3, home, async (call, name) => {
+    if (name === "t3_queue" && first) {
+      first = false;
+      await b.refresh(0);
+    }
+    return call();
+  });
+  await a.refresh(0);
+  assert.deepEqual([first, others], [false, []]);
+  accounted(t3, a, ids(12));
+  assert.deepEqual([t3.sends(), Object.values(a.states()).filter((s) => s === "open").length], [1, 12]);
+});
+
+test("two boards sweeping at once all the same: the one whose cancels are refused hides nothing the other cancelled", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const home = mkdtempSync(join(scratch, "home-"));
+  let endA = (): void => {};
+  const aEnded = new Promise<void>((done) => (endA = done));
+  let cancelledAll = (): void => {};
+  const bCancelled = new Promise<void>((done) => (cancelledAll = done));
+  let n = 0;
+  // B cancels all twelve, and is held before it can say so in the file.
+  const b = boardWith(t3, home, async (call, name) => {
+    const out = await call();
+    if (name === "t3_queue" && ++n === 12) {
+      cancelledAll();
+      await aEnded;
+    }
+    return out;
+  });
+  let bRuns: Promise<void> | null = null;
+  // A has noted its ids and is about to cancel when its lock goes to B.
+  const a = boardWith(t3, home, async (call, name) => {
+    if (name === "t3_queue") {
+      if (bRuns === null) {
+        rmSync(`${a.file()}.sweep.lock`);
+        bRuns = b.refresh(0);
+      }
+      await bCancelled;
+    }
+    return call();
+  });
+  await a.refresh(0);
+  endA();
+  await bRuns;
+  assert.equal(n, 12);
+  assert.deepEqual(Object.values(a.states()), Array(12).fill("open"));
+  accounted(t3, a, ids(12));
+});
+
+test("a board whose sweep lock was taken over cancels and judges no more; the next sweep goes on", async () => {
   const t3 = fakeT3();
   ids(12).forEach((r) => t3.agent(r));
   const b = boardOver(t3);
+  const lock = `${b.file()}.sweep.lock`;
+  t3.hook.on = (name) => void (name === "t3_queue" && writeFileSync(lock, "another board"));
+  await b.refresh(0);
+  assert.deepEqual([t3.cancels().length, Object.values(b.states())], [4, Array(12).fill("taking")]);
+  assert.match(b.warns.join(), /lost the lock/);
+  t3.hook.on = () => undefined;
+  rmSync(lock);
+  await b.refresh(1);
+  accounted(t3, b, ids(12));
+  assert.equal(t3.sends(), 1);
+});
+
+test("a sweep lock in use means nothing is done this refresh; one a dead process left is taken over", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const b = boardOver(t3);
+  const lock = `${b.file()}.sweep.lock`;
+  mkdirSync(dirname(lock), { recursive: true });
+  writeFileSync(lock, "another process");
+  await b.refresh(0);
+  assert.deepEqual([t3.calls, b.warns], [[], []]);
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(lock, old, old);
+  await b.refresh(1);
+  accounted(t3, b, ids(12));
+  assert.equal(Object.keys(b.states()).length, 12);
+});
+
+test("at each cancel the message is saved as taking and its id is in the second file", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const b = boardOver(t3);
+  const seen: unknown[] = [];
+  t3.hook.on = (name, a) => {
+    if (name === "t3_queue") {
+      seen.push([b.store.read(TH).entries.get(a.queuedRunId)?.state, b.store.cancelled(TH).runs.has(a.queuedRunId)]);
+    }
+    return undefined;
+  };
+  await b.refresh(0);
+  assert.deepEqual(seen, Array(12).fill(["taking", true]));
+});
+
+test("a state of T3's that braid doesn't know: listed, and later sweeps go on", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const b = boardOver(t3);
+  t3.hook.on = (name, a) => (name === "t3_queue" && a.queuedRunId === "a1" ? (t3.set("a1", "parked"), undefined) : undefined);
+  await b.refresh(0);
+  assert.equal(b.states().a1, "open");
+  assert.match(b.warns.join(), /state as parked/);
+  ids(12, 13).forEach((r) => t3.agent(r));
+  await b.refresh(1);
+  accounted(t3, b, ids(23, 2));
+});
+
+test("started between the save and the cancel: delivered; edited: the new text; cancelled by its sender: withdrawn, or open when the board's cancel was out", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  let reads = 0;
+  const b = boardOver(t3, { runs: (r: string[]) => (++reads === 1 && t3.set("a4", "cancelled"), t3.runs(r)) });
   t3.hook.on = (name, a) => {
     if (name === "t3_queue" && a.queuedRunId === "a1") {
       t3.set("a1", "running");
     } else if (name === "t3_queue" && a.queuedRunId === "a2") {
       t3.text("a2", "newer words");
     } else if (name === "t3_queue" && a.queuedRunId === "a3") {
-      t3.set("a3", "cancelled");
+      t3.set("a3", "cancelled"); // refused then, as after a cancel of the board's
     }
     return undefined;
   };
   await b.refresh(0);
-  assert.deepEqual([b.states().a1, b.states().a2, b.states().a3], ["delivered", "open", "withdrawn"]);
+  assert.deepEqual(["a1", "a2", "a3", "a4"].map((r) => b.states()[r]), ["delivered", "open", "open", "withdrawn"]);
   assert.equal(b.store.read(TH).entries.get("a2").text, "newer words");
-  accounted(t3, b, ids(12).filter((r) => r !== "a3"));
+  accounted(t3, b, ids(12).filter((r) => r !== "a4"));
   const out = worklistCommand("r", [], { store: b.store, env: OWN, held: notHeld });
   assert.match(out, /newer words/);
-  assert.doesNotMatch(out, /state of a[123]\b/);
+  assert.doesNotMatch(out, /state of a[124]\b/);
 });
 
 test("a torn last line is skipped and named, spoils no other, and what it held comes back", async () => {
@@ -377,6 +501,7 @@ test("a torn last line is skipped and named, spoils no other, and what it held c
   ids(12, 13).forEach((r) => t3.agent(r));
   await b.refresh(1);
   assert.match(b.warns.join(), /1 line that can't be read/);
+  assert.deepEqual([b.store.read(TH).broken.length, b.store.read(TH).notes.size], [1, 2], "the first line after the torn one is read");
   accounted(t3, b, ids(24));
   // An entry's own line torn: written again from T3.
   const lines = readFileSync(b.file(), "utf8").split("\n");
@@ -527,7 +652,10 @@ test("the user's messages, the notices and the sweep in one refresh work togethe
   assert.deepEqual(b.warns, []);
   accounted(t3, b, ids(12));
   const texts = t3.view().get(TH).messages.map((m: any) => m.text);
-  assert.deepEqual(texts, ["first notice", "look at this", W.WORKLIST_MESSAGE, "second notice\nthird notice"], "the gate edits only its own message and passes no other of the board's");
+  assert.deepEqual(texts, ["first notice\nsecond notice\nthird notice", "look at this", W.WORKLIST_MESSAGE], "two messages of the board's: its notices and the worklist message");
+  t3.add("pause", { createdBy: "agent", text: "Pause for a provider" });
+  await tell(15, "fourth notice");
+  assert.deepEqual(t3.view().get(TH).messages.slice(-2).map((m: any) => m.text), ["Pause for a provider", "fourth notice"], "never ahead of a pause");
   assert.equal(usersMessage({ writer: "other", text: W.WORKLIST_MESSAGE }), false);
 });
 
@@ -645,6 +773,7 @@ test("braid worklist lists by braid, newest first, older ones marked, whether it
   store.changeNow(TH, () => [{ kind: "note", run: "w", at: at(9).toISOString(), role: "pm", who: "p" }, entry("x1", "0002", 1), entry("x2", "0003", 3), entry("x3", "0002", 2), entry("x4", null, 0), entry("x5", "0002", 0, "y".repeat(24_100))]);
   const run = (args: string[], more = {}): string => worklistCommand("r", args, { store, env: OWN, now: () => at(10), held: (_r: string, who: any) => who.who === "p", ...more });
   const out = run([]);
+  assert.match(out, /First look for a hold or a Go in all of it, the older ones too, and follow the newest/);
   assert.match(out, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d: 5 open\nTaken from the queue: 5 at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nThis thread is held: read and note, act on nothing until Go\./);
   assert.deepEqual([...out.matchAll(/^Braid (\d+)|^(No braid)|text (x\d)/gm)].map((m) => m[1] ?? m[2] ?? m[3]), ["0003", "x2", "0002", "x3", "x1", "No braid", "x4"]);
   assert.equal([...out.matchAll(/\] older, sent/g)].length, 2);
@@ -682,6 +811,10 @@ test("the threshold is the machine's: 10 when absent, off sweeps nothing, a dama
   const t3 = fakeT3();
   ids(12).forEach((r) => t3.agent(r));
   const b = boardOver(t3);
+  // Before any board has run: not even ~/.braid is there.
+  const fresh = join(mkdtempSync(join(scratch, "home-")), ".braid");
+  worklistCommand("r", ["threshold", "off"], { home: fresh, env: {} });
+  assert.equal(W.readThreshold(fresh).limit, null);
   const threshold = (...args: string[]): string => worklistCommand("r", ["threshold", ...args], { store: b.store, env: {} });
   assert.match(threshold(), /when more than 10 wait \(the default, for every project on this machine\)/);
   assert.match(threshold("off"), /The worklist is off/);

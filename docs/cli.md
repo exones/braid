@@ -259,7 +259,8 @@ When too many agents' messages wait in a PM's or coordinator's thread, the runni
 $ braid worklist
 2026-12-23 14:05:09: 3 open
 Taken from the queue: 3 at 2026-12-23 14:02:31
-2 more are on their way: run it again before you end.
+2 more are on their way: run it once more.
+First look for a hold or a Go in all of it, the older ones too, and follow the newest before you handle anything else.
 
 Braid 0042
 [3f9a1c] sent 2026-12-23 14:01:12 by thread:…
@@ -273,7 +274,8 @@ Braid 0043
 ```
 
 - The braid with the newest message comes first, and in each braid the newest message; the others are marked `older`, since a newer state overrules them. The braid is the sender's; for a PM's list, a sender braid doesn't know counts for the first braid of the project its text names.
-- A held thread is told so: `This thread is held: read and note, act on nothing until Go.`
+- Holds and Gos come first: an agent's own hold or Go can be among the messages moved, so the list says to look for them before anything else.
+- A thread held on record is told so: `This thread is held: read and note, act on nothing until Go.`
 - The texts stop at 24,000 characters, the newest of each braid first; a message left out shows its length and `braid worklist <id>`, which prints it in full.
 - `braid worklist done <id>...` marks what was dealt with, by the ids shown. An unknown id, or one still on its way, is refused and nothing changes.
 - `--all` lists the entries that are done, were read from the queue after all, or were cancelled by their sender too. They are removed after 7 days; an open one never is.

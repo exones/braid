@@ -174,9 +174,10 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
     `${stamp(now)}: ${open.length} open`,
     ...(taken.size === 0 ? [] : [`Taken from the queue: ${[...taken].sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => `${n} at ${when(t)}`).join(", ")}`]),
     ...(held === true ? ["This thread is held: read and note, act on nothing until Go."] : held === null ? ["Whether this thread is held can't be read: check before you act."] : []),
-    ...(taking === 0 ? [] : [`${taking} more ${taking === 1 ? "is" : "are"} on ${taking === 1 ? "its" : "their"} way: run it again before you end.`]),
+    ...(taking === 0 ? [] : [`${taking} more ${taking === 1 ? "is" : "are"} on ${taking === 1 ? "its" : "their"} way: run it once more.`]),
+    ...(open.length === 0 ? [] : ["First look for a hold or a Go in all of it, the older ones too, and follow the newest before you handle anything else."]),
     ...listText(list, all ? [...list.entries.values()] : open, all),
-    ...(open.length === 0 ? [] : ["", "Newest state per braid first: an older message never overrules a newer one. Mark what you dealt with: braid worklist done <ids>"]),
+    ...(open.length === 0 ? [] : ["", "Then the newest state per braid first: an older message never overrules a newer one. Mark what you dealt with: braid worklist done <ids>"]),
   ];
   return `${lines.join("\n")}\n`;
 }

@@ -324,6 +324,7 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 - `note`: a worklist message the board sent, and whose thread it is; `told` and `again` when it was for entries already open. `told`: a waiting worklist message covers all above it. `seen`: the agent ran `braid worklist`. `alarm`: since when the open work is above the threshold, how much it was then, and whether you were told.
 - A line that can't be read is skipped and named; a `kind` this braid doesn't know is skipped and kept.
 - `<thread>.cancelled.jsonl`, beside it, is written only by the board's sweep, under the same lock: `{"run":"run-71"}` before each cancel, and `"settled":true` for an id the first file needn't hold. From it a lost or damaged worklist is filled again, and a cancel of the board's is told from a sender's.
+- `<thread>.jsonl.sweep.lock` is there while a board sweeps the thread; one its board left behind is taken over after 30 s.
 - Once a day the acting board removes entries `done`, `delivered` or `withdrawn` for over 7 days from both files. An `open` one is never removed.
 
 `~/.braid/worklist.json` is the machine's threshold: `{"threshold": 10}` or `{"threshold": "off"}` ([the CLI](cli.md#the-worklist)). Absent it is 10; one braid can't read counts as `off`, and only `braid worklist threshold <n>|off` writes it.

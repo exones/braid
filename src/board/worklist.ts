@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
-import { checkHeld, locked, lockedAsync, renameRetry } from "../braids/state.js";
+import { checkHeld, locked, lockedAsync, LockError, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
 import type { ThreadQueue, WaitingMessage } from "../usage/t3queue.js";
 import { stable } from "../usage/t3db.js";
@@ -220,8 +220,13 @@ export interface WorklistStore {
   /** `change` for a command, which may wait for the lock. */
   changeNow(thread: string, fn: (now: Worklist) => readonly Line[]): Worklist;
   cancelled(thread: string): Cancelled;
-  /** Notes ids in the second file, flushed; what it held before. */
-  noteCancelled(thread: string, runs: readonly string[], settled?: boolean): Promise<Cancelled>;
+  /** Notes ids in the second file, flushed. */
+  noteCancelled(thread: string, runs: readonly string[], settled?: boolean): Promise<void>;
+  /**
+   * Runs one board's whole sweep of a thread under a lock of its own, taken without waiting: false when another board sweeps it now.
+   * A dead holder's lock is taken over as stale. `mine` throws once this one was (the machine slept): then nothing more may be cancelled or judged.
+   */
+  sweeping(thread: string, fn: (mine: () => void) => Promise<void>): Promise<boolean>;
   /** Removes entries done, delivered or withdrawn over 7 days ago from every file, and their ids from the second file. */
   clean(now: Date): Promise<void>;
 }
@@ -334,12 +339,23 @@ export function worklistStore(o: StoreOptions = {}): WorklistStore {
               checkHeld(`${threadFile(thread)}.jsonl.lock`);
               append(secondOf(thread), fresh.map((run) => (settled ? { run, settled } : { run })));
             }
-            return before;
           }),
         WHAT,
         makeDir,
         o.waitMs ?? BOARD_WAIT_MS,
       ),
+    async sweeping(thread, fn) {
+      const file = `${fileOf(thread)}.sweep`;
+      let entered = false;
+      try {
+        await lockedAsync(file, () => ((entered = true), fn(() => checkHeld(`${basename(file)}.lock`))), "the sweep", makeDir, 0);
+      } catch (error) {
+        if (entered || !(error instanceof LockError)) {
+          throw error;
+        }
+      }
+      return entered;
+    },
     async clean(now) {
       const names = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith(".jsonl") && !n.endsWith(CANCELLED)) : [];
       for (const name of names) {
@@ -407,10 +423,13 @@ const FIRST_LINE = "From the board: too many messages waited in your queue, so t
 
 /** The worklist message: true at any moment, also in the middle of a sweep, so it names no number and no time. */
 export const WORKLIST_MESSAGE = `${FIRST_LINE}
-Handle what it lists now, newest state per braid first, then end your turn; what comes later is for your next turn. An older message never overrules a newer one: before a merge or an answer, check the PR's head or the request as it is now. Mark what you dealt with: braid worklist done <ids>`;
+First look for a hold or a Go in what it lists and follow the newest. Then handle the rest, newest state per braid first, and end your turn; what comes later is for your next turn. An older message never overrules a newer one: before a merge or an answer, check the PR's head or the request as it is now. Mark what you dealt with: braid worklist done <ids>`;
+
+/** Whether a text is the worklist message's. */
+export const isWorklistText = (text: string): boolean => text.startsWith(FIRST_LINE);
 
 /** Whether a waiting message is the board's worklist message: by its run id, else by its first line. */
-export const isNote = (m: WaitingMessage, w: Worklist): boolean => m.writer === "other" && m.lane === "message" && (w.notes.has(m.run) || m.text.startsWith(FIRST_LINE));
+export const isNote = (m: WaitingMessage, w: Worklist): boolean => m.writer === "other" && m.lane === "message" && (w.notes.has(m.run) || isWorklistText(m.text));
 
 export interface OpenWork {
   readonly open: number;

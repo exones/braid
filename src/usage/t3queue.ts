@@ -46,7 +46,7 @@ export interface WaitingMessage {
   readonly sender: string | null;
   /** Its place in the lane of messages; null when T3 gives none. */
   readonly position: number | null;
-  /** The first field that makes it more than plain text (an attachment, a wanted output, one braid doesn't know); null for a plain message. */
+  /** The first field that makes it more than an agent's plain text (the user wrote it, whatever its sender says; an attachment, a wanted output, one braid doesn't know); null for a plain message. */
   readonly odd: string | null;
 }
 
@@ -98,7 +98,7 @@ export function readT3Queue(dbPath: string): QueueResult {
         text,
         sender: str(sender) ? sender : null,
         position: typeof place === "number" ? place : null,
-        odd: oddField(runFields, PLAIN_RUN) ?? oddField(fieldsOf(row.messagePayload), PLAIN_MESSAGE),
+        odd: createdBy === "user" ? "createdBy" : oddField(runFields, PLAIN_RUN) ?? oddField(fieldsOf(row.messagePayload), PLAIN_MESSAGE),
       });
       lists.set(stable(thread), list);
     }

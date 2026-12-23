@@ -5,7 +5,7 @@
 //   3. Those are cancelled, at most 4 at once and 25 per refresh. T3's database, not the cancel's answer, says what became of each:
 //      cancelled: `open`; started: `delivered`; still queued: again at the next refresh.
 // So a message is always in the queue, with the agent, or in the file. A sweep under way needs no other memory than the `taking`
-// entries: after a stop the next board goes on with them. Each cancel is noted before it goes out (the second file), so a message its
+// entries: after a stop the next board goes on with them. One board at a time sweeps a thread (`WorklistStore.sweeping`). Each cancel is noted before it goes out (the second file), so a message its
 // sender cancelled is told from one the board did, and a lost file is filled again.
 // When the sweep has ended, one worklist message stays: the first in line. Entries the agent wasn't told of get one of their own.
 // The alarm: open work (waiting plus open in the file) above the threshold for an hour and no lower than at its start is pushed to
@@ -111,7 +111,12 @@ export function queueSweeper(o: SweepOptions): Waker {
     if (list.broken.length > 0) {
       say(`the worklist file has ${list.broken.length} line${list.broken.length === 1 ? "" : "s"} that can't be read (${list.broken.join(", ")}): skipped`, `broken ${list.broken.join()}`);
     }
-    list = await restore(root, w, good, list, at);
+    const waiting = first?.messages.filter((m) => m.lane === "message") ?? [];
+    const many = limit !== null && waiting.filter(sweepable).length > limit;
+    const odd = waiting.find((m) => m.writer === "agent" && m.odd !== null);
+    if (odd !== undefined) {
+      say(`an agent's message with \`${odd.odd}\` stays in the queue: only plain text is moved to the worklist`, `odd ${odd.odd ?? ""}`);
+    }
 
     /** The lane of messages now, read anew; null when it can't be. */
     const lane = (): readonly WaitingMessage[] | null => {
@@ -189,7 +194,7 @@ export function queueSweeper(o: SweepOptions): Waker {
     };
 
     /** 3. The cancels of this refresh, then what T3's database says of every entry still `taking`. */
-    const remove = async (): Promise<void> => {
+    const remove = async (mine: () => void): Promise<void> => {
       const taking = inState(list, "taking");
       const batch = [...taking].sort((a, b) => (attempts.get(a.run) ?? 0) - (attempts.get(b.run) ?? 0)).slice(0, PER_REFRESH);
       // What became of them first: nothing is cancelled while the database can't say it afterwards, and one gone already needs no cancel.
@@ -198,19 +203,18 @@ export function queueSweeper(o: SweepOptions): Waker {
         return;
       }
       const due = batch.filter((e) => before.get(e.run)?.status === "queued").map((e) => e.run);
-      const prior = due.length === 0 ? store.cancelled(thread) : await store.noteCancelled(thread, due);
-      const refused = new Set<string>();
+      const { known } = store.cancelled(thread); // before the note makes a lost file anew
+      mine();
+      await store.noteCancelled(thread, due);
       for (let i = 0, stop = false; i < due.length && !stop; i += AT_ONCE) {
+        mine();
         await Promise.all(
           due.slice(i, i + AT_ONCE).map(async (run) => {
             attempts.set(run, (attempts.get(run) ?? 0) + 1);
             try {
               await client.callTool("t3_queue", { action: "cancel", threadId: thread, queuedRunId: run });
             } catch (error) {
-              // T3's words for a message that started or was cancelled before. Any other failure may hide a cancel that went through.
-              if (/ is not queued\b/.test(why(error))) {
-                refused.add(run);
-              }
+              // Whatever it says: it may hide a cancel that went through, so the database is asked.
               stop ||= !(error instanceof McpError && error.kind === "error");
             }
           }),
@@ -219,12 +223,14 @@ export function queueSweeper(o: SweepOptions): Waker {
       if (due.length > 0) {
         o.queue(true); // the steps after this one must not see what has just left the queue
       }
-      const after = o.runs(taking.map((e) => e.run));
+      const asked = new Set(taking.map((e) => e.run));
+      const after = o.runs([...asked]);
       if (after === null) {
         return;
       }
-      /** Whether the board's own cancel may be what cancelled it. */
-      const ours = (run: string): boolean => !prior.known || prior.runs.has(run) || (due.includes(run) && !refused.has(run));
+      /** Whether a cancel of the board's may be what cancelled it: each is noted before it goes out. */
+      const noted = store.cancelled(thread).runs;
+      const ours = (run: string): boolean => !known || noted.has(run);
       const next = (e: Entry): Line | null => {
         const r = after.get(e.run);
         if (r === undefined) {
@@ -235,12 +241,19 @@ export function queueSweeper(o: SweepOptions): Waker {
             ? { kind: "state", run: e.run, state: "withdrawn", at: now }
             : { kind: "state", run: e.run, state: "open", at: now, ...(r.text === null || r.text === e.text ? {} : { text: r.text }) };
         }
-        if (r.status !== "queued" && !STARTED.has(r.status)) {
-          say(`T3 gives a message's state as ${r.status}, which braid doesn't know: it waits`, `status ${r.status}`);
+        if (r.status === "queued") {
+          return null;
         }
-        return STARTED.has(r.status) ? { kind: "state", run: e.run, state: "delivered", at: now } : null;
+        if (!STARTED.has(r.status)) {
+          say(`T3 gives a message's state as ${r.status}, which braid doesn't know: it is listed in the worklist`, `status ${r.status}`);
+        }
+        return { kind: "state", run: e.run, state: STARTED.has(r.status) ? "delivered" : "open", at: now };
       };
-      list = await store.change(thread, (had) => inState(had, "taking").flatMap((e) => next(e) ?? []));
+      list = await store.change(thread, (had) => {
+        mine();
+        // Only those asked about: another board may have added some meanwhile.
+        return inState(had, "taking").filter((e) => asked.has(e.run)).flatMap((e) => next(e) ?? []);
+      });
       for (const e of taking) {
         if (list.entries.get(e.run)?.state !== "taking") {
           attempts.delete(e.run);
@@ -295,27 +308,33 @@ export function queueSweeper(o: SweepOptions): Waker {
       unnoted.delete(thread);
     };
 
-    const waiting = first?.messages.filter((m) => m.lane === "message") ?? [];
-    const odd = waiting.find((m) => m.writer === "agent" && m.odd !== null);
-    if (odd !== undefined) {
-      say(`an agent's message with \`${odd.odd}\` stays in the queue: only plain text is moved to the worklist`, `odd ${odd.odd ?? ""}`);
-    }
-    if (inState(list, "taking").length === 0) {
-      if (limit !== null && waiting.filter(sweepable).length > limit) {
-        await start(waiting);
-      } else {
-        pending.delete(thread);
+    const sweep = async (mine: () => void): Promise<void> => {
+      list = await restore(root, w, good, store.read(thread), at);
+      if (inState(list, "taking").length === 0) {
+        if (many) {
+          await start(waiting);
+        } else {
+          pending.delete(thread);
+        }
       }
-    }
-    if (inState(list, "taking").length > 0) {
-      unfinished.set(thread, { root, w });
-      await remove();
-    }
-    if (inState(list, "taking").length === 0) {
+      if (inState(list, "taking").length > 0) {
+        unfinished.set(thread, { root, w });
+        await remove(mine);
+      }
+      if (inState(list, "taking").length === 0) {
+        unfinished.delete(thread);
+        if (!pending.has(thread)) {
+          await finish(waiting);
+        }
+      }
+    };
+    // Most threads have nothing to sweep: no lock for them.
+    const due = many || inState(list, "taking").length + inState(list, "open").length > 0 || missingOf(thread, list).length > 0 || waiting.filter((m) => isNote(m, list)).length > 1;
+    if (!due) {
+      pending.delete(thread);
       unfinished.delete(thread);
-      if (!pending.has(thread)) {
-        await finish(waiting);
-      }
+    } else if (!(await store.sweeping(thread, sweep))) {
+      return; // another board sweeps this thread now
     }
     const view = o.queue();
     if (view !== null) {
@@ -323,10 +342,15 @@ export function queueSweeper(o: SweepOptions): Waker {
     }
   };
 
+  /** Ids the board cancelled that the file no longer has. */
+  const missingOf = (thread: string, list: Worklist): string[] => {
+    const { runs, settled } = store.cancelled(thread);
+    return [...runs].filter((r) => !list.entries.has(r) && !settled.has(r));
+  };
+
   /** Ids the board cancelled that the file no longer has (it was lost or damaged) are written again from T3's database. */
   const restore = async (root: string, w: Watched, good: Good, list: Worklist, at: Date): Promise<Worklist> => {
-    const { runs, settled } = store.cancelled(w.thread);
-    const missing = [...runs].filter((r) => !list.entries.has(r) && !settled.has(r));
+    const missing = missingOf(w.thread, list);
     const found = missing.length === 0 ? null : o.runs(missing);
     if (found === null) {
       return list;
@@ -337,13 +361,13 @@ export function queueSweeper(o: SweepOptions): Waker {
     const over: string[] = [];
     for (const run of missing) {
       const r = found.get(run);
-      if (r === undefined || (r.status === "cancelled" && r.text === null)) {
+      if (r !== undefined && STARTED.has(r.status)) {
+        over.push(run); // the agent got it
+      } else if (r === undefined || (r.text === null && r.status !== "queued")) {
         gone.push(run);
-      } else if (r.status === "cancelled") {
+      } else if (r.status !== "queued") {
         const text = r.text as string;
         back.push({ kind: "entry", run, thread: r.sender, braid: braidOf({ sender: r.sender, text }, w, good), sent: r.at, at: now, text, state: "open", restored: true });
-      } else if (r.status !== "queued") {
-        over.push(run); // the agent got it
       }
     }
     const next = back.length === 0 ? list : await store.change(w.thread, (had) => back.filter((l) => l.kind === "entry" && !had.entries.has(l.run)));

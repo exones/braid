@@ -31,6 +31,7 @@ import { renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { waitingIn, type QueueSource } from "../usage/t3queue.js";
 import type { T3Result, T3Runner } from "./t3.js";
+import { isWorklistText } from "./worklist.js";
 
 export const NOTICE_WINDOW_MS = 2 * 60_000;
 /** How long a delivered (or failed) notice waits for its sender to ask again. */
@@ -221,9 +222,10 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     const had = memory.read(root, thread);
     // Read anew: a pause or a hold sent a moment ago must show. An edit puts the new notices where the old message stands, so it is
     // made only when no other message of the board's own (no sender thread) waits behind it: a resume must not get ahead of its pause.
+    // The worklist message (0196/B) doesn't count: it is true at any moment, so its place among the notices doesn't matter.
     const lane = had === null ? [] : (waitingIn(o.queue?.view(true), thread)?.messages.filter((m) => m.lane === "message") ?? []);
     const at = lane.findIndex((m) => m.run === had?.run);
-    if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other")) {
+    if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other" && !isWorklistText(m.text))) {
       const items = mergeItems(...had.items, ...batch);
       const merged = items.map(([, text]) => text).join("\n");
       if (merged.length <= MAX_TEXT) {
