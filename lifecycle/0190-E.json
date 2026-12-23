@@ -1,0 +1,11 @@
+{
+  "id": "0190/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T07:25:08.298Z",
+      "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+      "branch": "braid/0190/E-braid-accept-says-what-happened-and-what"
+    }
+  ]
+}
