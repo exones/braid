@@ -1,0 +1,11 @@
+{
+  "id": "0100/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T23:21:43.735Z",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+      "branch": "braid/0100/A-first-run-from-an-empty-repository-to-a"
+    }
+  ]
+}
