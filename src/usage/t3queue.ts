@@ -94,14 +94,14 @@ export function readT3Queue(dbPath: string): QueueResult {
   }
 }
 
-/** The queues now; null while they aren't known. */
-export type QueueSource = () => QueueView | null;
+/** The queues now; null while they aren't known. `fresh`: read now, past the shared read (the notice gate does right before an edit). */
+export type QueueSource = (fresh?: boolean) => QueueView | null;
 
 export function t3QueueSource(read: () => QueueResult = () => readT3Queue(t3DbPath()), ttlMs = TTL_MS): QueueSource {
   let cached: { at: number; view: QueueView | null } | null = null;
-  return () => {
+  return (fresh = false) => {
     const now = Date.now();
-    if (cached === null || now - cached.at >= ttlMs) {
+    if (fresh || cached === null || now - cached.at >= ttlMs) {
       const r = read();
       cached = { at: now, view: "threads" in r ? r.threads : null };
     }

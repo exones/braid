@@ -162,6 +162,9 @@ export const TOKEN_HEADER = "x-braid-token";
 
 const MERGE_BODY = /^[0-9a-f]{7,40}$/;
 
+/** What the coordinator is sent for the page's Merge; src/board/userfirst.ts knows it by these words. */
+export const mergeMessage = (pr: number, head: string): string => `Merge #${pr} at ${head}, from the board.`;
+
 /**
  * Merge on request: asks the coordinator that handed the PR over to merge it. Nothing is merged here.
  * The body is `{ id, head }`, the item and the head commit the confirmation showed; the server reads
@@ -195,7 +198,7 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
     if (thread === null) {
       throw new UsageError("Merge: no coordinator thread on the review request");
     }
-    const message = `Merge #${merge.pr} at ${current}, from the board.`;
+    const message = mergeMessage(merge.pr, current);
     const sent = await t3(root, ["thread", "send", thread, message]);
     if (sent.error !== undefined || sent.status !== 0) {
       const first = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
@@ -1664,7 +1667,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // The board's notices to one thread go out as one message per window (src/board/notices.ts).
   // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
   const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
-  const queue: QueueSource = () => ((signedIn?.client() ?? null) === null ? null : queues());
+  const queue: QueueSource = (fresh) => ((signedIn?.client() ?? null) === null ? null : queues(fresh));
   const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const steer = pausing
     ? steerer({

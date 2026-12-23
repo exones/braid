@@ -10,9 +10,12 @@ import { load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { QUEUE_SQL, readT3Queue }: any = await load("../../dist/usage/t3queue.js");
-const { noticeGate }: any = await load("../../dist/board/notices.js");
+const { noticeGate, gateMemory }: any = await load("../../dist/board/notices.js");
+const { answerWakeMessage, changedWakeMessage, followerMessage }: any = await load("../../dist/board/wake.js");
+const { mergeMessage }: any = await load("../../dist/commands/board.js");
+const { readSignals }: any = await load("../../dist/board/signals.js");
 const { reminder }: any = await load("../../dist/board/remind.js");
-const { userFirst }: any = await load("../../dist/board/userfirst.js");
+const { userFirst, usersMessage }: any = await load("../../dist/board/userfirst.js");
 const { routeOf }: any = await load("../../dist/board/pm.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -83,6 +86,7 @@ function fakeT3() {
   const calls: any[] = [];
   const waiting = new Map<string, any[]>();
   let refuseEdit = false;
+  let loseAnswer = false;
   let next = 0;
   const run = async (_root: string, args: readonly string[], input?: string) => {
     const runId = `run-${++next}`;
@@ -97,11 +101,14 @@ function fakeT3() {
       if (a.action === "edit" && refuseEdit) {
         throw new Error("is not queued");
       }
+      if (a.action === "edit" && loseAnswer) {
+        throw new Error("timed out");
+      }
       return {};
     },
   };
   const view = () => new Map([...waiting].map(([thread, messages]) => [thread, { count: messages.length, oldest: T0.toISOString(), messages }]));
-  return { run, sends, calls, waiting, client, view, refuse: () => (refuseEdit = true) };
+  return { run, sends, calls, waiting, client, view, refuse: () => (refuseEdit = true), lose: () => (loseAnswer = true) };
 }
 
 const memory = () => {
@@ -149,6 +156,40 @@ test("once the message has left the queue, or T3 refuses the edit, the notice is
   assert.deepEqual(b.marks, ["first", "second"]);
 });
 
+test("notices never get ahead of another message of the board's waiting behind the gate's: a resume stays after its pause", async () => {
+  const t3 = fakeT3();
+  const { tell } = gateOver(t3);
+  await tell(0, "first");
+  t3.waiting.get("th-1")?.push(message("agent-1", "agent"), message("note-1", "other", "n", "notification"));
+  await tell(5, "second");
+  assert.equal(t3.calls.length, 1, "an agent's message or a notification behind it doesn't stop the edit");
+  t3.waiting.get("th-1")?.push(message("pause-1", "other", "Pause for the provider"));
+  await tell(10, "Resume: continue");
+  assert.equal(t3.calls.length, 1, "no edit");
+  assert.deepEqual(t3.sends, ["th-1: first", "th-1: Resume: continue"]);
+  await tell(15, "third");
+  assert.equal(t3.calls.at(-1)?.text, "Resume: continue\nthird", "the newest message is the one edited from then on");
+});
+
+test("an edit T3 made whose answer is lost sends the notices a second time, never not at all", async () => {
+  const t3 = fakeT3();
+  const { tell, marks } = gateOver(t3);
+  await tell(0, "first");
+  t3.lose();
+  await tell(5, "second");
+  assert.deepEqual([t3.calls.at(-1)?.text, t3.sends], ["first\nsecond", ["th-1: first", "th-1: second"]]);
+  assert.deepEqual(marks, ["first", "second"]);
+});
+
+test("the gate's memory outlives a signals commit that started before its write", () => {
+  const w = world();
+  const read = readSignals(w.root, { status: { state: "ok" }, prs: new Map() }, T0);
+  const kept = { run: "run-1", items: [["q-1", "one"]] };
+  gateMemory.write(w.root, "th-1", kept);
+  read.commit([{ id: "0001", reason: "stalled", holds: true }]);
+  assert.deepEqual(gateMemory.read(w.root, "th-1"), kept);
+});
+
 const ASKER = "22222222-aaaa-4bbb-8ccc-333333333333";
 const CO2 = "c0002222-aaaa-4bbb-8ccc-333333333333";
 
@@ -192,6 +233,28 @@ async function reorders(messages: unknown[]): Promise<any[]> {
   await step({ root: "r", good }, at(1), () => {});
   return t3.calls.map((c) => [c.action, c.queuedRunId, c.beforeRunId]);
 }
+
+const asked = { code: "q-ab12", words: "red-fox", text: "t", kind: "question", thread: "th-2", state: "answered" };
+const event = (e: Record<string, unknown>) => ({ at: T0.toISOString(), by: "user", ...e });
+const answered = event({ event: "answered", text: "B. Yes" });
+const dismissed = event({ event: "withdrawn", text: Rec.DISMISSED });
+const before = event({ event: "answered", text: "A" });
+
+test("every text the board writes for the user's answer, dismissal or merge is known as the user's", () => {
+  const users: string[] = [
+    answerWakeMessage(asked, answered),
+    answerWakeMessage(asked, dismissed),
+    changedWakeMessage(asked, answered, { event: before, told: true }),
+    changedWakeMessage(asked, answered, { event: event({ event: "met", by: "board" }), told: false }),
+    followerMessage({ ...asked, events: [answered] }),
+    followerMessage({ ...asked, state: "withdrawn", events: [dismissed] }),
+    mergeMessage(7, "0123abc"),
+  ];
+  for (const text of users) {
+    assert.ok(usersMessage({ writer: "other", text }), text);
+  }
+  assert.equal(usersMessage({ writer: "other", text: answerWakeMessage(asked, event({ event: "answered", by: "pm", text: "A" })) }), false);
+});
 
 test("the user's messages, and the board's with the user's answer or merge, move before the first agent's, once and in their order", async () => {
   const agents = [1, 2, 3, 4, 5].map((n) => message(`a${n}`, "agent"));

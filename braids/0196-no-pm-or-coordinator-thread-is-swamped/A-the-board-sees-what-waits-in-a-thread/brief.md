@@ -31,7 +31,7 @@ Expected size: about 350 lines in 8 files, half of them tests.
 
 - The request's own move to the user (after 20 or 60 minutes) doesn't depend on a reminder and stays as it is. Check it with a test, since a thread that is never empty now gets no reminder.
 - Holds, Go and limit pauses (`deliver`) are not notices: unchanged.
-- The run id of the gate's last message per thread is kept in `broke.json`, so a restart doesn't lead to a second message.
+- The run id of the gate's last message per thread is kept in `.braid/gate.json`, which only the gate writes, so a restart doesn't lead to a second message (not `broke.json`: the signals' commit rewrites it whole; review, 2026-12-23).
 - A helper's report older than the message in front still goes first; T3 allows nothing else.
 - Until the PM lifts them, on this PC: stop no process, no script that lists or watches all processes, no loops or bursts of commands, no local test suites or heavy builds, no demo board, no browser run. Suites run in CI.
 - braid is public: no local paths, user names, client names or text of real messages in code, tests, docs or the PR. Tests use made-up messages.

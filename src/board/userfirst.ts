@@ -11,8 +11,8 @@ import type { Waker } from "./wake.js";
 const USERS = [
   /^Wake: \S+ answered (late )?by the user\b/m,
   /^Wake: the answer to \S+ changed\. The user /m,
-  /^Wake: \S+ was dismissed\b/m,
-  /^\S+ answered by the user\b/m,
+  /^Wake: \S+ dismissed by the user\b/m,
+  /^\S+ (answered|dismissed) by the user\b/m,
   /^Merge #\d+ at [0-9a-f]+, from the board\./m,
 ];
 

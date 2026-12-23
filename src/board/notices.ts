@@ -20,12 +20,16 @@
 //     ends that. Any other failure is retried for as long as its sender asks.
 //   - with the threads' queues known (0196/A: signed in to T3 and its database read), a combined send whose thread still has the
 //     gate's last message waiting edits that message (`t3_queue` edit) to hold the old and new notices; a newer notice about the same
-//     request (`about`) replaces the older one. An edit T3 refuses is followed by a send. The message's run id and notices are kept in
-//     `.braid/broke.json` (`gate <thread>`), so a restart doesn't lead to a second message.
+//     request (`about`) replaces the older one. An edit T3 refuses is followed by a send, and so are notices that would get ahead of
+//     another message of the board's own (a pause, a hold, a Go) waiting behind that one. The message's run id and notices are kept in
+//     `.braid/gate.json`, which only the gate writes, so a restart doesn't lead to a second message.
 // Other T3 calls pass through. One flush runs at a time.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { ensureStateDir, mainCheckout } from "../braids/requests.js";
+import { renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { waitingIn, type QueueSource } from "../usage/t3queue.js";
-import { readBrokeNow, writeBroke } from "./signals.js";
 import type { T3Result, T3Runner } from "./t3.js";
 
 export const NOTICE_WINDOW_MS = 2 * 60_000;
@@ -81,18 +85,31 @@ export interface GateMemory {
   write(root: string, thread: string, message: GateMessage): void;
 }
 
-const gateKey = (thread: string): string => `gate ${thread}`;
+/** The gate's own file: only the gate writes it (`broke.json` is rewritten whole by the signals' commit, which would undo a write). */
+const gateFile = (root: string): string => join(mainCheckout(root), ".braid", "gate.json");
 
-export const brokeMemory: GateMemory = {
+const readGate = (file: string): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {}; // none, or a broken file: a send as if there were none
+  }
+};
+
+export const gateMemory: GateMemory = {
   read(root, thread) {
-    try {
-      const m = JSON.parse(readBrokeNow(root)[gateKey(thread)] ?? "") as Partial<GateMessage> | null;
-      return typeof m?.run === "string" && Array.isArray(m.items) ? (m as GateMessage) : null;
-    } catch {
-      return null; // none, or a broken record: a send as if there were none
-    }
+    const m = readGate(gateFile(root))[thread] as Partial<GateMessage> | undefined;
+    return typeof m?.run === "string" && Array.isArray(m.items) ? (m as GateMessage) : null;
   },
-  write: (root, thread, message) => writeBroke(root, gateKey(thread), JSON.stringify(message)),
+  write(root, thread, message) {
+    const file = gateFile(root);
+    const next = { ...readGate(file), [thread]: message };
+    ensureStateDir(dirname(file));
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
+    renameRetry(tmp, file);
+  },
 };
 
 /** What the gate needs to keep one message of its own waiting in a thread. */
@@ -100,7 +117,7 @@ export interface GateQueue {
   readonly view: QueueSource;
   /** The signed-in client, or null: `t3_queue` is only there. */
   readonly mcp: () => McpClient | null;
-  /** `.braid/broke.json` unless given. */
+  /** `.braid/gate.json` unless given. */
   readonly memory?: GateMemory;
 }
 
@@ -192,7 +209,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     if (client === null || view === null) {
       return t3(root, ["thread", "send", thread, "-"], texts.join("\n"));
     }
-    const memory = o.queue?.memory ?? brokeMemory;
+    const memory = o.queue?.memory ?? gateMemory;
     const batch = notices.map(([text, n]) => [n.about ?? identity(text), text] as const);
     const remember = (run: string, items: GateMessage["items"]): void => {
       try {
@@ -202,7 +219,11 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       }
     };
     const had = memory.read(root, thread);
-    if (had !== null && waitingIn(view, thread)?.messages.some((m) => m.run === had.run) === true) {
+    // Read anew: a pause or a hold sent a moment ago must show. An edit puts the new notices where the old message stands, so it is
+    // made only when no other message of the board's own (no sender thread) waits behind it: a resume must not get ahead of its pause.
+    const lane = had === null ? [] : (waitingIn(o.queue?.view(true), thread)?.messages.filter((m) => m.lane === "message") ?? []);
+    const at = lane.findIndex((m) => m.run === had?.run);
+    if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other")) {
       const items = mergeItems(...had.items, ...batch);
       const merged = items.map(([, text]) => text).join("\n");
       if (merged.length <= MAX_TEXT) {
@@ -211,7 +232,8 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
           remember(had.run, items);
           return { status: 0, stdout: "", stderr: "" };
         } catch {
-          // It has just left the queue, or T3 refuses: a message of its own.
+          // It has just left the queue, or T3 refuses: a message of its own. So too when only the answer to an edit T3 made is lost:
+          // the thread then reads these notices twice, never zero times.
         }
       }
     }
