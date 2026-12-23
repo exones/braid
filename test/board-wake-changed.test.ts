@@ -76,7 +76,7 @@ test("a thread that had the old answer gets one message: the new one, the old on
   assert.match(text, new RegExp(`^Wake: the answer to ${f.name} changed\\. The user now answers: Banker's`));
   assert.match(text, new RegExp(`Before, at ${T}, the user answered: Half-up\\. `));
   assert.ok(text.endsWith(UNDO), text);
-  assert.doesNotMatch(text, /["%^&|<>!\n]/, "one line without a quote or shell character");
+  assert.ok(text.includes(`now answers: Banker's | "even" & <up>. `) && !text.includes("\n"), "as written, on one line");
   assert.ok(Rec.answerWoken(f.record()));
 });
 
@@ -282,7 +282,7 @@ test("an answer with quotes and shell characters reaches the thread unchanged, a
   await f.wake(gate.run, MIN);
   await gate.flush(at(MIN));
   assert.equal(f.texts().length, 1, "alone, once");
-  assert.ok(f.texts()[0]?.includes(`answered by the user: ${odd}`), f.texts()[0]);
+  assert.ok(f.texts()[0]?.includes(`answered by the user: ${odd}`), f.texts().join());
   const second = Cmd.askCommand(f.w.root, ["--context", "Why.", "0002", "Which limit?", "--thread", ASKER], f.opts);
   const code = `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,})\b/.exec(second)?.[1] ?? assert.fail(second)}`;
   await f.change(`${odd} (changed)`);

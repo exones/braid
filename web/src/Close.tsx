@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
-import { dropSend, submit, useSends } from "./sends.ts";
+import { dropSend, setChanging, submit, useChanging, useSends, useUnsent } from "./sends.ts";
 
 /** Reads the board again after an action; the app provides it. */
 export const RefreshContext = createContext<() => void>(() => {});
@@ -35,6 +35,25 @@ export function Sending() {
   );
 }
 
+/** "✎ Change" where an answer is (0194/C): an icon on a wide screen, with its word on a phone. */
+export function ChangeButton({ handle, onClick }: { handle: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title="Change the answer"
+      aria-label={`Change the answer of ${handle}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="inline-flex h-7 min-w-7 flex-none cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 text-[13px] font-semibold text-slate-700 hover:border-blue-600 max-md:h-11 max-md:px-3"
+    >
+      <span aria-hidden>✎</span>
+      <span className="md:hidden">Change</span>
+    </button>
+  );
+}
+
 /** What became of a request's send, in words under its buttons; nothing without one. */
 export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeof useRequestSend>["at"] }) {
   const line = useRef<HTMLDivElement>(null);
@@ -54,7 +73,12 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
     <div ref={line} role={at === "failed" ? "alert" : "status"} className={`mt-1.5 basis-full break-words rounded-md border-l-[3px] px-2 py-1 text-left text-[12.5px] font-normal ${tone}`}>
       {at === "sending" && <>Sending “{send.label}”…</>}
       {at === "still" && <>Sending “{send.label}”… still sending (the record is being written)</>}
-      {at === "sent" && <>✓ {send.label} — sent{send.note !== null && <span className="block">{send.note}</span>}</>}
+      {at === "sent" && (
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 flex-1">✓ {send.label} — sent{send.note !== null && <span className="block">{send.note}</span>}</span>
+          <ChangeButton handle={send.handle} onClick={() => setChanging({ project: send.project, handle: send.handle, from: "top" })} />
+        </span>
+      )}
       {at === "closed" && <>{send.note}</>}
       {at === "failed" && <>Not sent: {send.note}</>}
       {at === "unconfirmed" && <>“{send.label}” isn't confirmed: the record doesn't show it. Press again if it is still wanted.</>}
@@ -69,7 +93,11 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
  */
 export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> }) {
   const { sends } = useSends();
-  const gone = sends.filter((s) => s.gone !== null);
+  const unsent = useUnsent();
+  const changing = useChanging();
+  // A request whose change card is open, or whose unsent text has a card, says it there.
+  const carded = new Set([...unsent.map((u) => sendKey(u.project, u.handle)), ...(changing === null ? [] : [sendKey(changing.project, changing.handle)])]);
+  const gone = sends.filter((s) => s.gone !== null && !carded.has(sendKey(s.project, s.handle)) && !(s.change === true && s.phase === "sending"));
   if (gone.length === 0) {
     return null;
   }
@@ -81,6 +109,7 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
             <b className="font-mono text-[11.5px]">{s.handle}</b> {goneLine(s, closed.get(sendKey(s.project, s.handle)))}
             {s.phase === "sent" && s.note !== null && <span className="block text-slate-500">{s.note}</span>}
           </span>
+          {s.phase === "sent" && <ChangeButton handle={s.handle} onClick={() => setChanging({ project: s.project, handle: s.handle, from: "top" })} />}
           <button type="button" aria-label={`Hide the line of ${s.handle}`} onClick={() => dropSend(s)} className="cursor-pointer text-slate-500 max-md:min-h-11 max-md:px-2">✕</button>
         </div>
       ))}

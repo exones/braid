@@ -6,8 +6,8 @@
 export const STILL_AFTER_MS = 5_000;
 /** A send whose page was reloaded, and that the record still doesn't show after this long, may be pressed again. */
 export const UNCONFIRMED_AFTER_MS = 90_000;
-/** How long the line of a request that has left the open list stays. */
-export const KEPT_MS = 30_000;
+/** How long the line of a request that has left the open list, with Change, stays (0194/C). */
+export const KEPT_MS = 2 * 60_000;
 
 export interface Send {
   readonly project: string;
@@ -23,6 +23,8 @@ export interface Send {
   readonly note: string | null;
   /** When the request was first seen gone from the open list; null while it is still listed. */
   readonly gone: number | null;
+  /** A change of a closed request's answer, or a late one (0194/C). */
+  readonly change?: boolean;
 }
 
 export const sendKey = (project: string, handle: string): string => `${project}/${handle}`;
@@ -79,6 +81,10 @@ export interface Closed {
 
 /** The line of a send whose request left the open list: who closed it and with what, as the record has it. */
 export function goneLine(s: Send, closed: Closed | undefined): string {
+  // The list may still hold the answer before the change.
+  if (s.change === true && s.phase === "sent") {
+    return `changed by you: ${s.label}`;
+  }
   if (closed !== undefined) {
     return closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
   }
@@ -91,6 +97,65 @@ export function parseSends(text: string | null): Send[] {
     const list: unknown = JSON.parse(text ?? "[]");
     return Array.isArray(list)
       ? list.filter((s): s is Send => typeof s === "object" && s !== null && ["project", "handle", "press", "label", "phase"].every((k) => typeof (s as Record<string, unknown>)[k] === "string") && typeof (s as Send).started === "number")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// Unsent text (0194/C): what the user typed, or the option they pressed, is kept on the device until it is recorded or they
+// discard it. When its request leaves the open list, its card stays and can still send it. Where that card shows is
+// `withLate`; nothing is sent without a tap.
+
+export interface Unsent<Q = unknown> {
+  readonly project: string;
+  readonly handle: string;
+  /** What Send would send: the typed line, or an option's letter. */
+  readonly send: string;
+  /** What it says: the typed line, or `A · Half-up`. */
+  readonly label: string;
+  /** An option was pressed: the field isn't filled with its letter. */
+  readonly option: boolean;
+  /** The question and its likely answers, for the card once the request has left the list. */
+  readonly text: string;
+  readonly options: readonly string[];
+  /** The question as the panel listed it, so the card stays where it was; null: typed in a change card, shown at the top. */
+  readonly question: Q | null;
+}
+
+const unsentKey = (u: { readonly project: string; readonly handle: string }): string => sendKey(u.project, u.handle);
+
+/** The kept list without `key`'s entry. */
+export const dropUnsent = <Q>(list: readonly Unsent<Q>[], key: string): Unsent<Q>[] => list.filter((u) => unsentKey(u) !== key);
+
+/** The kept list with `next` in place of its request's entry; an emptied field keeps nothing. */
+export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => [...dropUnsent(list, unsentKey(next)), ...(next.send.trim() === "" ? [] : [next])];
+
+/** Whether the record shows this very text as the user's answer: it arrived, though no reply did. */
+const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
+  const at = u.option ? "ABCD".indexOf(u.send) : -1;
+  const text = u.send.trim();
+  return closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (at >= 0 && closed.answer === `${u.send}. ${u.options[at] ?? ""}`));
+};
+
+/** The kept texts whose request is no longer open (`listed`) and that no send recorded: their cards are late ones. */
+export function lateOnes<Q>(unsent: readonly Unsent<Q>[], listed: ReadonlySet<string>, sends: readonly Pick<Send, "project" | "handle" | "phase">[], closed: ReadonlyMap<string, Closed>): Unsent<Q>[] {
+  return unsent.filter((u) => !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent"));
+}
+
+/** The panel's questions with the late ones of the shown projects where they were, in the list proper (neither snoozed nor Not active), and their keys. */
+export function withLate<Q extends { readonly project: string; readonly handle: string; readonly inactive?: unknown; readonly snoozed?: unknown }>(questions: readonly Q[], late: readonly Unsent<Q>[], projects: readonly string[]): { readonly list: Q[]; readonly keys: ReadonlySet<string> } {
+  const back = late.flatMap((u) => (u.question !== null && projects.includes(u.project) ? [{ ...u.question, inactive: null, snoozed: null }] : []));
+  const keys = new Set(back.map(unsentKey));
+  return { list: [...questions.filter((q) => !keys.has(unsentKey(q))), ...back], keys };
+}
+
+/** The kept list on the device, read leniently. */
+export function parseUnsent<Q>(text: string | null): Unsent<Q>[] {
+  try {
+    const list: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(list)
+      ? list.filter((u): u is Unsent<Q> => typeof u === "object" && u !== null && ["project", "handle", "send", "label", "text"].every((k) => typeof (u as Record<string, unknown>)[k] === "string") && Array.isArray((u as Unsent).options))
       : [];
   } catch {
     return [];
