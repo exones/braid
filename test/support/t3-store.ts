@@ -37,8 +37,8 @@ export interface StoredThread {
   /** The delivery state of a subagent's result it is owed. */
   owed?: string;
   request?: string;
-  /** A scheduled task of it: enabled, and its next run (null once a one-off ran). */
-  scheduled?: [enabled: 0 | 1, nextRun: string | null];
+  /** A scheduled task of it: enabled, its next run (null once a one-off ran) and its schedule's type (`once` when not given). */
+  scheduled?: [enabled: 0 | 1, nextRun: string | null, type?: string];
 }
 
 let n = 0;
@@ -61,7 +61,7 @@ export function addThreads(file: string, threads: readonly StoredThread[]): void
     add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered");
     add(`${P}runtime_requests`, `q-${++n}`, t.id, t.request ?? "resolved");
     if (t.scheduled !== undefined) {
-      add("scheduled_tasks", `st-${++n}`, t.id, String(t.scheduled[0]), t.scheduled[1]);
+      add("scheduled_tasks", `st-${++n}`, t.id, String(t.scheduled[0]), t.scheduled[1], JSON.stringify({ type: t.scheduled[2] ?? "once" }));
     }
   }
   db.exec("COMMIT");
@@ -80,7 +80,7 @@ export function t3Store(threads: readonly StoredThread[] = [], roots: Record<str
     CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT, type TEXT, status TEXT);
     CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT);
     CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
-    CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT);
+    CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT, schedule_json TEXT);
     CREATE TABLE projection_projects (project_id TEXT PRIMARY KEY, workspace_root TEXT);`);
   for (const [id, root] of Object.entries({ p1: join(scratch, "project"), ...roots })) {
     db.prepare("INSERT INTO projection_projects VALUES (?, ?)").run(id, root);

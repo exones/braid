@@ -24,7 +24,7 @@ const TABLES = {
   [SUBAGENTS]: ["thread_id", "completion_delivery_state"],
   [REQUESTS]: ["thread_id", "status"],
   [PROJECTS]: ["project_id", "workspace_root"],
-  [SCHEDULED]: ["thread_id", "enabled", "next_run_at"],
+  [SCHEDULED]: ["thread_id", "enabled", "next_run_at", "schedule_json"],
 };
 /** The statuses of work that is over; any other one, a new one of a later T3 included, counts as going on. */
 const OVER = "'completed', 'interrupted', 'failed', 'cancelled'";
@@ -65,8 +65,8 @@ export function readStoredThreads(listed: Iterable<string> = [], path: string = 
     // A subagent's result that T3 still owes its parent wakes the parent.
     owed: select(`SELECT thread_id AS id FROM ${SUBAGENTS} WHERE completion_delivery_state IN ('claimed', 'pending')`),
     requests: select(`SELECT thread_id AS id FROM ${REQUESTS} WHERE status = 'pending'`),
-    // A scheduled task with a next run wakes its thread; a one-off that ran stays enabled with none.
-    scheduled: select(`SELECT thread_id AS id FROM ${SCHEDULED} WHERE enabled = 1 AND next_run_at IS NOT NULL`),
+    // An enabled task may wake its thread, with a next run or none (a webhook's); only a one-off that ran, enabled with none, won't.
+    scheduled: select(`SELECT thread_id AS id FROM ${SCHEDULED} WHERE enabled = 1 AND (next_run_at IS NOT NULL OR json_extract(schedule_json, '$.type') IS NOT 'once')`),
   }));
   if ("unavailable" in read) {
     return { why: read.unavailable };

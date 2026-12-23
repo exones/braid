@@ -27,7 +27,7 @@ Expected size: about 100 lines in 6 files, tests and docs included.
 - The board says once on standard error that the project's sweep is off. `braid doctor` says it too, if one line there is enough.
 - A `braid clean` someone runs is unchanged.
 - The default when neither copy says anything is kept in one place, so that "off unless `clean-sweep: on`" would be a small change.
-- A finished item's recorded child with a scheduled wake-up doesn't count as stopped (leftover 2026-12-23-1s9e): a row of T3's `scheduled_tasks` with `enabled = 1` and a `next_run_at` for the thread (`src/t3/thread-folders.ts`), so its folder, and the item's worktree and branch, stay. A one-off that ran has no `next_run_at` and doesn't count. The table joins the required layout and the test store; `docs/cli.md` and 0088/K's row in `docs/decisions.md` say it.
+- A finished item's recorded child with a scheduled wake-up doesn't count as stopped (leftover 2026-12-23-1s9e): a row of T3's `scheduled_tasks` with `enabled = 1` for the thread, with a `next_run_at` or a schedule type other than `once` (`src/t3/thread-folders.ts`), so its folder, and the item's worktree and branch, stay. A one-off that ran (`once`, no `next_run_at`) doesn't count. The table joins the required layout and the test store; `docs/cli.md` and 0088/K's row in `docs/decisions.md` say it.
 - `docs/board.md` "Clean sweep" gets a short part "Turning it off": this setting; and for every project at once `braid t3 set` with `access: cli` (check the exact command, and say what else it changes).
 
 ## Already decided
@@ -54,7 +54,7 @@ Expected size: about 100 lines in 6 files, tests and docs included.
   Proof: tests on `sweeper` with a fake run, counting the starts; the first two fail on the code before this strand.
 - [x] An unknown value or an unreadable BRAID.md starts no sweep and says why; adding or removing the line takes effect at the next due sweep without a restart
   Proof: tests, as above.
-- [x] An enabled scheduled task with a next run keeps a finished item's recorded child's folder and the item's branch; a disabled one, and a one-off that ran, don't
+- [x] An enabled scheduled task, with a next run or a webhook's without one, keeps a finished item's recorded child's folder and the item's branch; a disabled one, and a one-off that ran, don't
   Proof: tests on the synthetic T3 store; the first fails on the code before this strand.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/board.md`, `docs/cli.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

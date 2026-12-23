@@ -170,6 +170,66 @@ test("an unknown value or an unreadable BRAID.md starts no sweep and says why; t
   assert.equal(b.roots.length, 1);
 });
 
+test("any clean-sweep line saying off or something unknown holds: the key twice, a merge conflict, any spelling of the key", async () => {
+  const b = board();
+  const texts = [
+    "clean-sweep: on\nclean-sweep: off\n",
+    "<<<<<<< HEAD\nclean-sweep: on\n=======\nclean-sweep: off\n>>>>>>> other\n",
+    "other:\n  clean-sweep: on\nclean-sweep: off\n",
+    "clean-sweep: on\r\nclean-sweep: maybe\r\n",
+    "Clean-Sweep: off\n",
+  ];
+  for (const text of texts) {
+    const root = repo();
+    writeFileSync(join(root, "BRAID.md"), `---\n${text}---\n`);
+    await b.due(root, 0);
+    assert.equal(b.roots.length, 0, JSON.stringify(text));
+  }
+  assert.equal(b.warned.length, texts.length);
+});
+
+test("a BRAID.md that isn't UTF-8 text is unreadable, so no sweep, in the checkout and on origin/main", async () => {
+  const text = "---\nclean-sweep: off\n---\n";
+  const b = board();
+  const bom = repo();
+  writeFileSync(join(bom, "BRAID.md"), Buffer.from(`\uFEFF${text}`, "utf16le"));
+  const bare = repo();
+  writeFileSync(join(bare, "BRAID.md"), Buffer.from(text, "utf16le"));
+  const there = repo();
+  writeFileSync(join(there, "BRAID.md"), Buffer.from(`\uFEFF${text}`, "utf16le"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", there, "-c", "user.email=t@example.com", "-c", "user.name=t", ...args]);
+  git("add", "BRAID.md");
+  git("commit", "-q", "-m", "braid");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  rmSync(join(there, "BRAID.md"));
+  for (const root of [bom, bare, there]) {
+    await b.due(root, 0);
+  }
+  assert.equal(b.roots.length, 0);
+  assert.match(b.warned[0] ?? "", /no clean sweep: BRAID\.md can't be read$/);
+  assert.match(b.warned[2] ?? "", /no clean sweep: BRAID\.md on origin\/main can't be read$/);
+});
+
+test("an origin/main that is broken starts no sweep; one without BRAID.md says nothing", async () => {
+  const b = board();
+  const ref = (text: string) => {
+    const root = repo();
+    mkdirSync(join(root, ".git", "refs", "remotes", "origin"), { recursive: true });
+    writeFileSync(join(root, ".git", "refs", "remotes", "origin", "main"), text);
+    return root;
+  };
+  for (const text of ["garbage\n", "", `${"1".repeat(40)}\n`, "ref: refs/remotes/origin/nope\n"]) {
+    await b.due(ref(text), 0);
+    assert.equal(b.roots.length, 0, JSON.stringify(text));
+    assert.match(b.warned.at(-1) ?? "", /no clean sweep: BRAID\.md on origin\/main can't be read$/);
+  }
+  const without = repo();
+  execFileSync("git", ["-C", without, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x"]);
+  execFileSync("git", ["-C", without, "update-ref", "refs/remotes/origin/main", "HEAD"]);
+  await b.due(without, 0);
+  assert.deepEqual(b.roots, [without]);
+});
+
 test("the counts of a clean run's output: worktrees, orphan folders and artifacts summed", () => {
   assert.deepEqual(S.sweepCounts("removed x\nworktrees: 4 removed, 6 kept\norphan folders: 1 removed, 2 kept\n"), { removed: 5, kept: 8 });
   assert.deepEqual(S.sweepCounts("worktrees: 1 removed, 1 kept\nartifacts: 3 removed (1.2 GB), 2 kept\n"), { removed: 4, kept: 3 });

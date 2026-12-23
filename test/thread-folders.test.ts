@@ -94,13 +94,17 @@ for (const [name, over, why] of GOING) {
   });
 }
 
-test("a recorded child with a scheduled wake-up hasn't stopped; a disabled task, and a one-off that ran, wake nobody", () => {
+test("a recorded child with a scheduled wake-up hasn't stopped, a webhook's without a next run too; a disabled task, and a one-off that ran, wake nobody", () => {
   const next = "2026-12-24T10:00:00.000Z";
   const woken = kid({ scheduled: [1, next] });
   assert.match(held([coord, woken], KID) ?? "", /thread kid goes on \(it has a scheduled wake-up\)/);
   assert.match(held([coord, kid(), { id: "sub", folder: F, parent: "kid", scheduled: [1, next] }], KID) ?? "", /its subagent sub: it has a scheduled wake-up/);
   assert.equal(held([coord, kid({ scheduled: [0, next] })], KID), null);
   assert.equal(held([coord, kid({ scheduled: [1, null] })], KID), null);
+  for (const type of ["webhook", "interval", "fixed_time"]) {
+    assert.match(held([coord, kid({ scheduled: [1, null, type] })], KID) ?? "", /it has a scheduled wake-up/, type);
+    assert.equal(held([coord, kid({ scheduled: [0, null, type] })], KID), null, type);
+  }
 });
 
 test("a database that is missing, locked, cut off or laid out in another way keeps the folder and says why", () => {
@@ -118,6 +122,7 @@ test("a database that is missing, locked, cut off or laid out in another way kee
   assert.match(says(change(`ALTER TABLE ${P}runs RENAME TO runs_v3`)), /has no table orchestration_v2_projection_runs/);
   assert.match(says(change("DROP TABLE scheduled_tasks")), /has no table scheduled_tasks/);
   assert.match(says(change("ALTER TABLE scheduled_tasks RENAME COLUMN next_run_at TO next_at")), /has no column next_run_at/);
+  assert.match(says(change("ALTER TABLE scheduled_tasks DROP COLUMN schedule_json")), /has no column schedule_json/);
   assert.match(says(change(`ALTER TABLE ${P}threads RENAME COLUMN archived_at TO archived`)), /has no column archived_at/);
   assert.match(says(change(`UPDATE ${P}threads SET payload_json = '{"lineage":{},"checkout":"x"}'`)), /in another way than braid knows/);
   assert.match(says(change(`UPDATE ${P}threads SET payload_json = '{"worktreePa'`)), /can't be read/);

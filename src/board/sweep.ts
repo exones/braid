@@ -21,38 +21,63 @@ export const SWEEP_LIMIT_MS = 30 * 60_000;
 /** Whether the board sweeps a project whose BRAID.md says nothing about it; `false` would make it off unless `clean-sweep: on`. */
 const SWEEP_BY_DEFAULT: boolean = true;
 
-/** What a BRAID.md's `clean-sweep:` says: on, off, nothing (null), or the value braid doesn't know. */
+/**
+ * What a BRAID.md's `clean-sweep:` lines say, the key in any case: on, off, nothing (null), or the value braid doesn't know. Every line
+ * counts and an unknown value or `off` wins, so a key given twice or a merge conflict never sweeps what a line says not to.
+ */
 function sweepSetting(braidMd: string): boolean | null | { readonly unknown: string } {
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(braidMd)?.[1] ?? braidMd;
-  const raw = /^[ \t]*clean-sweep[ \t]*:(.*)$/m.exec(front)?.[1]?.trim();
-  if (raw === undefined) {
-    return null;
+  let says: boolean | null = null;
+  for (const match of front.matchAll(/^[ \t]*clean-sweep[ \t]*:(.*)$/gim)) {
+    const raw = (match[1] ?? "").trim();
+    const value = raw.replace(/^(["'])(.*)\1$/, "$2");
+    if (value !== "on" && value !== "off") {
+      return { unknown: raw };
+    }
+    says = value === "on" && says !== false;
   }
-  const value = raw.replace(/^(["'])(.*)\1$/, "$2");
-  return value === "on" ? true : value === "off" ? false : { unknown: raw };
+  return says;
+}
+
+/** A NUL or a replacement character: not UTF-8 text (UTF-16, say), so no line in it can be trusted. */
+const notText = (braidMd: string): boolean => /[\0\uFFFD]/.test(braidMd);
+
+/** BRAID.md on `origin/<main>`: its text, "" when that branch or the file doesn't exist, null when git can't say. */
+async function originBraidMd(root: string, main: string): Promise<string | null> {
+  const ref = `refs/remotes/origin/${main}`;
+  const shown = await gitAsync(root, ["show", `${ref}:BRAID.md`]);
+  if (shown.status === 0) {
+    return shown.stdout;
+  }
+  // `show` answers a broken branch like a missing one. A tree that reads and lists no BRAID.md has none,
+  const tree = await gitAsync(root, ["ls-tree", "--name-only", ref, "--", "BRAID.md"]);
+  if (tree.status === 0) {
+    return tree.stdout === "" && tree.stderr === "" ? "" : null;
+  }
+  // and only a branch that doesn't exist fails this without a word.
+  const there = await gitAsync(root, ["rev-parse", "--verify", "--quiet", ref]);
+  return there.status === 1 && there.stderr === "" ? "" : null;
 }
 
 /**
  * Why the board doesn't sweep this project by itself, or null when it does: BRAID.md in the main checkout, committed or not, and on
- * `origin/<main>`. Either saying `off` holds, and so does an unknown value or a copy that can't be read. One git process.
+ * `origin/<main>`. Either saying `off` holds, and so does an unknown value or a copy that can't be read.
  */
 export async function sweepOff(root: string, main: string): Promise<string | null> {
-  let here = "";
+  let here: string | null = "";
   try {
     here = readFileSync(join(mainCheckout(root), "BRAID.md"), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      return "BRAID.md can't be read";
+      here = null;
     }
-  }
-  const there = await gitAsync(root, ["show", `refs/remotes/origin/${main}:BRAID.md`], { LC_ALL: "C" });
-  // No such file there, or no such branch (no origin): that copy says nothing.
-  if (there.status !== 0 && !/does not exist in|exists on disk, but not in|invalid object name/.test(there.stderr)) {
-    return `BRAID.md on origin/${main} can't be read`;
   }
   let on = SWEEP_BY_DEFAULT;
   let off: string | null = null;
-  for (const [where, text] of [["BRAID.md", here], [`BRAID.md on origin/${main}`, there.status === 0 ? there.stdout : ""]] as const) {
+  for (const [where, text] of [["BRAID.md", here], [`BRAID.md on origin/${main}`, await originBraidMd(root, main)]] as const) {
+    if (text === null || notText(text)) {
+      return `${where} can't be read`;
+    }
     const says = sweepSetting(text);
     if (says === false) {
       off ??= `${where} has clean-sweep: off`;
