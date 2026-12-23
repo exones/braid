@@ -10,7 +10,7 @@
   },
   "files": [
     "dist",
-    ".agents/skills/braid*",
+    ".agents/skills/braid*/**",
     "README.md",
     "LICENSE"
   ],
