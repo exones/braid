@@ -1,9 +1,9 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { basename } from "node:path";
 import { test } from "node:test";
-import "./support/git-pin.ts";
 import { load, repo } from "./support/start-fixtures.ts";
 
 // 0097/M: `braid new` asks neither GitHub nor T3. Every way to start a process is watched, so a call of either fails the test.
