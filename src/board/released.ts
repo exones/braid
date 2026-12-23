@@ -1,6 +1,7 @@
 // What a released agent is told (0190/L), one rule for every sender: go on, start nothing, or back in the line. The go texts of a
 // release (`sendGo`, src/board/holding.ts), the board's own late go after a hold text (src/board/steerer.ts), the go texts still owed
 // after a process was killed, and the board's wake (src/board/wake.ts) all read it here.
+import { finished } from "../braids/brief.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { loadPublicHolds, primeHolds } from "../braids/holdrecord.js";
 import { lastMove, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
@@ -82,7 +83,17 @@ export interface Sender {
   /** The read of the public holds before each decision (tests). */
   readonly prime?: ((root: string) => Promise<unknown>) | undefined;
   readonly warn?: ((line: string, once: string) => void) | undefined;
+  /** The read of the plans before each decision, rejecting when they can't be read (tests). */
+  readonly plans?: ((root: string) => Promise<readonly PlanRead[]>) | undefined;
 }
+
+/** What came of the go texts sent late: the threads a text reached, the sends T3 refused, and the FYIs the board shows for those. */
+export interface Outcome {
+  readonly told: Set<string>;
+  readonly failed: GoReply["failed"][number][];
+  readonly fyis: Set<string>;
+}
+export const outcome = (): Outcome => ({ told: new Set(), failed: [], fyis: new Set() });
 
 /** The holds again: a release in another process (`braid release`) since counts at once. */
 export async function reread(s: Sender, root: string): Promise<void> {
@@ -103,9 +114,17 @@ export function knownRecords(s: Sender, root: string): readonly Pause[] | null {
   return pauses;
 }
 
-/** The holds of these braids as they are now, the plans read again: after a Go no copy of a moment ago counts. */
-export async function holdsNow(root: string, records: readonly Pause[], braids: readonly string[], at: Date): Promise<Map<string, Pause>> {
-  return holdsOf(records, await readPlans(root).catch(() => []), at, factsIn(root, braids));
+/**
+ * The holds of these braids as they are now, and the plans they were read from: read again, as after a Go no copy of a moment ago
+ * counts. Null when the plans can't be read: a programme's hold may be in them, so then nothing is sent.
+ */
+export async function holdsNow(s: Sender, root: string, records: readonly Pause[], braids: readonly string[], at: Date): Promise<{ readonly holds: Map<string, Pause>; readonly plans: readonly PlanRead[] } | null> {
+  const plans = await (s.plans ?? ((r: string) => readPlans(r, true)))(root).catch((error: unknown) => {
+    const why = error instanceof Error ? error.message : String(error);
+    s.warn?.(`the plans can't be read, so no go text is sent (${why})`, `no plans ${root} ${why}`);
+    return null;
+  });
+  return plans === null ? null : { holds: holdsOf(records, plans, at, factsIn(root, braids)), plans };
 }
 
 /**
@@ -118,11 +137,17 @@ async function lifeNow(root: string, before: ReadonlyMap<string, Lifecycle> = ne
 }
 
 /** Sends one go or backlog text; one T3 refuses twice shows as an FYI on the board (`reportUnreached`). */
-async function sendLate(s: Sender, root: string, to: { readonly item: string; readonly kind: PauseTarget["kind"]; readonly thread: string }, text: string): Promise<void> {
+async function sendLate(s: Sender, root: string, to: { readonly item: string; readonly kind: PauseTarget["kind"]; readonly thread: string }, text: string, came?: Outcome): Promise<void> {
   const out = await deliver(s.t3, root, to.thread, text);
-  if (!out.ok) {
-    s.warn?.(`a send to ${to.thread.slice(0, 8)} failed (${out.reason})`, `send ${to.thread} ${out.reason}`);
-    reportUnreached(root, { failed: [{ ...to, reason: out.reason }], viaCoordinator: [] });
+  if (out.ok) {
+    came?.told.add(to.thread);
+    return;
+  }
+  s.warn?.(`a send to ${to.thread.slice(0, 8)} failed (${out.reason})`, `send ${to.thread} ${out.reason}`);
+  const fyi = reportUnreached(root, { failed: [{ ...to, reason: out.reason }], viaCoordinator: [] });
+  came?.failed.push({ ...to, reason: out.reason });
+  if (fyi !== null) {
+    came?.fyis.add(fyi);
   }
 }
 
@@ -132,10 +157,11 @@ async function sendLate(s: Sender, root: string, to: { readonly item: string; re
  * in the backlog the backlog text, not a go: its release resumes nothing. `held`: the thread is still owed its go. `own`: the caller
  * sent the hold text that was in flight.
  */
-export async function lateGo(s: Sender, root: string, braid: string, t: PauseTarget, read: () => Read, at: Date, own = false): Promise<"held" | "done"> {
+export async function lateGo(s: Sender, root: string, braid: string, t: PauseTarget, read: () => Read, at: Date, own = false, came?: Outcome): Promise<"held" | "done"> {
   await reread(s, root);
   const all = knownRecords(s, root);
-  if (all === null || (await holdsNow(root, all, [braid], at)).has(braid)) {
+  const now = all === null ? null : await holdsNow(s, root, all, [braid], at);
+  if (all === null || now === null || now.holds.has(braid)) {
     return "held";
   }
   const limit = all.find((q) => q.braid === braid && reasonOf(q) === "limit");
@@ -146,22 +172,26 @@ export async function lateGo(s: Sender, root: string, braid: string, t: PauseTar
   const moved = lastMove(life.get(braid))?.kind;
   if (moved !== "dropped") {
     // A braid back in its programme's line is told to start nothing (0171).
-    const line = lineOf(await readPlans(root).catch(() => []), braid);
+    const line = lineOf(now.plans, braid);
     const unstarted = t.kind === "coordinator" && waiting === null && unstartedIn(known, braid, life);
-    await sendLate(s, root, { item: t.item, kind: t.kind, thread: t.thread }, moved === "backlog" ? backlogText(braid, null) : releasedText(braid, t, { limit: waiting, unstarted, line }));
+    await sendLate(s, root, { item: t.item, kind: t.kind, thread: t.thread }, moved === "backlog" ? backlogText(braid, null) : releasedText(braid, t, { limit: waiting, unstarted, line }), came);
   }
   settleOwed(root, [braid], t.thread, own);
   return "done";
 }
 
 /** A PM's late go: one text naming the braids of `braids` whose hold is gone, with their places. Returns the braids still held. */
-export async function latePmGo(s: Sender, root: string, thread: string, braids: readonly string[], at: Date, own = false): Promise<readonly string[]> {
+export async function latePmGo(s: Sender, root: string, thread: string, braids: readonly string[], at: Date, own = false, came?: Outcome): Promise<readonly string[]> {
   await reread(s, root);
   const pauses = knownRecords(s, root);
   if (pauses === null) {
     return braids;
   }
-  const holds = await holdsNow(root, pauses, braids, at);
+  const now = await holdsNow(s, root, pauses, braids, at);
+  if (now === null) {
+    return braids;
+  }
+  const { holds, plans } = now;
   const released = braids.filter((b) => !holds.has(b));
   if (released.length > 0) {
     const limited = released.flatMap((b) => {
@@ -174,11 +204,10 @@ export async function latePmGo(s: Sender, root: string, thread: string, braids: 
     const go = released.filter((b) => !moved("backlog")(b) && !moved("dropped")(b));
     const to = (list: readonly string[]) => ({ item: list.join(","), kind: "pm" as const, thread });
     if (backlog.length > 0) {
-      await sendLate(s, root, to(backlog), pmBacklogText(backlog, null));
+      await sendLate(s, root, to(backlog), pmBacklogText(backlog, null), came);
     }
     if (go.length > 0) {
-      const plans = await readPlans(root).catch(() => []);
-      await sendLate(s, root, to(go), pmGoText(go, null, "user", limited.filter((l) => go.includes(l.braid)), go.flatMap((b) => lineOf(plans, b) ?? [])));
+      await sendLate(s, root, to(go), pmGoText(go, null, "user", limited.filter((l) => go.includes(l.braid)), go.flatMap((b) => lineOf(plans, b) ?? [])), came);
     }
     settleOwed(root, released, thread, own);
   }
@@ -187,40 +216,39 @@ export async function latePmGo(s: Sender, root: string, thread: string, braids: 
 
 /**
  * The go texts still owed for these braids (null: all) whose hold is gone and that no other process is sending (0190/L): the running
- * board's at each refresh, and a second release's. Returns how many threads were sent to.
+ * board's at each refresh, and a second release's. A braid that is Done or Dropped by now is owed none: nobody is told to go on.
  */
-export async function sendOwed(s: Sender, root: string, braids: readonly string[] | null, read: (braids: readonly string[]) => Read, at: Date = new Date()): Promise<number> {
+export async function sendOwed(s: Sender, root: string, braids: readonly string[] | null, read: (braids: readonly string[]) => Read, at: Date = new Date()): Promise<Outcome> {
+  const came = outcome();
   const due = owedGoes(root).filter((o) => braids === null || braids.includes(o.braid));
   if (due.length === 0) {
-    return 0;
+    return came;
   }
   await reread(s, root);
   const pauses = knownRecords(s, root);
-  if (pauses === null) {
-    return 0;
-  }
-  const holds = await holdsNow(root, pauses, due.map((o) => o.braid), at);
-  const free = [...new Set(due.filter((o) => !holds.has(o.braid)).map((o) => o.braid))];
+  const now = pauses === null ? null : await holdsNow(s, root, pauses, due.map((o) => o.braid), at);
+  const free = [...new Set(due.filter((o) => now !== null && !now.holds.has(o.braid)).map((o) => o.braid))];
   if (free.length === 0) {
-    return 0;
+    return came;
   }
   const { claimed, done } = claimOwed(root, free, true);
   try {
-    const threads = new Set<string>();
+    const known = read(free);
+    const life = await lifeNow(root, known.lifecycle);
+    const over = free.filter((braid) => lastMove(life.get(braid))?.kind === "dropped" || known.braids.some((b) => b.number === braid && finished(withStatuses(b, life, known.prs).brief.status)));
+    settleOwed(root, over);
     const pms = new Map<string, Owed[]>();
-    let source: Read | null = null;
-    for (const o of claimed) {
+    for (const o of claimed.filter((c) => !over.includes(c.braid))) {
       if (o.kind === "pm") {
         pms.set(o.thread, [...(pms.get(o.thread) ?? []), o]);
-      } else if ((await lateGo(s, root, o.braid, { thread: o.thread, kind: o.kind, item: o.item }, () => (source ??= read(free)), at)) === "done") {
-        threads.add(o.thread);
+      } else {
+        await lateGo(s, root, o.braid, { thread: o.thread, kind: o.kind, item: o.item }, () => known, at, false, came);
       }
     }
     for (const [thread, theirs] of pms) {
-      await latePmGo(s, root, thread, theirs.map((o) => o.braid).sort(), at);
-      threads.add(thread);
+      await latePmGo(s, root, thread, theirs.map((o) => o.braid).sort(), at, false, came);
     }
-    return threads.size;
+    return came;
   } finally {
     done();
   }

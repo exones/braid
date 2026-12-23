@@ -262,7 +262,10 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   }
   // What else was owed for the freed braids (a thread this go doesn't name) is over too, unless the hold file stopped reading.
   if (knownPauses(root).pauses !== null) {
-    settleOwed(root, released.filter((p) => !holds(p)).map((p) => p.braid));
+    const freed = released.filter((p) => !holds(p));
+    // A thread whose hold text failed isn't named above: it stays owed, so the board sends it the go.
+    const missed = new Set(freed.flatMap((p) => (p.replies?.failed ?? []).map((thread) => `${p.braid} ${thread}`)));
+    settleOwed(root, freed.map((p) => p.braid), null, false, (o) => missed.has(`${o.braid} ${o.thread}`));
   }
   const fyi = reportUnreached(root, { failed, viaCoordinator: via });
   const said = line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)).join(" · ");
