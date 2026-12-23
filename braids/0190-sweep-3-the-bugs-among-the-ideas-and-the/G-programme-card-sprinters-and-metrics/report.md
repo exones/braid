@@ -34,6 +34,7 @@ Updated: `docs/board.md` (Sprinters, long threads, Limits, Times, the metrics ti
 
 - New tests fail on the old code: `braid gate -- node --test` on `programme-card-words`, `programme-close`, `stats-compare`, `metrics-page`, `board-switch-ui`, `board-valve`, built from the old sources with the old `Hold.tsx`: 78 tests, 16 failed. Among them: "a sprinter read only by its record is idle…", "a plan that says held with no hold line has no time…", "a hold of another day says its date…", "checks pending on an early PR…", "a card's waits badge and its PM line name the same question…", "threads with the same title…", "the autonomy chip writes the date…", "closing a programme with rows that aren't done…", "a baseline from today is refused…", "the usage tile gives a share…", "Release and Go all say…" (the release count and the date), and the four `board-valve` mark tests.
 - Fix round 1 tests fail on the code at 75e4d9da: `braid gate -- node --test` on `programme-card-words` and `programme-close`: 20 tests, 4 failed ("strands out of letter order…", "the autonomy chip writes the date…", "closing a programme with rows that aren't done…", "a row the plan marks done is not named…").
+- Fix round 2 tests fail on the old code: draft PR #717 ran the current tests over `src/` from 4689643b in CI. In the Ubuntu job, "a row the plan marks done is named when its braid still runs" and "…with the record's status when the record lacks its merged PR" both fail, each because the output has no "the plan marks it done" line: https://github.com/exones/braid/actions/runs/51416746824/job/158874647237. That run also holds the red tests of 0190/E and 0190/F.
 - Worker gate on the fix round 1 code (4689643b, not the final code): `braid gate -- pwsh -Command "./scripts/Verify.ps1 -Tests <57 files>"`: 731 tests, 731 passed, 0 failed.
 - Typecheck on the final code: `npm run typecheck` exits 0.
 - Fix round 2 ran no local test (testing on this machine is on hold by the user's rule). Its tests ran only in CI: the two tests in `test/programme-close.test.ts`, "a row the plan marks done is named when its braid still runs" and "…with the record's status when the record lacks its merged PR", and every other test on the final code. Both passed on both systems.
@@ -43,7 +44,6 @@ Updated: `docs/board.md` (Sprinters, long threads, Limits, Times, the metrics ti
 
 ## Assumed or not checked
 
-- inferred: the two fix round 2 tests fail on the code at 4689643b. Their failing run was not done. By reading: that code skips every row the plan marks `done`, so it prints no "the plan marks it done" line, and each test's `assert.match` of that line can't match.
 - not run: the worker gate on the final code (the user stopped local tests on 2026-12-23). The Completion box asks for CI's full suite instead (request smooth-button-lyko, option B).
 - assumed: the page looks right in a browser; the changed components are only checked by server-side rendering tests, and no screenshot was taken.
 - assumed: the longer labels on the Metrics trace's time axis (a day that isn't today) don't overlap.
