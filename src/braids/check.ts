@@ -92,7 +92,7 @@ function linkWarnings(root: string, all: readonly Checked[]): string[] {
     .map(({ name, id, what }) => `${name}: ${what} ${id} is not in the working tree or on any braid or plan/ branch here (fetch, or check the id)`);
 }
 
-/** Dependencies that go round in a circle, one warning per circle found: none of its items can ever start. A Done item releases its dependants, so it breaks one; a circle of finished items holds nothing. */
+/** Dependencies that go round in a circle, one warning per circle found: none of its items can ever start. A Done item releases its dependants, so it breaks one. */
 function circleWarnings(all: readonly Checked[]): string[] {
   const open = new Map(all.filter((c) => c.status !== "Done").map((c) => [c.id, c]));
   const seen = new Set<string>();
@@ -102,9 +102,6 @@ function circleWarnings(all: readonly Checked[]): string[] {
     const item = open.get(id);
     const at = path.indexOf(id);
     if (at >= 0) {
-      if (path.slice(at).every((member) => finished(open.get(member)?.status ?? "Done"))) {
-        return;
-      }
       warnings.push(`${item?.name}: dependencies go in a circle: ${[...path.slice(at), id].join(" -> ")} (none of them can start: change a dependency)`);
       return;
     }

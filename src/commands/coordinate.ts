@@ -189,41 +189,23 @@ export interface World {
 /**
  * `braids` with braid `number` as origin's main has it when no other source does: a merged story whose branch is gone,
  * before this checkout pulls it (j456). Main is fetched only then; a fetch that fails leaves what was fetched before.
- * `added` is told when main's copy was used: `mergedOnly` then decides whether it may serve.
  */
-function withMerged(root: string, number: string, braids: Braid[], added: () => void): Braid[] {
+function withMerged(root: string, number: string, braids: Braid[]): Braid[] {
   if (braids.some((b) => b.number === number)) {
     return braids;
   }
   const main = mainBranch(root);
   gitSync(root, ["fetch", "-q", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
   const merged = braidAt(root, `origin/${main}`, number);
-  if (merged === null) {
-    return braids;
-  }
-  added();
-  return [...braids, merged];
-}
-
-/**
- * Main's copy serves only a merged braid: its own PR merged, none of its PRs open and no braid branch left on origin.
- * Otherwise it may be an older planning copy that doesn't list the strands of a braid branch never fetched here.
- */
-function mergedOnly(root: string, number: string, command: string, github: Github): void {
-  const open = [...github.prs].some(([key, pr]) => (key === number || key.startsWith(`${number}/`)) && pr.state === "open");
-  const branch = gitSync(root, ["ls-remote", "--heads", "origin", `refs/heads/braid/${number}-*`]);
-  if (github.status.state !== "ok" || github.prs.get(number)?.state !== "merged" || open || branch.status !== 0 || branch.stdout.trim() !== "") {
-    throw new UsageError(`no braid ${number} (braid ${command} takes a braid number); origin's main has a copy, used only once the braid's PR is merged and its braid branch is gone from origin: fetch the braid branch (git fetch origin)`);
-  }
+  return merged === null ? braids : [...braids, merged];
 }
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
-  let fromMain = false;
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped), () => (fromMain = true)),
+      braids: () => withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped)),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
@@ -247,9 +229,6 @@ export async function read(root: string, number: string, command: string, src: S
   const braid = braids.find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number} (braid ${command} takes a braid number)`);
-  }
-  if (fromMain) {
-    mergedOnly(root, number, command, github);
   }
   assertReadable(braid);
   const cards = new Map<string, { lane: Lane; status: Status; strand: StrandCard | null }>();
