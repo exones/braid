@@ -1,5 +1,5 @@
 // What braid knows about the answer a change would replace (0194/B): who closed the request, whether the agent was told, whether its
-// thread worked since, whether the item's PR merged or the item is Done. `braid answer` and the board's `answer` action show the same
+// thread runs or changed since, whether the item's PR merged or the item is Done. `braid answer` and the board's `answer` action show the same
 // facts, each with its own readers. What can't be read is said to be unknown, never left out.
 import type { Status } from "../braids/brief.js";
 import { withStatuses, type Lifecycle } from "../braids/lifecycle.js";
@@ -23,8 +23,11 @@ export interface AnswerFacts {
   readonly closed: { readonly at: string; readonly by: Who; readonly event: RequestEvent["event"]; readonly text: string | null; readonly reason: string | null };
   /** When the asking thread was told of it; `unknown`: the record doesn't say; null: it wasn't. */
   readonly told: string | "unknown" | null;
-  /** Whether the asking thread worked since; null: the request names none. */
-  readonly worked: "yes" | "no" | "unknown" | null;
+  /**
+   * Whether the asking thread worked since. `yes`: it is running now. `changed`: T3 changed it since, which may be work, but a rename or a
+   * message too: `thread show` gives no time of the latest run. `no`: not even that. Null: the request names none.
+   */
+  readonly worked: "yes" | "changed" | "no" | "unknown" | null;
   /** The item's PR and whether it is Done; null for a programme's request, which has neither. */
   readonly item: { readonly pr: { readonly number: number; readonly state: "open" | "merged" | "closed"; readonly mergedAt: string | null } | "none" | "unknown"; readonly done: boolean | "unknown" } | null;
   /** The facts in plain words, one line each, then what a change does. */
@@ -62,7 +65,7 @@ function toldLine(r: Request, e: RequestEvent, told: AnswerFacts["told"]): strin
 }
 
 function itemLine(id: string, item: NonNullable<AnswerFacts["item"]>): string {
-  const pr = item.pr === "unknown" ? `unknown whether ${id}'s PR has merged: GitHub can't be read` : item.pr === "none" ? `${id} has no PR on GitHub` : item.pr.state === "merged" ? `PR #${item.pr.number} merged${item.pr.mergedAt === null ? "" : ` at ${stamp(item.pr.mergedAt)}`}` : `PR #${item.pr.number} is ${item.pr.state}, not merged`;
+  const pr = item.pr === "unknown" ? `unknown whether ${id}'s PR has merged: GitHub can't be read` : item.pr === "none" ? `no PR of ${id} found on GitHub` : item.pr.state === "merged" ? `PR #${item.pr.number} merged${item.pr.mergedAt === null ? "" : ` at ${stamp(item.pr.mergedAt)}`}` : `PR #${item.pr.number} is ${item.pr.state}, not merged`;
   return `${pr}; ${item.done === "unknown" ? `unknown whether ${id} is Done` : `${id} is ${item.done ? "" : "not "}Done`}`;
 }
 
@@ -92,15 +95,15 @@ export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerF
   }
   const told = r.thread === null ? null : toldAt(last, "asker");
   const [where, item] = await Promise.all([r.thread === null ? null : reads.thread(r.thread).catch(() => null), itemOf(r, reads)]);
-  // Told: since then, else since the request was closed. The wake itself starts a turn, which counts: from it on the agent had the answer.
+  // Told: since then, else since the request was closed. The wake itself changes the thread too.
   const since = told === null || told === "unknown" ? e.at : told;
   const active = where?.updatedAt ?? null;
-  const worked = r.thread === null ? null : where?.status === "running" ? "yes" : active === null || Number.isNaN(Date.parse(active)) ? "unknown" : Date.parse(active) > Date.parse(since) ? "yes" : "no";
+  const worked = r.thread === null ? null : where?.status === "running" ? "yes" : active === null || Number.isNaN(Date.parse(active)) ? "unknown" : Date.parse(active) > Date.parse(since) ? "changed" : "no";
   const had = told !== null;
   const lines = [
     closedLine(r, e),
     toldLine(r, e, told),
-    ...(worked === null ? [] : [worked === "unknown" ? "unknown whether its thread has worked since: T3 can't be read or doesn't say" : worked === "no" ? "its thread hasn't worked since" : where?.status === "running" ? "its thread is working now" : `its thread has worked since, last at ${stamp(active ?? "")}`]),
+    ...(worked === null ? [] : [worked === "unknown" ? "unknown whether its thread has worked since: T3 can't be read or doesn't say" : worked === "no" ? "its thread hasn't changed in T3 since" : worked === "yes" ? "its thread is working now" : `its thread last changed in T3 at ${stamp(active ?? "")}: that may be work, a rename or a message`]),
     ...(item === null ? [] : [itemLine(r.id, item)]),
     ...(had ? ["braid can't tell what else the agent did, and undoes nothing"] : []),
     r.thread === null

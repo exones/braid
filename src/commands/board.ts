@@ -31,7 +31,7 @@ import { snoozeAction } from "./snooze.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
-import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
+import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
@@ -648,14 +648,13 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
   const readTree = (): Promise<WorkingFiles> => (working = readWorkingTree(root).then((tree) => (seen = tree)));
-  // The last good T3 read, for the answer action, and the last read of GitHub and the braids, for the facts of a changed answer.
+  // The last good T3 read, for the answer action, and the last read of the braids, for the facts of a changed answer (GitHub is asked again: a merge a moment ago must show).
   let lastT3: T3 | undefined;
-  let lastGithub: Github | undefined;
   let lastBraids: readonly Braid[] | undefined;
   const src: Sources = {
     repo: titleRepoName(root),
     braids: async () => (lastBraids = await loadLiveBraidsAsync(root, undefined, readTree(), true)) as Braid[],
-    github: async () => (lastGithub = await readGithubAsync(root, gh)),
+    github: () => readGithubAsync(root, gh),
     t3: (prs) => (signed?.read(() => cli(prs), prs) ?? cli(prs)).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
     signals: (github) => readSignalsAsync(root, github),
     accepted: (github, lifecycle) => withAcceptedPrsAsync(root, github, lifecycle ?? new Map(), gh),
@@ -681,7 +680,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     warnings: () => claudeWaitWarnings(root),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => lastGithub ?? src.github(), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
   return src;
 }
 

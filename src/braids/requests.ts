@@ -702,8 +702,8 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending), over?: str
         return { files: new Map(), message: "" };
       }
       const given = typeof end === "function" ? end(found) : end;
-      // The newest closing event is the last by time (`mergeRecord`): a change sorts behind the one it replaces, also on a clock that runs behind.
-      const e = over === undefined ? given : { ...given, at: new Date(Math.max(Date.parse(given.at ?? "") || Date.now(), Date.parse(over) + 1)).toISOString() };
+      // The newest closing event is the last by time (`mergeRecord`): a change sorts behind the one it replaces, and reads as a change (`changed`), also on a clock that runs behind.
+      const e = over === undefined ? given : { ...given, at: new Date(Math.max(Date.parse(given.at ?? "") || Date.now(), Date.parse(over) + 1, Date.parse(CHANGES_FROM))).toISOString() };
       const closed = withEvent(found, endEvent(e, new Date().toISOString()));
       const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
       const next = serialise(marked.reduce(withEvent, closed));
@@ -801,8 +801,28 @@ const CHANGES_FROM = "2026-12-23T00:00:00.000Z";
 /** Whether the newest closing event changed an answer or came after the request was closed (0194/B). */
 export const changed = (r: Pick<Request, "events">): boolean => endings(r).length > 1 && (closing(r)?.at ?? "") >= CHANGES_FROM;
 
-/** The events that say how the newest answer's wakes stand: after a change, only those from it on. */
-const current = (r: Pick<Request, "events">): readonly RequestEvent[] => (changed(r) ? r.events.slice(r.events.findLastIndex(isFinal)) : r.events);
+/** Whether the asking agent is told of a closing event: an answer or a dismissal, not a withdrawal or a met condition. */
+const isTold = (e: RequestEvent): boolean => e.event === "answered" || (e.event === "withdrawn" && e.text === DISMISSED);
+
+/**
+ * The request up to its newest answer or dismissal, with that one's marks. Only a record on which an offline withdrawal was replayed behind
+ * an answer nobody saw there (0194/B) has more: the withdrawal stands, and the agent still gets the answer it is owed.
+ */
+export function heard(r: Request): Request {
+  const all = changed(r) ? endings(r) : [];
+  const last = all.findLastIndex((c) => isTold(c.event));
+  const [e, next] = [all[last]?.event, all[last + 1]?.event];
+  return e === undefined || next === undefined ? r : { ...r, state: FINAL[e.event] ?? r.state, events: r.events.slice(0, r.events.indexOf(next)) };
+}
+
+/** The events that say how the newest answer's wakes stand: after a change, only its own. */
+function current(r: Pick<Request, "events">): readonly RequestEvent[] {
+  if (!changed(r)) {
+    return r.events;
+  }
+  const { event, marks } = endings(r).findLast((c) => isTold(c.event)) ?? { event: undefined, marks: [] };
+  return event === undefined ? [] : [event, ...marks];
+}
 
 const marked = (r: Pick<Request, "events">, text: string): RequestEvent | undefined => current(r).findLast((e) => e.event === "reminded" && e.text === text);
 
@@ -913,17 +933,18 @@ function markJob(code: string, event: RequestEvent, reader: Reader, of?: string)
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
       // The answer was changed while its wake went: the mark belongs to the old one, and the new one stays owed. Why an old one didn't go no longer matters.
-      const old = found === null || of === undefined || closing(found)?.at === of ? undefined : endings(found).find((c) => c.event.at === of);
+      const now = found === null ? null : heard(found);
+      const old = found === null || now === null || of === undefined || closing(now)?.at === of ? undefined : endings(found).find((c) => c.event.at === of);
       if (found !== null && old !== undefined) {
         added = event.reason === undefined && !old.marks.some((m) => m.text === event.text);
         found = added ? { ...found, events: place(found.events, event, old.event) } : found;
         return added ? { files: new Map([[pathOf(code), serialise(found)]]), message: `docs(requests): ${found.id} ${code} answer woken` } : { files: new Map(), message: "" };
       }
-      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
-      if (found === null || !added) {
+      added = found !== null && now !== null && (now.state === "answered" || outcomeOf(now) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
+      if (found === null || now === null || !added) {
         return { files: new Map(), message: "" };
       }
-      const next = withEvent(found, event);
+      const next = now === found ? withEvent(found, event) : { ...found, events: place(found.events, event, closing(now) ?? undefined) };
       found = next;
       return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.reason === undefined ? "answer woken" : "answer not delivered"}` };
     },

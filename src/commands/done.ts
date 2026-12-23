@@ -541,9 +541,13 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
 /**
  * Refuses a merge while a changed or late answer on the item (for a braid's final PR: on its strands too) is still owed to its asking
  * thread (0194/B): the agent may be merging what the old answer allowed. An answer whose request names no thread holds up nothing.
+ * A record that can't be fetched could hide a change made on another machine: refused too.
  */
 function answersHeard(root: string, t: Target): void {
-  fetchBranch(root, REQUESTS);
+  const fetched = fetchBranch(root, REQUESTS);
+  if (fetched.state === "offline") {
+    throw new UsageError(`${t.id} not merged: the requests record can't be fetched (${fetched.why}), so an answer changed elsewhere can't be ruled out; run this again; nothing changed`);
+  }
   const late = loadRecord(root).requests.flatMap((r) => {
     const due = (r.id === t.id || (t.letter === null && r.id.startsWith(`${t.id}/`))) && changed(r) ? owed(r, "asker") : null;
     return due === null || due.failed?.reason === REASONS.noThread ? [] : [`${handleOf(r)} (${r.id}${due.failed === null ? "" : `, not delivered: ${due.failed.reason}`})`];

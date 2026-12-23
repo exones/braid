@@ -32,7 +32,7 @@ import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from 
 import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type HoldFacts } from "../braids/holds.js";
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, cause, changed, closing, conditionEnding, DISMISSED, endings, endRequestAsync, handleOf, heldBack, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, overPm, owed, programmeOf, READERS, REASONS, toldAt, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, cause, changed, closing, conditionEnding, DISMISSED, endings, endRequestAsync, handleOf, heard, heldBack, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, overPm, owed, programmeOf, READERS, REASONS, toldAt, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import { planOfBraid } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
@@ -348,7 +348,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
   const key = keyOf(root, r.code, reader);
   const busy = sending.get(key);
   if (busy !== undefined) {
-    if (busy.of === closing(r)?.at) {
+    if (busy.of === closing(heard(r))?.at) {
       return { woken: false, why: "the wake is being sent" };
     }
     // The answer before this one is on its way: this one goes after it.
@@ -356,7 +356,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
     return tell(t3, root, r, reader, at, blocked, warn, coordinators);
   }
   let over = (): void => {};
-  sending.set(key, { of: closing(r)?.at, over: new Promise((done) => (over = done)) });
+  sending.set(key, { of: closing(heard(r))?.at, over: new Promise((done) => (over = done)) });
   try {
     let of = "";
     const mark = async (): Promise<void> => {
@@ -368,7 +368,8 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
       }
     };
     // Right before the send, the record is read again: a second board of the project may have woken it a moment ago.
-    const now = (await loadRecordAsync(root)).requests.find((x) => x.code === r.code);
+    const read = async (): Promise<Request | undefined> => (await loadRecordAsync(root)).requests.filter((x) => x.code === r.code).map(heard)[0];
+    const now = await read();
     if (now === undefined || answerWoken(now, reader)) {
       return { woken: true, why: null };
     }
@@ -395,8 +396,9 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
       };
       // Asked right before a send that waited: the answer may have been changed, or an older one sent, since the message was written.
       const check: NoticeCheck = {
+        key: answer,
         due: async () => {
-          const then = (await loadRecordAsync(root)).requests.find((x) => x.code === r.code);
+          const then = await read();
           if (then === undefined || answerWoken(then, reader) || messageFor(then, reader, at, went) !== message) {
             return false;
           }

@@ -10,6 +10,7 @@ import { git, load, world } from "./support/done-fixtures.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { noticeGate, GONE_TRIES }: any = await load("../../dist/board/notices.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
+const Git: any = await load("../../dist/braids/gitbranch.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Wake: any = await load("../../dist/board/wake.js");
 /** The wake of a board started later: the same code with none of the first one's memory. */
@@ -77,6 +78,53 @@ test("a thread that had the old answer gets one message: the new one, the old on
   assert.ok(text.endsWith(UNDO), text);
   assert.doesNotMatch(text, /["%^&|<>!\n]/, "one line without a quote or shell character");
   assert.ok(Rec.answerWoken(f.record()));
+});
+
+test("an answer replayed with a later withdrawal from another machine still reaches the agent, once; the request stays withdrawn", async () => {
+  const f = setup();
+  await f.answer("Half-up");
+  const path = `requests/${f.code}.json`;
+  Git.writeBranch(f.w.root, Rec.REQUESTS, (view: any) => {
+    const ours = view.readMany([path])[0];
+    const file = JSON.parse(ours);
+    file.events = [file.events[0], { event: "withdrawn", at: at(MIN).toISOString(), by: "coordinator", text: "settled" }];
+    return { files: new Map([[path, Rec.mergeRecord(path, ours, JSON.stringify(file))]]), message: "replay" };
+  });
+  assert.equal(f.record().state, "withdrawn");
+  f.t3.why = "t3 is not running";
+  await f.wake(f.t3.run, 2 * MIN);
+  assert.equal(Rec.owed(f.record(), "asker").failed.reason, Rec.REASONS.failed, "a failed try is on the record, with Retry");
+  f.t3.why = null;
+  await f.wake(f.t3.run, 3 * MIN);
+  await f.wake(f.t3.run, 4 * MIN, good(), restarted);
+  assert.equal(f.texts().length, 1);
+  assert.match(f.texts()[0] ?? "", new RegExp(`^Wake: ${f.name} answered by the user: Half-up\\. `));
+  assert.deepEqual([f.record().state, Rec.answerWoken(f.record()), Rec.undelivered(f.record())], ["withdrawn", true, null]);
+});
+
+test("the gate never takes one answer for another: a changed percentage, or the same message for a later answer", async () => {
+  const f = setup();
+  const gate = noticeGate(f.t3.run, { flushAfterMs: 0 });
+  const send = (text: string, key: string): Promise<any> => gate.run(f.w.root, ["thread", "send", ASKER, text], undefined, undefined, { key, due: async () => true, lost: () => {} });
+  let ms = 0;
+  for (const [text, key] of [["now 10%", "a"], ["now 20%", "b"], ["now 20%", "c"]] as const) {
+    assert.equal((await send(text, key)).queued, true, `${key} isn't taken as sent`);
+    await gate.flush(at((ms += 3 * MIN)));
+  }
+  assert.deepEqual(f.texts(), ["now 10%", "now 20%", "now 20%"]);
+  assert.equal((await send("now 20%", "c")).status, 0);
+  assert.equal(f.texts().length, 3, "the same answer again is known as sent");
+  // Through the record: 10% to 20%.
+  const g = setup();
+  const other = noticeGate(g.t3.run, { flushAfterMs: 0 });
+  await g.answer("10%");
+  await g.wake(other.run, 0);
+  await other.flush(at(0));
+  await g.change("20%");
+  await g.wake(other.run, 3 * MIN);
+  await other.flush(at(3 * MIN));
+  assert.equal(g.texts().length, 2);
+  assert.match(g.texts()[1] ?? "", /now answers: 20\..*answered: 10\./);
 });
 
 test("the board stops between the change and its wake: the next one sends it, once, saying what it replaces", async () => {

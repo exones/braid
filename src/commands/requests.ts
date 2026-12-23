@@ -12,7 +12,7 @@ import { loadBraids, type Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
 import { fetchBranchCached } from "../board/fetchcache.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
+import { readGithub, readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { answerFacts, type AnswerFacts, type FactReads } from "../board/answerfacts.js";
 import { mainCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
 import { normPath } from "../braids/worktrees.js";
@@ -895,13 +895,21 @@ const telling =
 
 export type AnswerOptions = RequestOptions & { readonly t3?: T3Runner };
 
-/** How `braid answer` reads the facts of a change: one `t3 thread show`, GitHub's pull requests, this checkout's briefs. */
-const factReads = (root: string, opts: AnswerOptions): FactReads => ({
-  thread: (id) => showThread(opts.t3 ?? runT3, root, id),
-  github: () => readGithub(root, opts.gh ?? runGh),
-  braid: (number) => braidHere(root, number),
-  lifecycle: () => loadLifecycle(root),
-});
+/**
+ * How `braid answer` reads the facts of a change: one `t3 thread show`, GitHub's pull requests as they are now (never from the short
+ * cache or an earlier read: a PR merged a moment ago must not read as open), this checkout's briefs. Each is read once.
+ */
+function factReads(root: string, opts: AnswerOptions): FactReads {
+  let thread: ReturnType<FactReads["thread"]> | undefined;
+  let github: ReturnType<FactReads["github"]> | undefined;
+  let lifecycle: ReturnType<FactReads["lifecycle"]> | undefined;
+  return {
+    thread: (id) => (thread ??= showThread(opts.t3 ?? runT3, root, id)),
+    github: () => (github ??= readPrStates(root, opts.gh ?? runGh)),
+    braid: (number) => braidHere(root, number),
+    lifecycle: () => (lifecycle ??= loadLifecycle(root)),
+  };
+}
 
 const factLines = (f: AnswerFacts | null): string => (f?.lines ?? []).map((l) => `  ${l}\n`).join("");
 
@@ -962,11 +970,15 @@ async function changeCommand(root: string, args: readonly string[], opts: Answer
   const ending = changeEnding(from, text, reason, command);
   // Refused before GitHub and T3 are asked; the write checks it again.
   ending(r);
-  const facts = await answerFacts(r, factReads(root, opts));
+  const reads = factReads(root, opts);
+  await answerFacts(r, reads);
   const recorder = str(values, "thread") ?? hostThread(opts);
   const lifecycle = loadLifecycle(root);
   const done = changedOver(endRequest(root, code, telling(ending, { recorder, follower: (x) => followerOf(x, lifecycle) }), closing(r)?.at), code, command);
   const last = closing(done.request);
+  // From the record as the write fetched it: another machine's board may have told the agent since this checkout last read it.
+  const before = { ...done.request, state: r.state, events: done.request.events.slice(0, last === null ? undefined : done.request.events.lastIndexOf(last)) };
+  const facts = await answerFacts(before, reads);
   return `${handleOf(done.request)} ${done.request.id}: ${r.state === "answered" ? "answer changed" : "answered late"} by ${WHO[last?.by ?? from]}: ${oneLine(last?.text ?? "")}\n${warned(done.warning)}Before the change:\n${factLines(facts)}`;
 }
 
@@ -988,6 +1000,8 @@ export type BoardReply = { readonly text: string } | { readonly close: "ack" | "
 
 /** What the page shows before a change (0194/B): `answerFacts`, with the board's own reads. A request that takes no change is refused with the reason. */
 export async function boardFacts(root: string, handle: string, reads: FactReads): Promise<{ readonly request: Request; readonly facts: AnswerFacts }> {
+  // Another machine's board may have told the agent a moment ago; offline, the local record is what there is.
+  await fetchBranchAsync(root, REQUESTS);
   const request = await boardRequest(root, handle, "Answer");
   const why = unchangeable(request);
   const facts = why === null ? await answerFacts(request, reads) : null;

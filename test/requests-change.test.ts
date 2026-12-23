@@ -2,6 +2,8 @@
 // change what, the facts shown before it, the check in the write, the merge that waits for it, and a programme closed by mistake.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { acceptCommand, git, load, world } from "./support/done-fixtures.ts";
 
@@ -10,6 +12,7 @@ const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Board: any = await load("../../dist/commands/board.js");
 const { answerFacts }: any = await load("../../dist/board/answerfacts.js");
+const { readGithub, setGithubClock }: any = await load("../../dist/board/github.js");
 const { closedBy }: any = await load("../../dist/braids/close.js");
 
 const ASKER = "33333333-aaaa-4bbb-8ccc-444444444444";
@@ -157,13 +160,17 @@ test("the facts: told or not, worked since, the PR and Done; what can't be read 
   const not = await facts(recordWith([ANSWER, OWED]));
   assert.deepEqual([not.told, not.worked], [null, "no"]);
   assert.equal(not.lines[0], "answered by the PM at 2026-12-23 01:10Z: A. Half-up (reason: cheaper)");
-  assert.ok(not.lines.includes("the agent wasn't told yet") && not.lines.includes("its thread hasn't worked since"), not.lines.join("\n"));
+  assert.ok(not.lines.includes("the agent wasn't told yet") && not.lines.includes("its thread hasn't changed in T3 since"), not.lines.join("\n"));
   assert.ok(!not.lines.includes(UNDOES_NOTHING), "it never had the old answer");
-  assert.ok(not.lines.includes("0002 has no PR on GitHub; 0002 is not Done"));
+  assert.ok(not.lines.includes("no PR of 0002 found on GitHub; 0002 is not Done"));
 
   const told = await facts(recordWith([ANSWER, OWED, WOKEN]), { thread: async () => ({ status: "completed", updatedAt: "2026-12-23T01:30:00.000Z" }) });
-  assert.deepEqual([told.told, told.worked], [WOKEN.at, "yes"]);
-  assert.ok(told.lines.includes("the agent was told at 2026-12-23 01:12Z") && told.lines.includes("its thread has worked since, last at 2026-12-23 01:30Z") && told.lines.includes(UNDOES_NOTHING), told.lines.join("\n"));
+  assert.deepEqual([told.told, told.worked], [WOKEN.at, "changed"]);
+  assert.ok(told.lines.includes("the agent was told at 2026-12-23 01:12Z") && told.lines.includes("its thread last changed in T3 at 2026-12-23 01:30Z: that may be work, a rename or a message") && told.lines.includes(UNDOES_NOTHING), told.lines.join("\n"));
+
+  assert.doesNotMatch(told.lines.join("\n"), /worked since/, "T3 also moves updatedAt for a rename or a message");
+  const running = await facts(recordWith([ANSWER, OWED, WOKEN]), { thread: async () => ({ status: "running", updatedAt: WOKEN.at }) });
+  assert.ok(running.worked === "yes" && running.lines.includes("its thread is working now"));
 
   const merged = await facts(recordWith([ANSWER, OWED, WOKEN]), { braid: () => braid("Done"), github: () => ({ status: { state: "ok" }, prs: new Map([["0002", { number: 6, state: "merged", mergedAt: "2026-12-23T01:40:00Z" }]]) }) });
   assert.ok(merged.lines.includes("PR #6 merged at 2026-12-23 01:40Z; 0002 is Done"), merged.lines.join("\n"));
@@ -177,16 +184,37 @@ test("the facts: told or not, worked since, the PR and Done; what can't be read 
   assert.equal(await facts(recordWith([])), null, "open");
 });
 
-test("the command line and the board's action give the same facts, from their own reads", async () => {
+test("a PR merged a moment ago reads as merged, on the command line and on the board, whatever either read before", async (t) => {
   const f = setup();
   const code = f.ask();
   await f.answer(code, "A");
-  f.w.prs[1]!.state = "MERGED";
-  const line = (await f.change(code, "B")).split("\n").find((l: string) => l.includes("PR #6"));
-  assert.match(line ?? "", /^ {2}PR #6 merged/);
+  // A clock that stands still: an earlier read never gets too old to be shared.
+  setGithubClock(() => 0);
+  t.after(() => setGithubClock());
   const src = Board.repoSources(f.w.root, f.w.opts.gh, f.w.opts.t3);
+  assert.equal(readGithub(f.w.root, f.w.opts.gh).prs.get("0002").state, "open");
+  assert.equal((await src.github()).prs.get("0002").state, "open", "the board's last refresh");
+  f.w.prs[1]!.state = "MERGED";
   const page = await src.action("answer")({ handle: code, facts: true });
   assert.ok(page.facts.lines.some((l: string) => l.startsWith("PR #6 merged")), page.facts.lines.join("\n"));
+  await assert.rejects(f.answer(code, "B"), /\n {2}PR #6 merged/);
+  assert.match(await f.change(code, "B"), /\n {2}PR #6 merged/);
+});
+
+test("an agent told by another machine's board reads as told, on the command line and on the board", async () => {
+  const f = setup();
+  const [first, second] = [f.ask(), f.ask()];
+  await f.answer(first, "A");
+  await f.answer(second, "A");
+  const told = (code: string): void => {
+    Rec.markAnswerWoken(f.w.worker, code, new Date().toISOString());
+    assert.equal(Rec.answerWoken(f.record(code)), false, "this checkout hasn't fetched the mark");
+  };
+  told(first);
+  const page = await Board.answerAction(() => new Map(), f.w.root, f.w.opts.t3)({ handle: first, facts: true });
+  assert.ok(page.facts.lines.some((l: string) => l.startsWith("the agent was told at ")), page.facts.lines.join("\n"));
+  told(second);
+  assert.match(await f.change(second, "B"), /\n {2}the agent was told at /);
 });
 
 test("records written before a request could be changed read the same: every kind of closed request, with its marks", () => {
@@ -212,6 +240,24 @@ test("records written before a request could be changed read the same: every kin
   }
 });
 
+test("a change made on a clock behind the date cut still reads as a change: the agent is owed it", () => {
+  const f = setup();
+  const code = Rec.openRequest(f.w.root, { id: "0002", kind: "question", text: "t", at: "2026-12-20T01:00:00.000Z", thread: ASKER }).code;
+  const at = "2026-12-20T01:10:00.000Z";
+  const tell = { recorder: null, follower: () => undefined };
+  Rec.endRequest(f.w.root, code, { state: "answered", who: "user", text: "A", at, tell });
+  Rec.markAnswerWoken(f.w.root, code, "2026-12-20T01:11:00.000Z");
+  Rec.endRequest(f.w.root, code, { state: "answered", who: "user", text: "B", at: "2026-12-20T02:00:00.000Z", tell }, at);
+  const r = f.record(code);
+  assert.deepEqual([Rec.closing(r).text, Rec.changed(r), Rec.answerWoken(r), Rec.owed(r, "asker") !== null], ["B", true, false, true]);
+});
+
+test("a programme closed twice before answers could be changed reads closed, as it did", () => {
+  const record = (day: string) => recordWith([["A. Close", "01:00"], ["B. Not yet", "02:00"]].map(([text, time]) => ({ event: "answered", at: `2026-12-${day}T${time}:00.000Z`, by: "user", text })), { item: "pm/x", kind: "decision", key: "programme-close" });
+  assert.equal(closedBy("x", [record("20")])?.at, "2026-12-20T01:00:00.000Z");
+  assert.equal(closedBy("x", [record("23")]), null, "a change since then reopens it");
+});
+
 test("braid accept --merge refuses while a changed answer on the item isn't delivered, and merges once it is", async () => {
   const f = setup();
   const head = f.w.headOf("braid/0002-story").slice(0, 7);
@@ -227,6 +273,18 @@ test("braid accept --merge refuses while a changed answer on the item isn't deli
   Rec.markAnswerWoken(f.w.root, code, new Date().toISOString());
   assert.match(await accept(), /merged PR #6/);
   assert.equal(f.w.merges.length, 1);
+});
+
+test("braid accept --merge refuses while the requests record can't be fetched", async () => {
+  const f = setup();
+  const code = f.ask();
+  await f.answer(code, "A");
+  const head = f.w.headOf("braid/0002-story").slice(0, 7);
+  Rec.markAnswerWoken(f.w.worker, code, new Date().toISOString());
+  // Only the fetch of the record fails: another process holds its tracking ref.
+  writeFileSync(join(f.w.root, ".git", "refs", "remotes", "origin", "braid-requests.lock"), "");
+  await assert.rejects(acceptCommand(f.w.root, ["0002", "--head", head, "--merge"], f.w.opts), /not merged: the requests record can't be fetched/);
+  assert.equal(f.w.merges.length, 0);
 });
 
 test("an answer changed while the merge waits for its turn is seen right before the merge; a first answer holds up nothing", async () => {
