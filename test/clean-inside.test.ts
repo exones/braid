@@ -10,6 +10,7 @@ import { cleanCommand, git, load, repo, src } from "./support/start-fixtures.ts"
 // deletes it. Real repositories in the scratch folder; `nested/`, `linked`, `node_modules` and `dist/` are ignored in every one of them.
 
 const { worktreeKept, publicWhy } = (await load("../../dist/braids/remove-worktree.js")) as { worktreeKept: (root: string, path: string) => string | null; publicWhy: (why: string) => string };
+const { loadRecord } = (await load("../../dist/braids/requests.js")) as { loadRecord: (root: string) => { requests: { key?: string; state: string; context?: string }[] } };
 const { spyOnGit } = (await load("../../dist/braids/gitio.js")) as { spyOnGit: (observer: ((args: readonly string[]) => void) | undefined) => void };
 
 const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
@@ -68,7 +69,8 @@ async function stays(w: Scene, args: string[], why: RegExp): Promise<void> {
     assert.ok(existsSync(join(w.item, "BRAID.md")), out);
   }
 }
-const asks = /ask(ed)? you|cleanup request/;
+/** What the open cleanup request says, or null when none is open. */
+const request = (w: Scene): string | null => loadRecord(w.root).requests.find((q) => q.key === "cleanup" && q.state === "open")?.context ?? null;
 async function goes(w: Scene, args: string[]): Promise<void> {
   const out = await run(w, [...args, "--yes"]);
   assert.match(out, /^removed 0001\/A: worktree /m, out);
@@ -87,7 +89,11 @@ test("a worktree of the repository in an ignored folder keeps the finished workt
       await stays(w, args, /another worktree of this repository is inside it: \S*nested\/deep\/inner/i);
       assert.equal(existsSync(join(inner, "UNSAVED.txt")), work);
       assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "another worktree of this repository is inside it");
-      assert.doesNotMatch(await run(w, [...args, "--yes"]), asks, "the inner one's own rules settle it");
+      if (args === WHOLE) {
+        // Nothing records the inner one, so clean never removes it: the user hears of the outer one, and nothing of the inner one is published.
+        assert.match(request(w) ?? "", /^- 0001-A \(0001\/A\): another worktree of this repository is inside it$/m);
+        assert.doesNotMatch(request(w) ?? "", /nested/);
+      }
       git(w.root, "worktree", "remove", "--force", inner);
       await goes(w, args);
     }
@@ -284,8 +290,11 @@ test("a clone in an ignored folder with a worktree of its own outside the folder
     await stays(w, args, /the repository nested\/lib in an ignored folder has a worktree of its own outside the folder \(\S*elsewhere\)/i);
     assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "a repository in an ignored folder of it has a worktree of its own outside the folder");
     assert.equal(git(outside, "log", "-1", "--format=%s"), "only here");
-    // Its record stays in the clone; a worktree that is gone doesn't count.
+    // Its record stays in the clone. Locked, it may be on a drive that isn't there; one that is just gone doesn't count.
+    git(inner, "worktree", "lock", outside);
     rmSync(outside, { recursive: true, force: true });
+    assert.match(worktreeKept(w.root, w.item) ?? "", /has a worktree of its own outside the folder/);
+    rmSync(join(inner, ".git", "worktrees", "elsewhere", "locked"));
     await goes(w, args);
   }
 });

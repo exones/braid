@@ -295,7 +295,7 @@ function stashAbsent(dir: string): boolean {
 }
 
 /**
- * A worktree of the repository at `dir` that is there, outside `outer`, when the git dir it needs goes with `outer` (0088/Q): its index and its own commits are in that git
+ * A worktree of the repository at `dir` that is there or locked (its drive may be away), outside `outer`, when the git dir it needs goes with `outer` (0088/Q): its index and its own commits are in that git
  * dir. Null when there is none; one inside `outer` is judged where it lies. A submodule's git dir always goes. By files, unless they show worktrees.
  */
 function usedOutside(dir: string, outer: string, kind: Kind): string | null {
@@ -308,7 +308,7 @@ function usedOutside(dir: string, outer: string, kind: Kind): string | null {
   if (common === "") {
     return "or git can't say so";
   }
-  return kind === SUBMODULE || within(common) ? (worktreeRecords(common).find((r) => existsSync(r.folder) && !within(r.folder))?.folder ?? null) : null;
+  return kind === SUBMODULE || within(common) ? (worktreeRecords(common).find((r) => (existsSync(r.folder) || existsSync(join(r.record, "locked"))) && !within(r.folder))?.folder ?? null) : null;
 }
 
 /**
@@ -631,7 +631,7 @@ export function notLinkedWorktree(root: string, path: string): string | null {
   }
   const inner = folders.find((f, i) => listed[i]?.startsWith(`${p}/`) && existsSync(f));
   if (inner !== undefined) {
-    return notePublic(`${HOLDS_WORKTREE}: ${inner}`, HOLDS_WORKTREE);
+    return notePublic(`another worktree of this repository is inside it: ${inner}`, "another worktree of this repository is inside it");
   }
   // Without its `.git`, git run there answers for another checkout; the record that names the folder says whose it is (0097/B).
   if (halfDeleted(root, path) !== null) {
@@ -660,9 +660,6 @@ export type Removal = { readonly removed: true } | { readonly removed: false; re
 
 /** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
 export const BUSY = "busy, retry later";
-
-/** How the reason starts that another worktree of the repository lies in the folder: that one's own rules settle it, not the user (0088/Q). */
-export const HOLDS_WORKTREE = "another worktree of this repository is inside it";
 
 /** Git's warning for a folder it can't open (a path past Windows' 260 characters without `core.longpaths`, no permission); it still exits 0. */
 export const UNOPENED = /^warning: could not open directory/m;
