@@ -3,6 +3,7 @@
 // the wait spread over the workers. A dry run hands the pool each worktree as it learns the run will judge it, goes on with its other
 // reads meanwhile, and reads the answers back in its usual order.
 import { Worker } from "node:worker_threads";
+import { notePublic } from "./remove-worktree.js";
 
 /** What a worker is asked and answers. */
 export interface CheckJob {
@@ -14,6 +15,8 @@ export interface CheckAnswer {
   readonly id: number;
   /** `worktreeKept(root, path)`: why the worktree stays, or null. */
   readonly why: string | null;
+  /** What of `why` may be published (the worker's own registry isn't seen here). */
+  readonly publicWhy?: string;
   /** Set when the check itself threw: the caller asks in its own thread instead. */
   readonly error?: string;
 }
@@ -66,6 +69,9 @@ export class CheckPool {
       this.workers.push(w);
       worker.on("message", (a: CheckAnswer) => {
         if (w.job !== undefined && a.error === undefined) {
+          if (a.why !== null && a.publicWhy !== undefined) {
+            notePublic(a.why, a.publicWhy);
+          }
           this.answers.set(w.job.path, a.why);
           this.done(w.job.path, a.why);
         }

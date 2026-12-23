@@ -14,6 +14,7 @@ const Inbox: any = await load("../../dist/commands/inbox.js");
 const Moves: any = await load("../../dist/commands/moves.js");
 const Wait: any = await load("../../dist/commands/waitfor.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
+const Edit: any = await load("../../dist/commands/edit.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 
@@ -157,6 +158,7 @@ test("every command that publishes a text refuses each kind, naming the field an
     ["note", "the note", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", t])],
     ["note --ref", "--ref", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", "clean", "--ref", t])],
     ["inbox drop", "--why", "braid-inbox", (t) => Inbox.inboxCommand(w.root, ["drop", entry, "--why", t])],
+    ["new", "the title", "braid-requests", async (t) => Edit.newBraid(w.root, [t])],
     ["drop", "--why", "braid-requests", (t) => Moves.dropCommand(w.root, ["0002", "--why", t], w.opts)],
     ["wait --for pm", "what the braid waits for", "pm/demo", (t) => Wait.waitForCommand(w.root, ["1", t, "--for", "pm"], { gh: w.opts.gh, env: {} })],
     ["hold", "the hold's words", "braid-requests", (t) => Pauses.holdCommand(w.root, ["1", t, "--thread", THREAD], w.opts)],

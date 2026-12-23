@@ -1,7 +1,8 @@
 // The one check of text a person or an agent gives for a record branch (0162/C for holds, 0093/B for every command): `braid-requests`,
 // `braid-inbox` and `pm/<slug>` are public, so a text that names a local path, this machine's user or host name, a Tailscale name or an
 // IP address is refused before anything is written, naming the words found. It sits where the text enters, never in the record write:
-// what the board writes itself, and marks on records already there, are never refused. It knows only this machine's names: another
+// what the board writes itself, and marks on records already there, are never refused. An agent's question in T3, which the board copies, can't be
+// refused either: a neutral line takes its place (src/board/t3-requests.ts, 0093/D). It knows only this machine's names: another
 // person's name, a client's or another machine's bare name passes, so a passed check is no promise that the text is clean.
 import { hostname, userInfo } from "node:os";
 import { localPrefixes, pathsIn } from "./cleanup-request.js";
