@@ -6,6 +6,13 @@
       "at": "2026-12-23T04:27:08.957Z",
       "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
       "branch": "braid/0191/A-braid-new-reserves-its-number-on-origin"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-23T19:28:44.347Z",
+      "head": "9dd721c4cc878f15ef25d3341450ecf2c4b8f82b",
+      "review": "https://github.com/exones/braid/pull/698#issuecomment-8005701589",
+      "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f"
     }
   ]
 }
