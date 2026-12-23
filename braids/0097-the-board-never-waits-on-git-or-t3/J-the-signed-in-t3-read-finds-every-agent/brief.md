@@ -57,6 +57,8 @@ It ran 16 agent situations × 4 commands × 3 ways (`main`, the command line, si
 - Tests and trials never touch the real T3 sign-in, the real T3 threads or the real board: a stub server, a replaced secret store, stand-ins for `gh` and `t3`, and no `braid board service` command in any form.
 - 0097/B (braid clean ends in seconds, #656) and 0097/D (The board's event loop never blocks, #676) wait for this strand and are checked against it afterwards; don't edit their branches.
 - The coordinator takes `main` into the braid branch, not this strand.
+- The PM (2026-12-23, clever-lantern-9nte), for `braid clean`: the `holder` function in `src/commands/clean.ts` stays as it is. When T3 can't be read, `holder` takes that as no running thread, so clean still removes a merged item's worktree; 0088/K (braid clean never removes a folder an idle T3 thread still has) closes that gap through T3's own database. In the table, the clean cells with an unreadable T3 keep `main`'s answer, and report.md names them as a known gap that 0088/K owns.
+- Still this strand's for clean: an incomplete read (a list cut off after 100 pages, a refused thread read, a passed limit) reaches clean as "T3 could not be read", never as a complete list without running threads; signed in, clean finds the same running agents as `main`.
 
 ## Out of scope
 

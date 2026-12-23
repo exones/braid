@@ -34,6 +34,9 @@ const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null &&
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const idOf = (t: Json): string | null => str(t["threadId"]);
 
+/** The code of the error for a list that doesn't end in `MAX_PAGES`. */
+export const LIST_CUT_OFF = "list_cut_off";
+
 /** Every page of a list tool; `field` names the array. A list that doesn't end in `MAX_PAGES` throws: a part of it is no answer (0097/J). */
 async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>): Promise<Json[]> {
   const out: Json[] = [];
@@ -50,7 +53,7 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
       return out;
     }
   }
-  throw new McpError("error", `T3 MCP tool ${tool}: the list didn't end after ${MAX_PAGES} pages`);
+  throw new McpError("error", `T3 MCP tool ${tool}: the list didn't end after ${MAX_PAGES} pages`, LIST_CUT_OFF);
 }
 
 /** The live threads of every project, subagents included. */

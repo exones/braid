@@ -284,9 +284,9 @@ export async function readItem(root: string, number: string, command: string, sr
     if (others.length === 0) {
       return mine;
     }
-    const rows = src.threads === undefined ? null : await src.threads();
-    if (rows === null) {
-      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in)`);
+    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads();
+    if ("why" in rows) {
+      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
       return [...mine, ...others];
     }
     // A row that doesn't say which tasks are pending can't be called idle: its `show` is asked.

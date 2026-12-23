@@ -217,7 +217,7 @@ const U = "goes on, unread";
 const REFUSED: Partial<Record<Command, Answer>> = { next: U, start: U, launch: U, drop: U, accept: "unread", clean: "unread" };
 /**
  * The cells that differ from `main` on purpose: `main` took a thread T3 refused to show for one that doesn't run. A command now says it is unread;
- * `accept` refuses as it does when T3 can't be read, and `clean` keeps a recorded child's checkout.
+ * `accept` refuses as it does when T3 can't be read, and `clean` treats T3 as not read. A merged item's own worktree still goes then, as on `main`, with a note: 0088/K closes that.
  */
 const ON_PURPOSE: Readonly<Record<string, Partial<Record<Command, Answer>>>> = {
   "child: running, its read refused": REFUSED,
