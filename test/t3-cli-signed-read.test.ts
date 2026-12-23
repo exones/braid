@@ -397,7 +397,7 @@ test("status, next, accept and drop say the same over the sign-in and the t3 com
         await statusCommand(w.root, ["0001"], src),
         await statusCommand(w.root, ["0002"], src),
         await nextCommand(w.root, ["0001"], src),
-        await refused(acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first")], src)),
+        await refused(acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first"), "--merge"], src)),
         await refused(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], src)),
         await refused(dropCommand(w.root, ["0001/A", "--why", "x"], src)),
         await refused(dropCommand(w.root, ["0003", "--why", "x"], src)),

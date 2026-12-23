@@ -162,6 +162,16 @@ for (const value of ["off", "of", "own:", "own:a/b", MOCK_TOKEN]) {
   });
 }
 
+test("braid t3 logout in a scratch setup leaves braid's sign-in in the store, with off and with an entry of its own", async () => {
+  for (const value of ["off", "own:check-1"]) {
+    await under(value, "http://127.0.0.1:9/mcp", async () => {
+      await t3Command(["logout"]).catch(() => {});
+      assert.equal(vault.entries.has(REAL), true, `BRAID_T3=${value}: braid's entry was deleted`);
+      assert.equal(vault.opened.includes(REAL), false, `BRAID_T3=${value}: braid's entry was opened`);
+    });
+  }
+});
+
 test("BRAID_T3 own:<name>: the setup reads, writes and deletes its own entry only, and starts no t3 process", async () => {
   const w = world();
   const t3 = await mockFor(w);
