@@ -3,7 +3,7 @@
 // synchronously, the log says each minute how long the loop was held, and thread reads come under a cap (zqfe, d1zk).
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import fs, { mkdirSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join, resolve } from "node:path";
 import { after, mock, test } from "node:test";
@@ -19,6 +19,7 @@ const { snoozeTeller }: any = await load("../../dist/board/snoozetell.js");
 const { repoHandoffs }: any = await load("../../dist/board/valve.js");
 const { failureReader }: any = await load("../../dist/board/failure.js");
 const { readT3 }: any = await load("../../dist/board/t3.js");
+const { combine, projectInfo }: any = await load("../../dist/board/combined.js");
 const { demoBraids }: any = await load("../../dist/board/demo.js");
 
 const ASKER = "22222222-aaaa-4bbb-8ccc-333333333333";
@@ -189,4 +190,92 @@ test("a board's first read shows 12 records, the newest first, and names the oth
   const all = readOf("c");
   await all.read();
   assert.equal(all.shown.length, 30);
+});
+
+const idle = (_root: string, args: readonly string[]) => Promise.resolve(ok(args[1] === "list" ? [] : {}));
+
+test("an answer asked for again is not turned into JSON again, says what the board says now, and a refresh replaces it", async () => {
+  const w = world();
+  const web = join(scratch, "web-json");
+  mkdirSync(web, { recursive: true });
+  writeFileSync(join(web, "index.html"), "<p>board</p>");
+  const src = board.repoSources(w.root, w.opts.gh, idle);
+  const started = await board.startBoardWith(() => [{ name: "one", src }], web, 600_000);
+  after(() => started.close());
+  const original = JSON.stringify;
+  let written = 0;
+  const get = async (path: string): Promise<{ body: any; written: number }> => {
+    written = 0;
+    const r = await fetch(`${started.url}${path}`, { headers: { "x-braid-token": started.token } });
+    const text = await r.text();
+    assert.equal(r.status, 200, text);
+    return { body: JSON.parse(text), written };
+  };
+  await get("api/all");
+  mock.method(JSON, "stringify", (...args: any[]) => {
+    const text = (original as any)(...args);
+    written += typeof text === "string" ? text.length : 0;
+    return text;
+  });
+  try {
+    const again = await get("api/all");
+    const size = original(again.body).length;
+    assert.ok(size > 1000 && again.written < size / 10, `${again.written} of ${size} characters written again`);
+    const listed = await get("api/projects");
+    assert.ok(listed.written < original(listed.body).length / 10, `${listed.written} characters written again`);
+    // The same facts as the plain functions give from the same board, whatever was kept.
+    const one = await get("api/board?project=one");
+    const held = [{ name: "one", repo: src.repo, board: one.body, readAt: Date.parse(one.body.readAt), failure: null, problems: [] }];
+    const plain = (v: unknown) => JSON.parse(original(v));
+    const { ageMs, ...info } = again.body.projects[0];
+    const { ageMs: _now, ...expected } = plain(projectInfo(held[0]));
+    assert.ok(Number.isInteger(ageMs) && ageMs >= 0);
+    assert.deepEqual(info, expected);
+    assert.deepEqual(listed.body.projects[0].counts, expected.counts);
+    const { projects: _p, ...rest } = again.body;
+    const { projects: _q, ...want } = plain(combine(held, false));
+    // The programmes of `/api/board` are tagged already; tagging them again changes nothing.
+    assert.deepEqual(rest, { ...want, t3SignIn: null });
+    // The age is of the answer, not of the kept entry.
+    await new Promise((done) => setTimeout(done, 30));
+    assert.ok((await get("api/projects")).body.projects[0].ageMs > ageMs);
+    // Another choice of projects is another answer.
+    assert.deepEqual((await get("api/all?projects=gone")).body.braids, []);
+    assert.deepEqual((await get("api/all?projects=one,gone")).body.missing, ["gone"]);
+    const file = join(w.root, "braids/0002-story/brief.md");
+    writeFileSync(file, fs.readFileSync(file, "utf8").replace("T 0002", "Renamed"));
+    git(w.root, "branch", "-D", "-r", "origin/braid/0002-story");
+    const fresh = await get("api/all?fresh=1");
+    assert.equal(fresh.body.braids.find((b: any) => b.id === "0002").title, "Renamed");
+  } finally {
+    mock.restoreAll();
+  }
+});
+
+test("one read of the board reads .braid/resumed.json at most twice per programme, however many cards ask whether it is held", async () => {
+  const w = world();
+  const dir = join(mkdtempSync(join(scratch, "pm-")), "pm");
+  git(w.root, "worktree", "add", "-q", "-b", "pm/p", dir, "origin/main");
+  mkdirSync(join(dir, "pm"), { recursive: true });
+  writeFileSync(join(dir, "pm", "p.md"), ["---", "programme: p", "title: P", "goal: g", `thread: ${ASKER}`, "state: held", "rows:", "  - P1 | 0001 | One | running", "  - P2 | 0002 | Two | running", "---", ""].join("\n"));
+  git(dir, "add", "pm/p.md");
+  git(dir, "commit", "-q", "-m", "plan");
+  git(dir, "push", "-q", "-u", "origin", "pm/p");
+  const src = board.repoSources(w.root, w.opts.gh, idle);
+  let reads = 0;
+  const original = fs.readFileSync as any;
+  mock.method(fs as any, "readFileSync", (...args: any[]) => {
+    reads += String(args[0]).endsWith("resumed.json") ? 1 : 0;
+    return original(...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    const good = await feedMod.readSnapshot(src, true);
+    assert.equal(good.ok, true, String(good.error));
+    assert.deepEqual(good.board.programmes.map((p: any) => p.slug), ["p"]);
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  assert.ok(reads >= 1 && reads <= 2, `${reads} reads`);
 });

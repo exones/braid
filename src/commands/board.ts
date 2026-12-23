@@ -111,6 +111,25 @@ function bytesOf(value: object): Buffer {
   return bytes;
 }
 
+/** Each project's entry in the project list as JSON without its age, the one part that isn't of its snapshot. */
+const infos = new WeakMap<object, { readonly of: readonly unknown[]; readonly text: string }>();
+/** `projectInfo` of each project as a JSON list: the inbox in it is most of the bytes, so an entry is written once per snapshot (0097/D). */
+function infosJson(all: readonly Held[], now: number): string {
+  const one = (h: Held): string => {
+    if (h.board === undefined) {
+      return JSON.stringify(projectInfo(h, now));
+    }
+    const of = [h.name, h.readAt, h.failure];
+    let had = infos.get(h.board);
+    if (had === undefined || !had.of.every((x, i) => x === of[i])) {
+      had = { of, text: JSON.stringify({ ...projectInfo(h, now), ageMs: undefined }).slice(0, -1) };
+      infos.set(h.board, had);
+    }
+    return `${had.text},"ageMs":${h.readAt === null ? "null" : Math.max(0, now - h.readAt)}}`;
+  };
+  return `[${all.map(one).join(",")}]`;
+}
+
 /** Where the board gets its data: the repository, `gh` and `t3`, or the built-in samples. */
 export interface Sources {
   readonly repo: string;
@@ -1166,13 +1185,13 @@ export function startBoardWith(
       await Promise.all(chosen.map(([, f]) => f.ready(fresh)));
       const now = Date.now();
       const all = await Promise.all(chosen.map(([n, f]) => held(n, f)));
-      const own = { remote, projects: all.map((h) => projectInfo(h, now)) };
+      const own = `{"remote":${remote},"projects":${infosJson(all, now)}`;
       if (url.pathname === "/api/projects") {
-        return json(200, own);
+        return { status: 200, body: `${own}}` };
       }
       // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
-      const head = JSON.stringify({ ...own, missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
-      return { status: 200, body: Buffer.concat([Buffer.from(`${head.slice(0, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
+      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
+      return { status: 200, body: Buffer.concat([Buffer.from(`${own},${head.slice(1, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
@@ -1188,7 +1207,7 @@ export function startBoardWith(
         if (url.pathname === "/api/metrics/drill") {
           return metricsDrill(programme, days, url.searchParams.get("group"), url.searchParams.get("provider"));
         }
-        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1" });
+        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1", reuse: !fresh });
       });
       return typeof view === "object" && view !== null ? { status: 200, body: bytesOf(view) } : json(200, view);
     }

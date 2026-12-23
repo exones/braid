@@ -28,6 +28,6 @@ for (const l of labels) {
   for (const path of [...new Set(answers.map((a) => a.path))]) {
     const v = answers.filter((a) => a.path === path);
     const ms = v.map((a) => Math.round(a.ms));
-    console.log(`  ${path}: n ${v.length}, not 200: ${v.filter((a) => a.status !== 200).length}, p50 ${pct(ms, 50)}, p95 ${pct(ms, 95)}, p99 ${pct(ms, 99)}, max ${Math.max(...ms)} ms`);
+    console.log(`  ${path}: n ${v.length}, not 200: ${v.filter((a) => a.status !== 200).length}, bytes ${pct(v.map((a) => a.bytes ?? 0), 50)}${path === "/api/metrics" && pct(v.map((a) => a.bytes ?? 0), 50) < 1000 ? " (AN EMPTY PAGE: the trace database wasn't read)" : ""}, p50 ${pct(ms, 50)}, p95 ${pct(ms, 95)}, p99 ${pct(ms, 99)}, max ${Math.max(...ms)} ms`);
   }
 }
