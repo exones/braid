@@ -1,0 +1,11 @@
+{
+  "id": "0093/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T22:43:18.196Z",
+      "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
+      "branch": "braid/0093/E-the-new-test-files-import-the-git-pin"
+    }
+  ]
+}
