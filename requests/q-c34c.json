@@ -27,6 +27,13 @@
       "by": "coordinator",
       "text": "2026-12-23T09:00:00.000Z",
       "reason": "PR #677 is ready: reviewed, CI green, live check passed. It changes skills, so only the user merges it (calm-kitten-it15, asked at night). 10:00 is a guess for the morning, not a promise; nothing is left to do on 0093's side."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T09:00:30.638Z",
+      "by": "board",
+      "text": "sent to the PM",
+      "reason": "missed its estimate 10:00"
     }
   ]
 }
