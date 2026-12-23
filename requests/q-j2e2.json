@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-23T21:03:18.621Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T21:39:39.026Z",
+      "by": "coordinator",
+      "text": "#732 contains all of #715 and is merged alone instead (the PM's order)"
     }
   ]
 }
