@@ -30,7 +30,6 @@ Expected size: about 40 changed lines in 6 to 8 Markdown files, no code.
   - The lines on the test picker and the quick gate as a worker's duty go.
 - The docs that repeat the old rule: `docs/development.md`, `AGENTS.md`, `README.md`, `docs/getting-started.md`, and any other a search finds (`npm run verify`, "quick gate", "worker gate", "test picker"). `npm run verify`, `-List` and `-Tests` still exist and are still described, as tools a person may use, no longer as what a worker runs.
 - `docs/decisions.md`: a new row D0192.2, with the older rows it changes (D0087.1, D0087.2, D0123.1) marked the way this file marks changed rows, and the dated line in `docs/decisions-history.md`.
-- The braid's `report.md`, "What changed" at the top: it calls the skill lines' PR "this braid's final PR"; they went to `main` early in PR #713. In "Verified", "this PR" and "the re-check on the PR" mean PR #685: name it.
 
 ## Already decided
 
@@ -52,19 +51,27 @@ Expected size: about 40 changed lines in 6 to 8 Markdown files, no code.
 - Two texts disagree, and an agent follows the old one: the search in the second box finds no text left that tells an agent to run a suite or a set of tests locally.
 - A test that parses the repository's `BRAID.md` fails on the new gate: CI shows it.
 
+## Plan
+
+1. `BRAID.md`: the gate becomes the type check; four short lines replace the four on the picker, the gates and `verify:full`.
+2. The docs a search finds: AGENTS.md, README.md, docs/development.md, getting-started, cli, roadmap.
+3. D0192.2, the former rows of D0087.1, D0087.2 and D0123.1, and the dated line.
+4. The type check through `braid gate`; no local test. CI is the test proof.
+5. Compare the skills with the rule and list the contradictions in report.md.
+
 ## Completion
 
-- [ ] `BRAID.md` names the type check as `gate.worker` and holds the rule for workers, reviewers and live checkers, with what stays unchanged
+- [x] `BRAID.md` names the type check as `gate.worker` and holds the rule for workers, reviewers and live checkers, with what stays unchanged
   Proof: the diff; `braid gate` in the checkout runs the type check and exits 0 (this is not a test run).
-- [ ] No text in this repository's own docs still tells an agent to run a test suite or a chosen set of test files locally
+- [x] No text in this repository's own docs still tells an agent to run a test suite or a chosen set of test files locally
   Proof: the search and its remaining hits, each explained, in report.md.
-- [ ] Every place where a skill's text contradicts the rule is named, with the file, the line and what it says, or report.md says there is none
+- [x] Every place where a skill's text contradicts the rule is named, with the file, the line and what it says, or report.md says there is none
   Proof: the list in report.md; the skills read are named.
-- [ ] A decision row and its dated line record the rule, its reason and the rows it changes
+- [x] A decision row and its dated line record the rule, its reason and the rows it changes
   Proof: the diff of `docs/decisions.md` and `docs/decisions-history.md`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's exit code in report.md's Verified section; CI's full suite on the PR's head is the test proof.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

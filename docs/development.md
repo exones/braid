@@ -23,7 +23,7 @@ $nodeDir = pwsh -NoProfile -File .\scripts\Install-NodeToolchain.ps1
 $env:Path = "$nodeDir;$env:Path"
 node --version
 npm ci
-npm run verify
+npm run typecheck
 ```
 
 The installer writes progress to stderr and only the toolchain directory to stdout. `node --version` prints the selected Node.js version: any compatible 26.x already on `PATH`, or `v26.13.0` for the Windows fallback.
@@ -38,19 +38,21 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 After `npm run build`, run `node dist/cli.js <command>`, for example `node dist/cli.js help`. The commands and exit codes are in [the CLI reference](cli.md).
 
-Focused tests: `npm run build && node --test test/<file>.test.ts`. Pester suites: `pwsh -NoProfile -File scripts/Test-Pester.ps1`. New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
+One test file: `npm run build`, then `npm run test -- test/<file>.test.ts` (a wrong file name runs every test). An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). Pester suites, which CI runs: `pwsh -NoProfile -File scripts/Test-Pester.ps1`. New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
 
 ## The gates
 
-Both gates run `scripts/Verify.ps1`, which selects the toolchain first.
+CI runs the test suites; agents don't run them on the user's computer (D0192.2). `gate.worker` in [BRAID.md](../BRAID.md) is `npm run typecheck`, before every PR. While writing, a worker may also run the one test file it works on, one at a time: `braid gate -- npm run test -- test/<file>.test.ts` after a build. The proof is CI's full suite on the PR's final code: nothing merges before it is green. `gate.braid` is `none` (D0087.2).
 
-`npm run verify` is the offline quick gate, `gate.worker` in [BRAID.md](../BRAID.md): a worker runs it before every PR it opens and never runs the full suite locally. The picker's list is a suggestion and the worker decides: it runs `npm run verify -- -List` first, adds the tests its change reaches beyond imports, drops clear misses, runs the set with `npm run verify -- -Tests <files>` and names what it added or dropped in its report. When a shared file makes the suggestion every test, the same judgment applies (the tests of the files it changed and a few heavy users of the shared file), and CI runs the rest (D0123.1). `gate.braid` is `none`: a braid branch's PR into `main` runs no local gate, and CI runs the full suite on every PR (D0087.2). It runs:
+`npm run verify` and `npm run verify:full` are for a person who wants more before pushing, and for CI. Both run `scripts/Verify.ps1`, which selects the toolchain first.
+
+`npm run verify` is the offline quick gate. `npm run verify -- -List` shows the tests it would run, and `npm run verify -- -Tests <files>` runs the ones you name instead. It runs:
 
 1. Tracked Markdown relative links and heading anchors, using pinned `remark-cli` and `remark-validate-links`. The check runs with its working directory set to the repository being scanned. `inspiration/` and external URLs are excluded. Paths listed as frozen in `scripts/markdown-link-exclusions.json` (closed records kept as written) are not link-checked, but their text still is. A skill under `.agents/skills/<name>/` must not link outside its own folder, except to another braid skill, and must not name a path starting with `docs/`, `src/`, `scripts/`, `test/` or `../../` in backticks (the bare `docs/` is allowed): it is installed without this repository (D0119.1).
 2. Tracked-text LF line endings and trailing whitespace, with `git grep` over index blobs and over the worktree, so a clean checkout and a local edit are both covered. Binary files and files whose `text` attribute is unset are skipped.
 3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and the tests [picked for the branch's changes](#which-tests-the-quick-gate-runs) (or only the files named with `-Tests`), run by `scripts/Test-Node.ps1` with `--test-concurrency` at half the cores so a gate leaves room for the board (no cap when `CI` is set). `npm run verify -- -All` runs every suite under `test/` instead.
 
-On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly. The quick gate takes about 2 minutes for a leaf module (4 test files) and 8 to 10 minutes for a hub such as `src/braids/store.ts` (79 of 94 test files), measured on a loaded machine (0087/C); an agent waits for it once, with a limit of about twice that.
+`braid gate` runs the worker gate, or the command after `--`, with at most two at a time on one machine ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly. `npm run verify` takes about 2 minutes for a leaf module (4 test files) and 8 to 10 minutes for a hub such as `src/braids/store.ts` (79 of 94 test files), measured on a loaded machine (0087/C).
 
 `npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`, with the same cap) and adds the tooling tests and the package proof:
 
@@ -61,13 +63,13 @@ On a machine where several gates may start at once, `braid gate` runs this gate 
   - `Install-NodeToolchain.Store.Tests.ps1`: PATH precedence, shared-store reuse, checksum and metadata failures, concurrency, lock timeout and interruption, in disposable roots without downloading Node.js.
 - `scripts/Test-Package.ps1`, which rebuilds, runs `npm pack --ignore-scripts`, installs that exact tarball in a temporary directory outside this checkout, and runs `braid --version` and `braid help` through the installed executable.
 
-Run `verify:full` locally only on request or before a release, and when you change those tools, `.npmrc`, packaging or the release workflow. External skill validators are not part of either gate; run them when a change edits skill content.
+An agent runs `verify:full` locally only when the user asks, also for a change to those tools, `.npmrc`, packaging or the release workflow: CI runs it on the PR. External skill validators are not part of either gate; run them when a change edits skill content.
 
 Both stop on the first native command with a nonzero exit code and return that code. Dependencies must already be installed with `npm ci`. A dirty worktree is a pre-commit probe. GitHub Actions sets `BRAID_REQUIRE_CLEAN=1`, so the hosted pack must come from a clean checkout. The tarball and its provenance file are written to `artifacts/package/` and are not committed.
 
 ### Which tests the quick gate runs
 
-`scripts/Select-Tests.ps1` picks them from the import lines, and prints each picked file with the import chain that picked it, or why it runs everything. The pick is a suggestion; the worker decides which tests to run:
+`scripts/Select-Tests.ps1` picks them from the import lines, and prints each picked file with the import chain that picked it, or why it runs everything. The pick is a suggestion; the person running it decides (agents run neither the pick nor a set of their own, D0192.2):
 
 - `npm run verify -- -List` prints the suggestion (each test with its reason, sorted, or the shared files that make it every test) and runs nothing else: no docs gate, typecheck, build or tests. `pwsh -NoProfile -File scripts/Select-Tests.ps1` prints the same.
 - `npm run verify -- -Tests test/a.test.ts,test/b.test.ts` (comma-separated, no spaces, from the repository root: a space-separated list is rejected, and so is a list that names no file) runs the docs gate, typecheck and build as usual, then only those files, with no pick. A missing file fails at once with its name. `-All` still runs every suite.
@@ -112,4 +114,4 @@ The workflow uses pinned checkout, setup-node and upload-artifact actions and th
 
 ## Contributing
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and PRs are merged with merge commits. Run `npm run verify` before every PR. Keep code and scripts cross-platform: CI runs on Windows and Ubuntu.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and PRs are merged with merge commits. Run `npm run typecheck` before every PR; CI runs the tests on it, and `npm run verify` runs the likely ones locally if you want them sooner. Agents follow [BRAID.md](../BRAID.md). Keep code and scripts cross-platform: CI runs on Windows and Ubuntu.
