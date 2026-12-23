@@ -36,15 +36,15 @@ Expected size: 0 to about 120 lines in 5 files.
 
 ## Completion
 
-- [ ] An ask of `--kind decision` and a handover are counted in a used clone, on main and on this branch, and either meet 18 and 23 or the report says what is left and why
+- [x] An ask of `--kind decision` and a handover are counted in a used clone, on main and on this branch, and either meet 18 and 23 or the report says what is left and why
   Proof: the earlier counts (`run/counts.csv`), plus the CI test `test/ask-handover-processes.test.ts` that pins the number of git processes of both commands on a generated project; the final counts in a real clone are expected, not measured.
-- [ ] The "blocks …" line prints the same text as before for a braid and a dependency that exist only on a branch
+- [x] The "blocks …" line prints the same text as before for a braid and a dependency that exist only on a branch
   Proof: a test with both, whose text equals main's; without a code change, report.md says so and this box is met by that.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the PR's checks at its head; report.md says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan

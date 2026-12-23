@@ -18,7 +18,7 @@ Every `git` process (`GIT_TRACE2_EVENT`, git's own children included) in a used 
 | `ask --kind decision` | 28 (1 run) | 25 (1 run) | not counted; 22 expected (25 less the 3 record reads) |
 | `handover` | 46 (3 runs) | 42 (1 run) | 39 (1 run) |
 
-The user stopped local tests and measurements on 2026-12-23, so the script did not run on the final code. There `test/ask-handover-processes.test.ts` runs in CI on a small generated project: it pins the processes braid itself starts, 10 for the ask and 20 for the handover, and prints the count with git's children as a diagnostic in the CI log. The pins can't be set against the table: another project, and they leave out git's and `gh`'s own processes.
+The user stopped local tests and measurements on 2026-12-23, so the script did not run on the final code. There `test/ask-handover-processes.test.ts` runs in CI on a small generated project: it pins the processes braid itself starts, 10 for the ask and 20 for the handover, and prints the count with git's children as a diagnostic. In CI run 51441785616, on Ubuntu and Windows alike, the used clone gave 10 (19 with git's children) for the ask and 20 (31) for the handover. The pins can't be set against the table: another project, and they leave out git's and `gh`'s own processes.
 
 ### Readiness of the local counts
 
@@ -61,7 +61,6 @@ From the traced commands of the runs above (`handover`: the run with the change;
 - The braid branch (with 0097/L) is merged in. Three files conflicted, docs only: `docs/board.md` takes the braid branch's two sentences on the head-branch lookup, which contain ours and add 0097/L's rules; `docs/cli.md` keeps both sides' changes to the `braid accept` row; `docs/decisions-history.md` keeps both new entries. No code conflicted.
 - The braid branch doesn't have `cdd8143e` (`main` with 0194/B) as an ancestor, so this PR still brings it.
 - By reading the merged code: the "blocks …" line and the recap still take the record the write saw, and nothing merged adds a `git` process to `ask` or `handover` (the braid branch changes only the async runner of the reads they use), so the pins should fit.
-- This report has no CI result. The pins of the new test and the lowered `braid ask` budget (13 to 10) are reasoned from the traces, not run: a mismatch prints the processes it saw.
 - Completion box 1's proof was three runs of each side with the script. The PM changed it (funny-pickle-qo4g, answer A): the earlier counts plus the CI test; the final counts in a real clone are expected, not measured.
 
 ## For later items
@@ -83,13 +82,18 @@ Needs the user: none
 
 ## Verified
 
+- CI is green on `verify (ubuntu-latest)` and `verify (windows-latest)` at `4768bfbd`, the last commit that changes code (run 51441785616): 2282 tests; Ubuntu 2278 passed, 4 skipped; Windows 2281 passed, 1 skipped; 0 failed.
+- `test/ask-handover-processes.test.ts` ran and passed on both, in that run's job logs. Its diagnostics are the same on both: ask 14 processes by braid (23 in all) in the first run and 10 (19) in the used clone; handover 20 (31) in both.
+- The lowered `braid ask` budget of `test/process-budget.test.ts` passed on both, in the same run.
 - Local counts, before the merges: `run/counts.csv`; log entry of 2026-12-23, `Measured:`.
 - Type check: `npm run typecheck`, exit 0, after the merge of the braid branch.
+- `unblocksOf`, `unblockLine` and the loading of the braids are unchanged against `main` `46d5c573`: `git diff origin/main HEAD -- src/braids/requests.ts src/braids/branches.ts src/commands/requests.ts` shows no change to them.
 
 ## Assumed or not checked
 
-- assumed: no test has run on this code. The user stopped local tests on 2026-12-23, and the local gate did not run; CI's full suite is the check.
-- inferred: the "blocks …" line equals main's, for a braid and a dependency that live only on a branch too: `unblocksOf` is unchanged and gets the same braids and open requests. The new test expects `blocks 0001, 0002 · decide`; it was not run on main.
+- The local gate and local tests didn't run: the user stopped them on 2026-12-23. CI's full suite is the check.
+- assumed: the commits after `4768bfbd` change only this folder under `braids/`; their own CI result isn't in this report.
+- inferred: the "blocks …" line equals main's, for a braid and a dependency that live only on a branch too: `unblocksOf` is unchanged and gets the same braids and open requests. The new test expects `blocks 0001, 0002 · decide` and passes on this branch; it was not run on main.
 - inferred: an ask with the change starts 22 processes in the used clone of the table.
 - inferred: the `handover` count of 39 still holds on the merged code.
 - Not shown: that `.braid/` caches were present before a counted run (not kept).
