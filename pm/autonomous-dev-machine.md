@@ -103,7 +103,7 @@ rows:
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | running
   - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
-  - P93 | - | The board notices a swamped PM or coordinator and has it clear its queue | backlog
+  - P93 | 0196 | No PM or coordinator thread is swamped with messages | planned
 queue:
   - 0193 2026-12-22T23:40:47.229Z
 autonomy: free until 2026-12-23T09:00:00+01:00 then steady
@@ -1213,3 +1213,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user worries that one sweep of a long queue only leads to the next. PM decided (cheap to reverse; told the user): the PM takes everything that waits together at every wake (0195), no repeated sweeps; the board part puts sending fewer messages first, its "clear your queue" message is a safety net, and the user is told when a queue still grows. Sent to 0195's sprinter and the board part's coordinator.
 - 2026-12-23: why `braid launch` runs on after its JSON (0097's coordinator, read from code): T3 calls that are not cancelled at the 130 s limit, not GitHub; the old-PR lookups only delay the output. #723 (0097/L, reuse merged PRs on disk) shortens the wait before; #715 (0097/A, I, J) ends the running on. PM: #715 is updated now with #709, without waiting for #690; #723 first.
 - 2026-12-23: the queue clearing worked live in the everix sfil-v5 PM: 78 to 3 messages once it copied them to a worklist and cancelled them at once (0195 has that rule).
+- 2026-12-23: 0196 (No PM or coordinator thread is swamped with messages) planned: A one waiting message of the board per thread, no reminder while unread; B the user's messages to the front, one clear-up message; early PR with A and B; C `braid news` (needs skill lines the user merges); D card, mockup first; E docs. PM read it; the plan is with the user (purple-feather-7gzg), who shaped it. The approval is also its go.
