@@ -11,7 +11,18 @@ One rule for "go on, start nothing, or back in the line" is in a new `src/board/
 | 3. A late go T3 refuses twice | It now writes the FYI `reportUnreached` already writes. No retry. |
 | 4. 2026-12-23-28l5, the wake | The coordinator of a braid not started, or in its programme's line, is not told to go on. |
 
-One commit per finding (1, 3, 2, 4), then one for the docs.
+### Fix round 1 (review of e42798dae)
+
+| Point | What changed |
+| --- | --- |
+| 1. A second release counted a failed send as sent | It counts only the threads T3 took, names the others (`not told: …`, with the FYI), and exits non-zero when none was reached. A braid that is sent nothing isn't counted. |
+| 2. An untrue sentence in `docs/braids-format.md` | Fixed. |
+| 3a. A failed plan read could make a programme-held braid look free | True for a failed listing of the `pm/*` branches. The late and owed go texts now read the plans strictly: when that fails, nothing is sent. A failed read of the plan files already counted as held. |
+| 3b. A lock timeout lost a write of the owed entries | It could: a lock left by a killed process reads as stale after 30 s, and the write gave up after 10 s. It now waits 45 s. |
+| 4. An owed go of a braid Done or Dropped by then | Not sent; the entry is cleared. |
+| 5. `--only` whose release write fails | The error says the braid is still held, may be out of the line, and what to run. It is not put back automatically. |
+| 6. A thread whose hold text failed lost its owed entry | The entry stays, so the board sends that thread the go. |
+| 7. No test for a release on another machine | Added. It passes on the reviewed code too: it pins behaviour, it doesn't fix any. |
 
 ## Why
 
@@ -19,14 +30,20 @@ The last message each agent gets after a release has to be true.
 
 ## Validation
 
-What ran where:
+- **Full suite in CI on the final code** (a645de6, the last commit that changes anything outside `braids/`): Windows and Ubuntu green, [run 51425332847](https://github.com/exones/braid/actions/runs/51425332847). Both ran `verify:full`, not the fast path: 2103 tests, 0 failed (skipped: 1 on Windows, 4 on Ubuntu), Pester 0 failed.
+- **Local gate:** it ran on 660e016f9 with 22 chosen test files (342 tests, 342 passed). It was **not run** on the final code: the user stopped local tests on this machine on 2026-12-23. `npm run typecheck` passes locally on the final product code.
+- **Only in CI, never locally:** the "board's Go, killed after it is recorded" test, all seven fix-round tests, and the live check's runs below.
 
-- **Locally, on the final product code:** the gate with 22 chosen test files (below), and the new test file (8 tests then) on the code before the change.
-- **Only in CI, never locally:** the test added after that run, "the board's Go, killed after it is recorded" (only its syntax was checked here).
-- **Only in CI:** every other test file, the full suite on Windows and Ubuntu.
-- **Not at all:** a run of the live check that reproduces the fault. See "Open".
+### The live check in CI
 
-Test picker: `npm run verify -- -List` suggests every test ("several braid branches match braid/0190-*"). Run here: the new file and the hold, go, wake, queue, pause, programme, line and steering files. Dropped: the rest, for CI.
+`run/live-check.mjs` (a fake T3 with 4 to 10 s sends; the release starts within 2 s of the hold send), 20 runs per system, on throwaway branches.
+
+| Code under `src/` | Windows: wrong last text | Ubuntu: wrong last text | Run |
+| --- | --- | --- | --- |
+| Before the change (7fbd9bfd) | **2 of 20** (`hold, go:queued, go:on`) | 0 of 20 | [51417173500](https://github.com/exones/braid/actions/runs/51417173500) |
+| With the change (cdf3b39; the later commit changes only a test) | 0 of 20 | 0 of 20 | [51419527878](https://github.com/exones/braid/actions/runs/51419527878) |
+
+The overlap needs a release that lands within a narrow window, so the old code fails only now and then: the test for finding 1 is the certain proof, the script shows it happens with real timings. The second run is red overall because of one new test whose setup was wrong (a thread id too short), fixed in a645de6.
 
 ## Docs
 
@@ -37,30 +54,34 @@ Test picker: `npm run verify -- -List` suggests every test ("several braid branc
 
 ## Open
 
-- **The first Completion box is not ticked.** Its test passes and is red on the old code. Its 15 runs of the live check's setup are not proven: `run/live-check.mjs` ran 16 times on the change with no wrong last text, but it also found none in 15 runs on the old code, so it proves nothing. A revision that makes every T3 call slow ran once on the old code (15 runs, none wrong). The next revision (the release starts within 2 s of the hold send) was never run: heavy tests are paused on this machine. The script needs that run on the old code, where it has to fail, and then on the change.
 - The brief names `answerWakeMessage` and `followerMessage` for finding 4; only `wakeMessage` ends in "Go on where you left off". The other two now get the stay-put note when a hold or pause had held them back.
+- The product code is about twice the brief's expected size.
+- `docs/board.md`'s Wakes section is edited here, though the brief shares only the hold and release sections with 0190/G: check the merge.
 
 For later items:
 - A go owed for a thread that T3 shows archived is tried once and ends as an FYI; it could name the braid's coordinator, as `sendGo` does for a worker.
-- A release on another machine clears no owed entry here; the board here then sends the go, which is the only one these threads can get. Worth a line in the multi-machine notes.
+- A failed late go whose FYI can't be written clears its owed entry, so only the command output or the board's log says it.
+- The wake and the release itself still read a failed listing of the `pm/*` branches as "no programme"; the owed and late go texts no longer do.
+- `--only` that fails after leaving the line could put the braid back itself.
 
 Needs the user: none
 
 ## Impact
 
-- components: every release (`braid release`, `braid resume`, the board's Go, Queue and To backlog of a held card) writes the line before it clears the hold (`src/board/holding.ts`, `src/commands/pauses.ts`, `src/board/switch.ts` `letOnly`); the running board's refresh has a new step that sends owed go texts (`src/board/steerer.ts`); the wake's text for a coordinator that must stay put (`src/board/wake.ts`). Searched `rg -n "sendGo|limitReaches|reportUnreached|wakeMessage|answerWakeMessage|followerMessage|goBraid|letOnly" src`: `sendGo` is called by `goAction`, the three release commands and `src/board/held-moves.ts` (which already wrote the line first); `limitReaches` and `reportUnreached` moved to `released.ts` and are still exported from `holding.ts`.
+- components: every release (`braid release`, `braid resume`, the board's Go, Queue and To backlog of a held card) writes the line before it clears the hold (`src/board/holding.ts`, `src/commands/pauses.ts`, `src/board/switch.ts` `letOnly`); the running board's refresh has a new step that sends owed go texts (`src/board/steerer.ts`); the wake's text for a coordinator that must stay put (`src/board/wake.ts`); `readPlans` has a strict mode, off for every other caller (`src/board/plans.ts`). Searched `rg -n "sendGo|limitReaches|reportUnreached|wakeMessage|answerWakeMessage|followerMessage|goBraid|letOnly|readPlans\(" src`: `sendGo` is called by `goAction`, the three release commands and `src/board/held-moves.ts` (which already wrote the line first); `limitReaches` and `reportUnreached` moved to `released.ts` and are still exported from `holding.ts`.
 - data: new `owed/…` entries in `.braid/hold-delivery.json`. A file without them reads as before, and the writers keep them as they keep a switch's entries. Nothing new on `braid-requests`.
 - docs: the three files above.
 
 ## Verified
 
-- Gate on the final product code (commit 660e016f9; only a test, the run script and these records changed since): `braid gate -- npm run verify -- -Tests <the 22 files>`: docs gate passed, typecheck and build passed, 342 tests, 342 passed, 0 failed. The files: `board-release-last-word`, `board-hold-all`, `board-hold-go`, `programme-switch`, `board-wake`, `board-wake-once`, `board-wake-delivery`, `holds`, `hold-record`, `request-words`, `queue-take-wake`, `held-lane`, `pauses`, `board-steer`, `board-stop`, `board-acting`, `board-lane-moves`, `board-line`, `queue`, `plan-queue`, `board-nudge-queue`, `board-limits`.
-- Red on the old code (7fbd9bfd, the new test file in a detached checkout): 8 tests, 0 passed, 8 failed. Finding 1 got "Go on where you left off"; after a killed process no go went at all; finding 3 had no FYI. The ordinary-release test failed there only because `owedGoes` does not exist yet.
-- An ordinary release sends one go per thread: the test "an ordinary release sends each agent one go" and the 0190/A tests in `board-hold-all` and `programme-switch`, in the gate run above.
+- Full suite on the final code: the CI checks `verify (windows-latest)` and `verify (ubuntu-latest)` of [run 51425332847](https://github.com/exones/braid/actions/runs/51425332847), 2103 tests, 0 failed.
+- Red on the code before the change (7fbd9bfd): all 9 tests of the first round failed in [run 51417173500](https://github.com/exones/braid/actions/runs/51417173500) on both systems.
+- Red on the reviewed code (e42798dae's `src/`): the six fix-round tests that fix something failed, each on its own assertion, and nothing else did (2103 tests, 6 failed), Ubuntu job of [run 51425353711](https://github.com/exones/braid/actions/runs/51425353711).
+- The live check: the table under Validation; the counts are the `LIVE part N` lines of those runs' job logs.
+- An ordinary release sends one go per thread: the test "an ordinary release sends each agent one go" and the 0190/A tests in `board-hold-all` and `programme-switch`, in the full suite above.
 
 ## Assumed or not checked
 
-- not checked: the 15-run live check, as under "Open".
-- assumed: the test files not run here, Ubuntu and the Pester suites are left to CI.
 - not checked: against a real T3 or a real board (the tests use a fake T3 in temporary folders).
+- not checked: the Windows job of the red run on the reviewed code; the probe was closed once Ubuntu's result was read.
 - inferred: a process id reused within 10 minutes could delay an owed go by up to that long; not tested.

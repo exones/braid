@@ -62,7 +62,7 @@ One commit per finding, its message naming it.
 
 ## Completion
 
-- [ ] The last word a coordinator gets matches the braid's place in the line, however the release and the board's late go overlap
+- [x] The last word a coordinator gets matches the braid's place in the line, however the release and the board's late go overlap
   Proof: a test with a second-process release and slow sends that pauses between the cleared hold and the line's write, red on the old code; and at least 15 runs of the live check's setup (a fake T3 with 4 to 10 s sends) with no wrong last text. One wrong last text fails it.
 - [x] A go lost because the board was killed is seen, and a second release or the restarted board delivers it
   Proof: tests that stop the board after its Go is recorded and before the texts leave, and with a hold in flight that the CLI's go overtakes; red on the old code. An agent whose last text is the Hold fails it.
@@ -74,7 +74,7 @@ One commit per finding, its message naming it.
   Proof: the tests of 0190/A in `test/board-hold-all.test.ts` and `test/programme-switch.test.ts` pass, and one counts the go texts per thread.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [x] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at the last commit that changes code, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
