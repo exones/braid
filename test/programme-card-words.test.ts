@@ -102,5 +102,16 @@ test("threads with the same title are told apart by a short id, a single one kee
 
 test("the autonomy chip writes the date as the board's other times do", () => {
   assert.equal(autonomy.shortTime("2026-11-23T21:05:00", NOW), "Nov 23 21:05");
-  assert.match(autonomy.changeWords("2026-12-15: autonomy: none → free until 2026-12-16T09:00:00, by the PM"), /^15 Dec: set to free until Dec 16 09:00, by the PM$/);
+  assert.match(autonomy.changeWords("2026-12-15: autonomy: none → free until 2026-12-16T09:00:00, by the PM"), /^Dec 15: set to free until Dec 16 09:00, by the PM$/);
+});
+
+test("strands out of letter order: the waits badge and the PM line name the question of the first strand in run order", () => {
+  const base = demo.demoBraids().find((b: any) => b.number === "0007");
+  const strand = (letter: string, order: number) => ({ ...base.strands[0], letter, brief: { ...base.strands[0].brief, id: `0007/${letter}`, title: `Strand ${letter}`, status: "Working", order, dependencies: [] } });
+  const braid = { ...base, brief: { ...base.brief, status: "Working" }, strands: [strand("K", 45), strand("E", 50)] };
+  const request = (letter: string): any => ({ code: `q-${letter}`, id: `0007/${letter}`, by: "coordinator", to: "pm", kind: "question", text: `question of ${letter}`, at: "2026-12-23T11:55:00", thread: "c-1", pm: PM, doneWhen: "answered", eta: null, state: "open", key: null, events: [] });
+  const got = model.toCard(braid, { status: { state: "ok" }, prs: new Map() }, t3(), { now: NOW, requests: new Map(), open: [request("E"), request("K")], pauses: new Map(), alarm: () => null, nudged: () => false });
+  assert.equal(got.pm.text, "The PM is handling: question of K");
+  assert.equal(got.pm.more, 1);
+  assert.equal(got.waitsOn.words, "question of K");
 });

@@ -50,18 +50,19 @@ ${closed.warning === null ? "" : `warning: ${closed.warning}
   }
 }
 
-/** The line closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. Empty when every row is done or dropped. */
+/**
+ * The line closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. A row is finished when
+ * the plan marks it `done` or `dropped`, or its braid reads Done or Dropped from the record. No GitHub read: a braid Done only by a merged
+ * PR the record lacks is named, so the words say "recorded".
+ */
 function unfinishedRows(root: string, rows: readonly PlanRow[]): string {
   try {
     const statuses = recordStatuses(root);
     const open = rows.filter((r) => {
-      if (r.state === "dropped") {
-        return false;
-      }
       const status = r.braid === null ? undefined : statuses.get(r.braid);
-      return status === undefined ? r.state !== "done" : status !== "Done" && status !== "Dropped";
+      return r.state !== "done" && r.state !== "dropped" && status !== "Done" && status !== "Dropped";
     });
-    return open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} done: ${open.map((r) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`).join("; ")}\n`;
+    return open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} recorded done: ${open.map((r) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`).join("; ")}\n`;
   } catch (e) {
     return `warning: whether every row is done couldn't be read: ${e instanceof Error ? e.message : String(e)}\n`;
   }

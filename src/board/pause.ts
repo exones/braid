@@ -218,7 +218,7 @@ export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolea
 /** Who a resume asks: `the PM` or `the coordinator`. */
 export const askWho = (p: Pause): string => (resumeMode(p) === "pm" || (p.by === "pm" && resumeMode(p) === "pauser") ? "the PM" : "the coordinator");
 
-/** The card line of a resume under way: pending (a send failed, retried at each refresh), asked (the PM got it), or asked for. Null otherwise. */
+/** The card line of a resume under way: pending (a send failed, tried again at each refresh), asked (the PM got it), or asked for. Null otherwise. */
 function resumingView(p: Pause, phase: PausePhase, now: Date): PauseView | null {
   const r = p.resuming;
   if (r === undefined) {
@@ -227,7 +227,7 @@ function resumingView(p: Pause, phase: PausePhase, now: Date): PauseView | null 
   if (r.failedSince !== null) {
     const agents = (p.targets ?? []).filter((t) => t.kind !== "pm");
     const reached = r.direct ? `${agents.filter((t) => (p.resumed ?? []).includes(t.thread)).length} of ${agentsWord(agents.length)} reached` : `${askWho(p)} not reached yet`;
-    return { state: "due", phase, text: `Paused: ${usage(p)}; resume pending: T3 unreachable since ${clock(r.failedSince, now)}`, note: `retried at each refresh${r.lastTry === null ? "" : ` · last try ${clock(r.lastTry, now)}`} · ${reached}`, record: p };
+    return { state: "due", phase, text: `Paused: ${usage(p)}; resume pending: T3 unreachable since ${clock(r.failedSince, now)}`, note: `tried again at each refresh${r.lastTry === null ? "" : ` · last try ${clock(r.lastTry, now)}`} · ${reached} · a thread T3 says it can't find is given up after three tries, until the board restarts`, record: p };
   }
   const resumes = p.resumeAt === null ? "" : `, resumes ${at(p.resumeAt, now)}`;
   if (r.lastTry === null) {

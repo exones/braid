@@ -154,8 +154,8 @@ test("the card's view and words: the preset now, a passed until-time and the cha
   assert.match(Words.chipRest(Auto.autonomyView(with_, LATER), LATER), /^· free ended .+$/);
   assert.equal(Words.chipRest(Auto.autonomyView({ ...with_, plan: { ...with_.plan, autonomy: null } }, NOW), NOW), "· project default");
   const local = (h: number) => new Date(2026, 11, 15, h).toISOString();
-  assert.equal(Words.changeWords(`2026-12-15: autonomy: free until ${local(12)} → none, by the PM`), "15 Dec: free until 12:00 ended, by the PM");
-  assert.equal(Words.changeWords(`2026-12-15: autonomy: none → free until ${local(18)} then steady, by the user`), "15 Dec: set to free until 18:00, then steady, by you");
-  assert.equal(Words.changeWords("2026-12-15: autonomy: steady → free, by the user"), "15 Dec: set to free (was steady), by you");
+  assert.equal(Words.changeWords(`2026-12-15: autonomy: free until ${local(12)} → none, by the PM`), "Dec 15: free until 12:00 ended, by the PM");
+  assert.equal(Words.changeWords(`2026-12-15: autonomy: none → free until ${local(18)} then steady, by the user`), "Dec 15: set to free until 18:00, then steady, by you");
+  assert.equal(Words.changeWords("2026-12-15: autonomy: steady → free, by the user"), "Dec 15: set to free (was steady), by you");
   assert.equal(Words.changeWords("2026-12-15: planned"), "2026-12-15: planned");
 });

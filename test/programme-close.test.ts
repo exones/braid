@@ -243,5 +243,14 @@ test("closing a programme with rows that aren't done closes it and names them", 
   const root = project(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | running", "  - P3 | 0003 | Three | dropped"]));
   const out = programmeCommand(root, ["close", "working-product"], NOW);
   assert.match(out, /^working-product closed by user/);
-  assert.match(out, /warning: 1 row isn't done: P2 0002 Two\n/);
+  assert.match(out, /warning: 1 row isn't recorded done: P2 0002 Two\n/);
+});
+
+test("a row the plan marks done is not named, whatever its braid's stored status says", () => {
+  const root = project();
+  mkdirSync(join(root, "braids/0002-two"), { recursive: true });
+  writeFileSync(join(root, "braids/0002-two/brief.md"), "---\nid: '0002'\ntitle: \"Two\"\nstatus: Working\nlabels: [\"kind:task\", \"tier:S\"]\ndependencies: []\n---\n\n## Goal\n\nG\n");
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "braid");
+  assert.doesNotMatch(programmeCommand(root, ["close", "working-product"], NOW), /warning: \d+ row/);
 });

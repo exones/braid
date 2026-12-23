@@ -193,10 +193,10 @@ export function pausesFile(root: string): string {
   return join(mainCheckout(root), ".braid", "pauses.json");
 }
 
-/** A pause's reason; a record without one is a limit. */
 /** The run of a hold that says no time: `since` is then when it is read, so it can't name the run. */
 export const NO_TIME = "no time";
 
+/** A pause's reason; a record without one is a limit. */
 export const reasonOf = (p: Pick<Pause, "reason">): Reason => p.reason ?? "limit";
 
 /** Who held a hold: its `who`, else the thread kind that recorded it. */

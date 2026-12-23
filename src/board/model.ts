@@ -1295,7 +1295,9 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const unqueued: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting" && c.need.kind !== "review") ? "Waiting" : "Held") : (lift?.lane ?? base);
   const slot = queueSlotOf(braid.number, sig);
   const lane = queuedLane(unqueued, self.status, slot, runsOrUnknown(braid.number, gh, t3), pausedBraid(braid.number, sig));
-  const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
+  // The items whose PM line the card can show, in the order `braidPmLine` takes them: the waits badge names the same request.
+  const pmItems = [{ id: braid.number, pm: asked.pm }, ...strands].filter((x) => atPm(x.pm)).map((x) => x.id);
+  const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot, pmItems);
   const running = strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0;
   return { ...stale,
     ...switchOf(braid.number, lane, sig, t3),
@@ -1410,7 +1412,7 @@ function toldSince(number: string, slot: QueueSlot, t3: T3): boolean {
  * (0162/D). Null when it isn't started, is Done, Held or Queued, something of it runs (but for `line`), T3 can't be read (so what runs
  * can't be told), or it waits for none of these. The one place a Working card's reason is decided.
  */
-export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals, slot: QueueSlot | null = null): WaitsView | null {
+export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals, slot: QueueSlot | null = null, pmItems: readonly string[] = []): WaitsView | null {
   if (lane === "Done" || lane === "Held" || lane === "To Do" || lane === "Queued" || t3.status.state !== "ok") {
     return null;
   }
@@ -1436,9 +1438,10 @@ export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: S
     return view("pm-go", "PM's go", queued, queued.queue?.until ?? null);
   }
   // Still with the PM: not forwarded, and not escalated to the user by its timeout or a gone PM. The one the card's PM line shows
-  // (`asksOf`, `braidPmLine`): the braid's own before a strand's, the last of that item's.
+  // (`asksOf`, `braidPmLine`): of the first item in `pmItems` (the braid, then its strands in run order), the last request of that item.
   const withPm = openItemRequests(sig).filter((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && snoozedNow(r, sig) === null && !("via" in routeOf(r, now, t3, pausedBraid(number, sig))));
-  const toPm = withPm.filter((r) => r.id === withPm.map((x) => x.id).sort()[0]).at(-1);
+  const first = pmItems.find((id) => withPm.some((r) => r.id === id)) ?? withPm.at(-1)?.id;
+  const toPm = withPm.filter((r) => r.id === first).at(-1);
   if (toPm !== undefined) {
     return { ...view("pm", "the PM", toPm), ...(toPm.kind === "review" && toPm.pr !== undefined ? { words: `PR #${toPm.pr} handed to the PM` } : {}) };
   }
