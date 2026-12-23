@@ -1,0 +1,27 @@
+{
+  "code": "q-as4y",
+  "item": "0194/C",
+  "kind": "decision",
+  "text": "0194/C (Change an answer on the board page): take PR #728 whole at over twice its expected size, with CI in place of the local gate?",
+  "context": "Project braid (a CLI and board that run coding agents), programme \"Autonomous dev machine\", braid 0194: answers can be changed, and the board restarts sessions itself. This is about its strand 0194/C, which lets the user correct an answer on the board page; PR #728 goes into the braid's own branch, not into main.\n\nWhy asked: two things are outside what the coordinator may decide.\n1. Size. The brief expected about 400 lines in 10 files. The PR has 1045 added lines in 27 files besides the images: about 660 in code, 180 in tests, the rest report, docs and the screenshot script. The change card, the kept text and the wake's characters are all in the brief; one small addition (a refused changed answer keeps its text) came from the PM. Nothing else was added.\n2. The local quick gate was not run, because no tests may run on the development machine for now. The brief has a box for it, and an item can't be accepted with an open box.\n\nChecked so far: CI is green on Ubuntu at the PR's head, Windows still running. The two taps were counted and 12 screenshots taken in CI, at desktop width and at 390 px. An independent review is running. Two boxes are still open because the new tests were not yet seen failing on the old code; one more CI run for that is under way and needs no decision.\n\nWhat the answer unblocks: accepting 0194/C once the review and CI are clean, and then the next strands.",
+  "options": [
+    "Take it whole, CI counts",
+    "Take it whole, gate later",
+    "Split it"
+  ],
+  "words": "purple parrot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:24:41.959Z",
+      "by": "coordinator"
+    }
+  ]
+}
