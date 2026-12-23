@@ -1,0 +1,21 @@
+{
+  "code": "q-a3sb",
+  "item": "0192",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, to start 0192/C (Local test runs give way to other work)",
+  "context": "Braid 0192 (Agents share the machine: gates wait for a slot, no stray kills), programme Autonomous dev machine. 0192/A and 0192/B are merged into the braid branch, and their PR into main, #720, is handed over. The coordinator's context is about 290,000 tokens, over the limit of 140,000 for starting a new strand. The hand-off is braids/0192-agents-share-the-machine-gates-wait-for/handoffs/2026-12-23T2019Z-after-B.md on the braid branch at 2134280bf. A fresh session in the same thread is needed; it then starts 0192/C, which waits for nothing else.",
+  "words": "bright tomato",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:19:34.056Z",
+      "by": "coordinator"
+    }
+  ]
+}
