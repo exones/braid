@@ -6,6 +6,13 @@
       "at": "2026-12-23T22:02:16.769Z",
       "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
       "branch": "braid/0196/A-the-board-sees-what-waits-in-a-thread"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-23T23:16:49.480Z",
+      "head": "2dc2b9068136d0e222b27648ee0831512418cff7",
+      "review": "https://github.com/exones/braid/pull/741#issuecomment-8011863051",
+      "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0"
     }
   ]
 }
