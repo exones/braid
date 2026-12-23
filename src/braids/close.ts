@@ -3,7 +3,7 @@
 // new store. The PM asks it once when every row is done (`braid ask pm/<slug> "<programme> is finished: close it?" --key programme-close
 // --option Close --option "Not yet"`); the card's Close button and `braid programme close <slug>` answer that question, or open and answer
 // one when none is open. An older plan's own `state: done` still reads as finished (src/board/programme.ts).
-import { endRequest, endRequestAsync, loadRecord, loadRecordAsync, programmeOf, recordEnded, recordEndedAsync, type Ending, type NewRequest, type Request, type Who } from "./requests.js";
+import { changed, closing, endRequest, endRequestAsync, loadRecord, loadRecordAsync, programmeOf, recordEnded, recordEndedAsync, type Ending, type NewRequest, type Request, type RequestEvent, type Who } from "./requests.js";
 
 /** The key of the PM's close question, and of the request `braid programme close` records. */
 export const CLOSE_KEY = "programme-close";
@@ -15,9 +15,12 @@ const closes = (text: string | undefined): boolean => (text ?? "").replace(/^\s*
 
 const isClose = (r: Pick<Request, "id" | "key">, slug?: string): boolean => r.key === CLOSE_KEY && (slug === undefined ? programmeOf(r.id) !== null : r.id === `pm/${slug}`);
 
-/** Who closed a programme and when: the answer event of its answered close request; null when it has none (or the answer was Not yet). */
+/** Who closed a programme and when: the newest answer of its close request, so changing Close to Not yet reopens it (0194/B; a record closed twice before answers could be changed reads as it did); null when it has none (or the answer is Not yet). */
 export function closedBy(slug: string, requests: readonly Request[]): { readonly by: Who; readonly at: string } | null {
-  const answers = requests.flatMap((r) => (r.state === "answered" && isClose(r, slug) ? r.events.filter((e) => e.event === "answered" && closes(e.text)) : []));
+  const answers = requests.flatMap((r) => {
+    const given = r.state !== "answered" || !isClose(r, slug) ? [] : changed(r) ? [closing(r)] : r.events.filter((e) => e.event === "answered");
+    return given.filter((e) => e !== null && closes(e.text)) as RequestEvent[];
+  });
   const first = answers.sort((a, b) => (a.at < b.at ? -1 : 1))[0];
   return first === undefined ? null : { by: first.by, at: first.at };
 }

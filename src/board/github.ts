@@ -313,7 +313,15 @@ function pick(closed: readonly RawPr[], merged: readonly RawPr[], open: readonly
  * PR merged (`braid list`, `braid view`). Any failure gives `unavailable` with the reason.
  */
 export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: number): Github {
-  const fetched = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
+  return prStates(parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs)));
+}
+
+/** `readPrStates` for the board, read now, without blocking the process. */
+export async function readPrStatesAsync(root: string, run: GhRunnerAsync = runGhAsync): Promise<Github> {
+  return prStates(parsed(await run(root, listArgs("all", PLAIN_FIELDS))));
+}
+
+function prStates(fetched: RawPr[] | string): Github {
   if (typeof fetched === "string") {
     return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
   }
