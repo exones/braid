@@ -9,7 +9,7 @@ order: 80
 
 ## Goal
 
-Two fixes the PM's live check of the final PR #339 (at 4d92a1b) found before the user's merge. Evidence and screenshots: `C:\Users\exon\.braid\artifacts\agento\0074\pm-check\` (05 shows the failed-pause card).
+Two fixes the PM's live check of the final PR #339 (at 4d92a1b) found before the user's merge. Evidence and screenshots: `~\.braid\artifacts\agento\0074\pm-check\` (05 shows the failed-pause card).
 
 Expected size: about 120 lines in 5 files.
 
