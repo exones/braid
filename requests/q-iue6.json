@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T00:49:58.544Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T00:51:19.250Z",
+      "by": "pm",
+      "text": "Recommend C, a third fix round: all three fixes are small, the first keeps a lock's words out of a public request, the second keeps a merged branch and git's record when a drive is only unplugged. A is defensible, as main does the same today, but it merges over a blocking review of a command that deletes things. Fix rounds after the second are yours, in free mode too. Nothing else waits: 0097/A and 0097/C go to main without it."
     }
   ]
 }
