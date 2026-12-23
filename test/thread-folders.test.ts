@@ -75,6 +75,22 @@ test("a recorded child and its subagents don't keep the item's folder once stopp
   assert.match(held([coord], [["kid", null]]) ?? "", /it has no thread kid/);
 });
 
+test("an archived or deleted thread keeps the folder it is in while it, or a subagent of it, still works; without a known place it may be in any (0088/P)", () => {
+  const tasks = [{ taskId: "t" }];
+  for (const gone of [{ archived: true }, { deleted: true }]) {
+    assert.equal(held([{ id: "x", folder: F, ...gone }]), null, "at rest it has no claim");
+    assert.match(held([{ id: "x", folder: F, tasks, ...gone }]) ?? "", /as the checkout of thread x, which is archived or deleted but goes on \(it has a pending background task\)$/);
+    assert.match(held([{ id: "x", cwds: [F], tasks, ...gone }]) ?? "", /the checkout of thread x,/, "by its session's folder");
+    assert.equal(held([{ id: "x", folder: join(root, "..", "t3-x"), tasks, ...gone }]), null, "it is elsewhere");
+    assert.match(held([{ id: "x", parent: "never-heard-of", tasks, ...gone }]) ?? "", /it names no folder for thread x/);
+    assert.equal(held([{ id: "x", parent: "never-heard-of", ...gone }]), null);
+    // The one it works for, at any depth; a fork works for nobody.
+    const deep: StoredThread[] = [{ id: "x", folder: F, ...gone }, { id: "mid", folder: null, cwds: [root], parent: "x", ...gone }];
+    assert.match(held([...deep, { id: "sub", folder: root, parent: "mid", run: "running" }]) ?? "", /thread x, .*its subagent sub: its run is running/);
+    assert.equal(held([...deep, { id: "sub", folder: root, parent: "mid", rel: "fork", run: "running" }]), null);
+  }
+});
+
 const GOING: [string, Partial<StoredThread>, RegExp][] = [
   ...["queued", "preparing", "starting", "running", "waiting", "a-new-status"].map((run): [string, Partial<StoredThread>, RegExp] => [`a ${run} run`, { run }, new RegExp(`its run is ${run}`)]),
   ["a pending background task", { tasks: [{ taskId: "t" }] }, /pending background task/],

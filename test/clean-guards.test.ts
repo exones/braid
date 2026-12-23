@@ -200,6 +200,8 @@ test("one thread T3 gives no answer for keeps every folder that rests on no thre
   }
   recordReview(root, "0001/A", "w1", undefined, null, "review");
   recordReview(root, "0001/A", "w2", undefined, { folder: two, branch: null }, "worker");
+  // What T3 holds: w2, at rest in its checkout. Of w1 there is nothing, in the database either.
+  useStore([{ id: "coord", folder: root }, { id: "w2", folder: two, parent: "coord" }]);
   const live = () => Promise.resolve({ threads: [] });
   const t3 = (w1: object) => (_r: string, args: readonly string[]) =>
     Promise.resolve(args[1] === "list" ? ok([]) : args[2] === "w1" ? w1 : args[2] === "w2" ? ok({ thread: { status: "completed", worktreePath: two, branch: null, relationshipToParent: "subagent", pendingRequestCount: 0 } }) : noThread);
@@ -211,7 +213,15 @@ test("one thread T3 gives no answer for keeps every folder that rests on no thre
     assert.ok(existsSync(loose) && existsSync(two), "both checkouts stay");
     assert.deepEqual(reviewsOf(root), ["w1", "w2"]);
   }
+  // T3 says it has no thread w1, whose record names no folder. The database can't show that it stopped, so it may be in any folder of its item: they stay in this
+  // run, and only w1's record goes (0088/K). An unrecorded checkout isn't the item's.
   const out = await cleanCommand(root, ["--yes"], { ...src(prs), live, t3: t3(noThread) }, env);
-  assert.equal(existsSync(loose) || existsSync(two), false, out);
+  assert.equal(existsSync(loose), false, out);
+  assert.match(out, /skip 0001\/A: worker thread w2: .*T3's database can't rule out a thread in it \(it has no thread w1, which is recorded for the item\)/, out);
+  assert.ok(existsSync(two), out);
+  assert.deepEqual(reviewsOf(root), ["w2"]);
   assert.doesNotMatch(out, /could not be read/, out);
+  const next = await cleanCommand(root, ["--yes"], { ...src(prs), live, t3: t3(noThread) }, env);
+  assert.equal(existsSync(two), false, next);
+  assert.deepEqual(reviewsOf(root), []);
 });

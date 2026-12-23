@@ -242,7 +242,28 @@ test("a commit made after the check keeps the merged item's worktree, its old re
     assert.match(lineOf(out, f), /^skip .*(its tip moved since it was checked|its commits are not in)/, out);
     assert.ok(existsSync(f));
   }
+  // A tip that moved clears by itself: it asks the user nothing (0088/P).
+  for (const f of [w.folders.item, w.folders.plan]) {
+    assert.match(lineOf(out, f), /: busy, retry later: its tip moved since it was checked$/, out);
+  }
   assert.equal(gone(w.root, "braid/0001/A-first") || gone(w.root, "plan/x"), false);
+});
+
+test("the note says that T3's database decided also when a later read of it failed (0088/P)", async () => {
+  const w = world();
+  useStore(w.base);
+  const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+  // The item's worktree goes on the database's word; before the planning worktree goes, the database can't be read any more.
+  const progress = (l: string) => {
+    if (/^removing /.test(l) && lineOf(`${l} `, w.folders.plan) !== "") {
+      process.env["BRAID_T3_DB"] = join(w.wt, "none.sqlite");
+    }
+  };
+  const out = await cleanCommand(w.root, ["--yes"], { ...src(w.prs), t3: down, progress }, w.env);
+  assert.match(lineOf(out, w.folders.item), /^removed /, out);
+  assert.match(lineOf(out, w.folders.plan), /^skip .*there is no T3 database/, out);
+  assert.match(out, /^note: T3 could not be read \(.*\); T3's database alone decided .*; at one point the database couldn't be read either \(there is no T3 database/m, out);
+  assert.ok(sweepByStore(out), "the hourly clean's log line says it too");
 });
 
 test("T3's signed-in client hangs: the unrecorded T3 checkout and the orphan folder, which only it clears, stay (0088/O)", async () => {
