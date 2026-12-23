@@ -104,7 +104,6 @@ rows:
   - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
 queue:
-  - 0191 2026-12-22T23:36:32.493Z
   - 0193 2026-12-22T23:40:47.229Z
 autonomy: free until 2026-12-23T09:00:00+01:00 then steady
 ---
