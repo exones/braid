@@ -39,7 +39,8 @@ Expected size: 13 entries, about 14 h of work by triage.md's estimates.
 
 ## Already decided
 
-- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: 0187/D (Board leftovers) holds programme.ts, metrics-page.ts and Hold.tsx.
+- Starts: now. 0187's braid branch (Sweep #2: the small unowned fixes, #678) is merged into this braid branch at c086603e, before #678 is in `main`; its changes to programme.ts, metrics-page.ts and Hold.tsx are here, so line numbers in triage.md have moved a little.
+- 0190/E, F, G and L run side by side: G alone writes src/braids/holds.ts, src/board/model.ts, src/board/programme.ts and web/. docs/board.md is shared with L: only the sections your entries name.
 - See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
 - xqn5(2): closing still works; it only prints a warning with the unfinished rows (D0086.8).
 - g718 is inferred from code: show it in a programme-nudge test first; if it can't happen, say so in the report and don't change the code.

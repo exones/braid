@@ -28,7 +28,7 @@ A user can try after it: release a hold from the command line right after settin
 | Strand | Starts |
 | --- | --- |
 | A holds, B answers and notices, C board page, D CLI | at once, side by side: their source files don't overlap |
-| E accept, F check and launch, G programme card and metrics, L the last word after a release (added after #689) | after 0187 is in main, side by side |
+| E accept, F check and launch, G programme card and metrics, L the last word after a release (added after #689) | on 0187's braid branch, merged in here at c086603e (the PM's go, 2026-12-23), side by side; nothing of 0190 goes into main before #678 |
 | H scratch runs and T3 | after 0097/A and its fix 0097/J are in main |
 | I clean and requests | after 0088 and 0187, and 0097/A with 0097/J for what needs its reads, are in main (0097/C is) |
 | K the board's sign-in token never stays in the address (added after #681) | now, by itself |

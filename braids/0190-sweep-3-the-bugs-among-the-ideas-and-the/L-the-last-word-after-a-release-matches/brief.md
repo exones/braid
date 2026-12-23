@@ -37,7 +37,8 @@ One commit per finding, its message naming it.
 
 ## Already decided
 
-- Starts: with 0190/E, F and G, on the PM's go, not before.
+- Starts: now. 0187's braid branch (Sweep #2: the small unowned fixes, #678) is merged into this braid branch at c086603e, before #678 is in `main`.
+- 0190/E, F, G and L run side by side: stay out of src/commands/queue.ts (F), src/braids/holds.ts, src/board/model.ts, src/board/programme.ts and web/ (G); `placeForGo` is called, not changed. If a finding can't be fixed without one of them, stop and say so. docs/board.md is shared with G: only the hold and release sections.
 - One rule for "go on, start nothing, or back in the line", used by `sendGo`, `goAfter` and the wake, instead of three copies.
 - The texts themselves stay as they are (`goText`, `goLineText`, `goUnstartedText`, `backlogText` in `src/board/steer.ts`).
 - Finding 3 uses the FYI that `reportUnreached` already writes: no new kind of request.

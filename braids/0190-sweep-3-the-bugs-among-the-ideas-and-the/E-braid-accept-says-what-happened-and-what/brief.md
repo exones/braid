@@ -29,9 +29,11 @@ Expected size: 4 entries, about 7.5 h of work by triage.md's estimates.
 
 ## Already decided
 
-- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: its strands changed src/commands/done.ts.
+- Starts: now. 0187's braid branch (Sweep #2: the small unowned fixes, #678) is merged into this braid branch at c086603e, before #678 is in `main`; its changes to src/commands/done.ts are here.
+- 0190/E, F, G and L run side by side: E writes src/commands/done.ts and src/commands/coordinate.ts, the others don't.
 - See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
 - No check is loosened: every refusal stays a refusal. The options for named open boxes, an accepted red check and squash are on the user's list (5mdn, ncxm, z4it).
+- lkh2(1), seen live: accepting 0190/C merged its PR, then failed at the log step on a git ref lock; the entry had to be written by hand.
 - lkh2(1): a rerun with --log writes a missing log entry once and never a second one.
 - j456 is inferred from code: reproduce it in a test first; the fallback reads main on origin, as `braidOf` in src/commands/requests.ts does.
 - 0097/B (braid clean ends in seconds) changes src/commands/coordinate.ts too: keep that hunk small.

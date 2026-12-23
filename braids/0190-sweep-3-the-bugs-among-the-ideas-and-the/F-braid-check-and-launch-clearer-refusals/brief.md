@@ -32,7 +32,8 @@ Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
 
 ## Already decided
 
-- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: 0187/C (CLI wording and small records) changed check.ts, evidence.ts, queue.ts and launch.ts.
+- Starts: now. 0187's braid branch (Sweep #2: the small unowned fixes, #678) is merged into this braid branch at c086603e, before #678 is in `main`; its changes to check.ts, evidence.ts, queue.ts and launch.ts are here (a held braid is now refused as held before `lineRefusal`).
+- 0190/E, F, G and L run side by side: F alone writes src/commands/queue.ts, and there only `lineRefusal`.
 - See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
 - The new findings are warnings, not errors: existing briefs in every project must still pass.
 - xzc8: message only. Letting such a launch through is the user's call (D0171.3).
