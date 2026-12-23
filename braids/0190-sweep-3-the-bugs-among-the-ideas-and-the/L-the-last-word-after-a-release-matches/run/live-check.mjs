@@ -72,7 +72,7 @@ async function once(n) {
     const ms = delay();
     if (released === null && input.startsWith("Hold from ")) {
       released = new Promise((done) => {
-        setTimeout(() => spawn(process.execPath, [script], { cwd: root, stdio: "inherit" }).on("exit", done), Math.random() * ms);
+        setTimeout(() => spawn(process.execPath, [script], { cwd: root, stdio: "inherit" }).on("exit", done), Math.random() * 2000);
       });
     }
     await sleep(ms);
