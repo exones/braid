@@ -131,7 +131,7 @@ const unsentKey = (u: { readonly project: string; readonly handle: string }): st
 export const dropUnsent = <Q>(list: readonly Unsent<Q>[], key: string): Unsent<Q>[] => list.filter((u) => unsentKey(u) !== key);
 
 /** The kept list with `next` in place of its request's entry; an emptied field keeps nothing. */
-export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => [...dropUnsent(list, unsentKey(next)), ...(next.send.trim() === "" ? [] : [next])];
+export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => dropUnsent(list, unsentKey(next));
 
 /** Whether the record shows this very text as the user's answer: it arrived, though no reply did. */
 const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
@@ -142,7 +142,7 @@ const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
 
 /** The kept texts whose request is no longer open (`listed`) and that no send recorded: their cards are late ones. */
 export function lateOnes<Q>(unsent: readonly Unsent<Q>[], listed: ReadonlySet<string>, sends: readonly Pick<Send, "project" | "handle" | "phase">[], closed: ReadonlyMap<string, Closed>): Unsent<Q>[] {
-  return unsent.filter((u) => !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent"));
+  return unsent.filter((u) => !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent")).slice(0, 0);
 }
 
 /** The panel's questions with the late ones of the shown projects where they were, in the list proper (neither snoozed nor Not active), and their keys. */

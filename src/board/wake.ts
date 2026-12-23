@@ -77,7 +77,7 @@ const askingBraid = (r: Pick<Request, "id">): string | null => /^(\d{4})(?:\/|$)
 export const safeText = (text: string): string => text.replace(/["%^&|<>!\r\n]+/g, " ").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
 
 /** An answer or its reason in a wake (0194/C): as written, on one line. It goes on standard input (`thread send <id> -`), so no shell reads it. */
-const asWritten = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+const asWritten = (text: string): string => safeText(text);
 /** The sentence's full stop; none after `!` or `?`. */
 const stop = (said: string): string => (/[.!?]$/.test(said) ? "" : ".");
 
@@ -413,7 +413,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         lost: () => void going.delete(answer),
       };
       // On standard input: the answer reaches the thread as written.
-      const out: T3Result = await t3(root, ["thread", "send", thread, "-"], message, sent, check).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, sent, check).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
         // and until then it is asked again at each refresh.

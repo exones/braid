@@ -99,7 +99,7 @@ export function newerBanner(f: AnswerFacts, label: string, now: Date): string {
  */
 export function refusedUnsent<Q>(kept: Unsent<Q>, note: string | null, facts: AnswerFacts | null, over: string, now: Date): Unsent<Q> {
   const newer = facts !== null && facts.closed.at !== over ? newerBanner(facts, kept.label, now) : null;
-  return { ...kept, refused: newer ?? note ?? "no reply from the board; it may still be recorded" };
+  return { ...kept, send: "", refused: newer ?? note ?? "no reply from the board; it may still be recorded" };
 }
 
 /** The late card's banner: why it isn't sent. `tried`: a send of it was refused. */
