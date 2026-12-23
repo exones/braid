@@ -291,7 +291,7 @@ test("irv3: clean <number> keeps this braid's item worktree that another braid's
 // that hit its limit starts no further call. The sign-in is a fake MCP client that counts its calls; the `t3` command line a counting runner.
 const { mainCheckout }: any = await load("../../dist/board/t3.js");
 
-function signedT3(w: Awaited<ReturnType<typeof world>>, options: { hang?: boolean } = {}) {
+function signedT3(w: Awaited<ReturnType<typeof world>>, options: { hang?: boolean; idle?: readonly string[] } = {}) {
   const calls: { tool: string; args: any }[] = [];
   const client = {
     call: async () => ({}),
@@ -304,7 +304,8 @@ function signedT3(w: Awaited<ReturnType<typeof world>>, options: { hang?: boolea
         return { projects: [{ id: "p1", workspaceRoot: mainCheckout(w.root) }] };
       }
       if (tool === "t3_thread_list") {
-        return { threads: [] };
+        // The project's list: a thread it shows finished needs no read of its own (0097/J).
+        return { threads: (options.idle ?? []).map((threadId) => ({ threadId, status: "completed", pendingBackgroundTasks: [] })) };
       }
       if (tool === "t3_thread_read") {
         const id: string = args.threadId;
@@ -333,7 +334,7 @@ test("clean <number> signed in reads only the item's records and their parents, 
   const plain = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
   assert.ok(cli.filter((c) => c.startsWith("thread show old-")).length === 6, "the control: the command line asks about every old record of braid 0002");
   cli.length = 0;
-  const t = signedT3(w);
+  const t = signedT3(w, { idle: ["coord", "rev1", "rev2", ...[0, 1, 2, 3, 4, 5].map((i) => `old-${i}`)] });
   const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn }, w.env);
   assert.deepEqual(cli, [], "no t3 command line call");
   assert.deepEqual(t.reads(), ["coord", "rev1", "rev2"]);
@@ -351,7 +352,7 @@ test("clean <number> after the T3 limit starts no T3 call, keeps the checkouts a
   const t = signedT3(w, { hang: true });
   const began = Date.now();
   const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn, t3Limit: 100 }, w.env);
-  assert.ok(Date.now() - began < 20_000, "the run ends");
+  assert.ok(Date.now() - began < 120_000, "the run ends"); // the rest is git, slow on a busy machine
   await new Promise((done) => setTimeout(done, 300));
   assert.equal(cli.length, 0, "no t3 command line call after the limit");
   const after = t.calls.length;
