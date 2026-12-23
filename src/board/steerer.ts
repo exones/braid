@@ -37,7 +37,7 @@ import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
 import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
-import { askNext, sureOf, working, type T3Runner } from "./t3.js";
+import { sureOf, working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
 
 /** How long the board counts the replies after its sends; a target without its `Paused:` line by then is no answer. */
@@ -296,15 +296,6 @@ export function steerer(opts: SteererOptions): Steerer {
   /** The holds of the repositories this board acts for. */
   const holdRecords = (seen: readonly Seen[], repos: ReadonlySet<string>): Held[] =>
     seen.filter((s) => repos.has(s.project.root)).flatMap((s) => [...holdsHere(s).values()].filter((p) => p.fromPlan !== true).map((pause) => ({ at: s, pause })));
-
-  /** Whether T3 was asked about every recorded thread of the braid; when not, the next read asks, and an acted hold's retries and late threads wait for that (`sureOf` is the stricter question, for the hold itself and a pause). */
-  const asked = (s: Seen, braid: string): boolean => {
-    if (s.good.t3.unasked?.has(braid) !== true) {
-      return true;
-    }
-    askNext(s.project.root, braid);
-    return false;
-  };
 
   /** Done (or Dropped) as the board reads it (a merged PR too), not only a stored Done. */
   const isDone = (s: Seen, b: Good["braids"][number]): boolean => {
@@ -693,7 +684,7 @@ ${c.pause.provider ?? ""}`;
    * braid's working threads on every provider and its coordinator even when idle, and its PM, told but not counted. The thread that
    * recorded the hold is left alone. Signed in, the working threads are stopped first; signed out, they get the texts only. Each gets
    * its hold text through the seam and the `Held:` replies are counted as a pause's; each PM gets one text for its braids. While T3
-   * isn't read (down, the read failed, or one of the braid's threads wasn't asked about yet, or is left out for a remembered "no such thread": `sureOf`) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh.
+   * isn't read (down, the read failed, or one of the braid's threads wasn't asked about yet, or is left out for a remembered "no such thread": `sureOf`) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh; one acted on already waits the same way with its retries and late threads.
    * Before each send the record is read again, so after a Go no hold text goes out. A send that fails is kept in `failed` (the card
    * says who wasn't told) and tried again at each refresh while the hold lasts; a counted thread reached late reopens the count. A
    * thread that starts on a held braid after its texts went (0086/F) joins its targets at the next refresh and gets the text the same way.
@@ -702,7 +693,7 @@ ${c.pause.provider ?? ""}`;
     const t3ok = (x: Held): boolean => x.at.good.t3.status.state === "ok";
     const open = (x: Held): boolean => {
       const b = x.at.good.braids.find((y) => y.number === x.pause.braid);
-      return b !== undefined && !isDone(x.at, b) && t3ok(x) && (x.pause.replies === undefined ? sureOf(x.at.good.t3, x.at.project.root, x.pause.braid) : asked(x.at, x.pause.braid));
+      return b !== undefined && !isDone(x.at, b) && t3ok(x) && sureOf(x.at.good.t3, x.at.project.root, x.pause.braid);
     };
     const records = holdRecords(seen, repos).filter(open);
     const todo = records.filter((x) => x.pause.replies === undefined);

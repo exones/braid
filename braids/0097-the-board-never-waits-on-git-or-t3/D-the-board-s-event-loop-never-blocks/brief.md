@@ -54,9 +54,8 @@ Expected size: about 400 lines in 9 files.
   Proof: tests count concurrent `thread show` calls for 20 newly failed threads (at most 6), and calls for a deleted thread across three reads (one); both fail on main.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-  Passed before the last review round; not run at its code, because the user stopped local tests on 2026-12-23. CI's full run stands in for it.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the `verify` checks of PR #676 at its final head.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 

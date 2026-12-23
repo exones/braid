@@ -318,6 +318,21 @@ test("a board's read names the braids it left a thread out of for a remembered '
   assert.deepEqual([...(await b.read(7)).remembered].sort(), ["0001", "0002", "0003"], "then the memory serves the cards again");
 });
 
+test("a braid a hold waits for has its missing threads asked about again, not those seen finished", async () => {
+  let gone: object = NONE;
+  const DONE = ok({ thread: { status: "completed", worktreePath: null } });
+  const old = Array.from({ length: 10 }, (_, i) => record(`f-done${i}`, i, "review"));
+  const b = boardReads((id) => (id === "f-gone" ? gone : DONE), () => [...old, record("f-gone", 20, "worker")]);
+  await b.read(0);
+  assert.equal(b.shown.length, 11);
+  assert.equal(sureOf(await b.read(1), b.root, "0001"), false);
+  gone = RUNS;
+  for (const minute of [2, 3]) {
+    const read = await b.read(minute);
+    assert.deepEqual([[...b.shown], sureOf(read, b.root, "0001")], [["f-gone"], true], `minute ${minute}`);
+  }
+});
+
 test("every read but the board's asks T3 again about a thread it said it doesn't have", async () => {
   let says: object = NONE;
   const list = [record("c-review", 1, "review"), { ...record("c-sprinter", 2, "sprinter"), id: "0002" }];

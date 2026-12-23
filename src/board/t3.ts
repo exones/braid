@@ -314,18 +314,19 @@ const finished = new Map<string, { readonly at: string; readonly asked: number }
 export const FIRST_SHOWS = 12;
 /** The recorded threads this process asked T3 about. */
 const everAsked = new Set<string>();
-/** The braids `askNext` named, as `<root>\0<number>`, and until when the reads ask about all of their records; null before the first such read. */
+/** The braids `askNext` named, as `<root>\0<number>`, and until when the reads ask about their unasked and missing threads; null before the first such read. */
 const wanted = new Map<string, number | null>();
 
 /**
- * Asks T3 about every record of this braid in the next read, whatever is remembered of them or `FIRST_SHOWS` says, and in the reads of
- * the five minutes after it: a hold or a limit pause waits for it, and a Go pressed again some refreshes later still finds it asked.
+ * Asks T3 in the next read about every thread of this braid it wasn't asked about yet (whatever `FIRST_SHOWS` says) or said it doesn't have,
+ * and in the reads of the five minutes after it. One seen finished waits for its re-check as ever: many braids are named at once (Hold all, a
+ * limit pause), and a read that asked about all of their old records could take longer than a read may (`READ_TIMEOUT_MS`), each time. A hold or a limit pause waits for it, and a Go pressed again some refreshes later still finds it asked.
  */
 export function askNext(root: string, number: string): void {
   wanted.set(`${root}\0${number}`, null);
 }
 
-/** The braids of `root` this read asks about in full. */
+/** The braids of `root` that `askNext` named for this read. */
 function wantedNow(root: string, now: number): ReadonlySet<string> {
   const out = new Set<string>();
   for (const [key, until] of wanted) {
@@ -345,7 +346,7 @@ function wantedNow(root: string, now: number): ReadonlySet<string> {
 
 /**
  * Whether `t3` can say what runs of a braid to a step that stops or releases it: T3 was asked about each of its recorded threads, and none
- * is left out for a remembered "no such thread". When not, the next read asks about them all, and the step waits for it.
+ * is left out for a remembered "no such thread". When not, the next read asks about those, and the step waits for it.
  */
 export function sureOf(t3: T3, root: string, number: string): boolean {
   if (t3.unasked?.has(number) !== true && t3.remembered?.has(number) !== true) {
@@ -592,7 +593,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   const full = wantedNow(root, now.getTime());
   const remembered = new Set<string>();
   // Only the running board's own read goes by a remembered "no such thread"; a command decides on what it read.
-  const again = (r: ReviewRecord): boolean => full.has(r.id.slice(0, 4)) || (firstShows === undefined && missing.has(r.thread));
+  const again = (r: ReviewRecord): boolean => missing.has(r.thread) && (firstShows === undefined || full.has(r.id.slice(0, 4)));
   const read = await snapshotOf({
     root,
     named,

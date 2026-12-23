@@ -463,7 +463,7 @@ test("finished records that come due together are re-checked a few per read, and
       return Promise.resolve(ok([]));
     }
     asked.push(args[2] ?? "");
-    return Promise.resolve(down ? unknown : ok({ thread: { status: "completed" } }));
+    return Promise.resolve(down ? { status: 1, stdout: "", stderr: "T3 is not running" } : ok({ thread: { status: "completed" } }));
   };
   const read = async (time: string) => {
     asked.length = 0;

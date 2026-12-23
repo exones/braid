@@ -191,7 +191,7 @@ test("a hold waits for the braid's recorded threads T3 wasn't asked about yet: n
   assert.equal((await boardOf(root, { ...none, unasked: new Set(["0062"]) }, later(5))).holdAll.on.state, "unknown");
 });
 
-test("a hold never goes by a remembered 'no such thread': it waits for the read that asks T3 again, and its later steps go on (0097/D)", async () => {
+test("a hold never goes by a remembered 'no such thread': it waits for the read that asks T3 again, told already or not, and Hold all doesn't say held (0097/D)", async () => {
   const root = project();
   let t3: any = { ...snapshot("a", ["co-a", "work-a"]), remembered: new Set(["0061"]) };
   const { t3: runner, tick } = board([{ name: "a", root, t3: () => t3 }]);
@@ -203,7 +203,15 @@ test("a hold never goes by a remembered 'no such thread': it waits for the read 
   assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a"]);
   t3 = { ...snapshot("a"), remembered: new Set(["0061"]) };
   await tick(later(3));
-  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a", "work-a"], "told already: a thread that starts later still joins");
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a"], "told already: it goes by no such snapshot either");
+  t3 = snapshot("a");
+  await tick(later(4));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a", "work-a"], "asked again: the late thread joins");
+  await press(root, t3, { all: true, words: "stop all" }, later(5));
+  await tick(later(6));
+  const none = snapshot("a", []);
+  assert.notEqual((await boardOf(root, none, later(7))).holdAll.on.state, "unknown");
+  assert.equal((await boardOf(root, { ...none, remembered: new Set(["0062"]) }, later(7))).holdAll.on.state, "unknown");
 });
 
 test("Go of a braid and Go all are refused, and release nothing, while a remembered 'no such thread' may hide the coordinator they would tell (0097/D)", async () => {

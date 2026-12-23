@@ -125,8 +125,8 @@ export interface ReleasedProgramme {
   readonly pm: string | null;
 }
 
-/** What a Go or a release says when the snapshot can't say what runs of these braids (`sureOf`): the next read asks T3. */
-export const askAgain = (braids: readonly string[]): string => `T3 has to be asked about every thread of ${braids.join(", ")} first; try again after the next refresh`;
+/** What a Go or a release says when the snapshot can't say what runs of these braids (`sureOf`): the next read of T3 asks. While T3 can't be read the board keeps its last good snapshot, so the refusal stays until then. */
+export const askAgain = (braids: readonly string[]): string => `T3 has to be asked about every thread of ${braids.join(", ")} first; try again after the next refresh that can read T3`;
 
 /**
  * Releases a programme; null when it isn't held. One commit on `pm/<slug>` clears the `hold:` line: the braids the hold put in the line
