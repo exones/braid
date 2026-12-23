@@ -41,7 +41,7 @@ function textFiles(root: string, folder: string): string[] {
 export function citations(root: string, repo: string, numbers: ReadonlySet<string>): Citations | { readonly why: string } {
   const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // A path cut at a space, a wildcard or an escape (`my%20shot.png`) keeps every file it may mean (`isCited`). One with a pattern or odd text in it
-  // (`shots/…`, `shots/(12 files)`, `run/[1-3].log`, `gate-?.log`) is taken cut at its first `…`, `[`, `(` or `?` too: a shorter form only keeps more.
+  // (`shots/…`, `shots/(12 files)`, `run/[1-3].log`, `gate-?.log`) is taken cut at its first `…`, `...`, `[`, `(` or `?` too: a shorter form only keeps more.
   const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$%]+)`, process.platform === "win32" ? "gi" : "g");
   // Most texts cite nothing: only one that may is copied with its separators made even.
   const may = new RegExp(`artifacts[\\\\/]+${esc}[\\\\/]`, "i");
@@ -51,7 +51,7 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
     // `\\` too: a JSON file doubles a Windows path's separators.
     for (const m of may.test(text) ? text.replace(/[\\/]+/g, "/").matchAll(pattern) : []) {
       const whole = m[1] ?? "";
-      for (const form of [whole, whole.split(/[…[(?]/, 1)[0] ?? ""]) {
+      for (const form of [whole, whole.split(/\.\.\.|[…[(?]/, 1)[0] ?? ""]) {
         const cited = form.replace(/[.,;:!?]+$/, "").replace(/\/+$/, "");
         if (cited !== "") {
           paths.add(fold(cited));

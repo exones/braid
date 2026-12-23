@@ -414,13 +414,13 @@ test("the record of what was deleted: an entry that can't be recorded isn't dele
 });
 
 test("a citation with a pattern or an ellipsis after a folder keeps the files it may mean; a file no text cites goes", () => {
-  const cited = ["ell/a.png", "count/a.png", "set/1.log", "gate-2.log"].map((f) => `0005/${f}`);
+  const cited = ["ell/a.png", "dots/x/gate.log", "count/a.png", "set/1.log", "gate-2.log"].map((f) => `0005/${f}`);
   const gone = ["0005/other/a.png", "0005/uncited.log"];
   const h = home("proj", [...cited, ...gone]);
   const p = "artifacts/proj/0005";
   const root = project();
   // Only in another braid's text, where no bare name helps.
-  onBranch(root, "braid/0006-open", "braids/0006-open/log.md", `${p}/ell/\u2026 ${p}/count/(12 files) ${p}/set/[1-3].log ${p}/gate-?.log artifacts/proj/\u2026\n`);
+  onBranch(root, "braid/0006-open", "braids/0006-open/log.md", `${p}/ell/\u2026 ${p}/dots/.../gate.log ${p}/count/(12 files) ${p}/set/[1-3].log ${p}/gate-?.log artifacts/proj/\u2026\n`);
   run(root, h);
   assert.deepEqual([...cited, ...gone].map((f) => existsSync(at(h, f))), [...cited.map(() => true), ...gone.map(() => false)]);
 });
@@ -478,12 +478,15 @@ test("a second run after a partial delete adds its entry beside the first one's;
   assert.equal(r.removed, 1);
 });
 
-test("a record that can't be read is not written over", () => {
+test("a record that can't be read is not written over, and the prune says which file and what to do", () => {
   const root = project();
   P.recordPruned(root, prunedEntry("0001"));
-  for (const bad of ["{", "{}"]) {
+  for (const bad of ["", '[{"name":"00', "{}"]) {
     writeFileSync(P.prunedFile(root), bad);
-    assert.throws(() => P.recordPruned(root, prunedEntry("0002")));
+    const h = home("proj", ["0005/a.png"]);
+    const r = run(root, h, { record: (p: any) => P.recordPruned(root, p) });
+    assert.equal(existsSync(at(h, "0005/a.png")), true);
     assert.equal(readFileSync(P.prunedFile(root), "utf8"), bad);
+    assert.ok(r.lines[0].includes(`${P.prunedFile(root)} can't be read, so nothing is deleted: check it, then rename or remove it; the earlier entries are lost with it`), r.lines[0]);
   }
 });

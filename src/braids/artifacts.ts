@@ -11,7 +11,7 @@ import { isCited, type Citations } from "./citations.js";
 import { reasonLine, REMOTE } from "./gitbranch.js";
 import { gitSync, withGitLimit } from "./gitio.js";
 import { loadLifecycleWhole } from "./lifecycle.js";
-import type { Pruned } from "./pruned-record.js";
+import { DamagedRecord, type Pruned } from "./pruned-record.js";
 import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
@@ -384,7 +384,8 @@ function prune(root: string, o: PruneOptions, late: () => string | null): PruneR
       // First, so a run that is stopped halfway leaves no deletion without a record.
       o.record(gone);
     } catch (error) {
-      lines.push(`keep ${g.what}: what is deleted can't be recorded (${message(error)}), so nothing more is pruned`);
+      const why = error instanceof DamagedRecord ? error.message : `what is deleted can't be recorded (${message(error)}), so nothing more is pruned`;
+      lines.push(`keep ${g.what}: ${why}`);
       kept += going.length - going.indexOf(g);
       break;
     }

@@ -24,22 +24,38 @@ export const prunedFile = (root: string): string => join(mainCheckout(root), ".b
 const isPruned = (p: Partial<Pruned> | null): p is Pruned =>
   p !== null && typeof p === "object" && typeof p.name === "string" && typeof p.item === "string" && typeof p.bytes === "number" && typeof p.at === "string" && !Number.isNaN(Date.parse(p.at)) && typeof p.kept === "number";
 
-/** What the file holds; none when there is no file. Throws when it can't be read or isn't a list. */
+/** The record is there but can't be read: its message names the file and what to do. Local output only: it holds a path. */
+export class DamagedRecord extends Error {
+  constructor(file: string) {
+    super(`the record of deletions ${file} can't be read, so nothing is deleted: check it, then rename or remove it; the earlier entries are lost with it`);
+  }
+}
+
+/** What the file holds; none when there is no file. Throws `DamagedRecord` when it can't be read or isn't a list. */
 function read(file: string): Pruned[] {
-  let text: string;
+  let list: unknown;
   try {
-    text = readFileSync(file, "utf8");
+    list = JSON.parse(readFileSync(file, "utf8")) as unknown;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
     }
-    throw error;
+    throw new DamagedRecord(file);
   }
-  const list = JSON.parse(text) as unknown;
   if (!Array.isArray(list)) {
-    throw new Error(`${file} holds no list`);
+    throw new DamagedRecord(file);
   }
   return list.filter(isPruned);
+}
+
+/** What to say when the record is there but can't be read; null otherwise. */
+export function damagedRecord(root: string): string | null {
+  try {
+    read(prunedFile(root));
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  }
 }
 
 /** The deleted entries, newest first; none when the file is missing or can't be read. */

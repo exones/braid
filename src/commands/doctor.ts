@@ -9,7 +9,7 @@ import { partialText, storageAsks, storageOf, humanBytes, type Storage } from ".
 import { isLow, limitOf, lowDiskLine, readDrives, readThreshold, statfsReader, type DriveRead, type FreeReader } from "../braids/disk.js";
 import { gitSync } from "../braids/gitio.js";
 import { readLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
-import { PRUNED_KEEP_DAYS, readPruned, type Pruned } from "../braids/pruned-record.js";
+import { damagedRecord, PRUNED_KEEP_DAYS, readPruned, type Pruned } from "../braids/pruned-record.js";
 import { mainCheckoutOf, repoNameOf } from "../braids/repo.js";
 import { measure } from "../braids/sizes.js";
 import { agentsDir } from "../braids/worktree-folders.js";
@@ -123,6 +123,10 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
   const { threshold, error } = readThreshold(p.root);
   const reads = await readDrives([p.root, agentsDir(p.root, deps.env ?? process.env, home), ...(report?.homes ?? []), ...worktreeParents(p.root)], deps.free ?? statfsReader);
   const warnings: string[] = error === undefined ? [] : [error];
+  const damaged = damagedRecord(p.root);
+  if (damaged !== null) {
+    warnings.push(damaged);
+  }
   const drives = reads.map((d: DriveRead): DriveOut => {
     if ("failed" in d) {
       warnings.push(`drive ${d.name} can't be read: ${d.failed}`);

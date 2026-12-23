@@ -117,4 +117,10 @@ test("doctor shows the last artifact entries the prune deleted", async () => {
   const out = await show();
   assert.match(out, /pruned artifacts: 6 deleted in the last 30 days, 6\.0 KB; the last 5\n {4}0006 {2}0006 {2}1\.0 KB {2}2026-12-25 {2}kept 2 cited files\n/);
   assert.doesNotMatch(out, /0001 {2}0001/);
+  assert.doesNotMatch(out, /can't be read, so nothing is deleted/);
+  for (const bad of ["", '[{"name":"00']) {
+    writeFileSync(P.prunedFile(r.root), bad);
+    const said = await show();
+    assert.ok(said.includes(`warning: the record of deletions ${P.prunedFile(r.root)} can't be read, so nothing is deleted: check it, then rename or remove it`), said);
+  }
 });
