@@ -662,6 +662,9 @@ export const namedCode = (root: string, raw: string, command: string): string =>
 /** The PRs of the project when GitHub can be read, else none: only an item's Done reading needs them. */
 function prsOf(root: string, run: GhRunner, cacheMs?: number): ReadonlyMap<string, PullRequest> {
   const g = readGithub(root, run, undefined, cacheMs);
+  if (g.status.state === "unavailable" && g.status.absent !== true) {
+    process.stderr.write(`note: GitHub could not be read (${g.status.reason}); statuses are as stored\n`);
+  }
   return g.status.state === "ok" ? g.prs : new Map();
 }
 
@@ -753,13 +756,14 @@ function answerText(values: Parameters<typeof str>[0]): string | undefined {
 const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> [--change] | --ack | --dismiss] [--from user|pm|coordinator] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds; without --from a request --to pm that wasn't forwarded is recorded as the PM's answer, any other as the user's; --change: a new answer to a closed request, given by its name, the user's unless --from pm)";
 
 /** What a "done when" is checked against here: GitHub's PRs, and main as origin has it (offline, the last fetched one). */
-function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date, cacheMs?: number): Conditions {
+function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date, cacheMs?: number, unread: (why: string) => void = () => {}): Conditions {
   // Only a request waiting on a PR needs GitHub, and only when there is one.
   const pr = (number: number): PrNow => {
     try {
       const found = view(run, root, number);
       return { state: found.state, headRefOid: found.headRefOid };
-    } catch {
+    } catch (error) {
+      unread(error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error));
       return null;
     }
   };
@@ -769,6 +773,9 @@ function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[]
   }
   const prs = () => {
     const g = readGithub(root, run, undefined, cacheMs);
+    if (g.status.state === "unavailable" && g.status.absent !== true) {
+      unread(g.status.reason);
+    }
     return g.status.state === "ok" ? g.prs : null;
   };
   return { pr, braidDone: braidDoneOn(root, main, prs), now };
@@ -783,9 +790,10 @@ function waitEnding(root: string, r: Request, text: string | undefined, opts: Re
   if (r.doneWhen === "answered") {
     return { state: "answered", who: "coordinator", ...(text === undefined ? {} : { text }) };
   }
-  const e = conditionEnding(r, conditions(root, [r], opts.gh ?? runGh, (opts.now ?? (() => new Date()))()));
+  let silent = "";
+  const e = conditionEnding(r, conditions(root, [r], opts.gh ?? runGh, (opts.now ?? (() => new Date()))(), undefined, (why) => (silent ||= why)));
   if (e?.state !== "met") {
-    return fail(`braid answer: ${handleOf(r)} (${r.id}) is a wait and its condition (done when ${r.doneWhen}) doesn't hold now. A wait ends when its condition holds (the board closes it and wakes the asker); \`braid withdraw ${handleOf(r)} --why <reason>\` ends one no longer needed; nothing changed`);
+    return fail(`braid answer: ${handleOf(r)} (${r.id}) is a wait and its condition (done when ${r.doneWhen}) doesn't hold now${silent === "" ? "" : `: GitHub didn't answer (${silent})`}. A wait ends when its condition holds (the board closes it and wakes the asker); \`braid withdraw ${handleOf(r)} --why <reason>\` ends one no longer needed; nothing changed`);
   }
   return { ...e, who: "coordinator" };
 }

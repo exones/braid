@@ -82,7 +82,7 @@ function demo(braids: Record<string, string> = BRAIDS, plan = planText(braids)) 
     }
     return args[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "unexpected" };
   };
-  const gh = () => ({ status: 1, stdout: "", stderr: "offline" });
+  const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
   return {
     root: w.root, w, pm, gh, run, sends,
     opts: { gh, t3: run, now: at(5) },

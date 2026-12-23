@@ -357,12 +357,12 @@ test("a lost push race is told from git's and GitHub's own lines; a lock file le
   }
 });
 
-test("a second remote that can't be reached doesn't stop the reservation, and is named", () => {
+test("a second remote that can't be reached isn't asked: the reservation goes through without a word", () => {
   const w = world(true);
   git(w.alice, "remote", "add", "backup", join(scratch, "gone.git"));
   const r = braid(w.alice, "new", "Login page");
   assert.equal(r.status, 0);
-  assert.match(r.stderr, /^warning: number 0002 is reserved, but git fetch failed: .*: a number used on a branch that wasn't fetched is not seen\n$/);
+  assert.equal(r.stderr, "");
   assert.deepEqual(w.reserved(), ["0002 0002-login-page"]);
 });
 

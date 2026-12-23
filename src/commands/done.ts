@@ -3,6 +3,7 @@
 // (0174/A), so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
 // (`--log`) is still committed on the braid branch after its merge. Every refusal names the condition that failed,
 // and nothing is written before all checks pass.
+import { requireAnswered } from "../board/ghfailure.js";
 import { finished } from "../braids/brief.js";
 import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
@@ -18,7 +19,7 @@ import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
-import { runGh, runsOf, type GhRunner } from "../board/github.js";
+import { explain, runGh, runsOf, type GhRunner } from "../board/github.js";
 import { timedOut } from "../board/timeout.js";
 import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
@@ -77,7 +78,7 @@ export const retryingReads = (run: GhRunner): GhRunner => (root, args) => {
 export function gh(run: GhRunner, root: string, args: readonly string[], what: string): string {
   const r = run(root, args);
   if (r.error !== undefined || r.status !== 0) {
-    throw new UsageError(`${what}: ${(r.stderr || r.error?.message || "gh failed").trim().split("\n")[0] ?? ""}`);
+    throw new UsageError(`${what}: ${explain(root, run, (r.stderr || r.error?.message || "gh failed").trim().split("\n")[0] ?? "")}`);
   }
   return r.stdout;
 }
@@ -615,6 +616,11 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const run = retryingReads(opts.gh ?? runGh);
   const w = await read(root, number, "accept", { ...opts, gh: run, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
   const t = target(w, m[2] ?? null);
+  // Before anything is decided from a PR: no answer is never "no PR".
+  if (w.github.status.state !== "ok") {
+    throw new UsageError(`${t.id} not accepted: GitHub could not be read (${w.github.status.reason}); nothing changed`);
+  }
+  requireAnswered(w.github);
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
@@ -631,9 +637,6 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   if (values["programme"] === true) {
     programme = programmeAllows(root, w, t, (opts.now ?? (() => new Date()))());
-  }
-  if (w.github.status.state !== "ok") {
-    throw new UsageError(`${t.id} not accepted: GitHub could not be read (${w.github.status.reason}); nothing changed`);
   }
   const found = w.github.prs.get(t.key);
   if (found === undefined) {

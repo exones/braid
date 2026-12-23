@@ -62,13 +62,13 @@ function batch(args: readonly string[]): Result {
  * The fixture world with a programme (0010 runs, 0012 is in its line, 0015 is Planned), `outside` accepted items of braids
  * that no command here is about, and twelve of braid 0010, more than one `gh` call each.
  */
-function project(outside: number, table: { extra?: readonly (readonly [string, number])[] } | null = null) {
+function project(outside: number, table: { extra?: readonly (readonly [string, number])[] } | null = null, ofTen = 12) {
   const w = world();
   const items: (readonly [string, number])[] = [];
   for (let i = 0; i < outside; i++) {
     items.push([`${1000 + Math.floor(i / 26)}/${String.fromCharCode(65 + (i % 26))}`, 10_000 + i]);
   }
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < ofTen; i++) {
     items.push([`0010/${String.fromCharCode(65 + i)}`, 900 + i]);
   }
   record(w.root, [...items, ...(table?.extra ?? [])]);
@@ -256,6 +256,9 @@ const STATES = ["merged, kept", "merged, not kept", "open", "closed", "lookup un
 type State = (typeof STATES)[number];
 /** Only a merged PR that braid can tell of counts; "unknown" never does. */
 const done = (state: State): boolean => state.startsWith("merged");
+/** GitHub didn't answer: a command that decides from the PR refuses, a hold goes on. */
+const silent = (state: State): boolean => state === "lookup unanswered" || state === "GitHub down";
+const REFUSED = /GitHub could not be read/;
 
 const pull = (number: number, branch: string, state: State) => ({ number, url: `https://github.com/o/r/pull/${number}`, state: state === "open" ? "OPEN" : state === "closed" ? "CLOSED" : "MERGED", headRefName: branch, mergedAt: done(state) ? "2026-12-01T00:00:00Z" : null });
 
@@ -264,26 +267,28 @@ const strands = (braid: string, count: number): (readonly [string, number])[] =>
   Array.from({ length: count }, (_, i) => [`${braid}/${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`, 2000 + i] as const);
 
 /** The project with 0003 (PR #700) or 0016 (PR #701) accepted and in `state`; `more` further accepted items of braid 0003. */
-function inState(state: State, more = 0) {
+function inState(state: State, more = 0, ofTen = 12) {
   const extra: (readonly [string, number])[] = [["0003", 700], ["0016", 701], ...strands("0003", more)];
-  const p = project(0, { extra });
-  const prs = new Map([[700, pull(700, "braid/0003-b", state)], [701, pull(701, "braid/0016-b", state)]]);
+  const p = project(0, { extra }, ofTen);
   const asked: number[] = [];
-  const unanswered = state === "lookup unanswered";
+  let current = state;
+  // As GitHub has them now: `answer` changes what it says.
+  const prs = (): Map<number, ReturnType<typeof pull>> => new Map([[700, pull(700, "braid/0003-b", current)], [701, pull(701, "braid/0016-b", current)]]);
   const gh: Gh = (root, args) => {
-    if (state === "GitHub down") {
+    const unanswered = current === "lookup unanswered";
+    if (current === "GitHub down") {
       return { status: 1, stdout: "", stderr: "connect ECONNREFUSED" };
     }
-    if (args[1] === "view" && prs.has(Number(args[2]))) {
+    if (args[1] === "view" && prs().has(Number(args[2]))) {
       asked.push(Number(args[2]));
-      return unanswered ? { status: 1, stdout: "", stderr: "HTTP 502" } : { status: 0, stdout: JSON.stringify(prs.get(Number(args[2]))), stderr: "" };
+      return unanswered ? { status: 1, stdout: "", stderr: "HTTP 502" } : { status: 0, stdout: JSON.stringify(prs().get(Number(args[2]))), stderr: "" };
     }
     if (args[1] === "graphql") {
       const answers = [...(args.at(-1) ?? "").matchAll(/(a\d+):(?:pullRequest\(number:(\d+)\)|pullRequests\()/g)].map(([, alias, number]) => {
         const n = number === undefined ? null : Number(number);
-        if (n !== null && prs.has(n)) {
+        if (n !== null && prs().has(n)) {
           asked.push(n);
-          return [alias, unanswered ? null : prs.get(n)];
+          return [alias, unanswered ? null : prs().get(n)];
         }
         return [alias, n === null ? { nodes: [] } : { number: n, url: "u/1", state: "OPEN", headRefName: "feature/x" }];
       });
@@ -298,7 +303,8 @@ function inState(state: State, more = 0) {
   }
   resetGithubMemory();
   Accepted.resetAcceptedPrs();
-  return { ...p, gh, asked };
+  const answer = (next: State): void => void (current = next);
+  return { ...p, gh, asked, answer };
 }
 
 /** What a command throws or rejects with; "" when it goes through. */
@@ -320,7 +326,8 @@ const outcome = (said: string): string => (said === "" ? "started" : /blocked by
 /** `queue --take`, `start` and `launch` of 0012, which depends on 0003: what each did with it. */
 async function dependencyStarts(state: State, more = 0): Promise<{ take: string; start: string; launch: string }> {
   const taken = inState(state, more);
-  const said = Q.queueCommand(taken.w.root, ["--take", "--programme", "demo"], queueOpts(taken.gh));
+  let said = { stdout: "", stderr: "" };
+  const takeRefused = await refusal(() => (said = Q.queueCommand(taken.w.root, ["--take", "--programme", "demo"], queueOpts(taken.gh))));
   if (state === "merged, kept") {
     assert.ok(!taken.asked.includes(700), "a kept merged PR isn't asked for");
   }
@@ -334,29 +341,52 @@ async function dependencyStarts(state: State, more = 0): Promise<{ take: string;
     assert.equal(r.code, 0, r.stderr);
     assert.match(r.stdout, /braid worker for 0012/);
   });
-  return { take: outcome(said.stdout === "0012\n" ? "" : `${said.stdout}${said.stderr}` || "nothing said"), start: outcome(startSaid), launch: outcome(launchSaid) };
+  return { take: outcome(takeRefused !== "" ? takeRefused : said.stdout === "0012\n" ? "" : `${said.stdout}${said.stderr}` || "nothing said"), start: outcome(startSaid), launch: outcome(launchSaid) };
 }
 
 for (const state of STATES) {
   test(`table, ${state}: a dependency outside the asked braids lets 0012 start only when it is Done`, async () => {
+    if (silent(state)) {
+      for (const said of Object.values(await dependencyStarts(state))) {
+        assert.match(said, REFUSED);
+      }
+      return;
+    }
     const did = done(state) ? "started" : "blocked by 0003";
     assert.deepEqual(await dependencyStarts(state), { take: did, start: did, launch: did });
   });
 
   test(`table, ${state}: queue, a programme's hold and release, and edit decide about 0016`, async () => {
     const q = inState(state);
+    // A hold, a release and the queue write on `origin`; the local branch is the PM's and stays where it is.
+    const tip = (root: string): string => git(root, "rev-parse", "origin/pm/demo").toString();
+    let before = tip(q.w.root);
     const queued = await refusal(() => Q.queueCommand(q.w.root, ["0016"], queueOpts(q.gh)));
-    assert.match(queued, done(state) ? /0016 is Done/ : /^$/);
+    assert.match(queued, silent(state) ? REFUSED : done(state) ? /0016 is Done/ : /^$/);
+    if (silent(state)) {
+      assert.equal(tip(q.w.root), before, "queue changed nothing");
+    }
     const h = inState(state);
-    const held = Switch.holdProgramme(h.w.root, "demo", holdInput, { gh: h.gh });
+    before = tip(h.w.root);
+    const held: { placed: string[]; unanswered: string[] } = Switch.holdProgramme(h.w.root, "demo", holdInput, { gh: h.gh });
+    assert.notEqual(tip(h.w.root), before, "a hold always goes on");
     assert.equal(held.placed.includes("0016"), !done(state), "a started braid not known to be Done goes to the line");
+    assert.equal(held.unanswered.includes("0016"), silent(state), "one GitHub didn't answer for is named");
     const r = inState(state);
+    if (silent(state)) {
+      r.answer("open");
+    }
     Switch.holdProgramme(r.w.root, "demo", holdInput, { gh: r.gh });
+    r.answer(state);
+    before = tip(r.w.root);
     const released = await refusal(() => Switch.releaseProgramme(r.w.root, "demo", { gh: r.gh, first: "0016", now: new Date(NOW.getTime() + 60_000) }));
-    assert.match(released, done(state) ? /0016 can't go first: it is Done/ : /^$/);
+    assert.match(released, silent(state) ? REFUSED : done(state) ? /0016 can't go first: it is Done/ : /^$/);
+    if (silent(state)) {
+      assert.equal(tip(r.w.root), before, "release changed nothing");
+    }
     const e = inState(state);
     const edited = await refusal(() => Edit.editItem(e.w.root, ["0016", "--status", "Done"], e.gh));
-    assert.match(edited, done(state) ? /^$/ : state === "GitHub down" ? /GitHub could not be read/ : /no merged PR/);
+    assert.match(edited, done(state) ? /^$/ : silent(state) ? REFUSED : /no merged PR/);
   });
 }
 
@@ -391,8 +421,8 @@ for (const state of STATES) {
     const t3 = async (_r: string, args: readonly string[]): Promise<Result> => ({ status: 0, stdout: JSON.stringify(args[1] === "list" ? [] : { thread: { status: "completed", worktreePath: checkout, branch: null, pendingRequestCount: 0 } }), stderr: "" });
     let out = "";
     const refused = await refusal(async () => (out = await cleanWith(r.root, ["0001"], { gh, t3, live: () => Promise.resolve({ threads: [] }) }, r.env)));
-    if (state === "GitHub down") {
-      assert.match(refused, /GitHub could not be read/);
+    if (silent(state)) {
+      assert.match(refused, REFUSED);
     } else {
       assert.equal(refused, "");
       assert.equal(/would remove 0001\/A/.test(out), done(state), out);
@@ -437,7 +467,7 @@ for (const state of ["merged, kept", "merged, not kept", "lookup unanswered"] as
     let out = "";
     const said = await refusal(async () => (out = await acceptCommand(p.w.root, ["0001/A", "--thread", "mcp:launch:abcdef0123"], { ...p.w.opts, gh })));
     if (state === "lookup unanswered") {
-      assert.match(said, /it has no PR; nothing changed/);
+      assert.match(said, /GitHub could not be read for 0001\/A \(gh failed: HTTP 502\); nothing changed/);
     } else {
       assert.equal(said, "");
       assert.match(out, /0001\/A accepted at [0-9a-f]{40}; Done from the merge of PR #5\n/);
@@ -460,4 +490,206 @@ test("a read narrowed to one braid saves no alarms from what it didn't look up",
   // The control: the clock is there to be saved.
   await statusCommand(p.w.root, ["17"], src);
   assert.match(readFileSync(broke, "utf8"), /0017\/A stalled/);
+});
+
+// 0097/M: GitHub's refusal for its rate limit, on each kind of call, names when it resets.
+const LIMIT_WORDS = "GraphQL: API rate limit already exceeded for user ID 1.";
+const RESETS = /rate limit is used up, it resets at 2026-12-20 11:00Z/;
+const refusedCall: Result = { status: 1, stdout: "", stderr: LIMIT_WORDS };
+const rate: Result = { status: 0, stdout: JSON.stringify({ resources: { core: { remaining: 5, reset: 1 }, graphql: { remaining: 0, reset: Date.parse("2026-12-20T11:00:00Z") / 1000 } } }), stderr: "" };
+
+/** `gh` over `inner` that refuses the calls `refused` picks. */
+const limitedGh = (inner: Gh, refused: (args: readonly string[]) => boolean): Gh => (root, args) => (args[1] === "rate_limit" ? rate : refused(args) ? refusedCall : inner(root, args));
+
+/** A list of 500 rows, so a second one is asked for the open PRs older than them. */
+const fullList = Array.from({ length: 500 }, (_, i) => ({ number: 20_000 + i, url: `u/${i}`, state: "MERGED", headRefName: `feature/${i}`, mergedAt: "2026-12-01T00:00:00Z" }));
+
+const REFUSALS = {
+  "the list": (inner: Gh) => limitedGh(inner, (args) => args[1] === "list"),
+  // Whichever list a command reads second (`open` then `all`, or `all` then `open`): the first answers, and is full.
+  "the second list": (inner: Gh) => {
+    let lists = 0;
+    const whole = (args: readonly string[]): boolean => args[1] === "list" && !args.includes("--head");
+    return limitedGh((root, args) => (whole(args) ? { status: 0, stdout: JSON.stringify(fullList), stderr: "" } : inner(root, args)), (args) => whole(args) && ++lists > 1);
+  },
+  "a single lookup": (inner: Gh) => limitedGh(inner, (args) => args[1] === "view" && (args[2] === "700" || args[2] === "701")),
+  "a batch": (inner: Gh) => limitedGh(inner, (args) => args[1] === "graphql"),
+} as const;
+
+for (const [call, refuse] of Object.entries(REFUSALS)) {
+  test(`${call} refused for the rate limit: accept, queue, release, clean and edit --status Done refuse, change nothing and name the reset`, async () => {
+    // More than eight items are asked in a batch: for single lookups the project has no accepted items of braid 0010.
+    const more = call === "a batch" ? 12 : 0;
+    const ofTen = call === "a single lookup" ? 0 : 12;
+    // A hold, a release and the queue write on `origin`; the local branch is the PM's and stays where it is.
+    const tip = (root: string): string => git(root, "rev-parse", "origin/pm/demo").toString();
+    const q = inState("open", more, ofTen);
+    const gh = refuse(q.gh);
+    let before = tip(q.w.root);
+    // 0012 depends on 0003, which has the further items.
+    const subject = call === "a batch" ? "0012" : "0016";
+    assert.match(await refusal(() => Q.queueCommand(q.w.root, [subject], queueOpts(gh))), RESETS);
+    assert.equal(tip(q.w.root), before);
+    const a = inState("open", more, ofTen);
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    assert.match(await refusal(() => acceptCommand(a.w.root, [subject, "--review", LINK, "--thread", "mcp:launch:abcdef0123"], { ...a.w.opts, gh: refuse(a.gh), t3: a.t3 })), RESETS);
+    const c = inState("open", more, ofTen);
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    assert.match(await refusal(() => Clean.cleanCommand(c.w.root, [subject], { gh: refuse(c.gh), t3: c.t3 })), RESETS);
+    const e = inState("open", more, ofTen);
+    assert.match(await refusal(() => Edit.editItem(e.w.root, [subject, "--status", "Done"], refuse(e.gh))), RESETS);
+    const r = inState("open", more, ofTen);
+    Switch.holdProgramme(r.w.root, "demo", holdInput, { gh: r.gh });
+    before = tip(r.w.root);
+    resetGithubMemory();
+    assert.match(await refusal(() => Switch.releaseProgramme(r.w.root, "demo", { gh: refuse(r.gh), first: "0016", now: new Date(NOW.getTime() + 60_000) })), RESETS);
+    assert.equal(tip(r.w.root), before);
+  });
+}
+
+test("a command that only prints says what it couldn't read", () => {
+  const p = project(0);
+  resetGithubMemory();
+  Accepted.resetAcceptedPrs();
+  const real = process.stderr.write.bind(process.stderr);
+  let err = "";
+  process.stderr.write = ((text: string) => ((err += text), true)) as typeof process.stderr.write;
+  try {
+    Braids.listBraids(p.w.root, REFUSALS["the list"](p.gh));
+  } finally {
+    process.stderr.write = real;
+  }
+  assert.match(err, /note: GitHub could not be read \(GitHub's rate limit is used up, it resets at 2026-12-20 11:00Z: .*statuses are as stored/);
+});
+
+// 0097/M: a hold is the user's stop. It always goes on, counts a braid GitHub didn't answer for as open and names it.
+const Holding: any = await load("../../dist/board/holding.js");
+const Holds: any = await load("../../dist/braids/holds.js");
+const Plans: any = await load("../../dist/board/plans.js");
+const Pr: any = await load("../../dist/board/github.js");
+
+/** `gh` answers no call within the hold's limit. */
+const never = (timeouts: number[]) => (_root: string, _args: readonly string[], timeoutMs?: number): Result => {
+  timeouts.push(timeoutMs ?? Number.POSITIVE_INFINITY);
+  return { status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) };
+};
+
+type Rig = ReturnType<typeof inState>;
+const FAILURES = [...Object.keys(REFUSALS), "no answer in time"] as const;
+
+/** 0016 stored Done while GitHub is to say nothing of it: only an answer may leave it out of a hold. */
+function holdRig(failure: (typeof FAILURES)[number]): Rig & { failing: Gh } {
+  const q = inState("open", failure === "a batch" ? 12 : 0, failure === "a single lookup" ? 0 : 12);
+  put(q.w.root, "braids/0016-b/brief.md", brief("0016", "Done"));
+  git(q.w.root, "commit", "-q", "-am", "0016 stamped Done");
+  const failing = failure === "no answer in time" ? never([]) : REFUSALS[failure as keyof typeof REFUSALS](q.gh);
+  return { ...q, failing };
+}
+
+const heldAll = (root: string): boolean => Holds.holdsAt(root, Plans.readPlansSync(root), ["0016"], NOW).has("0016");
+const NAMED = /GitHub didn't answer for [^\n]*0016[^\n]*: held as if open/;
+const doneCard = { id: "0016", lane: "Done", status: "Done" };
+const boardOf = (holdAll: object = { open: [], braids: [], under: [] }, done: readonly object[] = [doneCard]) => async () => ({ braids: done, programmes: [], holdAll });
+// Hold all asks only about the braids the board shows Done. 0003 has the further accepted items, so with it they go in a batch.
+const allDone = [doneCard, { id: "0003", lane: "Done", status: "Done" }];
+
+/** Each path that reads GitHub for a hold: what it replied, as words. */
+const HOLDS = {
+  "hold --programme": async (p: Rig, gh: Gh) => (await Pauses.holdCommand(p.w.root, ["--programme", "demo", "stop"], { gh, t3: p.t3, now: NOW })) as string,
+  "hold --all": async (p: Rig, gh: Gh) => (await Pauses.holdCommand(p.w.root, ["--all", "stop"], { gh, t3: p.t3, now: NOW })) as string,
+  "the board's Hold": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ braid: "0016", words: "stop" }, boardOf())) as { text?: string }).text ?? "",
+  "the board's programme Hold": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ programme: "demo", words: "stop" }, boardOf())) as { text?: string }).text ?? "",
+  "the board's Hold all": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ all: true, words: "stop" }, boardOf(undefined, allDone))) as { text?: string }).text ?? "",
+} as const;
+
+for (const [path, hold] of Object.entries(HOLDS)) {
+  for (const failure of FAILURES) {
+    // One braid's read asks about one item, never in a batch.
+    if (path === "the board's Hold" && failure === "a batch") {
+      continue;
+    }
+    test(`${path} with ${failure} refused goes on, holds the braid and names it`, async () => {
+      const p = holdRig(failure);
+      const said = await hold(p, p.failing);
+      assert.match(said, NAMED);
+      assert.ok(heldAll(p.w.root), "0016 is held");
+    });
+  }
+}
+
+test("hold <n> asks GitHub nothing", async () => {
+  const p = holdRig("the list");
+  const gh: Gh = () => assert.fail("asked GitHub");
+  await Pauses.holdCommand(p.w.root, ["0016", "stop", "--thread", PM], { gh, t3: p.t3, now: NOW });
+  assert.ok(heldAll(p.w.root));
+});
+
+test("a hold waits a few seconds for a gh that never answers, all its calls together", async () => {
+  const p = holdRig("no answer in time");
+  const timeouts: number[] = [];
+  const slow = (_root: string, args: readonly string[], timeoutMs?: number): Result => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, timeoutMs ?? 60_000);
+    return never(timeouts)(_root, args, timeoutMs);
+  };
+  const from = Date.now();
+  const said = (await Pauses.holdCommand(p.w.root, ["--programme", "demo", "stop"], { gh: slow, t3: p.t3, now: NOW })) as string;
+  assert.match(said, NAMED);
+  assert.deepEqual(timeouts.length, 1, "nothing more is asked once the limit is used");
+  assert.ok((timeouts[0] as number) <= Braids.HOLD_LIMIT_MS);
+  assert.ok(Date.now() - from < 20_000);
+});
+
+const DONE = /0016 is done: its hold is cleared, nothing to start/;
+const opts = (p: Rig) => ({ gh: p.gh, t3: p.t3, now: NOW });
+const go = async (p: Rig, body: object): Promise<string> => ((await Holding.goAction(p.w.root, p.t3, () => undefined, () => new Date(NOW.getTime() + 60_000), p.gh)(body, async () => ({ braids: [], programmes: [] }))) as { text?: string }).text ?? "";
+
+const RELEASES = {
+  "release <n>": { hold: ["0016", "stop", "--thread", PM], release: (p: Rig) => Pauses.releaseCommand(p.w.root, ["0016"], opts(p)) },
+  "release <n> --only": { hold: ["--programme", "demo", "stop"], release: (p: Rig) => Pauses.releaseCommand(p.w.root, ["0016", "--only"], opts(p)) },
+  "release --programme": { hold: ["--programme", "demo", "stop"], release: (p: Rig) => Pauses.releaseCommand(p.w.root, ["--programme", "demo"], opts(p)) },
+  "release --all": { hold: ["--all", "stop"], release: (p: Rig) => Pauses.releaseCommand(p.w.root, ["--all"], opts(p)) },
+  "the board's Go": { hold: ["0016", "stop", "--thread", PM], release: (p: Rig) => go(p, { braid: "0016" }) },
+  "the board's Go of one braid under its programme": { hold: ["--programme", "demo", "stop"], release: (p: Rig) => go(p, { braid: "0016", only: true }) },
+  "the board's programme Go": { hold: ["--programme", "demo", "stop"], release: (p: Rig) => go(p, { programme: "demo" }) },
+  "the board's Go all": { hold: ["--all", "stop"], release: (p: Rig) => go(p, { all: true }) },
+} as const;
+
+for (const [path, { hold, release }] of Object.entries(RELEASES)) {
+  test(`${path} of a held braid whose PR has merged says it is done, sends it no go and gives it no place`, async () => {
+    const p = inState("open");
+    await Pauses.holdCommand(p.w.root, [...hold], opts(p));
+    p.answer("merged, not kept");
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    const said = (await release(p)) as string;
+    assert.match(said, DONE);
+    assert.doesNotMatch(said, /0016 is back in the queue/);
+    const queue = Plans.readPlansSync(p.w.root).find((x: { slug: string }) => x.slug === "demo").plan.queue;
+    assert.ok(!queue.some((e: { braid: string | null }) => e.braid === "0016"), "not in the line");
+    assert.ok(!heldAll(p.w.root), "its hold is cleared");
+  });
+}
+
+test("gh without a login on a GitHub project goes on with stored statuses and says so; without a GitHub remote it says nothing", () => {
+  const gh: Gh = () => ({ status: 4, stdout: "", stderr: "To get started with GitHub CLI, please run:  gh auth login\n" });
+  const said = (url: string | null): string => {
+    const p = project(0);
+    if (url !== null) {
+      git(p.w.root, "remote", "add", "hub", url);
+    }
+    let err = "";
+    const real = process.stderr.write;
+    process.stderr.write = ((text: string) => ((err += text), true)) as typeof process.stderr.write;
+    try {
+      Pr.readPrStates(p.w.root, gh);
+      Pr.readPrStates(p.w.root, gh);
+    } finally {
+      process.stderr.write = real;
+    }
+    return err;
+  };
+  assert.equal(said("https://github.com/o/r.git"), "note: GitHub was not read (gh is not logged in; run gh auth login): no PR was looked at, the statuses are as stored\n");
+  assert.equal(said(null), "");
 });

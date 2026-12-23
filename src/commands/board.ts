@@ -35,6 +35,7 @@ import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
 import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
+import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
@@ -317,6 +318,21 @@ export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRu
     const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
     if (card === undefined) {
       throw new UsageError(`Start: no braid ${id}`);
+    }
+    // A hold needs no PR, so it is said before GitHub's silence.
+    const held = card.pause?.hold !== undefined ? `${id} is held; Go releases it` : card.heldWith !== undefined && (card.lane === "To Do" || card.lane === "Queued") ? card.start.reason : null;
+    if (held !== null) {
+      throw new UsageError(`Start: ${held}`);
+    }
+    // Start decides from the PRs of the braid and of what it depends on: one GitHub didn't answer for isn't read as stored here.
+    const mine = braids.find((b) => b.number === id);
+    const about = new Set([id, ...(mine === undefined ? [] : [mine, ...mine.strands]).flatMap((i) => i.brief.dependencies.map((d) => d.slice(0, 4)))]);
+    const ids = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
+    const { unread, ...whole } = github;
+    try {
+      requireAnswered(ids.length === 0 ? whole : { ...whole, unread: { ids, reason: unread?.reason ?? "" } });
+    } catch (e) {
+      throw e instanceof Unanswered ? new UsageError(`Start: ${e.message.replace(/nothing changed$/, "nothing was started")}`) : e;
     }
     if (card.start.reason !== null) {
       throw new UsageError(`Start: ${card.start.reason}`);

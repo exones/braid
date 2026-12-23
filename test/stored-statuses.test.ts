@@ -36,8 +36,8 @@ const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr
 /** A T3 stub: the listed threads, each shown in the worktree folder `folders[threadId]` (`<number>-<letter>`, or `<number>` for a story). */
 const t3With = (threads: { threadId: string; status: string }[] = [], folders: Record<string, string> = {}) => (root: string, args: readonly string[]) =>
   Promise.resolve(args[1] === "list" ? ok(threads) : ok({ thread: { worktreePath: folders[args[2] ?? ""] === undefined ? null : join(process.env.BRAID_WORKTREES_DIR as string, basename(root), folders[args[2] ?? ""] ?? ""), pendingRequestCount: 0 } }));
-/** No GitHub, no running thread. */
-const S: Src = { gh: noGh, t3: t3With() };
+/** GitHub answers with no PR; no running thread. */
+const S: Src = { gh: () => ok([]), t3: t3With() };
 /** GitHub and T3 both answer, with no PR and no running thread: the drop guard can say "nothing under way". */
 const D: Src = { gh: () => ok([]), t3: t3With() };
 
@@ -293,7 +293,8 @@ test("a dropped dependency holds its dependants, and next, start and the board s
   const next = await coordinate.nextCommand(root, ["1"], S);
   assert.match(next, new RegExp(`0001/B: ${why}`));
   const start = (await load("../dist/commands/start.js")) as { startCommand: (root: string, args: string[], src: object, env: object) => Promise<string> };
-  await assert.rejects(() => start.startCommand(root, ["0001/B"], S, { BRAID_WORKTREES_DIR: join(scratch, "wt") }), new RegExp(`0001/B is not ready: ${why}`));
+  // A drop needs no PR: it is the reason given, GitHub read or not.
+  await assert.rejects(() => start.startCommand(root, ["0001/B"], { ...S, gh: noGh }, { BRAID_WORKTREES_DIR: join(scratch, "wt") }), new RegExp(`0001/B is not ready: ${why}`));
   // The board: the dropped strand in Done, its dependant saying why it waits.
   const b = (id: string, status: string, deps: string[] = []) => ({ id, title: id, status, labels: [], dependencies: deps, related: [], order: null, delivery: null, autonomy: null, body: "", sections: [] });
   const braid = { number: "0001", folder: "braids/0001-a", source: null, logs: [], hasReport: false, brief: b("0001", "Working"), strands: [{ letter: "A", folder: "braids/0001-a/A-x", source: null, logs: [], hasReport: false, brief: b("0001/A", "Dropped") }, { letter: "B", folder: "braids/0001-a/B-y", source: null, logs: [], hasReport: false, brief: b("0001/B", "Planned", ["0001/A"]) }] };
