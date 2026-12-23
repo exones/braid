@@ -202,8 +202,8 @@ export interface World {
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
-  // A read for one braid looks up PRs only for it and what it depends on; `facts` and `pr wait` take only that braid's branch from the read.
-  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4) ?? (command === "facts" || command === "pr wait" ? number : undefined);
+  // A read for one braid looks up PRs only for it and what it depends on.
+  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4);
   let loaded: readonly Braid[] = [];
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
@@ -505,9 +505,13 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   return `${out.join("\n")}\n`;
 }
 
-/** T3's threads for `braid list --open`'s stale mark (0174/B), read within the same limit; `prs` as the board's read gives them. */
-export function readThreads(root: string, github: Github, run: T3Runner = cachedT3(runT3, readCacheMs())): Promise<T3> {
-  return withinLimit((signal) => readT3(root, { run, signal, prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
+/**
+ * T3's threads for `braid list --open`'s stale mark (0174/B): over the sign-in first, the `t3` command line as fallback, both
+ * within one limit; `prs` as the board's read gives them.
+ */
+export function readThreads(root: string, github: Github, t3?: T3Runner, signIn?: SignIn | null): Promise<T3> {
+  const run = t3 ?? cachedT3(runT3, readCacheMs());
+  return withinLimit((signal) => readSnapshot(root, { run, signal, signIn: defaultSignIn(signIn, t3), prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
 }
 
 /** Why a strand can't be started now, or null when it is ready (what `braid next` and `braid start` share). */

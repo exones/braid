@@ -246,9 +246,17 @@ function edit(root: string, slug: string, op: QueueOp, opts: RequestOptions = {}
  * would find the braid again outside the line. Every line write goes through `edit`, so this is the one place.
  */
 export function liftInLine(root: string, slug: string, braids: readonly string[], who: Who): void {
-  for (const n of new Set(braids)) {
+  // One read of the requests for the whole line; only a braid with an open wait is written.
+  let requests: ReturnType<typeof loadRequests> = [];
+  try {
+    requests = loadRequests(root);
+  } catch (error) {
+    process.stderr.write(`warning: waits for the PM's go couldn't be read (${error instanceof Error ? error.message : String(error)})\n`);
+  }
+  const waiting = new Set(requests.filter((r) => isQueued(r)).map((r) => r.id.slice(0, 4)));
+  for (const n of new Set(braids.filter((b) => waiting.has(b)))) {
     try {
-      liftQueue(root, n, who, `in the line of pm/${slug}`);
+      liftQueue(root, n, who, `in the line of pm/${slug}`, new Date(), requests);
     } catch (error) {
       process.stderr.write(`warning: the wait of ${n} for the PM's go couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid wait ${n} --lift\n`);
     }

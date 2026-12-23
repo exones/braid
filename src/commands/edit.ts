@@ -16,7 +16,6 @@ import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/number
 import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
 import { markNoChange } from "../trace/nochange.js";
-import { openBraidsLine } from "./braids.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import type { Said } from "./inbox.js";
 
@@ -311,7 +310,6 @@ export function newBraid(root: string, args: readonly string[]): Said {
   }
   const title = oneLine("title", positionals[0] ?? "");
   const { braids, taken } = prepareCreate(root, values);
-  const open = openBraidsLine(root);
   const number = nextNumber(taken);
   if (number === null) {
     throw new UsageError("no braid numbers left (9999 used)");
@@ -323,7 +321,7 @@ export function newBraid(root: string, args: readonly string[]): Said {
   const dir = join(root, folder);
   mkdirSync(dir, { recursive: true });
   writeBrief(join(dir, "brief.md"), `${folder}/brief.md`, fields, "");
-  return { stdout: `Created ${number} ${folder}\n${open}`, stderr: warnings.join("") };
+  return { stdout: `Created ${number} ${folder}\n`, stderr: warnings.join("") };
 }
 
 /** `braid strand new <braid> <title>`: the next free letter inside the braid. */

@@ -157,7 +157,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", { ...(opts.src ?? {}), braidOf: number }), root);
+    requireItemPr(ref, pr, id, itemBranch(root, id, "launch"), root);
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,

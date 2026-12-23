@@ -619,9 +619,10 @@ export function closeRequest(root: string, id: string, by: Asker | undefined, en
  * Lifts the open queued records of braid `number` (on the braid or any of its items, 0145): each is met, by `who`, with
  * `text` (`lifted by the PM`, `launched worker 0042/C`). Nothing open: no lock, no write. The handles lifted.
  */
-export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date()): { readonly lifted: readonly string[]; readonly warning: string | null } {
+/** `known`: the open requests, when the caller has just read them. */
+export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date(), known?: readonly Request[]): { readonly lifted: readonly string[]; readonly warning: string | null } {
   const lifts = (r: Request): boolean => r.state === "open" && isQueued(r) && r.id.slice(0, 4) === number;
-  if (!loadRequests(root).some(lifts)) {
+  if (!(known ?? loadRequests(root)).some(lifts)) {
     return { lifted: [], warning: null };
   }
   const lifted: string[] = [];

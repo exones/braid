@@ -6,7 +6,7 @@ import { REQUESTS } from "../braids/requests.js";
 import { ROLES, threadTitle, titleRepoName, type TitleRole } from "../braids/title.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole } from "../trace/threads.js";
-import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
+import { loadKnownBraids } from "../braids/branches.js";
 import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
@@ -15,6 +15,8 @@ import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { requireAnswered } from "../board/ghfailure.js";
 import type { T3, T3Runner } from "../board/t3.js";
+import type { SignIn } from "../t3/live.js";
+
 import { isStale, lastActivity } from "../braids/stale.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -136,7 +138,7 @@ function goalParagraph(braid: Braid): string {
  * `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal; a Working braid
  * nothing is moving is marked `stale` (0174/B). T3 is read only when a braid would be.
  */
-export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date()): Promise<Said> {
+export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date(), signIn?: SignIn | null): Promise<Said> {
   let stderr = "";
   if (fetch) {
     try {
@@ -151,7 +153,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
   if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
     const { readThreads } = await import("./coordinate.js");
-    const threads = await readThreads(root, read.github, t3);
+    const threads = await readThreads(root, read.github, t3, signIn);
     if (threads.status.state === "ok") {
       marked(threads).forEach((b) => stale.add(b.number));
     } else {
@@ -179,11 +181,6 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
     return lines.join("\n");
   });
   return { stdout: `${blocks.join("\n\n")}\n`, stderr };
-}
-
-/** `Open braids: <n> (braid list --open)`, the last line of `braid new`. */
-export function openBraidsLine(root: string, gh: GhRunner = runGh): string {
-  return `Open braids: ${loadOpenBraids(root, (b) => live(root, b, gh, undefined, true)).length} (braid list --open)\n`;
 }
 
 function fields(brief: Brief): string[] {

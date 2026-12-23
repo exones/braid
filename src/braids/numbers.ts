@@ -29,18 +29,26 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
-/** Brings remote-tracking branches up to date when the repository has a remote. */
-export function fetchRemotes(root: string): void {
+/** How long the fetch may run before it is killed. */
+export const FETCH_LIMIT_MS = 60_000;
+
+/**
+ * Brings remote-tracking branches up to date when the repository has a remote: `origin` only, where braid's branches are
+ * (without a remote of that name, all of them), within `limitMs`.
+ */
+export function fetchRemotes(root: string, limitMs: number = FETCH_LIMIT_MS): void {
   if (!isRepository(root)) {
     return;
   }
   const remotes = git(root, ["remote"]);
-  if (remotes.status !== 0 || remotes.stdout.trim() === "") {
+  const names = remotes.stdout.split(/\r?\n/).filter((n) => n !== "");
+  if (remotes.status !== 0 || names.length === 0) {
     return;
   }
-  const r = git(root, ["fetch", "--all", "--quiet"]);
+  const r = gitSync(root, ["fetch", names.includes("origin") ? "origin" : "--all", "--quiet"], { timeout: limitMs });
   if (r.status !== 0) {
-    const reason = (r.stderr || r.error?.message || "").trim().split("\n")[0] ?? "";
+    const late = (r.error as (Error & { code?: unknown }) | undefined)?.code === "ETIMEDOUT";
+    const reason = late ? `it didn't finish within ${limitMs / 1000} s` : ((r.stderr || r.error?.message || "").trim().split("\n")[0] ?? "");
     throw new GitError(
       `git fetch failed${reason === "" ? "" : `: ${reason}`}; run with --no-fetch to check only the branches this clone knows`,
     );

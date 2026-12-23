@@ -132,7 +132,7 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
   if (ref === null) {
     throw new UsageError(braidIdHint(rest[0] ?? "") ?? FACTS_USAGE);
   }
-  const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId, "facts") };
+  const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: itemBranch(root, itemId, "facts") };
   const { pr, item, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
   const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item === null ? " (no braid item found for this branch: no size check)" : ""}`;
   const gate = mergeGateLine(root, pr.baseRefName);

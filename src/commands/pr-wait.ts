@@ -130,7 +130,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   }
   const number = String(ref.number);
   const itemId = str(values, "item");
-  const expect = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId, "pr wait") };
+  const expect = itemId === undefined ? null : { id: normaliseId(itemId), branch: itemBranch(root, itemId, "pr wait") };
   const rawTimeout = str(values, "timeout") ?? String(DEFAULT_MINUTES);
   const minutes = Number(rawTimeout);
   if (!/^\d+(\.\d+)?$/.test(rawTimeout) || !(minutes > 0)) {
