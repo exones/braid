@@ -26,6 +26,7 @@ Expected size: about 350 lines in 9 files.
 - `forward <id>` drops its own fetch where the write's rules above cover it.
 - `ask` prints the request's name and that it is saved as soon as it is on origin, before the "blocks …" line; when it couldn't be pushed, it says plainly that the request is only on this machine yet.
 - `launch --child` and `review` ask T3 over the sign-in first (`signedShowRunner`), the command line as fallback; "T3 couldn't be read" stays different from "T3 doesn't know the thread".
+- Every fetch, `ls-remote` and push of a write has a time limit (0097/M uses 60 s for the fetch and `ls-remote` in `src/braids/numbers.ts`). A push cut off by its limit may still have reached GitHub: the write looks at origin before it tries again or says it failed.
 - Shared: `writeBranchG`, used by every record branch (`braid-requests`, `braid-inbox`, `pm/<slug>`) from the CLI and the board.
 
 ## Already decided
@@ -34,6 +35,7 @@ Expected size: about 350 lines in 9 files.
 - The fetch before `accept`'s check for requests waiting on the user stays: a stale copy could close or pass over a question the user has open.
 - Start from the braid branch once 0097/L (Queue, release and hold look up only the PRs they need) and 0097/H (An ordinary braid ask and handover start fewer git processes) are merged; 0097/H changes `src/commands/requests.ts` too.
 - If a safe write can't do without a fetch somewhere, keep the fetch and say where: safety wins over speed.
+- The PM, 2026-12-23 (yellow-table-rq3d): the time limit for the record write, `braid new`'s reservation included, is built here and not in 0097/M, because the shared code should change once.
 - 0191/A (braid new reserves its number on origin, #724) writes through `writeBranchG`; `reserveNumber` (`src/braids/lifecycle.ts`) picks the number inside `change`, again on every refused push. From its coordinator, 2026-12-23, read in the code at 77096a86; keep once it is in:
   - `mustPush: true`: a push that didn't arrive throws `NotPushedError`, and `new` says the number isn't reserved.
   - Origin answers but this clone's fetch keeps failing: stop with Git's reason and create nothing (`fetchStuck`), never "offline". With push first this can only happen in the fetch after a refused push.
@@ -62,6 +64,8 @@ Expected size: about 350 lines in 9 files.
   Proof: tests with two clones of one bare remote for each failure mode above; after both commands, origin holds both writes, or one write and a plain refusal. The tests are shown to fail when the refetch after a refused push is taken out.
 - [ ] A push GitHub refuses because the clone is behind is read as a moved tip, in GitHub's own wording
   Proof: a test with the refusal texts GitHub documents or that braid's records quote, each source named; what only a real race can show is named in report.md for the PM's live check.
+- [ ] No fetch, `ls-remote` or push of a record write runs past its limit, and a push cut off by the limit is looked up on origin before it is tried again or called failed
+  Proof: tests with a remote that never answers each of the three, and one where the push reached origin but was cut off: origin holds the write once, and the command says it is saved. It fails when the look at origin is taken out. For `mustPush` (`braid new`'s reservation) one number is reserved, not two.
 - [ ] Nothing is called "already answered", "nothing to do" or "no such request" from a stale copy
   Proof: a test where the clone's copy is behind origin for each of these answers.
 - [ ] `ask` says "saved" only after origin has the request, and before it asks GitHub; not pushed, it says so plainly
