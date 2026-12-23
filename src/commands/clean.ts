@@ -355,7 +355,7 @@ type Others = (folder: string, r: ReviewRecord) => Promise<string | null>;
 /**
  * The keep rule for a recorded child's folder beside `holder` (0159/A): another record's folder (its own or the one it keeps), or a folder T3's list
  * gives any other thread, running or not. It needs no answer about the record's own child, so an old record whose child T3 has forgotten is held too.
- * Another record holds nothing only when it and `r` are both `done` (finished item, thread not live): two such records would hold each other for ever.
+ * Another record holds nothing only when it and `r` are both `done` (finished item, a thread T3 knows and doesn't call live): two such records would hold each other for ever.
  */
 function othersOf(root: string, t3: T3 | undefined, done: (o: ReviewRecord) => Promise<boolean>): Others {
   const records = loadReviews(root);
@@ -735,7 +735,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   let homes = first === undefined ? new Set<string>([worktreesRoot]) : t3Homes(root, first.t3, worktreesRoot);
   /** One read of the records and T3's checkouts serves every merged item. */
   let others: Others | undefined;
-  /** Whether record `o` is of a finished item and T3 answered that its thread isn't live (or that it has no such thread). */
+  /**
+   * Whether record `o` is of a finished item and T3 knows its thread, with a status that isn't live, and answered about its parent. A thread T3 no longer has
+   * keeps holding (D0159.1): without it the parent-checkout check can't tell whose folder the record names.
+   */
   const done = async (o: ReviewRecord): Promise<boolean> => {
     const braid = first?.cardsByNumber.get(o.id.slice(0, 4));
     const card = o.id.includes("/") ? braid?.strands.find((s) => s.id === o.id) : braid;
@@ -744,7 +747,13 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
       return false;
     }
     const where = await shown(t3Run, root, o.thread);
-    return !unanswered.has(o.thread) && (where === null || (where.status !== null && !(LIVE_STATUSES as readonly string[]).includes(where.status)));
+    if (where === null || where.status === null || (LIVE_STATUSES as readonly string[]).includes(where.status)) {
+      return false;
+    }
+    if (where.parent !== null) {
+      await shown(t3Run, root, where.parent);
+    }
+    return !unanswered.has(o.thread) && (where.parent === null || !unanswered.has(where.parent));
   };
   /** Braids with strands: their braid branch is where a strand's work merges. */
   const withStrands = new Set<string>();

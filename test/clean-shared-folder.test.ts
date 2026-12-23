@@ -31,8 +31,8 @@ async function shared(records: readonly (readonly [string, string, string?])[] =
   return { ...r, child, prs: [merged(5, BRANCH)] };
 }
 
-/** A T3 whose `thread show` says `status[thread]` (else `completed`; null: an answer with no status), gives no answer for a thread in `silent`, says it doesn't have one in `forgotten`, and lists `list`. */
-const t3Of = (child: string, root: string, { status = {}, silent = [], forgotten = [], list = [] }: { status?: Record<string, string | null>; silent?: readonly string[]; forgotten?: readonly string[]; list?: readonly object[] } = {}) => (_r: string, args: readonly string[]) => {
+/** A T3 whose `thread show` says `status[thread]` (else `completed`; null: an answer with no status), gives no answer for a thread in `silent`, says it doesn't have one in `forgotten`, and lists `list`. The thread `coord` is the records' parent: on the main checkout, or at `parentAt`. The real CLI's list rows carry no folder. */
+const t3Of = (child: string, root: string, { status = {}, silent = [], forgotten = [], list = [], parentAt }: { parentAt?: string; status?: Record<string, string | null>; silent?: readonly string[]; forgotten?: readonly string[]; list?: readonly object[] } = {}) => (_r: string, args: readonly string[]) => {
   const id = args[2] ?? "";
   if (args[1] === "list") {
     return Promise.resolve(ok(list));
@@ -43,7 +43,7 @@ const t3Of = (child: string, root: string, { status = {}, silent = [], forgotten
   if (forgotten.includes(id)) {
     return Promise.resolve({ status: 1, stdout: "", stderr: `thread ${id} is no longer available` });
   }
-  const [worktreePath, branch] = id === "coord" ? [root, "main"] : [child, BRANCH];
+  const [worktreePath, branch] = id === "coord" ? (parentAt === undefined ? [root, "main"] : [parentAt, BRANCH]) : [child, BRANCH];
   return Promise.resolve(ok({ thread: { status: id in status ? status[id] : "completed", worktreePath, branch, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
 };
 
@@ -73,18 +73,29 @@ test("two finished records on one folder no longer keep it: the folder and both 
   assert.ok(gone(root, BRANCH), "the merged item branch goes in the same run");
 });
 
-test("two records whose threads T3 no longer has count as finished: the folder and both records go", async () => {
-  const { root, env, child, prs } = await shared();
-  const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3: t3Of(child, root, { forgotten: ["w1", "w2"] }) }, env);
-  assert.equal(existsSync(child), false, out);
-  assert.deepEqual(reviewsOf(root), [], out);
+test("stays: T3 no longer has one record's thread, or both", async () => {
+  const f = await shared();
+  for (const forgotten of [["w1"], ["w2"], ["w1", "w2"]]) {
+    await stays(f, t3Of(f.child, f.root, { forgotten }), /skip 0001\/A: worker thread w1: .*it is the checkout of review thread w2/);
+  }
 });
 
-test("stays: two forgotten threads, but the folder has uncommitted changes", async () => {
+test("stays: two finished records on an idle parent's folder, with list rows that carry no folder (as the real CLI's)", async () => {
   const f = await shared();
-  writeFileSync(join(f.child, "work.txt"), "unsaved\n");
-  await stays(f, t3Of(f.child, f.root, { forgotten: ["w1", "w2"] }), /skip 0001\/A: worker thread w1: .*untracked/);
-  assert.equal(readFileSync(join(f.child, "work.txt"), "utf8"), "unsaved\n");
+  // The parent is idle and listed; only `thread show` gives its checkout.
+  const t3 = t3Of(f.child, f.root, { parentAt: f.child, list: [{ threadId: "coord", status: "idle", title: "a coordinator" }] });
+  for (const args of [[], ["--yes"]]) {
+    const out = await cleanCommand(f.root, args, { ...src(f.prs), t3 }, f.env);
+    assert.match(out, /worker thread w1: record only, kept checkout .*t3-worker: its parent thread coord has the same checkout or branch/, out);
+    assert.match(out, /review thread w2: record only, kept checkout .*t3-worker: its parent thread coord/, out);
+    assert.ok(existsSync(f.child), out);
+    assert.ok(!gone(f.root, BRANCH), out);
+  }
+});
+
+test("stays: T3 doesn't answer about the records' parent", async () => {
+  const f = await shared();
+  await stays(f, t3Of(f.child, f.root, { parentAt: f.child, silent: ["coord"] }), /skip 0001\/A: worker thread w1: .*it is the checkout of review thread w2/);
 });
 
 test("stays: T3 answers about a thread with no status", async () => {
@@ -143,24 +154,14 @@ test("unpushed commits on the folder's branch: the folder goes, the branch keeps
   assert.equal(git(f.root, "rev-parse", BRANCH), tip, out);
 });
 
-test("stays: T3 lists the folder as another thread's checkout", async () => {
+test("stays: a running thread neither record is of uses the folder (list rows without a folder, as the real CLI's)", async () => {
   const f = await shared();
-  const listed = (...ids: string[]) => t3Of(f.child, f.root, { list: ids.map((threadId) => ({ threadId, status: "completed", title: "a listed thread", worktreePath: f.child })) });
-  // A thread neither record is of, and T3 listing both records' own threads: each record is then held by the other's listing.
-  await stays(f, listed("other"), /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread other/);
-  await stays(f, listed("w1", "w2"), /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread w2/);
+  const t3 = t3Of(f.child, f.root, { status: { other: "running" }, list: [{ threadId: "other", status: "running", title: "another thread" }] });
+  await stays(f, t3, /skip 0001\/A: worker thread w1: .*running thread other uses the checkout/);
 });
 
-test("T3 lists the folder for one of the two finished records' own threads only: that record removes it, the other record stays", async () => {
+test("stays, only with a T3 whose list rows give a folder (the real CLI's don't): an idle thread's listed folder", async () => {
   const f = await shared();
-  const t3 = t3Of(f.child, f.root, { list: [{ threadId: "w2", status: "completed", title: "a listed thread", worktreePath: f.child }] });
-  const out = await cleanCommand(f.root, ["--yes"], { ...src(f.prs), t3 }, f.env);
-  assert.match(out, /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread w2/, out);
-  assert.match(out, /^removed 0001\/A: review thread w2: checkout /m, out);
-  assert.equal(existsSync(f.child), false, out);
-  assert.deepEqual(reviewsOf(f.root), ["w1"]);
-  // A later run: w1 is still held for as long as T3 lists w2 with that folder.
-  const next = await cleanCommand(f.root, ["--yes"], { ...src(f.prs), t3 }, f.env);
-  assert.match(next, /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread w2/, next);
-  assert.deepEqual(reviewsOf(f.root), ["w1"], next);
+  const t3 = t3Of(f.child, f.root, { list: [{ threadId: "other", status: "completed", title: "a listed thread", worktreePath: f.child }] });
+  await stays(f, t3, /skip 0001\/A: worker thread w1: .*T3 lists it as the checkout of thread other/);
 });
