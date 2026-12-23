@@ -15,7 +15,7 @@ Expected size: about 250 lines in 8 files.
 
 ## Start here
 
-- Start only when #678 (0187, Sweep #2) is in `main` and `main` is merged into this braid's branch: it adds the lookup by head branch.
+- First merge `origin/braid/0097-early-aij` (the early PR #715, reviewed) into the item's branch: it holds `main` with #678 (0187, Sweep #2), which adds the lookup by head branch. The braid branch gets it later.
 - `src/commands/braids.ts`: `live` and `liveRead`. They take the braids asked about, but hand `withAcceptedPrs` the lifecycle of every item of the project.
 - `src/board/accepted-prs.ts`: `withAcceptedPrs` runs one `gh pr view` after another for each accepted item whose PR isn't in the list (`missing`), then one `gh pr list --head` per started item without a PR (`startedBranches`). Merged answers are kept in `.braid/accepted-prs.json`, on disk only in a read-only run; a missed branch lookup is kept for 10 minutes for read commands only.
 - `src/commands/queue.ts`, `src/commands/pauses.ts`, `src/board/switch.ts`, `src/commands/moves.ts`, `src/commands/launch.ts`, `src/commands/edit.ts`: the callers. Some pass one braid, some every known braid (`loadKnownBraids(root)`).
@@ -55,7 +55,9 @@ Expected size: about 250 lines in 8 files.
   Proof: tests with a fake `gh` that times out once, twice, and in the merge.
 - [ ] A command that runs longer than a few seconds says what it is doing
   Proof: a test with a slow fake `gh` finds the progress line on standard error and nothing extra on standard output.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the PR's checks at its head; report.md says that the local gate didn't run.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
