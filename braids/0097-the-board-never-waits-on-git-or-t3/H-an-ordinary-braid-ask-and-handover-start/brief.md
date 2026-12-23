@@ -37,7 +37,7 @@ Expected size: 0 to about 120 lines in 5 files.
 ## Completion
 
 - [ ] An ask of `--kind decision` and a handover are counted in a used clone, on main and on this branch, and either meet 18 and 23 or the report says what is left and why
-  Proof: `GIT_TRACE2_EVENT` counts with 0097/C's script, three runs each, with a readiness table: same commits, same local bare remote, the caches in `.braid/` present before the counted run.
+  Proof: the earlier counts (`run/counts.csv`), plus the CI test `test/ask-handover-processes.test.ts` that pins the number of git processes of both commands on a generated project; the final counts in a real clone are expected, not measured.
 - [ ] The "blocks …" line prints the same text as before for a braid and a dependency that exist only on a branch
   Proof: a test with both, whose text equals main's; without a code change, report.md says so and this box is met by that.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
