@@ -1,5 +1,6 @@
 // 0108: the board's notices to one thread go out as one message per window (src/board/notices.ts), and a held braid's wait for its
 // resume, with a fake T3 runner and an explicit clock (no timer: `flushAfterMs: 0`).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

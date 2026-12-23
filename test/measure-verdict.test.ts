@@ -1,4 +1,5 @@
 // The verdict rules of scripts/measure-braid.mjs and the output judge of scripts/compare-braid-output.mjs (0152/A).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";

@@ -18,6 +18,8 @@ const { loadPauses, setPause } = await load("../dist/braids/pauses.js");
 const { limitPusher, readSent } = await load("../dist/notify/notifier.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-board-acting-"));
+// An empty braid home (no projects list): the machine thresholds are seeded from the project read, as its own were before 0135.
+const HOME = mkdtempSync(join(scratch, "home-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
 const MIN = 60_000;
@@ -72,7 +74,7 @@ const braidsOf = () => [{ number: "0070", folder: "braids/0070", brief: { id: "0
 
 function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads>) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
-  return { braids: braidsOf(), t3, sig: {}, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches), programmes: [] } };
+  return { braids: braidsOf(), t3, sig: {}, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches, HOME), programmes: [] } };
 }
 
 /** A fake `t3` shared by the boards: every call is recorded; show answers a stopped thread whose last message is `line()`. */
@@ -126,6 +128,7 @@ test("two boards on one repository started at the same instant: one takes each l
   const boards = [1, 2].map((n) => {
     const acting = actingBoard({ home, staleMs: STALE, now: () => NOW, port: () => 4000 + n });
     const s = steerer({
+      home: HOME,
       t3: t3.run,
       now: () => NOW,
       caches,
@@ -216,7 +219,7 @@ test("a failed limit push is kept in notified.json and sent after a board restar
   // The board stops; a new one starts. Its steerer calls retry for the repository it acts for.
   const second = limitPusher({ file, config, send: async (_c: unknown, p: { title: string }) => void sent.push(p.title), token: () => null, warn: () => {} });
   const { root, caches } = project();
-  const s = steerer({ t3: fakeT3().run, now: () => NOW, caches, acting: actingBoard({ home: mkdtempSync(join(scratch, "home-")), staleMs: STALE, now: () => NOW }), retry: () => second.retry(), warn: () => {} });
+  const s = steerer({ home: HOME, t3: fakeT3().run, now: () => NOW, caches, acting: actingBoard({ home: mkdtempSync(join(scratch, "home-")), staleMs: STALE, now: () => NOW }), retry: () => second.retry(), warn: () => {} });
   s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, NOW, threads("")));
   await s.idle();
   await second.idle();
@@ -230,19 +233,20 @@ test("a failed limit push is kept in notified.json and sent after a board restar
   assert.equal(JSON.parse(readFileSync(file, "utf8")).pending, undefined);
 });
 
-test("two projects on one provider account are paused once, by the acting board; each keeps its own targets, and the resume reads each project's own BRAID.md", async () => {
+test("two projects on one provider account are paused once, by the acting board; each keeps its own targets, and both resume on the machine's one threshold (0135)", async () => {
   const caches = mkdtempSync(join(scratch, "caches-"));
   const home = mkdtempSync(join(scratch, "home-"));
-  // Project A pauses claude at 50%; B keeps the default (97%).
+  // Project A says session 50 (50% left); B sets none. Both are on the machine's list, so A's seeds the machine's one threshold.
   const a = project(caches, "limits:\n  session: 50\n  weekly: 95\n  buffer: 5\n  stale: 10\n");
   const b = project(caches);
+  writeFileSync(join(home, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "a", path: a.root }, { name: "b", path: b.root }] }));
   cache(caches, "claude", 98, NOW);
   cache(caches, "codex", 10, NOW);
   const t3 = fakeT3(() => "Paused: 0070 at abc1234");
   const clock = { now: NOW };
   // Two boards (the service and one started by hand) both serve both projects; they share the leases.
   const actings = [1, 2].map((n) => actingBoard({ home, staleMs: STALE, now: () => clock.now, port: () => 5000 + n }));
-  const boards = actings.map((acting) => steerer({ t3: t3.run, now: () => clock.now, caches, acting, warn: () => {} }));
+  const boards = actings.map((acting) => steerer({ home, t3: t3.run, now: () => clock.now, caches, acting, warn: () => {} }));
   const tick = async () => {
     for (const s of boards) {
       s.observe({ name: "a", root: a.root, repo: "ra", folder: () => a.root }, good(a.root, caches, clock.now, threads("a-", ["kid-a"], ["kid-a"])));
@@ -269,17 +273,26 @@ test("two projects on one provider account are paused once, by the acting board;
   assert.deepEqual(targets(a.root), [["a-coord", a.root], ["a-work", a.root], ["kid-a", a.root]]);
   assert.deepEqual(targets(b.root), [["b-coord", b.root], ["b-work", b.root], ["kid-b", b.root]]);
   assert.deepEqual([a.root, b.root].map((r) => loadPauses(r).pauses[0].replies.outcome), ["paused", "paused"]);
-  // After the reset claude reads 60%: over A's threshold, under B's. A keeps its record; B resumes its own threads only.
+  // After the reset claude reads 60%: 40% left, over the machine's 50% left for both projects, though B's own default would have resumed it.
   clock.now = new Date(NOW.getTime() + 60 * MIN);
   cache(caches, "claude", 60, clock.now);
   await tick();
-  assert.deepEqual(t3.resumes().map((c) => [c.args[2], c.root]), [
+  assert.deepEqual(t3.resumes(), [], "neither resumes: one threshold for the machine");
+  assert.deepEqual([a.root, b.root].map((r) => loadPauses(r).pauses.length), [1, 1]);
+  // At 40% (60% left) both resume, each its own threads; the resumes are staggered one braid per `resumeGap` (3 minutes).
+  clock.now = new Date(NOW.getTime() + 61 * MIN);
+  cache(caches, "claude", 40, clock.now);
+  await tick();
+  clock.now = new Date(NOW.getTime() + 65 * MIN);
+  cache(caches, "claude", 40, clock.now);
+  await tick();
+  assert.deepEqual(t3.resumes().map((c) => [c.args[2], c.root]).sort(), [
+    ["a-coord", a.root],
+    ["a-work", a.root],
     ["b-coord", b.root],
     ["b-work", b.root],
+    ["kid-a", a.root],
     ["kid-b", b.root],
   ]);
-  assert.equal(loadPauses(a.root).pauses.length, 1, "A is still over its own threshold");
-  assert.equal(loadPauses(a.root).pauses[0].usedPercent, 60);
-  assert.deepEqual(loadPauses(b.root).pauses, []);
   actings.forEach((x) => x.release());
 });
