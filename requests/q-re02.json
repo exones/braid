@@ -1,0 +1,25 @@
+{
+  "code": "q-re02",
+  "item": "0135",
+  "kind": "decision",
+  "text": "Pacing: one priority order over Working and Queued, and the lowest working braid goes back to the queue first?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). Today it only measures; nothing is slowed down. Its next part, 0135/C (The gate), would act when the week's usage runs out too early.\n\nThe user's points: many braids sharing few agents all get slow, so few started braids should finish first; and pacing must know which braid goes back to the queue, so the Working lane needs an order too.\n\nProposal (recommended, A): one priority order over Working and Queued. A braid keeps its place when it starts, and the user can drag it in either lane. When usage runs too fast, the number of slots drops by one, and the lowest working braid finishes its running step, then goes to the front of the queue. A braid whose final PR is open finishes instead, and one that a higher braid waits for ranks with that one. When there is room again, the first in the line continues. A higher queued braid never pushes out a running one; it gets the next free slot.\n\nNot checked: how much of this the shadow measurements show to be needed; they are complete on 25 December. The answer decides what 0135/C builds; nothing is switched on before the user has seen those measurements.",
+  "options": [
+    "A: yes, build it into 0135/C",
+    "B: only the ordered Working lane, you move braids back by hand",
+    "C: no pacing, only the fixed four slots"
+  ],
+  "words": "tidy pickle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T23:24:02.274Z",
+      "by": "pm"
+    }
+  ]
+}
