@@ -97,3 +97,14 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+## Plan
+
+This run: the code, its tests and the docs that describe the code. The skill lines come later, on the coordinator's word.
+
+1. `src/commands/gate.ts`: write the command's process id into the slot file right after it starts; a slot is abandoned only when `braid gate` and the command are both gone. On Windows a killed `braid gate` takes its direct child, the shell, with it while the shell's child runs on (measured), so there the live children of the recorded shell count as the command. A slot file without the field reads as today.
+2. `braid gate [--braid | -- <command>] [--no-wait]`: the words after `--` run as they are (no shell on POSIX; through cmd.exe with every word escaped on Windows, where `npm` is a batch file).
+3. The wait ends after 10 minutes with exit 75; the limit is a parameter of `gateCommand`, for the tests, and no setting.
+4. Tests in `test/gate.test.ts`: six gates in two projects, the killed `braid gate`, arguments with spaces and the exit code, the end of the wait, `--` without a command.
+5. Docs: `docs/cli.md`, `docs/development.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` and its history, the README, the help line in `src/cli.ts`.
+6. This story's own gate through the built CLI, then the PR into `main`.

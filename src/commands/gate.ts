@@ -1,6 +1,7 @@
-// `braid gate`: BRAID.md's `gate` command (the worker gate, or with `--braid` the braid gate) under a machine-wide limit of two at once. Each running gate holds one
-// of two slot files in the braid home (`gate-1.lock`, `gate-2.lock`); a slot whose process is gone is taken over.
-import { spawn, spawnSync } from "node:child_process";
+// `braid gate`: BRAID.md's `gate` command (the worker gate, or with `--braid` the braid gate), or the command after `--`, under a machine-wide limit of two at
+// once. Each running gate holds one of two slot files in the braid home (`gate-1.lock`, `gate-2.lock`); a slot is taken over once both `braid gate` and the
+// command it started are gone.
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, join } from "node:path";
@@ -9,11 +10,13 @@ import { takeOverStale } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
 import { UsageError } from "./usage-error.js";
 
-/** The exit code of `--no-wait` when both slots are held (EX_TEMPFAIL: try again later). */
+/** The exit code when no slot was got: at once with `--no-wait`, else when the wait ends (EX_TEMPFAIL: try again later). */
 export const BUSY_EXIT = 75;
 
 const SLOTS = [1, 2] as const;
 const POLL_MS = 1000;
+/** How long a run waits for a slot: well inside the 30 minutes after which an agent's shell tool gives up on a command. */
+const WAIT_MS = 10 * 60_000;
 /** How long a slot file without a readable holder counts as one being written. */
 const UNREADABLE_MS = 30_000;
 
@@ -22,6 +25,8 @@ interface Holder {
   readonly project: string;
   readonly worktree: string;
   readonly since: string;
+  /** The process id of the command it started; absent until then, and in files of versions before 0192. */
+  readonly command?: number;
 }
 
 function slotFile(home: string, slot: number): string {
@@ -96,11 +101,55 @@ function alive(pid: number): boolean {
   }
 }
 
-/** Whether the slot's holder is gone; false when the slot was just released. */
+/** The children of dead shells, by the shell's process id: a dead shell starts no more, so one look is enough. */
+const orphans = new Map<number, readonly number[]>();
+
+/**
+ * The processes the dead process `pid` left running, on Windows: killing `braid gate` there ends its direct child, the
+ * shell, too (Node.js ties the two together), but not what the shell started, which keeps the shell's id as its parent.
+ * Null when Windows didn't answer in time.
+ */
+function orphansOf(pid: number, since: string): readonly number[] | null {
+  const known = orphans.get(pid);
+  if (known !== undefined) {
+    return known;
+  }
+  // Only those started since: an older process can name a parent whose id was reused.
+  const from = Date.parse(since) || 0;
+  const script = `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' | Where-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() -ge ${from} }).ProcessId`;
+  const asked = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 20_000, windowsHide: true });
+  if ((asked.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    return null;
+  }
+  const found = (asked.stdout ?? "").split(/\s+/).map(Number).filter((p) => p > 0);
+  orphans.set(pid, found);
+  return found;
+}
+
+/** The process that keeps the holder's slot: `braid gate`, else the command it started; null when both are gone. */
+function keeper(holder: Holder): number | null {
+  if (alive(holder.pid)) {
+    return holder.pid;
+  }
+  const { command } = holder;
+  if (command === undefined || !Number.isInteger(command) || command <= 0) {
+    return null;
+  }
+  if (alive(command)) {
+    return command;
+  }
+  if (process.platform !== "win32") {
+    return null;
+  }
+  const left = orphansOf(command, holder.since);
+  return left === null ? command : (left.find(alive) ?? null);
+}
+
+/** Whether the slot's holder and its command are gone; false when the slot was just released. */
 function abandoned(file: string): boolean {
   const holder = readHolder(file);
   if (holder !== null) {
-    return !alive(holder.pid);
+    return keeper(holder) === null;
   }
   try {
     return Date.now() - statSync(file).mtimeMs > UNREADABLE_MS;
@@ -134,7 +183,11 @@ function takeSlot(home: string, holder: Holder): string | null {
 function holders(home: string): string {
   return SLOTS.map((slot) => {
     const h = readHolder(slotFile(home, slot));
-    return h === null ? "" : `  ${h.project} (${h.worktree}) since ${h.since}, pid ${h.pid}\n`;
+    if (h === null) {
+      return "";
+    }
+    const pid = keeper(h) ?? h.pid;
+    return `  ${h.project} (${h.worktree}) since ${h.since}, pid ${pid}${pid === h.pid ? "" : " (its command; its braid gate is gone)"}\n`;
   }).join("");
 }
 
@@ -173,14 +226,34 @@ function terminate(pid: number): void {
   }
 }
 
+/** `words` as one cmd.exe line that hands each word on unchanged: quoted as Windows programs read it, and every character cmd.exe acts on escaped. */
+function cmdLine(words: readonly string[]): string {
+  const [program = "", ...args] = words;
+  const word = (w: string): string => `"${w.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`.replace(/[()\][%!^"`<>&|;, *?]/g, "^$&");
+  return [/^[\w.:\\-]+$/.test(program) ? program : `"${program}"`, ...args.map(word)].join(" ");
+}
+
+/** Starts a shell line (BRAID.md's gate) or a command given as words. On Windows words go through cmd.exe too: `npm` is a batch file there. */
+function start(command: string | readonly string[], root: string): ChildProcess {
+  if (typeof command === "string") {
+    return spawn(command, { cwd: root, shell: true, stdio: "inherit" });
+  }
+  return process.platform === "win32"
+    ? spawn(cmdLine(command), { cwd: root, shell: true, stdio: "inherit" })
+    : spawn(command[0] ?? "", command.slice(1), { cwd: root, stdio: "inherit" });
+}
+
 /**
- * Runs `command` in `root` with this process's input and output, and returns its exit code. Ctrl+C reaches the
+ * Runs `command` in `root` with this process's input and output, tells `started` its process id, and returns its exit code. Ctrl+C reaches the
  * command by itself (same console or process group), so braid only stays alive until it ends and the slot can be
  * released; a SIGTERM sent to braid alone ends the command's whole process tree.
  */
-function execute(command: string, root: string): Promise<number> {
+function execute(command: string | readonly string[], root: string, started: (pid: number) => void): Promise<number> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, { cwd: root, shell: true, stdio: "inherit" });
+    const child = start(command, root);
+    if (child.pid !== undefined) {
+      started(child.pid);
+    }
     const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"];
     const onSignal = (signal: NodeJS.Signals): void => {
       if (signal === "SIGTERM" && child.pid !== undefined) {
@@ -197,7 +270,7 @@ function execute(command: string, root: string): Promise<number> {
     };
     child.on("error", (error) => {
       detach();
-      reject(new UsageError(`braid gate: can't run ${command} (${error.message})`));
+      reject(new UsageError(`braid gate: can't run ${typeof command === "string" ? command : command.join(" ")} (${error.message})`));
     });
     child.on("close", (code, signal) => {
       detach();
@@ -206,35 +279,57 @@ function execute(command: string, root: string): Promise<number> {
   });
 }
 
-export async function gateCommand(root: string, args: readonly string[], home: string = braidHome()): Promise<number> {
-  if (args.some((a) => a !== "--no-wait" && a !== "--braid")) {
-    throw new UsageError("usage: braid gate [--braid] [--no-wait]");
+const USAGE = "usage: braid gate [--braid] [--no-wait], or braid gate [--no-wait] -- <command> [<argument>...] (where PowerShell runs braid.ps1, quote the '--': it drops a bare one)";
+
+/** What to run: the words after `--`, else BRAID.md's gate (null: that gate is `none`). */
+function commandOf(root: string, options: readonly string[], words: readonly string[] | null): string | readonly string[] | null {
+  if (options.some((a) => a !== "--no-wait" && a !== "--braid") || (words !== null && (words.length === 0 || options.includes("--braid")))) {
+    throw new UsageError(USAGE);
   }
-  const kind: GateKind = args.includes("--braid") ? "braid" : "worker";
-  const command = gateCommandOf(root, kind);
+  return words ?? gateCommandOf(root, options.includes("--braid") ? "braid" : "worker");
+}
+
+/** `waitMs`: how long to wait for a slot; the tests shorten it. */
+export async function gateCommand(root: string, args: readonly string[], home: string = braidHome(), waitMs: number = WAIT_MS): Promise<number> {
+  const at = args.indexOf("--");
+  const options = at < 0 ? args : args.slice(0, at);
+  const command = commandOf(root, options, at < 0 ? null : args.slice(at + 1));
   if (command === null) {
-    process.stdout.write(`braid gate: the ${kind} gate in BRAID.md is none; nothing to run\n`);
+    process.stdout.write(`braid gate: the ${options.includes("--braid") ? "braid" : "worker"} gate in BRAID.md is none; nothing to run\n`);
     return 0;
   }
   mkdirSync(home, { recursive: true });
   const me = { pid: process.pid, project: repoNameOf(root) ?? basename(root), worktree: root };
-  const take = (): string | null => takeSlot(home, { ...me, since: new Date().toISOString() });
+  let holder: Holder = { ...me, since: "" };
+  const take = (): string | null => takeSlot(home, (holder = { ...me, since: new Date().toISOString() }));
   let slot = take();
   if (slot === null) {
-    const noWait = args.includes("--no-wait");
+    const noWait = options.includes("--no-wait");
     process.stderr.write(`braid gate: both gate slots are held${noWait ? "" : "; waiting for one"}:\n${holders(home)}`);
     if (noWait) {
       return BUSY_EXIT;
     }
+    const end = Date.now() + waitMs;
     while (slot === null) {
+      if (Date.now() >= end) {
+        process.stderr.write(`braid gate: no gate slot after ${waitMs / 60_000} minutes, so nothing was started; run the same command once more. Still held by:\n${holders(home)}`);
+        return BUSY_EXIT;
+      }
       await new Promise((done) => setTimeout(done, POLL_MS));
       slot = take();
     }
     process.stderr.write("braid gate: got a slot, running the gate\n");
   }
+  const file = slot;
   try {
-    return await execute(command, root);
+    return await execute(command, root, (pid) => {
+      try {
+        writeFileSync(file, `${JSON.stringify({ ...holder, command: pid })}\n`);
+      } catch {
+        // the slot stays held through this process alone
+      }
+    });
   } finally {
-    release(slot);
+    release(file);
   }
 }
