@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "User: merge #677, answer crunchy-carrot-iue6 and curly-river-0h45; then #678 and #690 after their fixes and re-checks, 0088 early PR, 0194/B early PR"
+next: "User: merge #678 and #690 once their fixes pass a re-check; then the early PRs of 0088, 0097 and 0194"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1168,3 +1168,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23 09:00: free mode ended, steady holds: merges into main, security, data, outward and third fix rounds are the user's. Morning digest sent. Merged overnight: #681, #685, #694, #693, #689 (and the plan PRs); #678 and #690 failed a live check on one point each and are being fixed. The usage reading is blind since 01:28 (T3 restart needed), so nothing pauses on a limit.
 - 2026-12-23: user: crunchy-carrot-iue6 C ("Crunchy carrot c", in chat; the board request had been dismissed): 0097/B (braid clean ends in seconds) gets a third fix round.
 - 2026-12-23: user: curly-river-0h45 A: 0097/D (The board's event loop never blocks) gets a third fix round: both faults with tests and what the re-check found, with T3 asked again before a hold, pause, release, go or clean.
+- 2026-12-23 10:56: #677 (0093/A, Nothing personal in what agents publish) merged at the user's request from the board (main 65fa4db9), installed on the user's PC and on solandsh; skill news sent to the running coordinators and two PMs of other projects. 0192/A can start. The install failed once more because a braid command was running; the board was down about 5 minutes.
+- 2026-12-23: 0097/K (A clean by id asks T3 only about its own threads) is a new strand after 0088's early PR.
