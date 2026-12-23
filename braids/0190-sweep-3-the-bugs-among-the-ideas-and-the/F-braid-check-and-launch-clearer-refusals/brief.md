@@ -55,3 +55,12 @@ Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. check.ts: warn on open boxes beside a report (accept's `openBoxes`, imported from done.ts, which E owns; unfinished items from the evidence cutoff only); a `kind:goal` braid without strands is a goal; warn on unknown dependencies and circles.
+2. evidence.ts: `lacks ## Impact` names a heading that differs only in level or case.
+3. launch.ts: name the unknown role and the four roles, then the usage.
+4. queue.ts `lineRefusal`: no start on the record → "never launched", naming `braid unqueue <n>`.
+5. thread-check.ts: check every given listed flag.
+6. A test for each that fails first; docs/cli.md and docs/braids-format.md.
