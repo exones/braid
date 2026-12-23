@@ -2,6 +2,8 @@
 
 All 7 entries are fixed. The new `braid check` findings are warnings, so existing briefs still pass.
 
+The local gate didn't pass: `test/programme-switch.test.ts` hit its time limit. CI's full suite is green on Windows and Ubuntu on the final code.
+
 | Entry | What changed | Commit |
 | --- | --- | --- |
 | 2026-11-24-zfcm(1) | `braid check` warns on unticked boxes beside a written `report.md` (from braid 0091, unfinished items; accept's own `openBoxes`) | b8a63c408 |
@@ -42,18 +44,19 @@ Locally, at 7bcfa0dd or before:
 - Quick gate, `braid gate -- npm run verify -- -Tests <24 files>`: 291 tests, 290 pass, 1 fail, so it ended red: the file `test/programme-switch.test.ts` ran into its per-file time limit (1522 s), with no failing test inside it. Two later runs of that file alone were also cut off by the limit, with no failing test before the cut.
 - `braid check` on this repository: 181 braids, 352 strands, no errors.
 
-In CI:
+In CI, on the final code (a735122, the last commit that changes anything outside `braids/`):
 
-- `verify (ubuntu-latest)` and `verify (windows-latest)` were green at 7bcfa0dd.
+- [CI run 51328562589](https://github.com/exones/braid/actions/runs/51328562589): `verify (ubuntu-latest)` and `verify (windows-latest)` green, both the full suite, not the braids-only fast path. Node tests: 2072 on each, 0 fail; Ubuntu 2068 pass and 4 skipped, Windows 2071 pass and 1 skipped. Pester: Ubuntu 156 passed and 2 skipped, Windows 158 passed, 0 failed.
+- The changed tests of the review round fail on the old code: [the Ubuntu job of run 51416746824](https://github.com/exones/braid/actions/runs/51416746824/job/158874647237) (draft PR #717: the current tests of 0190/E, F and G, with `src/` of this item as at 7bcfa0dd). Three of its failures are this item's, each on the changed text or warning: "an unknown dependency and a circle of dependencies warn (m0fi)", "a worker launch on a started braid in its programme's line is refused... (0171)" and "a worker launch of a held, started braid in the line names the hold... (0187/C, ro45)". The other failures there belong to the other two items' tests.
 
-After the review round (circle of finished items, the never-launched message and their tests):
+Also after the review round, locally:
 
 - `npm run typecheck`: exit 0.
 
 ## Assumed or not checked
 
-- The changed tests of the review round (`test/evidence.test.ts`, `test/launch.test.ts`, `test/programme-switch.test.ts`) have not run locally: local test runs on this machine are stopped by the user. They run only in CI, on the PR's new head.
+- The changed tests of the review round (`test/evidence.test.ts`, `test/launch.test.ts`, `test/programme-switch.test.ts`) ran only in CI: local test runs on this machine are stopped by the user.
 - inferred: the way out the new message names works, from reading `startBranch` in `src/commands/start.ts`; no test runs unqueue, start and launch in turn.
 - assumed: the time limit in the quick gate was machine load.
-- Open: the worker gate box in the brief is unticked, since the local gate ended red; how it may be closed is being asked of the PM.
+- Decided (the PM, request smooth-button-lyko, option B): since local tests are stopped, the brief's gate box asks for CI's full suite green on Windows and Ubuntu on the final code, and is ticked on that. The local gate didn't pass: `test/programme-switch.test.ts` hit its time limit.
 - The picker suggested every test (`src/cli.ts` is a shared part). The 24 files run instead: autonomy, board-unreadable, braids, check-changed, cli, done, done-record, evidence, import, launch, line, plan-queue, process-budget, programme-autonomy, programme-switch, queue, queue-take-wake, quiet-warnings, readiness, startup-modules, stored-statuses, strand-letters, thread-check, unreadable-other-items. The rest ran only in CI.
