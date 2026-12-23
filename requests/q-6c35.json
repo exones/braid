@@ -1,0 +1,26 @@
+{
+  "code": "q-6c35",
+  "item": "0097/L",
+  "kind": "decision",
+  "text": "One run of one test file on the old code, to close 0097/L's last box?",
+  "context": "Project braid, programme Autonomous dev machine, strand 0097/L (Queue, release and hold look up only the PRs they need, PR #725). Its full tests are green on Windows and Ubuntu at 05b94220 and the review found nothing blocking. Everything is ticked except one box.\n\nThat box asks that the number of GitHub calls doesn't grow with the project. Its tests ran and pass. The proof also says that the first test fails on the code before this strand, and nobody has seen that, because local tests are stopped on the PC and CI runs only the new code. By reading, it would fail: the old code asked about every accepted item outside the list.\n\nWithout this box `braid accept` refuses the merge into the braid branch, which 0097/M (Everyday reads stop waiting for what they don't need) and 0097/H (An ordinary braid ask and handover start fewer git processes) wait for.\n\nA means one build and one test file, once, on the old code in the worker's own checkout; the project's new rule in BRAID.md allows a worker one test file at a time. B means that the sentence is taken out of the proof and the report says it was never shown.",
+  "options": [
+    "Allow that one run",
+    "Take the sentence out"
+  ],
+  "words": "muddy tiger",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:18:15.369Z",
+      "by": "coordinator"
+    }
+  ]
+}
