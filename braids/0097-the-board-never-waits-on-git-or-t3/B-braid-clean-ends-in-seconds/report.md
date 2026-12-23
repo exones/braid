@@ -1,68 +1,75 @@
-`braid clean <n>` now reads T3 over the stored sign-in: `readItem` goes through `readSnapshot` (0097/A), and the `thread show` calls for the item's records and their parents go through `signedShowRunner` (`src/t3/read.ts`), which answers them with `t3_thread_read`. Without the sign-in (or with a test's own runner) the `t3` command line is used as before. Other braids' old records are taken along in the signed read and left alone unless the list shows their thread working; the thread-list filter for them stays only for the command-line fallback (`fallbackReviews`). A read that hit its limit starts no further T3 call and every checkout it can't rule on is kept, as before.
+`braid clean <n>` reads T3 over the stored sign-in and ends in seconds where it took more than a minute; a removal that stopped part-way is finished by the next run.
 
-Why: in a big project a dry run of one finished item took 78 s and ended with "T3 didn't answer within 60 s" (the idea sbie case). The first try of the change still fell back to the command line: the signed read waited for a second, project-wide thread list that its records promise made, ran out of its 20 s budget and was cancelled. Now it takes 6 s and the whole dry run 11 s.
+## What changed
 
-Review of bdec9cfd: only T3's `thread_not_found` means "no such thread" now; any other error is no answer, so a no-folder record is kept (0170/B). The same mapping in the signed list read now falls back to the command line. Not taken: the thread detail has no `pendingBackgroundTasks`; clean's running-agent check also goes through `holder`, built from the list rows (which have them), and the `show` status is a second check. Not changed: `memoT3`/`noting` drop the abort signal, so a later call is bounded by the 15 s call timeout.
+- **T3 over the sign-in.** `readItem` goes through `readSnapshot`, and the `thread show` calls for the item's records and their parents through `signedShowRunner` (`t3_thread_read`). Without the sign-in the `t3` command line is used as before. A read that hit its limit starts no further T3 call, and every checkout it can't rule on is kept. Only `thread_not_found` means "no such thread".
+- **With 0097/J (merged in).** The signed read lists the project once and reads by id every recorded thread that works or that the list doesn't name, other braids' old records included. What T3 doesn't answer is unread, never "nothing running".
+- **A removal that stopped part-way** (folder without `.git`, its record still names it) is finished: folder, record and local branch go when what is left is committed or ignored. It stays when it holds uncommitted or untracked files (named in the terminal), submodules, or a lock other than T3's creation lock. Clean no longer runs `git worktree prune`; it drops only the record of the folder that is gone. Every `git status` lists all untracked files.
+- **The public cleanup request** carries only reasons somebody gave a public text. Any other reason is published as "braid can't remove it", so a new one is private until it gets a text. git's error line, a lock's words and file, folder, submodule, branch and tag names stay in the terminal. The folder's own name and item are still listed, as before.
+- **A worktree whose folder and the folder above it are gone** (a drive or share that isn't there) keeps its git record and branch. So does one you deleted together with its parent; `git worktree prune` drops it then.
+- **A thread list page that gets no answer** is asked once more, at 15 s a call instead of 30 (`signedInThreads`). After 0097/J a signed-in machine asks for that list only when the signed read of the project failed first; the list pages every project and had no retry, so one dropped connection or slow page lost it. Which of the possible causes a field report hit isn't known.
+- **"Its checkout is kept"** for a thread T3 gave no answer for is now said only when the folder is there; otherwise "the record".
+- **Review's small suggestions, both taken:** a relative `gitdir` in a worktree record is resolved, and a half-deleted folder's lock is read from its record.
 
-## The PM's case: clean stopped part-way
+## What stays
 
-1. Does every step after the T3 read have a time limit and progress? **No time limit on any git step or on the delete; progress only partly.**
-   - `git worktree list/status/rev-list/...`: `gitSync` with no timeout (`src/commands/clean.ts` `git`, `src/braids/remove-worktree.ts` `git`; `src/braids/gitio.ts` passes one only when asked). `gh` calls have `CALL_TIMEOUT_MS` (`src/board/github.ts`); the record push of `recordDone` (`src/braids/gitbranch.ts`, `git push`) has none.
-   - `free()` rename probe (`clean.ts`), `git worktree remove --force` and its one retry after 1.5 s (`removeWorktree`), the new half-deleted delete (`rmSync`, 3 retries), `git worktree prune` (`clean.ts`, folder already gone), local branch delete (`deleteBranchAt`: `update-ref -d`; `git branch -d`/`-D` for a record's branch): none limited. Clean deletes no remote branch.
-   - Progress: `removing <path>` before each removal and `still reading, N s` from a worker thread every 4 s of silence (stderr). A caller that captures stderr sees nothing until it ends. Which step hung there was not measured.
-2. Did a second `braid clean <n> --yes` finish the job? **No before this PR.** Now yes for a folder left without `.git` whose record still names it and holds only committed or ignored files: folder, record and local branch go (`halfDeletedUnsafe`, `removeWorktree`; `test/clean-leftovers.test.ts`). Kept: uncommitted or untracked files (named), submodules, a lock. Not covered:
-   - when `git worktree remove` fails on a held file, git has already dropped the record, so a second run can't finish that one (0097/G, braid clean says what it is doing and stops a stuck step, deletes `.git` first and the record last);
-   - a stopped delete that left `.git` shows deletions as uncommitted changes, so it stays;
-   - a record already pruned (`git worktree prune`, `git gc`) leaves an untied folder nothing may delete.
+- **Without a thread list, a clean by id still asks other braids' old records one by one.** The coordinator moved "a clean by id asks only its own threads" out of this strand, into its own strand after 0088/K (0097/K), so the first Completion box is unticked.
+- The line "T3 could not be read, so its checkout is kept" is unchanged here: 0088/K changes it on its branch and covers both a record that names no folder and a folder that is already gone. A folder that is still there when the line is printed is marked kept and not removed later in the run.
 
-Review of bc3df9ff: a half-deleted folder under a lock other than T3's creation lock is kept; every `git status` of a worktree and its submodules passes `--untracked-files=all`, so `status.showUntrackedFiles=no` no longer hides files from the removal; `clean` no longer runs `git worktree prune`, which dropped the records of other half-deleted folders, and drops only the record of the folder that is gone (`dropGoneRecord`; skipping the prune, as suggested, would have left a removed worktree's branch "checked out"). On the half-deleted path nothing is disposable (also `temp/` and empty files), and config and index flags can't hide a change: the user's `core.excludesFile` is replaced, `core.ignoreStat`, `core.fsmonitor`, `core.untrackedCache` are off, `assume-unchanged` and `skip-worktree` are cleared in a copy of the index. `.git/info/exclude` and the folder's own `.gitignore` files still count as ignoring.
+## Stopped part-way: the PM's questions
 
-Validation: two new tests in `test/clean-item.test.ts` (a fake MCP client that counts its calls, a counting `t3` runner); the quick gate.
+No git step and no delete in clean has a time limit, and progress is printed before a removal only (0097/G, braid clean says what it is doing and stops a stuck step). Where the field case hung wasn't measured. Not covered by the resume: a `git worktree remove` that failed on a held file (git has dropped the record), a stopped delete that left `.git`, and a record already pruned.
 
-Docs checked: `docs/cli.md` (updated: what `braid clean <number>` reads and how the limit works), `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (unchanged), the CLI help text (unchanged: no usage changed).
+## Trial merge with 0088's branch
 
-Test picker: the suggestion was 121 of 175 files (`coordinate.ts` and `clean.ts` are shared); I ran the suggestion as given with `npm run verify`, none added or dropped.
+`git merge-tree --write-tree --name-only HEAD origin/braid/0088-braid-tidies-up-after-itself-in-t3`, run again on the final source and tests. Conflicts:
 
-Open (from the PM's case, to file): give clean's git steps and the delete a time limit with a line saying which step hit it, and print progress before each git step; treat a `.git`-still-there half delete (deletions only, clean started the removal) by writing a removal marker before removing.
+| File | How both rules go together |
+| --- | --- |
+| `src/commands/clean.ts`, imports | Keep both lists (`folderAway`, `nameless`, `publicWhy`, `STORE_SAYS`; `read.js` and `thread-folders.js`). |
+| `src/commands/clean.ts`, `need` | 0088's `size` with this PR's `publicWhy(why)`: `{ path, why: publicWhy(why), line, item, size }`. |
+| `src/commands/clean.ts`, `cleanCommand` head | Keep 0097/J's `wholeT3` and 0088's `CleanExtras`; `let w = first === undefined ? wholeT3(…) : …`. |
+| `test/clean-leftovers.test.ts`, imports | Keep both (`scratch`; `useStore`). |
+| `docs/cli.md` | 0088's "Which thread has a folder" paragraphs replace "Idle threads and an unreadable T3"; the cleanup request paragraph takes both additions. |
+| `docs/decisions.md`, `src/board/t3.ts`, `src/braids/gitio.ts` | From the braid branch's other strands, not from this one. |
 
-Kept names are not published: clean's line in the terminal names the files (five, then the count) and a lock's words; the cleanup request on the public `braid-requests` gets the same reason with only the count ("holds 7 uncommitted or untracked files"), "its worktree is locked", or no system message, from a public variant of each such reason (`publicWhy` in `remove-worktree.ts`, handed over from the check workers), not cut out of the text. The request is the only place clean's reason goes: `recordMergedDone` writes no reason, and clean sends no notification, log entry or PR comment (`rg "worktreeKept|removeWorktree|syncCleanupRequest" src`).
+Two things the merge won't flag: `remove-worktree.ts` merges by itself, but 0088 keeps `git worktree prune` after a removal in `removeWorktree`, which must stay removed (it drops half-deleted records); check the merged file. And 0088's orphan-folder reasons (`src/braids/leftovers.ts`) will be published as "braid can't remove it" until those that name nothing are passed through `nameless`.
 
-Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
+## Docs
 
-Decisions: signed in, `readItem` waits for the sign-in read before it starts the blocking GitHub and git reads, because the read only runs when the event loop does and a minute of blocked loop used up its budget; the cost is the T3 time (about 6 s) in series.
-User decision (request lazy-forest-nsjl, 2026-12-22): "A. Yes, delete ignored files too, as a normal clean does". The half-deleted delete stays, ignored files included, with no extra listing of files such as `.env`.
-For later items: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR; the half-deleted path clears the flags). Also: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
+Updated: `docs/cli.md` (`braid clean <number>`, the thread list retry, the half-deleted row, the new "folder and the folder above it are gone" row, what the cleanup request publishes). Checked, unchanged: `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, the CLI's help text.
+
+## Decisions
+
+- User decision (lazy-forest-nsjl, 2026-12-22): "A. Yes, delete ignored files too, as a normal clean does". The half-deleted delete includes ignored files.
+- The coordinator's, third round: item-only reads by id move to their own strand after 0088/K.
+- The retry sits in `src/t3/live.ts`, not in `src/board/t3-mcp.ts`, which 0097/D owns in its round; so only clean's and the one-braid read's whole list gets it.
+
+For later items: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR). A dry run says "would remove" for a worktree under a lock other than T3's, and `--yes` then keeps it. The same one retry could serve the other list readers in `src/board/t3-mcp.ts`.
 Needs the user: none
 
 ## Impact
 
-- components: `readItem` (used by `clean`, `accept`, `done`-style reads of one braid; found with `rg readItem src`) now takes the sign-in when there is one, as the other commands do since 0097/A; `readSnapshot` has a new optional `fallbackReviews`; `src/t3/read.ts` has the new `signedShowRunner`; callers that pass their own runner and no `signIn` behave as before (tests).
-- components: `removeWorktree`/`worktreeKept` (callers: clean, sweeps, `rg "worktreeKept|removeWorktree" src`) no longer run `git worktree prune` after a removal, nor does `clean` for a folder already gone (`dropGoneRecord`); all their `git status` calls list every untracked file.
-- docs: `docs/cli.md` (`braid clean <number>`, the half-deleted row).
-- install: none.
-- upgrade: none; no stored data or format changes.
+- components: `braid clean` (whole project and by id) and the one-braid read (`readItem`), which takes the sign-in when there is one; `signedShowRunner` is new, `readSnapshot` has an optional `fallbackReviews`. `removeWorktree`/`worktreeKept` no longer prune (`rg "worktreeKept|removeWorktree" src`: clean and its check workers); `publicWhy` (callers: `clean.ts`, the check worker) is private by default. `signedInThreads` (callers: `clean.ts`, through it `readItem`) retries.
+- data: the cleanup request on `braid-requests` gets different reason texts, so an open one is rewritten once. No format changes.
+- docs: `docs/cli.md`.
+- client communication: none beyond the docs.
 
 ## Verified
 
-- Gate: `npm run verify` (the picker's suggestion) on the last code commit 3d9927c68: 1639 tests, 1639 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b5.log`); then, after the public-reason change, only the files it reaches (no gate): `node --test --test-concurrency=1 test/clean-leftovers.test.ts test/clean-request.test.ts`: 41 tests, 41 pass, 0 fail (`~/.braid/artifacts/agento/0097/names.log`); CI runs the rest.
-- Half-deleted worktree: `test/clean-leftovers.test.ts`, "a clean stopped part-way through a delete is finished by the next run": dry run removes nothing; `--yes` removes the folder, record and branch; the folder with an untracked file stays.
-- A locked half-deleted worktree is not touched: folder, record, lock and local branch are there afterwards: "a half-deleted worktree under a lock other than T3's…".
-- A half-deleted folder with uncommitted or untracked files is kept and they are named: "keeps modified and staged files, whatever git's config or index flags hide" (modified, staged, `--assume-unchanged`, `--skip-worktree`, `core.ignoreStat`) and "keeps untracked files that are not ignored…" (a user config with `core.excludesFile` ignoring the file and `status.showUntrackedFiles=no`; `temp/` and an empty file; seven files: five named and "(7 in all)").
-- `status.showUntrackedFiles=no` in a whole and a half-deleted worktree: "untracked files are seen whatever…".
-- The public request names no file and no lock words, the terminal does: "the public cleanup request counts the kept files…" in `test/clean-leftovers.test.ts` (fails with the public variant taken out of `need`).
-- A folder that is gone loses only its own record: "the prune for a folder that is gone leaves a half-deleted folder its record".
-- Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
-- After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
-- Timing, the big other project (log entries Measured 2026-12-22 and Found), a dry run of a finished item, signed in, CPU load 100 %, 188 records in `.braid/reviews.json`, each run once, nothing removed:
-
-| | Wall time | T3 |
-| --- | --- | --- |
-| before: installed braid (main) | 78 s | didn't answer within 60 s, checkout kept |
-| after, first try (read waited for the second list) | 75 s | fell back to the command line, 87 s, limit hit |
-| after, this branch | 11 s | 6.0 s via the sign-in, readable |
+- 0097/B's gate before the merge of 0097/J and 0097/I: `npm run verify` on 3d9927c68: 1639 tests, 1639 pass, 0 fail. On 760230a00: `clean-leftovers` and `clean-request`, 41 pass, 0 fail.
+- This round, new tests seen failing without their fix, on the working tree committed as fc7c0f0a0 (the retry moved to `src/t3/live.ts` before that commit): the whole locked worktree, the public-text rule, the gone parent folder, the relative `gitdir`, the page asked twice and the "record is kept" line failed without the source changes; the locked worktree with its folder gone failed with the `locked` guard removed. With the fix, the page and record tests passed, and the five in `clean-leftovers` passed.
+- `braid gate -- npm run verify -- -Tests clean-item, clean-guards, t3-cli-signed-read, clean-unreadable, banned-words` on 2dc5d67bd: 46 tests, 44 pass, 2 fail. Both failures were this strand's own tests in `clean-item`: the fake project list named no records, so the signed read of 0097/J asked for each; and a 20 s time assert failed on a loaded machine (it passed alone). Both tests are changed in the next commit; 0097/J's tests are unchanged.
+- The first of those two, run alone after the change: passed.
+- `npm run typecheck` on the final source: exit 0.
+- `braid gate -- npm run verify -- -Tests clean-leftovers, clean-request` on 7b6957a9a, the last source and test commit, running when local tests were stopped and finished before the 13:20 limit: 46 tests, 46 pass, 0 fail.
+- Timing, a big other project (log entries of 2026-12-22, made before the merges), a dry run of a finished item, signed in, CPU load 100 %, 188 records, each run once, nothing removed: installed braid 78 s with "T3 didn't answer within 60 s"; this branch 11 s, 6.0 s of it T3 over the sign-in.
 
 ## Assumed or not checked
 
-- assumed: the PM case's hang was in the removal; not measured, not reproduced.
-- assumed: `t3_thread_read` gives `relationshipToParent`, `parentThreadId`, `worktreePath` and `branch` for a recorded thread as `thread show` does (the board's read relies on the same fields; the clean tests use a fake that gives them); not compared field by field on live data.
-- not checked: `--yes` in the big project (only dry runs allowed there); the `--yes` path uses the same reads, tested only against fakes.
+- not run: the worker gate on the final code. Local tests were stopped by the user's decision on 2026-12-23; CI on the pushed head is the full run.
+- not run: `clean-submodules`, `clean-pool`, `clean-large-index`, `clean-sweep`, `clean-programmes`, `reviews`, `t3-agent-states-cli`, `t3-agent-states-signed` in this round, and `clean-item` as a whole after its two tests changed (the changed time assert wasn't run at all). CI runs them.
+- not measured: the timing above after the merge of 0097/J, which reads more recorded threads by id.
+- assumed: `t3_thread_read` gives the fields `thread show` does for a recorded thread; not compared on live data.
+- assumed: a page lost while braid is blocked in git answers on the second try; tested against a stub server only.
+- not checked: `--yes` in a real project.
