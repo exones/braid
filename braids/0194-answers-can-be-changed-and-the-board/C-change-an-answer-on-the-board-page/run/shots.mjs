@@ -60,7 +60,8 @@ try {
     await shot("f1-changed-line");
     await run(`localStorage.clear(); localStorage.setItem("braid-unsent", JSON.stringify([{ project: "demo", handle: "calm-reef-f015", send: "Half-up, and log it", label: "Half-up, and log it", option: false, text: "Which rounding rule should credit notes use?", options: ["Half-up, as the invoices do", "Banker's rounding"], question: null }]))`);
     await open();
-    await until(() => run(`document.querySelector("[data-facts]") !== null`));
+    // A question withdrawn before anything was done with it has no facts to show, only why it closed.
+    await until(() => run(`document.querySelector("[data-change-card]")?.textContent.includes("Closed while you typed")`));
     await shot("f6-late", card);
   }
   ws.close();
