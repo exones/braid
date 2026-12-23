@@ -20,7 +20,7 @@ import { itemBranch, parsePrRef, requireItemPr } from "./pr-ref.js";
 import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
-import type { T3Runner } from "../board/t3.js";
+import { t3Note, type T3Runner } from "../board/t3.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
@@ -136,9 +136,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   let task: string;
   if (role === "worker") {
     // When each Done item was done is a history walk that nothing here shows (0152/F).
-    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true });
+    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
+    warning += t3Note(w.t3);
     const sha = b.commit.slice(0, 8);
     task = [
       `You are the braid worker for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,

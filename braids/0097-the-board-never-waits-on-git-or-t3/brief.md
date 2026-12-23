@@ -1,26 +1,70 @@
 ---
 id: '0097'
 title: "The board never waits on git or t3"
-status: Outline
+status: Working
 labels: []
 dependencies: []
+related: ['0088', '0186']
 delivery: epic
 ---
 
 ## Goal
 
-Programme pm/autonomous-dev-machine, plan row P34, **parked**. The user, 2026-11-28 (brown-cloud-p70q, B: "Ship, follow-up braid"), then parked it: "About 1 second: I don't care for now, I just need to arrive to something in the following days". It starts only on the user's word.
+Programme pm/autonomous-dev-machine, plan row P34. The user started it on 2026-12-22 ("97 would be nice indeed, you can start now"); the brief was outlined on 2026-11-28 and re-planned on 2026-12-22 against main 306e796.
 
-The problem:
-- 0077 shipped but misses its targets under load: a page in 1 s and fresh data in 60 s.
-- The cause: the board starts git and the t3 CLI in a way that blocks its main thread, and each start takes 7-24 s on a busy machine.
-- From 0077's live check (2026-11-28): under load only the page `/` missed its target (p90 339 ms, max 5.8 s; `/api/session` max 47 ms). `/` is served with synchronous file reads (`src/commands/board.ts`, around lines 1063-1067).
-- `braid ask` runs about 40 git processes, taking 21-61 s on a loaded machine.
+On a busy machine, the board answers within a second and braid's commands end in seconds, because nothing waits on a slow `git` or `t3` process it doesn't need. Today's measurements (in [background.md](background.md)) moved the problem since 2026-11-28:
 
-The change: the board runs those programs without blocking (async spawn or a worker), with a cap on how many run at once. Pages and health then answer within 1 s, and data is never older than 60 s, even while gates run.
+- The board's read endpoints hold 1 s in steady state, even at 100 % CPU. They miss right after a start: `/` took 9.4 s and `/api/projects` 60 s.
+- The board's actions take 10 to 45 s; a refusal it could have known from its snapshot ("already answered", "the PR isn't open") took 32 and 45 s.
+- `braid ask` starts 36 git processes and takes 31 s, even with a local remote.
+- `t3 thread list` takes 50 s here and 131 s in a big project, against about 1 s over T3's MCP. The CLI's `accept`, `next`, `start`, `launch`, `drop` and `status` still read T3 through it while signed in. `braid clean` ran 16 minutes in another project.
+- Spawning `git`, `gh` and `t3` on the board's event loop stalls it 0.2 to 1.6 s per refresh (0141).
 
-Proof: tests for the cap, and a load measurement like 0077's, with a readiness table for the load setup (0090's evidence rule).
+Expected size: about 1,500 lines over 5 strands and docs.
+
+## Strands
+
+- 0097/A, CLI reads T3 over the sign-in, only the item, and stops at its limit: leftovers f9y0, sqmn, pruw.
+- 0097/B, braid clean ends in seconds: idea sbie.
+- 0097/C, braid ask and the request writes start fewer git processes.
+- 0097/D, the board's event loop never blocks: leftovers jni7, 5phl, zqfe, d1zk.
+- 0097/G, braid clean says what it is doing and stops a stuck step: leftover 5rby.
+- 0097/E, the board answers at once after a start and on a refused action: leftover z7y0.
+- 0097/F, docs.
+
+## Already decided
+
+- The user, 2026-12-22: assume no older braid versions run anywhere (braid is unreleased and the user always runs the latest); existing data (`.braid/`, `braids/`, the record branches) must still load.
+- PM-run: plan approval and merges into `main` go through the PM thread (see `## Autonomy`).
+- Signed in to T3 is the main path. The CLI (`t3`) path stays as the fallback when signed out, refused or unanswered, as on the board since 0080/F.
+- Related to 0088 (braid tidies up after itself in T3, on `braid/0088-braid-tidies-up-after-itself-in-t3`), agreed with its coordinator on 2026-12-22. 0097 owns how processes are spawned and awaited. 0088/A adds `-c core.fsmonitor=false` to gitio's shared argument list, and every new runner or spawn site 0097 adds goes through that list. Whichever braid merges into `main` second keeps the setting on every git spawn. 0088/B was dropped, so d1zk comes here (0097/D). 0088/D later adds a prune step to `braid clean`: 0088's coordinator merges `main` in first and keeps the step inside 0097/B's scope and timeout rules.
+- Related to 0186 (longer T3 limits for accept, next, start and launch, merged 2026-12-22 as 5621d7b): 0097/A keeps those limits as the CLI fallback's.
+- Leftovers jni7, zqfe, d1zk, 5phl were routed here by 0170/A; f9y0, sqmn and idea sbie by the PM on 2026-12-22, and pruw by 0187's coordinator, who leaves f9y0, sqmn and pruw out of its sweep.
+
+## Out of scope
+
+- The board's look: no UI change. If a strand finds the page must show something new, its worker stops with a mockup (`ui` label added then).
+- T3 itself (its CLI's list time is T3's), and how the install restarts the board.
+
+## Completion
+
+- [ ] With three gates running, the board's `/`, `/api/projects` and `/api/all` answer within 1 s at p99, including the first minute after a board start, and the board's data is never older than 60 s
+  Proof: 0097/D's and 0097/E's load runs, with their readiness tables, in their reports.
+- [ ] A refused board action answers within 1 s; an accepted `answer` finishes at least twice as fast as today's 22 to 27 s on the same load
+  Proof: 0097/E's measurement against background.md's numbers.
+- [ ] `braid accept`, `next`, `start`, `launch`, `drop` and `status` read T3 in seconds when signed in, and make no T3 call after their limit
+  Proof: 0097/A's timings in this repository and in a large project, and its tests.
+- [ ] `braid clean <n> --yes` ends in seconds in a large project
+  Proof: 0097/B's timing.
+- [ ] `braid ask` starts at most half of today's 36 git processes
+  Proof: 0097/C's before and after trace counts, and 0097/H's in a used clone for an ask of a decision (0097/C reached 17 only for `--kind fyi`).
+- [ ] Docs from BRAID.md `docs` are brought up to date by the docs strand
+  Proof: 0097/F's report lists each doc checked.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
 
 ## Working at the end
 
-With three gates running on the machine, the board still opens instantly and shows data at most a minute old.
+With three gates running on the machine, the board still opens instantly and shows data at most a minute old. Answering a request on the board takes seconds, not half a minute, and `braid accept` or `braid clean` in a big project ends in seconds.
