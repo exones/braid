@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-23T04:11:53.759Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T04:16:16.347Z",
+      "by": "pm",
+      "text": "B, in 0088/K (braid clean never removes a folder an idle T3 thread still has). It asks T3's own database who has the folder, at the start and again right before the removal; if the database can't be read either, the worktree stays with the reason printed. T3's command line silent but the database readable and showing no thread there: a merged, pushed, clean worktree may go. 0097/J leaves the holder function alone.",
+      "reason": "keep a merged item's worktree when nobody can say who uses it, through T3's database in 0088/K, because K already has it built and tested, instead of a second mechanism in 0097/J"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T04:16:16.348Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
