@@ -1,0 +1,26 @@
+{
+  "code": "q-cend",
+  "item": "0196/B",
+  "kind": "decision",
+  "text": "0196/B (The board moves a swamped thread's messages to a worklist file): accept its size, about three times the estimate?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0196 (No PM or coordinator thread is swamped with messages).\n\n0196/B lets the board save waiting agents' messages to a local worklist file and cancel them in T3 when more than 10 wait, so the user's messages come first and none is lost. PR: https://github.com/exones/braid/pull/755\n\nThe brief estimated about 650 changed lines, tests included. The PR has about 1,250 lines of product code and 730 of tests. The preset `steady` lets the coordinator accept up to twice the estimate, so this goes to the PM.\n\nNothing outside the approved plan was built: the extra is the recovery of a lost file, the follow-up messages, the alarm and their failure cases, all in the approved brief. The independent review looked for parts to cut and found none that would not weaken the recovery or the rules against nagging: https://github.com/exones/braid/pull/755#issuecomment-8013412136\n\nThe review also has three blocking findings about safety and tests. They are being fixed now, whatever the answer here.\n\nA: 0196/B merges into the braid branch once the fixes are reviewed and CI is green, then the early PR into main follows. B: name what to leave out; the likely candidates are the alarm or the restore of a lost file, and both were approved with the plan.",
+  "options": [
+    "Accept the size",
+    "Cut it down"
+  ],
+  "words": "fancy panda",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T23:45:55.967Z",
+      "by": "coordinator"
+    }
+  ]
+}
