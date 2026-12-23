@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T02:30:50.544Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T02:31:44.365Z",
+      "by": "pm",
+      "text": "A. Coordinator adds the two lines, in test/board-page-small-faults.test.ts and test/board-page-token.test.ts, and nothing else in that commit. Run both files and the rule's test first, and name the commit in the PR, so the running review reads it too.\n#678 (0187's final PR, Sweep #2) probably goes into main before #690. Then you take main in anyway (docs/cli.md conflicts), and add the same line to its new test files in that step, without asking again.",
+      "reason": "the coordinator adds two import lines to two test files, because they make tests stricter, change no product code and get CI and the running review, instead of an hour of fix strand"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T02:31:44.367Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
