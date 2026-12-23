@@ -47,6 +47,12 @@ export const holdAllOf = (infos: readonly ProjectInfo[]) => ({
   unreadable: infos.filter((i) => i.pausesNote !== null),
 });
 
+/** A project's line in the Hold all form: the switch holds every open braid; only the working ones have threads to tell. */
+export function holdCounts(v: ProjectInfo["holdAll"]): string {
+  const held = v?.held.length ?? 0;
+  return `${plural((v?.open ?? v?.braids)?.length ?? 0, "open braid")} to hold · ${v?.braids.length ?? 0} working, told (${plural(v?.threads ?? 0, "thread")})${held === 0 ? "" : ` · already held: ${held}`}`;
+}
+
 /** The header's Hold all: a reason, what it waits for, and which projects. */
 export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]; onHeld: () => void }) {
   const refresh = useContext(RefreshContext);
@@ -99,7 +105,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
             <span className="text-slate-500">
               {i.pausesNote !== null
                 ? "the hold file is unreadable: nothing can be held here"
-                : `${plural(i.holdAll?.braids.length ?? 0, "braid")} to hold · ${plural(i.holdAll?.threads ?? 0, "thread")}${(i.holdAll?.held.length ?? 0) === 0 ? "" : ` · already held: ${i.holdAll?.held.length}`}`}
+                : holdCounts(i.holdAll)}
             </span>
           </label>
         ))}

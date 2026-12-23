@@ -4,7 +4,8 @@
 // that writes) never loads or saves. A missing, damaged or unreadable file is read as empty, and an entry that doesn't have the
 // expected shape is dropped. A cache that can't be written is only a missed speed-up. The only way one is wrong is a repository
 // that rewrites its objects in place (`git replace`, grafts); each file can simply be deleted.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { renameRetry } from "./state.js";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isReadRun } from "./gitio.js";
 import { mainCheckoutOf } from "./repo.js";
@@ -126,7 +127,7 @@ export class KeptMap<V> {
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, text, "utf8");
       try {
-        renameSync(tmp, file);
+        renameRetry(tmp, file);
       } catch (error) {
         rmSync(tmp, { force: true });
         throw error;
