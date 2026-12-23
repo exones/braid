@@ -14,8 +14,8 @@ const BANNED = new Set<string>([
   "64f8be2b502aec73349400fb7ecd201c922e857f0e7c332b7fe2a91f6bd7b83f", // its long form
 ]);
 
-// The user name whose home folder path must not appear either (0093): run output and reports carried it. The name alone passes,
-// since the public GitHub owner name contains it; so do made-up names in example paths.
+// The user names whose home folder paths must not appear either, by hash (0093). The list is only for that: a name alone passes, and
+// so does a made-up name in an example path.
 const HOME_NAMES = new Set<string>(["c6298c276cf27f3b04cbec34a481e8301c72ce8dde47aa46ee5b7ae8887e30ab"]);
 
 const hash = (word: string): string => createHash("sha256").update(word.toLowerCase()).digest("hex");
@@ -38,13 +38,19 @@ export function findBanned(files: Iterable<{ path: string; text: string }>, bann
   return hits;
 }
 
-/** Every line in `files` with a home folder path (`Users` or `home`, slashes of any kind and number, a name) whose name's hash is in `names`. */
+/**
+ * Every line in `files` with a home folder path whose name's hash is in `names`: `Users` or `home`, then slashes of any kind and number,
+ * plain or URL-encoded (`C%3A%5CUsers%5C<name>`), then the name; or a folder name made of the path, its parts joined with dashes (`C--Users-<name>-code`).
+ */
 export function findHomePaths(files: Iterable<{ path: string; text: string }>, names: ReadonlySet<string>): Hit[] {
   const hits: Hit[] = [];
-  const homes = /\b(?:Users|home)[\\/]+([\p{L}\p{N}_.-]*[\p{L}\p{N}_])/giu;
+  const homes = /(?:\b|(?<=%(?:25)*[0-9a-f]{2}))(?:Users|home)(?:[\\/]|%(?:25)*(?:5c|2f))+([\p{L}\p{N}_.-]*[\p{L}\p{N}_])/giu;
+  // Where the name ends can't be told from a dash in it, so each longer reading is tried: `ann`, `ann-lee`, `ann-lee-code`.
+  const joined = /(?<![\p{L}\p{N}_])(?:[a-z]-+)?(?:Users|home)-+([\p{L}\p{N}_.]+(?:-+[\p{L}\p{N}_.]+)*)/giu;
+  const readings = (name: string): string[] => [...name.matchAll(/-+|$/g)].map((m) => name.slice(0, m.index));
   for (const f of files) {
     f.text.split("\n").forEach((text, i) => {
-      if ([...text.matchAll(homes)].some((m) => names.has(hash(m[1]!)))) hits.push({ path: f.path, line: i + 1 });
+      if ([...text.matchAll(homes)].some((m) => names.has(hash(m[1]!))) || [...text.matchAll(joined)].some((m) => readings(m[1]!).some((n) => names.has(hash(n))))) hits.push({ path: f.path, line: i + 1 });
     });
   }
   return hits;
@@ -84,7 +90,7 @@ test("the check finds a planted copy, names its file and line, and ignores longe
   ]);
 });
 
-test("the home folder check finds each slash form of a planted name, and passes made-up and longer names and the name alone", () => {
+test("the home folder check finds each slash, URL-encoded and dash-joined form of a planted name, and passes made-up and longer names and the name alone", () => {
   const planted = new Set([hash("Acme")]);
   const bad = [
     "C:\\Users\\acme\\.braid",
@@ -93,8 +99,15 @@ test("the home folder check finds each slash form of a planted name, and passes 
     "cd /c/Users/acme",
     "see /home/acme.",
     "(c:\\users\\ACME)",
+    "file=C%3A%5CUsers%5Cacme%5Cx",
+    "?path=c%3a%2fusers%2facme%2fx",
+    "%2Fhome%2Facme",
+    "C%253A%255CUsers%255Cacme",
+    "~/.claude/projects/C--Users-acme-code-x",
+    "projects/c--users-ACME/y",
+    "-home-acme-work",
   ];
-  const good = ["C:\\Users\\someone\\x", "/home/fakeuser/x", "/home/acmes/x", "C:/Users/acme-two/x", "github.com/acme/braid", "~/.braid", "Users acme"];
+  const good = ["C:\\Users\\someone\\x", "/home/fakeuser/x", "/home/acmes/x", "C:/Users/acme-two/x", "github.com/acme/braid", "~/.braid", "Users acme", "C%3A%5CUsers%5Csomeone", "C--Users-someone-acme", "C--Users-acmes-x", "back-home-someone"];
   const text = [...bad, ...good].join("\n");
   assert.deepEqual(findHomePaths([{ path: "run/a.txt", text }], planted), bad.map((_, i) => ({ path: "run/a.txt", line: i + 1 })));
 });
