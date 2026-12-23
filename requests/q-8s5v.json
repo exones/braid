@@ -1,0 +1,26 @@
+{
+  "code": "q-8s5v",
+  "item": "0190",
+  "kind": "decision",
+  "text": "May 0190's coordinator resolve main's conflicts through a worker and a review?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). Its strands 0190/E, F, G and L are merged into the braid branch, reviewed and green, and should go to main as an early PR.\nmain now holds 0194/B (Changed and late answers), and merging it in conflicts in three files. The help page docs/cli.md is simple. src/commands/done.ts needs both sides kept: 0194/B's check that every changed answer was heard, then 0190/E's merge step. src/board/wake.ts needs thought: 0190/L adds a \"stay put\" note to the wake of a coordinator that must not go on, and 0194/B rewrote the same messages for changed answers. Both have to hold together, also for a changed answer that reaches a coordinator told to stay put.\nA merge conflict in product code is a stop case (quality), so it is asked before it is merged. Nothing was changed: the trial merge was undone.\nProposal: a small new strand, 0190/M. A worker merges main in, keeps both changes, adds a test for the combined case, and an independent reviewer checks the resolution before it goes into the braid branch. CI runs the tests.\nA yes unblocks the early PR into main. With the other answer the four strands wait in the braid branch, and the conflict stays for later.",
+  "options": [
+    "Yes, as a new strand",
+    "Leave main out for now"
+  ],
+  "words": "mighty candle",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:33:45.617Z",
+      "by": "coordinator"
+    }
+  ]
+}
