@@ -29,6 +29,7 @@ Expected size: about 400 lines in 10 files.
 - `src/board/answerfacts.ts`, `itemOf`: when GitHub's PR list came back full (`Github.full`, since #678) and the item's PR isn't in it, the PR is `unknown`, and so is Done unless the record says it, instead of "no PR found"; and a test of `readPrStatesAsync` with a full list.
 - `src/board/wake.ts`: a wake carries an answer and its reason as the user wrote them, on one line. Today `safeText` drops `" % ^ & | < > !`, because the text goes to T3 as an argument through cmd.exe, so "keep > 5" arrives as "keep 5" (leftovers 2026-12-23-qtl3 and 2026-12-23-ps73). Send the wake on standard input (`thread send <id> -`), as the notice gate already does for combined messages.
 - Shared: `safeText`, also used by the reminders (`src/board/remind.ts`), `src/board/t3-requests.ts` and `src/board/queuewake.ts`: they keep it as it is, unless their text goes on standard input too. The gate's memory of messages already sent must still recognise a wake.
+- A refused changed answer, or a refused "send it anyway", keeps its text in its box and shows the refusal, as the first answer's box does with 0093/B (`boxText`, not yet in `main`: PR #736), which can refuse either; tested with a refusal from a fake action (the coordinator's addition, 2026-12-23).
 - `src/board/demo.ts`: a changed answer, a late one, and one whose PR merged, so the demo shows every state.
 - Shared: `src/board/sends.ts`, used by the Questions panel and the cards; the card's answer line gets the same behaviour.
 

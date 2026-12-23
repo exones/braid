@@ -121,6 +121,8 @@ export interface Unsent<Q = unknown> {
   readonly options: readonly string[];
   /** The question as the panel listed it, so the card stays where it was; null: typed in a change card, shown at the top. */
   readonly question: Q | null;
+  /** Why the send of this very text from a change or late card was refused; typing drops it. */
+  readonly refused?: string;
 }
 
 const unsentKey = (u: { readonly project: string; readonly handle: string }): string => sendKey(u.project, u.handle);

@@ -11,6 +11,7 @@ const Board: any = await load("../../dist/commands/board.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Questions: any = await load("../../dist/board/questions.js");
+const Change: any = await load("../../dist/board/change.js");
 const Facts: any = await load("../../dist/board/answerfacts.js");
 const Github: any = await load("../../dist/board/github.js");
 
@@ -105,4 +106,17 @@ test("a full list of PRs that doesn't hold the item's says unknown, not that the
   const facts = (await Facts.answerFacts(s.record(), { ...reads, github: () => github, braid: () => undefined })) as any;
   assert.deepEqual([facts.item.pr, facts.item.done], ["unknown", "unknown"]);
   assert.ok(facts.lines.some((l: string) => l.startsWith("unknown whether 0002's PR has merged: GitHub's list")), facts.lines.join("\n"));
+});
+
+test("a refused changed or late answer stays in its box with the refusal, also after a reload", async () => {
+  // A refusal the board gives, as another check of the record will (0093/B), from a fake action; read as the page reads it.
+  const fake = () => Promise.reject(new Error("Answer: the text names a private detail; nothing changed"));
+  const { note } = sends.refusal(await fake().catch((e: Error) => e.message));
+  const typed = kept({ send: "ask Sam on the home machine", label: "ask Sam on the home machine" });
+  const after = Change.refusedUnsent(typed, note, null, "2026-12-01T10:00:00.000Z", new Date("2026-12-01T10:05:00.000Z"));
+  assert.deepEqual([after.send, after.refused], [typed.send, "the text names a private detail"]);
+  assert.deepEqual(sends.parseUnsent(JSON.stringify([after])), [after], "after a reload");
+  // A newer answer is named instead.
+  const newer: any = { closed: { at: "2026-12-01T10:04:00.000Z", by: "pm", event: "answered", text: "A. Half-up", reason: null }, outcome: null };
+  assert.match(Change.refusedUnsent(typed, note, newer, "2026-12-01T10:00:00.000Z", new Date("2026-12-01T10:05:00.000Z")).refused, /^the PM answered again at .*A\. Half-up.*was not recorded\.$/);
 });

@@ -2,7 +2,7 @@
 // What braid knows is read when the card opens, and the options can't be pressed until it is. The same card, red, holds a
 // text or an option kept for a question that closed before it arrived: nothing is sent without a tap.
 import { useEffect, useState, type FormEvent } from "react";
-import { UNDO_LINE, factRows, lateBanner, lateRows, newerBanner, thenLine, type FactRow } from "../../src/board/change.ts";
+import { UNDO_LINE, factRows, lateBanner, lateRows, refusedUnsent, thenLine, type FactRow } from "../../src/board/change.ts";
 import type { AnswerFacts } from "../../src/board/answerfacts.ts";
 import { lateOnes, sendKey } from "../../src/board/sends.ts";
 import { ANSWER_MAX, factsOfAnswer } from "./api.ts";
@@ -30,7 +30,6 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
   const [read, setRead] = useState<Read>({ state: "loading" });
   const [again, setAgain] = useState(0);
   const [typed, setTyped] = useState(kept !== undefined && !kept.option ? kept.send : "");
-  const [banner, setBanner] = useState<string | null>(null);
   // Read when the card opens, not at each refresh of the board; a send of this page under way is waited for first.
   useEffect(() => {
     if (sending) {
@@ -64,21 +63,23 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
       return;
     }
     keep(value, label, option);
-    setBanner(null);
     const over = facts.closed.at;
     const ok = await submit(project, handle, option ? value : "text", label, refresh, option ? undefined : value, over);
     if (ok) {
       onClose();
       return;
     }
-    // Said in this card, not in the bottom line too.
-    const refused = await factsOfAnswer(project, handle).catch(() => null);
+    // Said in this card, not in the bottom line too; kept with the text.
+    const after = await factsOfAnswer(project, handle).catch(() => null);
     const note = noteOf(project, handle);
     dropSend({ project, handle });
-    if (refused !== null) {
-      setRead({ state: "ready", facts: refused.facts });
+    if (after !== null) {
+      setRead({ state: "ready", facts: after.facts });
     }
-    setBanner(refused !== null && refused.facts.closed.at !== over ? newerBanner(refused.facts, label, new Date()) : (note ?? "no reply from the board; it may still be recorded"));
+    const still = unsentOf(project, handle);
+    if (still !== undefined) {
+      keepText(refusedUnsent(still, note, after?.facts ?? null, over, new Date()));
+    }
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -88,7 +89,8 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
   const rows = facts === null ? [] : late ? lateRows(facts, subject.id, now) : factRows(facts, subject.id, now);
   const then = facts === null ? null : thenLine(facts);
   const showThen = facts !== null && facts.had && (!late || rows.length > 0);
-  const lead = facts !== null && late ? lateBanner(facts, pending !== null && at !== null, now) : null;
+  const banner = kept?.refused ?? null;
+  const lead = facts !== null && late ? lateBanner(facts, banner !== null || (pending !== null && at !== null), now) : null;
   const after = facts !== null && (facts.outcome !== null || facts.closed.event !== "answered");
   return (
     <div data-change-card={handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${late ? "border-red-600" : "border-blue-600"}`}>

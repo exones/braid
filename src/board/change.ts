@@ -2,6 +2,7 @@
 // change would replace (`answerFacts`), as labelled rows, and what a tap does. Pure, and without a value import that needs
 // Node: the page runs it, tests check it.
 import type { AnswerFacts } from "./answerfacts.js";
+import type { Unsent } from "./sends.js";
 import { clock } from "./time.js";
 
 export interface FactRow {
@@ -90,6 +91,15 @@ export function newerBanner(f: AnswerFacts, label: string, now: Date): string {
   const what = f.outcome !== null ? `${by(f)} ${f.outcome} it` : f.closed.event === "answered" ? `${by(f)} answered again` : `it was ${f.closed.event}`;
   const said = f.outcome === null && f.closed.text !== null ? ` (“${f.closed.text}”)` : "";
   return `${what} at ${clock(f.closed.at, now)}${said}, after the answer you were looking at. Your “${label}” was not recorded.`;
+}
+
+/**
+ * The kept text after its change or late answer was refused: it stays in its box, with why, also after a reload. `facts`:
+ * read after the refusal; a newer answer than `over`, the one the card showed, is named in place of the board's words.
+ */
+export function refusedUnsent<Q>(kept: Unsent<Q>, note: string | null, facts: AnswerFacts | null, over: string, now: Date): Unsent<Q> {
+  const newer = facts !== null && facts.closed.at !== over ? newerBanner(facts, kept.label, now) : null;
+  return { ...kept, refused: newer ?? note ?? "no reply from the board; it may still be recorded" };
 }
 
 /** The late card's banner: why it isn't sent. `tried`: a send of it was refused. */
