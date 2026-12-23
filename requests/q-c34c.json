@@ -8,7 +8,7 @@
   "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
   "to": "0093",
   "doneWhen": "pr:677",
-  "eta": "2026-12-23T09:00:00.000Z",
+  "eta": "2026-12-23T15:00:37.995Z",
   "events": [
     {
       "event": "opened",
@@ -34,6 +34,13 @@
       "by": "board",
       "text": "sent to the PM",
       "reason": "missed its estimate 10:00"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T09:00:37.995Z",
+      "by": "pm",
+      "text": "2026-12-23T15:00:37.995Z",
+      "reason": "PR #677 changes skills, so it waits for the user's merge (calm-kitten-it15)"
     }
   ]
 }
