@@ -3,7 +3,7 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 8
+limit: 9
 state: running
 hold:
 
@@ -1104,3 +1104,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user answered salty-island-4woy A: the eight follow-ups of 0188 (Release readiness) placed as proposed. P18 (0100) gets preflight and doctor, P40 (0102) the docs for outsiders, 0093/B already is the privacy check, P19 (0101) unchanged, new rows P91 and P92. Nothing starts from this until queued. muddy-ladder-52ne (GitHub issues and Jira) and the teams question stay as they are.
 - 2026-12-23: the user answered muddy-ladder-52ne D: nothing now for GitHub issues and Jira. No row; the ideas (7zbv, 0udy(4), gwwt) stay in the inbox for after the release.
 - 2026-12-23: autonomy: none → free until 2026-12-23T09:00:00+01:00 then steady, by the user
+- 2026-12-23 01:10: the user: "I'm out for the night, you are in free mode, please make all the decisions that you possibly can, and especially if they are quite easy to roll back." Preset free until 09:00, then steady (their words give no end; the PM chose the morning). Still the user's: merges of PRs that change skills, AGENTS.md, CLAUDE.md or BRAID.md (hard limit), a third fix round, publishing, tags, releases, repository settings. Decided: golden-wagon-eaxf A (0191, the record branch moves by itself, old branch kept); 0192 starts now with its code, its skill lines last, after 0093/A; limit 9 for it, because it is the cure for the overloaded PC.
