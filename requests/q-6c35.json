@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T21:18:15.369Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:19:25.833Z",
+      "by": "pm",
+      "text": "B. Take the sentence out of the proof; the report says it was never shown and that reading the old code says it would fail. Then merge #725 into the braid branch and launch 0097/M, with the refused GitHub lookups first.",
+      "reason": "close the box without the run, because the user's stop on local tests still stands and the claim is only about old code, instead of an exception"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:19:25.838Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
