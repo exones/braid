@@ -81,19 +81,19 @@ It ran 16 agent situations × 4 commands × 3 ways (`main`, the command line, si
 
 ## Completion
 
-- [ ] Each agent state gives the same answer signed in and by the command line as on `main`, for `start`, `launch`, `next`, `drop`, `accept` and `clean`
+- [x] Each agent state gives the same answer signed in and by the command line as on `main`, for `start`, `launch`, `next`, `drop`, `accept` and `clean`
   Proof: one table test, state × command, run signed in (the MCP mock) and by the command line (a runner double) on the same threads, with `main`'s answer as the expected column. States: running; waiting; `completed` with a pending background task; `completed` and blocked on a thread wait; a settled top-level worker with a background task; a child of a child that runs; a watch on a PR with checks pending, and with checks finished; finished with nothing pending; archived; not known to T3; its read refused. The expected column is taken by running the table on `main`'s code, and the log says how. A cell that differs from `main` on purpose is named in the report with its reason.
-- [ ] Each of the four faults has a regression test that fails on 0097/A's code
+- [x] Each of the four faults has a regression test that fails on 0097/A's code
   Proof: the tests run against bbcec3c43 fail for each fault and pass after the change; both results in the log.
-- [ ] A thread titled for another braid in this item's checkout stops `next`, `start` and `launch`, signed in and in the fallback
+- [x] A thread titled for another braid in this item's checkout stops `next`, `start` and `launch`, signed in and in the fallback
   Proof: tests for both ways, with a real folder; without such a thread the same commands go ahead.
-- [ ] An incomplete read is never "nothing running": a list cut off after 100 pages, a refused thread read and a passed limit each make the read fall back or count as unread, and the command says what was unread
+- [x] An incomplete read is never "nothing running": a list cut off after 100 pages, a refused thread read and a passed limit each make the read fall back or count as unread, and the command says what was unread
   Proof: a test per case and per reader that uses `pages`, the board's included.
-- [ ] The read is still quick
+- [x] The read is still quick
   Proof: the number of T3 calls per command against the stub server for a large project (hundreds of threads), before and after, and the size of the list each needs. A timed run on real T3 is left to the coordinator: T3 marks a finished child's result as delivered when it is read.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
