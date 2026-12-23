@@ -1,0 +1,26 @@
+{
+  "code": "q-cjat",
+  "item": "0093",
+  "kind": "decision",
+  "text": "0093/B: may the check let paths that start with ~ pass?",
+  "context": "Project braid, braid 0093 (Nothing personal in what agents publish), strand 0093/B (Public record text is refused when it names private details), draft PR #697.\n\nWhat: until now the check on hold texts also refused a path that starts with ~ (the home folder). 0093/B moves that check into one shared module for all public text, and there such paths pass. A full home folder path, which holds the user's name, is still refused.\n\nWhy it is asked: it makes an existing check a little looser, and in this braid security matters go to the PM.\n\nFor it: ~ names nobody, the refusal itself tells the agent to write ~ in place of the home folder, and the skills do the same. Against it: such a path still shows how a folder below the home folder is named.\n\nRecommended: let them pass. Refusing them would leave agents no short way to name a file outside the repository.\n\nWhat was checked: tests cover both forms. The answer unblocks the review of 0093/B once its last part is done.",
+  "options": [
+    "Yes, ~ paths pass",
+    "No, refuse them too"
+  ],
+  "words": "hungry feather",
+  "key": "security",
+  "by": "coordinator",
+  "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T05:15:39.739Z",
+      "by": "coordinator"
+    }
+  ]
+}
