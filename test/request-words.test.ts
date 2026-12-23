@@ -1,5 +1,6 @@
 // 0072/G: names that can be said aloud. Every new request gets an adjective and a noun, unique among the project's
 // open requests; its handle is `yellow-bear-5asx` (an old record keeps `q-5asx`); every command takes the name loosely.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";

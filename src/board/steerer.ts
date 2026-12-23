@@ -15,12 +15,14 @@
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
 // `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+import { existsSync } from "node:fs";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
@@ -84,6 +86,10 @@ export interface SteererOptions {
   readonly mcp?: () => McpClient | null;
   /** The board's shared live thread list (0080/F); absent: the tick lists the live threads itself. */
   readonly live?: () => Promise<readonly Record<string, unknown>[]>;
+  /** Where the machine thresholds are read (`~/.braid` unless given). */
+  readonly home?: string;
+  /** The pace (0135, src/pace/tick.ts): run once per tick after the pause steps with the snapshots and the providers this board acts for; absent: none. */
+  readonly pace?: (projects: readonly { readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
 }
 
 export interface Steerer {
@@ -158,6 +164,7 @@ export function steerer(opts: SteererOptions): Steerer {
   let lastResume: number | null = null;
   const resumeGapMs = (root: string): number => {
     try {
+      // Plain readLimits: the resume gap is the project's own setting; only the session and weekly thresholds are machine-wide (0135).
       return readLimits(root).resumeGap * 60_000;
     } catch {
       return DEFAULT_LIMITS.resumeGap * 60_000;
@@ -168,12 +175,15 @@ export function steerer(opts: SteererOptions): Steerer {
 
   const linesOf = (root: string): { lines: ModelLine[]; limits: ReturnType<typeof readLimits> } | null => {
     try {
-      return { lines: readModelLines(root), limits: readLimits(root) };
+      // The thresholds are the machine's (0135, src/braids/machine-limits.ts); the other keys the project's.
+      return { lines: readModelLines(root), limits: limitsHere(root, opts.home) };
     } catch (error) {
-      if (error instanceof LimitsError) {
-        return null;
+      // A project that can't be read has no lines; the pause step goes on for the others.
+      if (!(error instanceof LimitsError)) {
+        const why = error instanceof Error ? error.message : String(error);
+        warn(`the limits pause skips ${root}: ${why}`, `skip ${root} ${why}`);
       }
-      throw error;
+      return null;
     }
   };
   const readingOf = (root: string, provider: string, at: Date): ProviderReading | null => {
@@ -934,12 +944,14 @@ ${c.pause.provider ?? ""}`;
         })
         .map((s) => s.project.root),
     );
-    let records: Held[] = [];
-    try {
-      records = boardRecords(seen);
-    } catch {
-      // a pauses file that can't be read: its providers are taken when it reads again
-    }
+    const records = seen.flatMap((s): Held[] => {
+      try {
+        return boardRecords([s]);
+      } catch {
+        // a project that can't be read: its providers are taken when it reads again
+        return [];
+      }
+    });
     const ids = new Set([...seen.flatMap((s) => (s.good.board.limits?.providers ?? []).map((p) => p.instanceId)), ...records.flatMap((h) => (h.pause.provider == null ? [] : [h.pause.provider]))]);
     const mine = new Set([...ids].filter((id) => acting.hold(providerKey(id), id)));
     return { repos, acts: (provider) => provider !== null && mine.has(provider) };
@@ -960,13 +972,18 @@ ${c.pause.provider ?? ""}`;
     await Promise.all(seen.map((s) => primeHolds(s.project.root).catch(() => undefined)));
     const at = now();
     // A project whose hold file is unreadable is left alone this tick (0086/F): nothing there is resumed, released, paused, woken,
-    // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual.
+    // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual. So is a project
+    // whose pauses can't be loaded at all (its folder is missing, 0135/I): left in, it would fail the steps of every project.
     const readable = seen.filter((s) => {
       let note: string | null = null;
       try {
         ({ note } = loadPauses(s.project.root));
-      } catch {
-        // no repository to find the file in: each step that needs it says so itself
+      } catch (error) {
+        // Git says nothing for a folder that isn't there: don't leave the reason empty.
+        const said = (error instanceof Error ? error.message : String(error)).replace(/:\s*$/, "");
+        const why = existsSync(s.project.root) ? said || "unknown error" : "its folder is missing";
+        warn(`the project ${s.project.name} can't be read; it is left alone until it reads (${why})`, `load ${s.project.root} ${why}`);
+        return false;
       }
       if (note !== null) {
         warn(`the hold file of ${s.project.name} is unreadable; the project is left alone until it reads (${note})`, `unreadable ${s.project.root} ${note}`);
@@ -987,6 +1004,11 @@ ${c.pause.provider ?? ""}`;
       blind(seen, at, acts);
     } catch (error) {
       warn(`the limits pause failed this refresh (${error instanceof Error ? error.message : String(error)})`, "tick");
+    }
+    try {
+      await opts.pace?.(readable.map((s) => ({ root: s.project.root, good: s.good })), now(), acts);
+    } catch (error) {
+      warn(`the pace failed this refresh (${error instanceof Error ? error.message : String(error)})`, "pace");
     }
     for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {

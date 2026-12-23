@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";

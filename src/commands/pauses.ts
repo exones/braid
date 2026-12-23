@@ -5,6 +5,7 @@ import { markNoChange } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
 import { threadShort } from "../braids/logs.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
@@ -36,6 +37,8 @@ export interface PauseOptions {
   /** T3's caches folder; defaults to `$T3CODE_HOME/caches`, else `~/.t3/caches`. */
   readonly caches?: string;
   readonly now?: Date;
+  /** Where the machine thresholds are read (`~/.braid` unless given). */
+  readonly home?: string;
   /** The sign-in the T3 read tries first (0097/A); absent: the stored one, unless `t3` is given; null: none. */
   readonly signIn?: SignIn | null;
 }
@@ -65,7 +68,7 @@ function reading(root: string, provider: string, options: PauseOptions, now: Dat
     if (lines.length === 0) {
       throw new UsageError(`BRAID.md models names no provider ${provider}`);
     }
-    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, readLimits(root), now);
+    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, limitsHere(root, options.home), now);
   } catch (error) {
     if (error instanceof LimitsError) {
       throw new UsageError(error.message);
