@@ -35,7 +35,7 @@ Expected size: about 450 lines in 9 files, half of them tests.
 
 ## Already decided
 
-- Starts after 0190/B (in PR #681) and 0097/C (in PR #686) are in `main`.
+- Starts after 0190/B (in PR #681) and 0097/C (in PR #693) are in `main`.
 - What 0097/C leaves in the request code, from its coordinator, to check against `main` at the start: `openRequest` takes an optional `peek`, which shows the record branch as the write fetched it; `addEvent` also takes a function that makes the event from the request the write finds; a full handle is resolved from the local record without a fetch, except for waits. So a change reads the request's state inside the write, never from the handle's lookup: the local record can be behind.
 - It goes into `main` as an early PR (the parent's decision 19). 0093/B and 0191/A keep their edits in `src/commands/requests.ts` and `src/braids/requests.ts` small and take this in afterwards, so in those two files change only what this needs: no refactoring, nothing moved or renamed.
 - If it grows past about a day of work, or stalls on a decision, stop and tell the coordinator: the PM then turns the order around.
