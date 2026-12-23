@@ -84,7 +84,7 @@ rows:
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | done
   - P73 | 0171 | Waiting braids go back in the queue line | done
-  - P74 | 0187 | Sweep #2: the small unowned fixes | running
+  - P74 | 0187 | Sweep #2: the small unowned fixes | done
   - P75 | 0173 | Programme autonomy, switched from the board | done
   - P76 | 0174 | A braid's lane reads right: Done is Done | done
   - P77 | 0179 | Spike: T3's new wake features against braid's own | planned
@@ -1183,3 +1183,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: user: "Ci rule yes": for good, test suites run in CI; agents run locally only the type check and the one test file they work on, one at a time, at low priority. 0192 gets two strands: the BRAID.md rule first (the user merges it), then low priority and fewer test files at once, with a recommendation on one gate slot instead of two. The full stop on local tests stays until the user lifts it.
 - 2026-12-23: #709 (0194/B, early PR, calm-tractor-fmhw) at 8fee6cc0 is reviewed and green but conflicts with #678 in four files: it merges main after #678, then CI, a review of the resolution and a light live check at the new head (three cases: change after the wake, change before it, a late answer). The user hasn't seen the design; described in chat.
 - 2026-12-23 13:16: #678 (0187, Sweep #2) merged: main f5d03abf. Told 0194 (updates #709), 0190 (merges main) and 0097 (early PR of A, I, J; the queue strand). Not installed: the install starts the board, which the user wants off. 0193 waits for the end of the testing stop.
+- 2026-12-23 13:18: user: "You can turn on the board and when the two heavy tests finished notify me." The board is on (installed 65fa4db9). Both test runs had ended and no braid test or gate was left; the user was notified. The stop on local tests stays. wooden-otter-yokc (a fourth fix round for 0097/D) forwarded to the user, A recommended.
