@@ -9,7 +9,7 @@
   "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
   "to": "0194",
   "doneWhen": "answered",
-  "eta": "2026-12-23T11:16:44.328Z",
+  "eta": "2026-12-23T14:20:14.405Z",
   "events": [
     {
       "event": "opened",
@@ -28,6 +28,13 @@
       "at": "2026-12-23T06:16:46.769Z",
       "by": "board",
       "text": "sent to the 0194 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T11:20:14.405Z",
+      "by": "coordinator",
+      "text": "2026-12-23T14:20:14.405Z",
+      "reason": "PR #700 (0194/B, Changed and late answers) has green CI and is in its last re-check after two fix rounds; then it goes into the braid branch, and an early PR into main follows, with its own CI and the PM's live check"
     }
   ]
 }
