@@ -50,19 +50,25 @@ Expected size: about 250 lines in 9 files, tests included.
 
 - A guess saved for good; a project skipped in silence; a notice at every refresh; a healthy project left without its pause; a listed project that is gone blocking `braid limits` or `braid launch` in another one.
 
+## Plan
+
+1. `machine-limits.ts`: one `unreadableWhy` per project, caught so nothing throws; no save and no `set` while one is in the way; one note per project.
+2. `paceTick` warns, `braid limits` notes; `linesOf` (pace and steerer) skips a project it can't read.
+3. The three texts, tests (the new ones shown failing first), docs, gate.
+
 ## Completion
 
-- [ ] While a listed project is unreadable `limits.json` is not written, and after the repair the next tick saves 2%
+- [x] While a listed project is unreadable `limits.json` is not written, and after the repair the next tick saves 2%
   Proof: tests of `paceTick` on a temporary home where the only project that says 2% has a typo in `limits:`, a missing folder, a `BRAID.md` in a merge conflict; each asserts no file and one warning naming the project, then the repair and 2% in the file. All fail before the change.
-- [ ] `braid limits` names the project in the way and why, and `braid limits set` never saves a guess for the other key
+- [x] `braid limits` names the project in the way and why, and `braid limits set` never saves a guess for the other key
   Proof: tests of the text, of `--json` and of the refusal; the file's absence is checked after it.
-- [ ] An unreadable project doesn't stop the pause of the others, with and without `limits.json`
+- [x] An unreadable project doesn't stop the pause of the others, with and without `limits.json`
   Proof: steerer tests at 99% used with a second project whose `BRAID.md` can't be opened (a directory in its place) and one whose folder is missing; the healthy project is paused. The case without `limits.json` fails before the change.
-- [ ] The three small texts are true, or are named under `For later items:` with why
+- [x] The three small texts are true, or are named under `For later items:` with why
   Proof: view tests: limit reached with no agents, a monthly window, a gap of -5.3.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
