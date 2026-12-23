@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T23:29:14.021Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T23:29:36.196Z",
+      "by": "pm",
+      "text": "A. Launches of a started braid never wait; only new braids wait for the pace. Don't build the launch queue, reservations or wake messages. The pause at the provider's limit stays the safety net. This replaces the \"worker slots by braid order\" line in my leftover 3d9m.\n\"Started\" includes a braid that went back to the queue: continuing it takes a slot, so when over pace it waits in the line like a new one.\nRewrite the briefs of 0135/C, D and E: one priority order over Working and Queued, a braid keeps its place when it is taken, draggable in either lane; over pace the take gives nothing and says why. Also address leftovers 7mc9 and j47u (wording of the pace panel, slots versus coordinators). Put under \"later, only if the measurements show it\": moving the lowest braid back by itself, and a worker cap. Send me the briefs, then stop: 0135/C waits for the measurements and my go.",
+      "reason": "launches of a started braid never wait, because the user chose that running braids finish and only new ones wait, instead of building a launch queue nobody has shown to be needed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:29:36.197Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
