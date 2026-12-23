@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "#732 (braid clean in seconds, with #715) after its live check, then one install; at 07:00 four slots by the priority order"
+next: "#690 (0135, usage pace in shadow) after its live check, then one install; at 07:00 four slots by the priority order"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1253,3 +1253,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user: merge #723 (lucky-dolphin-b41l A): merged by the PM, 81e1f8f4 (over REST: GitHub's GraphQL limit was used up for a moment). Install after #715. 0097/M (everyday reads) and 0097/N (fewer trips per write) added. The user: polite-table-jgtl B, change something in 0196's plan; asked what. Disk: 40 GB free after 60 finished checkouts were removed.
 - 2026-12-23: autonomy: free until 2026-12-23T09:00:00+01:00 then steady → free until 2026-12-24T07:00:00+01:00 then steady, by the PM
 - 2026-12-23 22:05: the user, out for the night: "Try to take decisions with autonomy, and you can even merge stuff and reinstall braid as you see fit, but then just observe for a bit how it goes with the other PMs." Free until 07:00, then steady; PRs that change skills, AGENTS.md or BRAID.md stay the user's merge. The user: tall-pencil-wx4b A (0100: 1A 2A 3A 4A). PM decisions: 0195 gets a third fix round (jolly-anchor-fp7e A), its merge waits for the user; 0196 waits for the user to say what to change. #732 (0097/B) now contains #715 and main: one live check at acb9980a, one merge, then one install and watching the other PMs. GitHub's hourly GraphQL limit (5000 points for all agents together) was used up until 22:07; the wrong reading of a refused single lookup goes first in 0097/M.
+- 2026-12-23 22:45: merged by the PM under tonight's autonomy, each after a passed live check and green CI on both: #732 (0097/B braid clean ends in seconds, with all of #715) as ea9a39ff, #724 (0191/A braid new reserves its number on origin) as 95e2ee12. The live check of #732 found seven older cases where `clean --yes` removes a folder it should keep: 0088/P (clean checks every folder's other users) fixes the rest, #706 waits for it, and there is no hourly clean before. PM answers: salty-lantern-h4ya A, muddy-tiger-6c35 B, funny-pickle-qo4g A, silly-basket-g8vz A. 0196 reworked with the user's words (the board does the clean-up by code, a permanent worklist file, one machine-wide threshold): quick-zebra-ztpp with the user. 0195: #729 ready, the user's merge (cheerful-banana-t9t9). Next: #690 (0135, early part) in its third live check; then one install with everything.
