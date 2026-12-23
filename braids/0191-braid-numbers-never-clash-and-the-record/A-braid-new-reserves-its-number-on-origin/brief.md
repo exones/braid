@@ -42,6 +42,15 @@ Expected size: about 200 lines in 5 files, half of them tests.
 - `reserved` is not a move: it changes no status, and an item with only this event reads as if it had no lifecycle.
 - The event is public, like everything on the record branch: it holds the folder's name and no path. That is why the title is checked here (silly-potato-m3j4, A, by the PM in the user's free mode, 2026-12-23) and not left to 0093/B (Public record text is refused when it names private details), which later moves the shared check and finds this caller.
 
+## Plan
+
+1. `gitbranch.ts`: `NotPushedError` (a `GitError` with its reason) for a write that must reach origin and can't; `reference already exists` counts as a moved tip.
+2. `lifecycle.ts`: the `reserved` event and `reserveNumber`: pick inside the write's `change`, write with `mustPush`; when it can't be pushed, the same pick without the event, and why. The write goes on the remote tip when a worktree has the record checked out.
+3. `edit.ts`: `braid new` checks the title and slug, then the options, then takes the record's lock, reads the taken numbers, reserves, and creates the folder. A failed fetch no longer stops `braid new` (it still stops `braid strand new`).
+4. `holds.ts`: `privateIn` returns every hit with its kind and words; the hold's message stays word for word.
+5. `check.ts`: the warning. `stale.ts` and `holds.ts` skip `reserved` where any event counts as activity.
+6. Tests in `test/reserve.test.ts`, each run against the build from before the change too; the race forced by a `pre-push` hook. Docs and help text.
+
 ## Out of scope
 
 - Strand letters; owners or people on records; renaming the branch (0191/B).
@@ -54,19 +63,19 @@ Expected size: about 200 lines in 5 files, half of them tests.
 
 ## Completion
 
-- [ ] Two `braid new` runs at the same moment on two clones get two numbers, also when the record branch doesn't exist yet
+- [x] Two `braid new` runs at the same moment on two clones get two numbers, also when the record branch doesn't exist yet
   Proof: a test with two clones of one bare origin where the other clone reserves between this one's fetch and push (forced, not left to chance), with and without an existing record branch; plus two real processes started together. All fail on `main` (same number, or the second push not redone).
-- [ ] Offline, without a remote and with `--no-fetch`, `braid new` creates the braid, exits 0 and says the number isn't reserved and why; two runs at once in two worktrees of a clone without a remote get two numbers
+- [x] Offline, without a remote and with `--no-fetch`, `braid new` creates the braid, exits 0 and says the number isn't reserved and why; two runs at once in two worktrees of a clone without a remote get two numbers
   Proof: one test per case, checking stderr and the created folders.
-- [ ] A title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address is refused, with the words found and the advice to reword; nothing is reserved or created
+- [x] A title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address is refused, with the words found and the advice to reword; nothing is reserved or created
   Proof: a test with made-up names for each kind, which fails on `main`, and checks that the record branch's tip didn't move and no folder exists; the titles of all braids in `braids/` pass the check, or each hit is judged in report.md by kind and count only.
-- [ ] `braid check` warns when a folder's number is reserved for another folder, and is silent for a number with no reservation
+- [x] `braid check` warns when a folder's number is reserved for another folder, and is silent for a number with no reservation
   Proof: a test with both cases.
-- [ ] A number that is only reserved shows nowhere as an item, and existing lifecycle files read as before
+- [x] A number that is only reserved shows nowhere as an item, and existing lifecycle files read as before
   Proof: tests of `status`, `times`, `clean` and the board's model on a record with one `reserved` event; the existing lifecycle tests pass unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at 3d740e64, the last code change, https://github.com/exones/braid/actions/runs/51332032538: both `verify` jobs succeeded; the test counts are in report.md's Verified section.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

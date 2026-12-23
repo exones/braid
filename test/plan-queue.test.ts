@@ -222,7 +222,7 @@ test("the remote-only write's failures change nothing: offline, origin without t
     "exit 0",
   ]);
   const busyBefore = busy.tip();
-  assert.throws(() => Q.queueCommand(busy.w.root, ["3"], busy.opts), new RegExp(`${checkedOut.source}the push was refused 5 times\\. Nothing was changed\\.`));
+  assert.throws(() => Q.queueCommand(busy.w.root, ["3"], busy.opts), new RegExp(`${checkedOut.source}the push was refused 5 times(: [^\\n]*)?\\. Nothing was changed\\.`));
   assert.equal(git(busy.w.root, "--git-dir", busy.w.remote, "rev-list", "--count", `${busyBefore}..pm/demo`).trim(), "5", "the PM's five commits, none of the queue's");
   assert.deepEqual(busy.queueOf(), []);
 
