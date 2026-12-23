@@ -83,13 +83,15 @@ const told = (): void => {
     l();
   }
 };
-// Another tab of the board wrote.
-addEventListener("storage", (e) => {
-  if (e.key === null || e.key === UNSENT_KEY) {
-    unsent.reread();
-    told();
-  }
-});
+// Another tab of the board wrote. A test renders the page without a window.
+if (typeof addEventListener === "function") {
+  addEventListener("storage", (e) => {
+    if (e.key === null || e.key === UNSENT_KEY) {
+      unsent.reread();
+      told();
+    }
+  });
+}
 
 function writeUnsent(edit: (now: readonly Kept[]) => readonly Kept[]): void {
   unsent.change(edit);
