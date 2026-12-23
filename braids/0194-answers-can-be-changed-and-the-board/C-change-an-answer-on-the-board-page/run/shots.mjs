@@ -58,7 +58,7 @@ try {
     await until(() => run(`document.querySelector("[data-change-card]") === null`));
     console.log(`${name}: changed in 2 taps`);
     await shot("f1-changed-line");
-    await run(`localStorage.clear(); localStorage.setItem("braid-unsent", JSON.stringify([{ project: "demo", handle: "soft-tide-f013", send: "Half-up, and log it", label: "Half-up, and log it", option: false, text: "Which rounding rule should totals use?", options: ["Half-up, as the invoices do", "Banker's rounding"], question: null }]))`);
+    await run(`localStorage.clear(); localStorage.setItem("braid-unsent", JSON.stringify([{ project: "demo", handle: "calm-reef-f015", send: "Half-up, and log it", label: "Half-up, and log it", option: false, text: "Which rounding rule should credit notes use?", options: ["Half-up, as the invoices do", "Banker's rounding"], question: null }]))`);
     await open();
     await until(() => run(`document.querySelector("[data-facts]") !== null`));
     await shot("f6-late", card);
