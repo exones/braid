@@ -11,7 +11,7 @@ All 13 entries are fixed. The programme card, hold banner and dialogs now say th
 | 2026-12-21-ojzo(1) | Hold banner, release, continue and Go lines and the card's status use `clock` (`src/board/time.ts`), with the date on another day. |
 | 2026-12-06-7yuk(1) | A hold with no time (`state: held` with no `hold:` line, an unreadable plan) reads "since: not recorded"; `programme.held.since`, `programme.hold.since` and `heldWith.since` are null. `braid status` says the same. |
 | 2026-12-21-kkky(4) | The release dialog leaves a braid with its own hold out of the coordinators it names. |
-| 2026-12-06-xqn5(2) | `braid programme close` still closes, and prints the rows not recorded done: the plan marks them neither `done` nor `dropped`, and their braid isn't recorded Done or Dropped. It reads no GitHub, so a braid done only by a merged PR the record lacks, on a row not marked `done`, is listed. |
+| 2026-12-06-xqn5(2) | `braid programme close` still closes, and warns: one line lists the rows the plan marks neither `done` nor `dropped` whose braid isn't recorded Done or Dropped; each row the plan marks `done` whose braid has another recorded status gets its own line, "the plan marks it done, but the record says <status>". It reads no GitHub, so a braid done only by a merged PR the record lacks is named too. |
 | 2026-11-24-g718 | Reproduced in a test: a braid's early PR with checks pending gave its card no activity. The card now reads `checks`, so the programme doesn't stall or nudge. |
 | 2026-12-06-8e2n(1) | With no call counting toward the Claude window, the usage tile shows the effective total and says so. |
 | 2026-12-06-8e2n(2) | Threads whose titles read the same get a short id (Metrics drill, `braid stats --by thread`, `--metric`). |
@@ -34,12 +34,15 @@ Updated: `docs/board.md` (Sprinters, long threads, Limits, Times, the metrics ti
 
 - New tests fail on the old code: `braid gate -- node --test` on `programme-card-words`, `programme-close`, `stats-compare`, `metrics-page`, `board-switch-ui`, `board-valve`, built from the old sources with the old `Hold.tsx`: 78 tests, 16 failed. Among them: "a sprinter read only by its record is idle…", "a plan that says held with no hold line has no time…", "a hold of another day says its date…", "checks pending on an early PR…", "a card's waits badge and its PM line name the same question…", "threads with the same title…", "the autonomy chip writes the date…", "closing a programme with rows that aren't done…", "a baseline from today is refused…", "the usage tile gives a share…", "Release and Go all say…" (the release count and the date), and the four `board-valve` mark tests.
 - Fix round 1 tests fail on the code at 75e4d9da: `braid gate -- node --test` on `programme-card-words` and `programme-close`: 20 tests, 4 failed ("strands out of letter order…", "the autonomy chip writes the date…", "closing a programme with rows that aren't done…", "a row the plan marks done is not named…").
-- Worker gate on the final code: `braid gate -- pwsh -Command "./scripts/Verify.ps1 -Tests <57 files>"`: 731 tests, 731 passed, 0 failed.
-- Typecheck: `npm run typecheck` exits 0.
+- Worker gate on the fix round 1 code (4689643b, not the final code): `braid gate -- pwsh -Command "./scripts/Verify.ps1 -Tests <57 files>"`: 731 tests, 731 passed, 0 failed.
+- Typecheck on the final code: `npm run typecheck` exits 0.
+- Fix round 2 ran no local test (testing on this machine is on hold by the user's rule). Its tests ran only in CI: the two tests in `test/programme-close.test.ts`, "a row the plan marks done is named when its braid still runs" and "…with the record's status when the record lacks its merged PR", and every other test on the final code. The result is the PR's CI checks on the pushed head.
 - Test choice: the picker says every test (with `-Base`, because `web/` files are unclassified; without it, because several branches match `braid/0190-*`). Chosen by hand: the tests of the paused card's note (`board-steer`, `board-stop`, added in fix round 1), holds, programmes, sprinters, the valve, nudges, lanes, the line, requests and PM asks, waits, the page's components, metrics, stats and CLI wording. CI runs the rest.
 
 ## Assumed or not checked
 
+- inferred: the two fix round 2 tests fail on the code at 4689643b. Their failing run was not done. By reading: that code skips every row the plan marks `done`, so it prints no "the plan marks it done" line, and each test's `assert.match` of that line can't match.
+- not run: the worker gate on the final code (test hold), so its Completion box is unticked; CI covers the final code instead.
 - assumed: the page looks right in a browser; the changed components are only checked by server-side rendering tests, and no screenshot was taken.
 - assumed: the longer labels on the Metrics trace's time axis (a day that isn't today) don't overlap.
 

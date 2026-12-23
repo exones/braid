@@ -246,11 +246,25 @@ test("closing a programme with rows that aren't done closes it and names them", 
   assert.match(out, /warning: 1 row isn't recorded done: P2 0002 Two\n/);
 });
 
-test("a row the plan marks done is not named, whatever its braid's stored status says", () => {
+/** A project whose plan marks every row done, while braid 0002 is recorded `status`. */
+function markedDone(status: string): string {
   const root = project();
   mkdirSync(join(root, "braids/0002-two"), { recursive: true });
-  writeFileSync(join(root, "braids/0002-two/brief.md"), "---\nid: '0002'\ntitle: \"Two\"\nstatus: Working\nlabels: [\"kind:task\", \"tier:S\"]\ndependencies: []\n---\n\n## Goal\n\nG\n");
+  writeFileSync(join(root, "braids/0002-two/brief.md"), `---\nid: '0002'\ntitle: "Two"\nstatus: ${status}\nlabels: ["kind:task", "tier:S"]\ndependencies: []\n---\n\n## Goal\n\nG\n`);
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "braid");
-  assert.doesNotMatch(programmeCommand(root, ["close", "working-product"], NOW), /warning: \d+ row/);
+  return root;
+}
+
+test("a row the plan marks done is named when its braid still runs", () => {
+  const out = programmeCommand(markedDone("Working"), ["close", "working-product"], NOW);
+  assert.match(out, /warning: P2 0002 Two: the plan marks it done, but the record says Working\n/);
+  assert.doesNotMatch(out, /recorded done/);
+});
+
+// The record lacks the merged PR, so the braid reads what it read before it; no GitHub read, so the line says what the record says.
+test("a row the plan marks done is named with the record's status when the record lacks its merged PR", () => {
+  const out = programmeCommand(markedDone("Planned"), ["close", "working-product"], NOW);
+  assert.match(out, /warning: P2 0002 Two: the plan marks it done, but the record says Planned\n/);
+  assert.doesNotMatch(out, /recorded done/);
 });

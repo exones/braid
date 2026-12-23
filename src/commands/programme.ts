@@ -51,18 +51,29 @@ ${closed.warning === null ? "" : `warning: ${closed.warning}
 }
 
 /**
- * The line closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. A row is finished when
- * the plan marks it `done` or `dropped`, or its braid reads Done or Dropped from the record. No GitHub read: a braid Done only by a merged
- * PR the record lacks is named, so the words say "recorded".
+ * The lines closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. A `dropped` row, or one
+ * whose braid reads Done or Dropped from the record, is finished. A row the plan marks `done` whose braid the record says otherwise is named
+ * apart, with what the record says. No GitHub read: a braid done only by a merged PR the record lacks is named too, so the words say
+ * "recorded" and "the record says".
  */
 function unfinishedRows(root: string, rows: readonly PlanRow[]): string {
   try {
     const statuses = recordStatuses(root);
-    const open = rows.filter((r) => {
+    const name = (r: PlanRow) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`;
+    const open: PlanRow[] = [];
+    let marked = "";
+    for (const r of rows) {
       const status = r.braid === null ? undefined : statuses.get(r.braid);
-      return r.state !== "done" && r.state !== "dropped" && status !== "Done" && status !== "Dropped";
-    });
-    return open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} recorded done: ${open.map((r) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`).join("; ")}\n`;
+      if (r.state === "dropped" || status === "Done" || status === "Dropped") {
+        continue;
+      }
+      if (r.state !== "done") {
+        open.push(r);
+      } else if (status !== undefined) {
+        marked += `warning: ${name(r)}: the plan marks it done, but the record says ${status}\n`;
+      }
+    }
+    return `${open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} recorded done: ${open.map(name).join("; ")}\n`}${marked}`;
   } catch (e) {
     return `warning: whether every row is done couldn't be read: ${e instanceof Error ? e.message : String(e)}\n`;
   }
