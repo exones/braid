@@ -1,0 +1,23 @@
+{
+  "code": "q-it15",
+  "item": "0093",
+  "kind": "review",
+  "text": "review PR #677 at 4610718",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0093 (Nothing personal in what agents publish): it keeps the user's personal, machine and network details out of the public repository.\n\nThis is the early PR of the braid, #677, at its new head 4610718b; it replaces the request at cec317f0 (grumpy-bridge-rekp). It brings the first strand, 0093/A (Skills, tree and test keep personal data out), into main now, so the cleanup doesn't wait for the second strand and 0192 (gates wait for a slot) can go on.\n\nWhat merges:\n- The reviewer skill makes private data anywhere in a PR a blocking finding; the worker and coordinator skills point to that rule in one line each.\n- A test fails on a path into the user's home folder, in every slash form.\n- 81 past files in braids/ and epics/ have such details replaced by neutral words. Line counts are the same and the changed JSON files parse.\n\nWhat changed since the live check at cec317f0: only the braid's own notes, seven Markdown files, for the one point the check found. A review of that change found nothing blocking (https://github.com/exones/braid/pull/677#issuecomment-7974357134).\n\nWhat was checked: a deep review of the strand found nothing blocking (https://github.com/exones/braid/pull/673#issuecomment-7972417670); code, tests, skills and docs are identical to that reviewed commit. CI is green on Ubuntu and Windows.\n\nKnown limits: a PR that changes only braids/ or epics/ doesn't run the test (leftover 2026-12-22-no32). Git history isn't rewritten.\n\nThe user merges it, because it changes skills, as they approved in the plan on 2026-12-21. After the merge, running coordinators and PMs need the news of the skill change.",
+  "words": "calm kitten",
+  "by": "coordinator",
+  "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:677",
+  "pr": 677,
+  "head": "4610718be4bd964849e6e2c0307c076cf3a4f016",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:05:33.231Z",
+      "by": "coordinator"
+    }
+  ]
+}
