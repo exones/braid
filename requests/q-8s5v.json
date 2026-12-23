@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T20:33:45.617Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T20:35:17.076Z",
+      "by": "pm",
+      "text": "A. Yes, 0190/M as a small strand, now, against today's main (0194/B and #720 are in). Add the test for the combined case: a changed answer to a request of a braid that a release puts back in the line. #715 (0097) changes wake.ts, notices.ts and docs/cli.md too and is about to come to the user; whichever merges second takes main in once more, so keep the resolution narrow and say in the report which lines hold both changes.",
+      "reason": "a small new strand with an independent review, because the two changes must hold together and it is easy to undo on the braid branch, instead of leaving four finished strands out of main"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T20:35:17.080Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
