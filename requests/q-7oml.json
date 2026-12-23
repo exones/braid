@@ -8,7 +8,7 @@
   "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
   "to": "0190",
   "doneWhen": "braid:0190",
-  "eta": null,
+  "eta": "2026-12-23T02:39:06.470Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-23T01:39:03.084Z",
       "by": "board",
       "text": "sent to the 0190 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T01:39:06.470Z",
+      "by": "coordinator",
+      "text": "2026-12-23T02:39:06.470Z",
+      "reason": "0190/B (Answers and notices reach an agent once, and say how old they are) is in the early PR #681: reviewed, CI green; it waits only for the live check and merge by the PM. You need #681 in main, not all of 0190, which goes on for longer."
     }
   ]
 }
