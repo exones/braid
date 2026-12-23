@@ -50,3 +50,10 @@ One PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`. #678 
   Proof: the docs gate and the installer's Pester suite locally, through `braid gate`; CI runs the full suite, Pester on both systems included.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `Get-ProcessTable` returns `Created` (UTC ticks, unknown = null) from `CreationDate` or `StartTime`, and can read one id again.
+- `Stop-LeftBoard` walks the tree only over children created no earlier than their parent, re-reads each process before its stop and reports what it stopped and what it didn't.
+- A serving board is `board` followed only by the serving run's options.
+- Pester tests with made-up tables and the stubbed stop; `docs/board.md`.

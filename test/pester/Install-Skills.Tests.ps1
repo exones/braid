@@ -318,16 +318,23 @@ exit 0
       $env:STUB_BUILT_PRINTS = ''
       $script:StubSchtasks = Join-Path $TestDrive 'schtasks-stub.ps1'
       Set-Content -LiteralPath $script:StubSchtasks -Value 'Add-Content -LiteralPath $env:STUB_LOG -Value ("schtasks " + ($args -join " ")); exit 0'
-      # The process seams keep every test away from this machine's processes. The list comes from STUB_PROCESSES (JSON);
-      # a stopped id is logged and gone from the next listing.
+      # The process seams keep every test away from this machine's processes. The list comes from STUB_PROCESSES (JSON),
+      # from the second listing on from STUB_LATER if set; a stopped id is logged and gone from the next listing. The stop
+      # of an id in STUB_STOP_FAILS throws.
       $script:StubList = Join-Path $TestDrive 'ps-stub.ps1'
       $script:StubStop = Join-Path $TestDrive 'kill-stub.ps1'
       @'
 if (-not $env:STUB_PROCESSES -or -not (Test-Path -LiteralPath $env:STUB_PROCESSES)) { return }
+$list = $env:STUB_PROCESSES
+if ($env:STUB_LATER) {
+  if (Test-Path -LiteralPath "$env:STUB_LATER.listed") { $list = $env:STUB_LATER } else { Set-Content -LiteralPath "$env:STUB_LATER.listed" -Value '' }
+}
 $gone = @(if (Test-Path -LiteralPath $env:STUB_LOG) { Get-Content -LiteralPath $env:STUB_LOG | Where-Object { $_ -match '^stop (\d+)$' } | ForEach-Object { [int]($_ -replace '\D') } })
-Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Object { $gone -notcontains $_.Id }
+Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -notcontains $_.Id }
 '@ | Set-Content -LiteralPath $script:StubList
-      Set-Content -LiteralPath $script:StubStop -Value 'Add-Content -LiteralPath $env:STUB_LOG -Value "stop $($args[0])"'
+      Set-Content -LiteralPath $script:StubStop -Value 'if ("$($args[0])" -eq $env:STUB_STOP_FAILS) { throw "access is denied" }; Add-Content -LiteralPath $env:STUB_LOG -Value "stop $($args[0])"'
+      $env:STUB_LATER = ''
+      $env:STUB_STOP_FAILS = ''
       $env:STUB_PROCESSES = ''
       $script:Seams = @('-ProcessListCommand', $script:StubList, '-ProcessStopCommand', $script:StubStop, '-RetrySeconds', '0', '-WaitSeconds', '0')
       $script:Stubs = @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid, '-SchtasksCommand', $script:StubSchtasks) + $script:Seams
@@ -341,7 +348,7 @@ Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Obj
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
     AfterEach {
-      foreach ($name in @('STUB_PROCESSES', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+      foreach ($name in @('STUB_PROCESSES', 'STUB_LATER', 'STUB_STOP_FAILS', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     }
 
     It 'builds, packs and globally installs the ref, checks the version and stamps it' {
@@ -496,14 +503,14 @@ Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Obj
       Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
       $cli = [System.IO.Path]::GetFullPath((Join-Path $bin 'node_modules/@exones/braid/dist/cli.js'))
       $processes = @(
-        @{ Id = 901; ParentId = 1; CommandLine = "cmd /C node $cli board --port 8765" }
-        @{ Id = 902; ParentId = 901; CommandLine = "node `"$cli`" board --port 8765" }
-        @{ Id = 903; ParentId = 902; CommandLine = 'node collect-helper.js' }
-        @{ Id = 904; ParentId = 1; CommandLine = "node `"$cli`" clean --yes" }
-        @{ Id = 905; ParentId = 1; CommandLine = 'node /src/braid/dist/cli.js board' }
-        @{ Id = 906; ParentId = 1; CommandLine = "node $cli board service status" }
-        @{ Id = 908; ParentId = 1; CommandLine = "claude -p `"run node $cli board and read it`"" }
-        @{ Id = 909; ParentId = 1; CommandLine = "node other.js $cli board" }
+        @{ Id = 901; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "cmd /C node $cli board --port 8765" }
+        @{ Id = 902; ParentId = 901; Created = '2026-01-01T10:00:00Z'; CommandLine = "node `"$cli`" board --port 8765" }
+        @{ Id = 903; ParentId = 902; Created = '2026-01-01T10:00:00Z'; CommandLine = 'node collect-helper.js' }
+        @{ Id = 904; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "node `"$cli`" clean --yes" }
+        @{ Id = 905; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = 'node /src/braid/dist/cli.js board' }
+        @{ Id = 906; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "node $cli board service status" }
+        @{ Id = 908; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "claude -p `"run node $cli board and read it`"" }
+        @{ Id = 909; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "node other.js $cli board" }
       )
       $env:STUB_PROCESSES = Join-Path $TestDrive 'processes.json'
       $processes | ConvertTo-Json | Set-Content -LiteralPath $env:STUB_PROCESSES
@@ -525,14 +532,135 @@ Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Obj
       $cli = [System.IO.Path]::GetFullPath($bin) + '\\node_modules\@exones\braid\dist\cli.js'
       $env:STUB_PROCESSES = Join-Path $TestDrive 'doubled.json'
       @(
-        @{ Id = 911; ParentId = 1; CommandLine = "`"C:\Program Files\nodejs\node.exe`"  `"$cli`" board --service" }
-        @{ Id = 912; ParentId = 1; CommandLine = "`"node`"  `"$cli`" wait 0001" }
-        @{ Id = 913; ParentId = 1; CommandLine = "`"cmd.exe`" /C node $cli board --service" }
+        @{ Id = 911; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "`"C:\Program Files\nodejs\node.exe`"  `"$cli`" board --service" }
+        @{ Id = 912; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "`"node`"  `"$cli`" wait 0001" }
+        @{ Id = 913; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "`"cmd.exe`" /C node $cli board --service" }
       ) | ConvertTo-Json | Set-Content -LiteralPath $env:STUB_PROCESSES
       $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $result.Text | Should -Match 'stopped the board processes left running: 911, 913'
       $result.Text | Should -Match 'braid commands still run after 0s, installing anyway: process 912:'
+    }
+
+    Context 'stopping the left board' {
+      BeforeEach {
+        $script:Bin = Join-Path $TestDrive "tree-$([guid]::NewGuid().ToString('n'))"
+        New-Item -ItemType Directory -Force -Path $script:Bin | Out-Null
+        Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $script:Bin 'braid-stub.ps1')
+        $script:Cli = [System.IO.Path]::GetFullPath((Join-Path $script:Bin 'node_modules/@exones/braid/dist/cli.js'))
+
+        # A made-up process. The ids are above what Linux gives out and odd (Windows gives multiples of 4),
+        # and the stop is stubbed. $At is the minute it was created; -1 says its creation time can't be read.
+        function New-Row {
+          param([int]$Id, [int]$ParentId, [int]$At, [string]$CommandLine = 'node helper.js')
+          $row = @{ Id = $Id; ParentId = $ParentId; CommandLine = $CommandLine }
+          if ($At -ge 0) { $row.Created = '2026-01-01T10:{0:d2}:00Z' -f $At }
+          return $row
+        }
+        function Invoke-Stop {
+          param([object[]]$Rows, [object[]]$Later)
+          $env:STUB_PROCESSES = Join-Path $script:Bin 'processes.json'
+          ConvertTo-Json -InputObject @($Rows) | Set-Content -LiteralPath $env:STUB_PROCESSES
+          if ($Later) {
+            $env:STUB_LATER = Join-Path $script:Bin 'later.json'
+            ConvertTo-Json -InputObject @($Later) | Set-Content -LiteralPath $env:STUB_LATER
+          }
+          $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $script:Bin 'braid-stub.ps1')) + $script:Seams)
+          $result.Code | Should -Be 0 -Because $result.Text
+          $stops = @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match '^stop ' } | ForEach-Object { [int]$_.Substring(5) })
+          return [pscustomobject]@{ Text = $result.Text; Stops = $stops }
+        }
+      }
+
+      It 'leaves an older process that has the board''s id as its parent id, and what that one started' {
+        $run = Invoke-Stop @(
+          New-Row 5000001 1 10 "node `"$script:Cli`" board --port 8765"
+          New-Row 5000003 5000001 11
+          New-Row 5000005 5000001 5 'node t3 serve'
+          New-Row 5000007 5000005 20 'claude agent'
+        )
+        $run.Stops | Should -Be @(5000001, 5000003)
+        $run.Text | Should -Match 'stopped the board processes left running: 5000001, 5000003'
+        $run.Text | Should -Not -Match '500000[57]'
+      }
+
+      It 'checks the creation time at every level of the tree' {
+        $run = Invoke-Stop @(
+          New-Row 5000001 1 10 "node `"$script:Cli`" board"
+          New-Row 5000003 5000001 12
+          New-Row 5000005 5000003 11 'node t3 serve'
+          New-Row 5000007 5000005 20 'claude agent'
+          New-Row 5000009 5000003 12
+          New-Row 5000011 5000009 13
+        )
+        $run.Stops | Should -Be @(5000001, 5000003, 5000009, 5000011)
+      }
+
+      It 'stops no board and counts no child whose creation time can''t be read, and says so' {
+        $run = Invoke-Stop @(
+          New-Row 5000001 1 -1 "node `"$script:Cli`" board"
+          New-Row 5000003 5000001 11 'node under-the-unread-board.js'
+          New-Row 5000005 1 10 "node `"$script:Cli`" board --service --port 8765"
+          New-Row 5000007 5000005 -1 'node unread-child.js'
+          New-Row 5000009 5000007 12 'node under-the-unread-child.js'
+        )
+        $run.Stops | Should -Be @(5000005)
+        $run.Text | Should -Match 'not stopped, its creation time can''t be read: process 5000001: '
+        $run.Text | Should -Match 'not stopped, its creation time can''t be read: process 5000007: '
+      }
+
+      It 'leaves a process whose id is another process''s, or nobody''s, right before the stop' {
+        $board = New-Row 5000001 1 10 "node `"$script:Cli`" board"
+        $run = Invoke-Stop -Rows @($board; New-Row 5000003 5000001 11; New-Row 5000005 5000001 11; New-Row 5000007 5000001 11) `
+          -Later @($board; New-Row 5000003 1 30 'node someone-else.js'; New-Row 5000007 5000001 -1)
+        $run.Stops | Should -Be @(5000001)
+        $run.Text | Should -Match 'stopped the board processes left running: 5000001\b(?!,)'
+        $run.Text | Should -Match 'not stopped, no longer the same process: process 5000003'
+        $run.Text | Should -Match 'not stopped, gone, or couldn''t be read again: process 5000005'
+        $run.Text | Should -Match 'not stopped, no longer the same process: process 5000007'
+      }
+
+      It 'does not report a failed stop as stopped' {
+        $env:STUB_STOP_FAILS = '5000003'
+        $run = Invoke-Stop @(
+          New-Row 5000001 1 10 "node `"$script:Cli`" board"
+          New-Row 5000003 5000001 11
+        )
+        $run.Stops | Should -Be @(5000001)
+        $run.Text | Should -Match 'stopped the board processes left running: 5000001\b(?!,)'
+        $run.Text | Should -Match 'not stopped, the stop failed: process 5000003: access is denied'
+      }
+
+      It 'stops only a serving board: <Line> is <Kind>' -ForEach @(
+        @{ Line = 'board'; Kind = 'served' }
+        @{ Line = 'board --no-open --no-pause'; Kind = 'served' }
+        @{ Line = 'board --service --no-open --port 8765 --host tailscale'; Kind = 'served' }
+        @{ Line = 'board --demo-not-ready --project "my project"'; Kind = 'served' }
+        @{ Line = 'board --url'; Kind = 'waited for' }
+        @{ Line = 'board --url --port 8765'; Kind = 'waited for' }
+        @{ Line = 'board --port 8765 --url'; Kind = 'waited for' }
+        @{ Line = 'board --help'; Kind = 'waited for' }
+        @{ Line = 'board service status'; Kind = 'waited for' }
+        @{ Line = 'board --later-option'; Kind = 'waited for' }
+        @{ Line = 'board --demo-url'; Kind = 'waited for' }
+      ) {
+        $run = Invoke-Stop @(New-Row 5000001 1 10 "node `"$script:Cli`" $Line")
+        if ($Kind -eq 'served') {
+          $run.Stops | Should -Be @(5000001)
+        } else {
+          $run.Stops | Should -BeNullOrEmpty
+          $run.Text | Should -Match 'installing anyway: process 5000001: '
+        }
+      }
+
+      It 'knows every option of a serving board' {
+        $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../src/commands/board.ts') -Raw
+        $list = [regex]::Match($source, 'const flags = \[(?<flags>[^\]]*)\];').Groups['flags'].Value
+        $flags = @([regex]::Matches($list, '"(--[a-z0-9-]+)"') | ForEach-Object { $_.Groups[1].Value })
+        $flags.Count | Should -BeGreaterThan 0
+        $rows = @(for ($i = 0; $i -lt $flags.Count; $i++) { New-Row (5000001 + 2 * $i) 1 10 "node `"$script:Cli`" board $($flags[$i])" })
+        (Invoke-Stop $rows).Stops.Count | Should -Be $flags.Count
+      }
     }
 
     It 'tries npm install -g again after a failure and then succeeds' {
@@ -555,7 +683,7 @@ exit 0
       Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
       $cli = [System.IO.Path]::GetFullPath((Join-Path $bin 'node_modules/@exones/braid/dist/cli.js'))
       $env:STUB_PROCESSES = Join-Path $TestDrive 'held.json'
-      ConvertTo-Json -InputObject @(@{ Id = 907; ParentId = 1; CommandLine = "node $cli wait 0001" }) | Set-Content -LiteralPath $env:STUB_PROCESSES
+      ConvertTo-Json -InputObject @(@{ Id = 907; ParentId = 1; Created = '2026-01-01T10:00:00Z'; CommandLine = "node $cli wait 0001" }) | Set-Content -LiteralPath $env:STUB_PROCESSES
       $env:STUB_FAIL = 'install -g'
       $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
       $result.Code | Should -Not -Be 0
