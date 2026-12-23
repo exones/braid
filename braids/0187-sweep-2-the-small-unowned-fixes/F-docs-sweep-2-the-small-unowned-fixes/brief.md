@@ -29,7 +29,7 @@ Expected size: 3 leftovers plus the docs pass, a few hours.
 
 ## Out of scope
 
-- 0187/H (what `braid clean` deletes, not merged, the user decides): its docs, D0159.1 included, are in its own PR #669.
+- 0187/H (what `braid clean` deletes; dropped later, its work goes to 0088): its docs, D0159.1 included.
 - Code changes; rewording decisions beyond what the strands made untrue (cnhf, shortening decisions.md, is proposed to the PM, not done here).
 
 ## Completion
