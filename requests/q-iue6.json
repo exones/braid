@@ -1,0 +1,27 @@
+{
+  "code": "q-iue6",
+  "item": "0097/B",
+  "kind": "decision",
+  "text": "0097/B (braid clean ends in seconds), PR #656: the third review blocks; two findings are on main already, one is a missing test. Merge it with a follow-up, or fix first?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/B (braid clean ends in seconds), PR #656 at 760230a00.\nState: two fix rounds are used. The two earlier blockers (a locked half-deleted worktree was deleted; hidden untracked files were deleted) are fixed, each with a test, as the review confirms. The review of this head is blocking on three new findings:\n1. For a whole locked worktree, the public cleanup request can carry git's error text, with the words the user gave the lock; submodule, file and branch names can go out the same way. On main today it is the same; this PR stops it only for half-deleted folders.\n2. A worktree on a drive that isn't connected, and not locked, loses its git record, and its merged branch is deleted. On main today git's own prune does the same.\n3. The guard that keeps the record of a locked worktree whose folder is gone works, but no test protects it.\nSo merging makes nothing worse than main in what the review found, and it brings the faster clean. But it would merge over a blocking review, and a third fix round is what the user kept for themselves during free mode.\nCI: Ubuntu is green on this head, Windows is still running.\nWhat the answer unblocks: whether the early PR into main holds 0097/A, B and C or only A and C. 0097/C's review is clean.",
+  "options": [
+    "Merge it, a follow-up strand fixes the three",
+    "Early PR without B, B waits for the user",
+    "Allow a third fix round now"
+  ],
+  "words": "crunchy carrot",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:49:58.544Z",
+      "by": "coordinator"
+    }
+  ]
+}
