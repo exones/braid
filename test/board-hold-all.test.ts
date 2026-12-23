@@ -126,7 +126,7 @@ function board(projects: readonly { name: string; root: string; t3: () => any }[
     clock.now = at;
     for (const p of projects) {
       const read = p.t3();
-      s.observe({ name: p.name, root: p.root, repo: p.name, folder: () => p.root }, { braids: loadLiveBraids(p.root), t3: read, board: await boardOf(p.root, read, at), sig: { plans: await readPlans(p.root) } });
+      s.observe({ name: p.name, root: p.root, repo: p.name, folder: () => p.root }, { braids: loadLiveBraids(p.root), github: GH, t3: read, board: await boardOf(p.root, read, at), sig: { plans: await readPlans(p.root) } });
     }
     await s.idle();
   };
@@ -803,27 +803,37 @@ test("0156: an unreachable thread shows on the board as an FYI with ids and fixe
   assert.doesNotMatch(said, /Users|someone|tailnet|host-box|failed at/, "no path or host name from T3's reason reaches the public request");
 });
 
-/** `braid release …` in a second process, with its own fake T3 (never the real one): the go texts it sent. */
-function releaseElsewhere(root: string, args: readonly string[]): { thread: string; input: string }[] {
+/** Commands in a second process, with its own fake T3 (never the real one): the texts they sent. `body` uses `root`, `run` and `gh`. */
+function elsewhere(root: string, body: string): { thread: string; input: string }[] {
   const home = mkdtempSync(join(scratch, "home-"));
   const out = join(home, "sends.json");
+  const at = (path: string) => JSON.stringify(new URL(path, import.meta.url).href);
   const script = `
-    const { releaseCommand } = await import(${JSON.stringify(new URL("../dist/commands/pauses.js", import.meta.url).href)});
+    const { releaseCommand } = await import(${at("../dist/commands/pauses.js")});
+    const { backlogAny } = await import(${at("../dist/board/held-moves.js")});
+    const { dropCommand } = await import(${at("../dist/commands/moves.js")});
     const { writeFileSync } = await import("node:fs");
+    const root = ${JSON.stringify(root)};
     const sends = [];
     const run = async (_root, a, input) => {
       if (a[1] === "send") { sends.push({ thread: a[2], input: input ?? "" }); return { status: 0, stdout: "{}", stderr: "" }; }
       return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
     };
-    await releaseCommand(${JSON.stringify(root)}, ${JSON.stringify(args)}, { t3: run, gh: () => ({ status: 1, stdout: "", stderr: "no gh" }) });
+    const gh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+    ${body}
     writeFileSync(${JSON.stringify(out)}, JSON.stringify(sends));
   `;
   // A file, not `-e --input-type=module`: a worker thread braid starts from source would inherit that flag and fail.
-  writeFileSync(join(home, "release.mjs"), script);
-  const r = spawnSync(process.execPath, [join(home, "release.mjs")], { cwd: root, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home, BRAID_T3_DB: join(home, "none.sqlite") } });
+  writeFileSync(join(home, "elsewhere.mjs"), script);
+  const r = spawnSync(process.execPath, [join(home, "elsewhere.mjs")], { cwd: root, encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home, BRAID_T3_DB: join(home, "none.sqlite") } });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(readFileSync(out, "utf8"));
 }
+
+/** `braid release …` in a second process. */
+const releaseElsewhere = (root: string, args: readonly string[]) => elsewhere(root, `await releaseCommand(root, ${JSON.stringify(args)}, { t3: run, gh });`);
+/** `braid backlog 0061` of the held braid in a second process. */
+const backlogElsewhere = (root: string) => elsewhere(root, `await backlogAny(root, ["0061"], { t3: run, gh });`);
 
 /** Each thread told of a hold ends with a go text, and nothing is held. */
 async function allGoOn(root: string, sends: readonly { thread: string; input: string }[]): Promise<void> {
@@ -887,7 +897,7 @@ test("1hjd: a release in another process while the board stops the threads: no t
     warn: () => undefined,
   });
   holdBraid(root, "0061", { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
-  s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), t3, board: await boardOf(root, t3), sig: { plans: [] } });
+  s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), github: GH, t3, board: await boardOf(root, t3), sig: { plans: [] } });
   await s.idle();
   assert.ok(stopped.length > 0);
   for (const thread of stopped) {
@@ -914,6 +924,131 @@ test("kkky(5): Go all during the sending pass tells a never started braid's coor
   release = true;
   await run.tick(later(0));
   const last = run.t3.sends.filter((x) => x.thread === "co4-a").at(-1)?.input ?? "";
-  assert.match(last, /never started: start nothing/);
+  assert.match(last, /never started: start none of its items until your PM's or the user's Start\. Go on with any planning you were doing; otherwise end your turn/);
   assert.doesNotMatch(run.t3.sends.filter((x) => x.thread === "co4-a").map((x) => x.input).join("\n"), /Go on where you left off/);
+});
+
+/** One refresh of a signed-in board over `root`; `onSend` and `onStop` run as each send or stop goes. The sends, in order. */
+async function signedPass(root: string, t3: any, o: { onSend?: (sends: { thread: string; input: string }[]) => void; onStop?: (sends: { thread: string; input: string }[]) => void; prime?: (root: string) => Promise<void> } = {}) {
+  const stopped: string[] = [];
+  const fake = fakeT3({ onSend: () => o.onSend?.(fake.sends) });
+  const s = steerer({
+    t3: fake.run,
+    live: async () => ["co-a", "work-a", "rev-a"].map((threadId) => ({ threadId, parentThreadId: null })),
+    mcp: () => ({
+      callTool: async (_name: string, args: any) => {
+        o.onStop?.(fake.sends);
+        stopped.push(args.threadId);
+      },
+    }),
+    ...(o.prime === undefined ? {} : { prime: o.prime }),
+    now: () => NOW,
+    caches: join(scratch, "caches"),
+    warn: () => undefined,
+  });
+  s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), github: GH, t3, board: await boardOf(root, t3), sig: { plans: [] } });
+  await s.idle();
+  return { sends: fake.sends, stopped };
+}
+
+const once = <A extends unknown[]>(f: (...a: A) => void): ((...a: A) => void) => {
+  let done = false;
+  return (...a) => {
+    if (!done) {
+      done = true;
+      f(...a);
+    }
+  };
+};
+const held61 = () => {
+  const root = project();
+  holdBraid(root, "0061", { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
+  return root;
+};
+
+for (const when of ["sends", "stops"] as const) {
+  test(`backlog of a held braid in another process during the ${when}: no go follows "Don't resume its work"`, async () => {
+    const root = held61();
+    const move = once((sends: { thread: string; input: string }[]) => void sends.push(...backlogElsewhere(root)));
+    const { sends, stopped } = await signedPass(root, snapshot("a"), when === "sends" ? { onSend: move } : { onStop: move });
+    assert.ok(stopped.length > 0);
+    assert.ok(!sends.some((x) => x.input.startsWith("Go from ")), sends.map((x) => `${x.thread}: ${x.input.slice(0, 40)}`).join("\n"));
+    for (const thread of new Set(sends.map((x) => x.thread))) {
+      assert.match(sends.filter((x) => x.thread === thread).at(-1)?.input ?? "", /^Backlog/, thread);
+    }
+  });
+}
+
+test("a braid dropped and released in another process during the sends gets no late go from the board", async () => {
+  const root = held61();
+  let own = 0;
+  const drop = once((sends: { thread: string; input: string }[]) => {
+    const theirs = elsewhere(root, `await dropCommand(root, ["0061", "--why", "gone", "--force"], { gh, t3: run }); await releaseCommand(root, ["0061"], { t3: run, gh });`);
+    own = theirs.length;
+    sends.push(...theirs);
+  });
+  const { sends } = await signedPass(root, snapshot("a"), { onSend: drop });
+  // The release's own texts, then at most the one hold text that was being sent.
+  assert.deepEqual(sends.slice(own).filter((x) => !x.input.startsWith("Hold from ")), []);
+});
+
+test("a failed read of the holds right after a release in another process is read again, so the go still follows", async () => {
+  const root = held61();
+  const { primeHolds: real } = await load("../dist/braids/holdrecord.js");
+  let fail = false;
+  const ref = join(root, ".git", "refs", "heads", "braid-requests");
+  const prime = async (r: string): Promise<void> => {
+    if (!fail) {
+      return real(r);
+    }
+    fail = false;
+    const was = readFileSync(ref, "utf8");
+    writeFileSync(ref, `${"1".repeat(40)}\n`);
+    try {
+      await real(r);
+    } finally {
+      writeFileSync(ref, was);
+    }
+  };
+  const release = once((sends: { thread: string; input: string }[]) => {
+    sends.push(...releaseElsewhere(root, ["0061"]));
+    fail = true;
+  });
+  const { sends } = await signedPass(root, snapshot("a"), { onSend: release, prime });
+  await allGoOn(root, sends);
+});
+
+for (const when of ["sends", "stops"] as const) {
+  test(`a new hold placed during the ${when} gets no go`, async () => {
+    const root = held61();
+    const again = once(() => {
+      goBraid(root, "0061");
+      holdBraid(root, "0061", { words: "again", who: "user", waitsFor: null, thread: "", at: later(1) });
+    });
+    const { sends } = await signedPass(root, snapshot("a"), when === "sends" ? { onSend: again } : { onStop: again });
+    assert.ok(!sends.some((x) => x.input.startsWith("Go from ")));
+  });
+}
+
+test("a braid started only on the record gets a go on, not \"never started\", when released during the sends", async () => {
+  const root = project();
+  const base = snapshot("a");
+  const t3 = { ...base, idleCoordinators: new Map([...base.idleCoordinators, ["0064", { id: "co4-a", link: null, provider: "claude", model: null }]]) };
+  const { recordEvent } = await load("../dist/braids/lifecycle.js");
+  recordEvent(root, "0064", { kind: "started", at: iso(-10), thread: null, branch: "braid/0064-a" });
+  let release = false;
+  const run = board([{ name: "a", root, t3: () => t3 }], {
+    onSend: (thread) => {
+      if (release && thread === "co4-a") {
+        release = false;
+        run.t3.sends.push(...releaseElsewhere(root, ["--all"]));
+      }
+    },
+  });
+  await press(root, t3, { all: true, words: "stop" });
+  release = true;
+  await run.tick(later(0));
+  const mine = run.t3.sends.filter((x) => x.thread === "co4-a").map((x) => x.input);
+  assert.doesNotMatch(mine.join("\n"), /never started/);
+  assert.match(mine.at(-1) ?? "", /Go on where you left off/);
 });

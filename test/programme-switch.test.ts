@@ -718,8 +718,8 @@ test("0182: a programme's release tells a Done braid's threads nothing and a nev
   const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
   assert.equal(to("co-0017"), "", "Done: nothing");
   assert.doesNotMatch(to(PM), /0017/);
-  assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/);
-  assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+  assert.match(to("co-0012"), /never started: start none of its items until your PM's or the user's Start\. Go on with any planning you were doing; otherwise end your turn\./);
+  assert.doesNotMatch(to("co-0012"), /Go on where you left off|Finish the current step/);
   assert.match(to("res-0012"), /Continue 0012 from your checkpoint/);
   assert.doesNotMatch(to("res-0012"), /never started/);
   assert.match(to("co-0010"), /hold is released/);
@@ -793,8 +793,8 @@ test("kkky(5): releasing everything or one braid tells a never started braid's c
     const snapshot = t3(false);
     await Holding.goAction(d.root, d.run, () => snapshot, () => at(5), d.gh)(body, async () => ({ braids: OPEN.map((id) => ({ id, lane: "Working", status: "Working" })), programmes: [] }));
     const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
-    assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/, JSON.stringify(body));
-    assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+    assert.match(to("co-0012"), /never started: start none of its items until your PM's or the user's Start\. Go on with any planning you were doing; otherwise end your turn\./, JSON.stringify(body));
+    assert.doesNotMatch(to("co-0012"), /Go on where you left off|Finish the current step/);
     if ("all" in body) {
       assert.doesNotMatch(to("co-0010"), /never started/);
       assert.match(to("co-0010"), /hold is released/);

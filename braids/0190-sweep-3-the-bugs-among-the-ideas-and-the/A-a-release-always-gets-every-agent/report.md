@@ -2,12 +2,14 @@
 
 ## What changed
 
-Both entries are fixed, in one commit (the two share `goAfter` in `src/board/steerer.ts`).
+Both entries are fixed (they share `goAfter`, the board's own late go text in `src/board/steerer.ts`), then hardened after review round 1.
 
-| Entry | Commit | What was wrong, and the fix |
-| --- | --- | --- |
-| 2026-12-21-1hjd | `fix(board): a release reaches every released agent, and unstarted ones stay put` | The board's checks around a hold send read the holds primed at the tick's start, so a `braid release` in another process was unseen and Hold texts went out after its Go. The checks now read the record again. The signed-in path also stopped threads without a check, so a release during the stops left them stopped: the board now checks before stopping, and sends a go again to a thread it stopped for a hold released meanwhile. |
-| 2026-12-21-kkky(5) | same commit | Only a programme's release told a never started braid's coordinator to start nothing. Every release does now (`sendGo`), and so does the board's late go text (`goAfter`). A Done or Dropped braid is still left out only on a programme's release, as before. |
+| Entry | What was wrong, and the fix |
+| --- | --- |
+| 2026-12-21-1hjd | The board's checks around a hold send read the holds primed at the tick's start, so a `braid release` in another process was unseen and Hold texts went out after its Go. The checks now read the record again, and once more when that read fails (a failed read counted as unknown, so no go followed). The signed-in path also stopped threads without a check, so a release during the stops left them stopped: the board now checks before stopping, and sends a go again to a thread it stopped for a hold released meanwhile. |
+| 2026-12-21-kkky(5) | Only a programme's release told a never started braid's coordinator to start nothing. Every release does now (`sendGo` and `goAfter`). The text now also lets planning go on: "start none of its items until your PM's or the user's Start. Go on with any planning you were doing; otherwise end your turn." `goAfter` reads the statuses with the record and PRs over the stored words, so a braid started only on the record is not called never started. A Done or Dropped braid is still left out of the release only on a programme's release, as before. |
+
+The late go also reads the braid's last move on the record: a braid moved to the backlog meanwhile gets the backlog text (the PM too), a dropped one gets nothing.
 
 ## Why
 
@@ -21,32 +23,32 @@ Releasing a hold must end with every released agent going on, and agents that ha
 
 ## Validation
 
-See Verified. The worker gate ran in two parts, because the PC was out of CPU and memory and the first run was stopped by the tool's time limit while its last reported file ran.
+See Verified.
 
 ## Open
 
-- A braid whose status is still Planned while its coordinator plans it counts as never started on every release now, so its coordinator is told to end its turn until a Start. A programme's release already did this (0182).
+- nothing
 
 For later items:
-- The new cross-process tests take about 40 s each on a loaded Windows machine, and `test/programme-switch.test.ts` 17 minutes: splitting the slow hold test files would keep a local gate under the tool's limit.
+- The hold test files are slow on a loaded Windows machine (`test/programme-switch.test.ts` took 17 minutes once): splitting them would keep a local gate under the tool's limit.
 
 Needs the user: none
 
 ## Impact
 
-- components: the running board's hold and release sending (`src/board/steerer.ts`); go texts of every release, from the board and `braid resume`/`braid release` (`sendGo`, `src/board/holding.ts`); `idleBraids` split with a new `idleOf` (`src/board/switch.ts`). Searched `rg -n "sendGo|idleBraids|loadPublicHolds|primeHolds"`: `sendGo` is called by `goAction`, `src/commands/pauses.ts` (three release commands) and `src/board/held-moves.ts` (backlog, which skips the never started check as before); `idleBraids` only by `sendGo`; `loadPublicHolds` is unchanged.
-- docs: the release wording in `docs/board.md` and `docs/cli.md`.
+- components: the running board's hold and release sending (`src/board/steerer.ts`; new `prime` option, used by tests only); go texts of every release, from the board and `braid resume`/`braid release` (`sendGo`, `src/board/holding.ts`); `idleBraids` split with a new `idleOf` (`src/board/switch.ts`); the never started text (`goUnstartedText`, `src/board/steer.ts`). Searched `rg -n "sendGo|idleBraids|goUnstartedText|loadPublicHolds|primeHolds"`: `sendGo` is called by `goAction`, `src/commands/pauses.ts` (three release commands) and `src/board/held-moves.ts` (backlog, which skips the never started check as before); `idleBraids` only by `sendGo`; `goUnstartedText` by `sendGo` and `goAfter`; `loadPublicHolds` is unchanged.
+- docs: the release and Holding wording in `docs/board.md`, the `braid release` row in `docs/cli.md`.
 
 ## Verified
 
-- Red on the old code (`src` at 1f3e5185, new tests): `node --test --test-name-pattern=1hjd --test-name-pattern=kkky test/board-hold-all.test.ts`: 4 failed, 0 passed; `node --test test/programme-switch.test.ts`: 33 passed, 1 failed (`kkky(5): releasing everything or one braid ...`).
-- Green: `test/board-hold-all.test.ts` `1hjd: release --all in another process during the board's sending pass ...`, `1hjd: release 0061 in another process ...`, `1hjd: a release in another process while the board stops the threads ...`, `kkky(5): Go all during the sending pass ...`; `test/programme-switch.test.ts` `kkky(5): releasing everything or one braid ...`.
-- Gate run 1, `npm run verify` (the picker's 47 files, none added or dropped): docs gate, typecheck and build passed; stopped by the tool's time limit. No failed test in its output; 38 files had reported, `test/programme-switch.test.ts` in part.
-- `node --test test/programme-switch.test.ts`, alone: 34 tests, 34 passed, 0 failed (1047 s).
-- Gate run 2, `npm run verify -- -Tests` with the 8 files run 1 had not reported (`readiness`, `request-gaps`, `requests-awaited`, `reviews`, `sprinters`, `stats`, `t3-signin`, `t3`): docs gate, typecheck, build passed; 123 tests, 123 passed, 0 failed.
+- First round, red on the old code (`src` at 1f3e5185): `node --test --test-name-pattern=1hjd --test-name-pattern=kkky test/board-hold-all.test.ts`: 4 failed; `node --test test/programme-switch.test.ts`: 33 passed, 1 failed.
+- Review round 1, red before the fixes (`test/board-hold-all.test.ts`): the two backlog tests (go texts after "Backlog"), the dropped test (a late go), the failed read test (last text was the Hold), the braid started only on the record test ("never started"), and the `kkky(5)` text. The two "new hold gets no go" tests passed before and after: they pin behaviour that was right.
+- Review round 1, green: the same tests and the `1hjd` ones, 11 passed, 0 failed.
+- `npm run verify -- -Tests` with 11 files (`board-hold-all`, `programme-switch`, `board-hold-go`, `board-steer`, `board-stop`, `board-acting`, `board-wake`, `holds`, `hold-record`, `board-line`, `board-lane-moves`): docs gate, typecheck, build passed; 230 tests, 225 passed, 5 failed (3 in `board-hold-go`: a test's partial board data has no `github`; 2 in `programme-switch`: an assertion matched the new "Go on with any planning"). Both fixed.
+- `npm run verify -- -Tests test/board-hold-go.test.ts,test/programme-switch.test.ts,test/board-hold-all.test.ts`: docs gate, typecheck, build passed; 102 tests, 102 passed, 0 failed.
 
 ## Assumed or not checked
 
-- assumed: the full suite, the Ubuntu run and the Pester suites are left to CI.
-- inferred: run 1's 38 reported files all passed, from no `✖` in its output; it has no summary line, so it gives no test count.
+- assumed: the other test files the picker suggests (47 in round 1), the full suite, Ubuntu and the Pester suites are left to CI.
+- inferred: the 8 files that passed in the 11-file run are unaffected by the two later changes (an optional chain for partial test data, one test assertion).
 - not checked: against a real T3 (the tests use a fake one).
