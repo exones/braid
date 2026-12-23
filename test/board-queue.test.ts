@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { QUEUE_SQL, readT3Queue }: any = await load("../../dist/usage/t3queue.js");
+const { QUEUE_SQL, readT3Queue, t3QueueSource, queuesWhile }: any = await load("../../dist/usage/t3queue.js");
 const { noticeGate, gateMemory }: any = await load("../../dist/board/notices.js");
 const { answerWakeMessage, changedWakeMessage, followerMessage }: any = await load("../../dist/board/wake.js");
 const { mergeMessage }: any = await load("../../dist/commands/board.js");
@@ -169,6 +169,31 @@ test("notices never get ahead of another message of the board's waiting behind t
   assert.deepEqual(t3.sends, ["th-1: first", "th-1: Resume: continue"]);
   await tell(15, "third");
   assert.equal(t3.calls.at(-1)?.text, "Resume: continue\nthird", "the newest message is the one edited from then on");
+});
+
+test("the gate reads the queue anew before an edit: a pause sent within the shared read's time is not overtaken", async () => {
+  const t3 = fakeT3();
+  const source = queuesWhile(() => true, t3QueueSource(() => ({ threads: t3.view() }), 60_000));
+  const gate = noticeGate(t3.run, { flushAfterMs: 0, queue: { view: source, mcp: () => t3.client, memory: memory() } });
+  const tell = async (min: number, text: string) => {
+    await gate.run("r", ["thread", "send", "th-1", text]);
+    await gate.flush(at(min));
+  };
+  await tell(0, "first");
+  source(true); // the shared read holds the gate's message and no pause
+  t3.waiting.set("th-1", [...(t3.waiting.get("th-1") ?? []), message("pause-1", "other", "Pause for the provider")]);
+  await tell(5, "Resume: continue");
+  assert.deepEqual([t3.calls, t3.sends], [[], ["th-1: first", "th-1: Resume: continue"]]);
+});
+
+test("a fresh read that fails answers unknown and keeps the shared read; signed out, nothing is read", () => {
+  let fail = false;
+  const source = t3QueueSource(() => (fail ? { unavailable: "locked" } : { threads: new Map([["th-1", { count: 1 }]]) }), 60_000);
+  assert.equal(source().size, 1);
+  fail = true;
+  assert.equal(source(true), null);
+  assert.equal(source().size, 1, "no reminder goes to a thread that has messages waiting");
+  assert.equal(queuesWhile(() => false, source)(), null);
 });
 
 test("an edit T3 made whose answer is lost sends the notices a second time, never not at all", async () => {

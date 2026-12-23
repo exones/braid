@@ -20,7 +20,7 @@ Expected size: about 650 lines in 11 files, more than half of them tests.
 
 ## Change
 
-**First, on a scratch T3 thread with made-up messages: may the board's sign-in cancel there, and does a queued message land where the sweep expects it?** The PM's live checker does this if the worker may not use the sign-in. If T3 refuses: stop and tell the coordinator. The fallback is then: the board sweeps nothing, 0195's rule stays as it is for PMs, and the board only shows the numbers and tells the user.
+**Settled before the start (the braid's log, 2026-12-23): the board's T3 sign-in may cancel, edit and reorder in another thread.** Tried on a scratch thread with made-up messages: the sent message lands last in the lane and is in the database at once, with its run id from the send; a cancel took 35 to 56 ms and the text stayed; a cancel of a message already cancelled or running is refused with code `orchestration_error` and "… is not queued". The same code can mean other failures, so what happened is read from the database, not from the error.
 
 1. **The file:** `~/.braid/worklists/<thread>.jsonl`, one per thread, lines only added: an entry (run id, sender thread, braid, exact time sent, time taken, full text) or a change of state (`taking`, `open`, `delivered`, `withdrawn`, `done`). Every write under the file's lock and flushed to disk. Local and never committed: it holds private text.
 2. **The sweep** (`src/board/sweep-queue.ts`, a step in the `wake` list of the acting board), when more agents' messages wait than the threshold, in the user's order:
@@ -55,7 +55,7 @@ The cases and their outcome:
 | Steady inflow, faster than the agent works | The queue stays short and the file grows. The alarm counts both, so it goes off after an hour. The senders are slowed only softly: reminders wait, news wakes nobody (0196/C), and the PM gives no new Go while it is behind. What really helps is the user's: fewer slots or a second PM. |
 | Two sweeps or two boards at once | One acting board per repository, and the file's lock. An id already in the file isn't written again. |
 | The board stops after the message, before saving | The message is there and the file has nothing new: the agent runs the command and sees that. Harmless. The next refresh sweeps with a new boundary. |
-| The message can't be found after sending, or it started at once | Nothing is swept. The next refresh looks for the same message first and sends another only when that one has started; after three times it is named in the log. A worklist message is known by its run id in `broke.json`, else by its first line, so a restart never leaves two. |
+| The message can't be found after sending, or it started at once | Nothing is swept. The next refresh looks for the same message first and sends another only when that one has started; after three times it is named in the log. A worklist message is known by its run id in the worklist file, else by its first line, so a restart never leaves two. |
 | The agent reaches the message in the middle of a sweep | The command shows what is open and says more is coming; what opens after that gets a message of its own. |
 | The queue isn't in time order: T3's three lanes, or the user reordered it | Only the position in the lane of messages counts, and all that may be swept is in that lane. Helpers' reports and notifications stay, and older ones still go first. |
 | The board stops halfway through saving or removing | `taking` entries are settled by the database at the next start: a message is then in the queue or in the file, for a moment in both, never in neither. |
@@ -64,7 +64,7 @@ The cases and their outcome:
 | The agent's provider is paused on a limit | The sweep goes on, it needs no agent. The worklist message waits until the resume. |
 | A held programme or braid | The sweep goes on. Hold and Go are the board's messages and are never swept. `braid worklist` says that the thread is held. |
 | A "merge" or an answer older than a newer message of the braid | Listed under the newer one, marked "older". The agent checks the head or the request first; `braid accept` refuses a moved head anyway. |
-| The file lost or damaged | A broken line is skipped and named, the rest is read. The board keeps the run ids it cancelled in `broke.json` too, and writes missing ones again from T3's database, as "restored, may be done". Is the text gone there too: the user is told how many. |
+| The file lost or damaged | A broken line is skipped and named, the rest is read. The board keeps the run ids it cancelled in a second small file that only the sweep writes (never `broke.json`: `Signals.commit` rewrites all of it from an older read, found in the review of PR #741), and writes missing ones again from T3's database, as "restored, may be done". Is the text gone there too: the user is told how many. |
 
 - Until the PM lifts them, on this PC: stop no process, no script that lists or watches all processes, no loops or bursts of commands, no local test suites or heavy builds, no demo board, no browser run. Suites run in CI.
 - braid is public: no local paths, user names, client names or text of real messages in code, tests, docs or the PR. Tests use made-up messages.
@@ -77,8 +77,6 @@ Failure modes with a required regression test: stop after the message and before
 
 ## Completion
 
-- [ ] The board's sign-in may cancel in another thread, a queued message lands behind all that waits, or the fallback is agreed
-  Proof: T3's answers on a scratch thread, in the log, before the rest is built.
 - [ ] Above the threshold every message the rule takes is in the file and gone from the queue; the user's, the board's, helpers' reports, scheduled ones and those with an attachment are untouched
   Proof: a test with one of each kind and 12 agents' messages against a mocked T3 and a made-up database; at 10 nothing happens.
 - [ ] No message is lost or listed twice in any failure mode above

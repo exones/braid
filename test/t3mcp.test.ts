@@ -1,4 +1,5 @@
 // The T3 MCP client and events reader against the mock T3; no test reaches a real one.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { inspect } from "node:util";

@@ -94,7 +94,10 @@ export function readT3Queue(dbPath: string): QueueResult {
   }
 }
 
-/** The queues now; null while they aren't known. `fresh`: read now, past the shared read (the notice gate does right before an edit). */
+/**
+ * The queues now; null while they aren't known. `fresh`: read now, past the shared read (the notice gate does right before an edit). A
+ * fresh read that fails answers null and leaves the shared read as it was, so the steps after it still know what waits.
+ */
 export type QueueSource = (fresh?: boolean) => QueueView | null;
 
 export function t3QueueSource(read: () => QueueResult = () => readT3Queue(t3DbPath()), ttlMs = TTL_MS): QueueSource {
@@ -103,8 +106,14 @@ export function t3QueueSource(read: () => QueueResult = () => readT3Queue(t3DbPa
     const now = Date.now();
     if (fresh || cached === null || now - cached.at >= ttlMs) {
       const r = read();
+      if (fresh && !("threads" in r)) {
+        return null;
+      }
       cached = { at: now, view: "threads" in r ? r.threads : null };
     }
     return cached.view;
   };
 }
+
+/** `source` while `on`, unknown otherwise: the board asks nothing of the queues while signed out of T3. */
+export const queuesWhile = (on: () => boolean, source: QueueSource): QueueSource => (fresh) => (on() ? source(fresh) : null);
