@@ -77,6 +77,18 @@ test("the check finds a path exactly where scrub takes one out", () => {
   assert.ok(found === 8, `${found} paths`);
 });
 
+test("a path that starts with ~ passes, and the words inside it still go through the other checks", () => {
+  assert.deepEqual(words("in ~/.braid/logs/x.md and `~/code/my notes/y`, or ~\\work\\z"), []);
+  assert.deepEqual(words("in ~/code/robinvale/x"), ["this machine's user or host name: robinvale"]);
+  assert.deepEqual(words("in ~\\backup\\marlow-pc7\\x"), ["this machine's user or host name: marlow-pc7"]);
+  assert.deepEqual(words("in ~/hosts/box.tail1234.ts.net/x"), ["a Tailscale name: box.tail1234.ts.net"]);
+  assert.deepEqual(words("in ~/hosts/10.0.0.12/x"), ["an IP address: 10.0.0.12"]);
+  // The home folder written out is a path, whoever's it is.
+  for (const path of ["C:\\Users\\someone\\code\\x", "/home/someone/code/x", "/Users/someone/code/x"]) {
+    assert.deepEqual(words(`in ${path}`), [`a local path: ${path}`]);
+  }
+});
+
 const put = (dir: string, path: string, text: string): void => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), text);
@@ -97,11 +109,21 @@ function programme() {
 
 const tips = (remote: string): string => git(remote, "for-each-ref", "--format=%(refname) %(objectname)");
 
-test("every command of the inbox, the moves, the waits, the holds and the acceptance refuses each kind, naming the field and the word, and writes nothing", async () => {
+test("every command that publishes a text refuses each kind, naming the field and the word, and writes nothing", async () => {
   const w = programme();
   Inbox.noteCommand(w.root, w.root, ["--idea", "a clean idea"]);
   const entry = /Noted idea (\S+)/.exec(Inbox.noteCommand(w.root, w.root, ["--idea", "another"]).stdout)?.[1] ?? "";
   const head = w.headOf("braid/0002-story");
+  const cmd = { ...w.opts, env: {} };
+  // Clean requests to answer, change, forward, withdraw and estimate; each stays as it is through every refusal.
+  const at = "2026-12-01T10:00:00.000Z";
+  const open = Rec.openRequest(w.root, { id: "0001", kind: "question", text: "Which?", at, thread: THREAD }).handle;
+  const toPm = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Which?", at, thread: THREAD, to: "pm" }).handle;
+  const closed = Rec.openRequest(w.root, { id: "0001/A", kind: "question", text: "Which?", at, thread: THREAD }).handle;
+  Cmd.answerCommand(w.root, w.root, [closed, "this one"], cmd);
+  const file = join(w.root, "..", "text.md");
+  const inFile = (t: string): string => (writeFileSync(file, t), file);
+  const ask = (...args: string[]) => Cmd.askCommand(w.root, ["0002", ...args, "--thread", THREAD], cmd);
   const commands: readonly (readonly [name: string, field: string, branch: string, run: (text: string) => unknown])[] = [
     ["note", "the note", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", t])],
     ["note --ref", "--ref", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", "clean", "--ref", t])],
@@ -111,6 +133,24 @@ test("every command of the inbox, the moves, the waits, the holds and the accept
     ["hold", "the hold's words", "braid-requests", (t) => Pauses.holdCommand(w.root, ["1", t, "--thread", THREAD], w.opts)],
     ["hold --waits-for", "what the hold waits for", "braid-requests", (t) => Pauses.holdCommand(w.root, ["1", "fine", "--waits-for", t, "--thread", THREAD], w.opts)],
     ["hold --programme", "the hold's words", "pm/demo", (t) => Pauses.holdCommand(w.root, ["--programme", "demo", t, "--thread", THREAD], w.opts)],
+    ["wait --for <braid>", "the text", "braid-requests", (t) => Wait.waitForCommand(w.root, ["1", t, "--for", "2", "--thread", THREAD], cmd)],
+    ["wait --until", "the text", "braid-requests", (t) => Wait.waitForCommand(w.root, ["1", t, "--until", "2h", "--thread", THREAD], cmd)],
+    ["ask", "the text", "braid-requests", (t) => ask(t, "--context", "Why.")],
+    ["ask --file", "the text", "braid-requests", (t) => ask("--file", inFile(t), "--context", "Why.")],
+    ["ask --option", "option B", "braid-requests", (t) => ask("Which?", "--context", "Why.", "--option", "Now", "--option", t)],
+    ["ask --context", "the context", "braid-requests", (t) => ask("Which?", "--context", t)],
+    ["ask --context-file", "the context", "braid-requests", (t) => ask("Which?", "--context-file", inFile(t))],
+    ["ask --key", "--key", "braid-requests", (t) => ask("Which?", "--context", "Why.", "--key", t)],
+    ["ask pm/<slug>", "the text", "braid-requests", (t) => Cmd.askCommand(w.root, ["pm/demo", t, "--context", "Why."], cmd)],
+    ["handover", "the context", "braid-requests", (t) => Cmd.handoverCommand(w.root, ["0002", "--head", head, "--context", t, "--thread", THREAD], cmd)],
+    ["forward --note", "--note", "braid-requests", (t) => Cmd.forwardCommand(w.root, [toPm, "--note", t], cmd)],
+    ["answer", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [open, t], cmd)],
+    ["answer --file", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [open, "--file", inFile(t)], cmd)],
+    ["answer --reason", "--reason", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [toPm, "yes", "--from", "pm", "--reason", t], cmd)],
+    ["answer --change", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [closed, t, "--change"], cmd)],
+    ["answer --change --reason", "--reason", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [closed, "yes", "--change", "--from", "pm", "--reason", t], cmd)],
+    ["withdraw", "--why", "braid-requests", (t) => Cmd.withdrawCommand(w.root, [open, "--why", t])],
+    ["eta", "the why", "braid-requests", (t) => Cmd.etaCommand(w.root, [open, "2h", t], cmd)],
     ["accept --review", "--review", "braid-requests", (t) => acceptCommand(w.root, ["0002", "--head", head, "--review", t, "--thread", THREAD], w.opts)],
   ];
   const before = tips(w.remote);
@@ -122,6 +162,13 @@ test("every command of the inbox, the moves, the waits, the holds and the accept
     }, name);
   }
   assert.equal(tips(w.remote), before, "no record branch moved");
+  // `--done-when` takes only its own forms, and a time is stored as an ISO time, so no words get in through it.
+  assert.throws(() => ask("Which?", "--context", "Why.", "--done-when", PLANTED), /--done-when is answered, pr:<n>/);
+  // The same commands with clean words go through.
+  assert.match(ask("Which?", "--context", "Why.", "--option", "Now", "--key", "security"), /question request opened/);
+  assert.match(Cmd.etaCommand(w.root, [open, "2h", "after lunch"], cmd), /expected by/);
+  assert.match(await Cmd.answerOrChange(w.root, w.root, [closed, "the other", "--change"], cmd), /answer changed by the user: the other/);
+  assert.match(Cmd.withdrawCommand(w.root, [open, "--why", "settled"]), /withdrawn: settled/);
 });
 
 test("a request already on the record with a path in it still forwards and closes, and the board's own writes are never refused", async () => {

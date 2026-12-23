@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { load, scratch, world } from "./support/done-fixtures.ts";
+import { git, load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const web = fileURLToPath(new URL("../web", import.meta.url));
@@ -91,5 +91,65 @@ test("a lone option letter is sent on, whatever its option says", async () => {
   const asked = Rec.openRequest(w.root, { id: "0001", kind: "question", text: "Who?", options: ["robinvale", "nobody"], at: "2026-12-20T10:00:00.000Z", thread: null });
   const out = await Board.answerAction(() => new Map(), w.root, () => Promise.resolve({ status: 0, stdout: "", stderr: "" }))({ handle: asked.handle, text: "a" });
   assert.equal(out.answer, "A. robinvale");
+  // A changed answer (0194/B) is checked as the first one is, a lone letter passes there too, and what is read before a change isn't checked.
+  const act = (body: object): Promise<any> => Board.answerAction(() => new Map(), w.root, () => Promise.resolve({ status: 0, stdout: "", stderr: "" }), undefined, undefined, { thread: () => Promise.resolve(null) })({ handle: asked.handle, ...body });
+  const closing = () => Rec.closing(Rec.loadRecord(w.root).requests.find((r: any) => r.code === asked.code));
+  const first = closing();
+  await assert.rejects(act({ text: "ask robinvale", change: first.at }), /your answer would be published on braid-requests and name this machine's user or host name \(robinvale\)/);
+  assert.deepEqual(closing(), first, "nothing recorded");
+  assert.equal((await act({ facts: true })).ok, true);
+  assert.equal((await act({ text: "b", change: first.at })).answer, "B. nobody");
+  assert.match(await Cmd.answerOrChange(w.root, w.root, [asked.handle, "A", "--change"], { ...w.opts, env: {} }), /answer changed by the user: A\. robinvale/);
   assert.ok(Cmd.requestsCommand(w.root, ["--closed"], w.opts).includes("robinvale"));
 });
+
+/** Every ending a request can have before a new answer: answered (a changed answer), and withdrawn, dismissed or met (a late one). */
+const CLOSED: readonly (readonly [string, object])[] = [
+  ["answered", { state: "answered", who: "user", text: "Now" }],
+  ["withdrawn", { state: "withdrawn", who: "coordinator", text: "settled" }],
+  ["dismissed", { state: "withdrawn", who: "user", text: Rec.DISMISSED }],
+  ["met", { state: "met", who: "board", text: "PR #5 merged" }],
+];
+
+for (const where of ["the board", "the command line"]) {
+  test(`a changed or late answer that names a private detail is refused on ${where} before anything is written, and no wake is sent or owed`, async () => {
+    Private.namesForTest(["robinvale"]);
+    const w = world();
+    const thread = "33333333-aaaa-4bbb-8ccc-444444444444";
+    const sent: string[] = [];
+    // Records what is sent to a thread; a `thread show` finds nothing.
+    const t3 = (_root: string, args: readonly string[]) => {
+      if (args[1] === "send") {
+        sent.push(args.join(" "));
+        return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+      }
+      return Promise.resolve({ status: 1, stdout: "", stderr: "no such thread" });
+    };
+    const tip = (): string => git(w.root, "rev-parse", "refs/heads/braid-requests");
+    for (const [name, ending] of CLOSED) {
+      const asked = Rec.openRequest(w.root, { id: "0001", kind: "question", text: "When?", at: "2026-12-20T10:00:00.000Z", thread });
+      const recordOf = () => Rec.loadRecord(w.root).requests.find((r: any) => r.code === asked.code);
+      Rec.endRequest(w.root, asked.code, ending);
+      const answer = (text: string): Promise<any> =>
+        where === "the board"
+          ? Board.answerAction(() => new Map([[thread, "completed"]]), w.root, t3)({ handle: asked.handle, text, change: Rec.closing(recordOf()).at })
+          : Cmd.answerOrChange(w.root, w.root, [asked.handle, text, "--change"], { ...w.opts, env: {}, t3 });
+      const before = { tip: tip(), record: recordOf(), owed: Rec.owed(recordOf(), "asker") };
+      for (const planted of ["ask robinvale", "see C:\\Users\\someone\\notes.txt"]) {
+        await assert.rejects(answer(planted), /answer would be published on braid-requests and name .*; nothing (was recorded|changed)$/, `${name}: ${planted}`);
+      }
+      assert.deepEqual({ tip: tip(), record: recordOf(), owed: Rec.owed(recordOf(), "asker") }, before, `${name}: nothing written, no wake owed that wasn't`);
+      assert.deepEqual(sent, [], `${name}: no wake sent`);
+      // The same answer in other words goes through, and its wake is sent (the board) or owed to the board (the command line).
+      await answer("ask the user");
+      assert.equal(Rec.closing(recordOf()).text, "ask the user", name);
+      if (where === "the board") {
+        assert.equal(sent.length, 1, name);
+        assert.match(sent[0] ?? "", /ask the user/, name);
+        sent.length = 0;
+      } else {
+        assert.notEqual(Rec.owed(recordOf(), "asker"), null, name);
+      }
+    }
+  });
+}

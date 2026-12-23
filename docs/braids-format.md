@@ -219,12 +219,12 @@ A `.braid/requests.json` from before the record (braid 0070) is no longer read.
 
 The record branches (`braid-requests`, `braid-inbox`, `pm/<slug>`) are as public as the repository. A text a person or an agent gives for one is refused before anything is written when it names (0093/B, `src/braids/private-text.ts`):
 
-- a local path: a drive, share or `file://host` path, a POSIX path under a home, temporary or mounted folder, `host:<path>`, or anything under this machine's home folder, the repository or its parent. A path that starts with `~`, a route and a URL pass.
+- a local path: a drive, share or `file://host` path, a POSIX path under a home, temporary or mounted folder, `host:<path>`, or anything under this machine's home folder, the repository or its parent. A path that starts with `~`, a route and a URL pass; the words inside a `~` path are still checked for the names and addresses below.
 - this machine's user or host name (`os.userInfo().username`, `os.hostname()` and its first label): a whole word of 3 characters or more in any case, also next to a hyphen.
 - a Tailscale name (`*.ts.net`).
 - an IPv4 or IPv6 address, except loopback and `0.0.0.0`.
 
-The refusal names the field and each word found, says what to write instead ("the PC", "a phone", "the user", a path relative to the repository) and that nothing was recorded. It covers the holds (words and waits-for, on the board too), `braid drop --why`, `braid wait --for pm`, `braid note` (text and `--ref`), `braid inbox drop --why`, `braid accept --review` and an answer typed on the board, which stays in its box to be changed and sent again.
+The refusal names the field and each word found, says what to write instead ("the PC", "a phone", "the user", a path relative to the repository) and that nothing was recorded. It covers `braid ask` (text, each `--option`, context, `--key`), `braid handover` (context), `braid forward --note`, `braid answer` (text and `--reason`, also with `--change`), `braid withdraw --why`, `braid eta` (the why), `braid wait` (what it waits for), the holds (words and waits-for, on the board too), `braid drop --why`, `braid note` (text and `--ref`), `braid inbox drop --why`, `braid accept --review`, and an answer typed on the board, a changed or late one too: a refused one stays in its box to be changed and sent again, and wakes nobody. A lone option letter always passes.
 
 **It knows only this machine's names.** Another person's name, a client's name, an email address or another machine's bare name passes, so a passed check is no promise that the text is clean: that stays the writer's care. What the board writes itself is not checked (it scrubs what it copies), and a record that already holds such a word still loads, forwards and closes.
 
