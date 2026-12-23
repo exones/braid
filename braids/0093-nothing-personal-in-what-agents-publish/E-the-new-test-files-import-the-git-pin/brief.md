@@ -29,13 +29,13 @@ Expected size: about 2 lines in 2 files.
 
 ## Completion
 
-- [ ] Both files import the pin first and still assert what they did
+- [x] Both files import the pin first and still assert what they did
   Proof: the diff; CI's full suite passes on Windows and Ubuntu, "every test file imports the pin first" and both files' tests included.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says none are affected, with why.
-- [ ] The worker gate from BRAID.md passes, and CI is green on Windows and Ubuntu on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on Windows and Ubuntu on the final code
   Proof: the gate's exit code and the CI run in report.md's Verified section; commits after that one change only `braids/`.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
