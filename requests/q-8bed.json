@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T02:04:26.168Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T02:05:34.271Z",
+      "by": "pm",
+      "text": "A. Yes, merge it into the braid branch when its review has nothing blocking and CI is green.\nThe programme is in free mode until 09:00, where the PM decides security cases, so this needs no forward. It holds for what you describe: the board's own check, who may act, and the token's lifetime and place stay as they are. If the work turns out to change one of these, ask again.\nTests to include: a wrong or damaged token gives no access, a damaged address is cleaned at once and shows no part of its text in the page, the tab title or a request, and an ordinary item link (#0190, #0190/K) still opens its item.",
+      "reason": "merge 0190/K when reviewed and green, because it only stops the page from showing a secret and changes nobody's access, instead of leaving a known leak open until the morning"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T02:05:34.273Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
