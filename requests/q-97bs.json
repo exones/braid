@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-23T00:22:45.312Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T00:23:37.017Z",
+      "by": "pm",
+      "text": "A: merge #660 at c6e163ffec88a8d4b5d5a9f76b5805d615f76a30 into the braid branch; the deletion stays off. Decided by the PM in the user's free mode. braid clean --own-artifacts is the user's own step: no agent runs it, in any project, and the docs say to run the dry list first. Add leftover oddc as a small strand of 0088, in main before or with the final PR, so the user never turns the deletion on with those gaps. Yes, start 0088/D (braid prunes T3 checkpoint refs) after the merge, one worker at a time in this braid; its pruning is a data case again, so send me its request with what is deleted, the way back and the list first.",
+      "reason": "A, because nothing is deleted until the user turns it on per project and the merge itself can be reverted, instead of a third fix round"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:23:37.018Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
