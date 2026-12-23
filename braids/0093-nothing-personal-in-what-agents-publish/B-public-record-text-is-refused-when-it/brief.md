@@ -40,13 +40,15 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - The check sits where a person's or agent's text enters, not in the record write: records the board writes by itself, and marks on existing records, are never refused.
 - A lone option letter is never refused: its text is already on the record.
 - Existing records still load, close and forward, whatever they hold.
+- 0191/A (braid new reserves its number on origin, on `braid/0191-braid-numbers-never-clash-and-the-record`) runs the title and `--slug` of `braid new` through `privateIn`, and needs the words it found too. It is one more text entry point of this check. Whichever strand merges second takes the other's version and moves that caller along; 0191 also renames the record branch to `braid-records`.
+- A name next to a hyphen (`fix-<name>-path`) passes today, because the pattern excludes `-` on both sides. It is refused from here on, if the run over the existing records shows no false hit from it; otherwise the rule stays and report.md says so, by count.
 - 0097/C (braid ask and the request writes start fewer git processes) is changing `src/commands/requests.ts` and `src/braids/requests.ts`. This strand starts after 0097/C is in `main`, and adds no git process to a request write. 0190/D and 0187/C also touch command files. The PM asked on 2026-12-23 that 0097/C comes into `main` early. 0097/E edits the git calls inside the request writes too and may come later: whichever of 0097/E and this strand merges second takes `main` in.
 
 ## Out of scope
 
 - Cleaning what the record branches already hold.
 - `braid log`, `report` and `brief`: they write files of a PR, which 0093/A's reviewer rule covers.
-- Changing what counts as private, except to end a false refusal the proof below finds.
+- Changing what counts as private, except the hyphen rule under Already decided and to end a false refusal the proof below finds.
 
 ## Failure modes
 
