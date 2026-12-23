@@ -44,7 +44,7 @@ Runs so far, one each, so **no verdict**, and none on the final code (`run/resul
 
 Decisions: no user decision. Mine are in the log (`Decided:`): the worker thread only in a real board run; missing threads remembered like finished ones; 12 records in the first read, only in the board; the loop line only in the service's log or on request; the Metrics view kept until its data changes; the snooze writes in a worker thread; an unasked thread makes its braid read as T3 unread; the tie between two copies of a branch left as it is.
 
-Files changed: `src/braids/offthread.ts`, `src/braids/offthread-worker.ts`, `src/braids/snooze-worker.ts`, `src/board/loop-delay.ts` (new); `src/braids/gitio.ts`, `src/braids/snoozes.ts`, `src/commands/board.ts`, `src/commands/handoff.ts`, `src/commands/snooze.ts`, `src/board/{github,holdall,inputs,metrics,model,programme,snoozetell,steerer,t3,tailnet,valve}.ts`, `src/trace/fingerprint.ts`, `docs/board.md`; tests `board-loop`, `board-offthread` (new), `metrics-speed`, `board-hold-all`, `board-no-false-stalls`, `programmes`. `inputs.ts`, `metrics.ts`, `fingerprint.ts`, `snooze.ts`, `model.ts`, `programme.ts`, `holdall.ts` and `steerer.ts` weren't in the first file list; the last four have one to a few lines each for the unasked threads.
+Files changed: `src/braids/offthread.ts`, `src/braids/offthread-worker.ts`, `src/braids/snooze-worker.ts`, `src/board/loop-delay.ts` (new); `src/braids/gitio.ts`, `src/braids/snoozes.ts`, `src/commands/board.ts`, `src/commands/handoff.ts`, `src/commands/snooze.ts`, `src/board/{github,holdall,inputs,metrics,model,programme,snoozetell,steerer,t3,tailnet,valve}.ts`, `src/trace/fingerprint.ts`, `docs/board.md`; tests `board-loop`, `board-offthread` (new), `metrics-speed`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`. `inputs.ts`, `metrics.ts`, `fingerprint.ts`, `snooze.ts`, `model.ts`, `programme.ts`, `holdall.ts` and `steerer.ts` weren't in the first file list; the last four have one to a few lines each for the unasked threads.
 
 For later items:
 - 0097/E (The board answers at once after a start, and its actions): Go, Hold, Release, Queue, Close, "Only <n>" and the moves between lanes still run `git` and `gh` synchronously on the board's process (`src/board/switch.ts`, `holding.ts`, `held-moves.ts`, `lane-moves.ts`, `moves.ts`, `planqueue.ts`, `src/braids/holds.ts`), as do the request writes behind some actions (`openRequest`, `liftQueue`, `recordEvent`); together with the asynchronous writes of the same process they can hang the board for 60 s (the lock list above) and `whoami` and `icacls` at the start.
@@ -52,6 +52,11 @@ For later items:
 - `readProjects` resolves every project's real path several times per T3 read (`samePath` in `src/projects/list.ts`); one burst took 1 s in a profile under load. Resolving each once would do.
 - Two copies of a braid branch whose last commits have the same second: every reader (`winners` in `src/braids/branches.ts`: cards, `braid view`, the hand-off lookup) takes the local one, also when origin's is ahead of it. On main too, and by its comment on purpose. It reads the older copy until the next commit; asking Git which is ahead, only on a tie, would settle it.
 - `quiet()` in `test/board-address.test.ts` swallows all standard output, also the test runner's own report of an earlier test, which then goes missing from the count without a failure; `board-offthread.test.ts` lets the runner's bytes through.
+
+- While a signed-out board's first reads haven't asked about all threads (over the `t3` command line only):
+  - Go and a programme's Release count a braid as idle when its only running thread isn't asked about yet, and put it at the front of the line (`runs` in `src/board/switch.ts` reads the T3 snapshot directly, through `runningOf`). As on main for a thread not read; it should treat `T3.unasked` as unknown.
+  - The Start button of a To Do or Queued braid with such a record says "T3 isn't reachable" (`startOf` in `src/board/model.ts`, which gets `t3For`'s answer). The text isn't true then; it needs its own words. It goes away when the records are read.
+  - inferred: a limit pause that waited for a braid (`asked` in `src/board/steerer.ts`) records it one refresh after the others, as a second batch: its PM gets a second summary, and for a weekly window the user perhaps a second push. The batches could be joined per window.
 
 Needs the user: none
 
@@ -63,7 +68,12 @@ Needs the user: none
 
 ## Verified
 
-- The gate at 80a23bb7, `npm run verify -- -Tests <17 files>`: exit 0, 223 tests, 223 passed, 0 failed, 0 skipped, 21.7 minutes on the busy machine. The picker suggested 149 files (`gitio.ts` and `board.ts` are imported almost everywhere). Run: `board-loop`, `board-offthread`, `board-async`, `metrics-speed`, `metrics-page`, `board-projects`, `board-cheaper-reads`, `board-sprinter`, `board-t3-mcp`, `t3`, `snooze`, `board-valve`, `board-tailnet`, `board-address`, `github`, `git-cached-per-root`, `programme-switch`: the tests of the changed functions and of the answers they serve. The other suggestions only import a changed file; CI runs them.
+- The checks at the final code (a3542202, with the braid branch and 0097/C merged; later commits change only this folder): build and typecheck pass; `scripts/Test-Node.ps1` with `board-offthread`, `board-loop`, `board-steer`, `board-valve` and `requests-record`: exit 0, 102 tests, 102 passed, 0 failed, 0 skipped, 4.7 minutes. The full suite is CI's, on Ubuntu and Windows: the checks of PR #676 at its head. CI at cfad4b9c had one failure on Ubuntu, the zombie below.
+- The last full local gate was at 80a23bb7, `npm run verify` with 17 named test files: 223 tests, 223 passed, 21.7 minutes. The review rounds ran the changed files' tests instead.
+- 0097/C's shared `git` settings (`CONFIG` in `src/braids/gitio.ts`) reach the worker thread: `gitAsync` passes them through `runProcess`, by reading the merged file.
+- A process is dead on Linux too when its worker thread stops: `board-offthread.test.ts` in WSL (Ubuntu, Node 22.23.4), 5 tests, 5 passed; with the earlier assertion 1 of the 5 fails there, as in CI. It stays a zombie until the board exits, because the thread that would have collected it is gone.
+- A limit pause waits for a braid with an unasked thread and comes at the refresh after (`board-steer`), and the size valve skips its coordinator (`board-valve`): each fails with its condition taken out of the build.
+- `run/setup.mjs side` builds the checkout itself: a file and a line put into `dist` beforehand were not in the side it made.
 - The loop-delay line comes once a minute and shows a blocking step: `board-offthread.test.ts`; live lines in the logs of the B runs, for example `event loop delay: p99 73 ms, max 2188 ms`.
 - No synchronous `git`, `gh` or `t3` and no synchronous static read in a refresh, its steps and a page request: `board-loop.test.ts`; on main it lists the synchronous `git` calls of the snooze record and the hand-off lookup and the static file's two reads.
 - The review's round: 7 test files, 95 tests, 95 passed (`board-loop`, `board-offthread`, `programmes`, `board-no-false-stalls`, `board-hold-all`, `snooze`, `git-pin`), then 7 more, 167 tests, 167 passed (`board-steer`, `board-stop`, `board-hold-go`, `lanes`, `board-valve`, `t3`, `programme-switch`). The full gate wasn't run again; CI runs every test.
@@ -82,7 +92,7 @@ Needs the user: none
 
 - Box 3: that `/` and `/api/metrics` are now under 1 s at p99 is inferred from the cause, not measured. If they aren't, this needs another round.
 - That the branch is faster than main: not decided, one run each at different loads.
-- assumed: the new worker thread behaves on Linux as on Windows; the tests ran on Windows only, CI runs them on Ubuntu.
+- The worker thread on Linux: CI's Ubuntu run at cfad4b9c passed all tests but one, which found a difference: the killed process stays a zombie there (above). assumed: a zombie per lost call does no harm.
 - inferred: killing a process whose worker thread stopped does no more harm than its timeout did, which killed it the same way.
 - The first runs of the new `braid board` test used my real home folder: it wrote a board address file there and removed it when it stopped. It uses a temporary home now; I found nothing left behind.
 - The valve's read of T3's database was left out of every run.
