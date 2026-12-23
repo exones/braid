@@ -41,6 +41,13 @@ if ($Stray) {
   Write-Error "Unexpected argument(s): $($Stray -join ' '). Name several test files comma-separated: -Tests test/a.test.ts,test/b.test.ts"
   exit 1
 }
+# npm passes `-Tests a,b` through pwsh -File as one string: split on commas and spaces.
+$explicit = @($Tests | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+# A list that came out empty (a quoting slip) would otherwise fall through to the picker, which can run every test.
+if ($PSBoundParameters.ContainsKey('Tests') -and -not $explicit.Count) {
+  Write-Error '-Tests is empty: name the files or drop the switch.'
+  exit 1
+}
 $pickerArguments = @{ RepositoryRoot = $repoRoot }
 if ($Base) { $pickerArguments.Base = $Base }
 if ($List) {
@@ -48,8 +55,6 @@ if ($List) {
   & (Join-Path $PSScriptRoot 'Select-Tests.ps1') @pickerArguments | Out-Null
   exit 0
 }
-# npm passes `-Tests a,b` through pwsh -File as one string: split on commas and spaces.
-$explicit = @($Tests | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
 if ($explicit.Count) {
   if ($Full -or $All) {
     Write-Error '-Tests cannot be combined with -Full or -All.'

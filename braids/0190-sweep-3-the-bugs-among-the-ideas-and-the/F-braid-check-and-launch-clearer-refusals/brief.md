@@ -1,0 +1,56 @@
+---
+id: '0190/F'
+title: "braid check and launch: clearer refusals and warnings"
+status: Planned
+labels: ["kind:task", "tier:M"]
+dependencies: []
+order: 60
+---
+
+## Goal
+
+braid check warns about unticked boxes beside a finished report and about unknown or circular dependencies, and names a misspelt heading; braid launch says which roles exist and how to start a queued braid marked Working.
+
+Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
+
+## Start here
+
+- `braids/0190-sweep-3-the-bugs-among-the-ideas-and-the/triage.md`: the rows with verdict `fix -> 0190/F`, each with what is wrong, where, and the shape of the fix.
+- `braid inbox show <id>` for each entry's full text (once taken, `braid inbox --all` finds them). For an id with a part number, only that part is this strand's.
+
+## Change
+
+- 2026-11-24-zfcm(1), braid check warns about unticked boxes (2h): `src/braids/check.ts`
+- 2026-12-22-xzc8, First launch refused for a queued braid marked Working (2h): `src/commands/queue.ts`
+- 2026-12-04-luud(1), Launch with an unknown role prints only usage (0.5h): `src/commands/launch.ts`
+- 2026-12-06-97hb(1), Impact section check gives no heading hint (0.5h): `src/braids/evidence.ts`
+- 2026-12-06-97hb(2), Goal without strands has its report checked (0.5h): `src/braids/check.ts`
+- 2026-12-04-m0fi(2), Check dependencies for unknown braids and circles (3h): `src/braids/check.ts`
+- 2026-12-23-0cxt, launch checks only --child when --thread is given too (1h, from the live check of #681): `src/commands/thread-check.ts`, `src/commands/thread-flags.ts`
+- One commit per entry or per group of related ones, its message naming the ids.
+- Shared: `braid check`'s warnings, run by CI and by every project.
+
+## Already decided
+
+- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: 0187/C (CLI wording and small records) changed check.ts, evidence.ts, queue.ts and launch.ts.
+- See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
+- The new findings are warnings, not errors: existing briefs in every project must still pass.
+- xzc8: message only. Letting such a launch through is the user's call (D0171.3).
+- 0135/A and 0097 also change src/commands/launch.ts: keep the hunk to the role message.
+
+## Out of scope
+
+- Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
+
+## Completion
+
+- [ ] Each listed entry is fixed, or the report says why not and where it goes
+  Proof: report.md maps all 7 ids to a commit, or to a reason and a new verdict.
+- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+  Proof: the test names in report.md's Verified section, with the red run on the old code.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
