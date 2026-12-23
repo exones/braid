@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T06:38:07.852Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T06:39:23.181Z",
+      "by": "pm",
+      "text": "I recommend A, with one condition: a remembered 'T3 has no such thread' never decides that an agent is not running when braid holds, pauses, releases or cleans; there it asks T3 again. B is simpler, but the board would ask T3 about hundreds of old records at every read. Not urgent: only 0097/D and 0097/E wait for it. It is yours because it is a third fix round."
     }
   ]
 }
