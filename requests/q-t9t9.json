@@ -1,0 +1,23 @@
+{
+  "code": "q-t9t9",
+  "item": "0195",
+  "kind": "review",
+  "text": "review PR #729 at 2b527fe",
+  "context": "Project braid, story 0195 (A PM with a long message queue clears it in one turn), run in the fast lane.\n\nPR 729 adds one rule to the programme manager's skill. A PM with several messages waiting used to answer one old message per turn, so the user's messages waited for hours. Now it reads all of them in one turn, copies each to a worklist file, cancels it from the queue and works from the file, the user's first. Partly read messages and any that may be the user's stay in the queue, because the queue tool shows neither sender nor attachments.\n\nChecked: four reviews, the last with nothing blocking at the final head; CI green on Windows and Ubuntu at that head. Not checked live: no PM has followed the rule yet.\n\nTo know before merging: a message of the user's still takes a turn of its own later; an attachment from another sender would be lost on cancel; the rule is 172 words, over the PM's limit of about 160, because the PM set the last sentence word for word.\n\nIt changes a skill, so the merge is the user's. It unblocks telling the running PMs about the rule. Review: https://github.com/exones/braid/pull/729#issuecomment-8008910819",
+  "words": "cheerful banana",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A86f1b4f5-7e37-433d-bae8-1d988789f3f0%3Adelegate-task%3Ac447eb2c-8c49-4a15-adc9-c6cbcfae969a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:729",
+  "pr": 729,
+  "head": "2b527feac0a4246339f2347e75a119460729c8af",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:41:59.722Z",
+      "by": "coordinator"
+    }
+  ]
+}
