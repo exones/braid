@@ -14,7 +14,7 @@
   "to": "pm",
   "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
   "doneWhen": "pr:690",
-  "eta": "2026-12-23T06:37:27.383Z",
+  "eta": "2026-12-23T10:04:50.602Z",
   "events": [
     {
       "event": "opened",
@@ -33,6 +33,13 @@
       "by": "pm",
       "text": "2026-12-23T06:37:27.383Z",
       "reason": "the PM's live check of this PR is running; the merge follows when it passes"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T06:04:50.602Z",
+      "by": "pm",
+      "text": "2026-12-23T10:04:50.602Z",
+      "reason": "the live check found one fault in the saved thresholds; fix, CI and a short re-check come first"
     }
   ]
 }
