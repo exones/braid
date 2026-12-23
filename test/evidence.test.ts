@@ -259,4 +259,9 @@ test("an unknown dependency and a circle of dependencies warn (m0fi)", () => {
   assert.deepEqual(checkAll(root).errors, []);
   // A Done item releases its dependants: no circle, and its own dependencies hold nothing.
   assert.deepEqual(warned(files("Done")), []);
+  // A circle of finished items holds nothing; one with an unfinished member still warns.
+  const pair = (first: string, second: string) => ({ "braids/0001-a/brief.md": item("0001", first, "0002"), "braids/0002-b/brief.md": item("0002", second, "0001") });
+  assert.deepEqual(warned(pair("Dropped", "Dropped")), []);
+  assert.deepEqual(warned(pair("Dropped", "Done")), []);
+  assert.equal(warned(pair("Dropped", "To Do")).length, 1);
 });

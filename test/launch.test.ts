@@ -113,7 +113,7 @@ test("a worker launch on a started braid in its programme's line is refused; a r
   const commits = () => git(root, "rev-list", "--count", "origin/pm/demo").trim();
   const before = commits();
   // Marked Working but never launched: the refusal says so and names the way out (xzc8).
-  await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 is marked Working and stands in the line of pm\/demo, at place 1 of 1, but the record has no start for it: it was never launched; braid unqueue 0001 takes it out of the line, then launch it; nothing was started/);
+  await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 is marked Working and stands in the line of pm\/demo, at place 1 of 1, but the record as this checkout has it holds no start for it \(a start made on another machine and not fetched doesn't show\): if it was never launched, braid unqueue 0001 takes it out of the line, then launch a Planned strand; nothing was started/);
   const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, event: object) => unknown };
   recordEvent(root, "0001/A", { kind: "started", at: NOW.toISOString(), thread: null, branch: "braid/0001/A-first-one" });
   await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 has started and stands in the line of pm\/demo, at place 1 of 1: wait for the PM's continue \(braid queue --take takes it out\); a reviewer or researcher may still launch; nothing was started/);

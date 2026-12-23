@@ -51,7 +51,7 @@ Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
   Proof: the test names in report.md's Verified section, with the red run on the old code.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [x] The worker gate from BRAID.md passes
+- [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
