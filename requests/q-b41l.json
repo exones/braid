@@ -27,6 +27,12 @@
       "by": "pm",
       "text": "2026-12-23T21:56:42.328Z",
       "reason": "the live check of #723 runs now, then the user's merge"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T20:39:03.941Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #723 at 54d52ac457db78cf3ffc7d95d31d8b68c5357c8a. A merged PR that braid already knows is no longer asked for again, so commands in a large project start fewer GitHub calls (in the check 13 became 8). It reverses an earlier decision, D0187.1. No skill files, CI green. One rare new fault: braid accept can refuse a finished braid that had an early PR, when its strand and final PRs are older than the newest 500 and were never recorded as done; it refuses, it merges nothing wrong, and the fix goes into #725. I recommend merging."
     }
   ]
 }
