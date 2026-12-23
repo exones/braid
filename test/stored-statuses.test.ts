@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
+import { canForceDrop } from "../web/src/dropForce.ts";
 
 // 0162/A: stored statuses in the board's words (Backlog, Planned, Working, Done, Dropped), the older words still read,
 // and the moves made from any checkout: braid backlog, braid drop --why and --undo, recorded on braid-requests.
@@ -238,6 +239,27 @@ test("braid drop refuses an item with a running agent or an open PR, naming them
   assert.match((await moves.dropCommand(root, ["0001", "--why", "not needed", "--force"], { gh: noGh, t3: t3Down })).stdout, /^0001: Working → Dropped/);
   assert.match((await moves.dropCommand(root, ["0002", "--why", "not needed", "--force"], openPr)).stdout, /^0002: Working → Dropped/);
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo", "--force"], D), /usage: braid drop/);
+});
+
+test("the board offers Drop anyway after each refusal --force passes, and after no other", async () => {
+  const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Working") });
+  const refusal = (args: string[], src: Src) => moves.dropCommand(root, args, src).then(() => assert.fail("dropped"), (e: Error) => e.message);
+  const drop = ["0001", "--why", "not needed"];
+  const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
+  const passable: [RegExp, Src][] = [
+    [/has work under way/, { gh: () => ok([]), t3: t3With([{ threadId: "w", status: "running" }], { w: "0001" }) }],
+    [/GitHub could not be read/, { gh: noGh, t3: t3With() }],
+    [/T3 could not be read/, { gh: () => ok([]), t3: t3Down }],
+  ];
+  for (const [which, src] of passable) {
+    const message = await refusal(drop, src);
+    assert.match(message, which);
+    assert.equal(canForceDrop(message), true, message);
+  }
+  // The usage line names [--force] and is no refusal to pass with it.
+  const usage = await refusal(["0001"], D);
+  assert.match(usage, /usage: braid drop/);
+  assert.equal(canForceDrop(usage), false, usage);
 });
 
 test("a dropped dependency holds its dependants, and next, start and the board say why", async () => {

@@ -34,13 +34,17 @@ One small PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`.
 
 - Any other refusal, dialog or wording.
 
+## Plan
+
+Move the board's rule into `web/src/dropForce.ts` (match the words every `--force`-passable refusal ends with: `drop it anyway with --force`), use it in `Lanes.tsx`, test it in `test/stored-statuses.test.ts` against the thrown messages, and fix the two docs.
+
 ## Completion
 
-- [ ] The board offers Drop anyway after each of the three refusals, and not after another error
+- [x] The board offers Drop anyway after each of the three refusals, and not after another error
   Proof: a test that takes the messages `braid drop` throws (work under way, GitHub not read, T3 not read) and one other refusal; it fails with today's rule.
-- [ ] `docs/board.md` and `docs/braids-format.md` name the refusal
+- [x] `docs/board.md` and `docs/braids-format.md` name the refusal
   Proof: the diff.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: `npm run verify` on the few tests the change reaches (one local run, the machine is overloaded); CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
