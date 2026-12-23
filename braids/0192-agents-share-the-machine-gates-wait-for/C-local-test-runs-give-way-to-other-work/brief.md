@@ -33,6 +33,8 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
 
 - The user, 2026-12-23: test suites run in CI; locally only the type check and the one test file being worked on, "one at a time and at low priority". The PM proposed at most 6 files at once.
 - Starts after 0192/B (CI runs the test suites; this computer runs the type check).
+- Bursts of short-lived processes are a harm of their own (the PM, 2026-12-23; the braid's brief, "Already decided"). So the low priority is set without starting extra helper processes, nothing kills a process, and nothing lists or watches all processes. The report also says how many processes one test file and a run of 6 start, read in the code or taken from CI, never measured here, and what fewer files at once changes about that. It names one more source for the recommendation: a waiting `braid gate` on Windows asks PowerShell for a killed gate's children, once and then every 30 seconds while that fails.
+- Until the PM lifts it: no process is stopped, no process lists, no command loops and no parallel bursts on this computer.
 - The number of gate slots doesn't change in this strand: it affects every project that uses `braid gate`, and the PM decides on the recommendation.
 - The stop on local tests (the user, 2026-12-23) holds, the single test file included, until the PM says `Tests allowed again`. Until then CI on a draft PR is the only test run.
 
