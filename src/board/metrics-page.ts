@@ -137,9 +137,11 @@ const rolesOf = (calls: readonly EffectiveCall[]): Record<string, number> => {
   return out;
 };
 
+/** As `braid stats --metric cold`: over the calls only; a T3 per-turn total says nothing about a cold re-read. */
 const coldShare = (calls: readonly EffectiveCall[]): number => {
-  const total = sum(calls.map((c) => c.effective));
-  return total > 0 ? sum(calls.filter((c) => c.granularity === "call" && isCold(c)).map((c) => c.effective)) / total : 0;
+  const per = calls.filter((c) => c.granularity === "call");
+  const total = sum(per.map((c) => c.effective));
+  return total > 0 ? sum(per.filter(isCold).map((c) => c.effective)) / total : 0;
 };
 
 /** The By braid table: usage split by role, strands merged in the range, usage per merged strand, fix rounds, cold re-reads. */

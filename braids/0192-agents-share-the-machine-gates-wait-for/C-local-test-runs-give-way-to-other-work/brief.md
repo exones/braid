@@ -24,6 +24,7 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
 ## Change
 
 - `scripts/Test-Node.ps1`: outside CI, the test run and the processes it starts have a low priority (on Windows below normal or idle; on Linux a raised nice value), and `--test-concurrency` is the smaller of 6 and half the cores. With `CI` set, nothing changes.
+- `scripts/Test-Node.ps1`: a test file named on the command line that doesn't exist stops the run with an error naming it, before any test starts. Today `npm run test -- <wrong name>` runs every suite. `BRAID.md` and `docs/development.md` warn about it; the warnings go.
 - `docs/development.md` and a decision row: the priority, the number and why.
 - The report compares one gate slot with two, for the coordinator's recommendation to the PM: what `braid gate` runs in this repository once its worker gate is the type check, what it runs in other projects, how long a run waits with one, and what a type check waiting behind another project's long gate means.
 - Shared: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify`, `npm run verify:full` and CI.
@@ -37,7 +38,7 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
 
 ## Out of scope
 
-- `src/commands/gate.ts`, the slot count, a memory cap, CI's own concurrency, `.agents/skills/`, `BRAID.md`.
+- `src/commands/gate.ts`, the slot count, a memory cap, CI's own concurrency, `.agents/skills/`, `BRAID.md` beyond that one warning.
 
 ## Completion
 
@@ -45,6 +46,8 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
   Proof: a new test starts the script on a small test file that records its own priority (`os.getPriority()`), once with `CI` unset and once with it set, and passes on both CI systems; with the priority line removed, it fails (shown by a CI run of a scratch commit, or by the code before the change).
 - [ ] Outside CI at most 6 test files run at once, fewer on a computer with under 12 cores; in CI nothing changes
   Proof: a new test reads the arguments the script gives `node` for a small and a large core count, and with `CI` set.
+- [ ] `npm run test -- <a file that doesn't exist>` fails, names the file and starts no test; options and existing files work as before
+  Proof: a new test; it fails before the change and passes after, shown by CI.
 - [ ] A test run that fails, or is stopped, still gives its exit code and cleans its temp folder as before
   Proof: the existing tests of the script pass in CI; a new one covers the exit code through the low-priority start.
 - [ ] report.md compares one gate slot with two, each claim measured or marked assumed or inferred

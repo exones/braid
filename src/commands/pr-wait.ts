@@ -5,7 +5,7 @@
 // minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.
 import { runGh, type GhRunner } from "../board/github.js";
 import { normaliseId, UsageError } from "./usage-error.js";
-import { itemBranch, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
+import { braidIdHint, itemBranch, ownRepo, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
 import { ciChecks } from "./coordinate.js";
 import { parse, str } from "./args.js";
 
@@ -58,10 +58,16 @@ interface Check {
   readonly url: string;
 }
 
-/** When a run started; a queued re-run has none (or GitHub's zero date), and counts as the newest. */
+/**
+ * When a run started. A queued or running re-run has none (or GitHub's zero date) and counts as the newest; a finished
+ * run with none counts as the oldest, so it never outranks a newer run of the same check (0187/A, fzoz).
+ */
 function startedOf(r: Rollup): number {
   const t = Date.parse(r.startedAt ?? "");
-  return Number.isNaN(t) || /^0001-/.test(r.startedAt ?? "") ? Number.POSITIVE_INFINITY : t;
+  if (!Number.isNaN(t) && !/^0001-/.test(r.startedAt ?? "")) {
+    return t;
+  }
+  return r.status !== undefined && r.status.toUpperCase() === "COMPLETED" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -120,7 +126,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   const { positionals, values } = parse("braid pr wait", args, { head: { type: "string" }, timeout: { type: "string" }, item: { type: "string" } });
   const ref = positionals.length === 1 ? parsePrRef(positionals[0] ?? "") : null;
   if (ref === null) {
-    throw new UsageError(usage);
+    throw new UsageError(braidIdHint(positionals[0] ?? "") ?? usage);
   }
   const number = String(ref.number);
   const itemId = str(values, "item");
@@ -151,7 +157,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
     }
     const view = viewOf(r.stdout);
     if (view !== null && expect !== null) {
-      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch);
+      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch, ref.repo === null ? null : ownRepo(root));
       if (why !== null) {
         return { code: 2, stdout: `no answer: ${why}\n` };
       }
