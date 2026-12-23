@@ -1,0 +1,57 @@
+---
+id: '0192/C'
+title: "Local test runs give way to other work"
+status: Planned
+labels: ["kind:task", "tier:M", "ask:architecture"]
+dependencies: ['0192/B']
+order: 30
+---
+
+## Goal
+
+A local test run in this repository gives way to everything else on the computer: it starts at low process priority on Windows and Linux, and runs at most 6 test files at once instead of half the cores (12 on this computer). The strand also gives the facts for deciding between one gate slot and two.
+
+Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
+
+## Start here
+
+- `scripts/Test-Node.ps1`: `npm run test`; it caps `--test-concurrency` at half the cores unless `CI` is set, and starts `node`.
+- `scripts/Verify.ps1`: how the gate starts the tests.
+- `test/pester/`: how scripts are tested; new script tests are Pester 5 suites.
+- `src/commands/gate.ts`, `docs/decisions.md` D-gate-slots and D0192.1: the two gate slots.
+- `docs/development.md`, "The gates".
+
+## Change
+
+- `scripts/Test-Node.ps1`: outside CI, the test run and the processes it starts have a low priority (on Windows below normal or idle; on Linux a raised nice value), and `--test-concurrency` is the smaller of 6 and half the cores. With `CI` set, nothing changes.
+- `docs/development.md` and a decision row: the priority, the number and why.
+- The report compares one gate slot with two, for the coordinator's recommendation to the PM: what `braid gate` runs in this repository once its worker gate is the type check, what it runs in other projects, how long a run waits with one, and what a type check waiting behind another project's long gate means.
+- Shared: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify`, `npm run verify:full` and CI.
+
+## Already decided
+
+- The user, 2026-12-23: test suites run in CI; locally only the type check and the one test file being worked on, "one at a time and at low priority". The PM proposed at most 6 files at once.
+- Starts after 0192/B (CI runs the test suites; this computer runs the type check).
+- The number of gate slots doesn't change in this strand: it affects every project that uses `braid gate`, and the PM decides on the recommendation.
+- The stop on local tests (the user, 2026-12-23) holds, the single test file included, until the PM says `Tests allowed again`. Until then CI on a draft PR is the only test run.
+
+## Out of scope
+
+- `src/commands/gate.ts`, the slot count, a memory cap, CI's own concurrency, `.agents/skills/`, `BRAID.md`.
+
+## Completion
+
+- [ ] Outside CI a test run and the test processes under it have a low priority, on Windows and on Linux; in CI the priority is unchanged
+  Proof: a new test starts the script on a small test file that records its own priority (`os.getPriority()`), once with `CI` unset and once with it set, and passes on both CI systems; with the priority line removed, it fails (shown by a CI run of a scratch commit, or by the code before the change).
+- [ ] Outside CI at most 6 test files run at once, fewer on a computer with under 12 cores; in CI nothing changes
+  Proof: a new test reads the arguments the script gives `node` for a small and a large core count, and with `CI` set.
+- [ ] A test run that fails, or is stopped, still gives its exit code and cleans its temp folder as before
+  Proof: the existing tests of the script pass in CI; a new one covers the exit code through the low-priority start.
+- [ ] report.md compares one gate slot with two, each claim measured or marked assumed or inferred
+  Proof: the comparison in report.md, with the source of each number.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the type check's exit code in report.md's Verified section; CI's full suite on the PR's head is the test proof.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

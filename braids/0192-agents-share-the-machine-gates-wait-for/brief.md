@@ -28,6 +28,8 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 
 **Split (the PM's Go, 2026-12-23):** the `braid gate` code, its tests and the docs that describe it are this braid's own work and go into `main` first, through an early PR (#685). The skill lines are 0192/A, once 0093/A (Skills, tree and test keep personal data out) is in `main`.
 
+**Added by the PM as the user's proxy, 2026-12-23,** on the user's words "For those tests, can we trust CI for that? Because we can just trigger CI" and "Ci rule yes": 0192/B (CI runs the test suites; this computer runs the type check) puts that rule in `BRAID.md` and this repository's docs, and goes to `main` early through a PR of its own; 0192/C (Local test runs give way to other work) then makes local test runs light. The skill lines (0192/A) also go to `main` early, in PR #713.
+
 - `src/commands/gate.ts`:
   - **A slot is held until the gate's command has ended too.** The slot file also records the process id of the command `braid gate` started; a slot is taken over only when both are gone. Today a `braid gate` killed outright frees its slot while its tests run on, so three can run.
   - **`braid gate -- <command>`** runs that command under a slot instead of the one in `BRAID.md`. For a gate that needs its own arguments (this repository's `npm run verify -- -Tests <files>`), a path-scoped gate, or another full test suite or build.
@@ -58,7 +60,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 ## Out of scope
 
 - A setting for the number of gate slots, a memory cap, machine load on the board, a call that starts and stops a demo board.
-- `BRAID.md`, `AGENTS.md`, `CLAUDE.md`, and other projects' files.
+- `CLAUDE.md` and other projects' files; `BRAID.md` and `AGENTS.md` beyond the rule of 0192/B.
 - Focused runs of a few test files: they take no slot.
 
 ## Failure modes
@@ -85,6 +87,10 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+- [ ] In this repository agents leave test suites to CI: `BRAID.md` and the docs say so, and the worker gate is the type check
+  Proof: 0192/B's boxes and its PR into `main`.
+- [ ] A local test run in this repository has a low priority and runs at most 6 test files at once, and the PM has a recommendation on one gate slot or two
+  Proof: 0192/C's boxes; the recommendation as a request to the PM with its answer.
 
 ## Autonomy
 
