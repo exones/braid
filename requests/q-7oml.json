@@ -27,6 +27,12 @@
       "by": "coordinator",
       "text": "2026-12-23T02:39:06.470Z",
       "reason": "0190/B (Answers and notices reach an agent once, and say how old they are) is in the early PR #681: reviewed, CI green; it waits only for the live check and merge by the PM. You need #681 in main, not all of 0190, which goes on for longer."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T01:42:38.842Z",
+      "by": "coordinator",
+      "text": "replaced by shiny-panda-56r2"
     }
   ]
 }

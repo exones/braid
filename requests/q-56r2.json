@@ -1,0 +1,19 @@
+{
+  "code": "q-56r2",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/B (Changed and late answers) starts once PR #681 (0190/B, answers and notices reach an agent once) is in main",
+  "words": "shiny panda",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0190",
+  "doneWhen": "pr:681",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:42:38.842Z",
+      "by": "coordinator"
+    }
+  ]
+}
