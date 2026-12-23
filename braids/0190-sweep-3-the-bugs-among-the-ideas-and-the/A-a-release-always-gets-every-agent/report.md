@@ -7,7 +7,7 @@ Both entries are fixed (they share `goAfter`, the board's own late go text in `s
 | Entry | What was wrong, and the fix |
 | --- | --- |
 | 2026-12-21-1hjd | The board's checks around a hold send read the holds primed at the tick's start, so a `braid release` in another process was unseen and Hold texts went out after its Go. The checks now read the record again, and once more when that read fails (a failed read counted as unknown, so no go followed). The signed-in path also stopped threads without a check, so a release during the stops left them stopped: the board now checks before stopping, and sends a go again to a thread it stopped for a hold released meanwhile. |
-| 2026-12-21-kkky(5) | Only a programme's release told a never started braid's coordinator to start nothing. Every release does now (`sendGo` and `goAfter`). The text now also lets planning go on: "start none of its items until your PM's or the user's Start. Go on with any planning you were doing; otherwise end your turn." `goAfter` reads the statuses with the record and PRs over the stored words, so a braid started only on the record is not called never started. A Done or Dropped braid is still left out of the release only on a programme's release, as before. |
+| 2026-12-21-kkky(5) | Only a programme's release told a never started braid's coordinator to start nothing. Every release does now (`sendGo` and `goAfter`). The text now also lets planning go on: "start none of its items until your PM's or the user's Start. Go on with any planning you were doing; otherwise end your turn." `goAfter` reads the statuses with the whole record (strands' entries too, the board's copy under it) and the PRs over the stored words, so a braid or a strand started only on the record is not called never started. It decides this as `sendGo` does (`withStatuses`, then `idleOf`); only where the record and PRs are read from differs (the board's read, so no `gh` call in a refresh). A Done or Dropped braid is still left out of the release only on a programme's release, as before. |
 
 The late go also reads the braid's last move on the record: a braid moved to the backlog meanwhile gets the backlog text (the PM too), a dropped one gets nothing.
 
@@ -30,6 +30,7 @@ See Verified.
 - nothing
 
 For later items:
+- A braid dropped and released during the sends gets nothing from the board's late go, so a hold text already on its way to the PM stays its last message: a short release line to the PM would be truer.
 - The hold test files are slow on a loaded Windows machine (`test/programme-switch.test.ts` took 17 minutes once): splitting them would keep a local gate under the tool's limit.
 
 Needs the user: none
@@ -46,9 +47,11 @@ Needs the user: none
 - Review round 1, green: the same tests and the `1hjd` ones, 11 passed, 0 failed.
 - `npm run verify -- -Tests` with 11 files (`board-hold-all`, `programme-switch`, `board-hold-go`, `board-steer`, `board-stop`, `board-acting`, `board-wake`, `holds`, `hold-record`, `board-line`, `board-lane-moves`): docs gate, typecheck, build passed; 230 tests, 225 passed, 5 failed (3 in `board-hold-go`: a test's partial board data has no `github`; 2 in `programme-switch`: an assertion matched the new "Go on with any planning"). Both fixed.
 - `npm run verify -- -Tests test/board-hold-go.test.ts,test/programme-switch.test.ts,test/board-hold-all.test.ts`: docs gate, typecheck, build passed; 102 tests, 102 passed, 0 failed.
+- Review round 2, red on 648e8a77: the test with a strand started only on the record failed with "never started"; the one with no strand started passed, as it should.
+- `npm run verify -- -Tests test/board-hold-all.test.ts,test/programme-switch.test.ts,test/board-hold-go.test.ts` after the round 2 fix: docs gate, typecheck, build passed; 104 tests, 104 passed, 0 failed.
 
 ## Assumed or not checked
 
 - assumed: the other test files the picker suggests (47 in round 1), the full suite, Ubuntu and the Pester suites are left to CI.
-- inferred: the 8 files that passed in the 11-file run are unaffected by the two later changes (an optional chain for partial test data, one test assertion).
+- inferred: the other 8 files of the 11-file run, which passed there, are unaffected by the later changes (the late go after a release, partial test data, one test assertion).
 - not checked: against a real T3 (the tests use a fake one).

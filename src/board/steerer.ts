@@ -610,10 +610,13 @@ ${c.pause.provider ?? ""}`;
       await prime();
     }
   };
-  /** A braid's last move on the record as it is now (`braid backlog`, `braid drop` and `braid start` may run in another process). */
-  const lifeNow = async (root: string): Promise<(braid: string) => Lifecycle | undefined> => {
+  /**
+   * The whole record as it is now, braids' and strands' entries (`braid backlog`, `braid drop` and `braid start` may run in another
+   * process), over the tick's copy for what a failed read leaves out.
+   */
+  const lifeNow = async (root: string): Promise<ReadonlyMap<string, Lifecycle>> => {
     const fresh = await loadLifecycleAsync(root).catch(() => undefined);
-    return (braid) => fresh?.get(braid) ?? seenOf(root)?.good.sig.lifecycle?.get(braid);
+    return new Map([...(seenOf(root)?.good.sig.lifecycle ?? []), ...(fresh ?? [])]);
   };
   const seenOf = (root: string): Seen | undefined => [...latest.values()].find((s) => s.project.root === root);
   /**
@@ -651,8 +654,9 @@ ${c.pause.provider ?? ""}`;
     }
     const limit = list.find((q) => reasonOf(q) === "limit");
     const waiting = limitReaches(limit).has(t.thread) ? (limit?.provider ?? null) : null;
-    const life = (await lifeNow(root))(braid);
-    const moved = lastMove(life)?.kind;
+    const life = await lifeNow(root);
+    // The braid's own entry: only its move puts a braid in the backlog or drops it (`statusOf`).
+    const moved = lastMove(life.get(braid))?.kind;
     if (moved === "dropped") {
       return;
     }
@@ -663,9 +667,9 @@ ${c.pause.provider ?? ""}`;
     // A braid back in its programme's line is told to start nothing (0171).
     const read = (await readPlans(root).catch(() => [])).find((r) => r.plan !== null && planRuns(r.plan) && r.plan.queue.some((e) => e.braid === braid));
     const line = read?.plan == null ? null : { braid, slug: read.slug, place: read.plan.queue.findIndex((e) => e.braid === braid) + 1, moved: false };
-    // The statuses with the record and the PRs over the stored words, as `sendGo` reads them (`live`).
+    // Never started as `sendGo` reads it (`live`, then `idleOf`): the whole record and the PRs over the stored words, strands too.
     const good = seenOf(root)?.good;
-    const itsBraid = (good?.braids ?? []).filter((b) => b.number === braid).map((b) => withStatuses(b, new Map(life === undefined ? [] : [[braid, life]]), good?.github?.prs ?? new Map()));
+    const itsBraid = (good?.braids ?? []).filter((b) => b.number === braid).map((b) => withStatuses(b, life, good?.github?.prs ?? new Map()));
     const unstarted = t.kind === "coordinator" && waiting === null && idleOf(itsBraid).get(braid) === "unstarted";
     await send(root, t.thread, unstarted ? goUnstartedText(braid, "user") : line !== null && t.kind === "coordinator" && waiting === null ? goLineText(braid, line, "user") : goText(t, braid, "user", waiting));
   };
@@ -691,7 +695,7 @@ ${c.pause.provider ?? ""}`;
         return l?.provider == null ? [] : [{ braid: b, provider: l.provider }];
       });
       const life = await lifeNow(root);
-      const moved = (kind: "backlog" | "dropped") => (b: string): boolean => lastMove(life(b))?.kind === kind;
+      const moved = (kind: "backlog" | "dropped") => (b: string): boolean => lastMove(life.get(b))?.kind === kind;
       const backlog = released.filter(moved("backlog"));
       const go = released.filter((b) => !moved("backlog")(b) && !moved("dropped")(b));
       if (backlog.length > 0) {

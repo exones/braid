@@ -1052,3 +1052,34 @@ test("a braid started only on the record gets a go on, not \"never started\", wh
   assert.doesNotMatch(mine.join("\n"), /never started/);
   assert.match(mine.at(-1) ?? "", /Go on where you left off/);
 });
+
+for (const started of [true, false]) {
+  const then = started ? "a strand started only on the record: the go" : "no strand started: \"never started\"";
+  test(`a braid with a strand, ${then} is its coordinator's last word after a release during the sends`, async () => {
+    const root = project();
+    mkdirSync(join(root, "braids/0064-a/A-s"), { recursive: true });
+    writeFileSync(join(root, "braids/0064-a/A-s/brief.md"), brief("0064/A", "To Do"));
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "strand");
+    if (started) {
+      const { recordEvent } = await load("../dist/braids/lifecycle.js");
+      recordEvent(root, "0064/A", { kind: "started", at: iso(-10), thread: null, branch: "braid/0064/A-s" });
+    }
+    const base = snapshot("a");
+    const t3 = { ...base, idleCoordinators: new Map([...base.idleCoordinators, ["0064", { id: "co4-a", link: null, provider: "claude", model: null }]]) };
+    let release = false;
+    const run = board([{ name: "a", root, t3: () => t3 }], {
+      onSend: (thread) => {
+        if (release && thread === "co4-a") {
+          release = false;
+          run.t3.sends.push(...releaseElsewhere(root, ["--all"]));
+        }
+      },
+    });
+    await press(root, t3, { all: true, words: "stop" });
+    release = true;
+    await run.tick(later(0));
+    const last = run.t3.sends.filter((x) => x.thread === "co4-a").at(-1)?.input ?? "";
+    assert.match(last, started ? /^Go from .*Go on where you left off/s : /^Go from .*never started/s);
+  });
+}
