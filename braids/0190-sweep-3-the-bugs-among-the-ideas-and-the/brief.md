@@ -31,6 +31,7 @@ A user can try after it: release a hold from the command line right after settin
 | E accept, F check and launch, G programme card and metrics | after 0187 is in main, side by side |
 | H scratch runs and T3 | after 0097's early PR (0097/A and 0097/B) is in main |
 | I clean and requests | after 0088 and 0097/C are in main |
+| K the board's sign-in token never stays in the address (added after #681) | now, by itself |
 | J docs | last |
 
 ## Already decided
