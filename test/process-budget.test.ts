@@ -175,7 +175,7 @@ test("without BRAID_TRACE_PROCESSES the trace writes nothing", async () => {
 // Exact, like the read budgets: the commands write to the copy, never to the shared fixture.
 const WRITING: { name: string; setup: string[][]; args: string[]; before: number; total: number }[] = [
   { name: "note", setup: [["note", "--idea", "an earlier idea"]], args: ["note", "--idea", "an idea"], before: 4, total: 7 },
-  { name: "ask", setup: [["ask", "0001", "earlier", "--kind", "question", "--context", "c"]], args: ["ask", "0001", "what now", "--kind", "question", "--context", "c"], before: 6, total: 14 },
+  { name: "ask", setup: [["ask", "0001", "earlier", "--kind", "question", "--context", "c"]], args: ["ask", "0001", "what now", "--kind", "question", "--context", "c"], before: 5, total: 13 },
 ];
 for (const w of WRITING) {
   test(`braid ${w.name} starts the git processes of its budget before its first write and in all`, () => {

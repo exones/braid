@@ -11,7 +11,7 @@ order: 60
 
 braid check warns about unticked boxes beside a finished report and about unknown or circular dependencies, and names a misspelt heading; braid launch says which roles exist and how to start a queued braid marked Working.
 
-Expected size: 6 entries, about 8.5 h of work by triage.md's estimates.
+Expected size: 7 entries, about 9.5 h of work by triage.md's estimates.
 
 ## Start here
 
@@ -26,6 +26,7 @@ Expected size: 6 entries, about 8.5 h of work by triage.md's estimates.
 - 2026-12-06-97hb(1), Impact section check gives no heading hint (0.5h): `src/braids/evidence.ts`
 - 2026-12-06-97hb(2), Goal without strands has its report checked (0.5h): `src/braids/check.ts`
 - 2026-12-04-m0fi(2), Check dependencies for unknown braids and circles (3h): `src/braids/check.ts`
+- 2026-12-23-0cxt, launch checks only --child when --thread is given too (1h, from the live check of #681): `src/commands/thread-check.ts`, `src/commands/thread-flags.ts`
 - One commit per entry or per group of related ones, its message naming the ids.
 - Shared: `braid check`'s warnings, run by CI and by every project.
 
@@ -44,7 +45,7 @@ Expected size: 6 entries, about 8.5 h of work by triage.md's estimates.
 ## Completion
 
 - [ ] Each listed entry is fixed, or the report says why not and where it goes
-  Proof: report.md maps all 6 ids to a commit, or to a reason and a new verdict.
+  Proof: report.md maps all 7 ids to a commit, or to a reason and a new verdict.
 - [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
