@@ -115,6 +115,78 @@ export function newLink(dir: string, listed: readonly string[], ask: (args: read
   return null;
 }
 
+/** What the reasons call a repository inside the folder: by its name in the terminal; `published` names nothing. */
+interface Kind {
+  readonly named: (name: string) => string;
+  readonly published: string;
+}
+const SUBMODULE: Kind = { named: (name) => `submodule ${name}`, published: "a submodule of it" };
+const IGNORED: Kind = { named: (name) => `the repository ${name} in an ignored folder`, published: "a repository in an ignored folder of it" };
+
+/** The ignored folders of one checkout still to look through for repositories (`ignoredRepository`); `name` is the checkout's in the reasons, `""` for the outermost. */
+interface Unread {
+  readonly dir: string;
+  readonly name: string;
+  readonly folders: readonly string[];
+}
+
+/** The ignored folders a NUL-separated `git status --ignored=matching` names: each by its top, nothing inside it. */
+const ignoredIn = (porcelainZ: string): string[] => porcelainZ.split("\0").filter((e) => e.startsWith("!! ") && e.endsWith("/")).map((e) => e.slice(3, -1));
+const notIgnored = (e: string): boolean => !e.startsWith("!! ");
+
+/**
+ * Why a repository in one of these ignored folders keeps the folder around it, or null (0088/Q): git deletes ignored folders whole and says nothing of a clone in
+ * them. Each folder is searched for a `.git`, never through a link nor in a `node_modules`; a repository found is judged as a submodule is, its own ignored
+ * folders after it. A folder that can't be opened keeps it too. This walks the disk (about 0.15 ms a folder), so it comes after every other check.
+ */
+export function ignoredRepository(unread: readonly Unread[]): string | null {
+  const queue = [...unread];
+  for (const { dir, name, folders } of queue) {
+    const stack = folders.filter((p) => !p.split("/").includes("node_modules"));
+    while (stack.length > 0) {
+      const p = stack.pop() as string;
+      const at = join(dir, p);
+      const shown = name === "" ? p : `${name}/${p}`;
+      let entries;
+      try {
+        // A link, also a Windows junction, is no folder here.
+        if (!lstatSync(at).isDirectory()) {
+          continue;
+        }
+        entries = readdirSync(at, { withFileTypes: true });
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code ?? "";
+        if (code === "ENOENT") {
+          continue;
+        }
+        return notePublic(`its ignored folder ${shown} can't be read (${code})`, "an ignored folder of it can't be read");
+      }
+      if (entries.some((e) => e.name.toLowerCase() === ".git")) {
+        const why = repositoryUnsafe(at, shown, queue);
+        if (why !== null) {
+          return why;
+        }
+        continue;
+      }
+      for (const e of entries) {
+        if (e.isDirectory() && e.name !== "node_modules") {
+          stack.push(`${p}/${e.name}`);
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** `submoduleUnsafe` for a repository found in an ignored folder. With a broken `.git`, git run there would answer for the checkout around it. */
+function repositoryUnsafe(dir: string, name: string, later: Unread[]): string | null {
+  const top = git(dir, ["rev-parse", "--show-toplevel"]);
+  if (top.status !== 0 || norm(top.stdout.trim()) !== norm(dir)) {
+    return notePublic(`${IGNORED.named(name)} can't be read (${top.status === 0 ? "git there answers for another checkout" : first(top)})`, `${IGNORED.published} can't be read`);
+  }
+  return submoduleUnsafe(dir, name, later, IGNORED);
+}
+
 /** What one listing of a checkout gives: its initialised submodules, and the new files and folders git names (`newLink`). */
 interface Listed {
   readonly subs: readonly string[];
@@ -125,11 +197,11 @@ interface Listed {
  * The gitlinks of the checkout at `dir`, as paths relative to `dir`, whose folder holds a `.git` (initialised submodules), and what is new in it; or the
  * reason to keep it: a submodule folder without `.git` that holds files, which `git status` doesn't report and `--force` would delete.
  */
-function submodules(dir: string, name = ""): Listed | { readonly why: string } {
+function submodules(dir: string, name = "", kind: Kind = SUBMODULE): Listed | { readonly why: string } {
   // One process for the index and the new folders: a checkout can have many submodules.
   const r = git(dir, ["ls-files", "-z", "--stage", "-v", "--cached", "--others", "--directory", "--exclude-standard"]);
   if (r.status !== 0) {
-    return { why: name === "" ? notePublic(`its worktree can't be read (${first(r)})`, "its worktree can't be read") : notePublic(`submodule ${name} can't be read (${first(r)})`, "a submodule of it can't be read") };
+    return { why: name === "" ? notePublic(`its worktree can't be read (${first(r)})`, "its worktree can't be read") : notePublic(`${kind.named(name)} can't be read (${first(r)})`, `${kind.published} can't be read`) };
   }
   const all = r.stdout.split("\0");
   // `? ` is what isn't in the index.
@@ -138,7 +210,7 @@ function submodules(dir: string, name = ""): Listed | { readonly why: string } {
   // file. A sparse checkout's `S` entries aren't on disk, so only one that is there may hide work.
   if (entries.some((e) => /^[a-z] /.test(e) || (e.startsWith("S ") && isFile(join(dir, e.slice(e.indexOf("\t") + 1)))))) {
     const hides = "has files git is told not to check for changes (assume-unchanged or skip-worktree)";
-    return { why: name === "" ? nameless(`its worktree ${hides}`) : notePublic(`submodule ${name} ${hides}`, `a submodule of it ${hides}`) };
+    return { why: name === "" ? nameless(`its worktree ${hides}`) : notePublic(`${kind.named(name)} ${hides}`, `${kind.published} ${hides}`) };
   }
   const links = entries
     .filter((e) => /^\S 160000 /.test(e))
@@ -177,28 +249,33 @@ function stashAbsent(dir: string): boolean {
   }
 }
 
-/** The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost. */
-function submoduleUnsafe(dir: string, name: string): string | null {
-  const nested = submodules(dir, name);
+/**
+ * The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost but for their ignored folders,
+ * which are added to `later`.
+ */
+function submoduleUnsafe(dir: string, name: string, later: Unread[], kind: Kind = SUBMODULE): string | null {
+  const nested = submodules(dir, name, kind);
   if ("why" in nested) {
     return nested.why;
   }
   // Inner submodules first, so the line names the innermost one with the work.
   for (const p of nested.subs) {
-    const why = submoduleUnsafe(join(dir, p), `${name}/${p}`);
+    const why = submoduleUnsafe(join(dir, p), `${name}/${p}`, later);
     if (why !== null) {
       return why;
     }
   }
   /** The reason with the submodule's name (and more) for the terminal, and without any for the public request. */
-  const kept = (rest: string, published = rest): string => notePublic(`submodule ${name} ${rest}`, `a submodule of it ${published}`);
-  const status = git(dir, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
+  const kept = (rest: string, published = rest): string => notePublic(`${kind.named(name)} ${rest}`, `${kind.published} ${published}`);
+  // `--null` is `-z`.
+  const status = git(dir, ["status", "--porcelain", "--null", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return kept(`can't be read (${first(status)})`, "can't be read");
   }
-  if (status.stdout.trim() !== "" || newLink(dir, nested.fresh, (args, input) => git(dir, args, { input }), false) !== null) {
+  if (status.stdout.split("\0").some((e) => e !== "" && notIgnored(e)) || newLink(dir, nested.fresh, (args, input) => git(dir, args, { input }), false) !== null) {
     return kept("has uncommitted changes or untracked files");
   }
+  later.push({ dir, name, folders: ignoredIn(status.stdout) });
   // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
   if (!stashAbsent(dir) && git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
     return kept("has a stash");
@@ -240,7 +317,7 @@ function onRemote(dir: string): boolean {
 }
 
 /**
- * The entries of `git status --porcelain -z` that are work: an untracked file or folder under the root `temp/` (the gate's scratch) or an
+ * The entries of `git status --porcelain -z` that are work: an ignored entry isn't, an untracked file or folder under the root `temp/` (the gate's scratch) or an
  * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays. A link is never an empty file,
  * whatever it points to, and an entry that can't be looked at stays.
  */
@@ -251,6 +328,9 @@ function realChanges(dir: string, porcelainZ: string): string[] {
     const e = parts[i] as string;
     if (/^[RC]/.test(e) || e[1] === "R" || e[1] === "C") {
       i += 1; // the original path of a rename or copy follows as its own entry
+    }
+    if (!notIgnored(e)) {
+      continue;
     }
     if (e.startsWith("?? ")) {
       const rel = e.slice(3);
@@ -278,7 +358,8 @@ export const NO_BRANCH_NO_REMOTE = nameless("its worktree has commits on no bran
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
  * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
- * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work.
+ * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work,
+ * but a repository in an ignored folder that holds some keeps the worktree (`ignoredRepository`).
  * A submodule that can't be read counts as unsafe.
  */
 export function worktreeUnsafe(root: string, path: string, safe: readonly string[] = []): string | null {
@@ -288,13 +369,14 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     return all.why;
   }
   const { subs, fresh } = all;
+  const later: Unread[] = [];
   for (const p of subs) {
-    const why = submoduleUnsafe(join(path, p), p);
+    const why = submoduleUnsafe(join(path, p), p, later);
     if (why !== null) {
       return why;
     }
   }
-  const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
+  const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return notePublic(`its worktree can't be read (${first(status)})`, "its worktree can't be read");
   }
@@ -305,7 +387,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
     return moved.length > 0 ? notePublic(`the submodule pointer of ${moved[0]} changed and is not committed`, "a submodule pointer of it changed and is not committed") : nameless("its worktree has uncommitted changes or untracked files");
   }
-  return headUnsafe(root, git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim(), safe);
+  return headUnsafe(root, git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim(), safe) ?? ignoredRepository([{ dir: path, name: "", folders: ignoredIn(status.stdout) }, ...later]);
 }
 
 /** Each worktree record of this repository (`.git/worktrees/<name>`) with the folder its `gitdir` names. */
@@ -414,13 +496,13 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       }
     }
     // In git's own words, whatever its language, as the warning below is matched by them.
-    const status = git(root, [...at, "status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"], { env: { ...options.env, LC_ALL: "C" } });
+    const status = git(root, [...at, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored=matching", "--no-renames"], { env: { ...options.env, LC_ALL: "C" } });
     // git exits 0 when it can't open a folder, and leaves that folder's new files out: no answer (0097/B).
     const unopened = `${status.stderr}${statusWarning}`.split(/\r?\n/).find((l) => l.includes("could not open directory"));
     if (status.status !== 0 || unopened !== undefined) {
       return notePublic(`its worktree can't be read (${unopened ?? first(status)})`, "its worktree can't be read");
     }
-    const work = status.stdout.split("\0").filter((e) => e !== "" && !e.startsWith(" D ")).map((e) => e.slice(3));
+    const work = status.stdout.split("\0").filter((e) => e !== "" && notIgnored(e) && !e.startsWith(" D ")).map((e) => e.slice(3));
     if (work.length === 0) {
       const fresh = run(["ls-files", "-z", "--others", "--directory", "--exclude-standard"]);
       if (fresh.status !== 0) {
@@ -437,7 +519,7 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       );
     }
     const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
-    return headUnsafe(root, head, safe);
+    return headUnsafe(root, head, safe) ?? ignoredRepository([{ dir: path, name: "", folders: ignoredIn(status.stdout) }]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -458,19 +540,25 @@ function headUnsafe(root: string, head: string, safe: readonly string[]): string
 /**
  * Why `path` is not a linked worktree of the repository at `root` that may be removed, or null when it is one: listed by
  * `git worktree list` but not first (the main checkout), not `root` itself (the caller's checkout), its own top level (so git run there
- * can't walk up into another checkout), with its own git dir under the same common dir as `root`. The forced removal runs only after this.
+ * can't walk up into another checkout), with its own git dir under the same common dir as `root`, and with no other worktree of the repository inside it,
+ * whatever that one's state: its own rules decide about it (0088/Q). The forced removal runs only after this.
  */
 export function notLinkedWorktree(root: string, path: string): string | null {
   const p = norm(path);
   if (p === norm(root)) {
     return nameless("it is this checkout");
   }
-  const listed = [...git(root, ["worktree", "list", "--porcelain"]).stdout.matchAll(/^worktree (.+)$/gm)].map((m) => norm(m[1] ?? ""));
+  const folders = [...git(root, ["worktree", "list", "--porcelain"]).stdout.matchAll(/^worktree (.+)$/gm)].map((m) => m[1] ?? "");
+  const listed = folders.map(norm);
   if (listed[0] === p) {
     return nameless("it is the main checkout");
   }
   if (!listed.includes(p)) {
     return nameless("it is not a worktree of this repository");
+  }
+  const inner = folders.find((f, i) => listed[i]?.startsWith(`${p}/`) && existsSync(f));
+  if (inner !== undefined) {
+    return notePublic(`the worktree ${inner} is inside it`, "another worktree of this repository is inside it");
   }
   // Without its `.git`, git run there answers for another checkout; the record that names the folder says whose it is (0097/B).
   if (halfDeleted(root, path) !== null) {
