@@ -297,7 +297,7 @@ A click on a chip opens the limits panel: per provider the windows with their ba
 
 ### The pace
 
-With `braid pace` in `shadow` (the default) or `on` ([pace](cli.md#pace)), the chips and the panel show the pace from the same computation as `braid pace`, so the two can't differ. The design is in `design/board-mockups/pace-*.html` (approved 2026-12-22).
+With `braid pace` in `shadow` (the default) or `on` ([pace](cli.md#pace)), the chips and the panel show the pace from the same computation as `braid pace`, so the two can't differ. If computing it fails (a listed project's `BRAID.md` can't be read), the board shows no pace and warns once on its standard error. The design is in `design/board-mockups/pace-*.html` (approved 2026-12-22).
 
 - **The bar** shows what is left to spend before the aim (the machine's threshold minus 5 points) and shrinks from the right; the black marker is the time left until the reset, so a marker at or left of the bar's end is on pace. The striped stub left of the bar is the cushion down to the threshold, where agents pause.
 - **A chip** shows the bars of the session and the week (of each kind, the window with the least left), the slots ("4 running · 3 slots · 2 waiting") and the band: under, on, over or far over pace (teal, grey, amber, red), "paused", "resumed" for 15 minutes after a pause, "· shadow", or "frozen · reading 74 min old" past `pace-stale`, where the last reading shows dimmed. The limits state stays visible: a paused, unknown ("no reading for 40 min"), over ("pausing…") or near chip says so in place of the band. A provider T3 can't measure reads "not measured · no pace, never waits".

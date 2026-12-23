@@ -245,7 +245,7 @@ export const unslottedWords = (share: number): string => `Roles without a slot (
 /** The panel's line under its title: the mode. */
 export function modeWords(mode: PaceMode): string {
   return mode === "shadow"
-    ? "braid shows what it would do. No launch waits. braid pace on makes it real."
+    ? "braid shows what it would do. No launch waits."
     : mode === "on"
       ? "A new worker or reviewer with no free slot waits for one (with 0135/C; until then no launch waits)."
       : "";

@@ -1,11 +1,11 @@
 // The pace on the acting board (0135, decisions 4, 5 and 7, S2 to S6): once per refresh, for each provider account whose lease
 // this board holds, count the workers and reviewers working on it (from the projects' T3 snapshots), end the reservations that
 // became a working thread, expired, or whose asking thread went idle with no child recorded, run one controller step, and
-// write `pace.json` and the decision log. It also writes the machine thresholds' seed once (src/braids/machine-limits.ts).
-// With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent.
+// write `pace.json` and the decision log. A board that holds a provider's lease also writes the machine thresholds' seed once
+// (src/braids/machine-limits.ts), never from an empty project list. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent.
 import { join } from "node:path";
 import { t3Home } from "../braids/limits.js";
-import { ensureMachineLimits } from "../braids/machine-limits.js";
+import { ensureMachineLimits, readMachineLimits } from "../braids/machine-limits.js";
 import type { T3 } from "../board/t3.js";
 import type { LimitsView } from "../board/limits.js";
 import { braidHome } from "../notify/config.js";
@@ -99,11 +99,16 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
   const caches = opts.caches ?? join(t3Home(), "caches");
   const warn = opts.warn ?? (() => {});
   const roots = projects.map((p) => p.root);
+  let lines;
   let machine;
   try {
-    machine = ensureMachineLimits(home, roots[0] ?? null, at);
+    lines = linesOf(roots);
+    // The seed is written once and for good, so only by a board that holds a provider's acting lease and serves a project.
+    const accounts = [...lines.map((l) => l.instanceId), ...projects.flatMap((p) => (p.good.board.limits?.providers ?? []).map((v) => v.instanceId))];
+    const writes = projects.length > 0 && accounts.some((id) => acts(id));
+    machine = writes ? ensureMachineLimits(home, roots[0] ?? null, at) : readMachineLimits(home, roots[0] ?? null);
   } catch (error) {
-    warn(`the machine thresholds couldn't be written (${error instanceof Error ? error.message : String(error)})`, "machine-limits");
+    warn(`the machine thresholds couldn't be read or written (${error instanceof Error ? error.message : String(error)})`, "machine-limits");
     return;
   }
   if (machine.error !== null) {
@@ -119,7 +124,6 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
   if (mode === "off") {
     return;
   }
-  const lines = linesOf(roots);
   const counted = inUseOf(projects);
   const { working, states } = threadStates(projects);
   const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));

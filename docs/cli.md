@@ -213,7 +213,7 @@ A threshold is the percent **left** at which agents hold, `0% left` to `99% left
 
 A provider's limit is the account's, so the `session` and `weekly` thresholds are one setting per machine (0135), in `~/.braid/limits.json`, read by every project's `braid limits`, its exit 3 at `braid launch`, the board's pause and resume, and the [pace](#pace). The other `limits:` keys stay per project.
 
-- **Seeded once.** With no file, every reader computes the same seed: the lowest `session` and the lowest `weekly` (the fewest percent left) among the projects of `~/.braid/projects.json` that set one, in either form, or the current project's when the list is empty; `10% left` where none sets one. The acting board writes it at its first refresh, under a lock (re-read first, so two writers at once write it once); a read never writes it.
+- **Seeded once.** With no file, every reader computes the same seed: the lowest `session` and the lowest `weekly` (the fewest percent left) among the projects of `~/.braid/projects.json` that set one, in either form, or the current project's when the list is empty; `10% left` where none sets one. The acting board (one that holds a provider's acting lease) writes it at its first refresh, never from an empty project list, under a lock (re-read first, so two writers at once write it once); a read never writes it.
 - **Afterwards** `BRAID.md`'s `session` and `weekly` still parse and a file with them still loads, but they are ignored: `braid limits` prints one `note:` per project and key that differs from the machine value. `braid limits set session|weekly "<n>% left"` changes the machine value.
 - **A file braid can't read** (not JSON, another version, a value out of range) is reported by `braid limits` and the board, never rewritten, and the thresholds fall back to `10% left` until it is fixed or removed by hand.
 
@@ -225,7 +225,7 @@ A provider's limit is the account's, so the `session` and `weekly` thresholds ar
 
 ## Pace
 
-braid keeps the work on pace with the providers' usage windows (0135). It is computed and logged from the start; whether a launch waits is a separate step (0135/C), so the default mode, `shadow`, only shows and logs what it would decide.
+braid keeps the work on pace with the providers' usage windows (0135). It is computed and logged from the start; whether a launch waits is a separate step (0135/C), so the default mode, `shadow`, only shows and logs what it would decide. For now `on` behaves as `shadow` and no launch waits.
 
 - **The pace of a window:** budget used = the used percent ÷ the **aim** (the [machine threshold](#machine-thresholds), as percent used, minus `aim` points, 5 by default), time elapsed = 1 − the time to the reset ÷ the window's length, and the **gap** = elapsed − budget used, in points: positive is under pace. A window whose reset has passed reads as a new window (0 and 0) until T3 refreshes. A window with no reset or no length has no pace, nor does a reading older than `pace-stale` (60 minutes; the pause keeps its own `stale`).
 - **A provider's gap** is the lowest among the windows that apply to its workers' and reviewers' models; a window shorter than a day (codex's 5 hours) counts only when it is over pace. Bands: wildly under above +20, under above +5, on pace from −5 to +5, over below −5, considerably over below −15.

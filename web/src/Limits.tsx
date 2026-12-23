@@ -271,7 +271,7 @@ export function LimitsPanel({ view, now, onClose, titles = () => null }: { view:
           {pace !== null && pace.mode !== null && (
             <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
               <span className={`rounded-full px-2 text-[11px] font-semibold ${PACE_PILL[pace.mode === "on" ? "slot" : "plain"]}`}>pace: {pace.mode}</span>{" "}
-              {pace.mode === "shadow" ? <>braid shows what it would do. No launch waits. <code className={code}>braid pace on</code> makes it real.</> : modeWords(pace.mode)}
+              {modeWords(pace.mode)}
             </p>
           )}
           {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
