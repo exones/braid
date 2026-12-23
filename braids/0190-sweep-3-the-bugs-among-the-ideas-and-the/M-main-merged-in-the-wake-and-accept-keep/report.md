@@ -2,7 +2,7 @@
 
 ## What changed
 
-`main` is merged in twice, each with a merge commit: 4f0ca4e11 (1d08f25f5) and, after it moved, 95e2ee129 (2fbdec6de; the brief's amendment). `git show --remerge-diff <merge>` shows each resolution.
+`main` is merged in three times, each with a merge commit: 4f0ca4e11 (1d08f25f5) and, as it moved, 95e2ee129 (2fbdec6de) and 37b8a4660 (250286c53), both by the brief's amendments. `git show --remerge-diff <merge>` shows each resolution.
 
 ### First merge (4f0ca4e11)
 
@@ -22,6 +22,19 @@
 
 `src/board/wake.ts` merged without a conflict: #732 changed how `sent` and `check` are passed (`{ sent, check }`). Read after the merge: the send and the `due` check still build the message with the same function, the note included. The other release commands keep `claimOwed`, `lineFirst` and `sendOwed` beside `snapshot`.
 
+### Third merge (37b8a4660: 0195's #729, 0135's #690)
+
+| File, function | Kept from the branch | Kept from `main` | How both hold |
+| --- | --- | --- | --- |
+| `web/src/App.tsx`: `ProgrammeDetails`, the digest, limit and hold line | 0190/G (8e605ed46): "since: not recorded" for a hold with no start time | 0135/B (07f5a16ce): "waiting for the PM" for "queued" | One line with both. The two changed different words. |
+
+Git merged the other files both sides changed. Their hunks don't overlap, and the type check passes. Read where both changed the same code:
+
+- `src/board/programme.ts`, `programmeOf`: 0135 counts braids waiting for a slot apart from `queued`; 0190/G's hold without a time and its sprinter state `held` stand beside it.
+- `src/board/model.ts`: `withSlotWait` leaves a held or paused braid alone; 0190/G's `since: null` and waits badge are untouched by it.
+- `src/board/steerer.ts`: 0190/L's owed goes run over `readable` projects, which 0135/I now also narrows to those whose folder can be read.
+- `src/commands/launch.ts` and `src/commands/pauses.ts`: 0135 asks the pace last and reads the machine's thresholds; 0190/F's refusals and 0190/L's release order are unchanged.
+
 ### Found while merging
 
 Two faults only the combination of the first merge has, fixed here:
@@ -36,6 +49,7 @@ The braid branch has to hold today's `main` before 0190/E, F, G and L go into it
 ## Validation
 
 - `npm run typecheck` passes after each merge. No tests ran on this machine.
+- The review of c4f8c73e found nothing blocking; it came before the third merge.
 - CI: see Verified.
 - New `test/board-wake-stay.test.ts`: a changed answer (with the PM following), a late answer, and an answer replaced after the release.
 - No test of either side is deleted or edited by the two merges; `test/board-wake-changed.test.ts` and `test/requests-change.test.ts` (0194/B) are as on `main`, so a changed answer to a coordinator that may go on reads as there.
@@ -51,7 +65,8 @@ The braid branch has to hold today's `main` before 0190/E, F, G and L go into it
 - As in 0190/L, only a wake a hold or pause kept back carries the note.
 - #715 (0097) also changes `src/board/wake.ts` and `docs/cli.md`: whichever merges second takes `main` in again.
 
-For later items: none
+For later items:
+- `test/board-release-last-word.test.ts`, "finding 2: the board's Go, killed after it is recorded and before its texts left, is sent by the restarted board" (0190/L) failed once on Windows and looks flaky.
 
 Needs the user: none
 
@@ -64,11 +79,12 @@ Needs the user: none
 ## Verified
 
 - Both `main` commits are in: `git merge-base --is-ancestor` succeeds for 4f0ca4e11 and 95e2ee129.
-- Full suite on the final code (2fbdec6de): [run 51444991123](https://github.com/exones/braid/actions/runs/51444991123), `verify:full`, Windows 2283 tests, 2282 passed, 0 failed, 1 skipped; Ubuntu 2283 tests, 2279 passed, 0 failed, 4 skipped; Pester 0 failed on both.
-- `npm run typecheck`: exit 0 on 2fbdec6de's code.
-- The combined case is red without the note: probe PR #734 (the changed and late message without it, on the first merge's code), [run 51438836387](https://github.com/exones/braid/actions/runs/51438836387), Ubuntu: 2146 tests, 2 failed, the changed and the late test. The same code with the note was green ([run 51438819937](https://github.com/exones/braid/actions/runs/51438819937), Windows and Ubuntu). The probe is closed and its branch deleted. It was not run again after the second merge, which left the combined case as it was.
+- Full suite after the second merge (2fbdec6de): [run 51444991123](https://github.com/exones/braid/actions/runs/51444991123), `verify:full`, Windows 2283 tests, 2282 passed, 0 failed, 1 skipped; Ubuntu 2283 tests, 2279 passed, 0 failed, 4 skipped; Pester 0 failed on both.
+- `npm run typecheck`: exit 0 on 250286c53's code, the final code.
+- The combined case is red without the note: probe PR #734 (the changed and late message without it, on the first merge's code), [run 51438836387](https://github.com/exones/braid/actions/runs/51438836387), Ubuntu: 2146 tests, 2 failed, the changed and the late test. The Windows job had those two and a third, the 0190/L "finding 2" test named under For later items. Measured in its log: at `test/board-release-last-word.test.ts:237` the restarted board's last text to the coordinator was empty (`''`), so no go had reached it; the log shows no reason, since the test's board drops its warnings. The same test passed on Ubuntu and in the full runs on both systems. Inferred: flaky, not caused by the probe's change, which touches only the answer wake's text; the cause is not known. The same code with the note was green ([run 51438819937](https://github.com/exones/braid/actions/runs/51438819937), Windows and Ubuntu). The probe is closed and its branch deleted. It was not run again after the second merge, which left the combined case as it was.
 - No test deleted: `git diff --diff-filter=D f3aec8e4 HEAD -- test` and the same against 95e2ee129 are empty; `git show --remerge-diff` of the two merge commits changes no test but the new one.
 
 ## Assumed or not checked
 
+- not checked: the full suite on the third merge (250286c53). CI runs it on the push; the coordinator watches it.
 - not checked: against a real T3 or a real board (the tests use a fake T3 in temporary folders).
