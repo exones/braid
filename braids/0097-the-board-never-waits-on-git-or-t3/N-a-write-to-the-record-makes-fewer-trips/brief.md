@@ -4,7 +4,7 @@ title: "A write to the record makes fewer trips to GitHub"
 status: Planned
 labels: ["kind:story", "tier:M"]
 dependencies: ['0097/L', '0097/H']
-order: 49
+order: 50
 ---
 
 ## Goal
