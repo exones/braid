@@ -26,6 +26,7 @@ Expected size: about 350 lines in 7 files.
 - `src/board/sends.ts`, `web/src/sends.ts`: a refused answer with text, and text typed into a question that closed, are kept on the device until sent or thrown away by the user.
 - `src/board/questions.ts`, `web/src/api.ts`: what Decided needs (the options, the earlier answer) and the action's call.
 - `src/board/answerfacts.ts`: when an answer the agent had was changed and the new one isn't delivered yet, the facts before another change also say that braid can't tell what else the agent did (`had` from `knownBefore` too, not only from the newest answer's delivery; the review of PR #700), with a test.
+- `src/board/answerfacts.ts`, `itemOf`: when GitHub's PR list came back full (`Github.full`, since #678) and the item's PR isn't in it, the PR is `unknown`, and so is Done unless the record says it, instead of "no PR found"; and a test of `readPrStatesAsync` with a full list.
 - `src/board/demo.ts`: a changed answer, a late one, and one whose PR merged, so the demo shows every state.
 - Shared: `src/board/sends.ts`, used by the Questions panel and the cards; the card's answer line gets the same behaviour.
 
