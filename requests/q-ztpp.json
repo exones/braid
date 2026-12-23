@@ -1,0 +1,25 @@
+{
+  "code": "q-ztpp",
+  "item": "0196",
+  "kind": "plan",
+  "text": "Approve the reworked plan of 0196 (No PM or coordinator thread is swamped with messages): the board cleans up by code, into a worklist file",
+  "context": "Project braid, programme pm/autonomous-dev-machine. You asked for changes to the plan that keeps PM and coordinator threads from being swamped with messages. It now works by itself: the board cleans up by code, not the agent.\n\n- **When:** more than 10 agents' messages wait. The number is one setting for the whole machine and can be switched off.\n- **No loop:** the board takes only the messages waiting at that moment, with the exact time. Later ones go into the same file, and the agent still gets one message, not a second.\n- **Nothing lost:** each message is on disk, in a fixed place, before it is taken off the queue. If the provider fails or the session restarts, the open entries are still there and the board names them again. T3 also keeps the text of a cancelled message.\n- **Your messages** are never taken away. They go to the front of the queue.\n- **Too much work:** if the pile (waiting plus still to do) stays above 10 for an hour and doesn't shrink, you get one push with the numbers. braid can't stop agents from sending; what helps then is fewer slots or a second PM.\n\nTen cases, such as a burst during the clean-up, a crash halfway and a paused provider, are worked through in [0196/B (the board moves a swamped thread's messages to a worklist file)](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/B-the-board-moves-a-swamped-thread-s/brief.md). The whole plan: [0196](https://github.com/exones/braid/blob/plan/swamped-threads/braids/0196-no-pm-or-coordinator-thread-is-swamped/brief.md).\n\nOrder: 0196/A (one board message per thread, you first), 0196/B, an early PR into main, then 0196/C (news without waking the PM), 0196/D (the card, from a mockup you choose), 0196/E (docs).\n\nNot tried yet: whether the board's own T3 sign-in may cancel messages in another thread. T3's code says yes; 0196/B tries it first, on a test thread.\n\nApproving merges only the plan. The work starts after the release work.",
+  "options": [
+    "Approve",
+    "Change something"
+  ],
+  "words": "quick zebra",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:24:05.134Z",
+      "by": "coordinator"
+    }
+  ]
+}
