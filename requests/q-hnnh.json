@@ -1,0 +1,19 @@
+{
+  "code": "q-hnnh",
+  "item": "0135",
+  "kind": "question",
+  "text": "try the merge of PR #701 (0135/H, Limits seed fixes) again when T3 answers",
+  "words": "humble bucket",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "self",
+  "doneWhen": "time:2026-12-23T11:52:02.786Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T11:32:02.922Z",
+      "by": "coordinator"
+    }
+  ]
+}
