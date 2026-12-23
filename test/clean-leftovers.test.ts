@@ -281,6 +281,8 @@ const noLinks = ((): string | false => {
     return false;
   } catch (error) {
     return `this system can't make symbolic links (${(error as NodeJS.ErrnoException).code ?? "unknown"})`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 })();
 

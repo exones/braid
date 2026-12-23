@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "./start-fixtures.ts";
@@ -11,15 +11,17 @@ export const canHide = process.platform === "win32" || process.getuid?.() !== 0;
 /**
  * Takes the system and global git config out of this process and what it spawns, leaving a global one that only names a user: on Windows a
  * `core.longpaths=true` there would win over the repository's `false`. Call it before the fixture is made, so its checkouts are written and
- * read under the same settings. Returns what restores the environment.
+ * read under the same settings. Returns what restores the environment and removes that config.
  */
 export function ownGitConfig(): () => void {
-  const config = join(mkdtempSync(join(tmpdir(), "braid-gitconfig-")), "gitconfig");
+  const folder = mkdtempSync(join(tmpdir(), "braid-gitconfig-"));
+  const config = join(folder, "gitconfig");
   writeFileSync(config, "[user]\n\tname = t\n\temail = t@example.com\n");
   const saved = ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"].map((k) => [k, process.env[k]] as const);
   process.env["GIT_CONFIG_GLOBAL"] = config;
   process.env["GIT_CONFIG_NOSYSTEM"] = "1";
   return () => {
+    rmSync(folder, { recursive: true, force: true });
     for (const [k, v] of saved) {
       if (v === undefined) {
         delete process.env[k];
