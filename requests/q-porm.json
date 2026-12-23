@@ -1,0 +1,19 @@
+{
+  "code": "q-porm",
+  "item": "0192",
+  "kind": "question",
+  "text": "Retry merging PR #707 (0192/A, the skill lines) into the braid branch: the computer is at full load and T3's thread list doesn't answer, which the merge check needs",
+  "words": "happy kettle",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "self",
+  "doneWhen": "time:2026-12-23T11:48:02.485Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T11:28:02.551Z",
+      "by": "coordinator"
+    }
+  ]
+}
