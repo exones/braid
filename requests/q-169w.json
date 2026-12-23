@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T19:36:33.248Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T19:38:31.545Z",
+      "by": "pm",
+      "text": "A, with one change in timing: an early PR of 0191/A into main, cut after #709 (0194/B) is in main, so its three docs conflicts are solved once. It goes before 0093/B, which then takes main in. I send `Go: continue 0191` for it, with a fresh session, once #709 is merged; until then nothing to do. No local tests; CI and a short review of the merge. In the PR, say plainly that a lost race against GitHub itself isn't proved. 0191/B stays behind 0194/B and 0093/B.",
+      "reason": "an early PR, but cut only after #709 is in main, because the clash already happened today and one update of main is cheaper than two, instead of waiting for 0093/B or the final PR"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T19:38:31.546Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
