@@ -1,14 +1,14 @@
 # 0093/B: Public record text is refused when it names private details
 
-Done, all three steps of the plan. Every `braid` command that puts a caller's free text on a public record branch now refuses private details, except `braid new`, which gets the check with 0191/A (braid new reserves its number on origin). Code commit: ce9eaa2ff, with the full suite green on Windows and Ubuntu; the commit after it changes only `braids/`.
+Done, all three steps of the plan. Every `braid` command that puts a caller's free text on a public record branch now refuses private details, except `braid new`, which gets the check with 0191/A (braid new reserves its number on origin). Code commit: 67266354 (review round 1 included), with the full suite green on Windows and Ubuntu; the commit after it changes only `braids/`.
 
 ## What changed
 
 - `src/braids/private-text.ts` is the one check. `privateIn` gives each kind with the words it found; `checkPublicText` refuses named fields before anything is written, with the words, what to write instead and what didn't happen. It moved out of `holds.ts`.
 - Text entry points that refuse now are in the table below. `braid drop --why` had a weaker check (paths only). `braid wait --for pm` cleaned its text silently; it refuses now.
 - `src/commands/requests.ts`: ask, handover, forward, answer (also `--change`), withdraw and eta check their texts before anything is written; `braid wait` for a braid or a time goes through ask. A changed or late answer is checked on the board too, and since nothing is recorded, no wake is sent or owed for it.
-- A path that starts with `~` passes, and the words inside it still go through the other checks (the PM's answer to hungry-feather-cjat). A name next to a hyphen is refused. Loopback and any-address pass, and so does a `:19` line reference, which the hold check read as IPv6.
-- The board: a refused answer is a plain refusal (400) with the reason under the box, and the typed text is still in the box, also after the card is closed or the page reloaded. A refused Hold on the board no longer starts with "The board couldn't do it".
+- A path that starts with `~` passes, and the words inside it still go through the other checks (the PM's answer to hungry-feather-cjat). A name next to a hyphen is refused. The owner in the address of a GitHub repository passes, also when it is this machine's user name (`github.com/<owner>/<repo>` with or without `https://`, `api.github.com/repos/<owner>/<repo>`, `git@github.com:<owner>/<repo>`), and nowhere else in the link. A URL-encoded path into a home folder is refused: on a drive anyone's, else only this machine's user's. Loopback and any-address pass, and so does a `:19` line reference, which the hold check read as IPv6.
+- The board: a refused answer is a plain refusal (400) with the reason under the box, and the typed text is still in the box, also after the card is closed or the page reloaded, and when the refusal comes after the card was opened again; what the user typed since is never replaced. A refused Drop reads "the reason would be published …" once, without the command's flag. A refused Hold on the board no longer starts with "The board couldn't do it".
 - `test/banned-words.test.ts` also finds URL-encoded home paths and folder names joined with dashes.
 - Three older tests asked to "install the runner", which is the user name on GitHub's Ubuntu machines; they say "build agent" now. What they check is the same.
 - The braid and braid-reviewer skills are reworded as the brief says. The worker skill already said the same and is unchanged.
@@ -48,7 +48,7 @@ No free text of the caller: `ask --done-when` and `--about` (a number, a row or 
 
 13 records hold a text that would be refused today.
 
-Counted before step 3; the check itself has not changed since.
+Counted before step 3. Review round 1 changed the check since: the GitHub owner can only lower the counts, and a search of the three record branches for URL-encoded home paths gives 0 lines. The run could not show the GitHub owner's refusal here, because on this PC the user name differs from the owner's.
 
 ## Inbox entry 2026-12-23-gtui
 
@@ -56,7 +56,7 @@ Covered: both kinds it names (a local path, a user name), for `braid answer` and
 
 ## Validation
 
-CI ran the full suite on the final code (under Verified). The local worker gate ran only on the first part (the code of 1211a2208, head af8b1c8f3), not on the final code: the user stopped local tests on 2026-12-23. For the final code only `npm run typecheck` ran here, exit 0.
+CI ran the full suite on the final code (under Verified). Its second wait ran as `gh run watch`, because GitHub's GraphQL limit, which `braid pr wait` needs, was used up. The local worker gate ran only on the first part (the code of 1211a2208, head af8b1c8f3), not on the final code: the user stopped local tests on 2026-12-23. For the final code only `npm run typecheck` ran here, exit 0.
 
 ## Docs
 
@@ -81,7 +81,9 @@ Needs the user: none
 
 ## Verified
 
-- The full suite is green on the final code: `braid pr wait 697 --head ce9eaa2ff4b39c1024ea728b23685d0692650519`, exit 0. verify (windows-latest): 2109 tests, 2108 pass, 0 fail, 1 skipped, Pester 175 passed. verify (ubuntu-latest): 2109 tests, 2105 pass, 0 fail, 4 skipped, Pester 173 passed, 2 skipped. Run 51424127832.
+- The full suite is green on the final code, 67266354012f44f3c7890f8dafd288db61e13351: `gh run watch 51432443781 --exit-status`, exit 0, and both jobs `success` at that commit. verify (windows-latest): 2113 tests, 2112 pass, 0 fail, 1 skipped, Pester 175 passed. verify (ubuntu-latest): 2113 tests, 2109 pass, 0 fail, 4 skipped, Pester 173 passed, 2 skipped.
+- The GitHub owner passes in each form, and the bare name, the name later in the link, a profile link and look-alike hosts are refused; `accept --review` and `note --ref` take such a link: `test/private-text.test.ts`, in both CI jobs.
+- A refused Drop on the board names the page's field, ends once and records nothing: `test/board-lane-moves.test.ts`, in both CI jobs.
 - Every command in the table marked refused (the board's answer apart) refuses each kind, names the field and the words, says what to write instead, and no branch of the remote moves: `test/private-text.test.ts`, "every command that publishes a text …", in both CI jobs.
 - A changed answer and a late one (after withdrawn, dismissed and met) are refused on the board and on the command line: the record's tip, the request and its owed wake stay the same and nothing is sent; clean words then go through, with the wake: `test/board-answer-refused.test.ts`, in both CI jobs.
 - A lone option letter passes, also as a changed answer: the same file.
@@ -96,5 +98,6 @@ Needs the user: none
 ## Assumed or not checked
 
 - inferred: the tests added in step 3 fail when the check is missing. Not shown, since that needs a local run. They go through the same `checkPublicText` as the first part, whose tests did fail without it, and each asserts a refusal that only the check gives. The live check of #709 also saw `main` record such an answer.
-- assumed: the box behaves the same in a real browser; the page test renders the card and does not simulate typing (no DOM in the test setup).
+- assumed: the box behaves the same in a real browser; the page test renders the card and does not simulate typing (no DOM in the test setup). A refusal that comes while the card is open is tested on the function that picks the box's text (`boxText`), not on a mounted card.
+- not covered: a URL-encoded home path without a drive that names someone else (`%2Fhome%2F<word>`) passes, because it can't be told from a route in a link; "Public text" says so.
 - not checked: the installed CLI and board by hand.

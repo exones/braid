@@ -80,6 +80,6 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; the doc that describes the check names its limit (only this machine's names).
 - [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
-  Proof: `braid pr wait 697 --head <code commit>` in report.md's Verified section, with the CI jobs of that commit; the commits after it change only `braids/`.
+  Proof: the CI jobs of the code commit 67266354 (run 51432443781), with their test counts in report.md's Verified section; the commits after it change only `braids/`.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
