@@ -28,6 +28,14 @@ Expected size: 5 entries, about 3.5 h of work by triage.md's estimates.
 - One commit per entry or per group of related ones, its message naming the ids.
 - Shared: `THREAD_FLAGS` (src/commands/thread-flags.ts), read by src/cli.ts and src/commands/thread-check.ts.
 
+## Plan
+
+- deos: add the other commands that take `--thread` to `THREAD_FLAGS`; `log` warns instead of refusing.
+- l7dw(1): the CLI's last catch prints the error's message; the stack with `BRAID_STACK`; exit 5 stays.
+- cs7q: `Verify.ps1` fails when `-Tests` names no file.
+- t7k8, zs5e: fix 0188's sources.md and report.md.
+- Tests red on the old code first, then the docs.
+
 ## Already decided
 
 - Starts: At once.
@@ -43,13 +51,13 @@ Expected size: 5 entries, about 3.5 h of work by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 5 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
