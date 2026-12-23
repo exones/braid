@@ -1,5 +1,6 @@
 # `npm run test`: every suite under test/, or only the test files named as arguments (the quick gate passes the
-# ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. A named test file that doesn't exist stops the run.
+# ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. A named test file that doesn't exist, or a pattern that
+# matches no file, stops the run.
 # Outside CI the run gives way to the rest of the computer: node and everything it starts have a low priority (below normal
 # on Windows, nice 10 elsewhere), and node runs at most 6 test files at once, half the cores under 12. A CI runner (`CI` set)
 # runs only its own tests and keeps node's default.
@@ -13,24 +14,51 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 Set-StrictMode -Version Latest
 
-# Before anything starts: a mistyped name must not run every suite. An argument is a test file unless it is an option or
-# the value of one of these (`--option=value` needs no list).
-$valueOptions = '-C', '-r', '--conditions', '--env-file', '--import', '--require', '--test-concurrency', '--test-coverage-branches',
-  '--test-coverage-exclude', '--test-coverage-functions', '--test-coverage-include', '--test-coverage-lines', '--test-global-setup',
-  '--test-isolation', '--test-name-pattern', '--test-reporter', '--test-reporter-destination', '--test-rerun-failures',
-  '--test-shard', '--test-skip-pattern', '--test-timeout'
-$named = @()
+# Before anything starts: a mistyped name must not run every suite. An argument is a test file or a pattern unless it is
+# an option or the value of one of these, the options of Node 26 likely here that take one (`--option=value` needs no list).
+$valueOptions = '-C', '-r', '--conditions', '--diagnostic-dir', '--disable-warning', '--dns-result-order', '--env-file',
+  '--env-file-if-exists', '--experimental-config-file', '--experimental-loader', '--experimental-test-isolation',
+  '--experimental-test-tag-filter', '--icu-data-dir', '--import', '--input-type', '--inspect-port', '--loader',
+  '--localstorage-file', '--max-http-header-size', '--openssl-config', '--redirect-warnings', '--report-dir',
+  '--report-directory', '--report-filename', '--report-signal', '--require', '--snapshot-blob', '--test-concurrency',
+  '--test-coverage-branches', '--test-coverage-exclude', '--test-coverage-functions', '--test-coverage-include',
+  '--test-coverage-lines', '--test-global-setup', '--test-isolation', '--test-name-pattern', '--test-random-seed',
+  '--test-reporter', '--test-reporter-destination', '--test-rerun-failures', '--test-shard', '--test-skip-pattern',
+  '--test-timeout', '--title', '--unhandled-rejections', '--v8-pool-size', '--watch-kill-signal', '--watch-path'
+# A pattern is matched here, as node matches it: node exits 0 when one matches nothing, and outside Windows PowerShell
+# would expand it first, `**` as one folder level. The pattern goes through the environment so nothing expands it.
+$expand = @'
+const fs = require('node:fs'), path = require('node:path');
+const found = fs.globSync(process.env.BRAID_TEST_PATTERN, { exclude: (name) => path.basename(name) === 'node_modules' });
+process.stdout.write(found.filter((file) => fs.statSync(file).isFile()).sort().join('\n'));
+'@
+$pass = @()
+$named = $false
 $previous = ''
 foreach ($argument in @($Files)) {
-  if ($argument -and -not $argument.StartsWith('-') -and $previous -cnotin $valueOptions) {
-    # node expands a glob itself; here it only has to match something.
-    if (-not ((Test-Path -LiteralPath $argument) -or ($argument -match '[*?]' -and (Test-Path -Path $argument)))) {
-      [Console]::Error.WriteLine("no such test file: $argument (nothing was run; give an option's value as --option=value)")
-      exit 1
-    }
-    $named += $argument
-  }
+  $value = $previous -cin $valueOptions
   $previous = $argument
+  if (-not $argument -or $argument.StartsWith('-') -or $value) {
+    $pass += $argument
+    continue
+  }
+  $named = $true
+  if (Test-Path -LiteralPath $argument) {
+    $pass += $argument
+    continue
+  }
+  if ($argument -notmatch '[*?\[\]{}]|[+@!]\(') {
+    [Console]::Error.WriteLine("no such test file: $argument (nothing was run; give an option's value as --option=value)")
+    exit 1
+  }
+  $env:BRAID_TEST_PATTERN = $argument
+  $found = @(& node -e "$expand" | Where-Object { $_ })
+  $env:BRAID_TEST_PATTERN = $null
+  if ($LASTEXITCODE -ne 0 -or -not $found) {
+    [Console]::Error.WriteLine("no test file matches: $argument (nothing was run; give an option's value as --option=value)")
+    exit 1
+  }
+  $pass += $found
 }
 
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("braid-test-run-" + [guid]::NewGuid().ToString('N').Substring(0, 12))
@@ -50,7 +78,7 @@ if (-not $env:CI) {
   $arguments += "--test-concurrency=$cap"
 }
 # Options (`--test-name-pattern x`) pass through; with no test file or folder among the arguments, every suite runs.
-$arguments += $Files
+$arguments += $pass
 if (-not $named) {
   $arguments += 'test'
 }

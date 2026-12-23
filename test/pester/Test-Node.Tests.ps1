@@ -24,13 +24,20 @@ BeforeAll {
       $saved[$name] = [Environment]::GetEnvironmentVariable($name)
       [Environment]::SetEnvironmentVariable($name, $Environment[$name])
     }
-    Push-Location -LiteralPath $script:Work
     try {
-      $output = & pwsh -NoProfile -File $script:Script @Arguments 2>&1
-      return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($output -join "`n") }
+      # Not `& pwsh`: outside Windows that would expand a pattern here, before the script sees it.
+      $start = [System.Diagnostics.ProcessStartInfo]::new((Get-Command pwsh -CommandType Application | Select-Object -First 1).Source)
+      foreach ($argument in @('-NoProfile', '-File', $script:Script) + $Arguments) { $start.ArgumentList.Add($argument) }
+      $start.WorkingDirectory = $script:Work
+      $start.RedirectStandardOutput = $true
+      $start.RedirectStandardError = $true
+      $process = [System.Diagnostics.Process]::Start($start)
+      $errors = $process.StandardError.ReadToEndAsync()
+      $output = $process.StandardOutput.ReadToEnd()
+      $process.WaitForExit()
+      return [pscustomobject]@{ Code = $process.ExitCode; Text = "$output`n$($errors.Result)" }
     }
     finally {
-      Pop-Location
       foreach ($name in $saved.Keys) {
         [Environment]::SetEnvironmentVariable($name, $saved[$name])
       }
@@ -82,7 +89,6 @@ Describe 'Test-Node.ps1' {
     It 'fails before node starts when <Name> does not exist' -ForEach @(
       @{ Name = 'test/nope.test.ts' }
       @{ Name = 'gate' }
-      @{ Name = 'test/nope*.test.mjs' }
     ) {
       $run = Invoke-WithFakeNode @('test/a.test.mjs', $Name)
       $run.Code | Should -Not -Be 0
@@ -96,10 +102,54 @@ Describe 'Test-Node.ps1' {
       $run.Args[-4..-1] | Should -Be @('--test-name-pattern', 'nothing.test.ts', '--test-only', 'test/a.test.mjs')
     }
 
+    It 'takes what follows <Option> for its value' -ForEach @(
+      @{ Option = '--env-file-if-exists' }
+      @{ Option = '--test-random-seed' }
+    ) {
+      $run = Invoke-WithFakeNode @($Option, '1234', 'test/a.test.mjs')
+      $run.Code | Should -Be 0 -Because $run.Text
+      $run.Args[-3..-1] | Should -Be @($Option, '1234', 'test/a.test.mjs')
+    }
+
     It 'runs every suite when only options are given' {
       $run = Invoke-WithFakeNode @('--test-name-pattern', 'x')
       $run.Code | Should -Be 0 -Because $run.Text
       $run.Args[-3..-1] | Should -Be @('--test-name-pattern', 'x', 'test')
+    }
+  }
+
+  Context 'patterns' {
+    BeforeEach {
+      New-Item -ItemType Directory -Path (Join-Path $script:Work 'test/sub') | Out-Null
+      foreach ($name in 'a', 'c', 'sub/b') {
+        Set-Content -LiteralPath (Join-Path $script:Work "test/$name.test.mjs") -Value @"
+import { test } from 'node:test';
+import { appendFileSync } from 'node:fs';
+test('ran', () => appendFileSync(process.env.RAN, '$name\n'));
+"@
+      }
+      $script:Ran = Join-Path $script:Work 'ran.txt'
+    }
+
+    It 'runs what <Pattern> matches and nothing else' -ForEach @(
+      @{ Pattern = 'test/**/*.test.mjs'; Expected = 'a c sub/b' }
+      @{ Pattern = 'test/{a,c}.test.mjs'; Expected = 'a c' }
+      @{ Pattern = 'test/*.test.mjs'; Expected = 'a c' }
+    ) {
+      $run = Invoke-TestNode @($Pattern) @{ CI = $null; RAN = $script:Ran }
+      $run.Code | Should -Be 0 -Because $run.Text
+      (@(Get-Content -LiteralPath $script:Ran) | Sort-Object) -join ' ' | Should -Be $Expected
+    }
+
+    It 'fails before any test starts when <Pattern> matches nothing' -ForEach @(
+      @{ Pattern = 'test/nope*.test.mjs' }
+      @{ Pattern = 'test/**/nope.test.mjs' }
+      @{ Pattern = 'test/{nope,none}.test.mjs' }
+    ) {
+      $run = Invoke-TestNode @('test/a.test.mjs', $Pattern) @{ CI = $null; RAN = $script:Ran }
+      $run.Code | Should -Not -Be 0 -Because $run.Text
+      $run.Text | Should -Match ([regex]::Escape($Pattern))
+      Test-Path -LiteralPath $script:Ran | Should -BeFalse
     }
   }
 

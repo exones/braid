@@ -74,7 +74,7 @@ Outside CI (`CI` unset) `scripts/Test-Node.ps1` leaves the computer to everythin
 - The run and everything it starts have a low priority: below normal on Windows, nice 10 on Linux. On Windows the script lowers its own priority class, which its children inherit, and puts it back afterwards; on Linux it starts `node` through `nice`, which turns into `node`. Neither leaves an extra process.
 - At most 6 test files run at once, and half the cores on a computer with under 12 (`--test-concurrency`). Each file is a process of its own, and some start many more.
 
-With `CI` set the priority and node's default concurrency are left alone. A test file named on the command line that doesn't exist stops the run before anything starts, naming it. The script takes an argument that doesn't start with `-` for a file unless it follows an option it knows takes a value (`--test-name-pattern` and the like); for another option write `--option=value`.
+With `CI` set the priority and node's default concurrency are left alone. A test file named on the command line that doesn't exist, or a pattern that matches no file, stops the run before any test starts, naming it. The script takes an argument that doesn't start with `-` for a file or a pattern unless it follows an option it knows takes a value (`--test-name-pattern` and the like); for another option write `--option=value`. A pattern (`*`, `**`, `?`, `[…]`, `{…}`) is matched as Node matches it, with `fs.globSync` in one short `node` run, and Node gets the matched files.
 
 ### Which tests the quick gate runs
 
