@@ -1,7 +1,8 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, scratch, src, startCommand } from "./support/start-fixtures.ts";
 
@@ -392,4 +393,52 @@ test("the public cleanup request counts the kept files and names none of them, n
   assert.match(published, /holds 2 uncommitted or untracked files/);
   assert.match(published, /its worktree is locked/);
   assert.doesNotMatch(published, /acme|other\.txt/);
+});
+
+test("a whole locked worktree: the public cleanup request carries no lock's words, clean's line does (0097/B)", async () => {
+  const w = await twoMerged();
+  git(w.root, "worktree", "lock", "--reason", "for the acme audit", w.a);
+  const out = await cleanCommand(w.root, ["--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*worktree not removed \(.*for the acme audit/);
+  const [q] = cleanups(w.root);
+  assert.match(q.context, /- 0001-A \(0001\/A\): worktree not removed \(git couldn't remove it\)/);
+  assert.doesNotMatch(`${q.text}\n${q.context}`, /acme/);
+});
+
+test("a reason is published only once somebody gave it a public text (0097/B)", async () => {
+  const { publicWhy, nameless }: any = await load("../../dist/braids/remove-worktree.js");
+  assert.equal(publicWhy("a new reason about acme.txt"), "braid can't remove it (run `braid clean` for the reason)");
+  assert.equal(publicWhy(nameless("it is this checkout")), "it is this checkout");
+});
+
+test("a worktree whose folder and the one above it are gone keeps its record and branch, as a drive that isn't there (0097/B)", async () => {
+  const w = await twoMerged();
+  const above = dirname(w.a);
+  renameSync(above, `${above}-unplugged`);
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*its folder and the one above it are gone/);
+  assert.doesNotMatch(out, /removed 0001\/A/);
+  assert.match(git(w.root, "worktree", "list"), /0001-A/);
+  assert.match(git(w.root, "branch", "--list", "braid/0001/A-first"), /A-first/);
+});
+
+test("a locked worktree whose folder is gone keeps its record, lock and branch (0097/B)", async () => {
+  const w = await twoMerged();
+  git(w.root, "worktree", "lock", "--reason", "on a USB disk", w.a);
+  rmSync(w.a, { recursive: true, force: true });
+  await cleanCommand(w.root, ["0001/A", "--yes"], src(w.prs), w.env);
+  assert.match(git(w.root, "worktree", "list", "--porcelain"), /0001-A\r?\n[\s\S]*?locked on a USB disk/);
+  assert.match(git(w.root, "branch", "--list", "braid/0001/A-first"), /A-first/);
+});
+
+const gitVersion = Number(/(\d+\.\d+)/.exec(spawnSync("git", ["--version"], { encoding: "utf8" }).stdout)?.[1] ?? "0");
+
+test("a half-deleted worktree whose record names it by a relative path is finished too (0097/B)", { skip: gitVersion < 2.48 }, async () => {
+  const w = await twoMerged();
+  const record = join(w.root, ".git", "worktrees", "0001-A");
+  writeFileSync(join(record, "gitdir"), `${relative(record, join(w.a, ".git")).replace(/\\/g, "/")}\n`);
+  rmSync(join(w.a, ".git"));
+  const out = await cleanCommand(w.root, ["0001/A", "--yes"], src(w.prs), w.env);
+  assert.match(out, /removed 0001\/A/);
+  assert.equal(existsSync(w.a), false);
 });

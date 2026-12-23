@@ -40,6 +40,24 @@ export function failureReason(r: { readonly stderr: string; readonly error?: str
 
 const first = failureReason;
 
+/** What may be published of each reason: the cleanup request is on a public branch. */
+const publicReasons = new Map<string, string>();
+
+/** Published for a reason nobody gave a public text: it may name a file, a folder, a branch, a tag or a lock's words. */
+const PRIVATE_REASON = "braid can't remove it (run `braid clean` for the reason)";
+
+/** What may be published of `why`: only what `notePublic` or `nameless` said of it, so a new reason is private until somebody does (0097/B). */
+export const publicWhy = (why: string): string => publicReasons.get(why) ?? PRIVATE_REASON;
+
+/** Registers what may be published of `why`; a check done in a worker thread hands it on. */
+export function notePublic(why: string, published: string): string {
+  publicReasons.set(why, published);
+  return why;
+}
+
+/** A reason that names nothing: published as it is. */
+export const nameless = (why: string): string => notePublic(why, why);
+
 /**
  * The gitlinks of the checkout at `dir`, as paths relative to `dir`, whose folder holds a `.git` (initialised submodules); or the reason
  * to keep it: a submodule folder without `.git` that holds files, which `git status` doesn't report and `--force` would delete.
@@ -47,7 +65,7 @@ const first = failureReason;
 function submodules(dir: string, name = ""): string[] | { readonly why: string } {
   const r = git(dir, ["ls-files", "-z", "--stage"]);
   if (r.status !== 0) {
-    return { why: `${name === "" ? "its worktree" : `submodule ${name}`} can't be read (${first(r)})` };
+    return { why: name === "" ? notePublic(`its worktree can't be read (${first(r)})`, "its worktree can't be read") : notePublic(`submodule ${name} can't be read (${first(r)})`, "a submodule of it can't be read") };
   }
   const links = r.stdout
     .split("\0")
@@ -56,7 +74,7 @@ function submodules(dir: string, name = ""): string[] | { readonly why: string }
   for (const p of links) {
     const folder = join(dir, p);
     if (!existsSync(join(folder, ".git")) && existsSync(folder) && readdirSync(folder).length > 0) {
-      return { why: `submodule folder ${name === "" ? p : `${name}/${p}`} is not initialised but holds files` };
+      return { why: notePublic(`submodule folder ${name === "" ? p : `${name}/${p}`} is not initialised but holds files`, "a submodule folder of it is not initialised but holds files") };
     }
   }
   return links.filter((p) => existsSync(join(dir, p, ".git")));
@@ -100,16 +118,18 @@ function submoduleUnsafe(dir: string, name: string): string | null {
       return why;
     }
   }
+  /** The reason with the submodule's name (and more) for the terminal, and without any for the public request. */
+  const kept = (rest: string, published = rest): string => notePublic(`submodule ${name} ${rest}`, `a submodule of it ${published}`);
   const status = git(dir, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
-    return `submodule ${name} can't be read (${first(status)})`;
+    return kept(`can't be read (${first(status)})`, "can't be read");
   }
   if (status.stdout.trim() !== "") {
-    return `submodule ${name} has uncommitted changes or untracked files`;
+    return kept("has uncommitted changes or untracked files");
   }
   // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
   if (!stashAbsent(dir) && git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
-    return `submodule ${name} has a stash`;
+    return kept("has a stash");
   }
   // One walk answers for HEAD, the branches and the tags together (0159/H): the two below run only when it finds something, to say which, or fails.
   const lost = git(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--tags", "--not", "--remotes"]);
@@ -118,22 +138,22 @@ function submoduleUnsafe(dir: string, name: string): string | null {
   }
   const ahead = git(dir, ["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
   if (ahead.status !== 0) {
-    return `submodule ${name} can't be read (${first(ahead)})`;
+    return kept(`can't be read (${first(ahead)})`, "can't be read");
   }
   if (ahead.stdout.trim() !== "") {
     const heads = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
     const branch = heads.find((b) => git(dir, ["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
-    return `submodule ${name} has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`;
+    return kept(`has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`, "has commits that are on no remote");
   }
   // Tags live in the submodule's git dir too and go with the worktree; `--branches` above doesn't see them (0159/B, qaam).
   const tagged = git(dir, ["rev-list", "--tags", "--not", "--remotes"]);
   if (tagged.status !== 0) {
-    return `submodule ${name} can't be read (${first(tagged)})`;
+    return kept(`can't be read (${first(tagged)})`, "can't be read");
   }
   if (tagged.stdout.trim() !== "") {
     const tags = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/tags"]).stdout.split(/\r?\n/).filter((t) => t !== "");
     const tag = tags.find((t) => git(dir, ["rev-list", "-n", "1", t, "--not", "--remotes"]).stdout.trim() !== "");
-    return `submodule ${name} has a tag on a commit that is on no remote${tag === undefined ? "" : ` (tag ${tag})`}`;
+    return kept(`has a tag on a commit that is on no remote${tag === undefined ? "" : ` (tag ${tag})`}`, "has a tag on a commit that is on no remote");
   }
   return null;
 }
@@ -180,7 +200,7 @@ function realChanges(dir: string, porcelainZ: string): string[] {
 }
 
 /** The one reason that `safe` (heads that are safe) can lift: every other reason of `worktreeUnsafe` is the same whatever `safe` holds. */
-export const NO_BRANCH_NO_REMOTE = "its worktree has commits on no branch and no remote";
+export const NO_BRANCH_NO_REMOTE = nameless("its worktree has commits on no branch and no remote");
 
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
@@ -202,14 +222,14 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
   }
   const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
-    return `its worktree can't be read (${first(status)})`;
+    return notePublic(`its worktree can't be read (${first(status)})`, "its worktree can't be read");
   }
   // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out. A pointer
   // that moved to a commit a remote has holds no work (the commit stays there), so it doesn't count as a change.
   const changes = realChanges(path, status.stdout).filter((l) => !(plainChange(l) && subs.includes(l.slice(3)) && onRemote(join(path, l.slice(3)))));
   if (changes.length > 0) {
     const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
-    return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";
+    return moved.length > 0 ? notePublic(`the submodule pointer of ${moved[0]} changed and is not committed`, "a submodule pointer of it changed and is not committed") : nameless("its worktree has uncommitted changes or untracked files");
   }
   return headUnsafe(root, git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim(), safe);
 }
@@ -223,7 +243,8 @@ function worktreeRecords(root: string): { readonly record: string; readonly fold
   }
   return readdirSync(records).flatMap((name) => {
     try {
-      return [{ record: join(records, name), folder: dirname(readFileSync(join(records, name, "gitdir"), "utf8").trim()) }];
+      // `gitdir` may be relative to the record (`worktree.useRelativePaths`).
+      return [{ record: join(records, name), folder: dirname(resolve(records, name, readFileSync(join(records, name, "gitdir"), "utf8").trim())) }];
     } catch {
       return []; // a record that can't be read ties nothing
     }
@@ -241,12 +262,15 @@ function halfDeleted(root: string, path: string): string | null {
   return lostDotGit(path) ? (worktreeRecords(root).find((r) => norm(r.folder) === norm(path))?.record ?? null) : null;
 }
 
+/** Whether the folder and the one above it are gone: a drive or share that isn't there looks so, and the folder may come back (0097/B). */
+export const folderAway = (path: string): boolean => !existsSync(path) && !existsSync(dirname(path));
+
 /**
- * Drops the record of the worktree at `path`, whose folder is gone, as `git worktree prune` would (not a locked one). Only this record: a prune
- * drops every folder's that lacks its `.git`, and a half-deleted one is finished by its record (0097/B).
+ * Drops the record of the worktree at `path`, whose folder is gone, as `git worktree prune` would (not a locked one, and not one that is `folderAway`). Only
+ * this record: a prune drops every folder's that lacks its `.git`, and a half-deleted one is finished by its record (0097/B).
  */
 export function dropGoneRecord(root: string, path: string): void {
-  if (existsSync(path)) {
+  if (existsSync(path) || folderAway(path)) {
     return;
   }
   for (const r of worktreeRecords(root)) {
@@ -254,18 +278,6 @@ export function dropGoneRecord(root: string, path: string): void {
       rmSync(r.record, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
     }
   }
-}
-
-/** The reason without names, for the reasons that quote something the user named (files, a lock's words) or a system message. */
-const publicReasons = new Map<string, string>();
-
-/** What may be published of `why` (the cleanup request is on a public branch): `why` itself unless it names something. */
-export const publicWhy = (why: string): string => publicReasons.get(why) ?? why;
-
-/** Registers what may be published of `why`; a check done in a worker thread hands it on. */
-export function notePublic(why: string, published: string): string {
-  publicReasons.set(why, published);
-  return why;
 }
 
 /** How many file names a refusal of a half-deleted folder lists. */
@@ -280,8 +292,9 @@ const NAMED = 5;
  * commits in the record, and a lock other than T3's creation lock says the folder is wanted: such a folder stays.
  */
 function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: readonly string[]): string | null {
-  // Only T3's creation lock is one the removal may lift (`removeWorktree`); git itself keeps any other locked worktree.
-  const lock = lockReason(root, path);
+  // Only T3's creation lock is one the removal may lift (`removeWorktree`); git itself keeps any other locked worktree. Read from the record, as git's list may name the folder otherwise.
+  const locked = join(gitDir, "locked");
+  const lock = existsSync(locked) ? readFileSync(locked, "utf8").trim() : null;
   if (lock !== null && !/^t3-create-/.test(lock)) {
     return notePublic(`its worktree is locked${lock === "" ? "" : ` (${lock})`}`, "its worktree is locked");
   }
@@ -306,7 +319,7 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       return notePublic(`its worktree can't be read (${first(staged.status !== 0 ? staged : flagged)})`, "its worktree can't be read");
     }
     if (staged.stdout.split("\0").some((e) => e.startsWith("160000 "))) {
-      return "its folder is half deleted and it has submodules, whose commits can't be checked";
+      return nameless("its folder is half deleted and it has submodules, whose commits can't be checked");
     }
     // `-v` writes a lower-case tag for assume-unchanged and `S` for skip-worktree.
     const hidden = flagged.stdout.split("\0").filter((e) => /^([a-z]|S) /.test(e)).map((e) => e.slice(2));
@@ -358,14 +371,14 @@ function headUnsafe(root: string, head: string, safe: readonly string[]): string
 export function notLinkedWorktree(root: string, path: string): string | null {
   const p = norm(path);
   if (p === norm(root)) {
-    return "it is this checkout";
+    return nameless("it is this checkout");
   }
   const listed = [...git(root, ["worktree", "list", "--porcelain"]).stdout.matchAll(/^worktree (.+)$/gm)].map((m) => norm(m[1] ?? ""));
   if (listed[0] === p) {
-    return "it is the main checkout";
+    return nameless("it is the main checkout");
   }
   if (!listed.includes(p)) {
-    return "it is not a worktree of this repository";
+    return nameless("it is not a worktree of this repository");
   }
   // Without its `.git`, git run there answers for another checkout; the record that names the folder says whose it is (0097/B).
   if (halfDeleted(root, path) !== null) {
@@ -375,7 +388,7 @@ export function notLinkedWorktree(root: string, path: string): string | null {
   const own = git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
   const [top, dir, common] = here.stdout.trim().split(/\r?\n/).map(norm);
   if (here.status !== 0 || own.status !== 0 || top !== p || dir === undefined || common === undefined || dir === common || common !== norm(own.stdout.trim())) {
-    return "its folder is not a linked worktree of this repository (git there answers for another checkout)";
+    return nameless("its folder is not a linked worktree of this repository (git there answers for another checkout)");
   }
   return null;
 }
@@ -486,9 +499,9 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   // No `git worktree prune`: it drops the record of every folder without its `.git`, and a half-deleted one is finished by its record (0097/B).
   if (r.status !== 0) {
     relock();
+    // git's line and a failed delete's message name files, folders or a lock's words.
     const why = holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})`;
-    // A failed delete of a half-deleted folder names the file it stopped at.
-    return { removed: false, why: half ? notePublic(why, "worktree not removed (its half-deleted folder couldn't be deleted)") : why };
+    return { removed: false, why: notePublic(why, half ? "worktree not removed (its half-deleted folder couldn't be deleted)" : "worktree not removed (git couldn't remove it)") };
   }
   if (existsSync(path)) {
     relock();

@@ -172,6 +172,44 @@ test("the signed-in thread list says why it gives no answer, with no token, addr
   }
 });
 
+test("a page of the thread list that gets no answer is asked once more: a dropped connection or a slow page doesn't lose the list", async () => {
+  const { signedInThreads }: any = await load("../../dist/t3/live.js");
+  const entry = { expiresAt: "2999-01-01T00:00:00Z", token: "t" };
+  let requests = 0;
+  let first: "drop" | "silent" = "drop";
+  const server = createServer((req, res) => {
+    req.resume();
+    if (++requests % 2 === 1) {
+      return void (first === "drop" ? req.socket.destroy() : undefined);
+    }
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { structuredContent: { threads: [{ threadId: "a" }] } } }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const store = { read: () => Promise.resolve({ ...entry, mcpUrl: `http://127.0.0.1:${port}/mcp` }) };
+  const list = signedInThreads({ store, settings: () => ({ access: "auto" }), timeoutMs: 1000 });
+  try {
+    assert.deepEqual(await list(), [{ threadId: "a" }], "after a dropped connection");
+    first = "silent";
+    assert.deepEqual(await list(), [{ threadId: "a" }], "after a page that gave no answer in time");
+    assert.equal(requests, 4);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("clean says a thread's record is kept, not its checkout, when T3 gives no answer and the folder is gone", async () => {
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const w = await world();
+  recordReview(w.root, "0001/A", "away", undefined, { folder: join(w.root, "no-such-folder"), branch: null }, "review");
+  const t = signedT3(w);
+  const client = await t.signIn();
+  const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "away" ? Promise.reject(new McpError("error", "T3 MCP tool t3_thread_read: overloaded", "overloaded")) : client.callTool(tool, args)) });
+  const out = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn }, w.env);
+  assert.match(out, /skip 0001\/A: review thread away: T3 didn't answer for the thread, so the record is kept/);
+});
+
 test("clean <number> keeps its checkouts when T3 can't be read", async () => {
   const w = await world();
   const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });

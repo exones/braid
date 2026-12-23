@@ -76,6 +76,21 @@ function listWhy(error: unknown): string {
   return `T3 answered with an error${/^[\w-]{1,60}$/.test(code) ? ` (${code})` : ""}`;
 }
 
+/**
+ * A client that asks a call that got no answer once more: one slow page, or a connection the server closed while braid was blocked in git,
+ * must not lose the whole thread list (0097/B). For reads only.
+ */
+const askingTwice = (client: McpClient): McpClient => ({
+  call: (method, params) => client.call(method, params),
+  callTool: (name, args) =>
+    client.callTool(name, args).catch((error: unknown) => {
+      if (error instanceof McpError && error.kind === "unreachable") {
+        return client.callTool(name, args);
+      }
+      throw error;
+    }),
+});
+
 /** `listEvery` over the stored sign-in (0159/H); with `access: cli`, signed out, an empty list or any failure it says which (0097/J), and the caller asks thread by thread. */
 export function signedInThreads(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings; readonly timeoutMs?: number } = {}): ListThreads {
   return async () => {
@@ -90,7 +105,9 @@ export function signedInThreads(options: { readonly store?: SecretStore; readonl
       if (Date.parse(entry.expiresAt) <= Date.now()) {
         return { why: "braid's T3 sign-in has expired: `braid t3 login`" };
       }
-      const rows = await listEvery(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 30_000 }));
+      // 15 s a call, not 30: a call may be made twice, and a page then costs at most what one try did.
+      const client = askingTwice(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 15_000 }));
+      const rows = await listEvery(client);
       return rows.length === 0 ? { why: "T3's thread list is empty" } : rows;
     } catch (error) {
       return { why: listWhy(error) };

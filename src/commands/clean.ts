@@ -27,7 +27,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, folderAway, nameless, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
@@ -312,6 +312,10 @@ function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): 
     const others = (t3?.occupied ?? []).filter((o) => o.id !== own);
     if (folder !== null) {
       const f = norm(folder);
+      // A worktree on a drive or share that isn't there keeps its record and branch (0097/B).
+      if (folderAway(folder) && listed.some((t) => norm(t.path) === f)) {
+        return "its folder and the one above it are gone (a drive or share that isn't there?); `git worktree prune` drops its record if it is gone for good";
+      }
       if (main !== undefined && norm(main.path) === f) {
         return "it is the main checkout";
       }
@@ -452,7 +456,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (0097/J).
     const silent = () => {
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so ${r.folder === undefined ? "the record" : "its checkout"} is kept`);
+      // "Its checkout" only where a folder stays: a record may name none, or one that is gone.
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so ${r.folder != null && existsSync(r.folder) ? "its checkout" : "the record"} is kept`);
       named(r.folder ?? r.kept?.folder, "kept");
     };
     if (unanswered.has(r.thread)) {
@@ -516,7 +521,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     } else if (where?.status === "running") {
       skip = "still running";
     } else if (folder !== null && tree === undefined && existsSync(folder)) {
-      skip = "the folder is not a worktree of this repository";
+      skip = nameless("the folder is not a worktree of this repository");
       fromGit = true;
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
@@ -1142,7 +1147,7 @@ function t3Kept(root: string, t: Worktree, c: RestContext, live: Live): string |
   };
   const remotes = remotesOf().split(/\r?\n/).map((l) => l.trim().replace(/^refs\/remotes\//, "")).filter((l) => l !== "" && !l.endsWith("/HEAD"));
   if (remotes.length === 0) {
-    return "its HEAD is on no remote branch";
+    return nameless("its HEAD is on no remote branch");
   }
   if (t.branch === null) {
     return null;
