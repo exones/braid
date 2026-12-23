@@ -1,0 +1,27 @@
+{
+  "code": "q-h4ya",
+  "item": "0088/O",
+  "kind": "decision",
+  "text": "0088/O (clean keeps what it can't be sure about): may merged work's worktrees still go while only T3's command line hangs, and is the optional 'going' mark in the local prune record fine?",
+  "context": "Project braid, programme \"Autonomous dev machine\". Strand 0088/O (clean keeps what it can't be sure about) fixes what the live check of the early PR #706 found. Its PR is #726, into 0088's braid branch, not into main. CI's full suite is green on its code, and the independent review found no path where the change newly removes or archives something it should keep. It blocks only on one Completion box, whose wording and the code disagree.\n\n**1. T3's command line hangs, but its database can be read.**\nThe box says that a hanging T3 means nothing is removed. In the code, and as decision D0159.1 records for 0088's PM on 2026-12-23, a merged item's own worktree and a merged planning branch's worktree still go when the database shows no thread there. An old review checkout of a merged item that no record names goes by the same rule; D0159.1 doesn't name that case. Every recorded subagent checkout stays. If the database can't be read either, nothing goes.\n\nThe reviewer judges it safe. What is lost while the command line hangs is the cross-check that the database holds every thread T3 lists, so a readable but outdated database would be trusted. That was so before this PR.\n\n**2. A small addition to a local file.**\nEntries in `.braid/pruned-artifacts.json` can carry an optional `going` mark while a prune runs, so that `braid doctor` counts a folder once. Old entries read as before, and nothing is migrated.\n\n**What the answer unblocks:** the merge of #726, then the updated #706 with its own review and the renewed live check.",
+  "options": [
+    "Yes to both; reword the box",
+    "No: remove nothing while T3 hangs",
+    "Yes, but keep old review checkouts"
+  ],
+  "words": "salty lantern",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:17:55.231Z",
+      "by": "coordinator"
+    }
+  ]
+}
