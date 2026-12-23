@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T12:27:24.497Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T12:28:18.614Z",
+      "by": "pm",
+      "text": "A: one more small round. The fault deletes nothing wrongly, but the command can hang on when T3 is slow, which is what this piece is meant to end; one of the suggestions also stops clean from dropping a record by mistake. It is the fourth round, so it is yours to decide."
     }
   ]
 }
