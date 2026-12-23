@@ -19,7 +19,7 @@ Screens (demo data): [card and programmes](screens/desktop-card-and-programmes.p
 
 **Open: why the presses on the live board recorded nothing.** The user then answered in chat; the live board (`main`, port 7800) logs no actions, so those presses left no trace. What is known:
 
-- The route from the phone works: on this branch's demo board over Tailscale the user's press of A arrived from 100.106.113.74 and was done after 11.0 s (2026-11-28 17:08).
+- The route from the phone works: on this branch's demo board over Tailscale the user's press of A arrived from the phone's address and was done after 11.0 s (2026-11-28 17:08).
 - The server cuts nothing at 11 s; a real answer can take far longer (record fetch, up to 60 s for its lock, write, push, wake of the asker).
 - Any unexpected error in an action answered a bare `500 error` and was logged nowhere, and `main`'s page shows an error only at the top of the Questions panel, off screen on a phone.
 

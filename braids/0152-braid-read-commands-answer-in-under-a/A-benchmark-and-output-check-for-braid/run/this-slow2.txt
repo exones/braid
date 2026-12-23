@@ -6,4 +6,4 @@ command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A nois
 inbox [slow command: stopped at 3 counted runs] | 47.1 s (34.6 s–60.7 s) n=3 | 41.2 s (30.8 s–50.4 s) n=3 | 506 | 0 | 13% | (A/A)
 list [slow command: stopped at 3 counted runs] | 45.2 s (42.3 s–59.2 s) n=3 | 42.3 s (33.7 s–47.9 s) n=3 | 509 | 1 | 6% | (A/A)
 
-written: C:/Users/exon/.braid/artifacts/braid/0152/run/this-slow2.json
+written: ~/.braid/artifacts/braid/0152/run/this-slow2.json

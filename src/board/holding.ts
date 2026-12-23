@@ -190,9 +190,9 @@ const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? [
 export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], held: ReadonlySet<string> = new Set(), gh?: GhRunner, backlog: false | { readonly who: "user" | null } = false, placed?: readonly GoPlace[]): Promise<GoReply> {
   // A braid another hold still holds (its programme's, Hold all's) stays held, so nobody is told they are free (0086/F).
   const holds = (p: Pause): boolean => held.has(p.braid);
-  // A programme's release wakes only who has something to go on with (0182): nobody for a Done or Dropped braid.
-  const idle = programme === null || backlog ? new Map<string, "done" | "unstarted">() : idleBraids(root, released.map((p) => p.braid), gh);
-  const gone = released.filter((p) => !holds(p) && idle.get(p.braid) !== "done");
+  // Any release tells a never started braid to start nothing; a programme's also wakes nobody for a Done or Dropped braid (0182).
+  const idle = backlog ? new Map<string, "done" | "unstarted">() : idleBraids(root, released.map((p) => p.braid), gh);
+  const gone = released.filter((p) => !holds(p) && (programme === null || idle.get(p.braid) !== "done"));
   const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];

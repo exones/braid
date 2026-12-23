@@ -402,7 +402,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   if (only) {
     const out = letOnly(root, braid, now, options.gh);
     gone = out.gone;
-    said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} stays held, until its next hold\n${out.next}`;
+    said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} ${out.programme !== null && out.all ? "stay" : "stays"} held, until its next hold\n${out.next}`;
   } else {
     // Whether anything holds it: an outdated local record holds nothing, so clearing it sends no text and moves nothing in the line.
     const held = holdsAt(root, readPlansSync(root), [braid], now).has(braid);

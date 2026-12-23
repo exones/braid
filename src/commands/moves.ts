@@ -8,9 +8,10 @@ import { loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
+import { loadReviews } from "../braids/reviews.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { t3Note } from "../board/t3.js";
+import { inScope, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live } from "./braids.js";
@@ -108,26 +109,44 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
 /**
  * What still works on the item, as `braid start` and the board read it: a running agent of it (a worker, reviewer or
  * sprinter), a running coordinator of a braid, an open PR (for a braid, its strands' too). A drop over these would leave
- * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`.
+ * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`. `busy` is what is
+ * known to be under way, `unread` each source that couldn't be read and the threads T3 gave no answer for: what they hide is not
+ * "nothing under way". `note` names the unread threads of other items, which don't hold the drop.
  */
-async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly note: string }> {
+async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly unread: string[]; readonly note: string }> {
   const number = id.slice(0, 4);
   const w = await read(root, number, "drop", { ...src, braidOf: number });
   const strand = id.includes("/");
   const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
-  const out: string[] = [];
+  const unread: string[] = [];
+  if (w.github.status.state !== "ok") {
+    unread.push(`GitHub could not be read (${w.github.status.reason})`);
+  }
+  if (w.t3.status.state !== "ok") {
+    unread.push(`T3 could not be read (${w.t3.status.reason})`);
+  }
+  // A thread T3 gave no answer for is unread too (0097/J), unless its record or its title says it is another item's: that one is only a note.
+  const own = (key: string): boolean => (strand ? key === id : inScope({ braid: number }, key));
+  const placed = new Map([...[...w.t3.threads].flatMap(([key, list]) => list.map((t) => [t.id, key] as const)), ...loadReviews(root).map((r) => [r.thread, r.id] as const)]);
+  const elsewhere = (thread: string): boolean => !own(placed.get(thread) ?? id);
+  const silent = w.t3.unanswered ?? [];
+  const mine = silent.filter((thread) => !elsewhere(thread));
+  if (mine.length > 0) {
+    unread.push(`T3 could not read ${threadsNamed(mine)}`);
+  }
+  const busy: string[] = [];
   if (!strand && w.t3.coordinators?.has(number) === true) {
-    out.push(`the coordinator of ${number} is running`);
+    busy.push(`the coordinator of ${number} is running`);
   }
   for (const c of cards) {
     if (c.running) {
-      out.push(`a ${c.threadRole ?? "agent"} of ${c.id} is running`);
+      busy.push(`a ${c.threadRole ?? "agent"} of ${c.id} is running`);
     }
     if (c.pr?.state === "open") {
-      out.push(`PR #${c.pr.number} of ${c.id} is open`);
+      busy.push(`PR #${c.pr.number} of ${c.id} is open`);
     }
   }
-  return { busy: out, note: t3Note(w.t3) };
+  return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }) };
 }
 
 /** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
@@ -175,14 +194,17 @@ export async function dropCommand(root: string, args: readonly string[], src: So
   if (f.status === "Dropped") {
     throw new UsageError(`${f.id} is already Dropped (braid list --dropped); nothing was recorded`);
   }
-  let unread = "";
+  let note = "";
   if (!force) {
-    const { busy, note } = await underWay(root, f.id, src);
-    unread = note;
+    const { busy, unread, note: said } = await underWay(root, f.id, src);
+    note = said;
     if (busy.length > 0) {
-      throw new UsageError(`${f.id} has work under way: ${busy.join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
+      throw new UsageError(`${f.id} has work under way: ${[...busy, ...unread].join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
+    }
+    if (unread.length > 0) {
+      throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again, or drop it anyway with --force; nothing was recorded`);
     }
   }
   const said = recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
-  return { ...said, stderr: `${said.stderr}${unread}` };
+  return { ...said, stderr: `${said.stderr}${note}` };
 }

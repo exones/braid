@@ -791,14 +791,18 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(reads.unanswered === undefined || reads.unanswered.size === 0 ? {} : { unanswered: [...reads.unanswered].sort() }) };
 }
 
+/** Threads in words: `thread a`, or `5 threads: a, b, c and 2 more`. */
+export function threadsNamed(ids: readonly string[]): string {
+  return `${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
+}
+
 /** What a T3 read leaves open, as a command that goes on says it: T3 unread, or threads T3 gave no answer for; empty when nothing is. */
 export function t3Note(t3: T3): string {
   if (t3.status.state !== "ok") {
     return `note: T3 could not be read (${t3.status.reason}); a running agent can't be ruled out\n`;
   }
   const ids = t3.unanswered ?? [];
-  const named = `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
-  return ids.length === 0 ? "" : `note: T3 could not read ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${named}; an agent running there can't be ruled out\n`;
+  return ids.length === 0 ? "" : `note: T3 could not read ${threadsNamed(ids)}; an agent running there can't be ruled out\n`;
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

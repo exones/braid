@@ -364,6 +364,26 @@ test("start says that T3 couldn't be read, and drop finds a braid's running spri
   }
 });
 
+test("drop refuses over a thread of the item that T3 gave no answer for and names it; one of another strand is a note", async () => {
+  const w = world();
+  const put = (path: string, id: string) => {
+    mkdirSync(join(w.root, "braids", path), { recursive: true });
+    writeFileSync(join(w.root, "braids", path, "brief.md"), `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  };
+  put("0005-next", "0005");
+  put("0005-next/A-one", "0005/A");
+  put("0005-next/B-two", "0005/B");
+  recordReview(w.root, "0005/A", "refused", undefined, null, "worker");
+  const run = async (_root: string, args: readonly string[]) => (args[1] === "list" ? ok([]) : { status: 1, stdout: "", stderr: "Error: database is locked" });
+  const drop = (id: string) => dropCommand(w.root, [id, "--why", "x"], { ...w.opts, t3: run, signIn: null });
+  for (const id of ["0005/A", "0005"]) {
+    await assert.rejects(drop(id), new RegExp(`${id} can't be checked for work under way: T3 could not read thread refused; try again, or drop it anyway with --force; nothing was recorded$`));
+  }
+  const other = await drop("0005/B");
+  assert.match(other.stdout, /^0005\/B: Planned → Dropped/);
+  assert.match(other.stderr, /note: T3 could not read thread refused; an agent running there can't be ruled out\n$/);
+});
+
 test("in a project of hundreds of threads a command makes one call per 100 threads and one per running or unlisted thread", async () => {
   const w = world();
   const rows = [...Array.from({ length: 440 }, (_, i) => row(`old-${i}`, `🔨 proj ${String(5000 + i)} worker: x`, "completed", i % 2 === 0 ? { settled: true } : { relationshipToParent: "subagent" })), ...many()];
