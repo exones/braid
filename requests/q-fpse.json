@@ -20,6 +20,20 @@
       "event": "opened",
       "at": "2026-12-23T07:49:43.668Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T07:50:40.384Z",
+      "by": "pm",
+      "text": "On by default everywhere: \"build on with A (hourly clean on by default in every project the board runs for, clean-sweep: off turns it off; an unknown value counts as off), as 0088/G was agreed.\" The user confirms A or B at the early PR into main; B stays a small change until then.",
+      "reason": "0088/G was agreed as on; the clean removes folders unattended in other projects too, so the user confirms it at the merge"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T07:50:40.386Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
