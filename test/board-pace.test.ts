@@ -253,3 +253,34 @@ test("the projects of one refresh share one pace computation", () => {
   const views = [project(MODELS), project(MODELS)].map((root) => readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h, shared));
   assert.equal(views[0].pace, views[1].pace);
 });
+
+test("in shadow the panel's mode line says no launch waits, and doesn't say that `on` makes it real", () => {
+  assert.equal(V.modeWords("shadow"), "braid shows what it would do. No launch waits.");
+});
+
+test("another listed project's unreadable BRAID.md leaves the view working, without a pace, with one warning", () => {
+  for (const seeded of [true, false]) {
+    const root = project(`${MODELS}\nlimits:\n  session: 3% left\n  weekly: 3% left`);
+    const broken = fresh("broken");
+    mkdirSync(join(broken, "BRAID.md"));
+    const h = home("shadow");
+    if (!seeded) {
+      rmSync(join(h, "limits.json"));
+    }
+    writeFileSync(join(h, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "own", path: root }, { name: "broken", path: broken }] }));
+    const told: string[] = [];
+    const write = process.stderr.write;
+    process.stderr.write = ((line: unknown) => (told.push(String(line)), true)) as typeof process.stderr.write;
+    let view: any;
+    try {
+      readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h);
+      view = readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h);
+    } finally {
+      process.stderr.write = write;
+    }
+    assert.equal(view.pace, null, `seeded ${seeded}`);
+    assert.equal(view.providers.length, 4);
+    assert.deepEqual([view.limits.sessionLeft, view.limits.weeklyLeft], seeded ? [2, 2] : [3, 3], "without limits.json, this project's own thresholds");
+    assert.equal(told.filter((l) => l.startsWith(`braid board: the pace is not shown for ${root}: `)).length, 1, told.join(""));
+  }
+});

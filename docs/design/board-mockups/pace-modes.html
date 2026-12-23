@@ -9,7 +9,7 @@ pace: no board acts for Claude_Everix, so the launch goes ahead</pre>
 const f = (title, badge, cls, text, row) => `<h2>${title}</h2><div class="panel"><div class="top"><b>Provider limits · Claude_Everix</b><span class="pill ${cls}">${badge}</span></div><p>${text}</p>${row ?? ""}</div>`;
 const week = (o = {}, when = "resets Thu 07:00") => windowRow("Weekly", 54, 48, when, { sets: true, ...o });
 m.innerHTML =
-  f("Shadow (the default)", "pace: shadow", "", "braid shows what it would do. No launch waits. <code>braid pace on</code> makes it real.", week() + slots(3, 4, { text: "would allow 3; 4 running" })) +
+  f("Shadow (the default)", "pace: shadow", "", "braid shows what it would do. No launch waits.", week() + slots(3, 4, { text: "would allow 3; 4 running" })) +
   f("On", "pace: on", "slot", "A new worker or reviewer with no free slot waits for one.", week() + slots(3, 3)) +
   f("Off", "pace: off", "", "Today's panel: what is left, the threshold, the reset. No time marker, no slots, no decisions.") +
   f("Reading older than 60 minutes", "frozen", "over", "<span class='note'>Frozen: the last reading is 74 min old. The slots stay at 3 until T3 reads again.</span>", week({ cls: "frozen" }, "last read 14:01") + slots(3, 3)) +

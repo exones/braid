@@ -38,15 +38,22 @@ Expected size: about 90 lines in 8 files.
 
 ## Completion
 
-- [ ] No text on the board or in the docs says that `braid pace on` makes launches wait
+- [x] No text on the board or in the docs says that `braid pace on` makes launches wait
   Proof: the view test of the shadow line; a search of `docs/`, `src/` and `web/` for "makes it real", listed in report.md; the new screenshot.
-- [ ] An unreadable `BRAID.md` of another listed project leaves this project's board refresh working, without a pace
+- [x] An unreadable `BRAID.md` of another listed project leaves this project's board refresh working, without a pace
   Proof: a test with a directory in place of that `BRAID.md`, failing before the change.
-- [ ] A board without a lease, or with no projects, never writes `limits.json`; the acting board still seeds it once
+- [x] A board without a lease, or with no projects, never writes `limits.json`; the acting board still seeds it once
   Proof: tests of `paceTick` for each case on a temporary home, the first two failing before the change.
-- [ ] D0135.1 states the upgrade's effect correctly, and the docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] D0135.1 states the upgrade's effect correctly, and the docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Shadow text: `modeWords` returns the shortened line; `Limits.tsx` renders `modeWords` for every mode. `docs/cli.md` "Pace" gets the `on` sentence; the screenshot is retaken from the demo.
+2. `readLimitsView`: guard the pace computation, and the machine-seed read before it (with no `limits.json` it reads every listed project's `BRAID.md` too).
+3. `paceTick`: write the seed only with at least one project and an acting lease on one of their providers; else only read.
+4. Correct D0135.1; tests for each; the gate.

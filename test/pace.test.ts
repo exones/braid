@@ -329,6 +329,25 @@ test("the board's tick counts working workers and reviewers, steps the slots, en
   assert.equal(existsSync(join(other, "pace.json")), false);
 });
 
+test("only a board that holds a provider's lease, and serves a project, writes the machine thresholds' seed", () => {
+  const caches = fresh("caches");
+  const root = project("proj", `${MODELS}\nlimits:\n  weekly: 3% left`);
+  const at = new Date("2026-12-22T12:00:00.000Z");
+  const served = [{ root, good: { t3: t3([]), board: { limits: null } } }];
+  const noLease = fresh("home");
+  T.paceTick(served, at, () => false, { home: noLease, caches });
+  assert.equal(existsSync(join(noLease, "limits.json")), false, "no lease");
+  const noProjects = fresh("home");
+  T.paceTick([], at, () => true, { home: noProjects, caches });
+  assert.equal(existsSync(join(noProjects, "limits.json")), false, "no projects");
+  const acting = fresh("home");
+  T.paceTick(served, at, (id: string | null) => id === "Claude_Everix", { home: acting, caches });
+  const seeded = readFileSync(join(acting, "limits.json"), "utf8");
+  assert.equal(JSON.parse(seeded).weeklyLeft, 3);
+  T.paceTick(served, new Date(at.getTime() + MIN), () => true, { home: acting, caches });
+  assert.equal(readFileSync(join(acting, "limits.json"), "utf8"), seeded, "seeded once");
+});
+
 test("braid pace shows the windows, the slots and the reading's age; off|shadow|on and set write pace.json", () => {
   const home = fresh("home");
   const caches = fresh("caches");

@@ -4,7 +4,7 @@
 // on these readings in src/board/steerer.ts.
 import { join } from "node:path";
 import { limitsHere } from "../braids/machine-limits.js";
-import { DEFAULT_LIMITS, LimitsError, NOT_MEASURED, readModelLines, readProvider, t3Home, type Limits, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { DEFAULT_LIMITS, LimitsError, NOT_MEASURED, readLimits, readModelLines, readProvider, t3Home, type Limits, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
 import { reasonOf, type Pause, type Replies } from "../braids/pauses.js";
 import { isNear } from "./limits-view.js";
 import type { T3 } from "./t3.js";
@@ -154,17 +154,40 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
   return { limits, readAt: now.toISOString(), providers, note };
 }
 
+/** The pace failures already told: the board reads at every refresh, one warning each is enough. */
+const toldPaceFailures = new Set<string>();
+
+function warnNoPace(root: string, error: unknown): void {
+  const why = error instanceof Error ? error.message : String(error);
+  const key = `${root}\n${why}`;
+  if (!toldPaceFailures.has(key)) {
+    toldPaceFailures.add(key);
+    process.stderr.write(`braid board: the pace is not shown for ${root}: ${why}\n`);
+  }
+}
+
 /**
  * Reads the view of one project: the providers of BRAID.md `models`, then any provider a running thread uses, each from T3's cache
  * file (`caches`, `$T3CODE_HOME/caches` unless given), with the machine thresholds (`home`, `~/.braid` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
- * running providers only, with the reason in `note`.
+ * running providers only, with the reason in `note`. A pace that can't be computed (another project's unreadable
+ * BRAID.md) is null with one warning; the thresholds are then this project's own if the machine's seed can't be computed.
  */
 export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>): LimitsView {
   let limits: Limits | null = null;
   let lines: ModelLine[] = [];
   let note: string | null = null;
+  let failed: { error: unknown } | null = null;
   try {
-    limits = limitsHere(root, home);
+    try {
+      limits = limitsHere(root, home);
+    } catch (error) {
+      if (error instanceof LimitsError) {
+        throw error;
+      }
+      // With no limits.json the seed reads every listed project's BRAID.md; an unreadable one of this project still throws here.
+      failed = { error };
+      limits = readLimits(root);
+    }
     lines = readModelLines(root);
   } catch (error) {
     if (!(error instanceof LimitsError)) {
@@ -179,8 +202,18 @@ export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string,
   const view = buildView(readings, effective, t3, pauses, now, note);
   // The pace is the machine's: the projects of one board's refresh share one computation.
   const key = `${paceHome(home)}\n${caches}`;
-  const pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches });
-  shared?.set(key, pace);
+  let pace: PaceBoard | null = null;
+  if (failed === null) {
+    try {
+      pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches });
+      shared?.set(key, pace);
+    } catch (error) {
+      failed = { error };
+    }
+  }
+  if (failed !== null) {
+    warnNoPace(root, failed.error);
+  }
   return { ...view, pace };
 }
 
