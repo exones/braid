@@ -8,7 +8,7 @@
   "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
   "to": "0097",
   "doneWhen": "pr:686",
-  "eta": null,
+  "eta": "2026-12-23T05:44:21.474Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-23T02:44:02.392Z",
       "by": "board",
       "text": "sent to the 0097 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T02:44:21.474Z",
+      "by": "coordinator",
+      "text": "2026-12-23T05:44:21.474Z",
+      "reason": "PR #686 (0097's early PR) waits for PR #678 (0187's final PR, Sweep 2) to merge, then takes main in once, with conflicts in three docs, then CI, a check of that change and the PM's merge. An estimate: #678's merge time isn't in 0097's hands."
     }
   ]
 }
