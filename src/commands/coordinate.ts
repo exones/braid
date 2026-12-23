@@ -202,8 +202,8 @@ export interface World {
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
-  // A read for one braid, which commits no alarms, looks up PRs only for it and what it depends on.
-  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4);
+  // A read for one braid looks up PRs only for it and what it depends on; `facts` and `pr wait` take only that braid's branch from the read.
+  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4) ?? (command === "facts" || command === "pr wait" ? number : undefined);
   let loaded: readonly Braid[] = [];
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
@@ -224,7 +224,7 @@ export async function read(root: string, number: string, command: string, src: S
       },
       // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
       // act share this read, some with a cache age of their own, and never do.
-      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh),
+      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh, { bounded: command === "status" }),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },

@@ -2,6 +2,7 @@
 // `accepted` event's `review`; for an item whose PR the list lacks, that one PR is read with `gh pr view`. A merged one is kept
 // (a merge is final) in memory and in `.braid/accepted-prs.json`, by every command, so each is read once. A failed read changes nothing
 // and is tried again at the next refresh. An item is merged only from GitHub's answer for that PR, never from the event alone.
+import { Worker } from "node:worker_threads";
 import { doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
 import type { Braid } from "../braids/store.js";
@@ -176,8 +177,9 @@ export function lifeOf(life: ReadonlyMap<string, Lifecycle>, braids: readonly Br
   return new Map([...life].filter(([id]) => numbers.has(id.slice(0, 4))));
 }
 
-// The bound of one command's lookups, whatever the project holds: up to `SINGLE` are one `gh` call each, more go into at
-// most `BATCHES` queries of `BATCH`. What is left, or what GitHub doesn't answer, stays unknown and is named.
+// Up to `SINGLE` lookups are one `gh` call each, more go into queries of `BATCH`. A read that only prints the whole
+// project stops after `BATCHES` queries; a read a command decides from looks up all of its items. What is left out,
+// or what GitHub doesn't answer, stays unknown and is named.
 const SINGLE = 8;
 const BATCH = 50;
 const BATCHES = 4;
@@ -219,15 +221,43 @@ function repositoryOf(r: GhResult): Record<string, unknown> {
   }
 }
 
-/** A line on standard error once the lookups have taken a few seconds: what is read and how many are left. */
-function progress(since: number, left: number, of: number): void {
-  if (Date.now() - since >= PROGRESS_AFTER_MS) {
-    process.stderr.write(`reading merged PRs from GitHub: ${left} of ${of} left\n`);
-  }
+// A `gh` call blocks this thread, so a timer in a thread of its own writes the line while the call runs.
+const LATE = `const { parentPort, workerData } = require("node:worker_threads");
+let line = "";
+parentPort.on("message", (l) => (line = l));
+setTimeout(() => require("node:fs").writeSync(2, line), workerData);`;
+
+/**
+ * A line on standard error once the lookups have taken a few seconds, also while one call runs: what is read and how
+ * many are left. `say` comes before each call; `done` ends the timer.
+ */
+function progress(since: number): { say(left: number, of: number): void; done(): void } {
+  let late: Worker | undefined;
+  return {
+    say(left, of) {
+      const line = `reading merged PRs from GitHub: ${left} of ${of} left\n`;
+      const wait = since + PROGRESS_AFTER_MS - Date.now();
+      if (wait <= 0) {
+        process.stderr.write(line);
+        return;
+      }
+      if (late === undefined) {
+        late = new Worker(LATE, { eval: true, workerData: wait });
+        late.unref();
+      }
+      late.postMessage(line);
+    },
+    done() {
+      void late?.terminate();
+    },
+  };
 }
 
-/** `gh` with the accepted items' PRs outside its list added (merged ones only). */
-export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunner): Github {
+/**
+ * `gh` with the accepted items' PRs outside its list added (merged ones only). `bounded` is for a read that only prints
+ * the whole project: a command that decides something leaves no item out.
+ */
+export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunner, o: { readonly bounded?: boolean } = {}): Github {
   const since = Date.now();
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
@@ -256,28 +286,34 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
     }
   };
   const unknown: string[] = [];
-  if (asks.length <= SINGLE) {
-    asks.forEach((ask, i) => {
-      progress(since, asks.length - i, asks.length);
-      take(ask, "n" in ask ? (mergedOf(ask.key, run(root, viewArgs(ask.n))) ?? undefined) : newestMerged(ask.key, run(root, listArgs(ask.branch))));
-    });
-  } else {
-    // The newest items first: what is left out past the bound is the oldest.
-    const newest = [...asks].sort((a, b) => b.key.localeCompare(a.key));
-    for (let at = 0; at < newest.length && at < BATCH * BATCHES; at += BATCH) {
-      progress(since, newest.length - at, newest.length);
-      const part = newest.slice(at, at + BATCH);
-      const answers = repositoryOf(run(root, batchArgs(part)));
-      part.forEach((ask, i) => {
-        const pr = answerOf(ask, answers[`a${i}`]);
-        take(ask, pr);
-        if (pr === undefined) {
-          unknown.push(ask.key);
-        }
+  const note = progress(since);
+  try {
+    if (asks.length <= SINGLE) {
+      asks.forEach((ask, i) => {
+        note.say(asks.length - i, asks.length);
+        take(ask, "n" in ask ? (mergedOf(ask.key, run(root, viewArgs(ask.n))) ?? undefined) : newestMerged(ask.key, run(root, listArgs(ask.branch))));
       });
-      flushKept(root);
+    } else {
+      // The newest items first: what a bounded read leaves out is the oldest.
+      const newest = [...asks].sort((a, b) => b.key.localeCompare(a.key));
+      const end = o.bounded === true ? Math.min(newest.length, BATCH * BATCHES) : newest.length;
+      for (let at = 0; at < end; at += BATCH) {
+        note.say(newest.length - at, newest.length);
+        const part = newest.slice(at, Math.min(at + BATCH, end));
+        const answers = repositoryOf(run(root, batchArgs(part)));
+        part.forEach((ask, i) => {
+          const pr = answerOf(ask, answers[`a${i}`]);
+          take(ask, pr);
+          if (pr === undefined) {
+            unknown.push(ask.key);
+          }
+        });
+        flushKept(root);
+      }
+      unknown.push(...newest.slice(end).map((a) => a.key));
     }
-    unknown.push(...newest.slice(BATCH * BATCHES).map((a) => a.key));
+  } finally {
+    note.done();
   }
   flushKept(root);
   if (unknown.length > 0) {

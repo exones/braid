@@ -1,10 +1,12 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { acceptCommand, git, load, resetGithubMemory, scratch, world } from "./support/done-fixtures.ts";
+import { cleanCommand as cleanWith, repo, src as cleanSrc, startCommand } from "./support/start-fixtures.ts";
 
 // 0097/L: what queue, release, hold, clean, launch and accept ask GitHub doesn't grow with the accepted items whose PRs
 // have left the list; lookups past a few are batched and report progress; accept repeats a timed-out read once.
@@ -16,6 +18,10 @@ const Pauses: any = await load("../../dist/commands/pauses.js");
 const Clean: any = await load("../../dist/commands/clean.js");
 const Launch: any = await load("../../dist/commands/launch.js");
 const Accepted: any = await load("../../dist/board/accepted-prs.js");
+const Start: any = await load("../../dist/commands/start.js");
+const Edit: any = await load("../../dist/commands/edit.js");
+const Life: any = await load("../../dist/braids/lifecycle.js");
+const Reviews: any = await load("../../dist/braids/reviews.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const NOW = new Date("2026-12-20T10:00:00.000Z");
@@ -29,7 +35,7 @@ const put = (dir: string, path: string, text: string): void => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
   writeFileSync(join(dir, path), text);
 };
-const brief = (id: string, status: string): string => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
+const brief = (id: string, status: string, dep = ""): string => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: [${dep}]\n---\n\n## Goal\n\nx\n`;
 
 /** One commit on `braid-requests` with an `accepted` event for each item, made by one `git fast-import`, and pushed. */
 function record(root: string, items: readonly (readonly [string, number])[]): void {
@@ -54,7 +60,7 @@ function batch(args: readonly string[]): Result {
  * The fixture world with a programme (0010 runs, 0012 is in its line, 0015 is Planned), `outside` accepted items of braids
  * that no command here is about, and twelve of braid 0010, more than one `gh` call each.
  */
-function project(outside: number) {
+function project(outside: number, table: { extra?: readonly (readonly [string, number])[] } | null = null) {
   const w = world();
   const items: (readonly [string, number])[] = [];
   for (let i = 0; i < outside; i++) {
@@ -63,15 +69,20 @@ function project(outside: number) {
   for (let i = 0; i < 12; i++) {
     items.push([`0010/${String.fromCharCode(65 + i)}`, 900 + i]);
   }
-  record(w.root, items);
+  record(w.root, [...items, ...(table?.extra ?? [])]);
   for (const [n, s] of [["0010", "In Progress"], ["0012", "Planned"], ["0015", "Planned"]] as const) {
-    put(w.root, `braids/${n}-b/brief.md`, brief(n, s));
+    put(w.root, `braids/${n}-b/brief.md`, brief(n, s, table !== null && n === "0012" ? "'0003'" : ""));
+  }
+  // The table's two subjects: 0003, a dependency of 0012 with no row in the plan, and 0016, a started braid with one.
+  if (table !== null) {
+    put(w.root, "braids/0003-b/brief.md", brief("0003", "In Progress"));
+    put(w.root, "braids/0016-b/brief.md", brief("0016", "In Progress"));
   }
   git(w.root, "add", "-A");
   git(w.root, "commit", "-q", "-m", "more braids");
   const pm = join(dirname(w.root), "pm-demo");
   git(w.root, "worktree", "add", "-q", "-b", "pm/demo", pm, "origin/main");
-  put(pm, "pm/demo.md", ["---", "programme: demo", "title: Demo", "goal: G", `thread: ${PM}`, "limit: 2", "state: running", "rows:", "  - P1 | 0010 | T 0010 | running", "  - P2 | 0012 | T 0012 | planned", "  - P3 | 0015 | T 0015 | planned", "queue:", "  - 0012", "---", "", "# Demo", ""].join("\n"));
+  put(pm, "pm/demo.md", ["---", "programme: demo", "title: Demo", "goal: G", `thread: ${PM}`, "limit: 2", "state: running", "rows:", "  - P1 | 0010 | T 0010 | running", "  - P2 | 0012 | T 0012 | planned", "  - P3 | 0015 | T 0015 | planned", ...(table === null ? [] : ["  - P4 | 0016 | T 0016 | running"]), "queue:", "  - 0012", "---", "", "# Demo", ""].join("\n"));
   git(pm, "add", "-A");
   git(pm, "commit", "-q", "-m", "docs(pm): demo plan");
   git(pm, "push", "-q", "-u", "origin", "pm/demo");
@@ -126,14 +137,14 @@ const accepted = (n: number): Map<string, { events: object[] }> =>
   new Map(Array.from({ length: n }, (_, i) => [`${String(i + 1).padStart(4, "0")}`, { events: [{ kind: "accepted", at: "2026-11-28T10:00:00Z", head: "a".repeat(40), review: `https://x/pull/${i + 1}`, thread: "t" }] }]));
 
 /** `withAcceptedPrs` in a folder that is no project, with what it wrote to standard error and standard output. */
-function lookUp(items: number, run: Gh): { err: string; out: string } {
+function lookUp(items: number, run: Gh, options: { bounded?: boolean } = {}): { err: string; out: string } {
   const said = { err: "", out: "" };
   const real = { err: process.stderr.write, out: process.stdout.write };
   process.stderr.write = ((text: string) => ((said.err += text), true)) as typeof process.stderr.write;
   process.stdout.write = ((text: string) => ((said.out += text), true)) as typeof process.stdout.write;
   try {
     Accepted.resetAcceptedPrs();
-    Accepted.withAcceptedPrs(join(scratch, "no-project"), { status: { state: "ok" }, prs: new Map() }, accepted(items), run);
+    Accepted.withAcceptedPrs(join(scratch, "no-project"), { status: { state: "ok" }, prs: new Map() }, accepted(items), run, options);
   } finally {
     process.stderr.write = real.err;
     process.stdout.write = real.out;
@@ -141,11 +152,33 @@ function lookUp(items: number, run: Gh): { err: string; out: string } {
   return said;
 }
 
-test("lookups past the bound stay unknown and are named", () => {
+test("a read that only prints stops at the bound and names what it left; a read that decides leaves nothing out", () => {
   let calls = 0;
-  const said = lookUp(500, (_root, args) => (calls++, batch(args)));
+  const run: Gh = (_root, args) => (calls++, batch(args));
+  const said = lookUp(500, run, { bounded: true });
   assert.equal(calls, 4);
   assert.match(said.err, /note: the PRs of 300 items could not be looked up \(/);
+  calls = 0;
+  assert.doesNotMatch(lookUp(500, run).err, /could not be looked up/);
+  assert.equal(calls, 10);
+});
+
+test("one slow call is named while it runs", () => {
+  const script = join(scratch, "slow-lookup.mjs");
+  const module = pathToFileURL(fileURLToPath(new URL("../dist/board/accepted-prs.js", import.meta.url))).href;
+  // The call never returns: the process ends inside it, so only a line written while it ran can be there.
+  writeFileSync(
+    script,
+    [
+      `import { withAcceptedPrs } from ${JSON.stringify(module)};`,
+      `const life = new Map([["0001", { events: [{ kind: "accepted", at: "2026-11-28T10:00:00Z", head: "${"a".repeat(40)}", review: "https://x/pull/5", thread: "t" }] }]]);`,
+      `const slow = () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4000); process.exit(0); };`,
+      `withAcceptedPrs(${JSON.stringify(join(scratch, "no-project"))}, { status: { state: "ok" }, prs: new Map() }, life, slow);`,
+    ].join("\n"),
+  );
+  const r = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /reading merged PRs from GitHub: 1 of 1 left\n/);
 });
 
 test("a command that runs longer than a few seconds says what it is doing, on standard error only", () => {
@@ -197,3 +230,164 @@ test("a timed-out merge is never repeated", async () => {
   await assert.rejects(a.done, /not merged/);
   assert.equal(a.asked(), 1);
 });
+
+// The table: each command's decision over the states of the one PR it turns on, which has left the PR list.
+// The subjects' branches don't exist, so every merged state is also one whose branch was deleted.
+const STATES = ["merged, kept", "merged, not kept", "open", "closed", "lookup unanswered", "GitHub down"] as const;
+type State = (typeof STATES)[number];
+/** Only a merged PR that braid can tell of counts; "unknown" never does. */
+const done = (state: State): boolean => state.startsWith("merged");
+
+const pull = (number: number, branch: string, state: State) => ({ number, url: `https://github.com/o/r/pull/${number}`, state: state === "open" ? "OPEN" : state === "closed" ? "CLOSED" : "MERGED", headRefName: branch, mergedAt: done(state) ? "2026-12-01T00:00:00Z" : null });
+
+/** The project with 0003 (PR #700) or 0016 (PR #701) accepted and in `state`; `more` further accepted items of braid 0010. */
+function inState(state: State, more = 0) {
+  const extra: (readonly [string, number])[] = [["0003", 700], ["0016", 701]];
+  for (let i = 0; i < more; i++) {
+    extra.push([`0010/${String.fromCharCode(65 + (Math.floor(i / 26) % 26))}${String.fromCharCode(65 + (i % 26))}`, 2000 + i]);
+  }
+  const p = project(0, { extra });
+  const prs = new Map([[700, pull(700, "braid/0003-b", state)], [701, pull(701, "braid/0016-b", state)]]);
+  const asked: number[] = [];
+  const unanswered = state === "lookup unanswered";
+  const gh: Gh = (root, args) => {
+    if (state === "GitHub down") {
+      return { status: 1, stdout: "", stderr: "connect ECONNREFUSED" };
+    }
+    if (args[1] === "view" && prs.has(Number(args[2]))) {
+      asked.push(Number(args[2]));
+      return unanswered ? { status: 1, stdout: "", stderr: "HTTP 502" } : { status: 0, stdout: JSON.stringify(prs.get(Number(args[2]))), stderr: "" };
+    }
+    if (args[1] === "graphql") {
+      const answers = [...(args.at(-1) ?? "").matchAll(/(a\d+):(?:pullRequest\(number:(\d+)\)|pullRequests\()/g)].map(([, alias, number]) => {
+        const n = number === undefined ? null : Number(number);
+        if (n !== null && prs.has(n)) {
+          asked.push(n);
+          return [alias, unanswered ? null : prs.get(n)];
+        }
+        return [alias, n === null ? { nodes: [] } : { number: n, url: "u/1", state: "OPEN", headRefName: "feature/x" }];
+      });
+      return { status: 0, stdout: JSON.stringify({ data: { repository: Object.fromEntries(answers) } }), stderr: "" };
+    }
+    return p.gh(root, args);
+  };
+  if (state === "merged, kept") {
+    mkdirSync(join(p.w.root, ".braid"), { recursive: true });
+    const kept = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "merged", checks: "passing", branch, mergedAt: "2026-12-01T00:00:00Z" });
+    writeFileSync(join(p.w.root, ".braid", "accepted-prs.json"), JSON.stringify({ 700: kept(700, "braid/0003-b"), 701: kept(701, "braid/0016-b") }));
+  }
+  resetGithubMemory();
+  Accepted.resetAcceptedPrs();
+  return { ...p, gh, asked };
+}
+
+/** What a command throws or rejects with; "" when it goes through. */
+async function refusal(command: () => unknown): Promise<string> {
+  try {
+    await command();
+    return "";
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+const queueOpts = (gh: Gh) => ({ gh, now: () => NOW, env: {}, limited: () => false });
+const holdInput = { words: "usage pause", who: "user", waitsFor: null, thread: "", at: NOW };
+
+/** `queue --take`, `start` and `launch` of 0012, which depends on 0003: whether each lets it start. */
+async function dependencyStarts(state: State, more = 0): Promise<{ take: boolean; start: boolean; launch: boolean }> {
+  const taken = inState(state, more);
+  const said = Q.queueCommand(taken.w.root, ["--take", "--programme", "demo"], queueOpts(taken.gh));
+  assert.match(said.stdout === "" ? said.stderr : said.stdout, said.stdout === "" ? /blocked by 0003/ : /^0012\n$/);
+  if (state === "merged, kept") {
+    assert.ok(!taken.asked.includes(700), "a kept merged PR isn't asked for");
+  }
+  const started = inState(state, more);
+  const startSaid = await refusal(() => Start.startCommand(started.w.root, ["0012", "--branch-only"], { gh: started.gh, t3: started.t3 }, {}));
+  const launched = inState(state, more);
+  writeFileSync(join(launched.w.root, "BRAID.md"), ["---", "main: main", "ci: [verify]", "models:", "  worker: claude_ok / grok-4.6 / effort=high; skill braid-worker", "---", ""].join("\n"));
+  const launchSaid = await refusal(() => Launch.launchCommand(launched.w.root, ["0012", "--role", "worker"], { caches, now: () => new Date("2026-11-21T18:05:00.000Z"), gh: launched.gh, src: { gh: launched.gh, t3: launched.t3 } }));
+  return { take: said.stdout === "0012\n", start: !/blocked by 0003/.test(startSaid), launch: !/blocked by 0003/.test(launchSaid) };
+}
+
+for (const state of STATES) {
+  test(`table, ${state}: a dependency outside the asked braids lets 0012 start only when it is Done`, async () => {
+    const d = done(state);
+    assert.deepEqual(await dependencyStarts(state), { take: d, start: d, launch: d });
+  });
+
+  test(`table, ${state}: queue, a programme's hold and release, and edit decide about 0016`, async () => {
+    const q = inState(state);
+    const queued = await refusal(() => Q.queueCommand(q.w.root, ["0016"], queueOpts(q.gh)));
+    assert.match(queued, done(state) ? /0016 is Done/ : /^$/);
+    const h = inState(state);
+    const held = Switch.holdProgramme(h.w.root, "demo", holdInput, { gh: h.gh });
+    assert.equal(held.placed.includes("0016"), !done(state), "a started braid not known to be Done goes to the line");
+    const r = inState(state);
+    Switch.holdProgramme(r.w.root, "demo", holdInput, { gh: r.gh });
+    const released = await refusal(() => Switch.releaseProgramme(r.w.root, "demo", { gh: r.gh, first: "0016", now: new Date(NOW.getTime() + 60_000) }));
+    assert.match(released, done(state) ? /0016 can't go first: it is Done/ : /^$/);
+    const e = inState(state);
+    const edited = await refusal(() => Edit.editItem(e.w.root, ["0016", "--status", "Done"], e.gh));
+    assert.match(edited, done(state) ? /^$/ : state === "GitHub down" ? /GitHub could not be read/ : /no merged PR/);
+  });
+}
+
+test("table, more lookups than a printing read makes: the oldest dependency a command decides from is still looked up", async () => {
+  assert.deepEqual(await dependencyStarts("merged, not kept", 250), { take: true, start: true, launch: true });
+});
+
+/** Strand 0001/A accepted with PR #5, gone from the list, and a recorded reviewer checkout of it. */
+for (const state of STATES) {
+  test(`table, ${state}: clean <id> removes only what it knows is merged`, async () => {
+    const r = repo();
+    await startCommand(r.root, ["0001/A", "--force"], cleanSrc(), r.env);
+    git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+    git(r.root, "worktree", "remove", join(r.wt, "proj", "0001-A"));
+    const checkout = join(dirname(r.wt), "t3-one");
+    git(r.root, "worktree", "add", "-q", "--detach", checkout, "origin/main");
+    Reviews.recordReview(r.root, "0001/A", "rev1", undefined, { folder: checkout, branch: null }, "review");
+    Life.recordEvent(r.root, "0001/A", { kind: "accepted", at: "2026-11-28T10:00:00Z", head: "a".repeat(40), review: "https://github.com/o/r/pull/5", thread: "t" });
+    const pr = pull(5, "braid/0001/A-first", state);
+    const gh: Gh = (_root, args) => {
+      if (state === "GitHub down" || (state === "lookup unanswered" && args[1] === "view")) {
+        return { status: 1, stdout: "", stderr: "HTTP 502" };
+      }
+      return { status: 0, stdout: JSON.stringify(args[1] === "view" ? pr : []), stderr: "" };
+    };
+    if (state === "merged, kept") {
+      mkdirSync(join(r.root, ".braid"), { recursive: true });
+      writeFileSync(join(r.root, ".braid", "accepted-prs.json"), JSON.stringify({ 5: { number: 5, url: pr.url, state: "merged", checks: "passing", branch: pr.headRefName, mergedAt: pr.mergedAt } }));
+    }
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    const t3 = async (_r: string, args: readonly string[]): Promise<Result> => ({ status: 0, stdout: JSON.stringify(args[1] === "list" ? [] : { thread: { status: "completed", worktreePath: checkout, branch: null, pendingRequestCount: 0 } }), stderr: "" });
+    let out = "";
+    const refused = await refusal(async () => (out = await cleanWith(r.root, ["0001"], { gh, t3, live: () => Promise.resolve({ threads: [] }) }, r.env)));
+    if (state === "GitHub down") {
+      assert.match(refused, /GitHub could not be read/);
+    } else {
+      assert.equal(refused, "");
+      assert.equal(/would remove 0001\/A/.test(out), done(state), out);
+    }
+    rmSync(checkout, { recursive: true, force: true });
+  });
+}
+
+/** `braid accept --merge` of 0001/A with its PR in each state: it goes through only for one that can be read and isn't closed. */
+for (const [state, why] of [["open", null], ["closed", /closed/i], ["GitHub down", /can't read|could not be read/]] as const) {
+  test(`table, ${state}: accept`, async () => {
+    const p = project(0);
+    const pr = p.w.prs.find((x: { number: number }) => x.number === 5) as { state: string };
+    pr.state = state === "closed" ? "CLOSED" : "OPEN";
+    const gh: Gh = (root, args) => (state === "GitHub down" ? { status: 1, stdout: "", stderr: "HTTP 502" } : p.gh(root, args));
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    const said = await refusal(() => acceptCommand(p.w.root, ["0001/A", "--head", p.w.headOf("braid/0001/A-first"), "--merge", "--review", LINK, "--thread", "mcp:launch:abcdef0123"], { ...p.w.opts, gh }));
+    if (why === null) {
+      assert.equal(said, "");
+    } else {
+      assert.match(said, why);
+    }
+  });
+}
