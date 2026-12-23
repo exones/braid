@@ -36,13 +36,15 @@ Updated: `docs/board.md` (Sprinters, long threads, Limits, Times, the metrics ti
 - Fix round 1 tests fail on the code at 75e4d9da: `braid gate -- node --test` on `programme-card-words` and `programme-close`: 20 tests, 4 failed ("strands out of letter order…", "the autonomy chip writes the date…", "closing a programme with rows that aren't done…", "a row the plan marks done is not named…").
 - Worker gate on the fix round 1 code (4689643b, not the final code): `braid gate -- pwsh -Command "./scripts/Verify.ps1 -Tests <57 files>"`: 731 tests, 731 passed, 0 failed.
 - Typecheck on the final code: `npm run typecheck` exits 0.
-- Fix round 2 ran no local test (testing on this machine is on hold by the user's rule). Its tests ran only in CI: the two tests in `test/programme-close.test.ts`, "a row the plan marks done is named when its braid still runs" and "…with the record's status when the record lacks its merged PR", and every other test on the final code. The result is the PR's CI checks on the pushed head.
+- Fix round 2 ran no local test (testing on this machine is on hold by the user's rule). Its tests ran only in CI: the two tests in `test/programme-close.test.ts`, "a row the plan marks done is named when its braid still runs" and "…with the record's status when the record lacks its merged PR", and every other test on the final code. Both passed on both systems.
+- CI's full suite on the final code (333f13b6, the last commit that changes anything outside `braids/`): green on Windows (2080 tests, 2079 passed, 0 failed, 1 skipped; Pester 158 passed) and Ubuntu (2080 tests, 2076 passed, 0 failed, 4 skipped; Pester 156 passed, 2 skipped), https://github.com/exones/braid/actions/runs/51328133897.
+- The local gate did not run on the final code (the user stopped local tests on 2026-12-23). What ran before: the worker gate on 4689643b, above.
 - Test choice: the picker says every test (with `-Base`, because `web/` files are unclassified; without it, because several branches match `braid/0190-*`). Chosen by hand: the tests of the paused card's note (`board-steer`, `board-stop`, added in fix round 1), holds, programmes, sprinters, the valve, nudges, lanes, the line, requests and PM asks, waits, the page's components, metrics, stats and CLI wording. CI runs the rest.
 
 ## Assumed or not checked
 
 - inferred: the two fix round 2 tests fail on the code at 4689643b. Their failing run was not done. By reading: that code skips every row the plan marks `done`, so it prints no "the plan marks it done" line, and each test's `assert.match` of that line can't match.
-- not run: the worker gate on the final code (test hold), so its Completion box is unticked; CI covers the final code instead.
+- not run: the worker gate on the final code (the user stopped local tests on 2026-12-23). The Completion box asks for CI's full suite instead (request smooth-button-lyko, option B).
 - assumed: the page looks right in a browser; the changed components are only checked by server-side rendering tests, and no screenshot was taken.
 - assumed: the longer labels on the Metrics trace's time axis (a day that isn't today) don't overlap.
 
