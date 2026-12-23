@@ -1,0 +1,19 @@
+{
+  "code": "q-niqb",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/B starts once 0097/C (braid ask and the request writes start fewer git processes) is in main",
+  "words": "wild lion",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0097",
+  "doneWhen": "braid:0097",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:38:45.428Z",
+      "by": "coordinator"
+    }
+  ]
+}
