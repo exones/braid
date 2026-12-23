@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "User: merge #690 once its fix passes a re-check, the 0195 skill rule (clear a long queue in one turn) and the small fix for slow braid commands; then the early PRs of 0088 and 0097"
+next: "User: the plans of 0100 and 0196, a third round for 0195; next merges #715, then a fast braid clean"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1250,3 +1250,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: #723 (0097/L early) passed its live check at 54d52ac4; with the user (lucky-dolphin-b41l). One rare new fault (a kept early PR hides a braid's final PR older than the newest 500: accept refuses), two small ones; to 0097/L's #725.
 - 2026-12-23: disk C: at 28 GB, under the limit for new checkouts. everix4's `braid clean` keeps nearly all finished checkouts ("T3 could not be read"); likely the shared time limit, #715 should end it (0097 confirms). PM gave the sfil-v5 PM a safe way by thread record until then; 0187 and 0190 clean their finished strands by id.
 - 2026-12-23: 0100 (braid init and braid skills install) planned, A to F; P91 becomes 0100/C. The plan and its four choices are with the user (tall-pencil-wx4b, PM: 1A 2A 3A 4A). PM: 0100/D needs braid doctor (0088/H), which comes to main with #706; 0100/E after 0093; the new CI jobs become required with 0102.
+- 2026-12-23: the user: merge #723 (lucky-dolphin-b41l A): merged by the PM, 81e1f8f4 (over REST: GitHub's GraphQL limit was used up for a moment). Install after #715. 0097/M (everyday reads) and 0097/N (fewer trips per write) added. The user: polite-table-jgtl B, change something in 0196's plan; asked what. Disk: 40 GB free after 60 finished checkouts were removed.
