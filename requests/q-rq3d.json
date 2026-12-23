@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T22:14:39.579Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T22:15:01.812Z",
+      "by": "pm",
+      "text": "A. Move it to 0097/N, with its own box. A push cut off by the limit may still have reached GitHub: 0097/N's box says that the write then checks before it tries again or says it failed.",
+      "reason": "the limit goes where the shared write is reworked, because that code should change once, instead of growing #740"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T22:15:01.813Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
