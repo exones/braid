@@ -7,10 +7,15 @@ import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fi
 import { useStore } from "./support/t3-store.ts";
 import { canHide, hidden, ownGitConfig } from "./support/unopened.ts";
 
+const { recordDone } = (await load("../../dist/braids/lifecycle.js")) as { recordDone: (root: string, id: string, pr: number) => unknown };
+const { recordReview, loadReviews } = (await load("../../dist/braids/reviews.js")) as {
+  recordReview: (root: string, id: string, thread: string, now: undefined, at: object, role: string) => void;
+  loadReviews: (root: string) => unknown[];
+};
 const { dropCommand } = (await load("../../dist/commands/moves.js")) as { dropCommand: (root: string, args: string[], src: object) => Promise<unknown> };
 
-// 0088/G: the whole-project `braid clean` finds what was left behind. Dropped items' and closed PRs' checkouts and branches go when the
-// branch tip is on origin and the checkout holds no work; orphan folders git no longer lists go when they are empty or every file matches a
+// 0088/G: the whole-project `braid clean` finds what was left behind. Dropped items' checkouts and branches go when the branch tip is on origin
+// and the checkout holds no work, and so do a closed PR's once its item is Done or Dropped (0088/O); orphan folders git no longer lists go when they are empty or every file matches a
 // commit on origin; T3 is read once more before a checkout is kept for it. Each keep case names its guard. Temp repositories, faked GitHub and T3.
 
 const pr = (n: number, branch: string, state: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state, headRefName: branch, statusCheckRollup: [] });
@@ -50,19 +55,42 @@ async function abandoned() {
   return { ...r, folder, tree, prs, gh };
 }
 
-test("a Dropped strand's and a closed PR's pushed, clean checkouts and branches go", async () => {
+test("a Dropped strand's pushed, clean checkout and branch go", async () => {
   const { root, env, tree, gh } = await abandoned();
   const dry = await cleanCommand(root, [], { ...src(), gh }, env);
   assert.match(dry, /would remove 0001\/B: worktree .*0001-B and branch braid\/0001\/B-second-one \(dropped\)/);
-  assert.match(dry, /would remove 0001\/C: worktree .*0001-C and branch braid\/0001\/C-third \(PR #7 closed without a merge\)/);
-  assert.ok(existsSync(tree("B")) && existsSync(tree("C")), "a dry run removes nothing");
+  assert.ok(existsSync(tree("B")), "a dry run removes nothing");
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh }, env);
   assert.match(out, /removed 0001\/B: worktree .*0001-B and branch braid\/0001\/B-second-one \(dropped\)/);
-  assert.match(out, /removed 0001\/C: worktree .*0001-C and branch braid\/0001\/C-third \(PR #7 closed without a merge\)/);
-  assert.ok(!existsSync(tree("B")) && !existsSync(tree("C")));
-  assert.ok(gone(root, "braid/0001/B-second-one") && gone(root, "braid/0001/C-third"));
+  assert.ok(!existsSync(tree("B")) && gone(root, "braid/0001/B-second-one"));
   assert.match(git(root, "branch", "-r"), /origin\/braid\/0001\/B-second-one/, "remote branches stay");
 });
+
+for (const [end, label] of [["Dropped", "dropped"], ["Done", "PR #7 closed without a merge"]] as const) {
+  test(`an item whose PR closed without a merge keeps its worktree, branch and child's checkout until it is ${end} (0088/O)`, async () => {
+    const { root, env, folder, tree, gh } = await abandoned();
+    const child = join(folder, "t3-kid");
+    git(root, "worktree", "add", "-q", "--detach", child, "origin/main");
+    recordReview(root, "0001/C", "kid", undefined, { folder: child, branch: null }, "worker");
+    useStore([{ id: "coord", folder: root }, { id: "kid", folder: child, parent: "coord" }]);
+    const why = /skip 0001\/C: worktree .*0001-C and branch braid\/0001\/C-third \(PR #7 closed without a merge\): its item isn't Done or Dropped \(.+\), so its worktree, its branch and its children's checkouts stay/;
+    for (const args of [[], ["--yes"], ["0001/C", "--yes"]]) {
+      const out = await cleanCommand(root, args, { ...src(), gh }, env);
+      assert.match(out, why);
+      assert.doesNotMatch(out, /ask(ed)? you/);
+      assert.ok(existsSync(tree("C")) && existsSync(child) && !gone(root, "braid/0001/C-third"), out);
+      assert.equal(loadReviews(root).length, 1);
+    }
+    if (end === "Dropped") {
+      await drop(root, "0001/C", gh);
+    } else {
+      recordDone(root, "0001/C", 7);
+    }
+    const out = await cleanCommand(root, ["--yes"], { ...src(), gh }, env);
+    assert.ok(out.includes(`and branch braid/0001/C-third (${label})`), out);
+    assert.ok(!existsSync(tree("C")) && !existsSync(child) && gone(root, "braid/0001/C-third"), out);
+  });
+}
 
 test("keep: a Dropped strand whose branch has a commit on no branch of origin", async () => {
   const { root, env, tree, gh } = await abandoned();
@@ -95,8 +123,9 @@ test("keep: a Dropped strand's locked checkout, and one a running thread uses", 
   assert.ok(!gone(root, "braid/0001/B-second-one") && !gone(root, "braid/0001/C-third"));
 });
 
-test("keep: a closed PR's checkout that an idle thread has, while its item goes on", async () => {
+test("keep: a closed PR's checkout that an idle thread has, though its item is Done", async () => {
   const { root, env, tree, gh } = await abandoned();
+  recordDone(root, "0001/C", 7);
   const idle = [{ threadId: "w-c", status: "idle", title: "worker" }];
   useStore([{ id: "w-c", folder: tree("C") }]);
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh, t3: t3(idle) }, env);

@@ -107,16 +107,73 @@ test("a recorded child with a scheduled wake-up hasn't stopped, a webhook's with
   }
 });
 
+/** The store of `threads` after `sql`. */
+function changed(threads: StoredThread[], ...sql: string[]): string {
+  const file = t3Store(threads, { p1: root });
+  const db = new DatabaseSync(file);
+  sql.forEach((s) => db.exec(s));
+  db.close();
+  return file;
+}
+
+// 0088/O: a value of another type or word than T3 writes keeps folders, never frees one. `x` is a thread elsewhere, `kid` the item's own child in F.
+const P = "orchestration_v2_projection_";
+const elsewhere: StoredThread = { id: "x", folder: join(root, "..", "t3-x") };
+const inThread = (key: string, json: string): string => `UPDATE ${P}threads SET payload_json = json_set(payload_json, '$.${key}', json('${json}')) WHERE thread_id = 'x'`;
+const odd = (what: string): RegExp => new RegExp(`can't rule out a thread in it \\(T3's database gives a thread's ${what} in another way than braid knows\\)`);
+const nowhere = /names no folder for thread x/;
+const SHAPES: [field: string, threads: StoredThread[], sql: string, why: RegExp][] = [
+  ...['5', 'true', '{"path":"C:/w"}', '["/w"]', '""', '"t3-one"', '"./t3-one"'].map((v): [string, StoredThread[], string, RegExp] => [`worktreePath ${v}`, [elsewhere], inThread("worktreePath", v), odd("folder")]),
+  ...['"x"', '[]', '5'].map((v): [string, StoredThread[], string, RegExp] => [`lineage ${v}`, [elsewhere], inThread("lineage", v), odd("parent")]),
+  ["parentThreadId a number", [elsewhere], inThread("lineage.parentThreadId", "5"), odd("parent")],
+  ["parentThreadId gone", [elsewhere], `UPDATE ${P}threads SET payload_json = json_remove(payload_json, '$.lineage.parentThreadId')`, odd("parent")],
+  ["relationshipToParent a number", [elsewhere], inThread("lineage.relationshipToParent", "5"), odd("parent")],
+  ["relationshipToParent without a parent", [elsewhere], inThread("lineage.relationshipToParent", '"subagent"'), odd("parent")],
+  ["a relationship braid doesn't know, no folder", [coord, { id: "x", parent: "coord", rel: "delegate" }], "SELECT 1", nowhere],
+  ["a relationship braid doesn't know, under way", [coord, kid(), { id: "x", parent: "kid", rel: "delegate", folder: join(root, "..", "t3-x"), run: "running" }], "SELECT 1", /thread kid goes on \(its subagent x: its run is running\)/],
+  ["archived_at no time", [{ id: "x", folder: F }], `UPDATE ${P}threads SET archived_at = '0'`, odd("archived time")],
+  ["deleted_at empty", [{ id: "x", folder: F }], `UPDATE ${P}threads SET deleted_at = ''`, odd("deleted time")],
+  ["workspace_root relative", [{ id: "x" }], "UPDATE projection_projects SET workspace_root = 'project'", nowhere],
+  ["workspace_root empty", [{ id: "x" }], "UPDATE projection_projects SET workspace_root = ''", nowhere],
+  ...['"project"', '{"path":"C:/w"}', '5', 'null'].map((v): [string, StoredThread[], string, RegExp] => [`a session's cwd ${v}`, [{ id: "x", cwds: [root] }], `UPDATE ${P}provider_sessions SET payload_json = '{"cwd":${v}}'`, nowhere]),
+  ["a run's status none", [coord, kid()], `UPDATE ${P}runs SET status = NULL WHERE thread_id = 'kid'`, /its run is null/],
+  ["workspacePreparation without a type", [{ id: "x", run: "preparing", prepares: "worktree" }], `UPDATE ${P}runs SET payload_json = '{"workspacePreparation":{"kind":"worktree"}}'`, nowhere],
+  ["workspacePreparation a text", [{ id: "x", run: "preparing", prepares: "worktree" }], `UPDATE ${P}runs SET payload_json = '{"workspacePreparation":"worktree"}'`, nowhere],
+  ["a turn's status none", [coord, kid()], `UPDATE ${P}provider_threads SET status = NULL WHERE thread_id = 'kid'`, /its turn is null/],
+  ...['{"t":1}', '1', '"t"', 'null'].map((v): [string, StoredThread[], string, RegExp] => [`pendingBackgroundTasks ${v}`, [coord, kid()], `UPDATE ${P}provider_threads SET payload_json = '{"pendingBackgroundTasks":${v}}' WHERE thread_id = 'kid'`, /doesn't say whether it has background tasks/]),
+  ...["type", "status"].map((c): [string, StoredThread[], string, RegExp] => [`a turn item's ${c} may be none`, [elsewhere], `DROP TABLE ${P}turn_items; CREATE TABLE ${P}turn_items (thread_id TEXT NOT NULL, type TEXT${c === "type" ? "" : " NOT NULL"}, status TEXT${c === "status" ? "" : " NOT NULL"})`, new RegExp(`may have no value in column ${c}`)]),
+  ["a result's state unknown", [coord, kid({ owed: "queued" })], "SELECT 1", /result is on its way/],
+  ["a question's status unknown", [coord, kid({ request: "asked" })], "SELECT 1", /waits for an answer/],
+  ["a question's status none", [coord, kid()], `UPDATE ${P}runtime_requests SET status = NULL WHERE thread_id = 'kid'`, /waits for an answer/],
+  ...["'true'", "NULL", "2"].map((v): [string, StoredThread[], string, RegExp] => [`a scheduled task's enabled ${v}`, [coord, kid({ scheduled: [1, "2026-12-24T10:00:00.000Z"] })], v === "NULL" ? "UPDATE scheduled_tasks SET enabled = NULL" : `UPDATE scheduled_tasks SET enabled = ${v}`, /it has a scheduled wake-up/]),
+  ["next_run_at no time", [coord, kid({ scheduled: [1, "soon"] })], "SELECT 1", /it has a scheduled wake-up/],
+  ["a schedule's type a number", [coord, kid({ scheduled: [1, null] })], "UPDATE scheduled_tasks SET schedule_json = '{\"type\":5}'", /it has a scheduled wake-up/],
+  ["work under way without a thread", [elsewhere], `UPDATE ${P}runs SET thread_id = NULL, status = 'running'`, /work under way that names no thread/],
+  ["no thread at all", [elsewhere], `DELETE FROM ${P}threads`, /T3's database has no thread\)/],
+];
+for (const [field, threads, sql, why] of SHAPES) {
+  test(`T3's data in another shape keeps the folder: ${field}`, () => {
+    const own = new Map(threads.some((t) => t.id === "kid") ? KID : []);
+    // The control: the same threads as T3 writes them free it, but for the cases whose thread is itself the odd value.
+    if (sql !== "SELECT 1" && !/^UPDATE scheduled_tasks/.test(sql) && threads[0]?.folder !== F && threads[0]?.run === undefined) {
+      assert.equal(M.folderHeld(M.readStoredThreads([], changed(threads)), F, own), null);
+    }
+    assert.match(M.folderHeld(M.readStoredThreads([], changed(threads, sql)), F, own) ?? "", why);
+  });
+}
+
+test("a new checkout asked for at a time that is no T3 time may be any folder", () => {
+  const here = mkdtempSync(join(tmpdir(), "braid-folders-"));
+  try {
+    assert.match(held([{ id: "x", run: "preparing", prepares: "worktree", requested: "2999" }], [], here) ?? "", nowhere);
+  } finally {
+    rmSync(here, { recursive: true, force: true });
+  }
+});
+
 test("a database that is missing, locked, cut off or laid out in another way keeps the folder and says why", () => {
   const says = (file: string, listed: string[] = []): string => M.folderHeld(M.readStoredThreads(listed, file), F) ?? "";
-  const change = (sql: string): string => {
-    const file = t3Store([{ id: "x" }]);
-    const db = new DatabaseSync(file);
-    db.exec(sql);
-    db.close();
-    return file;
-  };
-  const P = "orchestration_v2_projection_";
+  const change = (sql: string): string => changed([{ id: "x" }], sql);
   assert.equal(says(t3Store([{ id: "x" }]), ["x"]), "", "the control");
   assert.match(says(join(root, "none.sqlite")), /can't rule out a thread in it \(there is no T3 database/);
   assert.match(says(change(`ALTER TABLE ${P}runs RENAME TO runs_v3`)), /has no table orchestration_v2_projection_runs/);

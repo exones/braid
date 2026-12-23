@@ -478,6 +478,25 @@ test("a second run after a partial delete adds its entry beside the first one's;
   assert.equal(r.removed, 1);
 });
 
+test("a prune stopped half-way and finished later is one entry, with what the first run listed (0088/O)", () => {
+  const h = home("proj", ["0005/a.txt", "0005/b.txt"]);
+  const root = project();
+  // The run is stopped after its record and one of the two files.
+  run(root, h, { record: (p: any) => {
+    P.recordPruned(root, p);
+    rmSync(at(h, "0005/a.txt"));
+    throw new Error("stopped");
+  } });
+  assert.deepEqual(P.readPruned(root).map((p: any) => p.bytes), [200]);
+  const later = run(root, h, { now: NOW + DAY, record: (p: any) => P.recordPruned(root, p) });
+  assert.equal(later.removed, 1);
+  assert.deepEqual(P.readPruned(root), [{ name: "0005", item: "0005", bytes: 200, at: new Date(NOW + DAY).toISOString(), kept: 0 }]);
+  // New artifacts of the same name, deleted later still, are another deletion.
+  const again = home("proj", ["0005/c.txt"]);
+  run(root, again, { now: NOW + 2 * DAY, record: (p: any) => P.recordPruned(root, p) });
+  assert.deepEqual(P.readPruned(root).map((p: any) => p.bytes), [100, 200]);
+});
+
 test("a record that can't be read is not written over, and the prune says which file and what to do", () => {
   const root = project();
   P.recordPruned(root, prunedEntry("0001"));
