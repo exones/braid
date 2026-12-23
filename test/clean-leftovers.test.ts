@@ -498,3 +498,26 @@ test("a link to nothing and a link to an empty file keep a half-deleted folder t
   assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files: nd\/link/);
   assert.ok(existsSync(w.a) && existsSync(w.b));
 });
+
+test("a link to a folder inside a new folder is work, in a whole and in a half-deleted worktree (0097/B)", async (t) => {
+  const w = await twoMerged();
+  const target = join(dirname(w.a), "folder-target");
+  mkdirSync(target);
+  writeFileSync(join(target, "kept.txt"), "x");
+  try {
+    for (const tree of [w.a, w.b]) {
+      mkdirSync(join(tree, "nd"));
+      symlinkSync(target, join(tree, "nd", "link"), "dir");
+    }
+  } catch (error) {
+    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
+      return t.skip("no right to create a link");
+    }
+    throw error;
+  }
+  rmSync(join(w.b, ".git"));
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files: nd\/link/);
+  assert.ok(existsSync(w.a) && existsSync(w.b) && existsSync(join(target, "kept.txt")));
+});

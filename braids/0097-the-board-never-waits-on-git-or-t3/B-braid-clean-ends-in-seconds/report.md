@@ -9,6 +9,8 @@
 - **A worktree whose folder and the folder above it are gone** (a drive or share that isn't there) keeps its git record and branch. So does one you deleted together with its parent; `git worktree prune` drops it then.
 - **A thread list page that gets no answer** is asked once more, at 15 s a call instead of 30 (`signedInThreads`). After 0097/J a signed-in machine asks for that list only when the signed read of the project failed first; the list pages every project and had no retry, so one dropped connection or slow page lost it. Which of the possible causes a field report hit isn't known.
 - **"Its checkout is kept"** for a thread T3 gave no answer for is now said only when the folder is there; otherwise "the record".
+- **The limit reaches the thread list.** `ListThreads` takes the read's signal and hands it to the client, so after the 60 s limit no further page and no second try is sent. Before, the list went on page by page and kept the command alive.
+- **An answer without a thread** to `t3_thread_read` is no answer, not "no such thread", so it drops no record.
 - **Review's small suggestions, both taken:** a relative `gitdir` in a worktree record is resolved, and a half-deleted folder's lock is read from its record.
 
 ## What stays
@@ -51,7 +53,7 @@ Updated: `docs/cli.md` (`braid clean <number>`, the thread list retry, the half-
 - The coordinator's, third round: item-only reads by id move to their own strand after 0088/K.
 - The retry sits in `src/t3/live.ts`, not in `src/board/t3-mcp.ts`, which 0097/D owns in its round; so only clean's and the one-braid read's whole list gets it.
 
-For later items: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR). A dry run says "would remove" for a worktree under a lock other than T3's, and `--yes` then keeps it. The same one retry could serve the other list readers in `src/board/t3-mcp.ts`.
+For later items: **A record's parent thread that T3 doesn't answer for.** `braid clean` decides whether a recorded child's folder is its parent's checkout with `parentsCheckout` (`src/commands/clean.ts`). When T3 gives no answer for the parent thread it returns null, so the folder is judged as the child's own and can be removed; the parent's id is noted as unanswered, and nothing reads it. The same on `main`. The rule elsewhere is that an unanswered thread keeps the folder. Also: on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status`, and `git worktree remove --force` deletes it (as before this PR). A dry run says "would remove" for a worktree under a lock other than T3's, and `--yes` then keeps it. The same one retry could serve the other list readers in `src/board/t3-mcp.ts`.
 Needs the user: none
 
 ## Impact
@@ -63,21 +65,23 @@ Needs the user: none
 
 ## Verified
 
+- CI on 3e9184e88, the head before the fourth round: `verify (ubuntu-latest)` and `verify (windows-latest)` passed, the link tests and the unopenable-folder test among them.
+
 - 0097/B's gate before the merge of 0097/J and 0097/I: `npm run verify` on 3d9927c68: 1639 tests, 1639 pass, 0 fail. On 760230a00: `clean-leftovers` and `clean-request`, 41 pass, 0 fail.
 - This round, new tests seen failing without their fix, on the working tree committed as fc7c0f0a0 (the retry moved to `src/t3/live.ts` before that commit): the whole locked worktree, the public-text rule, the gone parent folder, the relative `gitdir`, the page asked twice and the "record is kept" line failed without the source changes; the locked worktree with its folder gone failed with the `locked` guard removed. With the fix, the page and record tests passed, and the five in `clean-leftovers` passed.
 - `braid gate -- npm run verify -- -Tests clean-item, clean-guards, t3-cli-signed-read, clean-unreadable, banned-words` on 2dc5d67bd: 46 tests, 44 pass, 2 fail. Both failures were this strand's own tests in `clean-item`: the fake project list named no records, so the signed read of 0097/J asked for each; and a 20 s time assert failed on a loaded machine (it passed alone). Both tests are changed in the next commit; 0097/J's tests are unchanged.
 - The first of those two, run alone after the change: passed.
-- `npm run typecheck` on the final source and tests (the commit with the link fix): exit 0.
+- `npm run typecheck` on the final source and tests (the fourth round's code): exit 0.
 - `braid gate -- npm run verify -- -Tests clean-leftovers, clean-request` on 7b6957a9a, running when local tests were stopped and finished before the 13:20 limit: 46 tests, 46 pass, 0 fail.
 - Timing, a big other project (log entries of 2026-12-22, made before the merges), a dry run of a finished item, signed in, CPU load 100 %, 188 records, each run once, nothing removed: installed braid 78 s with "T3 didn't answer within 60 s"; this branch 11 s, 6.0 s of it T3 over the sign-in.
 
 ## Assumed or not checked
 
-- not run: the worker gate on the final code. Local tests were stopped by the user's decision on 2026-12-23; CI on the pushed head is the full run.
-- not run: `clean-submodules`, `clean-pool`, `clean-large-index`, `clean-sweep`, `clean-programmes`, `reviews`, `t3-agent-states-cli`, `t3-agent-states-signed` in this round, and `clean-item` as a whole after its two tests changed (the changed time assert wasn't run at all). CI runs them.
+- not run: anything in the fourth round (the limit on the thread list, the answer without a thread, the folder-link test): local tests are stopped by the user. CI on the pushed head runs them; none was seen failing without its fix. The second Completion box is unticked until then.
+- not checked: a Windows junction (not a symlink) to a folder inside a new folder.
+
+- not run: the worker gate, on any code after 760230a00 as a whole. Local tests were stopped by the user's decision on 2026-12-23; CI is the full run (passed on 3e9184e88, pending on the pushed head).
 - not measured: the timing above after the merge of 0097/J, which reads more recorded threads by id.
-- not run: the test for a folder git can't open (added after the tests stopped, with a faked git answer); CI runs it.
-- not run: the two link tests; CI runs them. A Windows without the right to create a link skips them, so there only Ubuntu covers the four cases.
 - not checked: `LC_ALL=C` against a translated git; none was available.
 - assumed: `t3_thread_read` gives the fields `thread show` does for a recorded thread; not compared on live data.
 - assumed: a page lost while braid is blocked in git answers on the second try; tested against a stub server only.

@@ -378,3 +378,44 @@ test("clean --yes over the sign-in drops a no-folder record only when T3 says th
   assert.match(busy, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
   assert.doesNotMatch(busy, /dropped the record of 0001\/A: review thread nofolder/);
 });
+
+test("after the T3 limit the thread list over the sign-in asks for no further page", async () => {
+  const { signedInThreads }: any = await load("../../dist/t3/live.js");
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const w = await world();
+  recordReview(w.root, "0002", "old", undefined, null, "review");
+  // A list that never ends, a page a second: cut off only after 100 pages, unless the caller's limit cancels it.
+  let requests = 0;
+  const server = createServer((req, res) => {
+    req.resume();
+    requests++;
+    setTimeout(() => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { structuredContent: { threads: [{ threadId: "a" }], nextCursor: "more" } } })), 1000);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const store = { read: () => Promise.resolve({ expiresAt: "2999-01-01T00:00:00Z", token: "t", mcpUrl: `http://127.0.0.1:${port}/mcp` }) };
+  // Signed in, but the signed read of the project fails, so the read goes on to the thread list.
+  const signIn = async () => ({ call: async () => ({}), callTool: async () => Promise.reject(new McpError("unreachable", "T3 is unreachable")) });
+  const threads = signedInThreads({ store, settings: () => ({ access: "auto" }) });
+  try {
+    await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn, threads, t3Limit: 10_000 }, w.env);
+    const atEnd = requests;
+    assert.ok(atEnd > 0, "the control: the list was asked for");
+    await new Promise((done) => setTimeout(done, 2500));
+    assert.equal(requests, atEnd, "no request after the limit");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("clean --yes keeps a no-folder record when T3 answers without a thread", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+  const t = signedT3(w);
+  const client = await t.signIn();
+  const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "nofolder" ? Promise.resolve({}) : client.callTool(tool, args)) });
+  const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn }, w.env);
+  assert.match(out, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
+  assert.doesNotMatch(out, /dropped the record of 0001\/A: review thread nofolder/);
+});

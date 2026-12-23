@@ -46,8 +46,8 @@ Expected size: about 150 lines in 3 files.
 
 - [x] Over the sign-in's thread list, `braid clean <n>` asks T3 about item `<n>`'s records and their parents, and about another braid's record only when the list says it works, doesn't list it, or doesn't say which tasks are pending (without a list: 0097/K)
   Proof: `test/clean-item.test.ts`, "asks T3 about another braid's old record only when the thread list says it works or doesn't list it" (idle, running, pending task, not listed, no pending-tasks field, and no list) and "signed in reads only the item's records and their parents" (the signed read with six idle listed records of another braid).
-- [x] After the T3 limit clean starts no T3 call and ends
-  Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept.
+- [ ] After the T3 limit clean starts no T3 call and ends
+  Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept; for the thread list over the sign-in, `test/clean-item.test.ts`, "after the T3 limit the thread list over the sign-in asks for no further page".
 - [x] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine
   Proof: a readiness table (signed in, CPU load, the number of records in `.braid/reviews.json`) and the wall time, before (main) and after (this branch), each run once; dry runs only, nothing removed in that project.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected

@@ -191,7 +191,8 @@ export function signedShowRunner(signIn: SignIn | null, fallback: T3Runner, sign
       const out = obj(await c.callTool("t3_thread_read", { threadId: args[2], limit: 1, runLimit: 1, maxCharsPerItem: 1 }));
       const thread = obj(out?.["thread"]);
       if (thread === null) {
-        return { status: 1, stdout: "", stderr: `thread ${args[2]} not found` };
+        // Only `thread_not_found` says there is no such thread; an answer without one is no answer.
+        return { status: null, stdout: "", stderr: "", error: new Error("T3 MCP tool t3_thread_read: no thread") };
       }
       return { status: 0, stdout: JSON.stringify({ thread }), stderr: "" };
     } catch (error) {

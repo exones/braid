@@ -280,11 +280,11 @@ export async function readItem(root: string, number: string, command: string, sr
   progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
   // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.
   // Without the list (no sign-in), or for a record it doesn't show, the `show` is asked as before.
-  const ask = async (): Promise<ReviewRecord[]> => {
+  const ask = async (signal: AbortSignal): Promise<ReviewRecord[]> => {
     if (others.length === 0) {
       return mine;
     }
-    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads();
+    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads(signal);
     if ("why" in rows) {
       progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
       return [...mine, ...others];
@@ -298,7 +298,7 @@ export async function readItem(root: string, number: string, command: string, sr
   // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
   // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
   const t3Read = withinLimit(
-    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask() : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: ask }), signal, signIn }),
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), signal, signIn }),
     src.t3Limit ?? T3_LIMIT_MS,
   );
   t3Read.catch(() => {});
