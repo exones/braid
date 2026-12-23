@@ -30,10 +30,32 @@ Runs so far, one each, so **no verdict**, and none on the final code (`run/resul
   - Queue, Unqueue, Requeue, and a Hold or Go that moves the line: `liftQueue` through `src/commands/queue.ts`.
   - Backlog, Drop and Undo drop: `recordEvent` in `src/commands/moves.ts`.
   - Snooze: `writeSnooze`. Fixed here.
-- Asynchronous holders on main before this PR, each a hazard for every waiter above, **left for 0097/E**: the Done recorder (`recordDoneAsync`); the wakes' marks and met conditions (`wake.ts`); T3 requests (`t3-requests.ts`); reminders (`remind.ts`); the answer and close actions (`endRequestAsync`, `recordEndedAsync`).
+- Asynchronous holders on main before this PR, each a hazard for every waiter above, **left for 0097/E**: the Done recorder (`recordDoneAsync`); the wakes' marks and met conditions (`wake.ts`); T3 requests (`t3-requests.ts`); reminders (`remind.ts`), all of them now also right after a combined send, outside a refresh too (0190/B); the answer and close actions (`endRequestAsync`, `recordEndedAsync`).
 - Made possible by this PR: `writeTold` as a holder, against all the waiters. Fixed at the holder: it runs in its own thread, so a waiter gets the lock when the write ends, as with another process's write. An asynchronous `writeSnooze` on the board's thread would have been one more such holder, so the action uses the same worker.
 - The limits pause (`claimPauses`, `patchPause`, `clearPause` in `steerer.ts`, on the refresh path) changes local records only and doesn't take this lock.
 - The same hazard exists on a programme's plan lock (`pm-<slug>`): the autonomy action holds it asynchronously (`editAutonomyAsync`), and Hold, Go and queue moves wait for it synchronously. It was there on main; for 0097/E.
+
+**Checked against 0097/J** (the signed-in read finds every agent; a cut-off list or a refused thread is unread) and 0097/I (the runner's options by name), after merging both. One fault of this strand found, **not fixed**, as both fix rounds are used:
+
+- **A refused read can count as "no such thread" for up to 5 minutes** (`remember` in `src/board/t3.ts`, the board's command-line read). It takes three steps: T3 said it has no such thread, the thread is recorded anew, and T3 then refuses the next read of it. The old "no such thread" is taken for the new record too, so the thread isn't asked about for 5 minutes. If it runs, its braid shows no agent there, and neither `unanswered` nor `unasked` names it. A Hold, a limit pause or Go in that time doesn't count it. On main the next read, 30 s later, finds it. Reproduced on both builds with a fake `t3`: `run/unread.mjs`, case S2. The fix is small: when a read gives no answer, `remember` keeps the old record's time.
+
+What else was gone through, where this change reads, keeps or hands on T3's answer:
+
+| Place | An unread or partial answer |
+| --- | --- |
+| The missing-thread memory (`knownMissing`) | Filled only by T3's own "no such thread", now by 0097/J's rule for it (`showAnswered`), so "The calling thread was not found" no longer counts. A refusal or a stopped process is asked about again, apart from the fault above |
+| Records left for later reads (`unasked`) | Their braids read as T3 unread; `unanswered` and `unread` are kept beside it (new test in `board-loop`) |
+| A first read of a record that T3 refuses | The board shows no agent there until the next read, and the record no longer counts as unasked, so a waiting Hold goes ahead without it. The same on main (case S1). The board doesn't use `unanswered` yet, only the commands do; for a later item |
+| Go and a programme's Release (`switch.ts`) | Known from the review: an unasked thread counts as not running there (For later items) |
+| Process results from the worker thread | An exit code, a timeout and a lost worker thread arrive as errors, so the list reads as unavailable and a thread as unanswered |
+| The board's signed-in read | Not changed here; it never sets `unasked`. A cut-off list falls back to the command line, where the first reads are partial and say so |
+| Kept JSON, the kept combined answer, the project list | Keyed by the snapshot object; a new read, also an unread one, is a new object. They only show what the snapshot says |
+| `readOnce` (`resumed.json`) and the kept Metrics view | Hold no T3 answer |
+| The size valve | Skips a braid with an unasked thread. A refused one: as on main |
+
+- **`signal`:** `accept`, `next` and the other commands pass it by name through `readFresh` and `cachedT3` to the runner, which then starts the process itself, so it can stop it. The board passes none, and only then does the process start in the worker thread. The merge had left a local `options` that hid the new parameter; it is renamed.
+- **`sent`:** it stays in the notice gate and never crosses to the worker thread. The gate calls it when the runner's result is back, as before.
+- **Once across a restart:** the gate, `wake.ts` and their marks are the merged code unchanged, and this change only moves the start of the `t3 thread send` process. A board that stops between the send and the end of its mark may send that wake again, as on main. inferred: so may a worker thread that stops during a send, because nobody knows whether it went; on main a send that times out has the same doubt.
 
 **Synchronous calls left** (`rg "Sync\(" src/board src/commands/board.ts`), and why each is off the request and refresh paths or no process and no static file:
 
@@ -47,6 +69,8 @@ Decisions: no user decision. Mine are in the log (`Decided:`): the worker thread
 Files changed: `src/braids/offthread.ts`, `src/braids/offthread-worker.ts`, `src/braids/snooze-worker.ts`, `src/board/loop-delay.ts` (new); `src/braids/gitio.ts`, `src/braids/snoozes.ts`, `src/commands/board.ts`, `src/commands/handoff.ts`, `src/commands/snooze.ts`, `src/board/{github,holdall,inputs,metrics,model,programme,snoozetell,steerer,t3,tailnet,valve}.ts`, `src/trace/fingerprint.ts`, `docs/board.md`; tests `board-loop`, `board-offthread` (new), `metrics-speed`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`. `inputs.ts`, `metrics.ts`, `fingerprint.ts`, `snooze.ts`, `model.ts`, `programme.ts`, `holdall.ts` and `steerer.ts` weren't in the first file list; the last four have one to a few lines each for the unasked threads.
 
 For later items:
+- The fault above (`remember` in `src/board/t3.ts`), if it isn't fixed in this PR.
+- The board's cards, Hold and limit pause could treat a braid with an `unanswered` thread as they treat an `unasked` one (`t3For`, `asked` in `steerer.ts`). Today, as on main, a refused read shows no agent until the next one.
 - 0097/E (The board answers at once after a start, and its actions): Go, Hold, Release, Queue, Close, "Only <n>" and the moves between lanes still run `git` and `gh` synchronously on the board's process (`src/board/switch.ts`, `holding.ts`, `held-moves.ts`, `lane-moves.ts`, `moves.ts`, `planqueue.ts`, `src/braids/holds.ts`), as do the request writes behind some actions (`openRequest`, `liftQueue`, `recordEvent`); together with the asynchronous writes of the same process they can hang the board for 60 s (the lock list above) and `whoami` and `icacls` at the start.
 - The size valve reads T3's own database synchronously, at most once a minute (`t3dbUsage` in `src/board/valve.ts`); that file is several GB, and its cost on the loop isn't measured. A worker thread would take it off.
 - `readProjects` resolves every project's real path several times per T3 read (`samePath` in `src/projects/list.ts`); one burst took 1 s in a profile under load. Resolving each once would do.
@@ -68,8 +92,9 @@ Needs the user: none
 
 ## Verified
 
-- The checks at the final code (a3542202, with the braid branch and 0097/C merged; later commits change only this folder): build and typecheck pass; `scripts/Test-Node.ps1` with `board-offthread`, `board-loop`, `board-steer`, `board-valve` and `requests-record`: exit 0, 102 tests, 102 passed, 0 failed, 0 skipped, 4.7 minutes. The full suite is CI's, on Ubuntu and Windows: the checks of PR #676 at its head. CI at cfad4b9c had one failure on Ubuntu, the zombie below.
-- The last full local gate was at 80a23bb7, `npm run verify` with 17 named test files: 223 tests, 223 passed, 21.7 minutes. The review rounds ran the changed files' tests instead.
+- The gate at the merged code (5be654c77; later commits change only this folder), `braid gate -- npm run verify -- -Tests <15 files>`: exit 0, 273 tests, 273 passed, 0 failed, 0 skipped, 15.6 minutes for the tests. The files: `board-wake-once`, `t3-agent-states-signed`, `t3-agent-states-cli`, `t3-cli-signed-read`, `board-loop`, `board-offthread`, `board-notices`, `t3`, `board-t3-mcp`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`, `snooze`: the T3 reads and wakes that 0097/I and 0097/J changed, and this strand's tests that use T3's answer. CI runs the full suite, on Ubuntu and Windows: the checks of PR #676 at its head.
+- The full suite was never run locally. The gate before the reviews, at 80a23bb7, was `npm run verify` with 17 of the 149 files the picker suggested: 223 tests, 223 passed, 21.7 minutes. The review rounds ran the changed files' tests.
+- What a refused read becomes, the merged build and main's (f3b528d5) side by side: `node run/unread.mjs <dist>`. S1 is the same on both; in S2 the running thread is found at the next read on main and after 5 minutes here.
 - 0097/C's shared `git` settings (`CONFIG` in `src/braids/gitio.ts`) reach the worker thread: `gitAsync` passes them through `runProcess`, by reading the merged file.
 - A process is dead on Linux too when its worker thread stops: `board-offthread.test.ts` in WSL (Ubuntu, Node 22.23.4), 5 tests, 5 passed; with the earlier assertion 1 of the 5 fails there, as in CI. It stays a zombie until the board exits, because the thread that would have collected it is gone.
 - A limit pause waits for a braid with an unasked thread and comes at the refresh after (`board-steer`), and the size valve skips its coordinator (`board-valve`): each fails with its condition taken out of the build.
