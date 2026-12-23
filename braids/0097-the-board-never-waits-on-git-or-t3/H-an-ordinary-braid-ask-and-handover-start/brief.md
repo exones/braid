@@ -42,8 +42,8 @@ Expected size: 0 to about 120 lines in 5 files.
   Proof: a test with both, whose text equals main's; without a code change, report.md says so and this box is met by that.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts; without a code change, `braid check`.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the PR's checks at its head; report.md says that the local gate didn't run.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
