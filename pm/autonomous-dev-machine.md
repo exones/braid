@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "User: merge #678 and #690 once their fixes pass a re-check; then the early PRs of 0088, 0097 and 0194"
+next: "User: merge #690 once its fix passes a re-check, the 0195 skill rule (clear a long queue in one turn) and the small fix for slow braid commands; then the early PRs of 0088 and 0097"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -103,6 +103,7 @@ rows:
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | running
   - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
+  - P93 | - | The board notices a swamped PM or coordinator and has it clear its queue | backlog
 queue:
   - 0193 2026-12-22T23:40:47.229Z
 autonomy: free until 2026-12-23T09:00:00+01:00 then steady
@@ -1208,3 +1209,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: leftover 2026-12-23-gtui (private text in `braid answer`) is covered by 0093/B's step 3 (#697): name it in that Go, with `answer --change` and late answers. 0194/C takes 2026-12-23-qtl3 and ps73 (lost characters in wakes).
 - 2026-12-23: user: merge #709 (0194/B, changed and late answers): merged as 0adfec9e; its main CI run still to check. Took 0191 from the line and sent its Go (fresh session, early PR of 0191/A). 0093/B goes on with step 3, with `answer --change` (gtui).
 - 2026-12-23: user: have the everix sfil-v5 PM clear its queue (58 messages) in one turn; sent, placed ahead of the other messages. Idea for the braid-pm skill: 2026-12-23-q60f.
+- 2026-12-23: user: "A, start now" and "do it quickly because it's been like this for several times already": a PM's long message queue is cleared in one turn. The skill rule is fast lane 0195 (sprinter running). The board part is new row P93 (idea 2026-12-23-ak0f): the board notices a swamped PM or coordinator and has it clear its queue; prevention and queue length on the card after it. Coordinator mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0 is planning. The user: messages that arrive during the clearing are read too, by a start time. On their "quickly" it starts as soon as its plan is approved.
