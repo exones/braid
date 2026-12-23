@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-23T21:41:59.722Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T21:42:42.039Z",
+      "by": "pm",
+      "text": "A, merge PR #729 at 2b527feac (it changes the PM's skill, so the merge is yours). Review clean, CI green; no PM has followed the written rule yet, but the SFIL PM works this way already. 0196/B later replaces most of it: the board then does the copying."
     }
   ]
 }
