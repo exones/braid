@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T20:33:32.956Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T20:34:35.186Z",
+      "by": "pm",
+      "text": "A, a third round. The rule works; one sentence is missing: a message that may be yours stays in the queue, because T3 doesn't show the PM who sent a waiting message or whether it has a screenshot. Then a fresh review and CI. After two fix rounds this is yours to decide."
     }
   ]
 }
