@@ -11,13 +11,14 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadLiveBraidsAsync, treeOf } from "../braids/branches.js";
 import { FormatError } from "../braids/frontmatter.js";
+import { loadLifecycleAsync } from "../braids/lifecycle.js";
 import type { Braid, Item, Tree, WorkingFiles } from "../braids/store.js";
 import { loadTree } from "../braids/store.js";
 import { readWorkingTree } from "../braids/worktree.js";
 import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiProblems, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
-import { noticeGate, type NoticeGate } from "../board/notices.js";
+import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
@@ -32,7 +33,7 @@ import { snoozeAction } from "./snooze.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
-import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
+import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
@@ -48,7 +49,8 @@ import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
 import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
-import { boardAnswer, boardRequest } from "./requests.js";
+import { boardAnswer, boardFacts, boardRequest } from "./requests.js";
+import type { FactReads } from "../board/answerfacts.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
@@ -595,7 +597,7 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
  * Retry (0084/G): sends again every wake of an answered request the record has as not delivered, { handle }, and records
  * how it went. A request with nothing to send again (delivered, or no asking thread) is refused.
  */
-export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
+export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
   return async (body) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     if (typeof b["handle"] !== "string" || b["handle"].trim() === "") {
@@ -624,15 +626,32 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  *
  * Whether the asking thread is archived comes from the states of the board's last T3 read (`states`), else, for a thread
  * that read doesn't name, from one `thread show` of it: a whole read on the request path can take a minute (0077/J).
+ *
+ * A closed request takes a new answer (0194/B): `{ handle, facts: true }` gives what is known of the one it has (`answerFacts`) and
+ * writes nothing; `{ handle, text, change: <that answer's time, facts.closed.at> }` records the new one, refused when a newer one came meanwhile.
  */
-export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
+export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined, reads: Partial<FactReads> = {}): Action {
   return async (body) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
+    if (b["facts"] === true && typeof b["handle"] === "string") {
+      const { request, facts } = await boardFacts(root, b["handle"], {
+        thread: (id) => showThread(t3, root, id),
+        github: () => ({ status: { state: "unavailable", reason: "not read" }, prs: new Map() }),
+        braid: () => undefined,
+        lifecycle: () => loadLifecycleAsync(root),
+        ...reads,
+      });
+      return { ok: true, handle: handleOf(request), id: request.id, facts };
+    }
+    const change = b["change"];
+    if (change !== undefined && (typeof change !== "string" || Number.isNaN(Date.parse(change)))) {
+      throw new UsageError("answer: change is the time of the answer the page showed (facts.closed.at)");
+    }
     if (typeof b["handle"] !== "string" || b["handle"].trim() === "" || (close === null && typeof b["text"] !== "string")) {
       throw new UsageError("answer needs { handle, text } or { handle, close: ack|dismiss }: the request's name or code");
     }
-    const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close });
+    const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close }, change);
     const r = done.request;
     const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
@@ -652,11 +671,12 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
   const readTree = (): Promise<WorkingFiles> => (working = readWorkingTree(root).then((tree) => (seen = tree)));
-  // The last good T3 read, for the answer action.
+  // The last good T3 read, for the answer action, and the last read of the braids, for the facts of a changed answer (GitHub is asked again: a merge a moment ago must show).
   let lastT3: T3 | undefined;
+  let lastBraids: readonly Braid[] | undefined;
   const src: Sources = {
     repo: titleRepoName(root),
-    braids: () => loadLiveBraidsAsync(root, undefined, readTree(), true),
+    braids: async () => (lastBraids = await loadLiveBraidsAsync(root, undefined, readTree(), true)) as Braid[],
     github: () => readGithubAsync(root, gh),
     t3: (prs) => (signed?.read(() => cli(prs), prs) ?? cli(prs)).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
     signals: (github) => readSignalsAsync(root, github),
@@ -684,7 +704,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     warnings: () => claudeWaitWarnings(root),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
   return src;
 }
 

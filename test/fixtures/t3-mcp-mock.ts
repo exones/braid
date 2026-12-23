@@ -36,6 +36,10 @@ export interface MockThread {
   readonly archived?: boolean;
   readonly detail?: Readonly<Record<string, unknown>>;
   readonly activity?: readonly Readonly<Record<string, unknown>>[];
+  /** T3 refuses the read of this thread (not "no such thread"). */
+  readonly readFails?: boolean;
+  /** No list names it. */
+  readonly unlisted?: boolean;
   /** What a read gives as `recentRuns`, newest first. */
   readonly runs?: readonly Readonly<Record<string, unknown>>[];
   readonly [field: string]: unknown;
@@ -48,7 +52,7 @@ export interface MockWorld {
 
 /** What `thread list` and `t3_thread_list` give of a thread. */
 export function listItem(t: MockThread): Record<string, unknown> {
-  const { detail: _detail, activity: _activity, runs: _runs, archived: _archived, ...item } = t;
+  const { detail: _detail, activity: _activity, runs: _runs, archived: _archived, readFails: _readFails, unlisted: _unlisted, ...item } = t;
   return item;
 }
 
@@ -175,7 +179,7 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
       if (world !== null && p["name"] === "t3_thread_list") {
         const a = args as { allProjects?: boolean; projectId?: string; includeSubagents?: boolean; statuses?: string[]; settled?: boolean; limit?: number; cursor?: number };
         const matching = world.threads
-          .filter((t) => t.archived !== true)
+          .filter((t) => t.archived !== true && t.unlisted !== true)
           .filter((t) => a.allProjects === true || t.projectId === a.projectId)
           .filter((t) => a.includeSubagents !== false || t.relationshipToParent !== "subagent")
           .filter((t) => a.statuses === undefined || a.statuses.includes(t.status))
@@ -206,6 +210,10 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
           const failure = { _tag: "OrchestratorMcpFailure", code: "thread_not_found", message: `Thread ${args.threadId} was not found.` };
           return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
         }
+        if (t.readFails === true) {
+          const failure = { _tag: "OrchestratorMcpFailure", code: "internal_error", message: "The thread could not be read." };
+          return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
+        }
         const view = (args as { view?: string }).view;
         return done({ thread: detailOf(t), recentRuns: (t.runs ?? []).slice(0, (args as { runLimit?: number }).runLimit), items: view === "activity" ? (t.activity ?? []) : [] });
       }
@@ -229,6 +237,8 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
   }
 
   const server = createServer((req, res) => void handle(req, res));
+  // Tests block the process in git calls for seconds: an idle connection the server closed meanwhile would read as T3 unreachable.
+  server.keepAliveTimeout = 0;
   const listen = (port: number) => new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
   await listen(0);
   const { port } = server.address() as AddressInfo;
