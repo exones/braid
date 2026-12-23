@@ -1,0 +1,23 @@
+{
+  "code": "q-t81r",
+  "item": "0192",
+  "kind": "review",
+  "text": "review PR #685 at efba357",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P90. This is the early PR #685 of braid 0192 (Agents share the machine: gates wait for a slot, no stray kills) into main: the `braid gate` code, its tests and docs. It changes no skill.\n\nWhy it exists: agents in several projects share one computer, and test suites started together have held its CPU at 100%. `braid gate` lets two run at a time; this PR closes its gaps.\n\nWhat it does: a gate slot stays held until the command itself has ended, so a killed `braid gate` no longer lets a third suite start. `braid gate -- <command>` runs any command under a slot. A wait without a slot ends after 10 minutes with exit 75 and names the holders. On Windows, a command with a double quote, a percent sign or a line break is refused before it runs (the PM's decision, fancy-planet-azqo).\n\nWhat was checked: three reviews; the last one, at this head, has nothing blocking. CI is green on Windows and Ubuntu. A test runs six gates of two projects at once and never sees more than two overlap. The PR is about 420 changed lines where the brief expected about 210, because of the Windows cases the reviews found.\n\nNot checked: the full 10-minute wait (a shortened one was), and two slots on a smaller computer.\n\nThe merge unblocks installing it, so agents can be told to use it, and strand 0192/A (The skills run gates under a slot and stop only their own processes), once 0093/A is in main too.\n\nNote for the merge: the PR's head is the braid's own branch, which GitHub deletes at the merge; it must be pushed again right after.",
+  "words": "brave mitten",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:685",
+  "pr": 685,
+  "head": "efba357d1644f47520fa62ac763ef5734291d2bc",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:24:57.357Z",
+      "by": "coordinator"
+    }
+  ]
+}
