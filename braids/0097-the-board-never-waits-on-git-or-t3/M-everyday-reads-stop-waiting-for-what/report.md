@@ -1,4 +1,4 @@
-Everyday reads no longer wait for what they don't use, a command that decides from a PR refuses when GitHub didn't answer, and a hold always goes on. No test ran on this PC; CI's full suite on the PR stands in, and its result for this head was not in when this was written.
+Everyday reads no longer wait for what they don't use, a command that decides from a PR refuses when GitHub didn't answer, and a hold always goes on. No test ran on this PC; CI's full suite on the PR stands in and is green on the final code, a67825771 ([Verified](#verified)).
 
 ## What changed and why
 
@@ -86,11 +86,13 @@ Needs the user: none
 ## Verified
 
 - Type check passes on the final code: `npm run typecheck`, exit 0.
+- CI's full suite is green on the final code, a67825771 (run 51457487042), the new and changed tests included:
+  - [Ubuntu](https://github.com/exones/braid/actions/runs/51457487042/job/159014103423): 2438 tests, 2434 passed, 0 failed, 4 skipped; Pester 173 passed, 0 failed, 2 skipped.
+  - [Windows](https://github.com/exones/braid/actions/runs/51457487042/job/159014103812): 2438 tests, 2437 passed, 0 failed, 1 skipped; Pester 175 passed, 0 failed.
 - CI at 6393d582 failed on Ubuntu with 66 tests (job 158986992247) and at 7e9f0445b with 9 (job 158999080592); the causes are fixed as listed above.
 
 ## Assumed or not checked
 
-- assumed: every test, the new and changed ones included, passes: none was run here (local tests stopped); CI on the PR decides.
-- assumed: the new refusal and hold tests fail on the code before this change: not run.
+- assumed: the new refusal and hold tests, and `test/new-offline.test.ts`, fail on the code before this change: not run. The Proof lines of Completion boxes 1 and 2 ask for it, so both stay open.
 - assumed: `gh`'s words for a rate limit, a missing login and a missing GitHub remote, and GraphQL's `NOT_FOUND` for a PR number that isn't there, are as matched: read from known messages, not provoked.
 - not measured: how much faster `new`, `list --open`, `launch` and `queue` are.

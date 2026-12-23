@@ -66,19 +66,19 @@ Then:
   Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
 - [ ] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
   Proof: a test whose `gh` and `t3` runners fail when called; it fails before the change.
-- [ ] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of their lookup of taken numbers runs past its limit (the reservation's own write is 0097/N's); `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
+- [x] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of their lookup of taken numbers runs past its limit (the reservation's own write is 0097/N's); `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
   Proof: tests with a second remote that fails when it is asked, with no `origin`, and with a fetch that never answers.
-- [ ] A hold waits at most a few seconds for GitHub, and a release of a held braid that turns out to be finished clears its hold, says so and sends no go text and gives no place in the line, on every release path
+- [x] A hold waits at most a few seconds for GitHub, and a release of a held braid that turns out to be finished clears its hold, says so and sends no go text and gives no place in the line, on every release path
   Proof: tests for each hold path with the list, the second list, a single lookup and a batch refused and with a `gh` that never answers in time, and for a release of a held braid whose PR has merged on each release path.
-- [ ] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line; with T3 unread it marks none and says so
+- [x] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line; with T3 unread it marks none and says so
   Proof: a test that compares both ways on the same stubbed threads, and one with T3 unread.
-- [ ] A reviewer's `launch`, `pr wait` and `facts` learn the item's branch without GitHub or T3, and the name equals today's
+- [x] A reviewer's `launch`, `pr wait` and `facts` learn the item's branch without GitHub or T3, and the name equals today's
   Proof: tests for a strand, a lone story, a braid with strands, and a braid that lives only on its branch; the check that the PR belongs to the item keeps its tests unchanged.
-- [ ] A line of 20 braids costs one read of the requests, and an open old wait in it is still lifted
+- [x] A line of 20 braids costs one read of the requests, and an open old wait in it is still lifted
   Proof: a test that counts the reads and one with an open wait.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
