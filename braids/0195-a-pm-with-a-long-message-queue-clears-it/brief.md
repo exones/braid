@@ -23,8 +23,8 @@ On 2026-12-23 one PM had 58 messages waiting, the oldest over 8 hours old. Its f
 One new item in "Running", as close to 130 words as possible and at most about 160, in the skill's own style. It says:
 
 - **When:** at every wake where more than one message waits in the PM's own queue, all of them together in this turn; also when the user or the board asks.
-- **How:** note the start time. The user's messages first. Then the rest by braid, acting only on each braid's newest state, after a look at what is still open. Decisions and merges keep their usual rules.
-- **Cancel:** read a message in full, write it to a worklist file (run id, sender, what it asks, state; the user's messages in their exact words, at the top), then cancel it from the queue at once and work from the file. A message not read in full stays in the queue. The file lies where a compaction or a fresh session finds it, never in a commit; a hand-off names it while it has open entries. After a compaction the PM goes on from the file.
+- **How:** note the start time. The user's messages first. Holds and pauses are applied before any launch, steer or merge. Then the rest by braid, acting only on each braid's newest state, after a look at what is still open. Decisions and merges keep their usual rules.
+- **Cancel:** read a message in full, add it to a worklist file (run id, sender, what it asks, state; handles, PR heads and links exactly; the user's messages in their exact words, at the top), never overwriting open entries, then cancel it from the queue at once and work from the file. A message not read in full stays in the queue, as does one with attachments (also a user's message where the PM can't tell). The file lies where a compaction or a fresh session finds it, never in a commit; a hand-off names it while it has open entries. After a compaction the PM goes on from the file.
 - **What arrived meanwhile:** before ending, list the queue once more and take in the user's messages and anything that changes an answer just given. The rest waits for the next turn, which again takes everything together. No repeated passes.
 - **End** with one summary for the user.
 - **Prevent:** a short command (an answer, a plan line, a request) is run in the PM's own turn, not by a helper.
@@ -48,8 +48,8 @@ Add item 9 "Clear your queue" to "Running" in `.agents/skills/braid-pm/SKILL.md`
 
 - [x] The new item is in `.agents/skills/braid-pm/SKILL.md` and says the points under "Change" in at most about 160 words.
   Proof: the diff.
-- [ ] No other rule of the skill contradicts it.
-  Proof: the review names the items it was read against.
+- [x] No other rule of the skill contradicts it.
+  Proof: the review names the items it was read against (https://github.com/exones/braid/pull/729#issuecomment-8007484469).
 - [ ] CI is green on Windows and Ubuntu at the final head.
   Proof: the run's link.
 
