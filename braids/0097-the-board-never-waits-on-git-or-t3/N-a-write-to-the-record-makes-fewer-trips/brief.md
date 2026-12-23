@@ -34,6 +34,12 @@ Expected size: about 350 lines in 9 files.
 - The fetch before `accept`'s check for requests waiting on the user stays: a stale copy could close or pass over a question the user has open.
 - Start from the braid branch once 0097/L (Queue, release and hold look up only the PRs they need) and 0097/H (An ordinary braid ask and handover start fewer git processes) are merged; 0097/H changes `src/commands/requests.ts` too.
 - If a safe write can't do without a fetch somewhere, keep the fetch and say where: safety wins over speed.
+- 0191/A (braid new reserves its number on origin, #724) writes through `writeBranchG`; `reserveNumber` (`src/braids/lifecycle.ts`) picks the number inside `change`, again on every refused push. From its coordinator, 2026-12-23, read in the code at 77096a86; keep once it is in:
+  - `mustPush: true`: a push that didn't arrive throws `NotPushedError`, and `new` says the number isn't reserved.
+  - Origin answers but this clone's fetch keeps failing: stop with Git's reason and create nothing (`fetchStuck`), never "offline". With push first this can only happen in the fetch after a refused push.
+  - `lostRace`, which reads GitHub's wording of a refused push too. Push first makes a refused push the normal case for a clone that is behind, and a real one against GitHub isn't proved yet.
+  - `test/reserve.test.ts` forces a race between the fetch and the push; with push first its hook may miss it. Check that the test still loses a race.
+- 0191/B (The record branch moves to braid-records by itself) will change the same writer. It hasn't started; whichever merges second takes the other in.
 
 ## Out of scope
 
@@ -54,6 +60,8 @@ Expected size: about 350 lines in 9 files.
   Proof: a test with a local bare remote that counts the fetches and pushes of `ask`, `answer` and `withdraw`, red before the change.
 - [ ] Two writers at once on two clones lose nothing
   Proof: tests with two clones of one bare remote for each failure mode above; after both commands, origin holds both writes, or one write and a plain refusal. The tests are shown to fail when the refetch after a refused push is taken out.
+- [ ] A push GitHub refuses because the clone is behind is read as a moved tip, in GitHub's own wording
+  Proof: a test with the refusal texts GitHub documents or that braid's records quote, each source named; what only a real race can show is named in report.md for the PM's live check.
 - [ ] Nothing is called "already answered", "nothing to do" or "no such request" from a stale copy
   Proof: a test where the clone's copy is behind origin for each of these answers.
 - [ ] `ask` says "saved" only after origin has the request, and before it asks GitHub; not pushed, it says so plainly

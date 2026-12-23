@@ -24,7 +24,7 @@ Expected size: about 200 lines in 10 files.
 ## Change
 
 - `braid new` prints no "Open braids" line any more; `openBraidsLine` goes, with its test and its mentions in the docs.
-- `fetchRemotes` fetches `origin` only, with a time limit; without a remote named `origin` it fetches all, as today. When the fetch fails or runs out of time, `new` and `strand new` refuse as today and name `--no-fetch`.
+- `fetchRemotes` fetches `origin` only, with a time limit; without a remote named `origin` it fetches all, as today. When the fetch fails or runs out of time, `strand new` refuses as today and names `--no-fetch`; so does `new`, until 0191/A is in: then `new` does what 0191/A says.
 - `list --open` reads T3 over the sign-in first, the command line as fallback, within the same total limit. An unread T3 keeps today's note.
 - `itemBranch` takes the name from the braid's files and branches, without GitHub or T3.
 - `liftInLine` reads the requests once for the whole line and writes only for a braid that has an open wait.
@@ -34,7 +34,10 @@ Expected size: about 200 lines in 10 files.
 
 - The PM, 2026-12-23 (windy-basket-sg8b): this strand; `new` drops the count, with no copy on disk.
 - The coordinator, 2026-12-23: `launch --child` and `review` go to 0097/N (A write to the record makes fewer trips to GitHub), so the two strands share no source file and can run side by side.
-- 0191/A (braid new reserves its number on origin) changes `src/commands/edit.ts` and `src/braids/numbers.ts` too. Whichever merges second takes the other in and keeps both behaviours.
+- 0191/A (braid new reserves its number on origin, #724) changes `src/commands/edit.ts` and `src/braids/numbers.ts` too. Whichever merges second takes the other in and keeps both behaviours; #724 is expected first. From its coordinator, 2026-12-23, read in the code at 77096a86:
+  - There `braid new` calls `fetchProblem` instead of `fetchRemotes`, which stays for `strand new` and others; both share `fetchAll`. "Origin only" and the time limit go into both, and a limit on `fetchProblem`'s `git ls-remote` too.
+  - A fetch that passes its limit while origin answers is not offline: the reservation is still tried.
+  - A number used only on another remote's branch is no longer seen, on purpose. The test "a second remote that can't be reached doesn't stop the reservation, and is named" and the warning about a branch that wasn't fetched change with it.
 - Start from the braid branch once 0097/L (Queue, release and hold look up only the PRs they need) is merged.
 
 ## Out of scope
@@ -47,7 +50,7 @@ Expected size: about 200 lines in 10 files.
 
 - [ ] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
   Proof: a test whose `gh` and `t3` runners fail when called; it fails before the change.
-- [ ] `new` and `strand new` fetch `origin` only, and end with a message naming `--no-fetch` when the fetch passes its limit, creating nothing
+- [ ] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of theirs runs past its limit; `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
   Proof: tests with a second remote that fails when it is asked, with no `origin`, and with a fetch that never answers.
 - [ ] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line; with T3 unread it marks none and says so
   Proof: a test that compares both ways on the same stubbed threads, and one with T3 unread.
