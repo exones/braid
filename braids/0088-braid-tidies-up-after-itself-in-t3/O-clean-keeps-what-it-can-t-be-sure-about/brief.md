@@ -38,6 +38,7 @@ Small ones, each only if it is a few lines; otherwise a line under "For later it
 6. A checkout holding an ignored junction (a linked `node_modules`) is emptied, but its folder stays, is then listed as an orphan, counts twice, and no later run removes it. Remove the link itself, never what it points to, then the folder. The junction's target staying intact is the first thing to test.
 7. `braid clean`'s output says that files git ignores go with the folder.
 8. `braid doctor` counts an artifact folder twice when its prune was stopped half-way and finished later.
+9. From 0088/N's review: the `skip-worktree` check in `src/braids/remove-worktree.ts` takes every `lstat` error as "not on disk"; only `ENOENT` and `ENOTDIR` say that, any other keeps the checkout. And a test that a new file which can't be read by its name keeps the folder (`realChanges`).
 
 Tests the live check could not run, in CI: T3 hanging without an answer (its command line, and the signed-in client), and an empty and a cut-off database, for clean and for the archiving: nothing is removed or archived.
 
@@ -75,7 +76,7 @@ Regression tests: one per numbered change, each red on the code before this stra
   Proof: a test through `braid clean --yes` in a scratch repository, red on the code before.
 - [ ] T3 hanging, an empty database and a cut-off one remove and archive nothing
   Proof: tests that CI ran, named in report.md.
-- [ ] Changes 5 to 8 are done, or noted under "For later items:" with why
+- [ ] Changes 5 to 9 are done, or noted under "For later items:" with why
   Proof: a test for each one done, the target of the junction intact.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
