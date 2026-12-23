@@ -35,6 +35,24 @@ export const FETCH_TRIES = 5;
 /** The wait in ms before try `tries + 1` of a fetch: short, longer each time, and random, so processes that got in each other's way don't meet again. */
 export const fetchPause = (tries: number): number => Math.round(tries * (50 + Math.random() * 150));
 
+/** The repository's remotes; none outside a repository. */
+function remotesOf(root: string): string[] {
+  const listed = isRepository(root) ? git(root, ["remote"]) : null;
+  return listed?.status === 0 ? listed.stdout.split(/\r?\n/).filter((r) => r !== "") : [];
+}
+
+const reasonOf = (r: { readonly stderr: string; readonly error?: Error | undefined }): string => (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
+
+/** One `git fetch --all`; what went wrong, or null. */
+function fetchAll(root: string): string | null {
+  const r = git(root, ["fetch", "--all", "--quiet"]);
+  if (r.status === 0) {
+    return null;
+  }
+  const said = reasonOf(r);
+  return `git fetch failed${said === "" ? "" : `: ${said}`}`;
+}
+
 /** Why `git fetch` failed; `offline`: `origin` doesn't answer, with its own reason. */
 export interface FetchProblem {
   readonly why: string;
@@ -42,32 +60,25 @@ export interface FetchProblem {
 }
 
 /**
- * Brings remote-tracking branches up to date when the repository has a remote; what went wrong, or null. A fetch can fail in this clone with
- * every remote there (another Git process moves a ref or writes the same object), and Git's words don't tell which it was. So the remotes
- * are asked after the first failure, and the fetch is run again only when all answer: none is waited for more than twice (0191/A).
+ * Brings remote-tracking branches up to date for `braid new`, which must know whether `origin` is away; what went wrong, or null. A fetch can
+ * fail in this clone with every remote there (another Git process moves a ref or writes the same object), and Git's words don't tell which it
+ * was. So the remotes are asked after the first failure, and the fetch is run again only when all answer: none is waited for more than twice (0191/A).
  */
 export function fetchProblem(root: string): FetchProblem | null {
-  if (!isRepository(root)) {
-    return null;
-  }
-  const listed = git(root, ["remote"]);
-  const remotes = listed.status === 0 ? listed.stdout.split(/\r?\n/).filter((r) => r !== "") : [];
+  const remotes = remotesOf(root);
   if (remotes.length === 0) {
     return null;
   }
-  const reason = (r: { stderr: string; error?: Error | undefined }): string => (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
   for (let tries = 1; ; tries++) {
-    const r = git(root, ["fetch", "--all", "--quiet"]);
-    if (r.status === 0) {
+    const why = fetchAll(root);
+    if (why === null) {
       return null;
     }
-    const said = reason(r);
-    const why = `git fetch failed${said === "" ? "" : `: ${said}`}`;
     if (tries === 1) {
       for (const remote of remotes.sort((a, b) => Number(b === "origin") - Number(a === "origin"))) {
         const asked = git(root, ["ls-remote", remote, "HEAD"]);
         if (asked.status !== 0) {
-          return { why, offline: remote === "origin" ? reason(asked) : null };
+          return { why, offline: remote === "origin" ? reasonOf(asked) : null };
         }
       }
     }
@@ -78,11 +89,11 @@ export function fetchProblem(root: string): FetchProblem | null {
   }
 }
 
-/** `fetchProblem` for a command that stops on a failed fetch. */
+/** Brings remote-tracking branches up to date when there is a remote, for a command that stops on a failed fetch whatever its cause: one fetch, and no remote is asked why. */
 export function fetchRemotes(root: string): void {
-  const problem = fetchProblem(root);
-  if (problem !== null) {
-    throw new GitError(`${problem.why}; run with --no-fetch to check only the branches this clone knows`);
+  const why = remotesOf(root).length === 0 ? null : fetchAll(root);
+  if (why !== null) {
+    throw new GitError(`${why}; run with --no-fetch to check only the branches this clone knows`);
   }
 }
 

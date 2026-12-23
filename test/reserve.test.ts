@@ -24,7 +24,7 @@ const { timesCommand }: any = await load("../dist/commands/times.js");
 const { cleanCommand }: any = await load("../dist/commands/clean.js");
 const { resetGithubMemory }: any = await load("../dist/board/github.js");
 const { checkBraids }: any = await load("../dist/braids/check.js");
-const { fetchBranchAsync, lostRace }: any = await load("../dist/braids/gitbranch.js");
+const { fetchBranchAsync, lockedBranchAsync, lostRace, writeBranchUnlockedAsync }: any = await load("../dist/braids/gitbranch.js");
 const { REQUESTS }: any = await load("../dist/braids/requests.js");
 const { withoutT3 }: any = await load("../scripts/measure-braid.mjs");
 
@@ -308,7 +308,7 @@ for (const what of ["ref", "object"] as const) {
 
   test(`${why} for good stops braid new with git's reason, instead of an unreserved number while origin answers`, async () => {
     const w = world(true);
-    busy(w, what, 1, 99);
+    const made = busy(w, what, 1, 99);
     const r = braid(w.alice, "new", "Login page");
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, /^error: the requests record can't be brought up to date: git fetch failed 5 times, though origin answers: (?:error|fatal): .*Run the command again.*Nothing was changed\.\n$/);
@@ -318,9 +318,13 @@ for (const what of ["ref", "object"] as const) {
     // A write that may stay local does, and doesn't blame origin.
     const kept = life.recordEvent(w.alice, "0001", { kind: "planned", at: "2026-12-02T10:00:00.000Z", thread: null });
     assert.match(JSON.stringify(kept), /git fetch failed, though origin answers \(/);
-    // The board's reads take the same steps without blocking.
-    const read = await fetchBranchAsync(w.alice, REQUESTS);
-    assert.deepEqual([read.state, read.reached], ["offline", true]);
+    // The board's writes take the same steps without blocking.
+    const change = () => ({ files: new Map([["lifecycle/0002.json", "{}\n"]]), message: "test" });
+    await assert.rejects(lockedBranchAsync(w.alice, REQUESTS, () => writeBranchUnlockedAsync(w.alice, REQUESTS, change, { mustPush: true })), /git fetch failed 5 times, though origin answers/);
+    // A read goes on with what is here after one connection.
+    const before = made();
+    assert.equal((await fetchBranchAsync(w.alice, REQUESTS)).state, "offline");
+    assert.equal(made(), before + 1);
     git(w.alice, "config", "--unset", "remote.origin.uploadpack");
     const file = readFileSync(join(w.origin, "..", "in-the-way.txt"), "utf8");
     rmSync(file);

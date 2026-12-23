@@ -182,43 +182,28 @@ function localOnly(b: BranchSpec, why: string): string {
 }
 
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or the fetch failed (`offline`): what is here may be old. */
-export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote answered: the fetch failed in this clone. */ readonly reached?: true };
+export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote answered: the fetch failed in this clone. Only a write asks; a read leaves it out. */ readonly reached?: true };
 
-/**
- * The one fetch of the branch into its tracking ref. A failure doesn't say by its words whether the remote is away or this clone is busy (another
- * process moves the ref, or writes the same object), so the remote is asked once, after the first one. When it answers, the fetch is run again;
- * when it doesn't, it is offline, and no connection is waited for more than twice (0191/A). `LC_ALL=C`: Git's words for an absent branch are matched.
- */
-function* fetchRefG(b: BranchSpec): Gen<FetchResult> {
-  for (let tries = 1; ; tries++) {
-    const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
-    if (f.status === 0) {
-      return { state: "present" };
-    }
-    if (fetchMessageIsAbsent(f.stderr)) {
-      return { state: "absent" };
-    }
-    const why = reasonLine(f.stderr || String(f.error ?? "") || f.stdout);
-    if (tries === 1 && (yield* gitG(["ls-remote", REMOTE, local(b)])).status !== 0) {
-      return { state: "offline", why };
-    }
-    if (tries >= FETCH_TRIES) {
-      return { state: "offline", why, reached: true };
-    }
-    yield { kind: "wait", ms: fetchPause(tries) };
+/** One fetch of the branch into its tracking ref. `LC_ALL=C`: Git's words for a branch the remote doesn't have are matched. */
+function* fetchOnceG(b: BranchSpec): Gen<FetchResult> {
+  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  if (f.status === 0) {
+    return { state: "present" };
   }
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** A failed fetch in a message: whether the remote was reached, and Git's reason. */
 const failedFetch = (f: { readonly why: string; readonly reached?: true }): string => (f.reached === true ? `git fetch failed, though ${REMOTE} answers (${f.why})` : `can't reach ${REMOTE} (${f.why})`);
 
+/** The fetch for a read: one, whatever comes of it. After a failed one the read shows what is here, so why it failed isn't asked (that would be a second connection to wait for). */
 function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   // The config file says whether `origin` is there, with no process (0152/I); an unusual config asks Git.
   if (originUrlByFiles(root) === null && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
   // One round trip (0152/F): the fetch tells an absent branch by Git's own message, where `ls-remote` then `fetch` was two.
-  return yield* fetchRefG(b);
+  return yield* fetchOnceG(b);
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -669,13 +654,25 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
   return { local: mine?.[1] ?? null, remote: row(tracking(b))?.[1] ?? null };
 }
 
-/** `fetchBranchG` for a write: one process when the fetch works; a remote that isn't set is told only when it fails. */
+/**
+ * The fetch for a write: one process when it works. A failure doesn't say by its words whether the remote is away or this clone is busy (another
+ * process moves the ref, or writes the same object), so the remote is asked once, after the first one. When it answers, the fetch is run again;
+ * when it doesn't, it is offline (or isn't set), and no connection is waited for more than twice (0191/A).
+ */
 function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
-  const f = yield* fetchRefG(b);
-  if (f.state === "offline" && f.reached !== true && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
-    return { state: "offline", why: `no remote ${REMOTE}` };
+  for (let tries = 1; ; tries++) {
+    const f = yield* fetchOnceG(b);
+    if (f.state !== "offline") {
+      return f;
+    }
+    if (tries === 1 && (yield* gitG(["ls-remote", REMOTE, local(b)])).status !== 0) {
+      return (yield* gitG(["remote", "get-url", REMOTE])).status === 0 ? f : { state: "offline", why: `no remote ${REMOTE}` };
+    }
+    if (tries >= FETCH_TRIES) {
+      return { ...f, reached: true };
+    }
+    yield { kind: "wait", ms: fetchPause(tries) };
   }
-  return f;
 }
 
 /** A write that must reach the remote when the fetch keeps failing in this clone: the remote is there, so this isn't offline. */
