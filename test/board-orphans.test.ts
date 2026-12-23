@@ -123,7 +123,7 @@ function client(f: Fake, root: string): any {
   };
 }
 
-const good: any = { board: { braids: [], programmes: [] } };
+const good: any = { board: { braids: [], programmes: [] }, github: { status: { state: "ok" }, prs: new Map() } };
 const archived = (f: Fake): string[] => f.calls.filter((c) => c.name === "t3_thread_organize").map((c) => `${c.args.action} ${c.args.threadId}`);
 
 function setup(file: string, f: Fake | null = { calls: [] }, over: Record<string, unknown> = {}) {
@@ -241,7 +241,7 @@ test("the board's thread never opens the database: it doesn't even load node:sql
     const client = { callTool: async (name, args) => (calls.push([name, args.threadId]), name === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: root }] } : { threads: [] }) };
     const work = [];
     const step = tidier({ mcp: () => client, log: () => {}, repos: () => new Set(), store: () => file, background: (w) => work.push(w) });
-    await step({ root, good: { board: { braids: [], programmes: [] } } }, new Date(), () => {});
+    await step({ root, good: { board: { braids: [], programmes: [] }, github: { status: { state: "ok" }, prs: new Map() } } }, new Date(), () => {});
     await Promise.all(work);
     const loaded = () => process.moduleLoadList.includes("NativeModule sqlite");
     const before = loaded();
