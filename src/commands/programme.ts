@@ -8,9 +8,10 @@ import { readPlans, readPlansSync } from "../board/plans.js";
 import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault } from "../braids/autonomy.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { mainBranch } from "./start.js";
-import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
+import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy, type PlanRow } from "../braids/plan.js";
 import { autonomyOnOrigin, behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
+import { recordStatuses } from "./braids.js";
 import { etaAt } from "./requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, str } from "./args.js";
@@ -38,13 +39,31 @@ export function programmeCommand(root: string, args: readonly string[], now: Dat
     throw new UsageError(`no programme ${slug}: no pm/${slug} branch with a plan; nothing changed`);
   }
   fetchBranch(root, REQUESTS);
+  const unfinished = unfinishedRows(root, read.plan?.rows ?? []);
   try {
     const closed = closeProgramme(root, slug, by, now, str(values, "thread") ?? read.plan?.thread ?? null);
     return `${slug} closed by ${by} at ${now.toISOString()} (${closed.opened ? "recorded" : "answered the PM's close question"} ${closed.code})
 ${closed.warning === null ? "" : `warning: ${closed.warning}
-`}`;
+`}${unfinished}`;
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** The line closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. Empty when every row is done or dropped. */
+function unfinishedRows(root: string, rows: readonly PlanRow[]): string {
+  try {
+    const statuses = recordStatuses(root);
+    const open = rows.filter((r) => {
+      if (r.state === "dropped") {
+        return false;
+      }
+      const status = r.braid === null ? undefined : statuses.get(r.braid);
+      return status === undefined ? r.state !== "done" : status !== "Done" && status !== "Dropped";
+    });
+    return open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} done: ${open.map((r) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`).join("; ")}\n`;
+  } catch (e) {
+    return `warning: whether every row is done couldn't be read: ${e instanceof Error ? e.message : String(e)}\n`;
   }
 }
 

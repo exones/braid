@@ -238,3 +238,10 @@ test("a programme closed by the request record isn't live: the unnamed PM checke
   assert.equal(pm.runByProgramme([first], "0001"), true);
   assert.equal(pm.runByProgramme([first], "0001", [closeRequest("user")]), false, "a closed programme doesn't run its braids' forwards");
 });
+
+test("closing a programme with rows that aren't done closes it and names them", () => {
+  const root = project(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | running", "  - P3 | 0003 | Three | dropped"]));
+  const out = programmeCommand(root, ["close", "working-product"], NOW);
+  assert.match(out, /^working-product closed by user/);
+  assert.match(out, /warning: 1 row isn't done: P2 0002 Two\n/);
+});
