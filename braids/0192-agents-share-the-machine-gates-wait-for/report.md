@@ -1,6 +1,9 @@
-`braid gate` now shares the machine the way the brief asks. This PR has the code, its tests and the docs that describe the code. **Still to come:** the skill lines are strand 0192/A, after 0093/A (Skills, tree and test keep personal data out) is in `main`; this is the braid's early PR.
+Agents on one computer now take turns with their gates, and the skills tell every agent to use that and to stop only processes it started. Two parts, both in this braid:
 
-What changed:
+- **The code**, already in `main` with the early PR #685: `braid gate` runs at most two gates at once on the machine, across projects; the others wait and name who holds the gate slots.
+- **The skill lines**, 0192/A (The skills run gates under a slot and stop only their own processes, PR #707), which this braid's final PR brings into `main`: braid-worker sends the gate, and any other full test suite or build, through `braid gate`, says what exit 75 means, and holds the one rule on stopping processes. The braid, braid-reviewer, braid-researcher and braid-pm skills point to it. No skill got longer. Its own report has the details.
+
+What changed in the code:
 
 - **A gate slot is held until the command has ended.** The slot file also records the process id of the command `braid gate` started; the slot is taken over only when both are gone. Before, a `braid gate` that was killed freed its slot while its tests ran on. The list of holders then shows the command's id and says its `braid gate` is gone.
 - **`braid gate -- <command>`** runs that command under a gate slot, at the root of the checkout, and passes its exit code through. On Windows a command with a double quote, a percent sign or a line break anywhere is refused with exit code 1 before anything runs or a slot is taken, and the error names the character and the way out: a script file. `cmd.exe` expands `%NAME:old=new%` whatever is escaped, and reads the arguments a batch file forwards a second time, so part of such a command could run as another one. A batch file that passes its arguments on with `call`, or that turns on delayed expansion, may still change them; `docs/cli.md` says so.
@@ -14,21 +17,25 @@ Who gets a freed gate slot: whichever waiting run asks first, each once a second
 
 Size: 147 added lines in `src/commands/gate.ts` where the brief expected about 60. The Windows lookup and handing arguments safely to cmd.exe are the difference.
 
-Docs: updated `docs/cli.md` (the row, an example, exit code 75), `docs/development.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` (D0192.1, and D-gate-slots changed), `docs/decisions-history.md` and the help line in `src/cli.ts`. Checked and unchanged, still true: the README's line and `docs/board.md`'s mention of `braid gate`. `docs/autonomy.md`, `docs/braids-format.md` and `docs/npm-distribution.md` don't mention it. No doc says the skills call `braid gate` already.
+Docs: updated `docs/cli.md` (the row, an example, exit code 75), `docs/development.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` (D0192.1, and D-gate-slots changed), `docs/decisions-history.md` and the help line in `src/cli.ts`. Checked and unchanged, still true: the README's line and `docs/board.md`'s mention of `braid gate`. `docs/autonomy.md`, `docs/braids-format.md` and `docs/npm-distribution.md` don't mention it. With 0192/A, `docs/getting-started.md`, `docs/roadmap.md`, `docs/cli.md` and the decisions also say that the skills run gates this way.
 
 Decisions: the user's, silly-river-5s8y: these two ideas are built, and the skills may call `braid gate`. The PM's, fancy-planet-azqo, A: on Windows a double quote, a percent sign or a line break anywhere in the command is refused, with Completion box 3 worded to match. Mine: the words after `--` are one command, not a shell line; `--braid` together with `--` is a usage error.
-For later items: (1) the skill lines, now strand 0192/A, after 0093/A is in `main`; `docs/getting-started.md` ("run by hand"), `docs/roadmap.md` ("Not built: the skills running the gate") and D-gate-slots ("No skill calls `braid gate` yet") change with them. (2) A project whose gate command takes a machine-wide lock of its own, everix4 for one, holds a gate slot while it waits for that lock; it can drop the lock from its `BRAID.md` once this version is installed. (3) npm's `braid.ps1` drops a bare `--` in PowerShell, so there it is written `'--'`; the usage error and `docs/cli.md` say so. `braid.cmd` and POSIX shells are not affected. (4) An old slot file can linger in the second gate slot. What: `takeSlot` looks at slot 2 only while slot 1 is held, so the file of a killed `braid gate` can stay in `~/.braid/gate-2.lock` for days. Where: `takeSlot` in `src/commands/gate.ts`. Why: the longer it stays, the likelier Windows has given its `pid` or `command` id to another process; the slot then reads as held, and the machine has one gate slot until someone removes the file. The risk was there for `pid`; `command` adds a second id. A likely fix: every run also clears abandoned files in both slots.
-Needs the user: none
+For later items: (1) A project whose gate command takes a machine-wide lock of its own, everix4 for one, holds a gate slot while it waits for that lock; it can drop the lock from its `BRAID.md` once this version is installed (the PM passes it on). (2) Four leftovers are in the inbox: 2026-12-23-4rgt (an old slot file can linger in the second gate slot), 2026-12-23-gwr3 (delayed expansion turned on for the whole machine), 2026-12-23-ps73 (the board's Wake message loses some characters of an answer) and 2026-12-23-i3qt (plainer words for quoting every `--` in PowerShell).
+Needs the user: process: the final PR changes the text of five skills, which the user asked for (silly-river-5s8y); their merge into `main` is needed.
 
 ## Impact
 
+- components: the skills braid, braid-worker, braid-reviewer, braid-researcher and braid-pm (0192/A), for every project on a machine they are installed on; handled in PR #707.
 - components: the `braid` CLI, `braid gate` only. `takeOverStale` in `src/braids/state.ts` is used as before and unchanged.
 - data: the slot files `~/.braid/gate-1.lock` and `gate-2.lock` get an optional field, `command`. Their only reader and writer is `src/commands/gate.ts` (searched `src`, `test`, `scripts`, `docs` and the skills for `gate-[12].lock` and `commands/gate`: `src/cli.ts` calls it, `test/gate.test.ts` tests it, `docs/cli.md` describes it).
 - upgrade: a slot file without the field reads as before. While an older `braid gate` still runs next to a new one, the older one frees a killed gate's slot as it did before.
+- install: the new skill text needs a `braid` that knows `braid gate --`. `scripts/Install-Skills.ps1` installs both together; with `-SkipCli` and an older CLI, `braid gate -- <command>` is a usage error.
+- client communication: after the merge and the install, running coordinators and PMs hear the skill news; owner: the PM.
 - docs: the new `--` form, the 10-minute limit and exit code 75, in the files above.
 
 ## Verified
 
+- The skill lines: the rule on stopping processes stands once (`rg -n "by its id" .agents/skills`), no skill file is longer than before (`wc -w`), and a gate run as the new text says passed: the report of 0192/A, and its review at 40e1beee on PR #707.
 - At most two of six gates in two projects run at once, the four others name both holders, all exit 0: `test/gate.test.ts`, "six gates of two projects", passed. Known bad case, a scratch build with six slots: the test fails with 6 overlapping runs where 2 are expected (log, `Measured:` of 2026-12-23).
 - A killed `braid gate` keeps its slot while its command runs, on Windows: "a slot whose braid gate was killed stays held", passed; on the code before the change it fails, exit 4 where 75 is expected (same log entry). The test isn't skipped on Ubuntu; the CI check `verify (ubuntu-latest)` on this PR is its proof there.
 - `braid gate -- <command>` passes its arguments (spaces, empty, commas, `&` and every other printable character that isn't refused; on POSIX the refused ones too) and the exit code on: "runs that command under a slot", passed; on the code before the change it fails with a usage error. Through a real `npm run`: "npm passes on spaces, commas and &", passed.
@@ -43,6 +50,7 @@ Needs the user: none
 
 ## Assumed or not checked
 
+- inferred: agents read the new skill lines as meant, exit 75 included; no fresh agent was given the text, and the one gate run under it got its gate slot at once.
 - assumed: two gate slots also suit a smaller computer; none was measured (from the brief).
 - inferred: Ctrl+C still reaches a command given after `--` as it reaches the gate in `BRAID.md`: it is started in the same console or process group; not tried by hand.
 - inferred: the slot file is never read empty while the command's id is added: by the rename; no test races it.
