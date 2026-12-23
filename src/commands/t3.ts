@@ -4,9 +4,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { braidHome } from "../notify/config.js";
 import { callbackPage, checkOrigin, defaultOrigin, discover, finish, matches, newPending, openUrl, PENDING_MS, register, SignInError, type Pending } from "../t3/oauth.js";
-import { keyringStore, NoSecretStore, type SecretStore, type SignInEntry } from "../t3/secret.js";
+import { keyringStore, NoSecretStore, T3Off, type SecretStore, type SignInEntry } from "../t3/secret.js";
 import { readSettings, settingsFile, settingsLine, writeSettings, type T3Settings } from "../t3/settings.js";
 import { keep, signOutOf } from "../t3/signin.js";
+import { switchLine } from "../t3/switch.js";
 import { fullDate, SOON_MS, statusLine, type SignInView } from "../t3/words.js";
 import { UsageError } from "./usage-error.js";
 
@@ -46,10 +47,10 @@ function only(args: readonly string[], allowed: readonly string[]): void {
 }
 
 /** The view of a stored entry as `braid t3 status` shows it (the board adds what a 401 told it). */
-export function entryView(entry: SignInEntry | null | "no store", settings: T3Settings, now: number): SignInView {
+export function entryView(entry: SignInEntry | null | "no store" | "off", settings: T3Settings, now: number): SignInView {
   const base = { access: settings.access, waitingUntil: null, refusedAt: null };
-  if (entry === "no store") {
-    return { ...base, state: "out", reason: "no secret store", origin: null, expiresAt: null };
+  if (entry === "no store" || entry === "off") {
+    return { ...base, state: "out", reason: entry === "off" ? "turned off" : "no secret store", origin: null, expiresAt: null };
   }
   if (entry === null) {
     return { ...base, state: "out", reason: "not signed in", origin: null, expiresAt: null };
@@ -109,6 +110,9 @@ async function storeOrRefuse(store: SecretStore): Promise<SignInEntry | null> {
   try {
     return await store.read();
   } catch (e) {
+    if (e instanceof T3Off) {
+      throw new SignInError(e.message);
+    }
     if (e instanceof NoSecretStore) {
       throw new SignInError(`${e.message}; braid keeps no T3 sign-in without one, and the board keeps using the t3 command line`);
     }
@@ -121,7 +125,7 @@ async function login(args: readonly string[], deps: T3Deps): Promise<string> {
   const url = option(args, "--url");
   const home = deps.home ?? braidHome();
   const settings = readSettings(home);
-  const store = deps.store ?? keyringStore();
+  const store = deps.store ?? keyringStore(undefined, deps.env);
   await storeOrRefuse(store);
   const origin = checkOrigin(url ?? defaultOrigin(deps.env), settings.localOnly);
   const write = deps.write ?? ((t: string) => void process.stdout.write(t));
@@ -143,7 +147,7 @@ async function login(args: readonly string[], deps: T3Deps): Promise<string> {
 
 async function logout(args: readonly string[], deps: T3Deps): Promise<string> {
   only(args, []);
-  const store = deps.store ?? keyringStore();
+  const store = deps.store ?? keyringStore(undefined, deps.env);
   const entry = await storeOrRefuse(store);
   const out = await signOutOf(store, deps.fetch ?? fetch);
   if (!out.had || entry === null) {
@@ -158,18 +162,19 @@ async function status(args: readonly string[], deps: T3Deps): Promise<string> {
   only(args, []);
   const home = deps.home ?? braidHome();
   const settings = readSettings(home);
-  const store = deps.store ?? keyringStore();
-  let entry: SignInEntry | null | "no store";
+  const store = deps.store ?? keyringStore(undefined, deps.env);
+  let entry: SignInEntry | null | "no store" | "off";
   try {
     entry = await store.read();
   } catch (e) {
     if (!(e instanceof NoSecretStore)) {
       throw e;
     }
-    entry = "no store";
+    entry = e instanceof T3Off ? "off" : "no store";
   }
   const now = (deps.now ?? Date.now)();
-  return `${statusLine(entryView(entry, settings, now), new Date(now))}\nSettings (${settingsFile(home)}): ${settingsLine(settings)}\n`;
+  const own = switchLine(deps.env);
+  return `${statusLine(entryView(entry, settings, now), new Date(now))}\n${own === null ? "" : `${own}\n`}Settings (${settingsFile(home)}): ${settingsLine(settings)}\n`;
 }
 
 function set(args: readonly string[], deps: T3Deps): string {

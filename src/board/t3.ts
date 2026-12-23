@@ -14,6 +14,7 @@ import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
 import { parseSteeringTitle, parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { itemOfFolder, normPath, repoNameOf } from "../braids/worktrees.js";
 import { agentsDir } from "../braids/worktree-folders.js";
+import { T3_OFF_CODE, t3CommandOff } from "../t3/switch.js";
 
 export interface T3Thread {
   readonly id: string;
@@ -163,12 +164,17 @@ function t3Command(): string {
   return existsSync(home) ? home : "t3";
 }
 
-/** `t3` run with a call timeout of `timeoutMs`. */
+/** `t3` run with a call timeout of `timeoutMs`; with `BRAID_T3` set no process starts and the call fails with why. */
 export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, options) =>
   new Promise((done) => {
     const signal = options?.signal;
     if (signal?.aborted === true) {
       done(CANCELLED);
+      return;
+    }
+    const off = t3CommandOff();
+    if (off !== null) {
+      done({ status: null, stdout: "", stderr: "", error: Object.assign(new Error(off), { code: T3_OFF_CODE }) });
       return;
     }
     const command = t3Command();

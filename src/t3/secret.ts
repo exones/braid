@@ -1,10 +1,12 @@
-// The T3 sign-in in the OS secret store: one entry (service `braid`, account `t3`) holding `{ token, expiresAt,
+// The T3 sign-in in the OS secret store: one entry (service `braid`, or a scratch setup's own by `BRAID_T3`, src/t3/switch.ts; account `t3`) holding `{ token, expiresAt,
 // issuer, mcpUrl, clientId }`, through `@napi-rs/keyring` (Windows Credential Manager, macOS Keychain, Linux Secret
 // Service). The library is loaded with a dynamic import, so a missing or broken binary reads as "no secret store",
 // never a broken CLI. On Linux the entry is pinned to Secret Service: unpinned, the library falls back to the kernel
 // keyring, which loses the token at reboot. There is no file, environment or prompt fallback (0080/A, the brief).
 
-export const SERVICE = "braid";
+import { SERVICE, t3Switch } from "./switch.js";
+
+export { SERVICE };
 export const ACCOUNT = "t3";
 
 export interface SignInEntry {
@@ -21,6 +23,9 @@ export interface SignInEntry {
 export class NoSecretStore extends Error {
   override readonly name = "NoSecretStore";
 }
+
+/** `BRAID_T3` turned T3 off for this process: the store isn't opened at all. */
+export class T3Off extends NoSecretStore {}
 
 export interface SecretStore {
   /** The entry, or null when there is none (or it isn't braid's shape). Rejects with `NoSecretStore`. */
@@ -66,12 +71,16 @@ export function parseEntry(value: string | null): SignInEntry | null {
 
 const loadKeyring = async (): Promise<KeyringModule> => (await import("@napi-rs/keyring")) as unknown as KeyringModule;
 
-/** The OS store through `@napi-rs/keyring`; `load` is replaced in tests to stand for a missing library. */
-export function keyringStore(load: () => Promise<KeyringModule> = loadKeyring): SecretStore {
+/** The OS store through `@napi-rs/keyring`; `load` is replaced in tests to stand for a missing library. The entry is the one `BRAID_T3` in `env` leaves it: braid's, a scratch setup's own, or none. */
+export function keyringStore(load: () => Promise<KeyringModule> = loadKeyring, env: NodeJS.ProcessEnv = process.env): SecretStore {
   let entry: KeyringEntry | undefined;
   const open = async (): Promise<KeyringEntry> => {
     if (entry !== undefined) {
       return entry;
+    }
+    const at = t3Switch(env);
+    if (at.mode === "off") {
+      throw new T3Off(at.why);
     }
     let mod: KeyringModule;
     try {
@@ -80,7 +89,7 @@ export function keyringStore(load: () => Promise<KeyringModule> = loadKeyring): 
       throw new NoSecretStore("no secret store on this host (the keyring library didn't load)");
     }
     try {
-      entry = new mod.AsyncEntry(SERVICE, ACCOUNT, { linux: { store: "secret-service" } });
+      entry = new mod.AsyncEntry(at.mode === "own" ? at.service : SERVICE, ACCOUNT, { linux: { store: "secret-service" } });
     } catch {
       throw new NoSecretStore("no secret store on this host (no Secret Service)");
     }
