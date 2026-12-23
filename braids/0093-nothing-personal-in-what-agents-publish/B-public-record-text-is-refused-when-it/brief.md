@@ -31,8 +31,8 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - The board: when the user's typed answer is refused, the text stays in its box with the refusal beside it, so they can change the words and send again.
 - The docs, where the check is described: it knows only this machine's names, so other people's names, client names and other machines' bare names pass; a passed check is no promise that the text is clean.
 - `.agents/skills/braid-reviewer/SKILL.md`, "Private data" (from the review of 0093/A): what blocks is what the PR adds, not the lines it removes, so a cleanup PR passes; commit messages are checked too. A few words, no new line.
-- The three skills say the same (from the live check of 0093/A): the reviewer's list names home paths only, while the braid skill's "the same goes for everything" can be read as banning every local path. One short sentence says what to do once a leak is found: a fix leaves the value in the branch's commits, so tell the user before the merge.
-- `test/banned-words.test.ts` (from the same check): the home path check also finds URL-encoded paths and folder names joined with dashes (`C--Users-<name>`), each with a planted case under a made-up name. The comment beside the hash list, and D0093.1 in `docs/decisions.md`, say only what the list is for.
+- The three skills say the same (from the live check of 0093/A): the reviewer's list is the rule and names home paths only, so the braid skill's "the same goes for everything" is reworded to that list, not to every local path. One short sentence in the reviewer skill's "Private data" says what to do once a leak is found: a fix leaves the value in the branch's commits, so tell the user before the merge.
+- `test/banned-words.test.ts` (from the same check): the home path check also finds URL-encoded paths and folder names joined with dashes (`C--Users-<name>`), each with a planted case under a made-up name. The comment above `HOME_NAMES`, and D0093.1 in `docs/decisions.md`, say only what the list is for.
 - Shared: `privateIn` and `checkHoldText`, used by every hold path; the request write, used by the board's own records.
 
 ## Already decided
