@@ -54,8 +54,9 @@ Regression tests: one per numbered change, each red on the code before this stra
 
 - The PM, 2026-12-23: change 4, "the rule for the user is simple and the cost is only disk space"; archiving counts as blocking because it touches living work.
 - The coordinator, 2026-12-23: a project with no BRAID.md at all isn't swept: nobody there could have turned it off.
+- `main` (0187) changed what counts as work in `src/board/tidy.ts` (`working`: a pending background task counts only while it is live). That rule is for settling; archiving can't be undone for running work, so change 3 keeps the stricter one.
 - 0097/B (braid clean ends in seconds, PR #656) changes `src/commands/clean.ts`, `src/braids/remove-worktree.ts` and `src/t3/read.ts`, 0097/J `src/board/t3-mcp.ts` and `src/t3/read.ts`: move no code there.
-- Local tests are paused by the user since 2026-12-23: only `npm run typecheck` here, CI runs the tests. A red run on the old code comes from a draft PR with only the test files, as 0088/N did it.
+- Local tests are paused by the user since 2026-12-23: only `npm run typecheck` here, CI runs the tests. The PM, the same evening: this PC's virus protection cut it off the network because of processes being run and killed. So stop no process, list or watch no processes, no command loops, no bursts of parallel commands, no clean dry run over a whole project; change 1's look at the real database is one read-only query. A red run on the old code comes from a draft PR with only the test files, as 0088/N did it.
 
 ## Out of scope
 
