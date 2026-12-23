@@ -17,7 +17,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const R: any = await load("../dist/braids/requests.js");
 const B: any = await load("../dist/braids/gitbranch.js");
 const G: any = await load("../dist/braids/gitio.js");
-const { askCommand, answerCommand, requestsCommand, withdrawCommand }: any = await load("../dist/commands/requests.js");
+const { askCommand, answerCommand, answerOrChange, requestsCommand, withdrawCommand }: any = await load("../dist/commands/requests.js");
 
 const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -354,6 +354,20 @@ test("ask and answer start no git process they don't need", async (t) => {
   // `fyi` only: the ordinary ask (its "blocks …" line reads far more) is pinned in process-budget.test.ts.
   const ask = await processes(() => askCommand(root, ["0001", "Probe", "--kind", "fyi", "--context", "c", "--thread", "mcp:launch:aaaaaaaa11111111"]));
   assert.deepEqual(ask, ONE_WRITE);
+});
+
+// 0194/B: a change reads the record, the braids, GitHub and T3 for its facts, and still starts what an answer does, one fetch in the write.
+test("changing an answer starts the git processes an answer starts", async (t) => {
+  const root = world(1).clones[0] as string;
+  mkdirSync(join(root, "braids", "0001-alpha"), { recursive: true });
+  writeFileSync(join(root, "braids", "0001-alpha", "brief.md"), "---\nid: '0001'\ntitle: \"A\"\nstatus: Working\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  const { code, handle } = R.openRequest(root, q("0001", { thread: "mcp:launch:aaaaaaaa11111111" }));
+  R.endRequest(root, code, { state: "answered", who: "user", text: "A" });
+  G.setReadRun();
+  t.after(() => G.setReadRun(false));
+  const none = () => ({ status: 1, stdout: "", stderr: "" });
+  const change = await processes(() => answerOrChange(root, root, [handle, "Up", "--change"], { env: {}, gh: none, t3: () => Promise.resolve(none()) }));
+  assert.deepEqual(change, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
 });
 
 // 0097/C: a full handle is resolved from the local record, which another clone may have left behind.

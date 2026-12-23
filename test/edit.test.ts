@@ -34,17 +34,17 @@ const env: NodeJS.ProcessEnv = {
   GIT_COMMITTER_EMAIL: "test@example.invalid",
 };
 
-/** Drops the `Open braids:` line `braid new` ends with; its own test is in open.test.ts. */
-const noOpen = (out: string): string => out.replace(/Open braids: \d+ \(braid list --open\)\n$/, "");
 
 function braid(cwd: string, args: readonly string[], input?: string) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd, env, ...(input === undefined ? {} : { input }) });
 }
 
+/** The line `braid new` prints when it can't reserve the number (0191/A), as in every scratch repository without a remote; its own tests are in reserve.test.ts. */
+const UNRESERVED = /^warning: number \d{4} isn't reserved on origin .*\n/m;
 /** Runs braid and expects exit 0; returns stdout. */
 function ok(cwd: string, ...args: string[]): string {
   const r = braid(cwd, args);
-  assert.equal(r.stderr, "", `braid ${args.join(" ")}`);
+  assert.equal(r.stderr.replace(UNRESERVED, ""), "", `braid ${args.join(" ")}`);
   assert.equal(r.status, 0);
   return r.stdout;
 }
@@ -81,9 +81,9 @@ const brief = (root: string, folder: string) => readFileSync(join(root, folder, 
 
 test("a braid with two strands is created and edited entirely from the CLI", () => {
   const root = repo();
-  assert.equal(noOpen(ok(root, "new", "Fresh start", "--status", "Done")), "Created 0001 braids/0001-fresh-start\n");
+  assert.equal(ok(root, "new", "Fresh start", "--status", "Done"), "Created 0001 braids/0001-fresh-start\n");
   assert.equal(
-    noOpen(ok(root, "new", 'Braids folder: the "format"', "--labels", "kind:story,tier:L", "--dep", "1", "--delivery", "main")),
+    ok(root, "new", 'Braids folder: the "format"', "--labels", "kind:story,tier:L", "--dep", "1", "--delivery", "main"),
     "Created 0002 braids/0002-braids-folder-the-format\n",
   );
   assert.equal(
@@ -191,13 +191,13 @@ test("braid numbers on remote branches and in deleted folders are not reused", (
   commitAll(one, "two braids");
   rmSync(join(one, "braids", "0002-second"), { recursive: true });
   commitAll(one, "drop the second");
-  assert.equal(noOpen(ok(one, "new", "Third", "--no-fetch")), "Created 0003 braids/0003-third\n");
+  assert.equal(ok(one, "new", "Third", "--no-fetch"), "Created 0003 braids/0003-third\n");
   git(one, "push", "-q", "origin", "plan");
 
   // Clone two hasn't fetched: --no-fetch only sees what it knows, a plain new fetches first.
-  assert.equal(noOpen(ok(two, "new", "Local", "--no-fetch")), "Created 0001 braids/0001-local\n");
+  assert.equal(ok(two, "new", "Local", "--no-fetch"), "Created 0001 braids/0001-local\n");
   rmSync(join(two, "braids"), { recursive: true });
-  assert.equal(noOpen(ok(two, "new", "Other clone")), "Created 0003 braids/0003-other-clone\n");
+  assert.equal(ok(two, "new", "Other clone"), "Created 0003 braids/0003-other-clone\n");
 });
 
 test("strand letters are never reused, also across branches", () => {
@@ -246,7 +246,7 @@ test("numbers and letters held only as uncommitted folders in another worktree a
   git(root, "worktree", "add", "-q", "-b", "other", sibling);
   mkdirSync(join(sibling, "braids", "0007-x"), { recursive: true });
   mkdirSync(join(sibling, "braids", "0001-y", "B-z"), { recursive: true });
-  assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0008 braids/0008-next\n");
+  assert.equal(ok(root, "new", "Next", "--no-fetch"), "Created 0008 braids/0008-next\n");
   assert.equal(ok(root, "strand", "new", "1", "More", "--no-fetch"), "Created 0001/C braids/0001-braid/C-more\n");
 });
 
@@ -256,22 +256,23 @@ test("a worktree whose folder is gone doesn't stop new", () => {
   git(root, "worktree", "add", "-q", "-b", "gone", sibling);
   mkdirSync(join(sibling, "braids", "0004-x"), { recursive: true });
   rmSync(sibling, { recursive: true, force: true });
-  assert.equal(noOpen(ok(root, "new", "Fine", "--no-fetch")), "Created 0001 braids/0001-fine\n");
+  assert.equal(ok(root, "new", "Fine", "--no-fetch"), "Created 0001 braids/0001-fine\n");
 });
 
-test("a failed fetch stops new unless --no-fetch", () => {
+test("a failed fetch stops strand new unless --no-fetch; new goes on and says its number isn't reserved (0191/A)", () => {
   const root = repo();
   git(root, "remote", "add", "origin", join(scratch, "missing-remote"));
-  const r = braid(root, ["new", "X"]);
+  assert.equal(ok(root, "new", "X"), "Created 0001 braids/0001-x\n");
+  const r = braid(root, ["strand", "new", "1", "Y"]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^error: git fetch failed.*--no-fetch/);
-  assert.equal(noOpen(ok(root, "new", "X", "--no-fetch")), "Created 0001 braids/0001-x\n");
+  assert.equal(ok(root, "strand", "new", "1", "Y", "--no-fetch"), "Created 0001/A braids/0001-x/A-y\n");
 });
 
 test("a folder that isn't a Git repository still gets numbers and letters", () => {
   const root = dir("plain");
   mkdirSync(join(root, "braids"));
-  assert.equal(noOpen(ok(root, "new", "Ünïcode — title!")), "Created 0001 braids/0001-unicode-title\n");
+  assert.equal(ok(root, "new", "Ünïcode — title!"), "Created 0001 braids/0001-unicode-title\n");
   assert.equal(ok(root, "strand", "new", "1", "!!!"), "Created 0001/A braids/0001-unicode-title/A-strand\n");
 });
 
@@ -402,7 +403,7 @@ test("refs outside branches, like T3 checkpoints, don't take numbers or letters"
   git(root, "update-ref", "refs/t3/checkpoints/x", "HEAD");
   git(root, "switch", "-q", "main");
   git(root, "branch", "-D", "draft");
-  assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0002 braids/0002-next\n");
+  assert.equal(ok(root, "new", "Next", "--no-fetch"), "Created 0002 braids/0002-next\n");
 });
 
 test("a repeated braid edit that changes nothing says so and writes no event", async () => {

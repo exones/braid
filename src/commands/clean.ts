@@ -444,6 +444,13 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       mark(out, folder, what);
     }
   };
+  /** The checkout that stays with a record, by its path, as no later line names it; nothing for a record that names none, or one that is gone. */
+  const staying = (folder: string | undefined): string => {
+    if (folder === undefined) {
+      return "";
+    }
+    return existsSync(folder) ? `, with its checkout ${folder}` : listed.some((t) => norm(t.path) === norm(folder)) ? `, with git's entry of its checkout ${folder} (the folder is gone)` : "";
+  };
   const records = loadReviews(root).filter((r) => r.id === id);
   // The merged PR's head is in the repository's history: a checkout sitting there loses nothing.
   const safeHeads = head === undefined ? [] : [head];
@@ -457,16 +464,16 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (lflg, 0097/J).
     const silent = () => {
-      // "With its checkout" only where a folder stays: a record may name none, or one that is gone.
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept${r.folder != null && existsSync(r.folder) ? ", with its checkout" : ""}`);
-      named(r.folder ?? r.kept?.folder, "kept");
+      const folder = r.folder ?? r.kept?.folder;
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept${staying(folder)}`);
+      named(folder, "kept");
     };
     if (unanswered.has(r.thread)) {
       silent();
       continue;
     }
     if (!t3Ok) {
-      lines.push(`skip ${label}: T3 could not be read, so its checkout is kept`);
+      lines.push(`skip ${label}: T3 could not be read, so ${r.folder !== undefined && existsSync(r.folder) ? `its checkout is kept: ${r.folder}` : `the record is kept${staying(r.folder)}`}`);
       named(r.folder, "kept");
       continue;
     }
@@ -991,7 +998,9 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       continue;
     }
     const record = records.find((r) => r.folder !== undefined && norm(r.folder) === norm(t.path));
-    const recorded = record === undefined ? null : `the checkout of ${childRole(record)} thread ${record.thread} of ${record.id}, whose PR is not merged`;
+    // A programme's record has no PR, and a merged item's may be here too (its sprinter's, the day of the merge): only an item's PR that isn't merged is the reason.
+    const open = record !== undefined && !record.id.startsWith("pm/") && c.first?.github.prs.get(record.id)?.state !== "merged";
+    const recorded = record === undefined ? null : `the checkout of ${childRole(record)} thread ${record.thread} of ${record.id}, ${open ? "whose PR is not merged" : "whose record is kept"}`;
     let why = c.held(t.path, t.branch) ?? recorded ?? itemWhy(t, c);
     let asks = false;
     const t3 = why === null && isT3Checkout(t.path, c.homes);

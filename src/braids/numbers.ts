@@ -29,29 +29,80 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
-/** How long the fetch may run before it is killed. */
+/** How long a fetch or an `ls-remote` here may run before it is killed. */
 export const FETCH_LIMIT_MS = 60_000;
 
+/** How many times a failed fetch is run while the remote answers. */
+export const FETCH_TRIES = 5;
+
+/** The wait in ms before try `tries + 1` of a fetch: short, longer each time, and random, so processes that got in each other's way don't meet again. */
+export const fetchPause = (tries: number): number => Math.round(tries * (50 + Math.random() * 150));
+
+/** The repository's remotes; none outside a repository. */
+function remotesOf(root: string): string[] {
+  const listed = isRepository(root) ? git(root, ["remote"]) : null;
+  return listed?.status === 0 ? listed.stdout.split(/\r?\n/).filter((r) => r !== "") : [];
+}
+
+const timedOut = (r: { readonly error?: Error | undefined }): boolean => (r.error as (Error & { code?: unknown }) | undefined)?.code === "ETIMEDOUT";
+
+const reasonOf = (r: { readonly stderr: string; readonly error?: Error | undefined }, limitMs: number): string =>
+  timedOut(r) ? `it didn't finish within ${limitMs / 1000} s` : ((r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "");
+
+/** One fetch of `origin`, where braid's branches are (without a remote of that name, of all of them); what went wrong, or null. */
+function fetchOnce(root: string, remotes: readonly string[], limitMs: number): { readonly why: string; readonly late: boolean } | null {
+  const r = gitSync(root, ["fetch", remotes.includes("origin") ? "origin" : "--all", "--quiet"], { timeout: limitMs });
+  if (r.status === 0) {
+    return null;
+  }
+  const said = reasonOf(r, limitMs);
+  return { why: `git fetch failed${said === "" ? "" : `: ${said}`}`, late: timedOut(r) };
+}
+
+/** Why `git fetch` failed; `offline`: `origin` doesn't answer, with its own reason. */
+export interface FetchProblem {
+  readonly why: string;
+  readonly offline: string | null;
+}
+
 /**
- * Brings remote-tracking branches up to date when the repository has a remote: `origin` only, where braid's branches are
- * (without a remote of that name, all of them), within `limitMs`.
+ * Brings remote-tracking branches up to date for `braid new`, which must know whether `origin` is away; what went wrong, or null. A fetch can
+ * fail in this clone with the remote there (another Git process moves a ref or writes the same object), and Git's words don't tell which it
+ * was. So the remote is asked after the first failure, and the fetch is run again only when it answers: it is never waited for more than twice
+ * (0191/A). A fetch that ran out of time isn't run again.
  */
+export function fetchProblem(root: string, limitMs: number = FETCH_LIMIT_MS): FetchProblem | null {
+  const remotes = remotesOf(root);
+  if (remotes.length === 0) {
+    return null;
+  }
+  for (let tries = 1; ; tries++) {
+    const failed = fetchOnce(root, remotes, limitMs);
+    if (failed === null) {
+      return null;
+    }
+    const { why } = failed;
+    if (tries === 1) {
+      for (const remote of remotes.includes("origin") ? ["origin"] : remotes) {
+        const asked = gitSync(root, ["ls-remote", remote, "HEAD"], { timeout: limitMs });
+        if (asked.status !== 0) {
+          return { why, offline: remote === "origin" ? reasonOf(asked, limitMs) : null };
+        }
+      }
+    }
+    if (failed.late || tries >= FETCH_TRIES) {
+      return { why, offline: null };
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, fetchPause(tries));
+  }
+}
+
+/** Brings remote-tracking branches up to date when there is a remote, for a command that stops on a failed fetch whatever its cause: one fetch, and no remote is asked why. */
 export function fetchRemotes(root: string, limitMs: number = FETCH_LIMIT_MS): void {
-  if (!isRepository(root)) {
-    return;
-  }
-  const remotes = git(root, ["remote"]);
-  const names = remotes.stdout.split(/\r?\n/).filter((n) => n !== "");
-  if (remotes.status !== 0 || names.length === 0) {
-    return;
-  }
-  const r = gitSync(root, ["fetch", names.includes("origin") ? "origin" : "--all", "--quiet"], { timeout: limitMs });
-  if (r.status !== 0) {
-    const late = (r.error as (Error & { code?: unknown }) | undefined)?.code === "ETIMEDOUT";
-    const reason = late ? `it didn't finish within ${limitMs / 1000} s` : ((r.stderr || r.error?.message || "").trim().split("\n")[0] ?? "");
-    throw new GitError(
-      `git fetch failed${reason === "" ? "" : `: ${reason}`}; run with --no-fetch to check only the branches this clone knows`,
-    );
+  const remotes = remotesOf(root);
+  const failed = remotes.length === 0 ? null : fetchOnce(root, remotes, limitMs);
+  if (failed !== null) {
+    throw new GitError(`${failed.why}; run with --no-fetch to check only the branches this clone knows`);
   }
 }
 

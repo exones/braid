@@ -369,17 +369,30 @@ function pick(closed: readonly RawPr[], merged: readonly RawPr[], open: readonly
  * PR merged (`braid list`, `braid view`). Any failure gives `unavailable` with the reason.
  */
 export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: number): Github {
-  let fetched = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
-  const full = Array.isArray(fetched) && fetched.length >= LIMIT;
-  if (Array.isArray(fetched) && full) {
-    fetched = withOpen(fetched, parsed(cachedGh(run, root, listArgs("open", PLAIN_FIELDS), cacheMs)));
-  }
+  const read = (state: "open" | "all"): RawPr[] | Failed => parsed(cachedGh(run, root, listArgs(state, PLAIN_FIELDS), cacheMs));
+  const all = read("all");
+  const out = prStates(all, isFull(all) ? read("open") : null, cacheMs);
+  return out.status.state === "unavailable" && rateLimited(out.status.reason) ? { ...out, status: { ...out.status, reason: explain(root, run, out.status.reason) } } : out;
+}
+
+/** `readPrStates` for the board, read now, without blocking the process. */
+export async function readPrStatesAsync(root: string, run: GhRunnerAsync = runGhAsync): Promise<Github> {
+  const read = async (state: "open" | "all"): Promise<RawPr[] | Failed> => parsed(await run(root, listArgs(state, PLAIN_FIELDS)));
+  const all = await read("all");
+  const out = prStates(all, isFull(all) ? await read("open") : null);
+  return out.status.state === "unavailable" && rateLimited(out.status.reason) ? { ...out, status: { ...out.status, reason: withReset(out.status.reason, await run(root, RATE_ARGS)) } } : out;
+}
+
+const isFull = (all: RawPr[] | Failed): boolean => Array.isArray(all) && all.length >= LIMIT;
+
+/** `open` is the list of open PRs, read only when `all` came back full; null otherwise. */
+function prStates(all: RawPr[] | Failed, open: RawPr[] | Failed | null, cacheMs?: number): Github {
+  const fetched = !Array.isArray(all) || open === null ? all : withOpen(all, open);
   if (!Array.isArray(fetched)) {
-    return unavailable(fetched, explain(root, run, fetched.reason));
+    return unavailable(fetched);
   }
-  const rows = fetched;
-  const of = (state: string) => rows.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
-  return { status: { state: "ok" }, full, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
+  const of = (state: string) => fetched.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
+  return { status: { state: "ok" }, full: open !== null, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
 }
 
 /** Forgets what was read, for tests. */

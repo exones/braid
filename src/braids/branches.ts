@@ -1,7 +1,6 @@
 // Live copies: a braid or strand being worked on lives on its own branch, so its brief there
 // is newer than the copy in the working tree. Branch names (docs/braids-format.md):
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
-import { finished } from "./brief.js";
 import { FormatError } from "./frontmatter.js";
 import { GIT_MAX_BUFFER, catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
 import { ancestryMap, blobMap, KeptMap, OID } from "./kept.js";
@@ -780,9 +779,4 @@ export async function braidAtAsync(root: string, ref: string, number: string): P
   const t = gitTree(root, { branch: ref, commit: r.stdout.trim() });
   const dir = braidFolder(t, number);
   return dir === null ? null : attempt(() => loadBraid(t, dir, number));
-}
-
-/** Every braid whose status is not Done or Dropped, wherever it lives (`loadKnownBraids`); `status` reads each braid (default: its stored status). */
-export function loadOpenBraids(root: string, status: (braids: readonly Braid[]) => Braid[] = (b) => [...b]): Braid[] {
-  return status(loadKnownBraids(root)).filter((b) => !finished(b.brief.status));
 }
