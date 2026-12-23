@@ -67,7 +67,13 @@ export interface PageOptions {
   readonly compare?: boolean;
   /** The item facts (tests); read from the checkout and GitHub, at most every 5 minutes, when not given. */
   readonly facts?: Facts;
+  /** Give the view made before when nothing it is made of changed; the Refresh button doesn't. */
+  readonly reuse?: boolean;
 }
+
+/** The views made lately, by the database's content, the day and what was asked (0097/D): a collect writes every 5 minutes, and making a view reads and adds up every call of the range on the event loop. */
+const views = new Map<string, { readonly at: number; readonly facts: Facts; readonly view: MetricsPageView }>();
+const VIEW_KEPT_MS = 300_000;
 
 const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
@@ -138,7 +144,7 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
     const nowMs = now.getTime();
     const had = answers.get(DEFAULT_KEY);
     if (inUse && (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS)) {
-      keep(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
+      keep(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false, reuse: true }), nowMs);
     }
   } catch {
     // The first request reads it and says what is wrong.
@@ -157,16 +163,22 @@ export function metricsView(programme: string | null, days: number, home: string
     home,
     (note, on) => empty(now, note, on),
     (db) => sharingReads(() => {
+      const { range, since, until } = rangeOf(days, now);
+      const facts = options.facts ?? itemFacts(now.getTime());
+      const mark = dataFingerprint(db);
+      const key = JSON.stringify([mark, since.getTime(), range, programme, options.provider ?? null, options.compare === true]);
+      const had = options.reuse === true && mark !== null ? views.get(key) : undefined;
+      if (had !== undefined && had.facts === facts && now.getTime() - had.at < VIEW_KEPT_MS) {
+        return had.view;
+      }
       const programmes = programmesIn(db);
       const chosen = programme === ALL_PROGRAMMES ? null : (programme ?? programmes[0] ?? null);
-      const { range, since, until } = rangeOf(days, now);
       const providers = providersIn(db);
       const provider = options.provider !== undefined && options.provider !== null && providers.includes(options.provider) ? options.provider : null;
       const q = { since, until, programme: chosen ?? undefined, provider: provider ?? undefined };
       const data = dailyByRole(db, q);
-      const facts = options.facts ?? itemFacts(now.getTime());
       const prev = options.compare === true ? { ...q, since: new Date(since.getFullYear(), since.getMonth(), since.getDate() - range), until: since } : null;
-      return {
+      const view: MetricsPageView = {
         on: true,
         note: null,
         programmes,
@@ -182,6 +194,12 @@ export function metricsView(programme: string | null, days: number, home: string
         compare: prev === null ? null : { since: prev.since.toISOString(), until: prev.until.toISOString() },
         itemsPending: facts.pending === true,
       };
+      views.delete(key);
+      views.set(key, { at: now.getTime(), facts, view });
+      if (views.size > 20) {
+        views.delete(views.keys().next().value as string);
+      }
+      return view;
     }),
   );
 }

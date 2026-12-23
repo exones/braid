@@ -1,6 +1,6 @@
 // `braid handoff <number>`: the newest hand-off of a braid, read from wherever the braid lives (the branch copy `braid view` reads, else the
 // working tree), so a fresh coordinator session on the main checkout finds it from the number alone (.agents/skills/braid/references/handoff.md).
-import { loadKnownBraids } from "../braids/branches.js";
+import { loadKnownBraids, loadLiveBraidsAsync } from "../braids/branches.js";
 import { treeOf } from "../braids/branches.js";
 import { UsageError, normaliseId } from "./usage-error.js";
 
@@ -31,8 +31,8 @@ function newestIn(entries: readonly { readonly name: string; readonly isDir: boo
   return entries.filter((e) => !e.isDir && e.name.endsWith(".md")).map((e) => e.name).sort().at(-1);
 }
 
-/** The file name of a braid's newest hand-off, where `braid handoff` finds it; null when it has none or isn't known. The board's size valve reads it. */
-export function newestHandoff(root: string, id: string): string | null {
-  const braid = loadKnownBraids(root, id).find((b) => b.number === id);
+/** The file name of a braid's newest hand-off; null when it has none or isn't known. The board's size valve asks for the braids of its cards, so they are read as the cards are, without blocking. */
+export async function newestHandoff(root: string, id: string): Promise<string | null> {
+  const braid = (await loadLiveBraidsAsync(root, id)).find((b) => b.number === id);
   return braid === undefined ? null : (newestIn(treeOf(root, braid).list(`${braid.folder}/handoffs`)) ?? null);
 }

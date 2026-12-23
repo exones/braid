@@ -7,7 +7,7 @@ import { dropFromLine, queueHeld } from "../commands/queue.js";
 import { UsageError } from "../commands/usage-error.js";
 import { goBraid, holdsAt, stillHeld } from "../braids/holds.js";
 import type { Pause } from "../braids/pauses.js";
-import { recordsFor, sendGo } from "./holding.js";
+import { knowsHeads, recordsFor, sendGo } from "./holding.js";
 import { readPlansSync } from "./plans.js";
 import type { BoardData } from "./model.js";
 import type { GhRunner } from "./github.js";
@@ -51,6 +51,7 @@ async function release(root: string, braid: string, lift: Lift, backlog: false |
 
 /** Held card → Queue: into the line at `at` (or the end, or where it already is), then released. */
 export async function queueFromHeld(root: string, braid: string, at: number | undefined, lift: Lift): Promise<string> {
+  knowsHeads(root, [braid], lift.snapshot, "Queue");
   queueHeld(root, braid, at, lift.gh === undefined ? {} : { gh: lift.gh });
   const out = await release(root, braid, lift, false);
   return `${braid} released. ${out.text ?? ""}${failedNote(out.failed.length)}`.trim();
@@ -61,6 +62,7 @@ export async function queueFromHeld(root: string, braid: string, at: number | un
  * runs) names nobody in the texts. A step that fails after the event says what was done: a retry completes the rest.
  */
 export async function backlogFromHeld(root: string, braid: string, thread: string | null, who: "user" | null, lift: Lift): Promise<string> {
+  knowsHeads(root, [braid], lift.snapshot, "To backlog");
   recordHeldBacklog(root, braid, thread, lift.gh);
   let step = "it could not be taken out of the line, and it is still held";
   try {

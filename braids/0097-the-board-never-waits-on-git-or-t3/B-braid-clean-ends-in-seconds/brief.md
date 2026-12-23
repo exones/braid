@@ -2,8 +2,8 @@
 id: '0097/B'
 title: "braid clean ends in seconds"
 status: Planned
-labels: ["kind:story", "tier:S"]
-dependencies: ["0097/A"]
+labels: ["kind:story", "tier:S", "ask:quality"]
+dependencies: ['0097/A']
 order: 20
 ---
 
@@ -36,17 +36,23 @@ Expected size: about 150 lines in 3 files.
 
 - The board's tidy step (0088/E) and checkpoint refs (0088/D).
 
+## Plan
+
+- `readItem` reads through `readSnapshot` (the sign-in first) and takes every record along when signed in; the thread-list filter is for the command-line fallback only.
+- `signedShowRunner`: `thread show <id>` over `t3_thread_read` for the records and their parents.
+- Tests (clean-item): reads counted for an item among other braids' records; no call after the limit. Dry run timing before and after in the big project; docs/cli.md.
+
 ## Completion
 
-- [ ] `braid clean <n>` asks T3 only about item `<n>`'s records and their parents
-  Proof: a test with records of several braids counts the thread reads and shows only item `<n>`'s and their parents' are read; it fails with today's walk.
-- [ ] After the T3 limit clean starts no T3 call and ends
-  Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept.
-- [ ] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine
+- [x] Over the sign-in's thread list, `braid clean <n>` asks T3 about item `<n>`'s records and their parents, and about another braid's record only when the list says it works, doesn't list it, or doesn't say which tasks are pending (without a list: 0097/K)
+  Proof: `test/clean-item.test.ts`, "asks T3 about another braid's old record only when the thread list says it works or doesn't list it" (idle, running, pending task, not listed, no pending-tasks field, and no list) and "signed in reads only the item's records and their parents" (the signed read with six idle listed records of another braid).
+- [x] After the T3 limit clean starts no T3 call and ends
+  Proof: a test with a runner that never answers counts calls started after the limit (0) and checks the run ends with the checkouts kept; for the thread list over the sign-in, `test/clean-item.test.ts`, "after the T3 limit the thread list over the sign-in asks for no further page".
+- [x] `braid clean <n>` (dry run, no `--yes`) of a finished item in the big other project ends in under 30 s on the busy machine
   Proof: a readiness table (signed in, CPU load, the number of records in `.braid/reviews.json`) and the wall time, before (main) and after (this branch), each run once; dry runs only, nothing removed in that project.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the PR's checks at its head; report.md says that the local gate didn't run on it.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

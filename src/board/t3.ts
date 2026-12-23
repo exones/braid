@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { runProcess, type ProcessError } from "../braids/offthread.js";
 import { childRole, dropEndedChecks, loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { callFailure, CALL_TIMEOUT_MS, SLOW_CALL_TIMEOUT_MS } from "./timeout.js";
 import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
@@ -103,6 +104,13 @@ export interface T3 {
    * questions couldn't be read): what they wait on is unknown, so their T3 requests stay as they are (0086/K). Absent when none.
    */
   readonly unread?: ReadonlySet<string>;
+  /** The braids with a recorded thread this process hasn't asked T3 about yet (`firstShows`): what runs of them isn't known, so read them through `t3For`. Absent when none. */
+  readonly unasked?: ReadonlySet<string>;
+  /**
+   * The braids with a recorded thread this read didn't ask T3 about because T3 said lately that it doesn't have it. Cards go by that; a hold, a limit
+   * pause, a release or a Go doesn't (`sureOf`). Absent when none, and in every read but the running board's.
+   */
+  readonly remembered?: ReadonlySet<string>;
   /**
    * Threads this read needed T3's word on and got none (`thread show` refused, killed or unreadable): whether an agent runs there, or where, isn't
    * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
@@ -129,6 +137,9 @@ export function ideaPlanning(t3: T3, ideaId: string): T3Coordinator | null {
   }
   return null;
 }
+
+/** `t3` as it stands for braid `number`: unread while one of its recorded threads hasn't been asked about, so nothing takes that thread for one that doesn't run. */
+export const t3For = (t3: T3, number: string): T3 => (t3.unasked?.has(number) === true && t3.status.state === "ok" ? { ...t3, status: { state: "unavailable", reason: `T3 hasn't been asked about every thread of ${number} yet` } } : t3);
 
 export const NO_T3: T3 = { status: { state: "unavailable", reason: "T3 was not read" }, threads: new Map() };
 
@@ -161,9 +172,9 @@ function t3Command(): string {
 }
 
 /** `t3` run with a call timeout of `timeoutMs`. */
-export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, options) =>
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, told) =>
   new Promise((done) => {
-    const signal = options?.signal;
+    const signal = told?.signal;
     if (signal?.aborted === true) {
       done(CANCELLED);
       return;
@@ -172,15 +183,19 @@ export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input,
     // A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids.
     const win = process.platform === "win32";
     const quote = (s: string) => (/[^\w./:=@\\-]/.test(s) ? `"${s}"` : s);
-    const child = execFile(
-      win ? "cmd.exe" : command,
-      win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args],
-      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win, ...(signal === undefined ? {} : { signal }) },
-      (error, stdout, stderr) => {
-        const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
-        done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
-      },
-    );
+    const file = win ? "cmd.exe" : command;
+    const words = win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args];
+    const options = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win } as const;
+    const ended = (error: ProcessError | null, stdout: string, stderr: string): void => {
+      const code = error !== null && typeof error.code === "number" ? error.code : error === null ? 0 : null;
+      done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
+    };
+    if (signal === undefined) {
+      runProcess(file, words, options, input ?? "", ended);
+      return;
+    }
+    // Only the commands cancel a read (`accept`, `next`), and they start their processes from this thread.
+    const child = execFile(file, words, { ...options, signal }, (error, stdout, stderr) => ended(error as ProcessError | null, stdout, stderr));
     child.stdin?.on("error", () => {});
     child.stdin?.end(input ?? "");
   });
@@ -298,16 +313,79 @@ const FINISHED = new Set(["done", "completed", "failed", "archived"]);
 /** The recorded threads seen finished, by thread id: the record's time then and when T3 was last asked. Kept by the process only. */
 const finished = new Map<string, { readonly at: string; readonly asked: number }>();
 
+/** The most records never asked about one board read asks about, newest first (d1zk): a board's first read doesn't show every record of the project at once. */
+export const FIRST_SHOWS = 12;
+/** The recorded threads this process asked T3 about. */
+const everAsked = new Set<string>();
+/** The braids `askNext` named, as `<root>\0<number>`, and until when the reads ask about their unasked and missing threads; null before the first such read. */
+const wanted = new Map<string, number | null>();
+
+/**
+ * Asks T3 in the next read about every thread of this braid it wasn't asked about yet (whatever `FIRST_SHOWS` says) or said it doesn't have,
+ * and in the reads of the five minutes after it. One seen finished waits for its re-check as ever: many braids are named at once (Hold all, a
+ * limit pause), and a read that asked about all of their old records could take longer than a read may (`READ_TIMEOUT_MS`), each time. A hold or a limit pause waits for it, and a Go pressed again some refreshes later still finds it asked.
+ */
+export function askNext(root: string, number: string): void {
+  wanted.set(`${root}\0${number}`, null);
+}
+
+/** The braids of `root` that `askNext` named for this read. */
+function wantedNow(root: string, now: number): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const [key, until] of wanted) {
+    const [at, number] = key.split("\0") as [string, string];
+    if (at !== root) {
+      continue;
+    }
+    if (until !== null && until <= now) {
+      wanted.delete(key);
+      continue;
+    }
+    wanted.set(key, until ?? now + FINISHED_RECHECK_MS);
+    out.add(number);
+  }
+  return out;
+}
+
+/**
+ * Whether `t3` can say what runs of a braid to a step that stops or releases it: T3 was asked about each of its recorded threads, and none
+ * is left out for a remembered "no such thread". When not, the next read asks about those, and the step waits for it.
+ */
+export function sureOf(t3: T3, root: string, number: string): boolean {
+  if (t3.unasked?.has(number) !== true && t3.remembered?.has(number) !== true) {
+    return true;
+  }
+  askNext(root, number);
+  return false;
+}
+
+/** The threads T3 said it doesn't have, and when: asked again as the finished ones are (d1zk). Kept by the process only. */
+const missing = new Map<string, number>();
+
+/** Whether T3 said lately that it doesn't have this thread; a record written since then asks again. */
+function knownMissing(id: string, records: readonly ReviewRecord[], now: number): boolean {
+  const at = missing.get(id);
+  return at !== undefined && now - at < FINISHED_RECHECK_MS && !records.some((r) => r.thread === id && Date.parse(r.at) > at);
+}
+
+/** `records` without the never asked ones past `most`, the oldest left for the next reads (none of a braid in `full`); `put` hears of each one left. */
+function spread(records: readonly ReviewRecord[], most: number, full: ReadonlySet<string>, put: (r: ReviewRecord) => void): ReviewRecord[] {
+  const fresh = records.filter((r) => !everAsked.has(r.thread)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const later = new Set(fresh.slice(most).filter((r) => !full.has(r.id.slice(0, 4))));
+  later.forEach(put);
+  return records.filter((r) => !later.has(r));
+}
+
 /**
  * The records to ask T3 about now: all but those seen finished, unless the record's time moved, `thread list` shows the thread running
- * again, or the re-check is due.
+ * again, the re-check is due, or `always` says so.
  */
-function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>, now: number): ReviewRecord[] {
+function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>, now: number, always: (r: ReviewRecord) => boolean): ReviewRecord[] {
   const changed: ReviewRecord[] = [];
   const due: { readonly r: ReviewRecord; readonly asked: number }[] = [];
   for (const r of records) {
     const seen = finished.get(r.thread);
-    if (seen === undefined || seen.at !== r.at || states.get(r.thread) === "running") {
+    if (seen === undefined || seen.at !== r.at || states.get(r.thread) === "running" || always(r)) {
       changed.push(r);
     } else if (now - seen.asked >= FINISHED_RECHECK_MS) {
       due.push({ r, asked: seen.asked });
@@ -316,13 +394,18 @@ function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, st
   return [...changed, ...due.sort((a, b) => a.asked - b.asked).slice(0, FINISHED_RECHECKS).map((d) => d.r)];
 }
 
-/** Keeps or forgets what T3 said of a record. No answer says nothing new: a remembered one waits for its next re-check. */
-function remember(r: ReviewRecord, where: Where | null, now: number): void {
+/**
+ * Keeps or forgets what T3 said of a record. A thread T3 doesn't have is kept as a finished one. No answer (`answered` false) says nothing new:
+ * a remembered one waits for its next re-check, and what was said of an older record never stands for a newer one.
+ */
+function remember(r: ReviewRecord, where: Where | null, now: number, answered: boolean): void {
   const seen = finished.get(r.thread);
-  if (where === null) {
+  if (!answered) {
     if (seen !== undefined) {
       finished.set(r.thread, { at: seen.at, asked: now });
     }
+  } else if (where === null) {
+    finished.set(r.thread, { at: r.at, asked: now });
   } else if (FINISHED.has(where.status?.toLowerCase() ?? "")) {
     finished.set(r.thread, { at: r.at, asked: now });
   } else {
@@ -373,6 +456,8 @@ export interface T3Options {
   readonly signal?: AbortSignal;
   /** The timeout the runner gave each call (`runT3Slow`'s), for the reason when one was killed; the default call timeout when absent. */
   readonly callMs?: number;
+  /** The running board's read: at most this many records never asked about are asked in one read (`FIRST_SHOWS`), the rest in the next ones. A command asks all: it decides on what it read. */
+  readonly firstShows?: number;
   /** Filled as the read goes, so a caller can name the part that didn't finish. */
   readonly tally?: T3Tally;
 }
@@ -483,7 +568,7 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal }: T3Options = {}): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal, firstShows }: T3Options = {}): Promise<T3> {
   const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, { signal }));
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([call(root, ["thread", "list", "--project", project, "--json"]), records]);
@@ -505,25 +590,47 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   if (tally !== undefined) {
     tally.listed = true;
   }
+  const listedIds = new Set(named.map((t) => str(t["threadId"]) ?? str(t["id"])));
+  const later = new Map<string, string>();
   const unanswered = new Set<string>();
-  return snapshotOf({
+  const full = wantedNow(root, now.getTime());
+  const remembered = new Set<string>();
+  // Only the running board's own read goes by a remembered "no such thread"; a command decides on what it read.
+  const again = (r: ReviewRecord): boolean => missing.has(r.thread) && (firstShows === undefined || full.has(r.id.slice(0, 4)));
+  const read = await snapshotOf({
     root,
     named,
     unanswered,
-    show: (id) =>
-      showThread(
+    show: (id) => {
+      const its = reviews.filter((r) => r.thread === id);
+      if (!listedIds.has(id) && !its.some(again) && knownMissing(id, reviews, now.getTime())) {
+        its.forEach((r) => remembered.add(r.id.slice(0, 4)));
+        if (tally !== undefined) {
+          tally.answered += 1;
+        }
+        return Promise.resolve(null);
+      }
+      return showThread(
         async (...shown) => {
           const r = await call(...shown);
           if (!showAnswered(r)) {
             unanswered.add(id);
-          } else if (tally !== undefined) {
+            return r;
+          }
+          if (r.status === 0) {
+            missing.delete(id);
+          } else {
+            missing.set(id, now.getTime());
+          }
+          if (tally !== undefined) {
             tally.answered += 1;
           }
           return r;
         },
         root,
         id,
-      ),
+      );
+    },
     ...(only === undefined ? {} : { only }),
     ...(tally === undefined
       ? {}
@@ -532,13 +639,23 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
             tally.shows = shows;
           },
         }),
-    ask: (records, states) => toShow(records, states, now.getTime()),
-    seen: (r, where) => remember(r, where, now.getTime()),
+    ask: (records, states) => {
+      const asked = toShow(records, states, now.getTime(), again);
+      const showing = new Set(asked);
+      records.filter((r) => !showing.has(r) && missing.has(r.thread)).forEach((r) => remembered.add(r.id.slice(0, 4)));
+      const chosen = firstShows === undefined ? asked : spread(asked, firstShows, full, (r) => void later.set(r.thread, r.id.slice(0, 4)));
+      chosen.forEach((r) => everAsked.add(r.thread));
+      return chosen;
+    },
+    seen: (r, where) => remember(r, where, now.getTime(), !unanswered.has(r.thread)),
     agents,
     reviews,
     now,
     ...(prs === undefined ? {} : { prs: tallied(prs, tally) as PrChecks }),
   });
+  // A record left for a later read is unknown, not gone: what its thread waits on stays as it is (`unread`), and what runs of its braid isn't known (`unasked`).
+  const said = remembered.size === 0 ? read : { ...read, remembered };
+  return later.size === 0 ? said : { ...said, unread: new Set([...(read.unread ?? []), ...later.keys()]), unasked: new Set(later.values()) };
 }
 
 /** What a read (the CLI's or the MCP one, src/board/t3-mcp.ts) gives the one assembly of the snapshot. */
