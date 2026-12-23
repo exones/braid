@@ -60,7 +60,7 @@ A third time, the same day (after the review of c4f8c73e, `main` moved again: #7
   Proof: the tests of both strands for the merge path pass in CI.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes here and CI's full suite is green on Windows and Ubuntu on the final code
+- [x] The type check passes here and CI's full suite is green on Windows and Ubuntu on the final code
   Proof: the output of `npm run typecheck`, and the CI run at the last commit that changes code, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

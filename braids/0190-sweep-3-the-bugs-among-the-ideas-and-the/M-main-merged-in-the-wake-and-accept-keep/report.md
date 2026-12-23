@@ -49,7 +49,7 @@ The braid branch has to hold today's `main` before 0190/E, F, G and L go into it
 ## Validation
 
 - `npm run typecheck` passes after each merge. No tests ran on this machine.
-- The review of c4f8c73e found nothing blocking; it came before the third merge.
+- The review of c4f8c73e found nothing blocking; it came before the third merge. The coordinator's re-check after the third merge found nothing blocking either.
 - CI: see Verified.
 - New `test/board-wake-stay.test.ts`: a changed answer (with the PM following), a late answer, and an answer replaced after the release.
 - No test of either side is deleted or edited by the two merges; `test/board-wake-changed.test.ts` and `test/requests-change.test.ts` (0194/B) are as on `main`, so a changed answer to a coordinator that may go on reads as there.
@@ -79,6 +79,7 @@ Needs the user: none
 ## Verified
 
 - Both `main` commits are in: `git merge-base --is-ancestor` succeeds for 4f0ca4e11 and 95e2ee129.
+- Full suite on the final code (9e97c841c, which holds the third merge 250286c53; later commits change only `braids/`): [run 51454180487](https://github.com/exones/braid/actions/runs/51454180487), `verify:full` on both systems, read in the job logs: Windows 2353 tests, 2352 passed, 0 failed, 1 skipped, Pester 175 passed, 0 failed; Ubuntu 2353 tests, 2349 passed, 0 failed, 4 skipped, Pester 173 passed, 0 failed, 2 skipped.
 - Full suite after the second merge (2fbdec6de): [run 51444991123](https://github.com/exones/braid/actions/runs/51444991123), `verify:full`, Windows 2283 tests, 2282 passed, 0 failed, 1 skipped; Ubuntu 2283 tests, 2279 passed, 0 failed, 4 skipped; Pester 0 failed on both.
 - `npm run typecheck`: exit 0 on 250286c53's code, the final code.
 - The combined case is red without the note: probe PR #734 (the changed and late message without it, on the first merge's code), [run 51438836387](https://github.com/exones/braid/actions/runs/51438836387), Ubuntu: 2146 tests, 2 failed, the changed and the late test. The Windows job had those two and a third, the 0190/L "finding 2" test named under For later items. Measured in its log: at `test/board-release-last-word.test.ts:237` the restarted board's last text to the coordinator was empty (`''`), so no go had reached it; the log shows no reason, since the test's board drops its warnings. The same test passed on Ubuntu and in the full runs on both systems. Inferred: flaky, not caused by the probe's change, which touches only the answer wake's text; the cause is not known. The same code with the note was green ([run 51438819937](https://github.com/exones/braid/actions/runs/51438819937), Windows and Ubuntu). The probe is closed and its branch deleted. It was not run again after the second merge, which left the combined case as it was.
@@ -86,5 +87,4 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- not checked: the full suite on the third merge (250286c53). CI runs it on the push; the coordinator watches it.
 - not checked: against a real T3 or a real board (the tests use a fake T3 in temporary folders).
