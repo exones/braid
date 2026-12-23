@@ -50,19 +50,19 @@ Expected size: about 40 lines in 1 or 2 scripts, 60 lines of tests, 2 or 3 docs.
 
 ## Completion
 
-- [ ] Outside CI a test run and the test processes under it have a low priority, on Windows and on Linux; in CI the priority is unchanged
+- [x] Outside CI a test run and the test processes under it have a low priority, on Windows and on Linux; in CI the priority is unchanged
   Proof: a new test starts the script on a small test file that records its own priority (`os.getPriority()`), once with `CI` unset and once with it set, and passes on both CI systems; with the priority line removed, it fails (shown by a CI run of a scratch commit, or by the code before the change).
-- [ ] Outside CI at most 6 test files run at once, fewer on a computer with under 12 cores; in CI nothing changes
+- [x] Outside CI at most 6 test files run at once, fewer on a computer with under 12 cores; in CI nothing changes
   Proof: a new test reads the arguments the script gives `node` for a small and a large core count, and with `CI` set.
-- [ ] `npm run test -- <a file that doesn't exist>` fails, names the file and starts no test; options and existing files work as before
+- [x] `npm run test -- <a file that doesn't exist>` fails, names the file and starts no test; options and existing files work as before
   Proof: a new test; it fails before the change and passes after, shown by CI.
-- [ ] A test run that fails, or is stopped, still gives its exit code and cleans its temp folder as before
+- [x] A test run that fails, or is stopped, still gives its exit code and cleans its temp folder as before
   Proof: the existing tests of the script pass in CI; a new one covers the exit code through the low-priority start.
-- [ ] report.md compares one gate slot with two, each claim measured or marked assumed or inferred
+- [x] report.md compares one gate slot with two, each claim measured or marked assumed or inferred
   Proof: the comparison in report.md, with the source of each number.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's exit code in report.md's Verified section; CI's full suite on the PR's head is the test proof.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
