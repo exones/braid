@@ -148,14 +148,14 @@ function unreadableWhy(root: string): string | null {
 }
 
 /**
- * A threshold line `limits:` doesn't give (a lost indent or `limits:` line, an indented or misspelt `limits:`), or an emptied
+ * A threshold line `limits:` doesn't take in (a lost indent or `limits:` line, an indented or misspelt `limits:`), or an emptied
  * `limits:` block: both read as "sets nothing" with no error.
  */
 function misplacedKeys(front: string): string | null {
   const lines = front.split(/\r?\n/);
   const lost = (["session", "weekly"] as const).some((key) => lines.some((l) => new RegExp(`^[ \\t]*${key}:`).test(l)) && !limitsGive(front, key));
   if (lost) {
-    return "its BRAID.md has a session: or weekly: key outside limits:";
+    return "its BRAID.md has a session: or weekly: line that limits: doesn't take in";
   }
   const start = lines.findIndex((l) => /^limits:/.test(l));
   if (start === -1) {

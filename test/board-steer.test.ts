@@ -1245,6 +1245,7 @@ for (const order of ["first", "last"] as const) {
     await tick();
     assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
     assert.equal(warnings.filter((w) => w.includes("gone-project")).length, 1, warnings.join("\n"));
+    assert.match(warnings.find((w) => w.includes("gone-project")) ?? "", /the project gone-project can't be read; it is left alone until it reads \(its folder is missing\)/);
     assert.equal(warnings.filter((w) => w.includes("the limits pause failed")).length, 0, warnings.join("\n"));
   });
 }

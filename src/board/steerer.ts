@@ -15,6 +15,7 @@
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
 // `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+import { existsSync } from "node:fs";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { join } from "node:path";
@@ -1002,12 +1003,14 @@ ${c.pause.provider ?? ""}`;
         })
         .map((s) => s.project.root),
     );
-    let records: Held[] = [];
-    try {
-      records = boardRecords(seen);
-    } catch {
-      // a pauses file that can't be read: its providers are taken when it reads again
-    }
+    const records = seen.flatMap((s): Held[] => {
+      try {
+        return boardRecords([s]);
+      } catch {
+        // a project that can't be read: its providers are taken when it reads again
+        return [];
+      }
+    });
     const ids = new Set([...seen.flatMap((s) => (s.good.board.limits?.providers ?? []).map((p) => p.instanceId)), ...records.flatMap((h) => (h.pause.provider == null ? [] : [h.pause.provider]))]);
     const mine = new Set([...ids].filter((id) => acting.hold(providerKey(id), id)));
     return { repos, acts: (provider) => provider !== null && mine.has(provider) };
@@ -1035,7 +1038,9 @@ ${c.pause.provider ?? ""}`;
       try {
         ({ note } = loadPauses(s.project.root));
       } catch (error) {
-        const why = error instanceof Error ? error.message : String(error);
+        // Git says nothing for a folder that isn't there: don't leave the reason empty.
+        const said = (error instanceof Error ? error.message : String(error)).replace(/:\s*$/, "");
+        const why = existsSync(s.project.root) ? said || "unknown error" : "its folder is missing";
         warn(`the project ${s.project.name} can't be read; it is left alone until it reads (${why})`, `load ${s.project.root} ${why}`);
         return false;
       }
