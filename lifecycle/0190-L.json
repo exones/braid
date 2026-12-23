@@ -6,6 +6,13 @@
       "at": "2026-12-23T07:28:40.826Z",
       "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
       "branch": "braid/0190/L-the-last-word-after-a-release-matches"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-23T20:31:28.907Z",
+      "head": "e453839c0d09d8c6fa118eca16ec6972eaa6fa09",
+      "review": "https://github.com/exones/braid/pull/714#issuecomment-8007747943",
+      "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3"
     }
   ]
 }
