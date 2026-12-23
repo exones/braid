@@ -3,7 +3,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -83,9 +83,25 @@ test("a worker thread that stops fails what it ran, and the next call starts ano
     hit = this;
     return (post as any).apply(this, args);
   });
-  const lost = run("setInterval(() => {}, 1000)", { timeout: 5000 });
+  const pidFile = join(scratch, "pid");
+  const lost = run(`require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`, { timeout: 60_000 });
+  while (!existsSync(pidFile) || readFileSync(pidFile, "utf8") === "") {
+    await new Promise((done) => setTimeout(done, 20));
+  }
   await hit.terminate();
   assert.equal((await lost).code, undefined);
+  // Its process went with it: the thread held its timeout, so nothing else would end it.
+  const alive = () => {
+    try {
+      return process.kill(Number(readFileSync(pidFile, "utf8")), 0);
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 100 && alive(); i++) {
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  assert.equal(alive(), false, "killed");
   assert.equal(offThread(), true, "it had worked, so the next call starts another worker");
   assert.equal((await run("process.stdout.write('again')")).stdout, "again");
 });

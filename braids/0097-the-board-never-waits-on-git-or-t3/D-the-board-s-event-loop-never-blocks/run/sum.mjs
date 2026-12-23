@@ -1,3 +1,5 @@
+// Box 3 is decided by the lines marked "decides": the loop's p99 over the whole measured window, from the one histogram of the run, and each
+// path's p99 over all its answers in it. The per-minute p99s, and how many reached 200 ms, are reported beside them and decide nothing.
 // The table of the runs: `node sum.mjs <work folder> <label>...`. Measured: the rows after the settle time. Loop delays are Node's histogram minus
 // its 20 ms sampling step. Percentiles are nearest-rank over every single answer of the path.
 import { readFileSync } from "node:fs";
@@ -20,14 +22,14 @@ for (const l of labels) {
   const minutes = board.filter((r) => r.loop && inside(r));
   const whole = board.filter((r) => r.whole && inside(r)).at(-1)?.whole;
   const answers = rows(l, "probe.jsonl").filter(inside);
-  console.log(`\n${l} (side ${start.side}): settle ${start.settle} min, measured ${start.measured} min, T3 ${ready.t3}, ready after ${Math.round((began - Date.parse(start.at)) / 1000)} s`);
+  console.log(`\n${l} (side ${start.side}${start.commit === undefined ? "" : `, ${start.commit.slice(0, 8)}`}): settle ${start.settle} min, measured ${start.measured} min, T3 ${ready.t3}, ready after ${Math.round((began - Date.parse(start.at)) / 1000)} s`);
   console.log(`  load: before ${start.cpuBefore} %, CPU ${range(samples.map((s) => s.cpu))} %, queue ${range(samples.map((s) => s.queue ?? 0))}, memory free ${range(samples.map((s) => s.memory ?? 0))} MB, gates ${range(samples.map((s) => s.gates))}, disk free ${Math.min(...samples.map((s) => s.freeGb))} GB, gates finished ${load.filter((r) => r.code !== undefined).map((r) => r.code).join(" ")}`);
   console.log(`  refreshes (project reads, whole run): ${reads}; refused or stubbed: ${board.filter((r) => r.refused || r.stubbed).length}`);
-  console.log(`  loop over the window: p99 ${whole?.p99} ms, max ${whole?.max} ms; per minute p99 ${range(minutes.map((m) => Math.round(m.loop.p99 - 20)))}, minutes at 200 or more: ${minutes.filter((m) => m.loop.p99 - 20 >= 200).length} of ${minutes.length}`);
+  console.log(`  loop over the window: p99 ${whole?.p99} ms (decides: under 200), max ${whole?.max} ms; per minute p99 ${range(minutes.map((m) => Math.round(m.loop.p99 - 20)))}, minutes at 200 or more: ${minutes.filter((m) => m.loop.p99 - 20 >= 200).length} of ${minutes.length}`);
   console.log(`  spawns from the loop: ${range(minutes.map((m) => m.spawns.n))} a minute, ${range(minutes.map((m) => m.spawns.ms))} ms a minute; synchronous: ${minutes.reduce((n, m) => n + m.spawns.sync, 0)}`);
   for (const path of [...new Set(answers.map((a) => a.path))]) {
     const v = answers.filter((a) => a.path === path);
     const ms = v.map((a) => Math.round(a.ms));
-    console.log(`  ${path}: n ${v.length}, not 200: ${v.filter((a) => a.status !== 200).length}, bytes ${pct(v.map((a) => a.bytes ?? 0), 50)}${path === "/api/metrics" && pct(v.map((a) => a.bytes ?? 0), 50) < 1000 ? " (AN EMPTY PAGE: the trace database wasn't read)" : ""}, p50 ${pct(ms, 50)}, p95 ${pct(ms, 95)}, p99 ${pct(ms, 99)}, max ${Math.max(...ms)} ms`);
+    console.log(`  ${path}: n ${v.length}, not 200: ${v.filter((a) => a.status !== 200).length}, bytes ${pct(v.map((a) => a.bytes ?? 0), 50)}${path === "/api/metrics" && pct(v.map((a) => a.bytes ?? 0), 50) < 1000 ? " (AN EMPTY PAGE: the trace database wasn't read)" : ""}, p50 ${pct(ms, 50)}, p95 ${pct(ms, 95)}, p99 ${pct(ms, 99)} (decides: at most 1000), max ${Math.max(...ms)} ms`);
   }
 }

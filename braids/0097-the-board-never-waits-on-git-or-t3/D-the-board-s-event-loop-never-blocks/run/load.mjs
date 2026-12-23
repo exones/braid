@@ -1,15 +1,45 @@
 // One run of one side under load: `node load.mjs <work folder> <side: A|B> <label> <settle minutes> <measured minutes> <gates> [block ms]`.
 // It resets the data (`saved` over `template`), starts the gates (each loops `npm run verify -- -Tests <the same files>` in its own
 // checkout `g1`..`g3` until the end), the board (board.mjs) and the probe, samples the machine every 15 s, and ends what it started.
+// `setup.mjs` makes the work folder; one made otherwise is refused before anything starts.
 // The first `settle` minutes hold the board's start (0097/E's subject) and are not measured. Rows go to `<work folder>/runs/<label>.*`.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync } from "node:fs";
 import { cpus } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [work, side, label, settle, measured, gates, block] = process.argv.slice(2);
 const here = dirname(fileURLToPath(import.meta.url));
+// The data's paths are absolute. Unless they point into `template`, the board reads and changes other data and the reset below does nothing.
+const refuse = (why) => {
+  console.error(`${label}: not started: ${why} (see setup.mjs)`);
+  process.exit(2);
+};
+const read = (path) => {
+  try {
+    return JSON.parse(readFileSync(join(work, path), "utf8"));
+  } catch (error) {
+    return refuse(`${path} can't be read: ${error.message}`);
+  }
+};
+const outside = [
+  ...read("saved/map.json").map((m) => m.copy),
+  ...read("saved/home/.braid/projects.json").projects.map((p) => p.path),
+  read("saved/home/.braid/trace.json").path,
+].filter((p) => /^\.\.|^[a-z]:/i.test(relative(resolve(work, "template"), p)));
+if (outside.length > 0) {
+  refuse(`${outside.length} paths of the saved data don't point into ${join(work, "template")}`);
+}
+const build = read(`${side}/build.json`);
+if (build.uncommitted) {
+  refuse(`side ${side} was built from uncommitted changes`);
+}
+for (const n of Array.from({ length: Number(gates) }, (_, i) => i + 1)) {
+  if (!existsSync(join(work, `g${n}`, "node_modules"))) {
+    refuse(`checkout g${n} is missing or has no node_modules`);
+  }
+}
 const runs = join(work, "runs");
 mkdirSync(runs, { recursive: true });
 const file = (ext) => join(runs, `${label}.${ext}`);
@@ -58,7 +88,7 @@ const cpu = () => {
 };
 const free = () => Math.round((statfsSync(work).bavail * statfsSync(work).bsize) / 2 ** 30);
 
-say({ start: label, side, settle, measured, gates, block: block ?? null, cpuBefore: (await sleep(5000), cpu()), freeGb: free() });
+say({ start: label, side, commit: build.commit, settle, measured, gates, block: block ?? null, cpuBefore: (await sleep(5000), cpu()), freeGb: free() });
 for (let n = 1; n <= Number(gates); n++) {
   gate(n);
 }

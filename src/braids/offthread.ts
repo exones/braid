@@ -37,10 +37,18 @@ export interface Answered {
   readonly stderr: string;
 }
 
+/** Sent when the process has started: who to stop if the thread, which holds its timeout, stops. */
+export interface Started {
+  readonly id: number;
+  readonly pid: number;
+}
+
 let away = false;
 let worker: Worker | undefined;
 let last = 0;
 const waiting = new Map<number, (a: Omit<Answered, "id">) => void>();
+/** The processes that run in the worker thread, by call. */
+const pids = new Map<number, number>();
 
 /** Starts processes from a worker thread from here on (`on` false: from this thread again, for tests). */
 export function processesOffThread(on = true): void {
@@ -57,7 +65,7 @@ function theWorker(): Worker {
   const w = new Worker(new URL("./offthread-worker.js", import.meta.url));
   let answered = false;
   // A worker that stopped: what it ran fails (whether it ran isn't known, so nothing is started twice) and the next call starts another
-  // one; one that never answered can't work here, so the processes start from this thread again.
+  // one. The processes themselves would go on with nobody to read them and no timeout, so they are killed. One that never answered can't work here, so the processes start from this thread again.
   const gone = (why: string): void => {
     if (worker !== w) {
       return;
@@ -66,11 +74,24 @@ function theWorker(): Worker {
     away &&= answered;
     const lost = [...waiting.values()];
     waiting.clear();
+    for (const pid of pids.values()) {
+      try {
+        process.kill(pid);
+      } catch {
+        // it has ended
+      }
+    }
+    pids.clear();
     for (const done of lost) {
       done({ error: { message: `the board's process thread stopped (${why})` }, stdout: "", stderr: "" });
     }
   };
-  w.on("message", (a: Answered) => {
+  w.on("message", (a: Answered | Started) => {
+    if ("pid" in a) {
+      pids.set(a.id, a.pid);
+      return;
+    }
+    pids.delete(a.id);
     answered = true;
     const done = waiting.get(a.id);
     waiting.delete(a.id);
@@ -105,11 +126,12 @@ export function runProcess(file: string, args: readonly string[], options: Proce
   w.postMessage({ id, file, args: [...args], options: { ...options, env: { ...(options.env ?? process.env) } }, input } satisfies Asked);
 }
 
-/** `execFile` with its input; the one place both threads start a process. */
-export function startProcess({ file, args, options, input }: Asked, done: (error: ProcessError | null, stdout: string | Buffer, stderr: string) => void): void {
+/** `execFile` with its input; the one place both threads start a process. Its process id, when it started. */
+export function startProcess({ file, args, options, input }: Asked, done: (error: ProcessError | null, stdout: string | Buffer, stderr: string) => void): number | undefined {
   const child = execFile(file, [...args], options as ProcessOptions & { encoding: "buffer" }, (error, stdout, stderr) => done(error as ProcessError | null, stdout, String(stderr)));
   if (input !== undefined) {
     child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   }
+  return child.pid;
 }

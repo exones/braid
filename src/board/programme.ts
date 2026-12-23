@@ -339,8 +339,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // The programme snoozed, or a question of it or its braids snoozed (0183/C): the PM waits for the user on purpose, so it isn't stalled or nudged.
   const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
   const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
-  // An unread T3 or GitHub neither starts nor stops the clock, and tells nothing of what changed.
-  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
+  // An unread T3 or GitHub, or a thread of an open braid T3 wasn't asked about yet, neither starts nor stops the clock, and tells nothing of what changed.
+  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line.

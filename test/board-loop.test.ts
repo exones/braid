@@ -1,9 +1,10 @@
 // 0097/D: nothing on the board's request or refresh path blocks its event loop. Processes start from a worker thread in a real board run
 // (src/braids/offthread.ts), a refresh with its steps and a page request start no synchronous git, gh or t3 and read no static file
 // synchronously, the log says each minute how long the loop was held, and thread reads come under a cap (zqfe, d1zk).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import fs, { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { join, resolve } from "node:path";
 import { after, mock, test } from "node:test";
@@ -18,8 +19,10 @@ const Snoozes: any = await load("../../dist/braids/snoozes.js");
 const { snoozeTeller }: any = await load("../../dist/board/snoozetell.js");
 const { repoHandoffs }: any = await load("../../dist/board/valve.js");
 const { failureReader }: any = await load("../../dist/board/failure.js");
-const { readT3 }: any = await load("../../dist/board/t3.js");
+const { askNext, readT3, t3For }: any = await load("../../dist/board/t3.js");
 const { combine, projectInfo }: any = await load("../../dist/board/combined.js");
+const { snoozeAction }: any = await load("../../dist/commands/snooze.js");
+const { holdBraid }: any = await load("../../dist/braids/holds.js");
 const { demoBraids }: any = await load("../../dist/board/demo.js");
 
 const ASKER = "22222222-aaaa-4bbb-8ccc-333333333333";
@@ -36,7 +39,10 @@ test("a refresh with its steps and a page request start no synchronous git, gh o
   writeFileSync(join(w.worker, "braids/0001-alpha/handoffs/2026-12-20T10-00Z.md"), "# hand-off\n");
   writeFileSync(join(w.worker, "braids/0001-alpha/brief.md"), "---\nid: '0001'\ntitle: \"T 0001\"\nstatus: In Progress\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nnow\n");
   git(w.worker, "add", "-A");
+  // Dated after the root's own copy of the branch: of two commits in one second the local one is read (`winners`, src/braids/branches.ts).
+  process.env["GIT_COMMITTER_DATE"] = "2030-01-01T00:00:00Z";
   git(w.worker, "commit", "-q", "-m", "docs: hand-off");
+  delete process.env["GIT_COMMITTER_DATE"];
   git(w.worker, "push", "-q", "origin", "braid/0001-alpha");
   git(w.root, "fetch", "-q", "origin");
   const web = join(scratch, "web-loop");
@@ -104,6 +110,53 @@ test("a refresh with its steps and a page request start no synchronous git, gh o
   }
   assert.deepEqual([...new Set(runners)].sort(), ["gh", "git", "t3"], "the spies saw each kind of process");
   assert.deepEqual(blocking, [], "nothing blocked");
+});
+
+/** A project with a snoozed question whose snooze the board now records as told, slowly: the first push takes 4 s. Resolves once that write holds the record's lock. */
+async function tellingSlowly() {
+  const w = world();
+  const { code, handle } = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Ship it?", at: "2026-12-21T09:00:00.000Z", thread: ASKER });
+  Snoozes.writeSnooze(w.root, code, "2099-12-22T10:00:00.000Z", "2026-12-21T10:00:00.000Z", "board");
+  const hook = join(w.root, ".git", "hooks", "pre-push");
+  mkdirSync(join(w.root, ".git", "hooks"), { recursive: true });
+  writeFileSync(hook, '#!/bin/sh\nif mkdir "$0.once" 2>/dev/null; then sleep 4; fi\n');
+  chmodSync(hook, 0o755);
+  const warnings: string[] = [];
+  const good = { board: { questions: [{ code }] }, t3: { status: { state: "ok" }, states: new Map() }, sig: { plans: [] } };
+  const told = snoozeTeller(() => Promise.resolve(ok({})))({ root: w.root, good }, new Date("2026-12-21T11:00:00.000Z"), (l: string) => void warnings.push(l));
+  while (!existsSync(`${hook}.once`)) {
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  assert.ok(existsSync(join(w.root, ".braid", "requests.lock")), "the write under way holds the lock");
+  const events = () => Snoozes.loadSnoozes(w.root).files.get(code).events.map((e: any) => e.by);
+  return { root: w.root, handle, told, warnings, events };
+}
+
+test("a snooze pressed while the board records an earlier one as told waits without holding the event loop, and both are recorded", async () => {
+  const s = await tellingSlowly();
+  let longest = 0;
+  let last = performance.now();
+  const beat = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 20);
+  try {
+    const out = await snoozeAction(s.root)({ handle: s.handle, lift: true });
+    assert.deepEqual([out.ok, out.until], [true, null]);
+    await s.told;
+  } finally {
+    clearInterval(beat);
+  }
+  assert.deepEqual([s.warnings, s.events()], [[], ["user", "board", "user"]]);
+  assert.ok(longest < 2000, `the loop was held ${Math.round(longest)} ms`);
+});
+
+test("a write that waits for the record's lock on the board's own thread gets it while the board records a snooze as told", async () => {
+  const s = await tellingSlowly();
+  // As the Hold action does: a synchronous write (0097/E makes these asynchronous).
+  assert.equal(holdBraid(s.root, "0001", { words: "wait", who: "user", waitsFor: null, thread: "", at: new Date("2026-12-21T11:00:00.000Z") }).done, "recorded");
+  await s.told;
+  assert.deepEqual([s.warnings, s.events()], [[], ["user", "board"]]);
 });
 
 test("20 newly failed threads are shown at most 6 at a time", async () => {
@@ -187,6 +240,13 @@ test("a board's first read shows 12 records, the newest first, and names the oth
   const third = await spread.read();
   assert.deepEqual([...new Set(spread.shown)].sort(), names("s").sort());
   assert.equal(third.unread, undefined);
+  // What runs of the braid isn't known until each of its threads was asked about.
+  assert.deepEqual([...first.unasked], ["0001"]);
+  assert.deepEqual([t3For(first, "0001").status.state, t3For(first, "0002").status.state, third.unasked], ["unavailable", "ok", undefined]);
+  const wanted = readOf("n", 12);
+  askNext(w.root, "0001");
+  assert.equal((await wanted.read()).unasked, undefined, "a hold or a pause waits for this braid: all of its threads at once");
+  assert.equal(wanted.shown.length, 30);
   const all = readOf("c");
   await all.read();
   assert.equal(all.shown.length, 30);

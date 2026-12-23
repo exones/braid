@@ -3,6 +3,10 @@
 Side A: base f3b528d5. Side B in `bad` and `B1`: 4bfd2ee2; in `B2`: that plus the kept JSON bytes, `readOnce` and the fingerprint without a count. A1 and B1 read a trace database neither build accepts, so their `/api/metrics` is an empty page; B2 reads it.
 
 One run each: no verdict between the sides. The next runs use the copy that both builds read (`prepare.mjs`), on both sides.
+
+What decides box 3: the loop's p99 over the whole 15 minutes, from the run's one histogram ("loop over the window"), under 200 ms, and each path's p99 over all its answers in them, at most 1 s. The per-minute p99s and how many minutes reached 200 ms are reported beside them and decide nothing.
+
+The work folder is made with `setup.mjs`: `data`, `gates <repository> <commit>`, then `side A` and `side B` from built checkouts. `load.mjs` starts nothing when the saved data's paths don't point into `template`, a side has no `build.json` or was built from uncommitted changes, or a gate checkout is missing. These runs' data was prepared the same way by hand.
 ```
 
 bad (side B): settle 1 min, measured 4 min, T3 in, ready after 84 s

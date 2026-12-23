@@ -173,6 +173,24 @@ test("Hold all over two projects records a marked hold per braid and tells every
   assert.ok(t3.sends.find((s) => s.thread === "rev-a")?.input.startsWith("Hold from the user: braid 0061 is held"));
 });
 
+test("a hold waits for the braid's recorded threads T3 wasn't asked about yet: nobody is told and it isn't held until they are read (0097/D)", async () => {
+  const root = project();
+  // The reviewer runs, but this read left its record for a later one.
+  let t3: any = { ...snapshot("a", ["co-a", "work-a"]), unasked: new Set(["0061"]) };
+  const { t3: runner, tick } = board([{ name: "a", root, t3: () => t3 }]);
+  await press(root, t3, { braid: "0061", words: "stop" });
+  await tick(later(1));
+  assert.deepEqual([runner.sends, record(root, "0061").replies], [[], undefined], "unacted, as while T3 is unread");
+  t3 = snapshot("a");
+  await tick(later(2));
+  assert.deepEqual(runner.sends.map((s) => s.thread).sort(), ["co-a", "rev-a", "work-a"]);
+  await press(root, t3, { all: true, words: "stop all" }, later(3));
+  await tick(later(4));
+  const none = snapshot("a", []);
+  assert.notEqual((await boardOf(root, none, later(5))).holdAll.on.state, "unknown");
+  assert.equal((await boardOf(root, { ...none, unasked: new Set(["0062"]) }, later(5))).holdAll.on.state, "unknown");
+});
+
 test("the progress view counts Held replies, lists who still works and says held only when T3 shows nothing of those braids running", async () => {
   const root = project();
   let t3 = snapshot("a");
