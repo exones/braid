@@ -22,22 +22,24 @@ Expected size: about 250 lines in 6 files, tests included.
   - `finishedWhy`: a PM or planning worktree;
   - `listedFor`: an orphan folder, and the worktree of an item whose PR was closed.
 - `src/t3/live.ts`: `liveThreads` already reads the folder per thread, but only for the live statuses, which leave out idle and finished threads.
-- 0097/B (braid clean ends in seconds, PR #656), which rebuilds clean's T3 reads (`src/t3/read.ts`, a signed-in `thread show`).
+- `src/t3/store.ts` (0088/E, on this braid branch): reads T3's database read-only. Measured 2026-12-23: `orchestration_v2_projection_threads` has every thread with its `archivedAt` and `deletedAt`, and `payload_json.worktreePath` names a folder for 2509 of the 3144 threads that are neither archived nor deleted. The other 635 have none (`inferred:` they work in the project's own checkout; check it). `src/board/orphans.ts` shows how a reader names the tables and columns it needs.
 - 0085/B, 0159/A and 0159/B in `braids/`, and `docs/decisions.md` D0159.1 and D0159.5, which claim the protection.
 
 ## Change
 
-- Before clean removes a checkout, it knows for certain that no T3 thread, subagents included and in any state, has it: T3's folder for each candidate thread comes from a source that really names it (a read per thread over the sign-in, or T3's store through `src/t3/store.ts` from 0088/E). Choose by certainty first, then time, and log the choice as `Decided:`.
-- A folder is kept when that can't be read, with one line saying so. Signed out counts as can't be read.
-- What counts as "still has it": a thread that isn't archived or deleted. A finished item's own recorded worker and reviewer children still go, as today; otherwise clean would keep every finished checkout for good.
-- The whole-project run stays within 0097/B's time limits: ask only about folders clean is about to remove.
+- Before clean removes a checkout, it knows for certain that no T3 thread, subagents included, has it. Any thread that isn't archived or deleted and whose checkout is the folder keeps it, whatever its state or title, also when the title names another braid.
+- The folder of each thread comes from T3's store, read once for all candidates and again right before a removal if much time can pass between. If the worker finds a reason the store can't carry this, it stops with a proposal; it doesn't fall back to the signed-in reads of 0097/A.
+- A folder is kept when that read fails, is cut off, times out or finds a changed layout, with one line saying so.
+- One exception, as today: a finished item's own recorded worker and reviewer children don't keep that item's folders, otherwise clean would keep every finished checkout for good. It holds only when the child is known to have stopped: no run queued, preparing, starting, running or waiting, no pending background task, not blocked on a wait for another thread, and no live subagent of its own. Find what shows each of these; where one can't be known, the folder is kept, with a line. A recorded top-level thread gets no exception.
+- The whole-project run doesn't get slower by more than a few seconds: no read per thread.
 - Every place that reads a folder from T3's list is changed, not only the ones above: search for `checkouts` and `worktreePath` and list what you found in report.md.
 - A recorded child whose thread is queued, preparing, starting or waiting counts as going on, like a running one (`reviewThreads` checks only `running` today; use `LIVE_STATUSES`), and its item branch stays too. Leftover 2026-12-22-uln9.
 - `docs/cli.md`, `docs/roadmap.md` and D0159.1 and D0159.5 say what is really checked.
 
 ## Already decided
 
-- The PM, 2026-12-23: this goes ahead of 0088/D, and builds on 0097/B once that is in `main`; if it isn't there when 0088/J has merged, on 0097's braid branch.
+- The PM, 2026-12-23: this goes ahead of 0088/D and is based on `main`, not on 0097's branch. The signed-in T3 reads of 0097/A (PR #686) miss agents that still work: a recorded child that is `completed` with a pending background task or blocked on a thread wait, a settled top-level worker in that state, a thread titled for another braid in the item's checkout; and a list cut off after 100 pages counts as complete.
+- The PM, 2026-12-23: any thread whose checkout is the folder keeps it, whatever its state or title, and a read that failed or was cut off keeps it too.
 - The PM, 2026-12-23: the tests use a thread list as T3 really gives it, with no folder in any row. If a folder can't be known, clean keeps it and says so.
 - The board's hourly sweep (0088/G) runs the same code by itself, so 0088's final PR doesn't merge without this strand.
 - Until it is in, agents clean only by item id, never the whole project.
@@ -50,7 +52,8 @@ Expected size: about 250 lines in 6 files, tests included.
 
 - The fake T3 list in the tests names folders the real one doesn't: the tests use rows shaped like the real list (no `worktreePath`), or they prove nothing.
 - An idle top-level thread, an idle subagent, a thread of another project, and a settled thread, each on a clean pushed checkout: kept, on each of the paths above.
-- A read that fails, times out or is signed out: everything it would have protected is kept.
+- The four cases 0097/A misses, each kept: a recorded child that is `completed` with a pending background task; one blocked on a thread wait; a settled top-level worker in either state; a thread titled for another braid in the item's checkout.
+- The store missing, locked, with a changed table or column, or cut off: everything it would have protected is kept, with the line.
 - A finished item's recorded children, idle after their last run: still removed; one queued, preparing, starting or waiting: kept, with its branch.
 
 ## Completion
