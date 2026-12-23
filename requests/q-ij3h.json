@@ -10,12 +10,19 @@
   "to": "pm",
   "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
   "doneWhen": "answered",
-  "eta": null,
+  "eta": "2026-12-23T07:19:09.176Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T03:18:26.351Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T03:19:09.176Z",
+      "by": "pm",
+      "text": "2026-12-23T07:19:09.176Z",
+      "reason": "the go for 0190/E, F and G comes when PR #678 (0187, Sweep #2) is in main"
     }
   ]
 }
