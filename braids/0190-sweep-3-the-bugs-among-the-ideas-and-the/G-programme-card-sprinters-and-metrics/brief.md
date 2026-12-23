@@ -51,15 +51,21 @@ Expected size: 13 entries, about 14 h of work by triage.md's estimates.
 
 - Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
 
+## Plan
+
+1. Tests first (red on the old code): the g718 nudge/activity case, sprinter states, the hold without a time, the release count, the close warning, the metrics labels, tile and baseline, the two-lines-one-question card.
+2. Fix, one commit per group: sprinters (43a9); hold times (7yuk, ojzo, time.ts in Hold/HoldAll/MetricsKit/autonomy); kkky; xqn5; g718; metrics (8e2n); wording (arz2, lzvx); vs93.
+3. docs/board.md (Limits, Times, Long threads, sprinters), worker gate, report, PR.
+
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 13 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
