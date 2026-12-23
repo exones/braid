@@ -207,7 +207,7 @@ function messageFor(r: Request, reader: Reader, at: Date, went: (at: string) => 
   if (before.told && before.event.event === "answered" && before.event.text === e.text) {
     return answerWakeMessage(r, e, age ?? `given ${minute(e.at)}`, stay);
   }
-  return changedWakeMessage(r, e, before, age, stay);
+  return changedWakeMessage(r, e, before, age);
 }
 
 /**
