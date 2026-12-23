@@ -28,10 +28,10 @@ const QUEUED: T3Result = { status: 1, stdout: "", stderr: "queued: the thread's 
 export const GONE_TRIES = 3;
 
 /**
- * A `T3Runner` that may also be told what to do once a queued send went out: `sent` is called right after it. A runner that sends at
- * once (every other `T3Runner`) ignores it, so the sender still acts on a successful result itself.
+ * The gate's runner: a `T3Runner` whose queued send answers `queued`, and calls `options.sent` right after it went out. A runner that
+ * sends at once (every other `T3Runner`) ignores `sent`, so the sender still acts on a successful result itself.
  */
-export type NoticeRunner = (root: string, args: readonly string[], input?: string, sent?: () => Promise<void>) => Promise<T3Result>;
+export type NoticeRunner = T3Runner;
 
 /**
  * Whether T3 says the thread a send went to doesn't exist: a line that starts "The thread was not found" or "Thread <id> was not
@@ -187,7 +187,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
   /** One flush at a time: the end-of-refresh flush and the fallback timer never send to one thread together. */
   const flush = (at: Date): Promise<void> => (chain = chain.then(() => doFlush(at)));
 
-  const direct: T3Runner = async (root, args, input) => {
+  const direct: T3Runner = async (root, args, input, options) => {
     const s = sendOf(args, input);
     if (s !== null) {
       const key = `${s.thread}\n${identity(s.text)}`;
@@ -202,7 +202,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
         return { status: 0, stdout: "", stderr: "" };
       }
     }
-    const r = await t3(root, args, input);
+    const r = await t3(root, args, input, options);
     if (s !== null && r.error === undefined && r.status === 0) {
       lastSent.set(s.thread, clock().getTime());
       missing.delete(s.thread);
@@ -211,10 +211,10 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     return r;
   };
 
-  const run: NoticeRunner = async (root, args, input, sent) => {
+  const run: NoticeRunner = async (root, args, input, options) => {
     const s = sendOf(args, input);
     if (s === null) {
-      return t3(root, args, input);
+      return t3(root, args, input, options);
     }
     const key = `${s.thread}\n${identity(s.text)}`;
     if (delivered.delete(key)) {
@@ -230,7 +230,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       return lostThread;
     }
     const e = queue.get(s.thread) ?? { root, texts: new Map<string, (() => Promise<void>) | undefined>() };
-    e.texts.set(s.text, sent);
+    e.texts.set(s.text, options?.sent);
     queue.set(s.thread, e);
     if (timer === null && (o.flushAfterMs ?? 1500) > 0) {
       timer = setTimeout(() => {
