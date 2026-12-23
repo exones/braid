@@ -22,6 +22,12 @@
       "by": "coordinator",
       "text": "2026-12-23T11:16:44.328Z",
       "reason": "PR #700 (0194/B) is in its first fix round: a red check on Ubuntu, a deep review running, and a stalled test run to explain. After it come a re-check, the early PR into main and the PM's live check. An estimate; the merge time is the PM's."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T06:16:46.769Z",
+      "by": "board",
+      "text": "sent to the 0194 coordinator"
     }
   ]
 }
