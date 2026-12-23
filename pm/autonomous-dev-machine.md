@@ -171,6 +171,32 @@ The user's decisions, quoted and dated, then the PM's own.
 - 2026-11-22, PM: 2026-11-22-n46f (pushes only for what needs the user under a PM) is P2, as the user said ("basically what I told about more precise notifications").
 - 2026-11-22, PM: the headless board (2026-11-21-mbb2) goes into P7 · 0067: `braid board --no-open` and the login recipes already exist (docs/board.md "Run the board at login"); what is missing is the page being able to act (0067's token address) and, if the coordinator finds it worth it, a command that installs the login task.
 
+## Priority order
+
+The user, 2026-12-23: from the weekly reset (2026-12-24 07:00) four slots, not one; "priority is to start preparing to public release"; the lower ones go back to the queue. A scheduled message does it at 07:00. The order is the PM's proposal; the user can change it. A braid that waits for another braid or for the user's merge gives its place to the next one.
+
+For the public release:
+
+1. 0093 (Nothing personal in what agents publish)
+2. 0097 (The board never waits on git or t3)
+3. 0100 (braid init and braid skills install), with P91 (A Node version policy)
+4. 0191 (Braid numbers never clash, and the record branch is braid-records)
+5. 0193 (An accepted change stays accepted, and squash merges work)
+6. 0101 (Versions and updates)
+7. 0102 (Release candidate: docs for outsiders, security notes, a test on a clean machine)
+8. 0190 (Sweep #3: the bugs among the ideas, and the last leftovers)
+9. 0088 (braid tidies up after itself in T3)
+10. P92 (The board starts at login on macOS and Linux)
+11. 0089 (A one-page website for braid)
+
+After that, for daily use:
+
+12. 0196 (No PM or coordinator thread is swamped with messages)
+13. 0194 (Answers can be changed, and the board restarts sessions itself)
+14. 0135 (Work at the pace of the usage)
+15. 0192 (Agents share the machine)
+16. 0117 (Worker pre-PR self-check), 0177 (Context size on the board), 0179 (Spike: T3's new wake features), 0176 (Codex's new default model), 0189 (Safer state files), then the other Backlog rows
+
 ## Braids
 
 Order: the user's priorities, then dependencies and overlap. A row starts when its dependencies are done and a slot is free (limit 2; P1 · 0064 counts, though it runs under its own coordinator).
@@ -1219,3 +1245,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: user merged #720 (0192/A and B: CI rule, gate slots, stop only own processes) from the board: 4f0ca4e1. Install and skill news wait: one install after #723 and #715, because an install stops the board and builds. User: little-chair-6unu A (0097/L's box reworded). 0196's plan is with the user (polite-table-jgtl).
 - 2026-12-23: 0190: E, F, G and L are in the braid branch. PM: mighty-candle-8s5v A: 0190/M resolves main's conflicts (0194/B in wake.ts, done.ts, cli.md) with a review, then the early PR; fresh session sent.
 - 2026-12-23: 0195 (a PM clears a long queue in one turn, #729): one blocking point after two rounds (T3 shows no sender or attachments of a waiting message); a third round is the user's to decide (jolly-anchor-fp7e), A recommended.
+- 2026-12-23: user: four slots from the reset at 07:00 (replaces "only one from tomorrow"), top priority is preparing the public release, lower ones back to the queue. Order in "Priority order"; the scheduled message at 07:00 is updated. Coordinator of 0100 (braid init and braid skills install) launched to plan it, no start yet; its plan goes to the user.
