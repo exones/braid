@@ -12,10 +12,16 @@ import { LONG_KEY, pushesOf, sequenceOf, shrankFrom, type Push } from "./message
 import { LIMIT_KEY, type LimitPush } from "../board/steer.js";
 import { ntfyClearer, ntfySender, SEND_TIMEOUT_MS, type Clearer, type Sender } from "./sender.js";
 
+/**
+ * The key a limit push leaves in a file the notifier hasn't written yet (0190/B): the file exists, but no board has recorded its
+ * Done braids, so the notifier's next refresh is still its first run. Never among `SentState.keys`; the notifier's write drops it.
+ */
+const FIRST_RUN_DUE = "first-run-due";
+
 export interface SentState {
   /** The sent keys and the item each is about. */
   readonly keys: Record<string, string>;
-  /** True when there was no readable file: this is the first run, and Done braids are recorded without a push. */
+  /** True when there was no readable file, or only limit pushes wrote it: this is the first run, and Done braids are recorded without a push. */
   readonly fresh: boolean;
   /** Limit pushes whose send failed, by key: sent again by the acting board at each refresh, across board restarts (0074/B). */
   readonly pending: Record<string, LimitPush>;
@@ -42,7 +48,7 @@ export function readSent(file: string): SentState {
     if (typeof keys !== "object" || keys === null || Array.isArray(keys)) {
       return { keys: {}, fresh: true, pending };
     }
-    return { keys: Object.fromEntries(Object.entries(keys).filter((e): e is [string, string] => typeof e[1] === "string")), fresh: false, pending };
+    return { keys: Object.fromEntries(Object.entries(keys).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== FIRST_RUN_DUE)), fresh: FIRST_RUN_DUE in keys, pending };
   } catch {
     return { keys: {}, fresh: true, pending: {} };
   }
@@ -223,8 +229,9 @@ export function limitPusher(opts: Omit<NotifierOptions, "clear">): ((push: Limit
   /** Changes the file as it is now: a second board of the repository loses nothing. */
   const change = (fn: (s: SentState) => { keys: Record<string, string>; pending: Record<string, LimitPush> }): void => {
     try {
-      const next = fn(readSent(opts.file));
-      writeSent(opts.file, next.keys, next.pending);
+      const now = readSent(opts.file);
+      const next = fn(now);
+      writeSent(opts.file, now.fresh ? { ...next.keys, [FIRST_RUN_DUE]: "" } : next.keys, next.pending);
     } catch (e) {
       warn(`braid notify: can't write ${opts.file} (${e instanceof Error ? e.message : "failed"})`);
     }
