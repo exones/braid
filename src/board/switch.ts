@@ -272,9 +272,8 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     }
   }
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
-  // Out of the line while it is still held, so nobody who sees it free reads it as queued (0190/L).
-  dropFromLine(root, braid);
   letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+  dropFromLine(root, braid);
   const known = live(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
   return { gone: before, programme: hold?.slug ?? null, all: all !== null, next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
 }
