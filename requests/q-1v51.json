@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-23T23:02:16.656Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T23:02:46.096Z",
+      "by": "pm",
+      "text": "A, merge PR #745 at 1636104fc. It changes BRAID.md (removes a warning that is no longer true), so the merge is yours. Reviews clean, CI green on both; not run on this PC, because local tests are stopped."
     }
   ]
 }
