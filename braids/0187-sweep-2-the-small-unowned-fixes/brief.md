@@ -39,13 +39,13 @@ The brief's strand A, the strict triage, ran during planning at the PM's request
 
 ## Completion
 
-- [ ] Every keep row of triage.md is fixed in its strand, or that strand's report says why not and where it went
+- [x] Every keep row of triage.md is fixed in its strand, or that strand's report says why not and where it went
   Proof: each strand's report.md maps every assigned id to its commit or reason; the counts match triage.md (A 9, B 12, C 12, D 11, E 10, F 3).
-- [ ] The inbox matches triage.md
+- [x] The inbox matches triage.md
   Proof: `braid inbox --leftovers --no-fetch` after the last strand merges lists no id that triage.md drops, takes into 0187 or routes (proposed rows excepted); a script compares the two lists.
-- [ ] The PM has the routed rows and the proposed rows
+- [x] The PM has the routed rows and the proposed rows
   Proof: the message to the PM thread with both lists.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0187/F's report.md lists each doc checked as updated or unchanged.
 
 ## Autonomy
