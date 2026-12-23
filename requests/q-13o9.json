@@ -1,0 +1,25 @@
+{
+  "code": "q-13o9",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "The PC is nearly out of memory while you edit video: hold braid's agents until you are done?",
+  "context": "Programme autonomous-dev-machine (braid's own development). The user's PC is nearly out of memory: about 5 GB of the memory Windows can promise is left out of 139 GB, and the processor is at 100%. When it runs out, any program can fail, also one with unsaved work. A video editor is open and uses 17 GB; the Linux subsystem holds 26 GB; the rest is agents of several projects, their builds and tests. T3 answers so slowly that finished pull requests can't be merged (a list that takes seconds took 7 minutes).\nHolding braid's agents stops them at a clean point; nothing is lost and they go on when released. The usage left this week runs out unused tomorrow at 07:00, so a hold costs some of it.\nWhat the answer unblocks: a PC that is safe to work on, and merges that get through.",
+  "options": [
+    "Hold braid's agents until I say go",
+    "Fewer agents: finish what runs, start nothing new",
+    "Leave everything running"
+  ],
+  "words": "warm magnet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T11:30:28.484Z",
+      "by": "pm"
+    }
+  ]
+}
