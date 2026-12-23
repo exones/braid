@@ -1,8 +1,8 @@
-Everyday reads no longer wait for what they don't use, and a command that decides from a PR refuses when GitHub didn't answer. No test ran on this PC; CI's full suite on the PR stands in, and its result was not in when this was written.
+Everyday reads no longer wait for what they don't use, a command that decides from a PR refuses when GitHub didn't answer, and a hold always goes on. No test ran on this PC; CI's full suite on the PR stands in, and its result for this head was not in when this was written.
 
 ## What changed and why
 
-**Refused GitHub calls** (first, as the PM ordered). `requireAnswered` (`src/board/ghfailure.ts`) refuses, changing nothing, when the PR list, the second list of open PRs, a single lookup or a batch got no answer. A rate limit is named with its reset from `gh api rate_limit`. Where there is no GitHub to ask (no `gh`, no login, no GitHub remote), commands go on as before.
+**Refused GitHub calls** (first, as the PM ordered). `requireAnswered` (`src/board/ghfailure.ts`) refuses, changing nothing, when the PR list, the second list of open PRs, a single lookup or a batch got no answer. A rate limit is named with its reset from `gh api rate_limit`. Where there is no GitHub to ask (no `gh`, no login, no GitHub remote), commands go on as before; a project on GitHub with no login says so on stderr.
 
 Every command that decides from a PR, and its path:
 
@@ -15,17 +15,31 @@ Every command that decides from a PR, and its path:
 | `queue <n>`, held card to Queue | `queue.ts` `queueableCheck` | stored status |
 | `queue --take` | `queue.ts` `startableCheck` | stored status |
 | `release <n>`, `resume <n>` | `pauses.ts` `releaseBraid`, before the hold is lifted; `queue.ts` `placeForGo` | stored status |
-| `release <n> --only` | `switch.ts` `letOnly`, now read before its writes | stored status |
+| `release <n> --only` | `switch.ts` `letOnly`, read before its writes | stored status |
 | `release --programme` | `switch.ts` `releaseProgramme` | stored status |
 | `release --all` (Go all) | `pauses.ts` `resumeAllHoldsCommand` | stored status |
 | board Go (braid, Go all) | `holding.ts` `decidable`, before the hold is lifted | stored status |
-| `hold --programme` | `switch.ts` `startedOf`, `pauses.ts` `doneOf` (sprinters) | stored status |
-| `hold --all` | `pauses.ts` `pauseAllCommand` | stored status |
-| `backlog`, `drop` and their undo | `moves.ts` `findItem`, `underWay` | stored status; a lookup unnoticed |
-| `start`, without `--force` | `start.ts` | stored status |
+| board Start | `board.ts` `startAction` (`withAcceptedPrsAsync` now names what got no answer) | stored status |
+| `backlog` and its undo | `moves.ts` `findItem` | stored status |
+| `drop` | `moves.ts` `underWay`: names what runs and what wasn't read; `--force` goes on | a lookup unnoticed |
+| `start`, without `--force` | `start.ts`; a drop or a dropped dependency is given first | stored status |
 | `launch` (worker, fast-lane cap, line refusal) | `launch.ts`, `queue.ts` `lineRefusal` | stored status |
+| `braid answer` on a wait's condition | `requests.ts` `waitEnding`: changes nothing, now names GitHub | "doesn't hold", GitHub not named |
 
-Commands that only print (`list`, `view`, `status`, `next`, `requests`) say on stderr what they couldn't read. The go text's "done or never started" read (`idleBraids`) runs after the release is written, so it can't refuse: it then calls no braid done or unstarted.
+**Holds** (the PM, soft-donkey-cske): they never refuse. `liveHolding` (`src/commands/braids.ts`) counts a braid GitHub didn't answer for as open (only the record or a confirmed merge in `accepted-prs.json` / `head-lookups.json` makes it done) and the reply names it; the board shows it as a toast. All `gh` calls of one hold share 5 s (`holdGh`).
+
+| Hold | How | Longest wait on GitHub |
+| --- | --- | --- |
+| `hold <n>`, `pause <n> --hold` | the record is written; GitHub isn't asked | none |
+| board Hold of a braid | asks only when the card shows Done, before the write | 5 s |
+| `hold --programme` | lookup before the write (it places started braids in the line in the same commit); sprinters and placement share the limit | 5 s |
+| board programme Hold | the same | 5 s |
+| `hold --all`, `pause --all` | lookup before the write (which braids are open) | 5 s |
+| board Hold all | the board's open list, plus braids its cards show Done that GitHub didn't answer for, asked before the write | 5 s |
+
+A release of a finished braid (`release <n>`, `--only`, `--programme`, `--all`, the board's Go) clears the hold, says `<n> is done: its hold is cleared, nothing to start`, sends it no go and gives it no place. `release --programme --first <n>` of a finished `<n>` still refuses, as before: the flag asks for a place it can't have.
+
+The go text's "done or never started" read (`idleBraids`) runs after the release is written and doesn't refuse: what the record and briefs know stands.
 
 **Everyday reads.**
 - `braid new` prints no "Open braids" line; `openBraidsLine` and `loadOpenBraids` are gone.
@@ -34,33 +48,38 @@ Commands that only print (`list`, `view`, `status`, `next`, `requests`) say on s
 - `itemBranch` reads the braid's files and branches only.
 - `liftInLine` reads the requests once for the line; `liftQueue` takes them.
 
-**Merged in:** the braid branch with `main` (0191/A, 0097/H, 0097/D's `readPrStatesAsync`). The board's `readPrStatesAsync` also treats a refused second list as unanswered, so it keeps its last good read.
+**Review of 6393d582** (blocking 1-4 and suggestions 5-8): the stubs are fixed; `loadRequests` runs before the count; `test/new-offline.test.ts` watches every process start of `braid new`; `test/ghfailure.test.ts` covers `noGithub`; `idleBraids` uses the read that doesn't refuse; a missing login on a GitHub project is said; board Start and `answer` as in the table; the "second list" rig refuses the second list whichever order a command reads in; `list --open` is compared with a running thread. Its Completion box 3 note is 0097/N's.
 
-**Tests changed with the behaviour:** `lookup-bound` tables (unanswered states now refuse); `holds`, `board-hold-all`, `board-steer`, `pm-requests` used a failing `gh` only to mean "nothing on GitHub" and now answer an empty list; `reserve` (a second remote is no longer asked); `open` and `edit` (no count line); `launch` (`itemBranch` is synchronous). New: `test/everyday-reads.test.ts`, and the refusal tests at the end of `test/lookup-bound.test.ts`.
+**Tests changed, by what changed.**
+- A stub's meaning: `board-hold-all`, `board-hold-go`, `programme-switch`, `stored-statuses` (`S`), `holds`, `board-steer`, `pm-requests` used a failing `gh` to mean "nothing on GitHub" and now answer an empty list.
+- Expected behaviour: `lookup-bound` tables (unanswered states refuse; a hold goes on and names the braid); `github` (`absent: true`); `reserve` (a second remote isn't asked); `open`, `edit` (no count line); `launch` (`itemBranch` is synchronous); `stored-statuses` "dropped dependency" now runs `start` with GitHub unread.
+- Test setup that was wrong: in `lookup-bound`, `queue` with "a single lookup" refused printed nothing because the queue read more than eight items and asked a batch, which answered; that case now has no other accepted items. Its fake `gh` also answered "merged" for a PR the test had set to open.
+- `everyday-reads` "a line of 20 braids" (review point 2).
+- New: `test/everyday-reads.test.ts`, `test/ghfailure.test.ts`, `test/new-offline.test.ts`, the refusal, hold and release tests at the end of `test/lookup-bound.test.ts`, one in `board-start` and in `requests-wait-answer`.
 
-**Docs:** updated `docs/braids-format.md` (no count line, the fetch, the rule for deciding commands) and `docs/cli.md` (`release`). Unchanged: `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, the CLI's help text, `docs/development.md`, `docs/decisions.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
+**Docs:** updated `docs/braids-format.md` (no count line, the fetch, the deciding commands, holds, releases of finished braids), `docs/cli.md` (`hold`, `release`) and `docs/board.md` (Hold and Go). Unchanged: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, the CLI's help text, `docs/development.md`, `docs/decisions.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
-**Files 0097/N changes too:** `src/commands/done.ts` (the GitHub check moved before the preset checks, `requireAnswered`, the reset time in `gh()`), `src/commands/requests.ts` (one note in `prsOf`), `src/braids/requests.ts` (`liftQueue`'s optional `known`). `src/braids/gitbranch.ts` is untouched.
+**Files 0097/N changes too:** `src/commands/done.ts` (the GitHub check moved before the preset checks, `requireAnswered`, the reset time in `gh()`), `src/commands/requests.ts` (a note in `prsOf`, the unread reason in `waitEnding`), `src/braids/requests.ts` (`liftQueue`'s optional `known`). `src/braids/gitbranch.ts` is untouched.
 
-Decisions: a project with no GitHub to ask goes on with stored statuses (log, `Decided:`).
+Decisions: a project with no GitHub to ask goes on with stored statuses; a hold never refuses (log, `Decided:`).
 For later items:
-- 0097/N: the record's own fetch, `ls-remote` and push in `src/braids/gitbranch.ts`, which `braid new`'s reservation uses, have no time limit; this strand limits only the fetch and `ls-remote` in `src/braids/numbers.ts`.
-- While GitHub refuses, a release, a programme's hold and Hold all now refuse too. That is this brief's rule; if holding should still work in an outage, it needs its own decision.
+- 0097/N: the record's own fetch, `ls-remote` and push in `src/braids/gitbranch.ts`, which `braid new`'s reservation and every hold's write use, have no time limit; this strand limits only the lookup of taken numbers and the wait for GitHub.
 Needs the user: none
 
 ## Impact
 
-- components: the `braid` CLI and the board's Go. Shared pieces and their users, found with `rg` over `src` and `test`: `readPrStates`, `readGithub`, `withAcceptedPrs` (board, `list`, `view`, `status`, `accept`, `clean`, `edit`, `handover`, `facts`, `requests`); `live` / new `liveDeciding` (`braids.ts`, `queue.ts`, `pauses.ts`, `moves.ts`, `launch.ts`, `switch.ts`, `holding.ts`); `fetchRemotes` (`strand new`, `list --open`); `fetchProblem` (`new`); `itemBranch` (`launch`, `pr wait`, `facts`); `liftInLine` (`queue`, `switch.ts`); `liftQueue` (`queue.ts`); `readThreads` (`list --open`).
-- docs: `docs/braids-format.md`, `docs/cli.md`.
-- client communication: `braid new` no longer prints "Open braids"; no skill reads that line (`rg "Open braids" .agents`, no hit).
+- components: the `braid` CLI, the board (Hold, Go, Start and two toasts). Shared pieces and their users, found with `rg` over `src` and `test`: `readPrStates`, `readGithub`, `withAcceptedPrs`, `withAcceptedPrsAsync` (board, `list`, `view`, `status`, `accept`, `clean`, `edit`, `handover`, `facts`, `requests`); `live` / `liveDeciding` / `liveHolding` (`braids.ts`, `queue.ts`, `pauses.ts`, `moves.ts`, `launch.ts`, `switch.ts`, `holding.ts`); `GhRunner`'s new optional `timeoutMs` (`runGh`, `holdGh`); `idleOf` now says `dropped` apart from `done` (`sendGo`; `steerer.ts` reads only `unstarted`); `fetchRemotes` (`strand new`, `list --open`); `fetchProblem` (`new`); `itemBranch` (`launch`, `pr wait`, `facts`); `liftInLine` (`queue`, `switch.ts`); `liftQueue` (`queue.ts`); `readThreads` (`list --open`).
+- docs: `docs/braids-format.md`, `docs/cli.md`, `docs/board.md`.
+- client communication: `braid new` no longer prints "Open braids" (no skill reads that line: `rg "Open braids" .agents`, no hit); a hold works during a GitHub outage and names what it held as open.
 
 ## Verified
 
 - Type check passes on the final code: `npm run typecheck`, exit 0.
+- CI at 6393d582 failed on Ubuntu with 66 tests (job 158986992247); the causes are fixed as listed above.
 
 ## Assumed or not checked
 
 - assumed: every test, the new and changed ones included, passes: none was run here (local tests stopped); CI on the PR decides.
-- assumed: the new refusal tests fail on the code before this change: not run.
+- assumed: the new refusal and hold tests fail on the code before this change: not run.
 - assumed: `gh`'s words for a rate limit, a missing login and a missing GitHub remote, and GraphQL's `NOT_FOUND` for a PR number that isn't there, are as matched: read from known messages, not provoked.
 - not measured: how much faster `new`, `list --open`, `launch` and `queue` are.

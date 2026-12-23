@@ -62,12 +62,14 @@ Then:
 
 ## Completion
 
-- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time
+- [ ] With GitHub refusing a call for its rate limit, no deciding command reads an item as "no PR" or by its stored status: it refuses, changes nothing and names the reset time; except a hold, which always goes on, counts an unanswered braid as open and names it (the PM, soft-donkey-cske)
   Proof: report.md lists every command that decides from a PR, with its path; tests refuse the list, the second list, a single lookup and a batch in turn, for `accept`, `queue`, `release`, `clean` and `edit --status Done`, red before the change where the command goes on today.
 - [ ] `braid new` calls neither GitHub nor T3 and prints no "Open braids" line
   Proof: a test whose `gh` and `t3` runners fail when called; it fails before the change.
-- [ ] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of theirs runs past its limit; `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
+- [ ] `new` and `strand new` fetch `origin` only, and no fetch or `ls-remote` of their lookup of taken numbers runs past its limit (the reservation's own write is 0097/N's); `strand new` then creates nothing and names `--no-fetch`, and `new` does the same or, with 0191/A in, still tries its reservation
   Proof: tests with a second remote that fails when it is asked, with no `origin`, and with a fetch that never answers.
+- [ ] A hold waits at most a few seconds for GitHub, and a release of a held braid that turns out to be finished clears its hold, says so and sends no go text and gives no place in the line, on every release path
+  Proof: tests for each hold path with the list, the second list, a single lookup and a batch refused and with a `gh` that never answers in time, and for a release of a held braid whose PR has merged on each release path.
 - [ ] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line; with T3 unread it marks none and says so
   Proof: a test that compares both ways on the same stubbed threads, and one with T3 unread.
 - [ ] A reviewer's `launch`, `pr wait` and `facts` learn the item's branch without GitHub or T3, and the name equals today's
