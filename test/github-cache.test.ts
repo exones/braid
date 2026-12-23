@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { acceptCommand, git, load, resetGithubMemory, statusCommand, world } from "./support/done-fixtures.ts";
+import { acceptCommand, git, load, resetGithubMemory, statusCommand, world as bareWorld } from "./support/done-fixtures.ts";
 
 interface Result {
   status: number | null;
@@ -16,6 +16,13 @@ interface Result {
   error?: Error;
 }
 type Runner = (root: string, args: readonly string[]) => Result;
+/** A project that has run braid before: its `.braid` state folder exists (the cache never makes one, 75r8). */
+function world(...args: Parameters<typeof bareWorld>): ReturnType<typeof bareWorld> {
+  const w = bareWorld(...args);
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  return w;
+}
+
 const cache = (await load("../../dist/board/ghcache.js")) as {
   cachedGh: (run: Runner, root: string, args: readonly string[], maxAgeMs: number | undefined) => Result;
   setCacheClock: (now?: () => number) => void;
@@ -101,6 +108,15 @@ test("the check rollup comes from the open PRs only, and a PR opened between the
   assert.equal(calls.length, 2);
   assert.equal(plain.prs.get("0001/A")?.checks, "passing");
   assert.equal(plain.prs.get("0002")?.state, "merged");
+});
+
+test("75r8: a read with an age makes no .braid folder in a project that has none", async () => {
+  const { rmSync } = await import("node:fs");
+  const w = world();
+  rmSync(join(w.root, ".braid"), { recursive: true, force: true });
+  const g = fakeGh(() => [pr(1, "OPEN", "braid/0001/A-first")]);
+  gh.readPrStates(w.root, g.run, 30_000);
+  assert.equal(existsSync(join(w.root, ".braid")), false);
 });
 
 test("without an age the cache is neither read nor written; a failure is never stored", () => {

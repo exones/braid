@@ -76,6 +76,27 @@ function braidBranch(root: string, number: string): string {
   return names[0];
 }
 
+/**
+ * 6qg2 (0187/A): the branch's open PR, if any, whose own head the green may not be about (the answering commit can be
+ * main's tip, read through a merge's second parent, D71): a note naming it and `braid pr wait <n> --head`, else "".
+ */
+function openPrNote(root: string, run: GhRunner, branch: string, answered: readonly string[]): string {
+  const r = run(root, ["pr", "list", "--head", branch, "--state", "open", "--json", "number,headRefOid"]);
+  if (r.error !== undefined || r.status !== 0) {
+    return "";
+  }
+  try {
+    const prs = JSON.parse(r.stdout) as { number: number; headRefOid?: string }[];
+    const pr = prs[0];
+    if (pr === undefined || typeof pr.headRefOid !== "string" || answered.some((a) => pr.headRefOid?.startsWith(a))) {
+      return "";
+    }
+    return `note: ${branch} has an open PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}, which this answer isn't about; for its checks: braid pr wait ${pr.number} --head ${pr.headRefOid}\n`;
+  } catch {
+    return "";
+  }
+}
+
 const realSleep =(ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function waitCommand(root: string, args: readonly string[], opts: WaitOptions = {}): Promise<WaitResult> {
@@ -172,7 +193,10 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
           continue;
         }
         // Cancelled with a newer commit above it: that commit may still start its run, within the start limit.
-        const result: Result = blind ? "pending" : r === "cancelled" ? (i > 0 && now() < noRunUntil ? "pending" : "failing") : r;
+        // kncv (0187/A): the wait for the newer run ends 5 minutes after the cancel (the run's own end time), not after this call's start, so a call long after the cancel answers at once; a commit's own time says nothing of its push.
+        const cancelEnd = r === "cancelled" ? Date.parse((rollup.find((x) => x.name === n)?.completedAt ?? rollup.find((x) => x.name === n)?.startedAt) ?? "") : Number.NaN;
+        const cutoff = Number.isNaN(cancelEnd) ? noRunUntil : Math.min(noRunUntil, cancelEnd + START_MS);
+        const result: Result = blind ? "pending" : r === "cancelled" ? (i > 0 && now() < cutoff ? "pending" : "failing") : r;
         return { name: n, result, sha: c };
       }
       return { name: n, result: "missing" as Result, sha };
@@ -184,7 +208,7 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
     // With `ci: all` a green set stays open to a late check until the grace has passed.
     const settled = !all || now() >= grewAt + GRACE_MS;
     if (state.length > 0 && state.every((s) => s.result === "passing") && settled) {
-      return { code: 0, stdout: `${head}green at ${at(state)} on ${branch}: ${state.map((s) => s.name).join(", ")}\n` };
+      return { code: 0, stdout: `${head}green at ${at(state)} on ${branch}: ${state.map((s) => s.name).join(", ")}\n${openPrNote(root, run, branch, state.map((x) => x.sha.slice(0, 7)))}` };
     }
     const of = (result: Result) => state.filter((s) => s.result === result).map((s) => s.name);
     // A visible failure is the answer, whatever else still runs.
