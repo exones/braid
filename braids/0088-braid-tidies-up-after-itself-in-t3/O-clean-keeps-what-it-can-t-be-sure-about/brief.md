@@ -75,21 +75,21 @@ Regression tests: one per numbered change, each red on the code before this stra
 
 ## Completion
 
-- [ ] A thread whose folder has an unexpected type keeps every folder, and so does each other field in change 1
+- [x] A thread whose folder has an unexpected type keeps every folder, and so does each other field in change 1
   Proof: a test per field, red on the code before; the table in report.md.
-- [ ] No hourly clean starts on an empty, unparsable or cut-off BRAID.md, a misspelt `clean-sweep` key, or no BRAID.md, and the reason is said; the template's and this repository's BRAID.md still pass
+- [x] No hourly clean starts on an empty, unparsable or cut-off BRAID.md, a misspelt `clean-sweep` key, or no BRAID.md, and the reason is said; the template's and this repository's BRAID.md still pass
   Proof: a test per case through `sweepOff` and the sweeper, red on the code before for the cases that swept.
-- [ ] A subagent with any sign of going on isn't archived, and none is when the read can't tell
+- [x] A subagent with any sign of going on isn't archived, and none is when the read can't tell
   Proof: a test per sign (scheduled wake-up, background task, tool call, unknown run status), red on the code before.
-- [ ] An item whose PR closed without a merge keeps its worktree, branch and children's checkouts until it is Done or Dropped
+- [x] An item whose PR closed without a merge keeps its worktree, branch and children's checkouts until it is Done or Dropped
   Proof: a test through `braid clean --yes` in a scratch repository, red on the code before.
-- [ ] T3 hanging, an empty database and a cut-off one remove and archive nothing
+- [x] T3 hanging, an empty database and a cut-off one remove and archive nothing
   Proof: tests that CI ran, named in report.md.
-- [ ] Changes 5 to 9 are done, or noted under "For later items:" with why
+- [x] Changes 5 to 9 are done, or noted under "For later items:" with why
   Proof: a test for each one done, the target of the junction intact.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

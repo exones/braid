@@ -65,6 +65,7 @@ T3 hanging, an empty and a cut-off database, for clean (`test/clean-thread-folde
 ## Open
 
 - #656 (0097/B) also changes `src/braids/remove-worktree.ts` and `src/commands/clean.ts`: expect a conflict there.
+- The braid branch's own suite was red before this strand: 9 archiving tests threw after `main` was merged in, because their fixture lacked the GitHub read that `main`'s tidy step now needs. This PR fixes the fixture.
 - The PR is larger than the 400 lines expected, most of it tests: a case per field and per broken `BRAID.md`.
 
 For later items:
@@ -85,6 +86,17 @@ Needs the user: none
 
 - The code, tests included, type-checks: `npm run typecheck`, exit 0.
 - The shapes T3 writes today are the ones in the table: log, `Found:` of 2026-12-23, one read-only query, counts only.
+- CI's full suite, leak check included, is green on the final code, c71cfee0 (https://github.com/exones/braid/actions/runs/51431091174): Windows 2281 tests, 2278 passed, 0 failed, 3 skipped; Ubuntu 2281 tests, 2277 passed, 0 failed, 4 skipped.
+- The new tests fail on the code before this strand (9c8d5f95 with this PR's test files, b2265c7c, proof PR #727, closed): https://github.com/exones/braid/actions/runs/51431110860, Windows 2281 tests, 2198 passed, 80 failed, 3 skipped; Ubuntu 2281 tests, 2197 passed, 80 failed, 4 skipped. All 80 are in the test files this PR changes, 79 of them the same on both:
+  - change 1: 39 cases of `T3's data in another shape keeps the folder: …`, `a new checkout asked for at a time that is no T3 time may be any folder`, and the database test of clean;
+  - change 2: the 19 cases of `no sweep starts on a BRAID.md … that is broken: …`, `no BRAID.md in the checkout nor on origin/main starts no sweep; one of the two is enough`, and the doctor test;
+  - change 3: 9 signs (`never one …`: a scheduled wake-up, a webhook, a background task, a tool call, a command in an unknown status, a provider's subagent, an owed result, an unknown run status, its own subagent at any depth), `without a candidate no other thread's work is read`, and the database test of archiving;
+  - change 4: `an item whose PR closed without a merge keeps its worktree, branch and child's checkout until it is Dropped` and `… Done`;
+  - changes 5, 7 and 8: `the log line names what a sweep removed, a long list cut`, `a checkout with only the gate's temp folder and an empty file is removed`, `a prune stopped half-way and finished later is one entry, …`;
+  - change 6, Windows only: `an ignored junction (a linked node_modules) goes with the folder; what it points to stays whole` (elsewhere git removes the link itself);
+  - change 9, Ubuntu only: `a skip-worktree file that can't be looked at keeps the folder`. The old code kept that folder too, for another reason (git could not open a folder in it), so this proves the new reason, not a loss;
+  - `T3's signed-in client hangs: …`: the old code kept the folders too; it only waited 30 s instead of the test's 300 ms, an option this PR adds.
+- These new tests pass on the old code too, so they guard and prove no change: five field cases (a session's `cwd` 5 and null, an empty `workspace_root`, `next_run_at` no time, a schedule's type a number), `T3's command line hangs: …`, `a T3 that takes the call and never answers it: …`, `a new file that can't be read by its name keeps the folder, also an empty one`, and the BRAID.md files that must still be swept.
 - `git worktree remove` leaves an ignored junction, and `unlink` leaves its target whole: log, `Found:` of 2026-12-23.
 
 ## Assumed or not checked
@@ -92,4 +104,3 @@ Needs the user: none
 - not run here, local tests stopped: every test and the worker gate.
 - inferred: the new check passes the real database, from the counts. The new code itself didn't read it, and its time there against the archiving's 10 s limit isn't measured.
 - not run, out of scope: a whole-project comparison with `main`, repeated kills of the artifact prune, a run by hand on Linux.
-- CI on this code: pending.
