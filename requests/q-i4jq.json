@@ -1,0 +1,25 @@
+{
+  "code": "q-i4jq",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Merge #732 into main at acb9980a (it contains #715)?",
+  "context": "Project braid, programme Autonomous dev machine. PR #732 brings four finished parts of braid 0097 (The board never waits on git or t3) into `main` early: 0097/B (braid clean ends in seconds) and all of #715, which are 0097/A (the command line reads T3 over the sign-in), 0097/I (a build with main's notice gate) and 0097/J (the signed-in T3 read finds every agent).\n\nWhy: `clean`, `status`, `accept`, `next`, `start`, `launch` and `drop` read T3 through a slow command line. In a large project `clean` ran out of time and kept every finished checkout.\n\nChecked at acb9980a: the full tests are green on Windows and Ubuntu, an independent review found nothing blocking, and the PM's live check passed.\n\nThe answer lets the braids that wait for this code go on. #715 needs no merge of its own.",
+  "options": [
+    "Merge it (the PM merges)",
+    "Leave it open"
+  ],
+  "words": "humble banana",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T21:39:43.482Z",
+      "by": "coordinator"
+    }
+  ]
+}
