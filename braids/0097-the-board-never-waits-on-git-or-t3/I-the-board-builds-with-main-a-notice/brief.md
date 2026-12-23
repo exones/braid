@@ -10,7 +10,7 @@ order: 46
 
 `main` and 0097's code build and behave right together, so the early PR #686 (0097/A and 0097/C) can go into `main`. Git merges them without a conflict, but the result has 10 type errors, and a cast would hand a callback to `execFile` as its abort signal.
 
-Expected size: about 40 lines in 4 files, plus the merge of `main`.
+Expected size: about 80 lines in 6 files, plus the merge of `main`.
 
 ## Start here
 
@@ -21,15 +21,16 @@ Expected size: about 40 lines in 4 files, plus the merge of `main`.
 ## Change
 
 - Merge `origin/main` into this branch first (a merge commit, no rebase).
-- `src/board/notices.ts`: `sent` gets its own place after `signal`, for example `(root, args, input?, signal?, sent?)`, so that each runner can stand in for the other and neither argument can land in the other's place. `run` passes `signal` on for a call that isn't a send.
-- Every caller and test double that passes or reads `sent` by position follows.
-- Shared: `NoticeRunner`, used by `noticeGate`, the wakers in `src/board/` and their tests.
+- `signal` and `sent` each go under their own name, for example one options object `{ signal?, sent? }` as the fourth argument of `T3Runner` and `NoticeRunner`, so neither can be passed for the other. `noticeGate`'s `run` passes `signal` on for a call that isn't a send.
+- Every caller and test double that passes or reads `sent` or `signal` by position follows.
+- Shared: `T3Runner`, used by the board and the CLI's T3 reads; `NoticeRunner`, used by `noticeGate`, the wakers in `src/board/` and their tests.
 
 ## Already decided
 
+- The PM (2026-12-23): keep both meanings, each under its own name; this goes before 0097/H.
 - No cast, no `any` and no suppressed error: at run time the callback would reach `execFile` as its `signal`.
 - Reported by 0088's coordinator (braid tidies up after itself in T3) and confirmed on 2026-12-23: `main` 1973dc6a3 merged with da850e775 gives 10 errors, in `src/board/wake.ts` (line 370) and `src/commands/board.ts` (lines 1609 and 1613).
-- After this strand's merge the coordinator brings #686's branch forward to it; the worker doesn't push to that branch.
+- Once this strand's head is pushed the coordinator brings #686's branch forward to it; the worker doesn't push to that branch.
 - Related to 0088 (braid tidies up after itself in T3): its `-c core.fsmonitor=false` in `src/braids/gitio.ts` isn't in `main` yet. Whoever merges second keeps it; nothing to do here.
 
 ## Out of scope
@@ -42,6 +43,8 @@ Expected size: about 40 lines in 4 files, plus the merge of `main`.
   Proof: `npm run typecheck` prints the 10 errors on the merge before the fix and none after it; the diff shows no cast.
 - [ ] A queued notice's `sent` callback still runs once after its send, and never reaches the T3 runner as its signal; a signal given to the notice runner for a call that isn't a send reaches the T3 runner
   Proof: a test on `noticeGate` with a runner double that records its fourth argument; it fails when `sent` is passed in the signal's place. 0190/B's tests on notices and wakes pass.
+- [ ] On the merged code an aborted T3 read still stops, and an answer still reaches an agent once across a board restart
+  Proof: 0097/A's tests of the limit, cancelling and the signed-in reads pass, and `test/board-wake-once.test.ts` passes; report.md names the files and their counts.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
