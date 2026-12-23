@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-23T14:15:23.673Z",
       "reason": "The live check starts once #678 is in main, #709 still merges with it, and the PC is quiet"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T12:20:56.895Z",
+      "by": "board",
+      "text": "PR #709 head moved to 252b1d6"
     }
   ]
 }
