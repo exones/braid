@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-23T22:42:13.218Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T22:42:38.164Z",
+      "by": "pm",
+      "text": "A. Go ahead, with one checkout: the worker's. The reviewer reads the two-line diff on GitHub, without a checkout. My live check of #736 may start as soon as its head has the two lines, beside CI: send me the head.",
+      "reason": "a small exception, because two import lines unblock a release braid and one checkout is about 0.3 GB, instead of waiting for the disk"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T22:42:38.165Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
