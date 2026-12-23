@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-23T11:30:28.484Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T12:02:52.421Z",
+      "by": "user",
+      "text": "The user, 13:00: \"we need to stop all the heavy testing here until further notice\"; what finishes in about 20 minutes may finish. So B, and no local test runs at all: the braids go on only with work that needs none."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:02:52.423Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
