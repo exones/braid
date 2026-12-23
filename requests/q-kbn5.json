@@ -1,0 +1,26 @@
+{
+  "code": "q-kbn5",
+  "item": "0135",
+  "kind": "decision",
+  "text": "Over pace, may a worker or reviewer of a started braid still have to wait?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). The user decided in brown-camel-rgqx: one priority order over Working and Queued, and when usage runs too fast nothing new starts while running braids finish.\n\nThe approved brief of the next part, 0135/C (The gate), is different: every worker and reviewer launch waits for an agent slot, those of started braids too, with its own queue, reservations and wake messages. The answer above does not say whether that queue stays.\n\nA (recommended): launches of a started braid never wait. When over pace, the PM's go and the board's Start are refused for a new braid, and the next one in the order starts when the pace is back. The launch queue, its reservations, wakes and the new exit code are not built, so 0135/C gets much smaller, and 0135/D (Room for new braids, and the skills) mostly becomes the PM's rule for starting a braid. Risk: with many braids already started, usage falls only as they finish; the existing pause at the provider's limit stays as the safety net.\n\nB: as A, and when agent slots are short, a started braid's workers and reviewers wait too, highest braid first. It slows spending sooner and fits the note in the PM's plan (hand out worker slots by braid order). Against it: started braids stand still, which is what the user wants to avoid, and the whole launch queue must be built.\n\nNot checked: whether starting nothing new slows usage enough. The 24 hours of measurements, complete on 25 December, should show it, and B can be added later. The answer unblocks rewriting the briefs of 0135/C, D and E; no build starts from it.",
+  "options": [
+    "A: launches of a started braid never wait; only new braids wait for the pace",
+    "B: they also wait for a slot, handed out by the braid order"
+  ],
+  "words": "bright monkey",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T23:29:14.021Z",
+      "by": "coordinator"
+    }
+  ]
+}
