@@ -102,8 +102,10 @@ test("a sweep that throws is logged and frees the slot", async () => {
   assert.equal(f.roots.length, 1);
 });
 
-test("the counts of a clean run's output: worktrees and orphan folders summed", () => {
+test("the counts of a clean run's output: worktrees, orphan folders and artifacts summed", () => {
   assert.deepEqual(S.sweepCounts("removed x\nworktrees: 4 removed, 6 kept\norphan folders: 1 removed, 2 kept\n"), { removed: 5, kept: 8 });
+  assert.deepEqual(S.sweepCounts("worktrees: 1 removed, 1 kept\nartifacts: 3 removed (1.2 GB), 2 kept\n"), { removed: 4, kept: 3 });
+  assert.deepEqual(S.sweepCounts("artifacts: nothing would be removed (x); without that, 3 (1 B) would be, 2 kept\n"), { removed: 0, kept: 0 });
   assert.deepEqual(S.sweepCounts("nothing to clean\n"), { removed: 0, kept: 0 });
   assert.deepEqual(S.sweepCounts("worktrees: 4 would be removed, 6 kept\n"), { removed: 0, kept: 0 }, "a dry run's count is not a sweep's");
 });

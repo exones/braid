@@ -81,20 +81,46 @@ export interface GitSyncOptions {
   readonly maxBuffer?: number;
 }
 
+/** The time limit `withGitLimit` gives the synchronous git calls made inside it, and the first of them that ran out of it. */
+let limit: { readonly ms: number; late: string | null } | null = null;
+
+/**
+ * Runs `fn` with a time limit on every synchronous git call in it, those of the readers it uses too (a call's own limit wins). `late` names the
+ * first call that ran out of time: many readers take a failed git for "not there", which a caller that deletes must not (the artifact prune, 0088/H).
+ */
+export function withGitLimit<T>(ms: number, fn: (late: () => string | null) => T): T {
+  const outer = limit;
+  const own: NonNullable<typeof limit> = { ms, late: null };
+  limit = own;
+  try {
+    return fn(() => own.late);
+  } finally {
+    limit = outer;
+  }
+}
+
+const noteLate = (args: readonly string[], error: Error | undefined): void => {
+  if (limit !== null && (error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    limit.late ??= `git ${args[0] ?? ""}`;
+  }
+};
+
 /** The one synchronous `git` runner: runs `git` in `root`, reports it to `spyOnGit`, never throws (a failed start is `status` null). */
 export function gitSync(root: string, args: readonly string[], options: GitSyncOptions = {}): SpawnSyncReturns<string> {
   const argv = [...FLAGS, ...args];
+  const timeout = options.timeout ?? limit?.ms;
   noteSyncGit(args, argv);
   const r = spawnSync("git", argv, {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
     maxBuffer: options.maxBuffer ?? GIT_MAX_BUFFER,
-    ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
+    ...(timeout === undefined ? {} : { timeout }),
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
   });
   traceEnd("git", args);
+  noteLate(args, r.error);
   return r;
 }
 
@@ -244,5 +270,6 @@ export function catBatchSyncChecked(root: string, specs: readonly string[], time
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
   });
+  noteLate(["cat-file"], r.error);
   return r.status !== 0 || r.stdout === null ? null : parseBatch(r.stdout, specs.length);
 }

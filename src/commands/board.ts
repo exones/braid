@@ -41,6 +41,7 @@ import { readInputs, readStartContext } from "../board/inputs.js";
 export { readStartContext };
 import { t3codeUrl } from "../board/marks.js";
 import { claudeWaitWarnings } from "../braids/claude-settings.js";
+import { diskWatch } from "../board/disk.js";
 import { problemLine, readinessAsync, type Problem } from "../braids/readiness.js";
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
@@ -632,6 +633,8 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   const readTree = (): Promise<WorkingFiles> => (working = readWorkingTree(root).then((tree) => (seen = tree)));
   // The last good T3 read, for the answer action.
   let lastT3: T3 | undefined;
+  // The leftover line and the low-disk warning (0088/H): read in the background at most every 5 minutes, never on the read path.
+  const disk = diskWatch(root);
   const src: Sources = {
     repo: titleRepoName(root),
     braids: () => loadLiveBraidsAsync(root, undefined, readTree(), true),
@@ -658,7 +661,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     inbox: (fetch) => inboxOfAsync(root, fetch),
     project: () => mainCheckout(root),
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
-    warnings: () => claudeWaitWarnings(root),
+    warnings: () => [...claudeWaitWarnings(root), ...disk()],
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
   const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };

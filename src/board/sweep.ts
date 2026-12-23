@@ -44,11 +44,11 @@ function writeLastSweep(root: string, at: Date): void {
   renameRetry(tmp, file);
 }
 
-/** The counts of a clean run's output: its `worktrees:` and `orphan folders:` lines summed; zero when it named nothing. */
+/** The counts of a clean run's output: its `worktrees:`, `orphan folders:` and `artifacts:` lines summed; zero when it named nothing. */
 export function sweepCounts(stdout: string): { readonly removed: number; readonly kept: number } {
   let removed = 0;
   let kept = 0;
-  for (const m of stdout.matchAll(/^(?:worktrees|orphan folders): (\d+) removed, (\d+) kept$/gm)) {
+  for (const m of stdout.matchAll(/^(?:worktrees|orphan folders|artifacts): (\d+) removed(?: \([^)\n]*\))?, (\d+) kept$/gm)) {
     removed += Number(m[1]);
     kept += Number(m[2]);
   }
