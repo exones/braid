@@ -1,0 +1,19 @@
+{
+  "code": "q-blbc",
+  "item": "0135",
+  "kind": "question",
+  "text": "0135's early PR #690 (pace in shadow and on the board) takes main in once #678 (0187's final PR, Sweep #2) is merged, so main is merged in and tested only once",
+  "words": "fresh kettle",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "0187",
+  "doneWhen": "braid:0187",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T03:10:45.955Z",
+      "by": "coordinator"
+    }
+  ]
+}
