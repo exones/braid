@@ -16,10 +16,10 @@ function strandMerge(w: ReturnType<typeof world>) {
   return { head, log, args: ["0001/A", "--head", head, "--merge", "--review", "https://x/pr/5#c1", "--log", log, "--thread", THREAD] };
 }
 
-/** How many times the braid branch on origin carries the acceptance line. */
+/** How many times the braid branch on origin carries the acceptance line, the id padded or not. */
 const entries = (w: ReturnType<typeof world>): number => {
   const names = git(w.root, "--git-dir", w.remote, "ls-tree", "--name-only", "braid/0001-alpha", "braids/0001-alpha/").split("\n").filter((n) => /\/log-[^/]*\.md$/.test(n));
-  return names.map((n) => w.show("braid/0001-alpha", n).split("Accepted: 0001/A at ").length - 1).reduce((a, b) => a + b, 0);
+  return names.map((n) => w.show("braid/0001-alpha", n).match(/Accepted: 0*1\/A at /g)?.length ?? 0).reduce((a, b) => a + b, 0);
 };
 
 test("an open PR refused without --head names the PR's head (rkem)", async () => {
@@ -136,9 +136,12 @@ test("a rerun after an id typed unpadded writes no second entry, also after a fa
     } else {
       await acceptCommand(w.root, args, w.opts);
     }
+    // The first run's entry commit, pushed or not.
+    const first = git(w.root, "show", "--format=", "HEAD");
     resetGithubMemory();
     await acceptCommand(w.root, ["1/A", "--log", log, "--thread", THREAD], w.opts);
     assert.equal(entries(w), 1);
+    assert.match(first, /^\+Accepted: 0001\/A at /m);
   }
 });
 
