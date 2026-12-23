@@ -1,0 +1,38 @@
+---
+id: '0100/F'
+title: "Docs: braid init and braid skills install"
+status: Planned
+labels: ["kind:task", "tier:S"]
+dependencies: ['0100/A', '0100/B', '0100/C', '0100/D', '0100/E']
+order: 60
+---
+
+## Goal
+
+The docs from BRAID.md `docs` tell the new way as a whole: install, `braid skills install`, `braid init`, `braid doctor`, a first braid.
+
+Expected size: about 200 lines in 7 files, more removed than added.
+
+## Start here
+
+- Everything this braid changed, from 0100/A on; `README.md` "Quick start"; `docs/getting-started.md` "The skills", "Install the skills" and "BRAID.md".
+
+## Change
+
+- README and getting-started: the short path first, by command; copying the template by hand goes. PowerShell is named only for working on braid itself.
+- `docs/cli.md`, `docs/braids-format.md`, `docs/npm-distribution.md`, `docs/roadmap.md` and the help text agree; `docs/decisions.md` has the decisions with their reasons.
+
+## Already decided
+
+- The requirements table, known limits and the README for outsiders are 0102's; npm isn't named as a source before the user has published.
+
+## Completion
+
+- [ ] Each doc in BRAID.md `docs` is true after this braid, and the Quick start's commands are the ones CI walks
+  Proof: report.md lists each doc as updated or unchanged; the Quick start's commands compared line by line with `first-run.yml`.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+  Proof: the gate's output in report.md's Verified section and the CI run linked there.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
