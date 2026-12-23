@@ -1,0 +1,211 @@
+// 0190/L: the last word after a release matches the braid's place in the line. A release in a second process while the board's hold
+// texts are on their way; a go lost with a killed process, delivered by the restarted board or a second release; a late go T3 refuses;
+// the wake; and one go per thread for an ordinary release. No test reaches a real T3 or GitHub.
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { git, load, world } from "./support/done-fixtures.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const { steerer }: any = await load("../../dist/board/steerer.js");
+const { holdBraid }: any = await load("../../dist/braids/holds.js");
+const { owedGoes }: any = await load("../../dist/braids/pauses.js");
+const { readInputs, readStartContext }: any = await load("../../dist/board/inputs.js");
+const { deriveBoard }: any = await load("../../dist/board/model.js");
+const { readPlans }: any = await load("../../dist/board/plans.js");
+const { readSignals }: any = await load("../../dist/board/signals.js");
+const { loadLiveBraids }: any = await load("../../dist/braids/branches.js");
+const { loadRequests, handleOf }: any = await load("../../dist/braids/requests.js");
+const { releaseCommand }: any = await load("../../dist/commands/pauses.js");
+const { waker }: any = await load("../../dist/board/wake.js");
+const Cmd: any = await load("../../dist/commands/requests.js");
+
+const scratch = mkdtempSync(join(tmpdir(), "braid-last-word-"));
+after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+
+const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
+const NOW = new Date("2026-12-20T10:00:00.000Z");
+const at = (min: number): Date => new Date(NOW.getTime() + min * 60_000);
+const CO = "co-0011";
+const dist = (path: string): string => new URL(`../dist/${path}`, import.meta.url).href;
+
+/** 0011 is started and nothing of it runs; 0015 never started; 0012 is in the line. */
+const BRAIDS: Record<string, string> = { "0011": "In Progress", "0012": "Planned", "0015": "Planned" };
+
+const put = (dir: string, path: string, text: string): void => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
+
+function demo(): string {
+  const w = world();
+  for (const [n, s] of Object.entries(BRAIDS)) {
+    put(w.root, `braids/${n}-b/brief.md`, brief(n, s));
+  }
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "more braids");
+  const pm = join(dirname(w.root), "pm-demo");
+  git(w.root, "worktree", "add", "-q", "-b", "pm/demo", pm, "origin/main");
+  const rows = Object.keys(BRAIDS).map((n, i) => `  - P${i + 1} | ${n} | T ${n} | ${BRAIDS[n] === "Planned" ? "planned" : "running"}`);
+  put(pm, "pm/demo.md", ["---", "programme: demo", "title: Demo", "goal: G", `thread: ${PM}`, "limit: 2", "state: running", "rows:", ...rows, "queue:", "  - 0012", "---", "", "# Demo", ""].join("\n"));
+  git(pm, "add", "-A");
+  git(pm, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(pm, "push", "-q", "-u", "origin", "pm/demo");
+  return w.root;
+}
+
+const GH = { status: { state: "ok" }, prs: new Map() };
+const noGh = () => ({ status: 1, stdout: "", stderr: "offline" });
+
+/** 0011's coordinator is idle. */
+const snapshot = () => ({
+  status: { state: "ok" },
+  coordinators: new Map(),
+  idleCoordinators: new Map([[ "0011", { id: CO, link: null, provider: "claude", model: null }]]),
+  threads: new Map(),
+  idle: new Map(),
+  states: new Map(),
+  links: new Map(),
+});
+
+type Sent = { thread: string; input: string };
+
+/** A board over one project; `send` may delay or refuse a text (false). */
+function board(root: string, send: (thread: string, input: string) => Promise<boolean> | boolean = () => true) {
+  const sends: Sent[] = [];
+  const run = async (_root: string, args: string[], input?: string) => {
+    if (args[1] !== "send") {
+      return { status: 1, stdout: "", stderr: "not here" };
+    }
+    if (!(await send(args[2] ?? "", input ?? ""))) {
+      return { status: 1, stdout: "", stderr: "unknown thread" };
+    }
+    sends.push({ thread: args[2] ?? "", input: input ?? "" });
+    return { status: 0, stdout: "{}", stderr: "" };
+  };
+  const s = steerer({ t3: run, now: () => at(0), caches: join(scratch, "caches"), warn: () => {} });
+  const tick = async () => {
+    const t3 = snapshot();
+    const read = await readInputs({
+      braids: () => loadLiveBraids(root),
+      github: () => GH,
+      t3: async () => t3,
+      signals: (g: any) => readSignals(root, g, at(0)),
+      plans: () => readPlans(root),
+      start: () => readStartContext(root),
+    });
+    const data = deriveBoard("repo", read.braids, read.github, read.t3, { ...read.sig, now: at(0) }, read.start).board;
+    s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), github: GH, t3, board: data, sig: { ...read.sig, plans: await readPlans(root) } });
+    await s.idle();
+  };
+  return { sends, run, tick };
+}
+
+const hold = (root: string, braid = "0011") => holdBraid(root, braid, { words: "stop", who: "user", waitsFor: null, thread: "", at: at(-1) });
+
+/**
+ * `braid release 0011` in a second process, with its own fake T3. `pause`: it stops at its first `gh` read until the file `resume`
+ * appears. `die`: it exits at its first send, before the text leaves.
+ */
+function elsewhere(root: string, o: { pause?: boolean; die?: boolean } = {}) {
+  const home = mkdtempSync(join(scratch, "home-"));
+  const file = (name: string) => join(home, name);
+  writeFileSync(file("run.mjs"), `
+    import { existsSync, writeFileSync } from "node:fs";
+    const { releaseCommand } = await import(${JSON.stringify(dist("commands/pauses.js"))});
+    const sends = [];
+    let paused = false;
+    const run = async (_root, a, input) => {
+      if (a[1] === "send") {
+        if (${o.die === true}) process.exit(0);
+        sends.push({ thread: a[2], input: input ?? "" });
+        writeFileSync(${JSON.stringify(file("sends.json"))}, JSON.stringify(sends));
+        return { status: 0, stdout: "{}", stderr: "" };
+      }
+      return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
+    };
+    const gh = () => {
+      if (${o.pause === true} && !paused) {
+        paused = true;
+        writeFileSync(${JSON.stringify(file("paused"))}, "");
+        const wait = new Int32Array(new SharedArrayBuffer(4));
+        while (!existsSync(${JSON.stringify(file("resume"))})) Atomics.wait(wait, 0, 0, 20);
+      }
+      return { status: 1, stdout: "", stderr: "no gh" };
+    };
+    await releaseCommand(${JSON.stringify(root)}, ["0011"], { t3: run, gh });
+  `);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, BRAID_T3_DB: join(home, "none.sqlite") };
+  const sends = (): Sent[] => (existsSync(file("sends.json")) ? JSON.parse(readFileSync(file("sends.json"), "utf8")) : []);
+  return {
+    sends,
+    env,
+    script: file("run.mjs"),
+    now: (): Sent[] => {
+      const r = spawnSync(process.execPath, [file("run.mjs")], { cwd: root, encoding: "utf8", env });
+      assert.equal(r.status, 0, r.stderr);
+      return sends();
+    },
+    start: () => {
+      const child = spawn(process.execPath, [file("run.mjs")], { cwd: root, env, stdio: ["ignore", "ignore", "pipe"] });
+      let err = "";
+      child.stderr.on("data", (d) => (err += d));
+      const exited = new Promise<void>((done) => child.on("exit", (code) => (assert.equal(code, 0, err), done())));
+      return { paused: () => until(() => existsSync(file("paused"))), resume: () => writeFileSync(file("resume"), ""), exited };
+    },
+  };
+}
+
+async function until(ok: () => boolean): Promise<void> {
+  for (const end = Date.now() + 60_000; !ok(); ) {
+    assert.ok(Date.now() < end, "timed out");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+const gate = () => {
+  let open = () => {};
+  const closed = new Promise<void>((r) => (open = r));
+  return { open, closed };
+};
+const last = (sends: readonly Sent[], thread = CO): string => sends.filter((s) => s.thread === thread).at(-1)?.input ?? "";
+const QUEUED = /^Go from .*braid 0011's hold is released\. It is back in the queue of pm\/demo at place 1\./;
+
+test("finding 1: the board's late go, read while a release in another process is between the hold and the line, is not the last word", async () => {
+  const root = demo();
+  hold(root);
+  const held = gate();
+  const lateGo = gate();
+  let holding = false;
+  let late = false;
+  const b = board(root, async (_thread, input) => {
+    if (input.startsWith("Hold from ")) {
+      holding = true;
+      await held.closed;
+    } else if (input.startsWith("Go from ")) {
+      late = true;
+      await lateGo.closed;
+    }
+    return true;
+  });
+  const ticked = b.tick();
+  await until(() => holding);
+  const release = elsewhere(root, { pause: true });
+  const child = release.start();
+  await child.paused();
+  held.open();
+  let done = false;
+  void ticked.then(() => (done = true));
+  await until(() => late || done);
+  child.resume();
+  await child.exited;
+  b.sends.push(...release.sends());
+  lateGo.open();
+  await ticked;
+  assert.match(last(b.sends), QUEUED);
+});

@@ -10,7 +10,7 @@ import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHel
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
 import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readGithub, runGh, type GhRunner } from "../board/github.js";
-import { sendGo, type GoReply } from "../board/holding.js";
+import { lineFirst, sendGo, type GoReply } from "../board/holding.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlans, readPlansSync } from "../board/plans.js";
@@ -299,6 +299,8 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   const braids = live(root, loadKnownBraids(root), options.gh ?? runGh).filter((b) => !finished(b.brief.status)).map((b) => b.number);
   // Who is held by it now, with whom the board told: a braid added after it has no record of its own.
   const under = [...holdsAt(root, readPlansSync(root), braids, now).values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
+  // The line first, while they are still held (0190/L).
+  const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, readPlansSync(root), now)?.programme == null).map((p) => p.braid), options.gh);
   if (!goAll(root).on) {
     return "no hold made by Hold all; nothing changed\n";
   }
@@ -306,7 +308,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   const gone = under.filter((p) => !still.has(p.braid));
   const planned = under.filter((p) => still.has(p.braid) && p.via === "programme").map((p) => p.braid);
   const stays = under.filter((p) => still.has(p.braid) && p.via !== "programme").map((p) => p.braid);
-  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, [...planned, ...stays], still, options.gh);
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, [...planned, ...stays], still, options.gh, false, placed);
   const free = out.braids;
   const lines = [
     `released: ${free.length === 0 ? "none" : free.join(", ")}`,
@@ -392,6 +394,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   const by = (over: NonNullable<ReturnType<typeof switchesOver>>): string => (over.programme === null ? "Hold all" : `its programme pm/${over.programme.slug}`);
   let gone: Pause;
   let said: string;
+  let placed: Parameters<typeof sendGo>[11];
   if (only) {
     const out = letOnly(root, braid, now, options.gh);
     gone = out.gone;
@@ -399,6 +402,8 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   } else {
     // Whether anything holds it: an outdated local record holds nothing, so clearing it sends no text and moves nothing in the line.
     const held = holdsAt(root, readPlansSync(root), [braid], now).has(braid);
+    // Freed by this release: its place in the line is written first, while it is still held (0190/L).
+    placed = held && switchesOver(root, braid, readPlansSync(root), now) === null ? lineFirst(root, [braid], options.gh) : [];
     const cleared = goBraid(root, braid, readPlansSync(root));
     if (cleared !== null && !held) {
       return `${braid} was not held: an old record that held nothing is cleared; nothing was sent\n`;
@@ -422,7 +427,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   // T3 is read only when a hold went: the go texts also reach each braid's coordinator, as T3 names it (its read doesn't look at holds).
   const run = options.t3 ?? runT3;
   const t3 = await readT3(root, { run });
-  const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, ...(only ? [[]] : []));
+  const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, only ? [] : placed);
   return noGo(sent, `${said}${sentLines(sent)}`);
 }
 

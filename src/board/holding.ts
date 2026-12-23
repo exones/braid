@@ -12,15 +12,17 @@ import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, still
 import { askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver } from "./switch.js";
 import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
+import { limitReaches, releasedText, reportUnreached } from "./released.js";
 import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
-import { backlogText, GO_HEAD, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { backlogText, GO_HEAD, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
 import { placeForGo, type GoPlace } from "../commands/queue.js";
 import type { GhRunner } from "./github.js";
-import { openRequest } from "../braids/requests.js";
 import type { T3, T3Runner } from "./t3.js";
+
+export { limitReaches, reportUnreached };
 
 /** An action as `src/commands/board.ts` registers it: the JSON body in, the JSON reply out. */
 export type BoardAction = (body: unknown, board?: () => Promise<BoardData | null>) => Promise<unknown>;
@@ -164,22 +166,6 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
   };
 }
 
-/**
- * The threads a limit pause's own resume will still reach (0086/E): a board record's agents not yet resumed (each gets its resume text, directly or after the
- * PM's `braid resume --limit`); a `braid pause --provider` record's pausing thread, which its resume asks. None without a limit.
- */
-export function limitReaches(limit: Pause | undefined): Set<string> {
-  if (limit === undefined) {
-    return new Set();
-  }
-  if (limit.by !== "board") {
-    return new Set(limit.thread === "" ? [] : [limit.thread]);
-  }
-  // An agent its resume already reached (`resumed`, a half-done resume still retried for the others) gets no second one.
-  const resumed = new Set(limit.resumed ?? []);
-  return new Set((limit.targets ?? []).filter((t) => t.kind !== "pm" && !resumed.has(t.thread)).map((t) => t.thread));
-}
-
 /** The PM threads of the board's programmes, for `pmsOf`. */
 const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? []).flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
 
@@ -239,7 +225,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
         const at = { item: t.item, kind: t.kind, thread: t.thread };
         const limit = waits.has(t.thread) ? (p.limit?.provider ?? null) : null;
         // A braid back in the line: its coordinator starts nothing until the PM's continue; a held agent finishes its step (0171).
-        const words = backlog ? backlogText(p.braid, backlog.who) : idle.get(p.braid) === "unstarted" && t.kind === "coordinator" && limit === null ? goUnstartedText(p.braid, "user") : place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
+        const words = backlog ? backlogText(p.braid, backlog.who) : releasedText(p.braid, t, { limit, unstarted: idle.get(p.braid) === "unstarted", line: place ?? null });
         if (!(await send(at, words)) && t.kind !== "coordinator") {
           lost.push({ ...at, reason: failed[failed.length - 1]?.reason ?? "t3 failed" });
         }
@@ -296,11 +282,12 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     if ("all" in target) {
       // Who was held by it, with whom the board told, as it was before: some have no record of their own.
       const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
+      const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
       if (!goAll(root).on) {
         throw new UsageError("Go all: no hold made by Hold all here");
       }
       const still = stillHeld(root, under, readPlansSync(root), at);
-      return sendGo(t3, root, under.filter((p) => p.via === "all"), null, snapshot(), data, null, under.filter((p) => p.via !== "all" && still.has(p.braid)).map((p) => p.braid), still, gh);
+      return sendGo(t3, root, under.filter((p) => p.via === "all"), null, snapshot(), data, null, under.filter((p) => p.via !== "all" && still.has(p.braid)).map((p) => p.braid), still, gh, false, placed);
     }
     if ("braid" in target) {
       const h = holds.get(target.braid);
@@ -318,11 +305,13 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         // The page asks which is meant ({ only } or { programme, first }); a plain Go never guesses (0180).
         throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
       }
+      // Placed only when this Go frees it: another hold over it keeps it where it is.
+      const placed = switchesOver(root, target.braid, plans, at) === null ? lineFirst(root, [target.braid], gh) : [];
       const gone = goBraid(root, target.braid, plans);
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);
       }
-      return sendGo(t3, root, [gone], null, snapshot(), data, null, [], stillHeld(root, [gone], readPlansSync(root), at), gh);
+      return sendGo(t3, root, [gone], null, snapshot(), data, null, [], stillHeld(root, [gone], readPlansSync(root), at), gh, false, placed);
     }
     const slug = target.programme;
     const first = b["first"];
@@ -341,24 +330,13 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
 }
 
 /**
- * Makes a go that did not reach everyone visible on the board (0156): one FYI request (a look, blocking nothing) on the first braid
- * concerned, naming the braid ids and thread ids only (requests are public) and who was told instead. Nothing when every thread got its go.
- * A request that can't be written is not an error here: the command output and the exit code already say it.
+ * The line written while the braids are still held (0190/L), so whoever sees a hold gone reads their places too. A line that can't
+ * be read or written never stops the go.
  */
-export function reportUnreached(root: string, reply: Pick<GoReply, "failed" | "viaCoordinator">, now: Date = new Date()): string | null {
-  const first = reply.failed[0];
-  if (first === undefined) {
-    return null;
-  }
-  // Requests are public: braid ids and thread ids and fixed words only. T3's own reason (it may carry a path or a host name) stays in the command output.
-  const lines = reply.failed.map((f) => {
-    const to = reply.viaCoordinator.find((v) => v.thread === f.thread)?.coordinator;
-    return `${f.item} ${f.kind} thread ${f.thread} couldn't be reached (the send failed twice)${to === undefined ? "; nobody was told instead" : `; the coordinator thread ${to} was told instead`}`;
-  });
+export function lineFirst(root: string, braids: readonly string[], gh?: GhRunner): readonly GoPlace[] {
   try {
-    const id = /^\d{4}/.exec(first.item)?.[0] ?? first.item;
-    return openRequest(root, { id, kind: "look", text: "A go text did not reach every thread", context: lines.join("\n"), at: now.toISOString(), thread: null }).handle;
+    return braids.length === 0 ? [] : placeForGo(root, braids, gh === undefined ? {} : { gh });
   } catch {
-    return null;
+    return [];
   }
 }
