@@ -28,6 +28,25 @@
       "at": "2026-12-23T12:28:18.614Z",
       "by": "pm",
       "text": "A: one more small round. The fault deletes nothing wrongly, but the command can hang on when T3 is slow, which is what this piece is meant to end; one of the suggestions also stops clean from dropping a record by mistake. It is the fourth round, so it is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T12:32:18.950Z",
+      "by": "user",
+      "text": "A: one more small round, with the two suggestions. It starts when 0097 is released: the user is pausing 0097 now, because the PC is overloaded."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:32:18.952Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T12:32:18.952Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
