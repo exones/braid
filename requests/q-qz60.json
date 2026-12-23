@@ -28,6 +28,25 @@
       "at": "2026-12-23T21:08:55.710Z",
       "by": "pm",
       "text": "no recommendation: you chose 'change something' for the plan of 0196 (no swamped threads); say what in your own words, nothing starts before that"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:19:36.846Z",
+      "by": "user",
+      "text": "B. Other rules, in the user's words (2026-12-23): on the time of the clean-up: \"timestamp should be noticed by the PM itself and should be more precise\". On messages that arrive during it: \"this can produce never finishin loop\". No second clean-up until the queue was short: \"ok, we'll see how it works\". One push after an hour: \"ok\". And: \"I didn't see where it dumps queued messages: not to lose them e.g. if provider fails during the queue sweep\"; \"the unswamp thershold should be a braid global setting\"; \"think through what can happen in dynamic system when during the unswamp new messages arrive quickly\". The PM sends a proposal for the changed plan."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:19:36.847Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:19:36.847Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
