@@ -24,7 +24,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { parentsCheckout, pool as inPool, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
+import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, t3Note, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
@@ -90,20 +90,9 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 
 /** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
-/** What T3 says of a thread it doesn't have: the CLI's "is no longer available" (or "not found"). */
-const NO_THREAD = /\bthread( \S+)? (not found|is no longer available)/i;
-const parses = (text: string): boolean => {
-  try {
-    JSON.parse(text);
-    return true;
-  } catch {
-    return false;
-  }
-};
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
-  const answered = r.error === undefined && (r.status === 0 ? parses(r.stdout) : NO_THREAD.test(`${r.stderr} ${r.stdout}`));
-  if (args[0] === "thread" && args[1] === "show" && !answered) {
+  if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
     unanswered.add(args[2] ?? "");
   }
   return r;
@@ -466,9 +455,10 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     const where = await shown(run, root, r.thread);
     let kept = r.kept ?? null;
-    // Only T3 saying it has no such thread lets a record with no folder go: with no answer it is kept (0170/B, v0sg).
-    if (where === null && r.folder === undefined && kept === null && unanswered.has(r.thread)) {
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept`);
+    // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (0097/J).
+    if (where === null && unanswered.has(r.thread)) {
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so ${r.folder === undefined ? "the record" : "its checkout"} is kept`);
+      named(r.folder ?? kept?.folder, "kept");
       continue;
     }
     let folder: string | null;
@@ -865,6 +855,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     }
     if (w.t3.status.state !== "ok") {
       notes = `note: T3 could not be read (${w.t3.status.reason}); a running agent in a merged item's worktree can't be ruled out\n`;
+    } else {
+      notes = t3Note(w.t3);
     }
   }
   if (planOnly) {

@@ -69,6 +69,14 @@ It ran 16 agent situations × 4 commands × 3 ways (`main`, the command line, si
 - T3 answers in part (a page missing, one read refused, the limit reached) and the part is taken as the whole.
 - The other way round: a finished agent blocks `accept` for good.
 
+## Plan
+
+1. The state × command table first (`test/support/agent-states.ts`, one test file per way), run on `main` in a scratch checkout for the expected column, and on 0097/A for the faults.
+2. `src/t3/read.ts`: one list of the whole project, subagents included, instead of the live and unsettled lists; the snapshot judges it as the command line's; a thread the list shows finished is answered without a read, one the list doesn't name is read by id, a refused read falls back.
+3. `src/board/t3.ts`: a braid's read shows running threads titled for another braid; a refused `thread show` is unanswered (`T3.unanswered`), "no such thread" is an answer; `t3Note` for the commands that go on.
+4. `pages` throws after 100 pages. `start`, `launch`, `drop` and `clean` say what was unread.
+5. Tests per reader of `pages`, call counts against the stub (`run/calls.mjs`), docs, D0097.2.
+
 ## Completion
 
 - [ ] Each agent state gives the same answer signed in and by the command line as on `main`, for `start`, `launch`, `next`, `drop`, `accept` and `clean`
