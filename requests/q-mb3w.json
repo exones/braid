@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-23T04:34:14.123Z",
       "reason": "the live check of PR #678 runs"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T02:43:31.484Z",
+      "by": "board",
+      "text": "PR #678 head moved to 70cf12e"
     }
   ]
 }
