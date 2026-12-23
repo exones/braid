@@ -26,6 +26,7 @@ Expected size: about 100 lines in 6 files, tests and docs included.
 - A value braid doesn't know, or a BRAID.md that can't be read, counts as off, with one line on standard error saying why.
 - The board says once on standard error that the project's sweep is off. `braid doctor` says it too, if one line there is enough.
 - A `braid clean` someone runs is unchanged.
+- Every line of a copy that sets `clean-sweep` counts, the body's too and with the key quoted, and any `off` or unknown value wins (the coordinator, 2026-12-23, after review): no front matter parsing.
 - The default when neither copy says anything is kept in one place, so that "off unless `clean-sweep: on`" would be a small change.
 - A finished item's recorded child with a scheduled wake-up doesn't count as stopped (leftover 2026-12-23-1s9e): a row of T3's `scheduled_tasks` with `enabled = 1` for the thread, with a `next_run_at` or a schedule type other than `once` (`src/t3/thread-folders.ts`), so its folder, and the item's worktree and branch, stay. A one-off that ran (`once`, no `next_run_at`) doesn't count. The table joins the required layout and the test store; `docs/cli.md` and 0088/K's row in `docs/decisions.md` say it.
 - `docs/board.md` "Clean sweep" gets a short part "Turning it off": this setting; and for every project at once `braid t3 set` with `access: cli` (check the exact command, and say what else it changes).

@@ -188,6 +188,24 @@ test("any clean-sweep line saying off or something unknown holds: the key twice,
   assert.equal(b.warned.length, texts.length);
 });
 
+test("an off line counts wherever it is: a conflict over the closing ---, the body, a quoted key", async () => {
+  const b = board();
+  const texts = [
+    // `git merge-file`, both sides adding the key and renaming the heading below the front matter: the first `---` is inside one side.
+    "---\ngate: npm test\n<<<<<<< ours\nclean-sweep: on\n---\n\n# Project A\n=======\nclean-sweep: off\n---\n\n# Project B\n>>>>>>> theirs\n",
+    "---\ngate: npm test\n---\n\n# Project\n\nclean-sweep: off\n",
+    '---\n"clean-sweep": off\n---\n',
+    "---\n'clean-sweep': off\n---\n",
+  ];
+  for (const text of texts) {
+    const root = repo();
+    writeFileSync(join(root, "BRAID.md"), text);
+    await b.due(root, 0);
+    assert.equal(b.roots.length, 0, JSON.stringify(text));
+  }
+  assert.equal(b.warned.length, texts.length);
+});
+
 test("a BRAID.md that isn't UTF-8 text is unreadable, so no sweep, in the checkout and on origin/main", async () => {
   const text = "---\nclean-sweep: off\n---\n";
   const b = board();

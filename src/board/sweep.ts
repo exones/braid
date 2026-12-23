@@ -22,14 +22,14 @@ export const SWEEP_LIMIT_MS = 30 * 60_000;
 const SWEEP_BY_DEFAULT: boolean = true;
 
 /**
- * What a BRAID.md's `clean-sweep:` lines say, the key in any case: on, off, nothing (null), or the value braid doesn't know. Every line
- * counts and an unknown value or `off` wins, so a key given twice or a merge conflict never sweeps what a line says not to.
+ * What a BRAID.md's `clean-sweep:` lines say, the key in any case, quoted or not: on, off, nothing (null), or the value braid doesn't know.
+ * Every line of the file counts, the body's too (no front matter parsing), and an unknown value or `off` wins, so a key given twice or a
+ * merge conflict never sweeps what a line says not to.
  */
 function sweepSetting(braidMd: string): boolean | null | { readonly unknown: string } {
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(braidMd)?.[1] ?? braidMd;
   let says: boolean | null = null;
-  for (const match of front.matchAll(/^[ \t]*clean-sweep[ \t]*:(.*)$/gim)) {
-    const raw = (match[1] ?? "").trim();
+  for (const match of braidMd.matchAll(/^\uFEFF?[ \t]*(["']?)clean-sweep\1[ \t]*:(.*)$/gim)) {
+    const raw = (match[2] ?? "").trim();
     const value = raw.replace(/^(["'])(.*)\1$/, "$2");
     if (value !== "on" && value !== "off") {
       return { unknown: raw };
