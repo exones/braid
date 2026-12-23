@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
 // asks T3 about nothing else, keeps its folders when T3 can't be read, and says what it is waiting for. Temp repositories and faked GitHub and T3 only.
@@ -37,6 +38,7 @@ async function world() {
   recordReview(r.root, "0001/A", "rev1", undefined, { folder: one, branch: null }, "review");
   recordReview(r.root, "0001/A", "rev2", undefined, { folder: two, branch: null }, "review");
   recordReview(r.root, "0002", "other-thread", undefined, { folder: mine, branch: null }, "review");
+  useStore([{ id: "coord", folder: r.root }, { id: "rev1", folder: one, parent: "coord" }, { id: "rev2", folder: two, parent: "coord" }, { id: "other-thread", folder: mine, parent: "coord" }]);
   const asked: string[] = [];
   const t3 = (_r: string, args: readonly string[]) => {
     if (args[1] === "list") {

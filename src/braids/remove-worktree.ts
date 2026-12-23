@@ -257,6 +257,9 @@ export type Removal = { readonly removed: true } | { readonly removed: false; re
 /** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
 export const BUSY = "busy, retry later";
 
+/** How every reason src/t3/thread-folders.ts gives starts: a T3 thread has the folder, or may have it. Not for the user to settle here either. */
+export const STORE_SAYS = "T3's database";
+
 const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
 
 /** The reason of the lock of the worktree at `path`, or null when it has none. */
@@ -299,10 +302,11 @@ export function setRetryPauseForTest(ms: number): void {
  * No `git submodule deinit`: it edits `submodule.<name>.*` in the repository's shared config, which de-registers the submodule in the main
  * checkout and every other worktree too. A `t3-create-` lock is lifted first (the caller has checked that no live thread uses the folder);
  * any other lock stays and is the reason. A folder that is still held (Windows' "Directory not empty") is retried once after a pause, then
- * kept as `busy, retry later`. "removed" only when the folder is gone; a later run checks again and finishes.
+ * kept as `busy, retry later`. "removed" only when the folder is gone; a later run checks again and finishes. `held` is the caller's own last
+ * check, asked right before each attempt, after the slow checks here: a reason keeps the folder (0088/K).
  */
-export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false): Removal {
-  const why = worktreeKept(root, path, safe);
+export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false, held: () => string | null = () => null): Removal {
+  const why = worktreeKept(root, path, safe) ?? held();
   if (why !== null) {
     return { removed: false, why };
   }
@@ -327,6 +331,11 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   let r = attempt();
   if (r.status !== 0 && holdsFolder.test(`${r.stderr} ${r.error ?? ""}`)) {
     pause(retryPause);
+    const now = held();
+    if (now !== null) {
+      relock();
+      return { removed: false, why: now };
+    }
     r = attempt();
   }
   git(root, ["worktree", "prune"]);

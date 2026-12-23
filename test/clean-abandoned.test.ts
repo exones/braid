@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 const { dropCommand } = (await load("../../dist/commands/moves.js")) as { dropCommand: (root: string, args: string[], src: object) => Promise<unknown> };
 
@@ -83,20 +84,22 @@ test("keep: a Dropped strand's checkout with uncommitted work", async () => {
 test("keep: a Dropped strand's locked checkout, and one a running thread uses", async () => {
   const { root, env, tree, gh } = await abandoned();
   git(root, "worktree", "lock", "--reason", "someone's", tree("B"));
-  const running = [{ threadId: "w-c", status: "running", title: "worker", worktreePath: tree("C"), branch: "braid/0001/C-third" }];
+  const running = [{ threadId: "w-c", status: "running", title: "worker" }];
+  useStore([{ id: "w-c", folder: tree("C"), run: "running" }]);
   await drop(root, "0001/C", gh);
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh, t3: t3(running) }, env);
   assert.match(out, /skip 0001\/B: .*\(dropped\): worktree not removed/);
-  assert.match(out, /skip 0001\/C: .*\(dropped\): running thread w-c uses the checkout/);
+  assert.match(out, /skip 0001\/C: .*\(dropped\): T3's database has it as the checkout of thread w-c/);
   assert.ok(existsSync(tree("B")) && existsSync(tree("C")));
   assert.ok(!gone(root, "braid/0001/B-second-one") && !gone(root, "braid/0001/C-third"));
 });
 
-test("keep: a closed PR's checkout that T3 lists for an idle thread, while its item goes on", async () => {
+test("keep: a closed PR's checkout that an idle thread has, while its item goes on", async () => {
   const { root, env, tree, gh } = await abandoned();
-  const idle = [{ threadId: "w-c", status: "idle", title: "worker", worktreePath: tree("C"), branch: "braid/0001/C-third" }];
+  const idle = [{ threadId: "w-c", status: "idle", title: "worker" }];
+  useStore([{ id: "w-c", folder: tree("C") }]);
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh, t3: t3(idle) }, env);
-  assert.match(out, /skip 0001\/C: .*\(PR #7 closed without a merge\): T3 lists it as the checkout of thread w-c/);
+  assert.match(out, /skip 0001\/C: .*\(PR #7 closed without a merge\): T3's database has it as the checkout of thread w-c/);
   assert.ok(existsSync(tree("C")));
 });
 
