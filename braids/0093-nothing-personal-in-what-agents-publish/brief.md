@@ -11,7 +11,7 @@ autonomy: free
 
 ## Goal
 
-braid is a public repository, and so are its record branches. Everything braid's agents write there is published. This braid keeps personal or private data of the user, their machine and their network out of it: a rule in the skills and a test, a clean current tree on `main`, and commands that refuse such details in the text they publish. The user's words, the PM's scan and the history-rewrite analysis are in [background.md](background.md). Programme pm/autonomous-dev-machine, plan row P44.
+braid is a public repository, and so are its record branches. Everything braid's agents write there is published. This braid keeps personal or private data of the user, their machine and their network out of it: a rule in the skills and a test, a clean current tree on `main`, and commands that refuse such details in the text they publish. The user's words and the PM's scan are in [background.md](background.md). Programme pm/autonomous-dev-machine, plan row P44.
 
 - 0093/A: the reviewer rule, the cleanup of the tree and the home folder path test: the story the user approved on 2026-12-21, unchanged.
 - 0093/B: the record commands refuse private details, the user's idea 2026-11-29-bii6, added on 2026-12-22.
@@ -21,12 +21,12 @@ braid is a public repository, and so are its record branches. Everything braid's
 - It grew from a story into two strands on the PM's Go of 2026-12-22. 0093/A goes into `main` first, through an early PR from this braid's branch; 0093/B starts after 0097/C is in `main` and comes with the final PR.
 - No docs strand: both strands update the docs they make untrue in their own PR, and only the command reference and the decisions record are expected to change.
 - The user merges the PRs into `main`: the braid changes skills.
-- Identifiers are described generically in briefs, logs, reports, PR text and board asks. Git history is not rewritten; that is the user's separate decision.
+- Identifiers are described generically in briefs, logs, reports, PR text and board asks. Git history isn't rewritten.
 - Related to 0092 (Shorter skills: a small core, rules in code, a light path, Backlog on `main`): it later shrinks the same skills. This braid merges first; 0092 keeps the rule.
 
 ## Out of scope
 
-- `BRAID.md`, `AGENTS.md`, `CLAUDE.md`, and the provider name.
+- `BRAID.md`, `AGENTS.md`, `CLAUDE.md`.
 - Rewriting Git history, and cleaning what the record branches already hold.
 
 ## Completion

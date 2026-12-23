@@ -2,7 +2,7 @@ Personal data now blocks a review, the tree is clean of this machine's identifie
 
 - **Skills.** braid-reviewer has a "Private data" check that always applies and lists the kinds of data; a hit anywhere in the PR's text or diff is in the blocking bar. braid-worker and braid each have one line pointing to it.
 - **Test.** `test/banned-words.test.ts` also fails on a home folder path with the user's name, in every slash form. It holds only the name's SHA-256; made-up and longer names pass.
-- **Tree.** The home folder path became `~` in the same way everywhere, run files included. The machine name, the account, two tailnet addresses, the real name and the work email note became neutral words or went.
+- **Tree.** The home folder path became `~` in the same way everywhere, run files included. The machine name, the account, two tailnet addresses, the real name and a note about an email became neutral words or went.
 
 Validation: the counting script on this branch gives 0 for each kind cleaned; the gate passes. Details under Verified.
 
