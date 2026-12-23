@@ -1,0 +1,27 @@
+{
+  "code": "q-yww5",
+  "item": "0097/B",
+  "kind": "decision",
+  "text": "Allow one more small fix round on 0097/B (braid clean ends in seconds, #656)? After its 60 s limit, clean can keep asking T3 and end late; nothing is deleted wrongly",
+  "context": "Project braid, programme of the board and its commands. Strand 0097/B (braid clean ends in seconds), PR #656 into the braid branch, not into main. It makes \"braid clean <id>\" end quickly and safely: it never waits on T3 past a limit and never deletes a folder, record or branch it can't be sure about.\n\nWhy this is asked: the user allowed a third fix round (crunchy-carrot-iue6). That round fixed all three earlier findings. The fresh review of the new commit found one new blocking point, and a further round needs a decision.\n\nThe point: clean gives T3 60 seconds and then goes on without it. One T3 read, the list of all threads over the sign-in, isn't told when that limit passes. When T3 is slow and the braid's own T3 read fails first, that list keeps asking T3 for page after page, and the command doesn't exit until it finishes. The brief and docs/cli.md both say clean starts no T3 call after the limit. Nothing is deleted wrongly by it: the command only ends later than promised. The same gap is on main today. The coordinator checked it in the code; nobody has run it.\n\nThe proposed round is small: hand the limit's stop signal to that list, with a test that a slow list makes no request after the limit. Two of the review's suggestions go along: a T3 answer without a thread counts as an error instead of \"no such thread\" (clean could otherwise drop a record), and one sentence in docs/cli.md about folders on a mounted drive.\n\nChecked: the review of the changes since the last reviewed commit, and the type check. The full test suite is still running in CI. No local tests ran for this commit, as the user stopped them.\n\nThe answer unblocks 0097/B and, after it, 0097/K (A clean by id asks T3 only about its own threads), 0097/G and 0097/F (docs).",
+  "options": [
+    "One more small round",
+    "Fix only the late ending",
+    "Stop 0097/B here"
+  ],
+  "words": "ancient monkey",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T12:27:24.497Z",
+      "by": "coordinator"
+    }
+  ]
+}
