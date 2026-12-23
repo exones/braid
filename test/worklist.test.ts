@@ -455,6 +455,15 @@ test("at each cancel the message is saved as taking and its id is in the second 
   assert.deepEqual(seen, Array(12).fill(["taking", true]));
 });
 
+test("the second file gone in the middle of a refresh: what this sweep cancelled is still listed", async () => {
+  const t3 = fakeT3();
+  ids(12).forEach((r) => t3.agent(r));
+  const b = boardOver(t3);
+  t3.hook.on = (name) => void (name === "t3_queue" && rmSync(b.file().replace(/\.jsonl$/, ".cancelled.jsonl"), { force: true }));
+  await b.refresh(0);
+  assert.deepEqual(Object.values(b.states()), Array(12).fill("open"));
+});
+
 test("a state of T3's that braid doesn't know: listed, and later sweeps go on", async () => {
   const t3 = fakeT3();
   ids(12).forEach((r) => t3.agent(r));
@@ -773,11 +782,11 @@ test("braid worklist lists by braid, newest first, older ones marked, whether it
   store.changeNow(TH, () => [{ kind: "note", run: "w", at: at(9).toISOString(), role: "pm", who: "p" }, entry("x1", "0002", 1), entry("x2", "0003", 3), entry("x3", "0002", 2), entry("x4", null, 0), entry("x5", "0002", 0, "y".repeat(24_100))]);
   const run = (args: string[], more = {}): string => worklistCommand("r", args, { store, env: OWN, now: () => at(10), held: (_r: string, who: any) => who.who === "p", ...more });
   const out = run([]);
-  assert.match(out, /First look for a hold or a Go in all of it, the older ones too, and follow the newest/);
+  assert.match(out, /First look for a hold or a Go in all of it, the older and the shortened ones too, and follow the newest/);
   assert.match(out, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d: 5 open\nTaken from the queue: 5 at \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\nThis thread is held: read and note, act on nothing until Go\./);
   assert.deepEqual([...out.matchAll(/^Braid (\d+)|^(No braid)|text (x\d)/gm)].map((m) => m[1] ?? m[2] ?? m[3]), ["0003", "x2", "0002", "x3", "x1", "No braid", "x4"]);
   assert.equal([...out.matchAll(/\] older, sent/g)].length, 2);
-  assert.match(out, new RegExp(`24100 characters, not shown here: braid worklist ${W.shortId("x5")}`));
+  assert.match(out, new RegExp(`\\n    y{160}…\\n    \\(shortened, 24100 characters; the whole text: braid worklist ${W.shortId("x5")}\\)`));
   assert.match(run([W.shortId("x5")]), /yyyy/);
   assert.equal(run(["done", W.shortId("x1"), "x2"]), "2 entries marked done; 3 still open\n");
   assert.equal(run(["done", "x1"]), "0 entries marked done; 3 still open\n");
@@ -786,6 +795,16 @@ test("braid worklist lists by braid, newest first, older ones marked, whether it
   assert.throws(() => run(["done", "nope"]), /no entry nope/);
   assert.throws(() => run([], { env: {} }), /needs --thread/);
   assert.match(run([], { held: () => null }), /Whether this thread is held can't be read/);
+});
+
+test("a hold among the shortened entries of a long list still shows its first line", () => {
+  const store = W.worklistStore({ home: mkdtempSync(join(scratch, "home-")) });
+  const entry = (run: string, min: number, text: string) => ({ kind: "entry", run, thread: "mcp:s", braid: "0002", sent: at(min).toISOString(), at: at(60).toISOString(), text, state: "open" });
+  const news = Array.from({ length: 30 }, (_, i) => entry(`n${i}`, 10 + i, `news ${i}\n${"z".repeat(990)}`));
+  store.changeNow(TH, () => [entry("hold", 1, `\nHold: stop at the next border\n${"why ".repeat(300)}`), ...news]);
+  const out: string = worklistCommand("r", [], { store, env: OWN, held: notHeld });
+  assert.ok(out.includes(`    Hold: stop at the next border\n    (shortened, 1231 characters; the whole text: braid worklist ${W.shortId("hold")})`), out.slice(-600));
+  assert.doesNotMatch(out, /why why/);
 });
 
 test("the command marks entries done while the board writes: no line of either is lost", async () => {

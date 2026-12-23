@@ -78,7 +78,7 @@ Needs the user: `scope`: the item is about three times its expected size ("Size"
 ## Verified
 
 - The worker gate (`braid gate`, the type check of `src` and `web`): exit 0.
-- `test/worklist.test.ts`, alone, after `npm run build`: 36 of 36, with a test for each failure mode in the brief.
+- `test/worklist.test.ts`, alone, after `npm run build`: 38 of 38, with a test for each failure mode in the brief.
 - The new tests fail without their protection, each removed once from the built code: the sweep lock; its check before cancelling and judging; judging by the noted ids (two boards at once); the newline after a torn line; the note before the cancel; the save before the cancel; the gate ignoring the worklist message. 7 of 7 failed as they should (log, `Measured:`).
 - `test/board-queue.test.ts` (0196/A's, unchanged), alone: 13 of 13.
 - `braid check`: braids OK.

@@ -28,6 +28,12 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 const stamp = (at: Date): string => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
 const when = (iso: string): string => (Number.isNaN(Date.parse(iso)) ? iso : stamp(new Date(iso)));
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** How much of a shortened message's first line is shown. */
+const HEAD_LIMIT = 160;
+const headOf = (text: string): string => {
+  const line = text.trimStart().split(/\r?\n/, 1)[0] ?? "";
+  return line.length > HEAD_LIMIT ? `${line.slice(0, HEAD_LIMIT)}…` : line;
+};
 const time = (e: Entry): number => Date.parse(e.sent) || 0;
 
 function heldNow(root: string, who: NonNullable<Worklist["who"]>, now: Date): boolean | null {
@@ -72,7 +78,7 @@ function listText(list: Worklist, shown: readonly Entry[], all: boolean): string
     group.forEach((e, i) => {
       const marks = [...(i > 0 && braid !== "" ? ["older"] : []), ...(all ? [e.state === "taking" ? "on its way" : e.state] : []), ...(e.restored ? ["restored, may be done"] : [])];
       lines.push(`[${e.id}] ${marks.map((m) => `${m}, `).join("")}sent ${when(e.sent)}${e.thread === null ? "" : ` by ${e.thread}`}`);
-      lines.push(full.has(e.run) ? e.text.trimEnd().replace(/^/gm, "    ") : `    (${e.text.length} characters, not shown here: braid worklist ${e.id})`);
+      lines.push(full.has(e.run) ? e.text.trimEnd().replace(/^/gm, "    ") : `    ${headOf(e.text)}\n    (shortened, ${e.text.length} characters; the whole text: braid worklist ${e.id})`);
     });
   }
   if (list.broken.length > 0) {
@@ -175,7 +181,7 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
     ...(taken.size === 0 ? [] : [`Taken from the queue: ${[...taken].sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => `${n} at ${when(t)}`).join(", ")}`]),
     ...(held === true ? ["This thread is held: read and note, act on nothing until Go."] : held === null ? ["Whether this thread is held can't be read: check before you act."] : []),
     ...(taking === 0 ? [] : [`${taking} more ${taking === 1 ? "is" : "are"} on ${taking === 1 ? "its" : "their"} way: run it once more.`]),
-    ...(open.length === 0 ? [] : ["First look for a hold or a Go in all of it, the older ones too, and follow the newest before you handle anything else."]),
+    ...(open.length === 0 ? [] : ["First look for a hold or a Go in all of it, the older and the shortened ones too, and follow the newest before you handle anything else."]),
     ...listText(list, all ? [...list.entries.values()] : open, all),
     ...(open.length === 0 ? [] : ["", "Then the newest state per braid first: an older message never overrules a newer one. Mark what you dealt with: braid worklist done <ids>"]),
   ];

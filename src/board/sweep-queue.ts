@@ -228,9 +228,9 @@ export function queueSweeper(o: SweepOptions): Waker {
       if (after === null) {
         return;
       }
-      /** Whether a cancel of the board's may be what cancelled it: each is noted before it goes out. */
+      /** Whether a cancel of the board's may be what cancelled it: each is noted before it goes out, and this sweep's count even if the second file has just gone. */
       const noted = store.cancelled(thread).runs;
-      const ours = (run: string): boolean => !known || noted.has(run);
+      const ours = (run: string): boolean => !known || noted.has(run) || due.includes(run);
       const next = (e: Entry): Line | null => {
         const r = after.get(e.run);
         if (r === undefined) {
