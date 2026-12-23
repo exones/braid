@@ -514,7 +514,7 @@ const REFUSALS = {
 } as const;
 
 for (const [call, refuse] of Object.entries(REFUSALS)) {
-  test(`${call} refused for the rate limit: queue, release and edit --status Done refuse, change nothing and name the reset`, async () => {
+  test(`${call} refused for the rate limit: accept, queue, release, clean and edit --status Done refuse, change nothing and name the reset`, async () => {
     // A batch is asked for more than eight items.
     const more = call === "a batch" ? 12 : 0;
     const tip = (root: string): string => git(root, "rev-parse", "pm/demo").toString();
@@ -525,6 +525,14 @@ for (const [call, refuse] of Object.entries(REFUSALS)) {
     const subject = call === "a batch" ? "0012" : "0016";
     assert.match(await refusal(() => Q.queueCommand(q.w.root, [subject], queueOpts(gh))), RESETS);
     assert.equal(tip(q.w.root), before);
+    const a = inState("open", more);
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    assert.match(await refusal(() => acceptCommand(a.w.root, [subject, "--review", LINK, "--thread", "mcp:launch:abcdef0123"], { ...a.w.opts, gh: refuse(a.gh), t3: a.t3 })), RESETS);
+    const c = inState("open", more);
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    assert.match(await refusal(() => Clean.cleanCommand(c.w.root, [subject], { gh: refuse(c.gh), t3: c.t3 })), RESETS);
     const e = inState("open", more);
     assert.match(await refusal(() => Edit.editItem(e.w.root, [subject, "--status", "Done"], refuse(e.gh))), RESETS);
     const r = inState("open", more);
@@ -538,16 +546,6 @@ for (const [call, refuse] of Object.entries(REFUSALS)) {
     }
   });
 }
-
-test("accept and clean refuse a list refused for the rate limit and name the reset", async () => {
-  const p = project(0);
-  const gh = REFUSALS["the list"](p.gh);
-  resetGithubMemory();
-  Accepted.resetAcceptedPrs();
-  assert.match(await refusal(() => acceptCommand(p.w.root, ["0001/A", "--head", p.w.headOf("braid/0001/A-first"), "--merge", "--review", LINK, "--thread", "mcp:launch:abcdef0123"], { ...p.w.opts, gh })), RESETS);
-  resetGithubMemory();
-  assert.match(await refusal(() => Clean.cleanCommand(p.w.root, ["0001"], { gh, t3: p.t3 })), RESETS);
-});
 
 test("a command that only prints says what it couldn't read", () => {
   const p = project(0);
