@@ -604,6 +604,50 @@ test("a signed-in read that runs out of time says how many pages and rows it got
   assert.match(said.join(), /^no answer within 0\.5 s; got \d+ list pages, \d+ of \d+ rows$/);
 });
 
+test("the board's list of settled threads, which is only shown, is taken as it came though its total changes on every read", async () => {
+  const w = world();
+  // The braid's coordinator is the oldest of 30 settled threads, so on the list's second page.
+  const threads = [thread("coord", "🧵 proj 0001 coordinator: x", 0, { settled: true }), ...Array.from({ length: 29 }, (_, i) => thread(`old-${i}`, "x", 1 + i, { settled: true }))];
+  const t3 = await mockWorld(w.root, threads);
+  try {
+    let reads = 0;
+    const client = await t3.signIn();
+    const changing = {
+      ...client,
+      callTool: async (tool: string, args: any) => {
+        const out: any = await client.callTool(tool, args);
+        return tool === "t3_thread_list" && args.settled === true ? { ...out, total: out.total + reads++ } : out;
+      },
+    };
+    let fell = 0;
+    const hub = mcp.boardT3({ client: () => changing, warn: () => {} });
+    const out = await hub.project(w.root).read(async () => {
+      fell += 1;
+      return { status: { state: "ok" }, threads: new Map() };
+    });
+    assert.equal(fell, 0, "the command line was not needed");
+    assert.ok(out.idleCoordinators.has("0001"));
+    assert.equal(reads, 2, "each page once");
+  } finally {
+    await t3.mock.close();
+  }
+});
+
+test("signed in, another braid's sprinter that no list names is read by its id: idle it is its braid's coordinator, archived it is none", async () => {
+  const w = world();
+  const fix = (threadId: string, archived: boolean) => thread(threadId, "x", 1, { relationshipToParent: "subagent", settled: true, archived });
+  recordReview(w.root, "0001", "spr-idle", undefined, null, "sprinter");
+  recordReview(w.root, "0002", "spr-gone", undefined, null, "sprinter");
+  const t3 = await mockWorld(w.root, [fix("spr-idle", false), fix("spr-gone", true)]);
+  try {
+    const out = await readSnapshot(w.root, { run: () => assert.fail("no command line"), signIn: t3.signIn });
+    assert.deepEqual([out.idleCoordinators.has("0001"), out.idleCoordinators.has("0002")], [true, false]);
+    assert.deepEqual(t3.reads().sort(), ["spr-gone", "spr-idle"]);
+  } finally {
+    await t3.mock.close();
+  }
+});
+
 function require_t3(): any {
   return t3Module;
 }

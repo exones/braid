@@ -19,6 +19,8 @@ const { pauseCommand, resumeHoldCommand, resumeLimitCommand }: any = await load(
 const { resumeAction }: any = await load("../dist/commands/board.js");
 const { pausedNow, programmeHeld }: any = await load("../dist/board/wake.js");
 const { planOf, readPlansSync }: any = await load("../dist/board/plans.js");
+const { recordReview }: any = await load("../dist/braids/reviews.js");
+const { mainCheckout }: any = await load("../dist/board/t3.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-holds-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -312,4 +314,23 @@ test("a release that changes nothing records nothing; a braid's own go names the
   pauseCommand(own, ["0061", "--hold", "own", "--thread", CO], { now: NOW });
   assert.match(await resume(own, ["0061"]), /^0061 resumed: cleared Held: “own”.*; it stays held with its programme pm\/p\n[^]*still held, nothing sent for: 0061/);
   assert.equal(holdsAt(own, readPlansSync(own)).get("0061").via, "programme");
+});
+test("signed in, a programme's go leaves a braid out of the line while its recorded worker runs in another T3 project (0097/O)", async () => {
+  const root = project(heldText());
+  recordReview(root, "0061", "elsewhere", undefined, null, "worker");
+  const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
+  const client = {
+    call: async () => ({}),
+    callTool: async (tool: string, args: any) => {
+      if (tool === "t3_project_list") {
+        return { projects: [{ id: "p1", workspaceRoot: mainCheckout(root) }] };
+      }
+      if (tool === "t3_thread_list") {
+        return { threads: rows.filter((t) => (args.allProjects === true || t.projectId === args.projectId) && (args.includeSubagents === true || t.relationshipToParent !== "subagent")) };
+      }
+      return { thread: { ...rows[0], worktreePath: null, branch: null, pendingRequestCount: 0 }, recentRuns: [] };
+    },
+  };
+  await resume(root, ["--programme", "p"], { signIn: async () => client });
+  assert.deepEqual(readPlansSync(root)[0].plan.queue.map((e: any) => e.braid), ["0062"]);
 });

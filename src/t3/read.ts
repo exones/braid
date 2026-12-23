@@ -1,10 +1,11 @@
 // The CLI's T3 read over the stored sign-in (0097/A): the snapshot the board's signed-in read builds (`snapshotOf`), from T3's MCP tools
 // instead of `t3 thread list` (50 s in this repository, 131 s in a big one) and one `t3 thread show` per thread. The lists a command needs
-// (`listAsked`, 0097/O), and a `t3_thread_read` only for a thread that works, or one of the command's own item or braid that no list names.
+// (`listAsked`, 0097/O), and a `t3_thread_read` only for a thread that works, or one no list names that is a sprinter's or of the command's
+// own item or braid.
 // It finds what the command line finds (0097/J); a list cut short or a refused read is no answer. Null when there is no sign-in (`access: cli`, signed out, expired), T3
 // refuses or doesn't answer within its budget, or the read is cancelled: the caller then reads with the `t3` command line as before.
 import { listAsked, pendingQuestions, projectIdAt, type ListTally } from "../board/t3-mcp.js";
-import { loadReviews } from "../braids/reviews.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { CANCELLED, inScope, readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
@@ -47,11 +48,13 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
     }
     const listed = new Map(rows.flatMap((t) => (str(t["threadId"]) === null ? [] : [[str(t["threadId"]) as string, t] as const])));
     const newest = (t: Json): string => `${str(t["updatedAt"]) ?? ""} ${str(t["threadId"]) ?? ""}`;
-    // The same rows as `t3 thread list` gives. The subagents stay out, so a pending subagent task counts as work here exactly when it does there.
-    const named = [...listed.values()].filter((t) => t["relationshipToParent"] !== "subagent").sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
-    // A recorded thread no list names is settled and not live, so it doesn't work; one of the command's own item or braid is read by its id all the same.
+    // The same rows as this project's `t3 thread list` gives. The subagents stay out, so a pending subagent task counts as work here exactly when it does there.
+    const named = [...listed.values()].filter((t) => t["projectId"] === id && t["relationshipToParent"] !== "subagent").sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
+    // A recorded thread no list names, wherever it runs, is settled and not live, so it doesn't work; one of the command's own item or braid is
+    // read by its id all the same, and so is a sprinter's: idle it is still its braid's coordinator, archived or unknown it is none.
     const mine = only ?? options.own;
     const own = new Set(mine === undefined ? [] : reviews.filter((r) => inScope(mine, r.id)).map((r) => r.thread));
+    const sprinters = new Set(reviews.filter((r) => childRole(r) === "sprinter").map((r) => r.thread));
     const asked = tallied(prs, tally);
     // The checks are GitHub's: a read that hit its limit stops waiting for them.
     const cancelled = new Promise<null>((done) => signal.addEventListener("abort", () => done(null), { once: true }));
@@ -68,7 +71,7 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
       ...(tally === undefined ? {} : { planned: (shows: number) => void (tally.shows = shows) }),
       show: async (thread): Promise<Where | null> => {
         const row = listed.get(thread);
-        if (row === undefined && !own.has(thread)) {
+        if (row === undefined && !own.has(thread) && !sprinters.has(thread)) {
           answered();
           return where({ status: "idle" }, null, null);
         }

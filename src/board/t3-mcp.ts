@@ -51,8 +51,11 @@ export interface ListTally {
  * pages is read a thread can move to the front, unseen: the first page is read again. One that leaves shifts the rest, which a changed
  * `total` shows: the list is read once more. A list that is cut short or doesn't add up throws: a part of it is no answer (0097/J).
  * Without a `total` a list that doesn't end in `MAX_PAGES` is cut off.
+ *
+ * `strict` is this check against `total`, for a list something is decided by. A list that is only shown (the board's settled threads,
+ * about 90 pages in a large project, where one settles meanwhile) is taken as it came.
  */
-async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>, tally?: ListTally): Promise<Json[]> {
+async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>, tally?: ListTally, strict = true): Promise<Json[]> {
   const far = { rows: 0, total: 0 };
   tally?.lists.push(far);
   const fail = (why: string, code: string): McpError => new McpError("error", `T3 MCP tool ${tool}: ${why}`, code);
@@ -90,7 +93,7 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
         throw fail(`the list didn't end after ${read} pages`, LIST_CUT_OFF);
       }
     } while (cursor !== undefined);
-    if (totals.size === 0) {
+    if (!strict || totals.size === 0) {
       return [...seen.values()];
     }
     let all = seen;
@@ -115,10 +118,10 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
 }
 
 /** The live threads of every project, subagents included. */
-export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
+export const listLive = (client: McpClient, tally?: ListTally): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] }, tally);
 
 /** The unsettled threads of every project, subagents included: the tidy step's list (src/board/tidy.ts). */
-export const listUnsettled = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false });
+export const listUnsettled = (client: McpClient, tally?: ListTally): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false }, tally);
 
 /** T3's project id of a repository's main checkout; null when T3 has no project there. */
 export async function projectIdAt(client: McpClient, root: string): Promise<string | null> {
@@ -127,15 +130,16 @@ export async function projectIdAt(client: McpClient, root: string): Promise<stri
 }
 
 /**
- * The threads of one project a command's signed-in read asks for, not every thread it ever had (0097/O): all that are no subagent
- * (titles, idle coordinators), the unsettled ones and the live ones, the last two with subagents. Every thread that works is among them:
- * T3 settles none with a run, a request or awaited background work, settling ends what else it had, and a new message unsettles
- * it. The live list is read last, so it has a thread that started while the others were read; where rows repeat, its row counts.
+ * The threads a command's signed-in read asks for, not every thread a project ever had (0097/O): the project's that are no subagent
+ * (titles, idle coordinators), then the unsettled and the live ones of every project, subagents included, because an agent braid
+ * recorded may run in another one. Every thread that works is among them: T3 settles none with a run, a request or awaited
+ * background work, settling ends what else it had, and a new message unsettles it. (No list names a side chat or a workflow step;
+ * braid launches neither.) The live list is read last, so it has a thread that started while the others were read; where rows
+ * repeat, its row counts.
  */
 export async function listAsked(client: McpClient, projectId: string, tally?: ListTally): Promise<Json[]> {
-  const list = (args: Readonly<Record<string, unknown>>): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { projectId, ...args }, tally);
-  const [top, unsettled] = await Promise.all([list({ includeSubagents: false }), list({ includeSubagents: true, settled: false })]);
-  const live = await list({ includeSubagents: true, statuses: [...LIVE_STATUSES] });
+  const [top, unsettled] = await Promise.all([pages(client, "t3_thread_list", "threads", { projectId, includeSubagents: false }, tally), listUnsettled(client, tally)]);
+  const live = await listLive(client, tally);
   return [...new Map([...top, ...unsettled, ...live].map((r) => [idOf(r) ?? r, r])).values()];
 }
 
@@ -350,7 +354,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
       }
       const began = now();
       fullAt = began; // a `braids/` change while it is read asks for another one
-      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled });
+      // The settled list is only shown: it isn't checked against its `total`, which changes whenever a thread settles meanwhile (0097/O).
+      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled }, undefined, !settled);
       const unsettled = await list(false);
       const settled = settledListed ? null : await list(true);
       if (settled !== null) {
