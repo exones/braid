@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { cleanCommand, git, load, repo, src } from "./support/start-fixtures.ts";
 
 // 0088/Q: a worktree or a clone inside a folder git ignores. `git status` of the checkout around it says nothing of it, and `git worktree remove --force`
-// deletes it. Real repositories in the scratch folder; `nested/`, `linked` and `node_modules` are ignored in every one of them.
+// deletes it. Real repositories in the scratch folder; `nested/`, `linked`, `node_modules` and `dist/` are ignored in every one of them.
 
 const { worktreeKept, publicWhy } = (await load("../../dist/braids/remove-worktree.js")) as { worktreeKept: (root: string, path: string) => string | null; publicWhy: (why: string) => string };
 const { spyOnGit } = (await load("../../dist/braids/gitio.js")) as { spyOnGit: (observer: ((args: readonly string[]) => void) | undefined) => void };
@@ -16,7 +16,7 @@ const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
 const prs = [{ number: 5, url: "https://github.com/o/r/pull/5", state: "MERGED", headRefName: "braid/0001/A-first", statusCheckRollup: [], mergedAt: "2026-11-14T00:00:00Z" }];
 const BY_ID = ["0001/A"];
 const WHOLE: string[] = [];
-const IGNORE = "nested/\nlinked\nnode_modules\n";
+const IGNORE = "nested/\nlinked\nnode_modules\ndist/\n";
 
 /** Strand A (merged) with its worktree `item`, the unrecorded checkout `loose`, and `lib`, the URL of another repository's remote with one commit. */
 function scene() {
@@ -68,6 +68,7 @@ async function stays(w: Scene, args: string[], why: RegExp): Promise<void> {
     assert.ok(existsSync(join(w.item, "BRAID.md")), out);
   }
 }
+const asks = /ask(ed)? you|cleanup request/;
 async function goes(w: Scene, args: string[]): Promise<void> {
   const out = await run(w, [...args, "--yes"]);
   assert.match(out, /^removed 0001\/A: worktree /m, out);
@@ -83,9 +84,10 @@ test("a worktree of the repository in an ignored folder keeps the finished workt
       if (work) {
         dirty(inner);
       }
-      await stays(w, args, /the worktree \S*nested\/deep\/inner is inside it/i);
+      await stays(w, args, /another worktree of this repository is inside it: \S*nested\/deep\/inner/i);
       assert.equal(existsSync(join(inner, "UNSAVED.txt")), work);
       assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "another worktree of this repository is inside it");
+      assert.doesNotMatch(await run(w, [...args, "--yes"]), asks, "the inner one's own rules settle it");
       git(w.root, "worktree", "remove", "--force", inner);
       await goes(w, args);
     }
@@ -221,4 +223,99 @@ test("a half-deleted worktree and a folder git no longer lists stay for a clone 
   const out = await run(w, ["--yes"]);
   assert.match(out, /^removed orphan folder .*t3-loose /m, out);
   assert.ok(!existsSync(w.item) && !existsSync(w.loose), out);
+});
+
+/** `dist/.gitkeep`, tracked in the checkout at `dir` though `dist/` is ignored, and `dist/` a repository of its own that has it in a commit on no remote. */
+function siteIn(dir: string): string {
+  const dist = join(dir, "dist");
+  mkdirSync(dist);
+  writeFileSync(join(dist, ".gitkeep"), "");
+  git(dir, "add", "-f", "dist/.gitkeep");
+  git(dir, ...who, "commit", "-q", "-m", "dist");
+  git(dist, "init", "-q", "-b", "main");
+  git(dist, "add", "-A");
+  git(dist, ...who, "commit", "-q", "-m", "site");
+  return dist;
+}
+
+test("a repository of its own in a folder with a tracked file keeps the worktree while it holds work, also a half-deleted one; pushed, it goes", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    for (const half of [false, true]) {
+      const w = scene();
+      const dist = siteIn(w.item);
+      git(w.item, "push", "-q", "origin", "HEAD:braid/0001-alpha");
+      const why = /the repository dist in an ignored folder has commits that are on no remote/;
+      await stays(w, args, why);
+      if (half) {
+        renameSync(join(w.item, ".git"), join(w.base, "item-git"));
+        assert.match(await run(w, [...args, "--yes"]), why);
+      }
+      assert.ok(existsSync(join(dist, ".git", "HEAD")));
+      git(w.base, "init", "-q", "--bare", "-b", "main", "site.git");
+      git(dist, "remote", "add", "origin", pathToFileURL(join(w.base, "site.git")).href);
+      git(dist, "push", "-q", "origin", "main");
+      await goes(w, args);
+    }
+  }
+});
+
+test("a repository of its own in a folder of a submodule with a tracked file keeps the worktree", () => {
+  const w = scene();
+  git(w.item, "-c", "protocol.file.allow=always", "submodule", "add", "-q", w.lib, "sub");
+  const sub = join(w.item, "sub");
+  ignore(git(sub, "rev-parse", "--path-format=absolute", "--git-dir"));
+  siteIn(sub);
+  git(sub, "push", "-q", "origin", "HEAD:main");
+  git(w.item, "add", "-A");
+  git(w.item, ...who, "commit", "-q", "-m", "sub");
+  assert.match(worktreeKept(w.root, w.item) ?? "", /^the repository sub\/dist in an ignored folder has commits that are on no remote/);
+});
+
+test("a clone in an ignored folder with a worktree of its own outside the folder keeps the worktree, until that one is gone", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    const w = scene();
+    const inner = clone(w, w.item, "nested", "lib");
+    // One inside the folder is judged where it lies.
+    git(inner, "worktree", "add", "-q", "--detach", join(w.item, "nested", "side"));
+    assert.equal(worktreeKept(w.root, w.item), null, "the control");
+    const outside = join(w.base, "elsewhere");
+    git(inner, "worktree", "add", "-q", "--detach", outside);
+    commit(outside);
+    await stays(w, args, /the repository nested\/lib in an ignored folder has a worktree of its own outside the folder \(\S*elsewhere\)/i);
+    assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "a repository in an ignored folder of it has a worktree of its own outside the folder");
+    assert.equal(git(outside, "log", "-1", "--format=%s"), "only here");
+    // Its record stays in the clone; a worktree that is gone doesn't count.
+    rmSync(outside, { recursive: true, force: true });
+    await goes(w, args);
+  }
+});
+
+test("a submodule with a worktree of its own outside the folder keeps the worktree", () => {
+  const w = scene();
+  git(w.item, "-c", "protocol.file.allow=always", "submodule", "add", "-q", w.lib, "sub");
+  git(w.item, ...who, "commit", "-q", "-m", "sub");
+  git(join(w.item, "sub"), "worktree", "add", "-q", "--detach", join(w.base, "elsewhere"));
+  assert.match(worktreeKept(w.root, w.item) ?? "", /^submodule sub has a worktree of its own outside the folder/);
+});
+
+test("a fresh git init without a file or a commit in an ignored folder goes with the worktree; with a file it keeps it", async () => {
+  const w = scene();
+  const at = join(w.item, "nested", "new");
+  mkdirSync(at, { recursive: true });
+  git(at, "init", "-q");
+  dirty(at);
+  assert.match(worktreeKept(w.root, w.item) ?? "", /the repository nested\/new in an ignored folder has uncommitted changes/);
+  rmSync(join(at, "UNSAVED.txt"));
+  await goes(w, BY_ID);
+});
+
+test("the root temp/ is disposable when git ignores it too: a clone in it goes, a worktree of the repository in it keeps the folder", async () => {
+  const w = scene();
+  writeFileSync(join(w.root, ".git", "info", "exclude"), `${IGNORE}/temp/\n`);
+  dirty(clone(w, w.item, "temp", "run", "lib"));
+  const inner = join(w.item, "temp", "inner");
+  git(w.root, "worktree", "add", "-q", "--detach", inner, "origin/main");
+  await stays(w, BY_ID, /another worktree of this repository is inside it: \S*temp\/inner/i);
+  git(w.root, "worktree", "remove", "--force", inner);
+  await goes(w, BY_ID);
 });

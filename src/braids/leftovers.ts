@@ -203,7 +203,7 @@ export function folderTree(common: string, folder: string): { readonly tree: str
   }
 }
 
-/** Why a repository in an ignored folder of the orphan `folder` keeps it, or null (0088/Q). Without an index git names every ignored folder, those with a tracked file too. */
+/** Why a repository in an ignored folder of the orphan `folder` keeps it, or null (0088/Q). Without an index git names every ignored folder. One with a tracked file never gets here: `folderTree` leaves that file out, so no commit matches. */
 function ignoredWork(common: string, folder: string): string | null {
   const tmp = mkdtempSync(join(tmpdir(), "braid-orphan-"));
   try {
@@ -219,7 +219,7 @@ function ignoredWork(common: string, folder: string): string | null {
         tops.push(p);
       }
     }
-    return ignoredRepository([{ dir: folder, name: "", folders: tops.map((p) => p.slice(0, -1)) }]);
+    return ignoredRepository(folder, [{ dir: folder, name: "", folders: tops.map((p) => p.slice(0, -1)), tracked: [], scratch: true }]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
