@@ -3,6 +3,7 @@
 // written lately, a git repository inside, a folder another project may use, and anything that can't be read. Scratch homes and repositories only.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -410,4 +411,82 @@ test("the record of what was deleted: an entry that can't be recorded isn't dele
   assert.deepEqual(P.readPruned(root).map((p: any) => p.name), ["0003", "0002"]);
   writeFileSync(P.prunedFile(root), JSON.stringify([null, 3, { name: "x" }, entry("0004", 0)]));
   assert.deepEqual(P.readPruned(root).map((p: any) => p.name), ["0004"]);
+});
+
+test("a citation with a pattern or an ellipsis after a folder keeps the files it may mean; a file no text cites goes", () => {
+  const cited = ["ell/a.png", "dots/x/gate.log", "count/a.png", "set/1.log", "gate-2.log"].map((f) => `0005/${f}`);
+  const gone = ["0005/other/a.png", "0005/uncited.log"];
+  const h = home("proj", [...cited, ...gone]);
+  const p = "artifacts/proj/0005";
+  const root = project();
+  // Only in another braid's text, where no bare name helps.
+  onBranch(root, "braid/0006-open", "braids/0006-open/log.md", `${p}/ell/\u2026 ${p}/dots/.../gate.log ${p}/count/(12 files) ${p}/set/[1-3].log ${p}/gate-?.log artifacts/proj/\u2026\n`);
+  run(root, h);
+  assert.deepEqual([...cited, ...gone].map((f) => existsSync(at(h, f))), [...cited.map(() => true), ...gone.map(() => false)]);
+});
+
+const prunedEntry = (name: string) => ({ name, item: name.slice(0, 4), bytes: 1, at: new Date(NOW).toISOString(), kept: 0 });
+
+test("two runs recording at once keep every entry of both", async () => {
+  const root = project();
+  const go = join(root, "go");
+  const mod = new URL("../dist/braids/pruned-record.js", import.meta.url).href;
+  const script = `const [mod, root, go, prefix] = process.argv.slice(2);
+    const { existsSync, writeFileSync } = await import("node:fs");
+    const P = await import(mod);
+    writeFileSync(go + "." + prefix, "");
+    while (!existsSync(go)) await new Promise((done) => setTimeout(done, 5));
+    for (let i = 0; i < 60; i++) P.recordPruned(root, { name: prefix + i, item: "0005", bytes: 1, at: "${new Date(NOW).toISOString()}", kept: 0 });`;
+  // A file, not `-e --input-type=module`: the lock's worker thread inherits that flag and its script would load as a module.
+  const file = join(mkdtempSync(join(scratch, "two-")), "record.mjs");
+  writeFileSync(file, script);
+  const done = ["a", "b"].map((prefix) => {
+    const child = spawn(process.execPath, [file, mod, root, go, prefix], { stdio: ["ignore", "ignore", "inherit"] });
+    return new Promise((resolve) => child.on("close", resolve));
+  });
+  // Both loaded before either records, so they overlap.
+  for (let waited = 0; !(existsSync(`${go}.a`) && existsSync(`${go}.b`)) && waited < 60_000; waited += 20) {
+    await new Promise((next) => setTimeout(next, 20));
+  }
+  writeFileSync(go, "");
+  assert.deepEqual(await Promise.all(done), [0, 0]);
+  assert.equal(P.readPruned(root).length, 120);
+});
+
+test("a second run after a partial delete adds its entry beside the first one's; a file gone before its turn counts as removed", () => {
+  const h = home("proj", ["0005/a.txt", "0005/b.txt", "0005/gone.txt"]);
+  const root = project();
+  // Between the listing and the deletion: one file is changed, one is removed by someone else.
+  const record = (p: any) => {
+    P.recordPruned(root, p);
+    if (p.failed === undefined) {
+      utimesSync(at(h, "0005/b.txt"), new Date(), new Date(Date.now() + DAY));
+      rmSync(at(h, "0005/gone.txt"));
+    }
+  };
+  const first = run(root, h, { record });
+  assert.match(first.lines.join("\n"), /: a file was written in it meanwhile and stays$/m);
+  utimesSync(at(h, "0005/b.txt"), new Date(), new Date());
+  const second = run(root, h, { now: NOW + DAY, record: (p: any) => P.recordPruned(root, p) });
+  assert.equal(second.removed, 1);
+  assert.equal(existsSync(at(h, "0005")), false);
+  assert.deepEqual(P.readPruned(root).map((p: any) => [p.name, p.bytes, p.failed]), [["0005", 100, undefined], ["0005", 200, "a file was written in it meanwhile and stays"]]);
+  // Gone alone is no failure.
+  const other = home("proj", ["0005/a.txt", "0005/b.txt"]);
+  const r = run(project(), other, { record: () => rmSync(at(other, "0005/a.txt"), { force: true }) });
+  assert.match(r.lines.join("\n"), /^removed artifacts .*0005/);
+  assert.equal(r.removed, 1);
+});
+
+test("a record that can't be read is not written over, and the prune says which file and what to do", () => {
+  const root = project();
+  P.recordPruned(root, prunedEntry("0001"));
+  for (const bad of ["", '[{"name":"00', "{}"]) {
+    writeFileSync(P.prunedFile(root), bad);
+    const h = home("proj", ["0005/a.png"]);
+    const r = run(root, h, { record: (p: any) => P.recordPruned(root, p) });
+    assert.equal(existsSync(at(h, "0005/a.png")), true);
+    assert.equal(readFileSync(P.prunedFile(root), "utf8"), bad);
+    assert.ok(r.lines[0].includes(`${P.prunedFile(root)} can't be read, so nothing is deleted: check it, then rename or remove it; the earlier entries are lost with it`), r.lines[0]);
+  }
 });

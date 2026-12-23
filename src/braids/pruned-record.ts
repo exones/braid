@@ -1,8 +1,8 @@
 // What the artifact prune deleted (0088/H): `.braid/pruned-artifacts.json` in the main checkout, each entry with its item, size and time, for 30
 // days. The board's hourly sweep deletes with nobody watching, so `braid doctor` shows the last ones. Local state, like `.braid/leftovers.json`.
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { ensureStateDir, mainCheckout, renameRetry } from "./state.js";
+import { join } from "node:path";
+import { ensureStateDir, locked, mainCheckout, renameRetry } from "./state.js";
 
 export const PRUNED_KEEP_DAYS = 30;
 
@@ -24,22 +24,65 @@ export const prunedFile = (root: string): string => join(mainCheckout(root), ".b
 const isPruned = (p: Partial<Pruned> | null): p is Pruned =>
   p !== null && typeof p === "object" && typeof p.name === "string" && typeof p.item === "string" && typeof p.bytes === "number" && typeof p.at === "string" && !Number.isNaN(Date.parse(p.at)) && typeof p.kept === "number";
 
+/** The record is there but can't be read: its message names the file and what to do. Local output only: it holds a path. */
+export class DamagedRecord extends Error {
+  constructor(file: string) {
+    super(`the record of deletions ${file} can't be read, so nothing is deleted: check it, then rename or remove it; the earlier entries are lost with it`);
+  }
+}
+
+/** What the file holds; none when there is no file. Throws `DamagedRecord` when it can't be read or isn't a list. */
+function read(file: string): Pruned[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw new DamagedRecord(file);
+  }
+  if (!Array.isArray(list)) {
+    throw new DamagedRecord(file);
+  }
+  return list.filter(isPruned);
+}
+
+/** What to say when the record is there but can't be read; null otherwise. */
+export function damagedRecord(root: string): string | null {
+  try {
+    read(prunedFile(root));
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+
 /** The deleted entries, newest first; none when the file is missing or can't be read. */
 export function readPruned(root: string): Pruned[] {
   try {
-    const list = JSON.parse(readFileSync(prunedFile(root), "utf8")) as unknown;
-    return Array.isArray(list) ? list.filter(isPruned) : [];
+    return read(prunedFile(root));
   } catch {
     return [];
   }
 }
 
-/** Adds one entry (in place of an older one of the same name) and drops those older than `PRUNED_KEEP_DAYS`. Throws when it can't be written. */
+/**
+ * Adds one entry and drops those older than `PRUNED_KEEP_DAYS`; only the same run's own earlier entry (same name and `at`) is replaced, so a later
+ * run, or one going at the same time, loses nothing. Throws when it can't be written, or when what is there can't be read (writing would lose it).
+ */
 export function recordPruned(root: string, p: Pruned): void {
   const file = prunedFile(root);
   const since = Date.parse(p.at) - PRUNED_KEEP_DAYS * 86_400_000;
-  ensureStateDir(dirname(file));
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify([p, ...readPruned(root).filter((q) => q.name !== p.name && Date.parse(q.at) >= since)], null, 1)}\n`);
-  renameRetry(tmp, file);
+  locked(
+    file,
+    () => {
+      const tmp = `${file}.${process.pid}.tmp`;
+      const earlier = read(file).filter((q) => !(q.name === p.name && q.at === p.at) && Date.parse(q.at) >= since);
+      writeFileSync(tmp, `${JSON.stringify([p, ...earlier], null, 1)}\n`);
+      renameRetry(tmp, file);
+    },
+    "the record of pruned artifacts",
+    ensureStateDir,
+  );
 }

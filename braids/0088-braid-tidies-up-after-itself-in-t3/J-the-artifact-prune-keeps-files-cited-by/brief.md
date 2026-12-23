@@ -36,15 +36,19 @@ Expected size: about 150 lines in 5 files, tests included.
 
 ## Completion
 
-- [ ] Each pattern form above keeps its files when only another braid's text cites it, and a file no text cites still goes
+- [x] Each pattern form above keeps its files when only another braid's text cites it, and a file no text cites still goes
   Proof: tests in `test/artifacts-prune.test.ts`; each fails without its rule.
-- [ ] The record keeps every deletion across two runs at once and across a partial delete followed by a second run
+- [x] The record keeps every deletion across two runs at once and across a partial delete followed by a second run
   Proof: tests for both; a file gone before its turn is recorded as removed.
-- [ ] A fresh read-only dry run on agento, compared with 35 entries and 371 MB on 2026-12-23, in report.md
+- [x] A fresh read-only dry run on agento, compared with 35 entries and 371 MB on 2026-12-23, in report.md
   Proof: both outputs under report.md's Verified, any difference explained.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts; while the PM's load rule holds, only the test files the change reaches, and CI on the pushed head as the full run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Cut each citation at `…[(?` as well (`citations.ts`); lock the record, replace only the same run's entry, refuse to write over an unreadable one (`pruned-record.ts`); a file already gone is removed (`artifacts.ts`); tests that each fail without their rule; `docs/cli.md`; dry run on agento.
