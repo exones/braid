@@ -65,19 +65,26 @@ Expected size: about 15 lines in 3 skill files, about 30 lines in one test, and 
 
 ## Completion
 
-- [ ] The braid-reviewer skill makes personal or private data anywhere in the PR's text or diff (logs, reports, `run/` files, hand-offs, mockups and screenshots included) a Blocking finding, naming the kinds of data
+- [x] The braid-reviewer skill makes personal or private data anywhere in the PR's text or diff (logs, reports, `run/` files, hand-offs, mockups and screenshots included) a Blocking finding, naming the kinds of data
   Proof: the diff of `.agents/skills/braid-reviewer/SKILL.md`; the blocking bar lists it.
-- [ ] The braid-worker and braid skills each have one short line pointing to that rule
+- [x] The braid-worker and braid skills each have one short line pointing to that rule
   Proof: the diffs of both skill files, one line each.
-- [ ] No hit in the tree for any of this machine's identifiers: hostname, OS user name outside the public GitHub owner name, git user email and real name, tailnet device names used as such, 100.64.0.0/10 addresses other than the neutral examples, the home folder path
+- [x] No hit in the tree for any of this machine's identifiers: hostname, OS user name outside the public GitHub owner name, git user email and real name, tailnet device names used as such, 100.64.0.0/10 addresses other than the neutral examples, the home folder path
   Proof: the search commands, written with placeholders, and their counts per kind in report.md's Verified section (counts only, no identifier), run on the PR head; the same search on `main` before the change gives a non-zero count for each kind listed under Change, which shows the search works.
-- [ ] The test fails on a planted home folder path with this machine's user name in each slash form, passes on made-up names, and holds only a hash
+- [x] The test fails on a planted home folder path with this machine's user name in each slash form, passes on made-up names, and holds only a hash
   Proof: its planted cases use a made-up name's hash; separately, it fails on `main`'s tree before the cleanup and passes after, both results in report.md.
-- [ ] Each replaced sentence still reads and keeps its meaning, and changed run files stay valid
+- [x] Each replaced sentence still reads and keeps its meaning, and changed run files stay valid
   Proof: the diff; changed JSON and JSONL files parse, and line counts per file are equal before and after (the command and its result in report.md).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Extend `test/banned-words.test.ts` first: find `Users` or `home`, any run of slashes, then a name whose SHA-256 is the kept one; planted cases with a made-up name's hash (plain, JSON-escaped, `/c/Users`, `/home`; made-up names and longer names pass). Run it on the uncleaned tree: it must fail and name the 77 files.
+2. Clean the tree with one byte-preserving script: the home folder becomes `~`, the rest of the path stays. Hand edits where a sentence or code needs it: 0067/C (machine and account), 0084/C and 0168 (addresses), 0141's `measure.mjs` (it runs, so `homedir()` instead of `~`), `run-001`, and a test that uses the OS user name as its example name.
+3. Check: the counting script on the head, JSON and JSONL parse, line counts per file equal, the changed test files and 0168's scrub test pass. Read the device-name hits and judge them.
+4. The rule in the three skills; a decisions row; the gate; the report.

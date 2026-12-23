@@ -2,12 +2,12 @@
 > @exones/braid@0.2.0 verify
 > pwsh -NoProfile -File ./scripts/Verify.ps1 -Tests test/done-date.test.ts,test/facts.test.ts,test/process-budget.test.ts,test/coordinate.test.ts,test/done.test.ts,test/board.test.ts,test/board-async.test.ts,test/board-cheaper-reads.test.ts,test/board-live.test.ts,test/start.test.ts,test/wait.test.ts,test/unreadable-other-items.test.ts,test/requests-read.test.ts,test/clean-leftovers.test.ts
 
-Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
-node v26.13.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
-npm 11.20.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
+Using Node.js on PATH: ~\AppData\Local\Volta\tools\image\node\26.13.0
+node v26.13.0 (~\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
+npm 11.20.0 (~\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
 verify: quick
 docs-gate: tracked Markdown links and tracked text
-Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+Using Node.js on PATH: ~\AppData\Local\Volta\tools\image\node\26.13.0
 docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=2212
 
 > @exones/braid@0.2.0 typecheck

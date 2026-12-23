@@ -9,14 +9,14 @@
 //   server-*       GET of each endpoint from node with fresh=1 (the answer cache bypassed): the request's whole time
 import { spawn, spawnSync } from "node:child_process";
 import { openSync, mkdtempSync, readFileSync, existsSync, statSync, statfsSync, rmSync } from "node:fs";
-import { cpus, tmpdir } from "node:os";
+import { cpus, homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const dist = arg("dist"); const home = arg("home"); const port = Number(arg("port", "7911")); const label = arg("label", "A"); const run = arg("run", "1"); const repo = arg("repo"); const waitWarm = Number(arg("wait-warm", "21"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const CHROME = join(process.env.CHROME_DIR ?? "C:/Users/exon/AppData/Local/ms-playwright/chromium-1255/chrome-win64", "chrome.exe");
+const CHROME = join(process.env.CHROME_DIR ?? join(homedir(), "AppData/Local/ms-playwright/chromium-1255/chrome-win64"), "chrome.exe");
 const NODE = process.execPath;
 const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData/Roaming"), LOCALAPPDATA: join(home, "AppData/Local"), CLAUDE_CONFIG_DIR: join(home, ".claude"), CODEX_HOME: join(home, ".codex"), T3CODE_HOME: join(home, ".t3"), BRAID_T3_DB: join(home, ".t3/userdata/statev2.sqlite"), BRAID_WORKTREES_DIR: join(home, "worktrees") };
 
