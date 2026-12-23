@@ -675,7 +675,16 @@ export interface WriteOptions {
   readonly mustPush?: boolean;
 }
 
-const notWritten = (b: BranchSpec, why: string): string => `${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`;
+/** A write that must reach the remote (`mustPush`, `checkedOut: "remote"`) and couldn't; nothing was changed. `why`: the reason alone. */
+export class NotPushedError extends GitError {
+  constructor(
+    b: BranchSpec,
+    readonly why: string,
+    worktree?: string,
+  ) {
+    super(`${worktree === undefined ? "" : `${b.branch} is checked out in the worktree ${worktree}, so `}${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`);
+  }
+}
 
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
@@ -684,7 +693,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
     if (worktree !== undefined && (fetched.state !== "present" || remote === null)) {
       const why = fetched.state === "offline" ? `can't reach ${REMOTE} (${fetched.why})` : `${REMOTE} has no ${b.branch}`;
-      throw new GitError(`${b.branch} is checked out in the worktree ${worktree}, so ${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`);
+      throw new NotPushedError(b, why, worktree);
     }
     // A branch deleted on the remote is pushed again from the local copy, or the last fetched one.
     const r = fetched.state === "absent" ? null : remote;
@@ -698,7 +707,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     checkHeld(`${b.lock}.lock`);
     if (fetched.state === "offline") {
       if (options.mustPush === true) {
-        throw new GitError(notWritten(b, `can't reach ${REMOTE} (${fetched.why})`));
+        throw new NotPushedError(b, `can't reach ${REMOTE} (${fetched.why})`);
       }
       yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: push ? localOnly(b, `can't reach ${REMOTE} (${fetched.why})`) : null };
@@ -713,15 +722,12 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
     }
-    // `[rejected]` (fetch first, non-fast-forward) is a moved tip: fetch and redo. A tip that moved during the push (`failed to update ref`, `incorrect old value provided`) is redone too; any other `[remote rejected]` (a declining hook, a protected branch) is final.
-    const moved = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && (line.includes("[rejected]") || /\((failed to update ref|incorrect old value provided)\)/.test(line)) && line.includes(local(b)));
+    // `[rejected]` (fetch first, non-fast-forward) is a moved tip: fetch and redo. A tip that moved during the push (`failed to update ref`, `incorrect old value provided`), or a branch someone else created during it (`reference already exists`), is redone too; any other `[remote rejected]` (a declining hook, a protected branch) is final.
+    const moved = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && (line.includes("[rejected]") || /\((failed to update ref|incorrect old value provided|reference already exists)\)/.test(line)) && line.includes(local(b)));
     if (!moved || attempt >= TRIES) {
-      if (worktree !== undefined) {
-        throw new GitError(`${b.branch} is checked out in the worktree ${worktree}, so ${b.what} is written on ${REMOTE} only, and ${moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`}. Nothing was changed.`);
-      }
       const why = moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`;
-      if (options.mustPush === true) {
-        throw new GitError(notWritten(b, why));
+      if (worktree !== undefined || options.mustPush === true) {
+        throw new NotPushedError(b, why, worktree);
       }
       yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: localOnly(b, why) };

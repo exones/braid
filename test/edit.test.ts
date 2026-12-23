@@ -41,10 +41,12 @@ function braid(cwd: string, args: readonly string[], input?: string) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd, env, ...(input === undefined ? {} : { input }) });
 }
 
+/** The line `braid new` prints when it can't reserve the number (0191/A), as in every scratch repository without a remote; its own tests are in reserve.test.ts. */
+const UNRESERVED = /^warning: number \d{4} isn't reserved on origin .*\n/m;
 /** Runs braid and expects exit 0; returns stdout. */
 function ok(cwd: string, ...args: string[]): string {
   const r = braid(cwd, args);
-  assert.equal(r.stderr, "", `braid ${args.join(" ")}`);
+  assert.equal(r.stderr.replace(UNRESERVED, ""), "", `braid ${args.join(" ")}`);
   assert.equal(r.status, 0);
   return r.stdout;
 }
@@ -259,13 +261,14 @@ test("a worktree whose folder is gone doesn't stop new", () => {
   assert.equal(noOpen(ok(root, "new", "Fine", "--no-fetch")), "Created 0001 braids/0001-fine\n");
 });
 
-test("a failed fetch stops new unless --no-fetch", () => {
+test("a failed fetch stops strand new unless --no-fetch; new goes on and says its number isn't reserved (0191/A)", () => {
   const root = repo();
   git(root, "remote", "add", "origin", join(scratch, "missing-remote"));
-  const r = braid(root, ["new", "X"]);
+  assert.equal(noOpen(ok(root, "new", "X")), "Created 0001 braids/0001-x\n");
+  const r = braid(root, ["strand", "new", "1", "Y"]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^error: git fetch failed.*--no-fetch/);
-  assert.equal(noOpen(ok(root, "new", "X", "--no-fetch")), "Created 0001 braids/0001-x\n");
+  assert.equal(ok(root, "strand", "new", "1", "Y", "--no-fetch"), "Created 0001/A braids/0001-x/A-y\n");
 });
 
 test("a folder that isn't a Git repository still gets numbers and letters", () => {

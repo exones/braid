@@ -29,21 +29,28 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
-/** Brings remote-tracking branches up to date when the repository has a remote. */
-export function fetchRemotes(root: string): void {
+/** Brings remote-tracking branches up to date when the repository has a remote; what went wrong, or null. */
+export function fetchProblem(root: string): string | null {
   if (!isRepository(root)) {
-    return;
+    return null;
   }
   const remotes = git(root, ["remote"]);
   if (remotes.status !== 0 || remotes.stdout.trim() === "") {
-    return;
+    return null;
   }
   const r = git(root, ["fetch", "--all", "--quiet"]);
-  if (r.status !== 0) {
-    const reason = (r.stderr || r.error?.message || "").trim().split("\n")[0] ?? "";
-    throw new GitError(
-      `git fetch failed${reason === "" ? "" : `: ${reason}`}; run with --no-fetch to check only the branches this clone knows`,
-    );
+  if (r.status === 0) {
+    return null;
+  }
+  const reason = (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
+  return `git fetch failed${reason === "" ? "" : `: ${reason}`}`;
+}
+
+/** `fetchProblem` for a command that stops on a failed fetch. */
+export function fetchRemotes(root: string): void {
+  const problem = fetchProblem(root);
+  if (problem !== null) {
+    throw new GitError(`${problem}; run with --no-fetch to check only the branches this clone knows`);
   }
 }
 

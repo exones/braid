@@ -42,6 +42,15 @@ Expected size: about 200 lines in 5 files, half of them tests.
 - `reserved` is not a move: it changes no status, and an item with only this event reads as if it had no lifecycle.
 - The event is public, like everything on the record branch: it holds the folder's name and no path. That is why the title is checked here (silly-potato-m3j4, A, by the PM in the user's free mode, 2026-12-23) and not left to 0093/B (Public record text is refused when it names private details), which later moves the shared check and finds this caller.
 
+## Plan
+
+1. `gitbranch.ts`: `NotPushedError` (a `GitError` with its reason) for a write that must reach origin and can't; `reference already exists` counts as a moved tip.
+2. `lifecycle.ts`: the `reserved` event and `reserveNumber`: pick inside the write's `change`, write with `mustPush`; when it can't be pushed, the same pick without the event, and why. The write goes on the remote tip when a worktree has the record checked out.
+3. `edit.ts`: `braid new` checks the title and slug, then the options, then takes the record's lock, reads the taken numbers, reserves, and creates the folder. A failed fetch no longer stops `braid new` (it still stops `braid strand new`).
+4. `holds.ts`: `privateIn` returns every hit with its kind and words; the hold's message stays word for word.
+5. `check.ts`: the warning. `stale.ts` and `holds.ts` skip `reserved` where any event counts as activity.
+6. Tests in `test/reserve.test.ts`, each run against the build from before the change too; the race forced by a `pre-push` hook. Docs and help text.
+
 ## Out of scope
 
 - Strand letters; owners or people on records; renaming the branch (0191/B).
