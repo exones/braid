@@ -168,6 +168,8 @@ export function folderTree(common: string, folder: string): { readonly tree: str
       GIT_INDEX_FILE: join(tmp, "index"),
       GIT_OBJECT_DIRECTORY: objects,
       GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, "objects"),
+      // Git's own English words: the warning below is matched.
+      LC_ALL: "C",
     };
     for (const args of [["add", "-A"], ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", "temp"]]) {
       const r = gitSync(folder, args, { env, maxBuffer: GIT_MAX_BUFFER });
