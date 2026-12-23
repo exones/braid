@@ -1,32 +1,32 @@
 ---
 id: '0196/D'
-title: "The programme card shows what waits unread"
+title: "The programme card shows what waits and what is still to do"
 status: Planned
 labels: ["kind:story", "tier:S", "ui"]
-dependencies: ['0196/A']
+dependencies: ['0196/A', '0196/B']
 order: 40
 ---
 
 ## Goal
 
-The user sees on a programme's card how many messages wait unread in the PM's thread and since when.
+The user sees on a programme's card how much is open for the PM: messages that wait unread, those taken to the worklist and still to do, and since when.
 
 Expected size: about 120 lines in 5 files, and one mockup page.
 
 ## Start here
 
 - The programme card and its marks in `web/src/App.tsx` (`LongThread`, the PM line); `docs/design/board-mockups/` for the form of a mockup.
-- 0196/A's report (count and oldest), 0196/B's (the "too much for one thread" mark), and the brief of 0177 (Context size on the board), which adds a number to the same line.
+- 0196/A's report (count and oldest), 0196/B's (open entries of the worklist, and the "too much for one thread" mark), and the brief of 0177 (Context size on the board), which adds a number to the same line.
 
 ## Change
 
-1. **Mockup first**, one HTML page on made-up data, wide and at 390 px: nothing waiting, 4 waiting, 23 waiting with the oldest 8 hours old, "too much for one thread", and the same line with 0177's context number. Two forms at most. Then stop with a proposal.
+1. **Mockup first**, one HTML page on made-up data, wide and at 390 px: nothing waiting, 4 waiting, 2 waiting and 23 still to do with the oldest 8 hours old, "too much for one thread", and the same line with 0177's context number. Two forms at most. Then stop with a proposal.
 2. After the user's choice: `src/board/model.ts`, `src/commands/board.ts`, `web/src/App.tsx`, and the demo data.
 
 ## Already decided
 
 - The words say "waiting unread", not "queue": a short queue doesn't mean the work is done, since a thread takes its messages off the queue before it works on them.
-- "Taken, still to do" is shown only if 0195's worklist file has a fixed place and form that a small read gives; otherwise it is left out and named for later. The mockup may show it as a variant.
+- "Still to do" comes from 0196/B's worklist file, read at most once per refresh.
 - Unknown counts show nothing. A coordinator's own card gets the same line only if it costs no extra design.
 - The user chooses the form, through the PM. The rest of the braid doesn't wait: the coordinator may have the mockup made between two other strands.
 - Until the PM lifts them, on this PC: stop no process, no script that lists or watches all processes, no loops or bursts of commands, no local test suites or heavy builds, no demo board, no browser run. Suites run in CI.
@@ -40,8 +40,8 @@ Expected size: about 120 lines in 5 files, and one mockup page.
 
 - [ ] A mockup page with the states above, and the user's choice in the log
   Proof: the file in the item folder; the recorded answer.
-- [ ] The programme card shows the count and the oldest as chosen, nothing when nothing waits or the count is unknown
-  Proof: model and web tests for 0, 4, 23 and unknown.
+- [ ] The programme card shows both counts and the oldest as chosen, nothing when nothing waits or the count is unknown
+  Proof: model and web tests for nothing, 4 waiting, 2 waiting and 23 still to do, and unknown.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, as the PC's rules of the day allow

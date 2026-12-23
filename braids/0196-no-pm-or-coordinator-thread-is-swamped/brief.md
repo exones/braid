@@ -10,65 +10,74 @@ delivery: epic
 
 ## Goal
 
-Programme pm/autonomous-dev-machine (idea 2026-12-23-ak0f). A PM's or coordinator's thread gets fewer messages, the user's come first, and when a thread is swamped all the same, the board notices, has it clear its queue once, and tells the user when that isn't enough.
+Programme pm/autonomous-dev-machine (idea 2026-12-23-ak0f). A PM's or coordinator's thread gets fewer messages and the user's come first. When too many wait, the board itself, by code, moves the agents' messages to a worklist file on disk; the agent only reads and works through it. When the work piles up all the same, the user is told once.
 
-Seen on 2026-12-23: one PM had 58 messages waiting, the oldest over 8 hours old, three of them the user's; while it worked, the queue grew to 76. T3 gives a thread one message per turn, and reports of finished helpers go ahead of everything.
+Seen on 2026-12-23: one PM had 58 messages waiting, the oldest over 8 hours old, three of them the user's; while it worked, the queue grew to 76.
 
-The user: "I think we should do it quickly because it's been like this for several times already"; "even if you unswamp and while unswamping you can receive messages and then you get another unswamping, etc. So I don't know what to do about it."; "when you start the sweep, the Q messages continue to accumulate, and you should still read those that arrived after you started the sweep".
+The user on the plan (2026-12-23, soft-otter-qz60): "timestamp should be noticed by the PM itself and should be more precise"; "this can produce never finishin loop"; "I didn't see where it dumps queued messages: not to lose them e.g. if provider fails during the queue sweep"; "the unswamp thershold should be a braid global setting"; "think through what can happen in dynamic system when during the unswamp new messages arrive quickly"; no second clean-up until the queue was short: "ok, we'll see how it works"; one push after an hour: "ok". Earlier: "I thought it would be kinda automatic".
 
 ## Start here
 
-- `src/board/t3-mcp.ts`, `src/board/notices.ts` (one message per thread and 2 minutes), `src/board/valve.ts` (`watched`: the PM and coordinator threads; `broke.json` as memory), `src/usage/t3db.ts`.
+- `src/board/t3-mcp.ts`, `src/board/notices.ts`, `src/board/valve.ts` (`watched`: the PM and coordinator threads), `src/usage/t3db.ts`, `src/board/acting.ts` (one acting board per repository).
 
 ## Already decided
 
-Found at planning (2026-12-23; read-only, on the live T3 database, plus the tool's own description):
+Read in T3's code and database on 2026-12-23, read-only, nothing sent or cancelled:
 
-- **Count and age cost one query for all threads.** T3's local database has every waiting message as a run with status `queued`, its thread and time; the message row says who wrote it (`createdBy` `user` or `agent`). Measured with 79 waiting: 1 to 23 ms, no process, no call per thread. It must name T3's partial index (`status IN ('queued', 'preparing', 'starting', 'running', 'waiting') AND status = 'queued'`); with `status = 'queued'` alone SQLite scans every run: 0.4 to 1.0 s.
-- **Acting is T3's tool `t3_queue`** (list, read, edit, cancel, reorder), on any thread by its id. `t3_thread_send` has no "front": a message is sent, then moved before the first one. The `t3` command line can only add at the end.
-- `assumed:` the board's own T3 sign-in (Full access) may call `t3_queue` on another thread. Agents do; the board never has. Each strand that uses it handles a refusal (as signed out, one log line), and the live check of the early PR shows it.
-- `assumed:` reports of finished helpers can't be overtaken (the PM's observation).
+- **One query gives every waiting message**: thread, run id, time, writer, full text. 1 to 23 ms with 79 waiting, no process, no call per thread. It must name T3's partial index (`status IN ('queued', 'preparing', 'starting', 'running', 'waiting') AND status = 'queued'`); `status = 'queued'` alone scans every run: 0.4 to 1.0 s.
+- **Who wrote it.** The user: `createdBy` is `user`. An agent: `senderThreadId` is set. The board's own messages (answers, Hold, Go, reminders) and scheduled ones have no `senderThreadId`; a helper's report has `delegatedCompletion`, a notification `notification`. In the newest 3,000 no agent's message had an attachment or more than 16,000 characters.
+- **Order.** T3 keeps three lanes (helpers' reports, notifications, messages) and each time takes the oldest of the three first in line; only messages can be reordered. So a helper's report isn't always first, but one older than the message in front goes before it. The board can't change that.
+- **Cancel** is refused once the message has started ("is not queued"), and so are edit and reorder. A cancelled message keeps its full text in T3's database: 201 of 201 cancelled before their start had it. That is a second copy.
+- **May the board's T3 sign-in cancel in another thread? By T3's code, yes; not tried.** `t3_queue` passes the same check (`writesThreads`) as `t3_thread_organize`, which the board already uses on other threads with this sign-in. 0196/B tries it first, on a scratch thread.
 
-The shape, after the PM's change of the goal:
+The shape:
 
-- **Sending less comes first**, then the safety net. Reading everything that waits in one turn is the PM's normal way at every wake (0195, a skill rule). The board's "clear your queue" message is only the safety net: once, and not again until that queue has been short. Never a chain, no repeated passes: one more look at the end, the rest at the next turn.
-- **A message is taken off the queue as soon as it is read in full and written to a worklist file**; the work goes from the file. A thread that kept its messages until the work was done let its queue grow from 58 to 76; once it copied each message to the file and cancelled it at once, it went from 78 to 3 (the PM's report). The user, on that way of working: it "works very well".
-- **A user's message is moved to the front by the board at once**, instead of the first guess "swamped when one waits over 15 minutes": no turn of the agent is needed for it. So swamped is only: more than 10 waiting.
-- **Early PR into main after 0196/A and 0196/B**: together they notice, send less and act. 0196/C works only once the skill lines below are merged. The mockup of 0196/D holds up nothing.
-- T3's database is read as before (D0110.1: temporary, may break with a T3 update): when it can't be read, the counts are unknown and the board behaves as today.
+- **By code, bounded, never lost.** A sweep takes exactly the messages waiting at one moment. Each is on disk before it is cancelled. The details and the cases are in 0196/B.
+- **At most one message of the board waits in a thread**; it is edited, never followed by a second. So a sweep never triggers a sweep, and needs no "not again until short" rule. "Short again" now only ends the alarm.
+- **The user's messages stay in the queue, at its front**, and are never swept.
+- **The agent** reads the file at the start of its turn, handles what it holds then, newest state per braid first, and ends the turn, so the user can get in between.
+- **Early PR into main after 0196/A and 0196/B.**
+- T3's database is private to T3 (D0110.1): when it can't be read, nothing is swept and the board behaves as today.
 
-Skill lines for the PM to take to the user (this braid changes no skill), with 0196/C, all in the braid skill:
+What gets smaller elsewhere:
 
-1. SKILL.md, "Launched by a PM", the line "What autonomy says to tell the user …": `braid news` instead of a message to the PM thread. The same for "tell the PM" in references/limits.md, "Check before launch", and references/handoff.md, "When the board asked for the hand-off".
-2. The same section: before a message to the PM, an earlier one of yours that still waits there is replaced (`t3_queue` edit), not followed by a second.
+- **0195 (A PM with a long message queue clears it in one turn)**: with 0196/B running, the PM no longer copies and cancels. Its rule becomes: at each wake run `braid worklist`, handle what it lists, mark it done. Only with no board running does it sweep by hand, noting its own start time to the second.
+- **0196/C (braid news)** needs no file and no delivery of its own: news is one more entry in the worklist.
+
+Skill lines for the PM to take to the user (this braid changes no skill):
+
+1. braid-pm, with 0196/B: the rule above, in 0195's place. The same line in the braid skill for a coordinator.
+2. braid SKILL.md, "Launched by a PM", the line "What autonomy says to tell the user …", with 0196/C: `braid news` instead of a message to the PM thread. The same for "tell the PM" in references/limits.md, "Check before launch", and references/handoff.md, "When the board asked for the hand-off".
 3. Requests, handovers and "Done, dropped or stopped" stay messages: the PM has to act on them.
 
 Related braids:
 
-- Related to 0195 (A PM with a long message queue clears it in one turn, on `braid/0195-a-pm-with-a-long-message-queue-clears-it`): the skill rule; this braid never edits it. 0196/B's text says the same in short, for a coordinator, whose skill has no such rule.
+- Related to 0195 (A PM with a long message queue clears it in one turn, on `braid/0195-a-pm-with-a-long-message-queue-clears-it`): the skill rule; this braid never edits it. 0196/B makes most of it unnecessary (above); the PM changes 0195.
 - Related to 0097 (The board never waits on git or t3): its early PR #715 changes `notices.ts`, `t3-mcp.ts` and `wake.ts`; its 0097/D (not in main yet) moves process starts off the board's thread. Here: no new process, one short query, a short busy timeout. Whichever merges second merges main in.
 - Related to 0194 (Answers can be changed, and the board restarts sessions itself): 0194/C (#728) changes `wake.ts` and `commands/board.ts`. 0196/A changes the gate, not the wakes' texts. Whichever merges second merges main in.
-- Related to 0135 (Work at the pace of the usage): #690 changes `commands/board.ts`, `valve.ts`, `programme.ts` and `model.ts`; here only one more step in the refresh and one more field.
+- Related to 0135 (Work at the pace of the usage): #690 changes `commands/board.ts`, `valve.ts`, `programme.ts` and `model.ts`; here only one more step in the refresh and one more field. Its `~/.braid/limits.json` takes only its own two keys, so the threshold here has its own small file beside it.
 - Related to 0177 (Context size on the board): it also puts a number on the PM's line of the card; 0196/D's mockup shows both.
 - Related to 0179 (Spike: T3's new wake features against braid's own): it may later replace parts of this; nothing here waits for it.
 
 ## Out of scope
 
 - Any change to a skill, `AGENTS.md` or `BRAID.md`.
-- Cancelling another agent's message by code: only the thread itself decides what is dealt with.
 - Worker, reviewer and researcher threads.
+- Slowing or refusing agents' messages in T3.
 
 ## Completion
 
-- [ ] The running board knows how many messages wait in every PM's and coordinator's thread and since when, with one query per refresh and no process or call per thread
+- [ ] The running board knows what waits in every PM's and coordinator's thread, with one query per refresh, and keeps at most one waiting message of its own there; no reminder while messages are unread
   Proof: 0196/A's tests; the live check compares one thread's number with `t3_queue` list in the same minute.
-- [ ] A thread never holds two waiting messages of the board from its notices, and gets no reminder while it has unread messages
-  Proof: 0196/A's tests; the live check lists the queue of one busy PM thread.
-- [ ] A user's message waits behind no agent's message that can be overtaken; a swamped thread gets one "clear your queue" message until its queue was short again; one that stays swamped is told to the user once
-  Proof: 0196/B's tests with a clock; the live check, or the first real case, on the running board.
+- [ ] The user's messages wait behind no message that can be overtaken, and are never swept
+  Proof: 0196/A's and 0196/B's tests; the live check on a scratch thread.
+- [ ] Above the machine's threshold the agents' messages are in the worklist file and gone from the queue, none lost and none doubled, also after a stop halfway
+  Proof: 0196/B's tests, one per failure mode; the live check on a scratch thread with made-up messages.
+- [ ] Work that piles up is told to the user once
+  Proof: 0196/B's test with a clock.
 - [ ] News that needs no answer reaches the PM without waking it, one entry per braid
-  Proof: 0196/C's tests; one real entry read on the running board.
-- [ ] The programme card shows what waits unread, in the form the user approved
+  Proof: 0196/C's tests.
+- [ ] The programme card shows what waits and what is still to do, in the form the user approved
   Proof: 0196/D's report, with the approved mockup beside the built card.
 
 ## Autonomy

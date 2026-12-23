@@ -19,8 +19,8 @@ Expected size: about 80 lines in 4 files.
 
 ## Change
 
-- Bring the docs in `docs` up to date as a whole: docs/board.md (one section: what is counted, one message of the board, the user first, "clear your queue", telling the user, news), docs/cli.md and the help text, docs/braids-format.md (`.braid/news.json`), README and getting started where they name the board's messages.
-- `docs/decisions.md`: one entry: why sending less comes before sweeping, why the sweep runs once, why T3's database is read for the counts.
+- Bring the docs in `docs` up to date as a whole: docs/board.md (one section: what is counted, one message of the board, the user first, the sweep and its cases, the alarm, news), docs/cli.md and the help text, docs/braids-format.md (the worklist file and its setting), README and getting started where they name the board's messages.
+- `docs/decisions.md`: one entry: why the board sweeps by code and not the agent, why a message is on disk before it is cancelled, why T3's database is read.
 
 ## Already decided
 
