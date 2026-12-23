@@ -1,0 +1,26 @@
+{
+  "code": "q-ctng",
+  "item": "0194/A",
+  "kind": "decision",
+  "text": "0194/A (Mockups: change an answer, a late answer, a restart that fails): approve the design?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0194 lets you correct a wrong tap on the board, keeps text you typed into a question that closed first, and has the board start fresh agent sessions by itself. These mockups come before any code; nothing is built yet.\n\n**Read the pictures in this order** (test data; desktop and phone side by side):\n1. [You just answered](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f1-light.png): Change sits on the \"sent\" line, and on a line at the bottom for 2 minutes.\n2. [Change opened](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f2-light.png): what is known first (who answered and when, whether the agent was told and has worked since, whether the PR is merged), then the options. Tapping one sends it. No third tap.\n3. [Later, from Decided](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f3-light.png): the same, also for a dismissed or acknowledged question.\n4. [After the change](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f4-light.png): the new answer, the old one struck through, whether the agent knows, and the message it gets.\n5. [Someone answered meanwhile](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f5-light.png): your tap isn't recorded; you see theirs and can tap again.\n6. [Too late](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f6-light.png): the question closed first. Your text stays, with \"Send it anyway\" and \"Discard\".\n7. [A fresh session can't start](https://github.com/exones/braid/blob/971b1c46a7c8a25fd24dc92c7caa3ab0be5d0b74/braids/0194-answers-can-be-changed-and-the-board/A-mockups-change-an-answer-a-late-answer-a/screenshots/f7-light.png): you are asked only after 20 minutes, with the cause.\n\nbraid never undoes work. An agent that got the old answer is told to stop and undo only its own unmerged work; for anything merged it reports and waits for you.\n\n**Five small choices. The pictures show A of each, which is recommended:**\n1. The bottom line with Change stays A: 2 minutes, B: until you close it, C: 30 seconds as today.\n2. The text field on the change card is A: always there, B: behind the pencil, one tap more.\n3. Unsent text of a closed question stays A: in its card until you send or discard it, B: in the line at the bottom.\n4. The fresh-session request offers A: only Dismiss, B: an answer field too.\n5. Withdrawn questions are A: not listed under Decided, B: listed, so you can answer them later.\n\n**Checked:** all frames looked at, light ones and one dark; a correction takes two taps. **Not checked:** a real phone.\n\nYour approval unblocks the code: 0194/B, then 0194/C and 0194/D.",
+  "options": [
+    "Approve, with A on all five choices",
+    "Approve with other choices (say which)",
+    "Change something"
+  ],
+  "words": "warm piano",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:35:13.817Z",
+      "by": "coordinator"
+    }
+  ]
+}
