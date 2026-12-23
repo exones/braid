@@ -1,0 +1,27 @@
+{
+  "code": "q-pwfz",
+  "item": "0194/B",
+  "kind": "decision",
+  "text": "PR #700, 0194/B (Changed and late answers), is over twice its expected size. Take it whole?",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0194 (Answers can be changed, and the board restarts sessions itself).\n\n0194/B lets a closed request take a new answer, from the CLI and through the board's action, and tells the agent that asked what changed. Its PR #700 goes into 0194's braid branch, then into main as the early PR the PM asked for.\n\n**Why this is asked:** the brief expected about 450 lines, tests included. The PR has about 590 lines of product code and 500 of tests, 1207 changed lines with docs and records. The steady preset lets the coordinator take up to twice the expected size, so this goes to the PM. The goal and the Completion boxes are unchanged.\n\n**Where the extra comes from, as the worker reports it:** mostly the check before each send, so that an old answer still waiting to go out is dropped when the answer changes. A failure mode in the brief needs it. Smaller parts: the replay of offline changes, and a module for the facts shown before a change.\n\n**What was checked:** the worker's gate passed on 65 chosen test files, 758 tests. CI and a deep independent review are running; the review also says whether any part could be left out.\n\nA. Take it whole: recommended. The parts depend on each other.\nB. Split it: the merge guard and the facts could come in a second PR, but the main PR then ships without them.\nC. Trim it first: the worker cuts what the review calls unnecessary.\n\n**The answer unblocks** the merge of PR #700, the early PR into main, and the work waiting behind it: 0194/C, 0194/D, and 0097/H, which is paused until the early PR is in main.",
+  "options": [
+    "Take it whole",
+    "Split it",
+    "Trim it first"
+  ],
+  "words": "fuzzy camel",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T06:12:10.828Z",
+      "by": "coordinator"
+    }
+  ]
+}
