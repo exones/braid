@@ -3,7 +3,7 @@ id: '0088/D'
 title: "braid prunes T3 checkpoint refs"
 status: Planned
 labels: ["kind:story", "tier:L", "ask:data"]
-dependencies: ['0088/K']
+dependencies: ['0088/L']
 order: 40
 ---
 

@@ -31,24 +31,27 @@ Expected size: about 250 lines in 6 files, tests included.
 - A folder is kept when that can't be read, with one line saying so. Signed out counts as can't be read.
 - What counts as "still has it": a thread that isn't archived or deleted. A finished item's own recorded worker and reviewer children still go, as today; otherwise clean would keep every finished checkout for good.
 - The whole-project run stays within 0097/B's time limits: ask only about folders clean is about to remove.
-- `docs/cli.md` and D0159.1 and D0159.5 say what is really checked.
+- Every place that reads a folder from T3's list is changed, not only the ones above: search for `checkouts` and `worktreePath` and list what you found in report.md.
+- A recorded child whose thread is queued, preparing, starting or waiting counts as going on, like a running one (`reviewThreads` checks only `running` today; use `LIVE_STATUSES`), and its item branch stays too. Leftover 2026-12-22-uln9.
+- `docs/cli.md`, `docs/roadmap.md` and D0159.1 and D0159.5 say what is really checked.
 
 ## Already decided
 
-- The PM, 2026-12-23: this goes ahead of 0088/D, and builds on 0097/B once that is in `main`.
+- The PM, 2026-12-23: this goes ahead of 0088/D, and builds on 0097/B once that is in `main`; if it isn't there when 0088/J has merged, on 0097's braid branch.
+- The PM, 2026-12-23: the tests use a thread list as T3 really gives it, with no folder in any row. If a folder can't be known, clean keeps it and says so.
 - The board's hourly sweep (0088/G) runs the same code by itself, so 0088's final PR doesn't merge without this strand.
 - Until it is in, agents clean only by item id, never the whole project.
 
 ## Out of scope
 
-- Half-deleted worktrees (0088/I); time limits and step names in clean (0097).
+- Half-deleted worktrees (0088/I); time limits and step names in clean (0097); folders that only finished records hold (0088/L), which comes after this and lets clean delete more.
 
 ## Failure modes and required tests
 
 - The fake T3 list in the tests names folders the real one doesn't: the tests use rows shaped like the real list (no `worktreePath`), or they prove nothing.
 - An idle top-level thread, an idle subagent, a thread of another project, and a settled thread, each on a clean pushed checkout: kept, on each of the paths above.
 - A read that fails, times out or is signed out: everything it would have protected is kept.
-- A finished item's recorded children, idle after their last run: still removed.
+- A finished item's recorded children, idle after their last run: still removed; one queued, preparing, starting or waiting: kept, with its branch.
 
 ## Completion
 
@@ -58,7 +61,7 @@ Expected size: about 250 lines in 6 files, tests included.
   Proof: a test, and the existing clean tests.
 - [ ] A read-only dry run on agento before and after: the folders it would remove, and which of them a thread still has
   Proof: both lists, without local paths, under report.md's Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/decisions.md`), or report.md says none are affected
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/roadmap.md`, `docs/decisions.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts; while the PM's load rule holds, only the test files the change reaches, and CI on the pushed head as the full run.
