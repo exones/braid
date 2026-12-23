@@ -219,8 +219,8 @@ A `.braid/requests.json` from before the record (braid 0070) is no longer read.
 
 The record branches (`braid-requests`, `braid-inbox`, `pm/<slug>`) are as public as the repository. A text a person or an agent gives for one is refused before anything is written when it names (0093/B, `src/braids/private-text.ts`):
 
-- a local path: a drive, share or `file://host` path, a POSIX path under a home, temporary or mounted folder, `host:<path>`, or anything under this machine's home folder, the repository or its parent. A path that starts with `~`, a route and a URL pass; the words inside a `~` path are still checked for the names and addresses below.
-- this machine's user or host name (`os.userInfo().username`, `os.hostname()` and its first label): a whole word of 3 characters or more in any case, also next to a hyphen.
+- a local path: a drive, share or `file://host` path, a POSIX path under a home, temporary or mounted folder, `host:<path>`, or anything under this machine's home folder, the repository or its parent. A path that starts with `~`, a route and a URL pass; the words inside a `~` path are still checked for the names and addresses below. A URL-encoded path into a home folder counts too: on a drive (`C%3A%5CUsers%5C<name>`) anyone's, else only this machine's user's, since `%2Fhome%2F<word>` may be a route.
+- this machine's user or host name (`os.userInfo().username`, `os.hostname()` and its first label): a whole word of 3 characters or more in any case, also next to a hyphen. The owner in the address of a GitHub repository passes, since it is public and often the same as the user name: `https://github.com/<owner>/<repo>` (also without `https://`), `https://api.github.com/repos/<owner>/<repo>` and `git@github.com:<owner>/<repo>`; the same name anywhere else in the link or the text does not.
 - a Tailscale name (`*.ts.net`).
 - an IPv4 or IPv6 address, except loopback and `0.0.0.0`.
 

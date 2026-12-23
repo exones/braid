@@ -59,6 +59,35 @@ test("ordinary text passes", () => {
   }
 });
 
+const NAME = "this machine's user or host name: robinvale";
+
+test("the owner in a GitHub repository address passes when it is the machine's user name, and only there", () => {
+  for (const text of [
+    "https://github.com/robinvale/repo", "https://github.com/robinvale/repo/pull/1#issuecomment-2", "see github.com/robinvale/repo/pull/1.", "[PR](https://github.com/Robinvale/repo/pull/1)",
+    "https://api.github.com/repos/robinvale/repo/pulls/1", "git@github.com:robinvale/repo.git", "https://github.com/robinvale/a and github.com/robinvale/b",
+  ]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  for (const text of [
+    "robinvale", "github.com/robinvale/repo by robinvale", "https://github.com/robinvale/repo/tree/fix-robinvale", "https://github.com/acme/robinvale", "https://github.com/acme/repo/blob/main/robinvale.md",
+    "https://github.com/robinvale", "https://api.github.com/users/robinvale/repos", "https://robinvale@github.com/acme/repo", "git@github.com:acme/robinvale",
+    "https://github.com.example.org/robinvale/repo", "https://notgithub.com/robinvale/repo", "notgithub.com/robinvale/repo", "https://my-github.com/robinvale/repo", "https://example.org/github.com/robinvale/repo",
+    "https://github.com@example.org/robinvale/repo", "git@github.com.example.org:robinvale/repo", "git@notgithub.com:robinvale/repo", "https://example.org/robinvale/repo",
+  ]) {
+    assert.deepEqual(words(text), [NAME], text);
+  }
+});
+
+test("a URL-encoded path into a home folder is a path: on a drive anyone's, else this machine's user's; an encoded route passes", () => {
+  for (const path of ["C%3A%5CUsers%5Csomeone%5Cx.md", "c%253A%255CUsers%255Csomeone", "C:%5CUsers%5Csomeone", "%2Fhome%2Frobinvale%2Fcode", "Users%2Frobinvale"]) {
+    assert.deepEqual(words(`at ${path}, now`), [`a local path: ${path.replace(/^%2F/, "")}`], path);
+  }
+  assert.deepEqual(words("http://127.0.0.1:7800/?file=file%3A%2F%2F%2FC%3A%2FUsers%2Frobinvale%2Fx"), ["a local path: C%3A%2FUsers%2Frobinvale%2Fx"]);
+  for (const text of ["https://example.com/?next=%2Fhome%2Fdashboard", "https%3A%2F%2Fexample.com%2Fhome%2Fx", "https%3A%2F%2Fgithub.com%2Frobinvale%2Frepo", "%2Fhome%2Frobinvales"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+});
+
 test("the check finds a path exactly where scrub takes one out", () => {
   const prefixes = ["/srv/checkouts/proj", "/home/ann lee"];
   const texts = [
@@ -169,6 +198,11 @@ test("every command that publishes a text refuses each kind, naming the field an
   assert.match(Cmd.etaCommand(w.root, [open, "2h", "after lunch"], cmd), /expected by/);
   assert.match(await Cmd.answerOrChange(w.root, w.root, [closed, "the other", "--change"], cmd), /answer changed by the user: the other/);
   assert.match(Cmd.withdrawCommand(w.root, [open, "--why", "settled"]), /withdrawn: settled/);
+  // A link to a repository whose owner is also the user name goes through, where a link is what is asked for.
+  const link = "https://github.com/robinvale/repo/pull/6#issuecomment-1";
+  assert.match(Inbox.noteCommand(w.root, w.root, ["--idea", "clean", "--ref", link]).stdout, /Noted idea/);
+  const fresh = world();
+  assert.match(await acceptCommand(fresh.root, ["0002", "--head", fresh.headOf("braid/0002-story"), "--review", link, "--thread", THREAD], fresh.opts), /0002/);
 });
 
 test("a request already on the record with a path in it still forwards and closes, and the board's own writes are never refused", async () => {

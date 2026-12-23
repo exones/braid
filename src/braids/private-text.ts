@@ -57,18 +57,35 @@ const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/g;
 const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:(?:[0-9a-f]{1,4}:)+|:):[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)(?![\w:])/gi;
 /** An address every machine has: loopback, or "any address" to bind to. It names nothing. */
 const EVERYWHERE = /^(?:127(?:\.\d+){3}|0\.0\.0\.0|(?:0*:){2,7}0*1)$/;
+/**
+ * The owner in the address of a GitHub repository (`https://github.com/<owner>/<repo>`, also without the scheme, `api.github.com/repos/<owner>/<repo>`,
+ * `git@github.com:<owner>/<repo>`). It is public and often the user's name on the machine too, so it passes there and nowhere else. The host must
+ * be GitHub's own: no letter, dot, dash, `@` or slash before it, and its own separator right after it.
+ */
+const GITHUB_OWNER = /(?<=(?<![\p{L}\p{N}_.@:/-])(?:(?:https?:\/\/)?(?:github\.com\/|api\.github\.com\/repos\/)|git@github\.com:))[a-z\d][a-z\d-]*(?=\/[\w.-])/giu;
+/** A path separator as a URL writes it, once encoded or more (`%5C`, `%252F`). */
+const CODED = "(?:%(?:25)*(?:5c|2f))+";
+
+/** A URL-encoded path into a home folder: on a drive anyone's (`C%3A%5CUsers%5C<name>`), else only one of `whole` (this machine's names), since `%2Fhome%2F<word>` may be a route. */
+const codedHome = (whole: string): RegExp =>
+  new RegExp(`(?:(?<![\\p{L}\\p{N}_])|(?<=%(?:25)*[0-9a-f]{2}))(?:[a-z](?:%(?:25)*3a|:)${CODED}(?:Users|home)${CODED}[\\p{L}\\p{N}_]${whole === "" ? "" : `|(?:Users|home)${CODED}(?:${whole})(?![\\p{L}\\p{N}_])`})[\\p{L}\\p{N}_.%~-]*`, "giu");
+
+/** `text` with each span blanked, so what follows it keeps its place. */
+const blank = (text: string, spans: readonly { readonly at: number; readonly path: string }[]): string =>
+  spans.reduce((t, s) => t.slice(0, s.at) + " ".repeat(s.path.length) + t.slice(s.at + s.path.length), text);
 
 /** What in a text names this machine or the network, by kind: local paths (as `pathsIn` finds them), user or host names, Tailscale names, IP addresses; empty when nothing does. */
 export function privateIn(text: string, root: string, names: readonly string[] = machineNames()): PrivateFind[] {
-  const paths = pathsIn(text, localPrefixes(root, []));
-  // A name or address inside a path is named with the path.
-  let rest = text;
-  for (const p of paths) {
-    rest = rest.slice(0, p.at) + " ".repeat(p.path.length) + rest.slice(p.at + p.path.length);
-  }
-  const all = (...patterns: readonly RegExp[]): string[] => patterns.flatMap((re) => [...rest.matchAll(re)].map((m) => m[0]));
+  const spans = (t: string, re: RegExp) => [...t.matchAll(re)].map((m) => ({ at: m.index, path: m[0] }));
   // A longer name first, so a host is named whole and not by its first label. Next to a hyphen it is still the name (`fix-<name>-path`).
   const whole = [...names].sort((a, b) => b.length - a.length).map(escape).join("|");
+  const plain = pathsIn(text, localPrefixes(root, []));
+  const coded = spans(blank(text, plain), codedHome(whole));
+  const paths = [...plain, ...coded];
+  // A name or address inside a path is named with the path; the owner in a GitHub address is no private name.
+  const seen = blank(text, paths);
+  const rest = blank(seen, spans(seen, GITHUB_OWNER));
+  const all = (...patterns: readonly RegExp[]): string[] => patterns.flatMap((re) => [...rest.matchAll(re)].map((m) => m[0]));
   const found: readonly (readonly [PrivateKind, readonly string[]])[] = [
     ["a local path", paths.map((p) => p.path)],
     ["this machine's user or host name", names.length === 0 ? [] : all(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${whole})(?![\\p{L}\\p{N}_])`, "giu"))],

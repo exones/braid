@@ -38,6 +38,7 @@ const session = store();
 Object.assign(globalThis, { location: { search: "", pathname: "/", hash: "" }, localStorage: store(), sessionStorage: session });
 const { Opened, submit, createElement: h, renderToStaticMarkup, Tooltip }: any = await import(pathToFileURL(join(out, "app.mjs")).href);
 
+const { boxText }: any = await load("../../dist/board/sends.js");
 const Private: any = await load("../../dist/braids/private-text.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -101,6 +102,16 @@ test("a lone option letter is sent on, whatever its option says", async () => {
   assert.equal((await act({ text: "b", change: first.at })).answer, "B. nobody");
   assert.match(await Cmd.answerOrChange(w.root, w.root, [asked.handle, "A", "--change"], { ...w.opts, env: {} }), /answer changed by the user: A\. robinvale/);
   assert.ok(Cmd.requestsCommand(w.root, ["--closed"], w.opts).includes("robinvale"));
+});
+
+test("a refusal that comes after the card was opened again fills its box, and never replaces what was typed since", () => {
+  const sending = { project: "demo", handle: "a-b-cdef", press: "text", label: "ask robinvale", started: 0, phase: "sending", note: null, gone: null };
+  const refused = { ...sending, phase: "failed", note: "refused" };
+  assert.equal(boxText(null, sending), "", "opened while it goes: empty");
+  assert.equal(boxText(null, refused), "ask robinvale", "the refusal came: its text");
+  assert.equal(boxText("something new", refused), "something new");
+  assert.equal(boxText("", refused), "", "cleared by the user");
+  assert.equal(boxText(null, { ...refused, press: "A", label: "A. Now" }), "", "a pressed option was not typed");
 });
 
 /** Every ending a request can have before a new answer: answered (a changed answer), and withdrawn, dismissed or met (a late one). */

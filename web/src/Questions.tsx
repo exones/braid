@@ -11,7 +11,7 @@ import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts"
 import { ANSWER_MAX } from "./api.ts";
 import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { submit } from "./sends.ts";
-import { openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
+import { boxText, openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
@@ -243,10 +243,12 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
 export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
   const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
   const [context, setContext] = useState(true);
-  // A refused answer stays in its box, also when the card opens again or the page was reloaded (0093/B).
-  const refused = refusedText(pending);
-  const [custom, setCustom] = useState(refused !== "");
-  const [typed, setTyped] = useState(refused);
+  // A refused answer stays in its box, also when the card opens again (before the refusal came, too) or the page was reloaded (0093/B).
+  // Both are null until the user acts on this card: what they typed or pressed since is never replaced.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const typed = boxText(draft, pending);
+  const custom = pressed ?? refusedText(pending) !== "";
   const box = useRef<HTMLDivElement>(null);
   const stale = useContext(StaleReadsContext).get(q.project);
   // A block body: returning what scrollIntoView gives (a promise in newer Chrome) would make React call it as the cleanup.
@@ -258,6 +260,9 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (typed.trim() !== "" && !busy) {
+      // The text sent again stays in the box while it goes.
+      setDraft(typed);
+      setPressed(true);
       onSend(typed);
     }
   };
@@ -298,13 +303,13 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
             value={typed}
             maxLength={ANSWER_MAX}
             placeholder={placeholder}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11"
           />
           <IconButton tip="Send" type="submit" disabled={busy || typed.trim() === ""} className="border-blue-600 bg-blue-600 text-white">
             {sending("text") ? <span className="block size-3 animate-spin rounded-full border-2 border-white border-t-transparent" /> : "➤"}
           </IconButton>
-          {q.options.length > 0 && <IconButton tip="Back to the options" onClick={() => setCustom(false)}>✕</IconButton>}
+          {q.options.length > 0 && <IconButton tip="Back to the options" onClick={() => setPressed(false)}>✕</IconButton>}
         </form>
       ) : (
         q.options.length > 0 && (
@@ -328,8 +333,8 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
       {!done && !q.t3 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} sending={sending("ack")} onClose={() => onDone("ack")} />}
-          {q.kind === "look" && !field && <AnswerButton onClick={() => setCustom(true)} disabled={busy} />}
-          {q.kind !== "look" && !field && <IconButton tip="Custom answer" disabled={busy} onClick={() => setCustom(true)}>✎</IconButton>}
+          {q.kind === "look" && !field && <AnswerButton onClick={() => setPressed(true)} disabled={busy} />}
+          {q.kind !== "look" && !field && <IconButton tip="Custom answer" disabled={busy} onClick={() => setPressed(true)}>✎</IconButton>}
           <span className="flex-1" />
           <CloseButton close="dismiss" handle={q.handle} disabled={busy} sending={sending("dismiss")} onClose={() => onDone("dismiss")} />
         </div>
