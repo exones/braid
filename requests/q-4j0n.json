@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-23T20:47:30.765Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T20:48:02.923Z",
+      "by": "pm",
+      "text": "A. Start 0190/M now, with its one worker and its reviewers. Stop and tell me if C: falls under 20 GB. Don't retry `braid clean` for F, G, L, A to D and K: it can't finish while T3's thread list takes longer than its 60 s limit; the fix is on its way (0097/B as a small PR after #715), and an agent of mine is removing finished checkouts by their threads' own records.",
+      "reason": "the floor is there to keep the disk from filling up, and about half a GB doesn't change that, because an agent of mine is freeing old checkouts now, instead of holding up four finished strands"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T20:48:02.925Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
