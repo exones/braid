@@ -20,7 +20,7 @@ Expected size: about 650 lines in 11 files, more than half of them tests.
 
 ## Change
 
-**First, on a scratch T3 thread with made-up messages: may the board's sign-in cancel there, and does a queued message land where the sweep expects it?** The PM's live checker does this if the worker may not use the sign-in. If T3 refuses: stop and tell the coordinator. The fallback is then: the board sweeps nothing, 0195's rule stays as it is for PMs, and the board only shows the numbers and tells the user.
+**Settled before the start (the braid's log, 2026-12-23): the board's T3 sign-in may cancel, edit and reorder in another thread.** Tried on a scratch thread with made-up messages: the sent message lands last in the lane and is in the database at once, with its run id from the send; a cancel took 35 to 56 ms and the text stayed; a cancel of a message already cancelled or running is refused with code `orchestration_error` and "… is not queued". The same code can mean other failures, so what happened is read from the database, not from the error.
 
 1. **The file:** `~/.braid/worklists/<thread>.jsonl`, one per thread, lines only added: an entry (run id, sender thread, braid, exact time sent, time taken, full text) or a change of state (`taking`, `open`, `delivered`, `withdrawn`, `done`). Every write under the file's lock and flushed to disk. Local and never committed: it holds private text.
 2. **The sweep** (`src/board/sweep-queue.ts`, a step in the `wake` list of the acting board), when more agents' messages wait than the threshold, in the user's order:
@@ -77,8 +77,6 @@ Failure modes with a required regression test: stop after the message and before
 
 ## Completion
 
-- [ ] The board's sign-in may cancel in another thread, a queued message lands behind all that waits, or the fallback is agreed
-  Proof: T3's answers on a scratch thread, in the log, before the rest is built.
 - [ ] Above the threshold every message the rule takes is in the file and gone from the queue; the user's, the board's, helpers' reports, scheduled ones and those with an attachment are untouched
   Proof: a test with one of each kind and 12 agents' messages against a mocked T3 and a made-up database; at 10 nothing happens.
 - [ ] No message is lost or listed twice in any failure mode above

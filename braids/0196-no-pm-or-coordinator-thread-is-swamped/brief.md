@@ -29,7 +29,7 @@ Read in T3's code and database on 2026-12-23, read-only, nothing sent or cancell
 - **A message sent with mode `queue` lands last among the messages**, and the send gives its run id.
 - **Order.** T3 keeps three lanes (helpers' reports, notifications, messages) and each time takes the oldest of the three first in line; only messages can be reordered. So a helper's report isn't always first, but one older than the message in front goes before it. The board can't change that.
 - **Cancel** is refused once the message has started ("is not queued"), and so are edit and reorder. A cancelled message keeps its full text in T3's database: 201 of 201 cancelled before their start had it. That is a second copy.
-- **May the board's T3 sign-in cancel in another thread? By T3's code, yes; not tried.** `t3_queue` passes the same check (`writesThreads`) as `t3_thread_organize`, which the board already uses on other threads with this sign-in. 0196/B tries it first, on a scratch thread.
+- **The board's T3 sign-in may cancel, edit and reorder in another thread**: tried on a scratch thread on 2026-12-23 (this braid's log).
 
 The shape:
 
