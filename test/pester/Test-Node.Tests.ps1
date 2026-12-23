@@ -117,6 +117,13 @@ test('probe', () => {
   if (process.env.PROBE_FAIL) throw new Error('asked to fail');
 });
 '@
+      # A hosted Windows runner is itself below normal, which the test file would inherit with or without the script.
+      if ($IsWindows) {
+        $script:Own = [System.Diagnostics.Process]::GetCurrentProcess()
+        $script:Before = $script:Own.PriorityClass
+        $script:Own.PriorityClass = 'Normal'
+      }
+
       function Invoke-Probe {
         param([string]$Ci, [string]$Fail)
         Set-Content -LiteralPath (Join-Path $script:Work 'probe.test.mjs') -Value $script:Probe
@@ -131,7 +138,14 @@ test('probe', () => {
       }
     }
 
+    AfterAll {
+      if ($IsWindows) {
+        $script:Own.PriorityClass = $script:Before
+      }
+    }
+
     It 'gives the test processes a low priority outside CI' {
+      [int](& node -p "require('node:os').getPriority()") | Should -BeLessThan 10 -Because 'else this proves nothing'
       $run = Invoke-Probe
       $run.Code | Should -Be 0 -Because $run.Text
       # 10 is os.constants.priority.PRIORITY_BELOW_NORMAL; a raised nice value on Linux.
