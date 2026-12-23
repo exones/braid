@@ -11,7 +11,7 @@ order: 70
 
 The programme card and hold banner show the right date, state and counts, the PM isn't nudged while an early PR's checks run, and the metrics page has no false zero.
 
-Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
+Expected size: 13 entries, about 14 h of work by triage.md's estimates.
 
 ## Start here
 
@@ -32,6 +32,8 @@ Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
 - 2026-12-06-8e2n(3), Baseline save from today: wrong message, "1 days" (0.5h): `src/commands/stats-compare.ts`
 - 2026-12-04-arz2(2), 'Long thread' mark reads like a broken limit (0.5h): `src/board/valve.ts`, `docs/board.md`
 - `web/src/Hold.tsx`, `web/src/HoldAll.tsx`, `web/src/MetricsKit.tsx`: times through the shared 24-hour helper that 0190/C adds (src/board/time.ts), with the date when it isn't today (from 0190/C's review); then docs/board.md "Times" covers them too.
+- 2026-12-23-lzvx, Board texts still promise endless retries and one time format (1h, from the review of the early PR #681): `docs/board.md` (Limits, "with no give-up"), the two confirm texts "retried at each refresh" in `web/src/App.tsx`, and the autonomy chip's date through `src/board/time.ts`
+- 2026-12-23-vs93, A card names two different questions that are with the PM (1.5h, from the live check of #681): `src/board/model.ts`, `src/board/pm.ts`, `web/src/App.tsx`
 - One commit per entry or per group of related ones, its message naming the ids.
 - Shared: the card's activity in src/board/model.ts, read by the lanes, the stall and the nudge.
 
@@ -51,7 +53,7 @@ Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
 ## Completion
 
 - [ ] Each listed entry is fixed, or the report says why not and where it goes
-  Proof: report.md maps all 11 ids to a commit, or to a reason and a new verdict.
+  Proof: report.md maps all 13 ids to a commit, or to a reason and a new verdict.
 - [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
