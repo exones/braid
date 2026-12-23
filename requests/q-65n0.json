@@ -8,7 +8,7 @@
   "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
   "to": "0097",
   "doneWhen": "pr:693",
-  "eta": null,
+  "eta": "2026-12-23T04:54:27.414Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-23T03:53:31.697Z",
       "by": "board",
       "text": "sent to the 0097 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T03:54:27.414Z",
+      "by": "coordinator",
+      "text": "2026-12-23T04:54:27.414Z",
+      "reason": "PR #693 (0097/C, fewer git processes per request) is green, reviewed and handed to the PM; only the PM's re-check and merge are left. An estimate."
     }
   ]
 }
