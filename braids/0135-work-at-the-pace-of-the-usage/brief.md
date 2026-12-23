@@ -1,11 +1,12 @@
 ---
 id: '0135'
 title: "Work at the pace of the usage"
-status: Outline
+status: Working
 labels: ["kind:goal"]
 dependencies: ['0132']
-related: ['0132', '0064', '0074', '0134', '0086']
+related: ['0132', '0064', '0074', '0134', '0086', '0115', '0011', '0171']
 delivery: epic
+autonomy: free
 ---
 
 ## Goal
@@ -31,32 +32,139 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 - **Concurrency is a fixed number.** It is the PM's `limit` (braids at once), set by the user. Inside a braid the coordinator launches strands one by one or in waves, and the PM runs sprinters beside the limit (at most 3).
 - **Every agent that does work starts through `braid launch`** (worker, reviewer, researcher, sprinter, checker by `delegate_task` from a recorded launch). It is the one gate point; slicing rule 7: shape it once.
 - **0132 (Metrics)** brings the trace database (`~/.braid/trace.sqlite`), per-call usage, and in 0132/B effective usage per role and braid. Spend rate per running agent comes from there.
+- **Measured at planning (2026-12-05 11:23, `braid limits` and T3's caches):** every window in T3's caches carries `usedPercent`, `resetsAt` and `windowDurationMins` (Claude_Everix weekly 10080 min; codex session 300 min and weekly 10080 min; cursor monthly 44640 min), so the elapsed share of each window, and with it the pace, is computable today with no new source. On the scale of this plan (used share of the 90% threshold against the elapsed share): Claude_Everix weekly 36.7% of the budget used at 31.7% of the week (5 points over), codex weekly 23.3% at 30.7% (7 points under), cursor's Cursor Models pool 35.3% at 6.7% of the month (28 points over: at that rate the reviewers' pool reaches its threshold around 9 December).
+- **One board already acts per provider account** (0074/B): a lease in `~/.braid/acting/provider-<instanceId>.json`, held by one of the boards running on the machine, which serves every project of `~/.braid/projects.json`. It already finds each braid's agents on a provider from its T3 snapshot to pause them (`src/board/steer.ts` `targetsOf`, `src/board/stop.ts`). inferred: the same read counts the running agents per provider; 0135/A confirms it.
 
-## A sensible first shape (for the planning stage to test, not binding)
+## Plan
 
-1. **Pace per window, computed by the board.** pace = used share ÷ elapsed share of the window. It is shown as T3's bar on the board and by `braid pace`. Under pace is < 0.9, on pace is 0.9–1.1, over pace is > 1.1 (the thresholds are settings).
-2. **Slots, not a model.** For each provider the board keeps a number of *work slots* (agents allowed to run at once). Every N minutes it moves the number by one step: up when under pace, down when over pace. It has a floor of 1 (only the threshold safety net goes to 0) and no fixed ceiling: far under pace it may grow well beyond today's limit of 2 (the step could grow with the distance from pace). It has hysteresis, so the number doesn't flap. Feedback replaces any cost estimate, and 0132's spend rate per agent only explains the number later.
-3. **Gate only launches, never preempt.** `braid launch` asks the board for a slot on its provider. With none free it records the item as **queued** (reason: pace, the provider, its place in line) and exits with a distinct code. The coordinator ends its turn, and the board wakes it when the item's slot opens. Running agents are never stopped by the scheduler. Coordinators and PMs are not slotted: they mostly wait, and their wakes are counted in the pace anyway.
-4. **One priority order, finishing first.** The board sorts queued launches by:
-   1. stage: a fix round or re-review on an open PR, then the next strand of a braid already running, then the first work of a braid not started;
-   2. programme rank (the user orders programmes once; new ones go last until ranked);
-   3. the plan's row order, then the braid's strand order.
+| Strand | What | Kind, tier | Needs |
+| --- | --- | --- | --- |
+| 0135/F | Hard cases of the pacing design: a spike that attacks this design before any code (lagging and jumping readings, resets mid-run, several providers, two machines, lost reservations and threads, holds and the two queues, parallel strands, aging against rank, the PM's `limit`, usage by roles without a slot, T3 blind, the threshold pause, windows of different lengths, what the user sees), with a replay of the controller over the recorded history; report only | spike, M | none |
+| 0135/A | Pace and slots, in shadow: the pace of every window, `braid pace`, the slot controller on the acting board, the machine setting `braid pace off\|shadow\|on`, `braid launch` asking for a slot and printing the would-be verdict, the decision log, the machine-wide thresholds for the pace and the pause | story, L | none |
+| 0135/B | The pace on the board: mockups first (the pace bar per window, slots in use, the queue, a queued card, the programme order, a step-by-step walk-through of how the pacing slows and stops the work), the user approves them, then the bar, the slots and the shadow decisions on the board | story, M, ui | A |
+| 0135/C | The gate: queued launches, priority and aging: with `braid pace on`, a launch with no free slot is queued (exit code 4), the board ranks the queue, reserves a freed slot for the first item and wakes the thread that asked; held and queued kept apart; programme rank; the maximum wait | story, L | A, B |
+| 0135/D | Room for new braids, and the skills: `braid pace room` for the PM, braid-pm's fixed `limit` gives way to it, braid and braid-pm learn the queued exit and the wake | story, L | C |
+| 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
-   **Aging gives the SLA.** Every hour waiting raises an item by a step, and past a maximum wait (for example 24 h) it takes the next free slot. The board shows each queued item's wait time.
-5. **Two kinds of waiting, never mixed.** *Held* (the user's or PM's decision, set and lifted only by them) and *queued* (the scheduler's, set and lifted only by it). A held item is never in the queue. Holding a queued item moves it out of the queue, and lifting the hold puts it back at its priority. A provider-limit pause stays the board's third, existing kind.
-6. **The PM's `limit` gives way to the slots.** The PM launches a new braid only when the board says there is room (for example `braid pace --room`). The fixed `limit` goes; at most a safety cap against runaway launches, if one proves needed.
-7. **A decision log.** Each scheduler decision goes into a table in the trace database: time, provider, window, pace, slots before and after, the item queued or granted, its rank and why. That gives "why is 0137/B waiting?" on the board and data to tune the steps. Open: this table in 0132's database (a schema contract with 0132) or a small table of its own. Decide at planning with 0132's coordinator.
-8. **Shadow mode first.** The first increment computes pace and slots and logs what it *would* queue, but gates nothing. The user sees the bar and the would-be decisions for a day or two before the gate is switched on.
+**The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
 
-## Questions for the planning stage
+**Shadow first, early on `main`.** After 0135/B merges into the braid branch, the coordinator proposes an early PR of the braid branch into `main` (the user merges it, AGENTS.md), so the user's installed braid shows the pace and logs what it would queue while 0135/C is built. The gate ships in shadow; the user turns it on with `braid pace on` after watching. Decided by the user (2026-12-05, salty-button-6kjn).
 
-- **Scope of one scheduler.** Usage is per account, so the slots must be shared by every project and programme on the machine. Does the board already see all of them (another project's PM uses the same board)? If not, where does the shared count live?
-- **Priority across programmes.** Is it a rank the user sets on the board, or the order the programmes started? How does a sprinter (fast lane) rank: always first as a fix, or as its programme?
-- **The coordinator's wait.** Does `braid launch` return "queued" and let the board wake the coordinator (like provider limits today), or does the board launch the queued item itself once a slot opens (fewer coordinator wakes, but the board then launches agents)?
-- **What a slot is.** Is it one running agent of any role, or does a reviewer (a cheap model on another provider) count less? Probably per provider only, since each provider has its own window.
-- **Short and long windows together.** For example Codex has a 5-hour and a weekly window. Probably the tighter pace of the two wins.
-- **How fast slots grow and shrink,** and whether any safety cap is needed now that the fixed `limit` goes (the user: no fixed limits).
-- **Model choice by pace** (a cheaper model when over pace) is out of scope for this braid, to keep it small. Note it for later.
+B is apart from A because it starts with mockups the user reviews (a converge loop) while A's engine is plain code; C is apart from A because it is the step that changes behaviour (launches wait), with its own failure modes, after the user has seen the shadow numbers.
+
+## Already decided
+
+**Decided by the user, binding** (2026-12-05, ideas 2026-12-05-dlul and 2026-12-05-5vo2, and the PM's launch message):
+- It takes pressure off the human: no hard stops and no long waits for usage; deliver steadily and favour finishing. The lever is the pace of spending, not a cap on PRs waiting for review.
+- The picture is T3's pace bar: usage left shrinks from right to left, a marker moves with the time left; on pace is the marker at or left of the bar's end.
+- Held (the user's or PM's decision) and queued (the scheduler's, waiting for room) are different states. The scheduler never lifts or sets a hold, and never undoes the user's hold.
+- A priority order decides what starts, so it stays automatic; no item sits at the end of the queue forever.
+- The scheduler's decisions are logged.
+- No fixed limits: wildly under pace many things can run; considerably over pace almost everything stops down to one worker until the pace is back.
+- Not overcomplicated: sensible, buildable in reasonable time, showing results.
+
+**Decided by the user, binding** (2026-12-22, funny-potato-ec12, A to all, the settled model; they win over the planning decisions below where these differ):
+- **Two machines on the same accounts:** each machine reads the same usage percentage and keeps its own slots; the pace keeps both in check. No coordination between machines.
+- **Only workers and reviewers take a slot.** Coordinators, PMs, sprinters and checkers always run (researchers too: they are not workers or reviewers).
+- **When slots are short:** one ranked list of programmes across all projects, set by the user on the board, with braid order inside each programme; aging, so nothing waits forever; a new programme starts at the bottom.
+- **Parallel strands:** each strand's worker takes its own slot, with no cap per braid.
+
+Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, with no calibration of what each token kind costs (quick-potato-qxsl, A). No older braid versions run anywhere; data braid already wrote must still load (AGENTS.md, "upgrade").
+
+**Decided at planning** (the coordinator, under the PM-run line; each can be changed by a setting or a later braid; amended 2026-12-22 to the settled model where marked):
+1. **Pace per window, against the threshold** (amended after 0135/F: against the aim, S1). For each window: budget used = `usedPercent` ÷ the threshold (the `limits:` `session` or `weekly` value, 90 by default; with several projects on one provider, the lowest of theirs), time elapsed = 1 − (time to `resetsAt` ÷ `windowDurationMins`), and the **gap** = elapsed − budget used, in percentage points. The bar's full length is the threshold, not 100%: on pace the window reaches its threshold no earlier than its reset, so on-pace work never meets the pause. A window with no reset or no length shown, or a provider T3 cannot measure, has no pace and its provider's slots stay where they are (never a pause, as `unknown` limits today). Why points and not a ratio: a ratio swings wildly early in a window (5% used at 1% elapsed reads 5x); points stay small.
+2. **The tighter window wins.** A provider's gap is the lowest gap among the windows that apply to the models in use (`SCOPED_WINDOWS`), so a 5-hour session over pace slows a provider whose week is fine.
+3. **Bands** (settings, defaults): under pace gap > +5; on pace −5 to +5 (the dead band: no change); over pace < −5; **considerably over** < −15; **wildly under** > +20.
+4. **Slots, by feedback, no fixed ceiling** (amended after 0135/F: S2 and S3). Per provider account, a number of slots: agents of the slotted roles allowed to run at once. The acting board moves it at most once every 15 minutes: +1 under pace, +2 wildly under, −1 over, straight to 1 considerably over, unchanged on pace. Floor 1 (only the threshold pause goes to 0). No fixed ceiling, but it never rises more than one above the slots in use, so unused slots don't pile up overnight and release a burst in the morning. It starts at the slots in use (at least 1). The reading lags (T3 refreshes its caches every few minutes and an agent's usage shows over its run), so slow steps plus the dead band are the hysteresis. No cost model: 0132's spend per agent may explain the numbers later, it doesn't drive them.
+5. **What takes a slot:** a worker or a reviewer launched with `braid launch` (a sprinter's worker included), counted while its T3 thread works, plus a reservation from the grant until the thread is seen working (expires after 20 minutes). Not slotted (amended 2026-12-22, the settled model): researchers, coordinators, PMs, sprinters themselves, checkers and steering threads: they mostly wait, their usage still moves the pace, and their activity follows the slotted work. A slot is the same for every role; a cheap provider shows as under pace and gets more slots, so no per-role weight is needed.
+6. **Launches are gated, nothing is preempted.** Over pace, running agents finish their run; the slots shrink and new launches wait. Fix rounds sent to an existing worker (`t3_thread_send`) are not launches and are never gated: finishing goes on. The threshold pause (0064, 0074) stays as the safety net, unchanged.
+7. **One scheduler per machine, its state per provider account.** The state (settings, slots, reservations, queue, programme order) lives in one per-machine file `~/.braid/pace.json`, written under a lock like the acting leases; the board holding a provider's acting lease runs that provider's controller and grants; `braid launch` in any project reads and writes the same file. Why: usage is per account, shared by every project and programme on the machine, and the acting lease already picks one board per account. Slots are counted per provider account only: there are no slots per project, programme, braid or role, and one machine has one `pace.json`. Two machines on the same accounts each keep their own slots and read the same percentage (the settled model); 0135/F tests how the two loops behave together.
+8. **No board, no gate.** With no acting board for the provider (no lease or a stale one), or with an unreadable `pace.json`, `braid launch` grants and says so in one line: the scheduler can delay work, never block it.
+9. **Who launches a queued item: the thread that asked.** `braid launch` with no free slot (gate on) records the item as queued with its `--thread`, prints its place and exits 4; the thread ends its turn. When a slot frees, the acting board reserves it for the first item in line and wakes that thread (a `Wake:` notice through the board's one-message-per-window gate); its `braid launch` again takes the reservation. The board never launches an agent itself: a delegate child belongs to the thread that starts it.
+10. **The priority order:** (1) stage: *finishing* (a review or re-check of an open PR, a sprinter's worker), then *continuing* (the next strand of a braid already running), then *starting* (the first worker of a braid or story not yet started); (2) the programme's rank; (3) the braid's place in its programme: its place in the plan's queue line (0171), then the plan's row order; (4) the strand's `order`. A braid with no programme ranks after every programme.
+11. **Programme rank** (amended 2026-12-22, the settled model): one ranked list of programmes across all projects, set by the user on the board (and with `braid pace rank <project>/<slug> …`); a new programme starts at the bottom, in the order the scheduler first saw it. Where the list lives when two machines each keep their own slots is an open question for 0135/F.
+12. **The maximum wait gives the SLA:** a queued item that has waited longer than `max-wait` (default 12 hours, so a queued item starts the same day) goes before every item that hasn't, oldest first. Time held doesn't count as waiting. The board shows each queued item's wait.
+13. **Held is never queued.** A queued item whose braid gets a hold (`braid pause --hold`, a programme hold) is skipped by the grants and shown only as held; when the hold lifts it is back at its place with the wait it had. The scheduler writes nothing to `.braid/pauses.json`. A provider-limit pause stays the board's third, existing kind.
+14. **The PM's `limit` gives way to room.** The PM starts a new braid only when `braid pace room` says so: a slot free on the worker's provider and nothing queued there (amended 2026-12-22: the coordinator takes no slot; the room is for its first worker). The PM's programme slots stay 0171's (decision 3: Working braids, waits included; Queued and Held take none); `braid pace room` is a second check on top, and 0135/F settles how the two read together. The plan's `limit` field stays readable (old plans, a cap the user may still set), no longer the PM's default of 2.
+15. **The machine setting:** `braid pace off|shadow|on` in `~/.braid/pace.json`, default `shadow` once 0135/A is installed: shadow computes, logs and shows everything and gates nothing; `on` gates; `off` neither computes nor shows. The bands, the step period, `max-wait` and the reservation time live there too, with the defaults above.
+16. **Rate-limited subagents: nothing to set here.** The design gates launches and doesn't depend on what a running Claude subagent does at a rate limit (wait, how long, fail). A subagent waiting out a limit simply holds its slot until its run ends; staying on pace is what keeps it from happening, and the threshold pause stays the safety net. Claude Code 2.1.336 and 2.1.337 reportedly add a configurable maximum wait for rate-limited subagents and configurable background command timeouts. That comes from an unverified summary the PM passed on, 2026-12-05. Not checked: the local changelog cache ends at 2.1.332 (installed: 2.1.337), and T3 runs Claude agents through its own driver, where CLI settings may not apply. braid sets none of these in 0135. If a worker finds a subagent stuck on a limit while holding a slot, that becomes a leftover.
+17. **The decision log** is a table added to 0132's trace database by migration 2, which adds a table and changes none of schema v1's (decided by the user, 2026-12-05, salty-button-6kjn; the PM tells 0132's coordinator at its go). It is written only when tracing is on; the live "why is it waiting" comes from `pace.json`, so it works with tracing off. one row per scheduler decision: time, provider, window that set the pace, gap and band, slots before and after, and per launch the item, role, stage, rank, the verdict (granted, queued, would-queue in shadow, reserved, expired) and the wait. Only numbers, ids, roles and labels, as 0132's privacy rule.
+
+**Amended after the spike 0135/F** (2026-12-22, the coordinator, from [the spike's report](F-hard-cases-of-the-pacing-design/report.md); case numbers refer to it). Measured there: readings older than 10 minutes 64% of the time; on-pace work with the dead band on the threshold reaches it in 29 of 40 simulated weeks; workers and reviewers are 50% of the Claude tokens (coordinators 23%, PMs 19%); a reading fell 71% to 0% with no reset (2026-12-22 01:28Z). These win over decisions 1 to 17 where they differ:
+- **S1. An aim below the threshold** (case 19). The pace aims at `aim`, by default the threshold minus 5 points (budget used = `usedPercent` ÷ the aim); the bar ends at the aim. With it, 4 of 40 simulated weeks reach the threshold instead of 29, for about 6 points of the week left unused.
+- **S2. One move per new reading** (case 1). A slot move needs a reading newer than the last move's, as well as the 15 minutes. The pace has its own staleness, `pace-stale` (default 60 minutes); the pause's 10 minutes stay for the pause. A reading older than `pace-stale` reads as no pace: the slots stay.
+- **S3. Slots decay, and pause** (cases 14, 18). On or under pace, slots above in use + 1 come down to in use + 1. No move while the provider is paused for its limit; after a resume, the slots start from in use.
+- **S4. A passed reset is a new window** (case 2). A window whose `resetsAt` has passed reads elapsed 0 and used 0 until T3 refreshes, never +100. A downward jump with the same reset (the 71% to 0% drop) is logged as `reading-drop`.
+- **S5. A short window slows, never speeds** (case 15). A window shorter than a day (codex's 5 hours) sets the provider's gap only when it is over pace.
+- **S6. Reservations and the in-use count** (cases 6, 13). A reservation also ends when the asking thread is idle with no `--child` recorded since the grant; the log has `granted` and `child-recorded`. `pace.json` keeps the time of its in-use count; a launch that finds it older than two board ticks grants and logs `in-use unknown`.
+- **S7. The launch's order of checks** (case 8): limits (exit 3), then holds and 0171's line refusal, then the pace (exit 4).
+- **S8. Lost threads and waits** (cases 7, 10, 14). A queue entry follows its braid's fresh session after a hand-off; a wake T3 refuses drops the entry and tells the coordinator or the PM; an item whose reservation expired twice goes behind the next one, keeping its wait. Time under a provider-limit pause doesn't count toward `max-wait`. A grant by age is logged `served-by-age`; an item that waits twice `max-wait` shows in Needs You.
+- **S9. Two words for two waits** (case 8): "waiting for the PM" (0171's line) and "waiting for a slot" (the pace queue); never "queued" for both.
+- **S10. Room counts a starting braid** (case 11). `braid pace room` counts a braid started in the last hour with no worker yet as holding a slot of its worker's provider; the skills read programme slots (0171) first, then room.
+- **S11. What `braid pace` and the board show** (cases 12, 13, 16, 17): the reading's age ("frozen" past `pace-stale`), the threshold that sets the aim (machine-wide since the user's point 1), each waiting item's provider and band, the oldest wait, and, with tracing on, the share of tokens spent by roles without a slot.
+
+**Answered by the user** (0135/F's Q1 to Q5, all as recommended: the user, 2026-12-22, muddy-cloud-11oy A; the briefs mark where each applies with "(Qn)"):
+- Q1 (two machines, case 5: each machine's floor of one slot plus the unslotted roles reaches the threshold in every simulated two-machine week, about 35 hours early): a machine setting `floor 0|1`.
+- Q2 (a reviewers' provider far over pace, case 3): accept it; the user moves the role by hand, with a Needs You when finishing work has waited on one provider longer than `max-wait`.
+- Q3 (parallel strands against the programmes' rank, case 9): finishing first everywhere, then programme rank, then continuing before starting inside a programme.
+- Q4 (thresholds that differ across projects, case 17): one machine-wide threshold, defaulting to the lowest; widened by the user's point 1 below to the pause too.
+- Q5 (where the ranked list of programmes lives): a `rank:` number in each programme's plan file on `pm/<slug>`, shared through Git, a new programme at the bottom.
+
+**Decided by the user, binding** (2026-12-22, salty-rabbit-02vn A: the whole plan approved, with two points):
+1. **Provider limits are per machine, not per project** ("if Claude is at 1% left, it's for everyone"). The threshold of each window kind (`session`, `weekly`; `monthly` takes `session`) is one machine-wide setting in `~/.braid/limits.json`, read by every project's board and CLI for both the pace (its aim is this threshold minus 5, S1) and the provider-limit pause. `BRAID.md`'s per-project `limits:` `session` and `weekly` no longer decide it. The pause's behaviour (0064, 0074) is unchanged; only where its threshold comes from changes.
+   - Decided at planning (the coordinator): **existing keys are read once as the starting value.** When `~/.braid/limits.json` doesn't exist, the first braid command that needs a threshold writes it from the lowest `session` and `weekly` among the projects in `~/.braid/projects.json` (both forms, `3% left` and the old percent used; the default 10% left where none sets one). From then on those two keys are ignored: they still parse and a `BRAID.md` with them still loads, and `braid limits` prints one note naming each project whose key differs from the machine value. Set it with `braid limits set session|weekly "<n>% left"`; `braid limits` shows the machine values and where they came from. The other `limits:` keys (`buffer`, `stale`, `resumeGap`, `handoff-context`, `border-reset-context` and the rest) stay per project. Why seed rather than ignore: a user who set `3% left` keeps it without a step, and nothing pauses earlier or later on the day of the upgrade. braid's own `BRAID.md` keeps its `weekly: 3% left` (its edits are the user's, AGENTS.md); the final PR says it is now only the seed.
+2. **The user sees plainly how the pacing slows and stops the work:** the table "What happens when" below, and 0135/B's mockups walk through it step by step.
+
+**What happens when** (the plan as built, with the defaults; the gate is `shadow` until the user turns it `on`):
+
+| When | What braid does | What you see | What you can do |
+| --- | --- | --- | --- |
+| Under pace (usage behind the clock by more than 5 points) | Slots grow by 1 per new reading (at most every 15 minutes), by 2 when wildly under (more than 20 points), never more than one above the agents running. New worker and reviewer launches start at once | The bar's marker short of the bar's end; slots rising | Nothing |
+| On pace (within 5 points) | No change | The marker near the bar's end | Nothing |
+| Over pace (ahead by more than 5 points) | Slots shrink by 1 per step. Running agents finish their run; fix rounds to existing workers go on. A new worker or reviewer launch with no free slot waits ("waiting for a slot"); when a slot frees, the board wakes the first in priority order (finishing before continuing before starting, then programme rank) and its thread launches. Coordinators, PMs, researchers, sprinters and checkers always run | The marker past the bar's end; the waiting cards with their place and wait; in `shadow` only "would wait" in the decisions | Rank the programmes; hold a braid you don't want started; or nothing |
+| Far over (ahead by more than 15 points) | Slots straight to 1: one worker or reviewer at a time on that provider. On a second machine with `floor 0` (Q1): none | As above, one slot | Move a role to another provider in `BRAID.md` `models` (Q2) |
+| A wait past `max-wait` (12 h) | The oldest waiting item goes first; past twice `max-wait` it shows in Needs You | The wait on the card; Needs You | Decide on that item |
+| At the threshold (the machine's `% left`, 5 points past the aim) | The existing pause: the board pauses every agent on that provider at a clean point. Unchanged by 0135 | The pause as today; Needs You for a weekly window | Wait for the reset, or Resume now |
+| The reset | The pause resumes as today. The new window reads used 0, elapsed 0; slots restart from the agents running and grow under pace | The bar full again | Nothing |
+| No fresh reading (older than 60 minutes), no board running, or an unreadable `pace.json` | No pace: slots stay where they are; with no board every launch goes ahead and says so | "frozen" on the bar, or nothing | Nothing |
+| A braid you held | Stays held: never granted, never released by the scheduler; back at its place with its wait when you release it | Held, never "waiting for a slot" | Release it when you want |
+| `braid pace shadow` (the default) | Computes, shows and logs what it would do; nothing waits | The bar and the would-be decisions | `braid pace on` after watching |
+| `braid pace on` | The waits above happen | As above | `braid pace shadow` or `off` at any time |
+| `braid pace off` | Nothing computed, shown or gated: braid as before 0135. The threshold pause stays in every mode | No pace bar | `braid pace shadow` to see it again |
+
+**Related braids:**
+- Depends on 0132 (Metrics: what the work costs and how it flows, held after 0132/A, on `braid/0132-metrics-what-the-work-costs-and-how-it`): the decision log and the trace database's `limits` snapshots. 0135 starts after 0132 merges into `main`. 0132's schema v1 (at 0892387c) is its contract: 0135 adds, never changes, v1's tables.
+- Supersedes the outline 0115 (The board paces work to the weekly usage limit, on `main`), decided by the user (2026-12-05, salty-button-6kjn): 0135 covers its pace and its "run the work accordingly", without its holds of running braids (the user: the scheduler never sets a hold); its "narrower changes when over pace" and per-braid spend (0132/E's) are not in 0135. The final PR records 0115 as superseded by 0135 (0135/E: 0115's brief and the roadmap).
+- Related to 0134 (Sprinters belong to their programme, outline): both touch the board's programme view; 0134 merges first, and 0135/C ranks a sprinter's worker by the programme 0134 ties it to.
+- Related to 0086 (Board lanes collapse, Held lane, Hold all, in progress): it owns holds and the Held lane; 0135 reads holds and never writes them. If 0086 is still open when 0135 starts, merge `main` in before 0135/B.
+- Related to 0064 (The board watches provider limits) and 0074 (The board pauses and resumes reliably), Done: 0135 reuses their readings (`src/braids/limits.ts`) and the acting provider lease; their pause stays the safety net.
+- Related to 0011 (Parallel independent strands, outline): parallel strands' workers each take a slot, with no cap per braid (the settled model), so the slots, not a fixed number, bound a wave.
+- Related to 0171 (Waiting braids go back in the queue line, Done): its plan's queue line is the programme's line of braids (no slot); 0135's pace queue is a line of launches waiting for an agent slot. Two different queues on one board: 0135/F checks how they read together, and 0135/B names them apart. 0171's decision 3 defines a programme's slots in use; 0135's decision 14 reads with it (the PM's note on P55).
+
+## Out of scope
+
+- Choosing a cheaper model when over pace (noted for later).
+- Narrower changes when over pace (0115's item 3).
+- Stopping, pausing or holding running agents for pace; any write to holds.
+- A cost model or forecast driving the slots; 0132's metrics only explain them.
+- Changing how the threshold pause and resume work (0064, 0074): only where their threshold is read from changes (the user's point 1); the fast lane's cap of three sprinters per PM.
+
+## Completion
+
+- [ ] `braid pace` shows, per provider window, the budget used, the time elapsed, the gap, the band and the slots (in use, free, queued), and the board shows the same as T3's pace bar
+  Proof: 0135/A and 0135/B's verified sections; at Finish, `braid pace` and the board on the user's machine at the same minute as T3's own usage panel, the numbers matching to a point.
+- [ ] Slots follow the pace: they grow under pace with no fixed ceiling, hold on pace, shrink over pace, drop to 1 considerably over, never below 1 nor more than one above use
+  Proof: 0135/A's controller tests on a fake clock and readings (each band, the dead band, the floor, the one-spare rule); and at least 24 hours of the shadow log on the user's machine with the slot moves and the gaps that caused them.
+- [ ] With `braid pace on`, a launch with no free slot is queued and started later by its own thread, in priority order, none waiting longer than the maximum wait plus one free slot, and a held braid is never granted
+  Proof: 0135/C's verified section: the queue tests (order, aging, held skipped and restored, reservation expiry, board restart keeps the queue, no board grants) and one live queued launch on the user's machine woken by the board.
+- [ ] The PM starts a new braid only when `braid pace room` says there is room, and no fixed braid count remains in the skills
+  Proof: 0135/D's verified section and its skill diff.
+- [ ] Every scheduler decision is in the decision log, and the board says why a queued item waits
+  Proof: 0135/A and 0135/C's log tests; at Finish, the log rows of the live queued launch, matched to the card's "queued · pace · Nth in line · waiting …".
+- [ ] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
+  Proof: 0135/A's threshold tests (seeded from the lowest of two projects, a later key edit ignored with its note, the pause reading the machine value over a project's own); at Finish, `braid limits` in two projects on the user's machine showing the same thresholds.
+- [ ] The docs say what the pace is, how slots and the queue work, how to turn the gate on, rank programmes and read the log, with the "What happens when" table
+  Proof: 0135/E's report lists each doc checked.
 
 ## Working at the end
 
@@ -69,4 +177,8 @@ The board shows a pace bar per provider window with the current slots. With the 
 
 `braid pace` prints the same, and the decision log answers why each wait happened.
 
-Expected size: a goal, three or four strands. A first increment could be the shadow mode (pace, slots, bar, log). Then the gate with the queued state, priority and aging. Then the PM's room, docs and skills.
+Expected size: about 3,000 lines in 32 files over four work strands and a docs strand.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
