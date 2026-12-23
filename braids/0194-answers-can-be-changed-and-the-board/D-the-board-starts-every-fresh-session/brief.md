@@ -34,6 +34,7 @@ Expected size: about 450 lines in 9 files, half of them tests; `src/board/valve.
 - `src/board/valve.ts`: the valve only asks. Its message names the command, and the matching of hand-offs to asks goes.
 - `src/board/pm.ts`, `src/board/questions.ts`, the page: the request is nobody's while the board can start it; after 20 minutes of not being able to, it is the user's, in the approved words of 0194/A.
 - `.agents/skills/braid/references/handoff.md`, `.agents/skills/braid/SKILL.md`, `.agents/skills/braid-pm/SKILL.md`: `--fresh` replaces the request text, the message to the PM, the PM's queued send, and the untested self-restart.
+- `.agents/skills/braid/SKILL.md`, "A reply to an open request": one clause for 0194/B: a correction is recorded with `braid answer --change`. Nothing else: the wake says what to do.
 - `docs/decisions.md`: the decision, superseding the parts it changes.
 - Shared: `routeOf`, used by the cards, pushes, `braid accept` and the Questions panel; the valve's records in `.braid/broke.json`, read by the card's mark.
 

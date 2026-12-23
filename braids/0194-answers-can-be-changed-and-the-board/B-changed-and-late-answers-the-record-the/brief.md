@@ -2,7 +2,7 @@
 id: '0194/B'
 title: "Changed and late answers: the record, the CLI and the wake"
 status: Planned
-labels: ["kind:story", "tier:L", "ask:process"]
+labels: ["kind:story", "tier:L", "ask:data"]
 dependencies: []
 order: 20
 ---
@@ -31,20 +31,22 @@ Expected size: about 450 lines in 9 files, half of them tests.
 - `src/commands/board.ts`: the `answer` action takes a change, with the time of the answer the page showed.
 - `src/commands/done.ts`: `braid accept --merge` refuses while a changed or late answer on the item is still owed to its asking thread, naming the request.
 - `src/braids/close.ts`: `closedBy` reads each close request's newest answer.
-- `.agents/skills/braid/SKILL.md`: one clause at "A reply to an open request": a correction is recorded with `--change`. Nothing else: the wake says what to do.
 - Shared: the delivery marks (`owed`, `answerWoken`, `undelivered`, `retryable`), read by the wake, the page's Decided and Retry; `closedBy`, read by the programme cards, `braid programme` and request routing.
 
 ## Already decided
 
 - Starts after 0190/B (in PR #681) and 0097/C (in PR #686) are in `main`.
 - What 0097/C leaves in the request code, from its coordinator, to check against `main` at the start: `openRequest` takes an optional `peek`, which shows the record branch as the write fetched it; `addEvent` also takes a function that makes the event from the request the write finds; a full handle is resolved from the local record without a fetch, except for waits. So a change reads the request's state inside the write, never from the handle's lookup: the local record can be behind.
+- It goes into `main` as an early PR (the parent's decision 19). 0093/B and 0191/A keep their edits in `src/commands/requests.ts` and `src/braids/requests.ts` small and take this in afterwards, so in those two files change only what this needs: no refactoring, nothing moved or renamed.
+- If it grows past about a day of work, or stalls on a decision, stop and tell the coordinator: the PM then turns the order around.
+- A request written before this change reads exactly as today.
 - No new event kind, field, state or file. If one turns out to be needed, stop and propose it.
 - The wake wording is the worker's, within decision 8; short, one line, no quote or shell character (`safeText`).
 - An answer changed back to what it was is a change like any other. The same text as the current answer is refused as nothing to change.
 
 ## Out of scope
 
-- The page (0194/C), undoing anything, taking back a press of the Merge button, a time limit on changes.
+- The page (0194/C), any skill (the clause on `--change` is 0194/D's), undoing anything, taking back a press of the Merge button, a time limit on changes.
 
 ## Failure modes
 
@@ -55,7 +57,7 @@ Each with a regression test:
 - The braid is held: the agent gets one message at the release, with the newest answer.
 - Two changes at once, from the page and the CLI, or offline and replayed by `mergeRecord`: every event stays, the newest wins, and the one based on an answer it didn't see is refused.
 - The asking thread is archived or gone: the change is on the record, and reads "not delivered" with its reason.
-- Records written before this change load and read the same.
+- Records written before this change load and read the same: every kind of closed request, with its marks, read from fixtures in today's format.
 
 ## Completion
 

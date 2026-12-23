@@ -19,7 +19,7 @@ Inbox ideas: 2026-12-06-sa3c (with 2026-12-16-ov41), 2026-11-27-or4x part 1, 202
 | Strand | What | Kind, tier | Needs |
 | --- | --- | --- | --- |
 | 0194/A | Mockups on test data: changing an answer, a late answer, a restart that fails. The worker stops until the user approves | task, S, ui | none |
-| 0194/B | A closed request takes a new answer: the record, `braid answer --change`, the message to the agent, the board's action | story, L (record, wakes, a skill clause) | 0190/B and 0097/C in `main` |
+| 0194/B | A closed request takes a new answer: the record, `braid answer --change`, the message to the agent, the board's action | story, L (record, wakes) | 0190/B and 0097/C in `main` |
 | 0194/C | The same on the board page | story, M, ui | A, B |
 | 0194/D | One path for every fresh session: the agent asks with one command, the board starts it | story, L (restarts, skills), ui | A, B; 0193/A and 0193/C in `main` |
 | 0194/E | Docs as a whole | task, S | A to D |
@@ -57,6 +57,7 @@ The design (0194/A), approved by the PM in the user's absence on 2026-12-23 (war
 
 17. The choices: the bottom line with Change stays 2 minutes; the change card always shows the text field; unsent text of a closed question stays in its card until sent or discarded; the fresh-session request offers only Dismiss; withdrawn and met questions are not listed under Decided.
 18. The user sees the mockups afterwards and may still change them, so each of these choices is built to be changed in one small place. No final PR goes into `main` before the user has seen the design.
+19. 0194/B goes into `main` ahead of the rest, as an early PR of its own (the PM, 2026-12-23), so that 0093/B, 0191/A and 0190/I build on it. It carries 0194/B and files under `braids/`, nothing of the page, and its text says that the user hasn't seen the design. Decision 18 doesn't hold it. 0194/B changes no skill, so that nothing in it waits for the user.
 
 Related braids:
 
