@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0084/G: `braid accept` and `braid start` never close a request someone still has to answer (the PM forwarded it, or the PM
 // asked it); the board's Retry sends an undelivered answer again; a request's context is on what the board shows; and a
 // request or handover without context is refused.

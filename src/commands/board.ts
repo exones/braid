@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { paceTick } from "../pace/tick.js";
+import { PACE_MODES, type PaceMode } from "../pace/state.js";
 import { gitAsync } from "../braids/gitio.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
@@ -91,6 +93,19 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /** `dist/web`, next to the compiled `dist/commands/board.js`. */
+/** A warning that prints once per key and text: a changed reason is said again. One without a key always prints. */
+export function keyedWarn(write: (line: string) => void = (l) => void process.stderr.write(l)): (line: string, once?: string) => void {
+  const told = new Set<string>();
+  return (line, once) => {
+    const key = `${once ?? ""}\n${line}`;
+    if (once !== undefined && told.has(key)) {
+      return;
+    }
+    told.add(key);
+    write(`braid board: ${line}\n`);
+  };
+}
+
 export function defaultWebDir(): string {
   return fileURLToPath(new URL("../web", import.meta.url));
 }
@@ -643,6 +658,9 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
   };
 }
 
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
+
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
@@ -667,7 +685,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
-    limits: (threads, pauses) => readLimitsView(root, threads, pauses),
+    limits: (threads, pauses) => readLimitsView(root, threads, pauses, new Date(), undefined, undefined, sharedPace),
     valve: () => {
       try {
         return { limits: valveLimits(root), records: readValve(root), usage: boardUsage() };
@@ -748,7 +766,7 @@ const demoAction: Action = async () => {
   return { ok: true, demo: true };
 };
 
-export function demoSources(t3Down = false, notReady = false): Sources {
+export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   return {
     ...(notReady ? { readiness: () => demoProblems() } : {}),
     repo: "demo",
@@ -756,7 +774,7 @@ export function demoSources(t3Down = false, notReady = false): Sources {
     braids: demoBraids,
     github: () => demoGithub(),
     t3: () => Promise.resolve(demoT3(t3Down)),
-    limits: (threads, pauses) => demoLimits(threads, pauses),
+    limits: (threads, pauses) => demoLimits(threads, pauses, new Date(), paceMode),
     signals: () => demoShown(),
     plans: () => Promise.resolve(demoPlans()),
     tree: () => demoTree(),
@@ -1158,6 +1176,7 @@ export function startBoardWith(
     feeds = next;
   };
   const refreshAll = (): void => {
+    sharedPace.clear();
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
     sync();
@@ -1542,7 +1561,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
 }
 
 /** The four sample projects of `braid board --demo`: the full sample (`demo`), a small one (`api`), one whose reads fail after the first (`mail`) and one that isn't ready (`notes`). */
-export function demoMembers(t3Down = false, notReady = false): Member[] {
+export function demoMembers(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Member[] {
   const accept: Sources["action"] = () => demoAction;
   const small = (repo: string, braids: () => Braid[], github: () => Github, signals: () => ReadSignals, tree: () => Tree, problems: () => Problem[] | null, plans: () => PlanRead[] = () => []): Sources => {
     const listed = problems();
@@ -1573,7 +1592,7 @@ export function demoMembers(t3Down = false, notReady = false): Member[] {
     },
   };
   return [
-    { name: "demo", src: demoSources(t3Down, notReady) },
+    { name: "demo", src: demoSources(t3Down, notReady, paceMode) },
     { name: "api", src: small("api", () => loadTree(apiPanelTree(), [], true), apiGithub, () => apiPanelSignals(), apiPanelTree, apiProblems, apiPlans) },
     { name: "mail", src: mail },
     { name: "notes", src: small("notes", () => [], () => ({ status: { state: "ok" }, prs: new Map() }), () => ({ ...apiSignals(), requests: new Map() }), apiTree, notesProblems) },
@@ -1603,10 +1622,14 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const fixedPort = portArg === undefined ? 0 : Number(portArg);
   const afterPort = pat === -1 ? afterHost : [...afterHost.slice(0, pat), ...afterHost.slice(pat + 2)];
-  const { value: only, rest } = valueFlag(afterPort, "--project", "a project name from the project list (braid projects list)");
+  const { value: only, rest: afterProject } = valueFlag(afterPort, "--project", "a project name from the project list (braid projects list)");
+  const { value: demoPaceMode, rest } = valueFlag(afterProject, "--demo-pace", "a pace mode: on, shadow or off");
+  if (demoPaceMode !== undefined && !PACE_MODES.includes(demoPaceMode as PaceMode)) {
+    throw new UsageError(`--demo-pace needs a pace mode: on, shadow or off; got: ${demoPaceMode}`);
+  }
   const unknown = rest.filter((a) => !flags.includes(a));
   if (unknown.length > 0) {
-    throw new UsageError(`braid board takes only ${flags.join(", ")}, --host <address>, --port <n>, --project <name>; got: ${unknown.join(" ")}`);
+    throw new UsageError(`braid board takes only ${flags.join(", ")}, --host <address>, --port <n>, --project <name>, --demo-pace <mode>; got: ${unknown.join(" ")}`);
   }
   // `--service`: the run of `braid board service`'s task (0067/B). Its output also goes to ~/.braid/board-<port>.log,
   // opened first so even a refused start says why, and it stops when its headless console closes (the task stopped).
@@ -1619,7 +1642,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const t3Down = args.includes("--demo-t3-down");
   const notReady = args.includes("--demo-not-ready");
-  const demo = args.includes("--demo") || t3Down || notReady;
+  const demo = args.includes("--demo") || t3Down || notReady || demoPaceMode !== undefined;
   // The list is read before anything listens: one braid can't read stops the start (ProjectsFileError, exit 2).
   const listed = run.projects ?? (() => readProjects());
   const list = demo ? [] : listed();
@@ -1659,6 +1682,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   const hub = boardT3({ client: () => signedIn?.client() ?? null, ready: () => signedIn?.read() ?? Promise.resolve() });
   // The board's notices to one thread go out as one message per window (src/board/notices.ts).
   const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`) });
+  const paceWarn = keyedWarn();
   const steer = pausing
     ? steerer({
         t3,
@@ -1668,6 +1692,8 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         live: () => hub.live(LIVE_FOR_STOP_MS),
         wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
+        // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
+        ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),
         ...(run.notifier === undefined
           ? {
               push: (root: string, p: Parameters<ReturnType<typeof limitPusher>>[0]) => pusherOf(root)(p),
@@ -1693,7 +1719,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   if (!several) {
     served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub, notices, boardUsage), notify: notifierOf(root) }));
   } else if (demo) {
-    const members = demoMembers(t3Down, notReady).filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
+    const members = demoMembers(t3Down, notReady, demoPaceMode as PaceMode | undefined ?? "on").filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
     served = () => members;
   } else {
     // One Sources and one notifier per listed project, kept while its name and path stay; the list is read again at each refresh.

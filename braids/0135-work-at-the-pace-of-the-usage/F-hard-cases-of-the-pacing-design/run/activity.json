@@ -1,0 +1,289 @@
+{
+ "buckets": 2391,
+ "from": "2026-12-05T23:00Z",
+ "to": "2026-12-22T13:29Z",
+ "slottedConcurrency": {
+  "p50": 1,
+  "p90": 4,
+  "p99": 9,
+  "max": 17,
+  "shareOfBucketsWithAny": 0.65
+ },
+ "unslottedConcurrency": {
+  "p50": 2,
+  "p90": 6,
+  "max": 27
+ },
+ "busyBucketsReadingAge": {
+  "buckets": 1900,
+  "staleOver10": 1107,
+  "staleOver30": 678,
+  "staleOver60": 462
+ },
+ "runStats": {
+  "coordinator": {
+   "threads": 89,
+   "activeHours": {
+    "p50": 2.2,
+    "p90": 14,
+    "max": 69
+   },
+   "spanHours": {
+    "p50": 19.1,
+    "p90": 358
+   },
+   "effM": {
+    "p50": 4.5,
+    "p90": 25.9,
+    "max": 133.4
+   }
+  },
+  "worker": {
+   "threads": 345,
+   "activeHours": {
+    "p50": 1,
+    "p90": 3.3,
+    "max": 11.5
+   },
+   "spanHours": {
+    "p50": 1.2,
+    "p90": 16.6
+   },
+   "effM": {
+    "p50": 1.9,
+    "p90": 9.2,
+    "max": 40
+   }
+  },
+  "pm": {
+   "threads": 51,
+   "activeHours": {
+    "p50": 1.3,
+    "p90": 18.3,
+    "max": 61.2
+   },
+   "spanHours": {
+    "p50": 1.4,
+    "p90": 60.6
+   },
+   "effM": {
+    "p50": 3.4,
+    "p90": 42.1,
+    "max": 102.9
+   }
+  },
+  "sprinter": {
+   "threads": 73,
+   "activeHours": {
+    "p50": 1.3,
+    "p90": 2.3,
+    "max": 3.7
+   },
+   "spanHours": {
+    "p50": 3.9,
+    "p90": 136.7
+   },
+   "effM": {
+    "p50": 1.2,
+    "p90": 2.6,
+    "max": 5.8
+   }
+  },
+  "checker": {
+   "threads": 147,
+   "activeHours": {
+    "p50": 0.3,
+    "p90": 0.5,
+    "max": 3.5
+   },
+   "spanHours": {
+    "p50": 0.1,
+    "p90": 0.6
+   },
+   "effM": {
+    "p50": 0.7,
+    "p90": 2.5,
+    "max": 7.2
+   }
+  },
+  "unknown": {
+   "threads": 44,
+   "activeHours": {
+    "p50": 0.3,
+    "p90": 2.7,
+    "max": 4
+   },
+   "spanHours": {
+    "p50": 0.1,
+    "p90": 3.1
+   },
+   "effM": {
+    "p50": 1.2,
+    "p90": 4.9,
+    "max": 18.6
+   }
+  },
+  "reviewer": {
+   "threads": 707,
+   "activeHours": {
+    "p50": 0.2,
+    "p90": 0.3,
+    "max": 2.2
+   },
+   "spanHours": {
+    "p50": 0.1,
+    "p90": 0.2
+   },
+   "effM": {
+    "p50": 0.6,
+    "p90": 1.5,
+    "max": 5.2
+   }
+  },
+  "researcher": {
+   "threads": 14,
+   "activeHours": {
+    "p50": 0.3,
+    "p90": 0.5,
+    "max": 1.5
+   },
+   "spanHours": {
+    "p50": 0.2,
+    "p90": 0.6
+   },
+   "effM": {
+    "p50": 1.4,
+    "p90": 3.2,
+    "max": 8
+   }
+  }
+ },
+ "perDay": [
+  {
+   "day": "2026-12-05",
+   "rise": 1,
+   "effM": 21,
+   "slottedShare": 0.23,
+   "ptsPerBillion": null
+  },
+  {
+   "day": "2026-12-06",
+   "rise": 16,
+   "effM": 303,
+   "slottedShare": 0.4,
+   "ptsPerBillion": 52.8
+  },
+  {
+   "day": "2026-12-07",
+   "rise": 14,
+   "effM": 230,
+   "slottedShare": 0.39,
+   "ptsPerBillion": 61
+  },
+  {
+   "day": "2026-12-08",
+   "rise": 18,
+   "effM": 220,
+   "slottedShare": 0.54,
+   "ptsPerBillion": 81.7
+  },
+  {
+   "day": "2026-12-09",
+   "rise": 14,
+   "effM": 168,
+   "slottedShare": 0.54,
+   "ptsPerBillion": 83.2
+  },
+  {
+   "day": "2026-12-10",
+   "rise": 15,
+   "effM": 245,
+   "slottedShare": 0.56,
+   "ptsPerBillion": 61.3
+  },
+  {
+   "day": "2026-12-11",
+   "rise": 16,
+   "effM": 271,
+   "slottedShare": 0.46,
+   "ptsPerBillion": 59
+  },
+  {
+   "day": "2026-12-12",
+   "rise": 14,
+   "effM": 219,
+   "slottedShare": 0.46,
+   "ptsPerBillion": 63.8
+  },
+  {
+   "day": "2026-12-13",
+   "rise": 10,
+   "effM": 157,
+   "slottedShare": 0.59,
+   "ptsPerBillion": 63.9
+  },
+  {
+   "day": "2026-12-14",
+   "rise": 8,
+   "effM": 115,
+   "slottedShare": 0.41,
+   "ptsPerBillion": 69.7
+  },
+  {
+   "day": "2026-12-15",
+   "rise": 21,
+   "effM": 300,
+   "slottedShare": 0.48,
+   "ptsPerBillion": 70
+  },
+  {
+   "day": "2026-12-16",
+   "rise": 17,
+   "effM": 247,
+   "slottedShare": 0.49,
+   "ptsPerBillion": 68.9
+  },
+  {
+   "day": "2026-12-17",
+   "rise": 17,
+   "effM": 268,
+   "slottedShare": 0.51,
+   "ptsPerBillion": 63.3
+  },
+  {
+   "day": "2026-12-18",
+   "rise": 20,
+   "effM": 322,
+   "slottedShare": 0.38,
+   "ptsPerBillion": 62.1
+  },
+  {
+   "day": "2026-12-19",
+   "rise": 4,
+   "effM": 67,
+   "slottedShare": 0.31,
+   "ptsPerBillion": 59.9
+  },
+  {
+   "day": "2026-12-20",
+   "rise": 10,
+   "effM": 167,
+   "slottedShare": 0.51,
+   "ptsPerBillion": 59.9
+  },
+  {
+   "day": "2026-12-21",
+   "rise": 18,
+   "effM": 271,
+   "slottedShare": 0.44,
+   "ptsPerBillion": 66.5
+  },
+  {
+   "day": "2026-12-22",
+   "rise": 11,
+   "effM": 352,
+   "slottedShare": 0.45,
+   "ptsPerBillion": 31.3
+  }
+ ]
+}

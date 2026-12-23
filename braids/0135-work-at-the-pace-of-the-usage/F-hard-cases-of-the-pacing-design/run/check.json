@@ -1,0 +1,152 @@
+{
+ "fails": [],
+ "asWritten": {
+  "days": 0.7,
+  "unknownShare": 0.086,
+  "bandShare": {
+   "on": 0.246,
+   "unknown": 0.086,
+   "over": 0.323,
+   "wildly-under": 0.251,
+   "under": 0.095
+  },
+  "moves": 4,
+  "movesPerDay": 6,
+  "meanAbsMove": 1.25,
+  "slotsTotal": {
+   "p50": 3,
+   "p90": 4,
+   "max": 4
+  },
+  "minutesInUseAboveSlots": 330,
+  "launches": 0,
+  "wouldQueue": 0,
+  "wouldQueueShare": 0,
+  "trace": [
+   [
+    "2027-01-01T00:00Z",
+    0,
+    "0.0",
+    "on",
+    "",
+    3,
+    3
+   ],
+   [
+    "2027-01-01T04:30Z",
+    0,
+    "-5.0",
+    "over",
+    3,
+    2,
+    3
+   ],
+   [
+    "2027-01-01T04:45Z",
+    0,
+    "-5.3",
+    "over",
+    2,
+    1,
+    3
+   ],
+   [
+    "2027-01-01T10:00Z",
+    0,
+    "100.0",
+    "wildly-under",
+    1,
+    3,
+    3
+   ],
+   [
+    "2027-01-01T10:30Z",
+    0,
+    "5.0",
+    "under",
+    3,
+    4,
+    3
+   ]
+  ]
+ },
+ "fixed": {
+  "days": 0.7,
+  "unknownShare": 0.086,
+  "bandShare": {
+   "on": 0.247,
+   "unknown": 0.086,
+   "over": 0.323,
+   "under": 0.095,
+   "wildly-under": 0.25
+  },
+  "moves": 5,
+  "movesPerDay": 7.5,
+  "meanAbsMove": 1,
+  "slotsTotal": {
+   "p50": 3,
+   "p90": 4,
+   "max": 4
+  },
+  "minutesInUseAboveSlots": 375,
+  "launches": 0,
+  "wouldQueue": 0,
+  "wouldQueueShare": 0,
+  "trace": [
+   [
+    "2027-01-01T00:00Z",
+    0,
+    "0.0",
+    "on",
+    "",
+    3,
+    3
+   ],
+   [
+    "2027-01-01T04:30Z",
+    0,
+    "-5.0",
+    "over",
+    3,
+    2,
+    3
+   ],
+   [
+    "2027-01-01T04:45Z",
+    0,
+    "-5.3",
+    "over",
+    2,
+    1,
+    3
+   ],
+   [
+    "2027-01-01T10:30Z",
+    0,
+    "5.0",
+    "under",
+    1,
+    2,
+    3
+   ],
+   [
+    "2027-01-01T10:45Z",
+    0,
+    "7.5",
+    "under",
+    2,
+    3,
+    3
+   ],
+   [
+    "2027-01-01T11:00Z",
+    0,
+    "10.0",
+    "under",
+    3,
+    4,
+    3
+   ]
+  ]
+ }
+}
