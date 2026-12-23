@@ -42,7 +42,7 @@ Expected size: about 120 lines in 5 files.
 ## Completion
 
 - [ ] No damaged token address leaves its value in the address, the page, the history or a request
-  Proof: a test over a list of damaged forms (at least: leading slash, trailing dot, space, `%20`, comma, bracket, upper case, a cut token, an empty value, a `?tab=` after it) that reads the address, the history entry and every request; red on the old code for the forms the live check found.
+  Proof: a test over a list of damaged forms (at least: leading slash, trailing dot, space, `%20`, comma, bracket, upper case, a cut token, an empty value, a `?tab=` after it) that reads the address, the history entry and every request; red on the old code for the forms the live check found. The PM's three tests (funny-feather-8bed): a wrong or damaged token gives no access (an action after it is refused, or goes with the old good token); a damaged address is cleaned at once and no part of its text shows on the page, in the tab title or in a request; `#0190`, `#0190/K`, `#/0190/K` and `?tab=report` still open their item.
 - [ ] A hanging token check lets actions go on with the old token, and two links opened in a row are checked in order
   Proof: tests with a fetch stand-in that never settles and one that answers out of order, red on the old code.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
@@ -51,3 +51,8 @@ Expected size: about 120 lines in 5 files.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Entry 2026-12-23-d0bj: `tokenOfHash` (src/board/route.ts) reads a token address in any damaged form (percent-decoded, any case, anything non-alphanumeric before `token=`) and returns its clean 48-hex token or null; `parseHash` shows the board for it. web/src/api.ts replaces the history entry and remembers an incomplete address; App.tsx shows one line. Tests extend test/board-page-token.test.ts; docs/board.md.
+2. Entry 2026-12-22-6ybg: the check aborts after 5 s and keeps the old token; checks are chained. Tests in the same file.

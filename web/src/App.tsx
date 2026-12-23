@@ -33,7 +33,7 @@ import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
-import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
+import { addressIncomplete, postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
 import { ageOf, clock } from "../../src/board/time.ts";
 
@@ -3281,6 +3281,11 @@ export function App() {
         {(limits !== null || t3 != null) && <LimitsStrip view={limits} now={now} onOpen={toggleLimits} lead={t3 == null ? undefined : <T3Button view={t3} remote={remoteNow} now={now} phone />} />}
         {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} />}
         {several && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
+        {addressIncomplete() && (
+          <div role="note" aria-label="Incomplete sign-in address" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
+            The sign-in address was incomplete; <code>braid board --url</code> prints a fresh one.
+          </div>
+        )}
         {single !== undefined && single.problems.length > 0 && (
           <div role="note" aria-label="This project is not ready for braid" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
             <b>This project is not ready for braid.</b> The board shows what it can read.

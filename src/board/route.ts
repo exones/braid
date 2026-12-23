@@ -25,9 +25,18 @@ function decodeProject(name: string): string {
   }
 }
 
-/** The session token in the `#token=<hex>` fragment of the board's URL, or null. */
-export function tokenOfHash(hash: string): string | null {
-  return /^#token=([0-9a-f]+)$/.exec(hash)?.[1] ?? null;
+/**
+ * Whether the fragment is a token address, however damaged: `token=` where the route begins, in any case, percent-encoded or
+ * behind punctuation and spaces (no item id starts with it). `token` is the clean token in it (`braid board` makes 48 hex
+ * digits), or null when it is cut, missing or run into other text. Null for every other address.
+ */
+export function tokenOfHash(hash: string): { readonly token: string | null } | null {
+  let text = hash;
+  for (let pass = 0; pass < 3; pass++) {
+    text = text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  }
+  const value = /^[^a-z0-9]*token\s*=(.*)$/s.exec(text.toLowerCase())?.[1];
+  return value === undefined ? null : { token: /^[^a-z0-9]*([0-9a-f]{48})(?![a-z0-9])/.exec(value)?.[1] ?? null };
 }
 
 export function parseHash(hash: string): Route {

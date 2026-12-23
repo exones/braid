@@ -1,54 +1,149 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseHash } from "../src/board/route.ts";
 
-// The page's session token (web/src/api.ts, 0190/C) with browser stand-ins: what an address opened in the board's own tab does.
+// The page's session token (web/src/api.ts, 0190/C and 0190/K) with browser stand-ins: what an address opened in the board's own
+// tab does. Every token is made up.
+const made = (digits: string): string => digits.repeat(48).slice(0, 48);
+const [A, B, C, D] = [made("a1"), made("b2"), made("c3"), made("d4")];
 const stored = new Map<string, string>();
 const listeners: (() => void)[] = [];
-const sent: string[] = [];
-const location = { hash: "#token=aaaa", pathname: "/", search: "" };
+/** Every request the page made: its address, the token header and the body. */
+const requests: { url: string; token: string; body: string }[] = [];
+/** The tab's history entries; the last is the current one. */
+const entries = [`/#token=${A}`];
+const location = { hash: `#token=${A}`, pathname: "/", search: "" };
 let session: "answers" | "unreachable" = "answers";
 /** The running board's token. */
-let accepted = "aaaa";
-const reply = (status: number) => ({ status, ok: status < 300, headers: new Headers({ "content-type": "application/json" }), json: async () => ({}), text: async () => "{}" });
+let accepted = A;
+const reply = (status: number) => ({ status, ok: status < 300, headers: new Headers({ "content-type": "application/json" }), json: async () => (status < 300 ? {} : { error: "refused" }), text: async () => "{}" });
 
 Object.assign(globalThis, {
   location,
-  history: { replaceState: () => void (location.hash = "") },
+  history: {
+    replaceState: (_state: unknown, _title: string, url: string) => {
+      entries[entries.length - 1] = url;
+      location.hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
+    },
+  },
   sessionStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) },
   addEventListener: (type: string, listener: () => void) => void (type === "hashchange" && listeners.push(listener)),
-  fetch: async (url: string, init: { headers: Record<string, string> }) => {
+  fetch: async (url: string, init: { headers: Record<string, string>; body?: string }) => {
     const token = init.headers["x-braid-token"] ?? "";
-    if (url === "/api/session") {
-      if (session === "unreachable") {
-        throw new TypeError("fetch failed");
-      }
-      return reply(token === accepted ? 204 : 403);
+    requests.push({ url, token, body: init.body ?? "" });
+    if (url === "/api/session" && session === "unreachable") {
+      throw new TypeError("fetch failed");
     }
-    sent.push(token);
-    return reply(200);
+    return reply(token !== accepted ? 403 : url === "/api/session" ? 204 : 200);
   },
 });
 
 // A computed specifier keeps the page's module, which needs the browser's types, out of the Node typecheck.
-const { postAction } = (await import(new URL("../web/src/api.ts", import.meta.url).href)) as { postAction(name: string): Promise<unknown> };
+const { postAction, addressIncomplete } = (await import(new URL("../web/src/api.ts", import.meta.url).href)) as { postAction(name: string): Promise<unknown>; addressIncomplete(): boolean };
 
-/** Opens `#token=<token>` in the tab; returns the address left and the token the next action sends. */
-async function open(token: string): Promise<[string, string | undefined]> {
-  location.hash = `#token=${token}`;
+/** Opens the address `hash` in the tab, as following a link there does; returns the address left. */
+function visit(hash: string): string {
+  location.hash = hash;
+  entries.push(`/${hash}`);
   listeners.forEach((l) => l());
-  const address = location.hash;
-  await postAction("refresh");
-  return [address, sent.at(-1)];
+  return location.hash;
+}
+/** Sends an action and returns the token it carried, whether or not the board takes it. */
+async function act(): Promise<string | undefined> {
+  await postAction("refresh").catch(() => undefined);
+  return requests.at(-1)?.token;
 }
 
 test("the page keeps the opened URL's token, replaces it only with one the board accepts, and cleans the address", async () => {
   assert.equal(location.hash, "", "the first load takes the token off the address");
-  await postAction("refresh");
-  assert.equal(sent.at(-1), "aaaa");
-  assert.deepEqual(await open("bbbb"), ["", "aaaa"], "an earlier run's token leaves the working one");
+  assert.deepEqual(entries, ["/"], "and off its history entry");
+  assert.equal(await act(), A);
+  assert.equal(visit(`#token=${B}`), "");
+  assert.equal(await act(), A, "an earlier run's token leaves the working one");
   session = "unreachable";
-  accepted = "cccc";
-  assert.deepEqual(await open("cccc"), ["", "aaaa"], "no check, no change");
+  accepted = C;
+  visit(`#token=${C}`);
+  assert.equal(await act(), A, "no check, no change");
   session = "answers";
-  assert.deepEqual(await open("cccc"), ["", "cccc"]);
+  visit(`#token=${C}`);
+  assert.equal(await act(), C);
+});
+
+const BOARD = { id: null, inbox: false, tab: "brief", project: null, programme: null };
+/** A damaged form of the address with the token `t`: `clean` when a usable token is left in it. */
+const DAMAGED: readonly [name: string, form: (t: string) => string, clean: boolean][] = [
+  ["a leading slash", (t) => `#/token=${t}`, true],
+  ["two slashes", (t) => `#//token=${t}`, true],
+  ["an encoded slash", (t) => `#%2Ftoken=${t}`, true],
+  ["a second #", (t) => `#/#token=${t}`, true],
+  ["a trailing dot", (t) => `#token=${t}.`, true],
+  ["a trailing space", (t) => `#token=${t} `, true],
+  ["%20", (t) => `#token=${t}%20`, true],
+  ["%20 twice encoded", (t) => `#token=${t}%2520`, true],
+  ["a comma", (t) => `#token=${t},`, true],
+  ["a bracket after", (t) => `#token=${t})`, true],
+  ["brackets around", (t) => `#(token=<${t}>)`, true],
+  ["a space before the value", (t) => `#token=%20${t}`, true],
+  ["upper case", (t) => `#TOKEN=${t.toUpperCase()}`, true],
+  ["an encoded =", (t) => `#/Token%3D${t}`, true],
+  ["a zero-width space", (t) => `#%E2%80%8Btoken=${t}%E2%80%8B`, true],
+  ["a ?tab= after it", (t) => `#/token=${t}?tab=report`, true],
+  ["the address twice", (t) => `#token=${t}#token=${t}`, true],
+  ["a cut token", (t) => `#token=${t.slice(0, 20)}`, false],
+  ["a cut token and a dot", (t) => `#/token=${t.slice(0, 40)}.`, false],
+  ["an empty value", () => "#token=", false],
+  ["run into a word", (t) => `#token=${t}thanks`, false],
+  ["one digit too many", (t) => `#token=${t}0`, false],
+  ["a space inside", (t) => `#token=${t.slice(0, 24)}%20${t.slice(24)}`, false],
+];
+
+test("a damaged token address is cleaned at once, and no part of its text reaches the page or a request", async () => {
+  for (const [name, form, clean] of DAMAGED) {
+    const hash = form(D);
+    assert.deepEqual(parseHash(hash), BOARD, `${name}: the page shows the board, not the text`);
+    const from = requests.length;
+    assert.equal(visit(hash), "", `${name}: the address`);
+    assert.equal(entries.at(-1), "/", `${name}: the history entry`);
+    assert.equal(addressIncomplete(), !clean, `${name}: the line about an incomplete address`);
+    assert.equal(await act(), C, `${name}: a token the board doesn't take leaves the good one`);
+    for (const r of requests.slice(from)) {
+      assert.ok([C, D].includes(r.token), `${name}: the damaged text is no token`);
+      assert.doesNotMatch(`${r.url} ${r.body}`, /token=|d4d4/i, `${name}: ${r.url}`);
+    }
+  }
+});
+
+test("a damaged address whose token the board accepts is used; a wrong or cut one gives no access", async () => {
+  for (const [name, form, clean] of DAMAGED) {
+    stored.set("braid-token", C);
+    accepted = D;
+    visit(form(D));
+    assert.equal(await act(), clean ? D : C, name);
+    // With nothing stored yet, a cut or damaged token is refused.
+    stored.clear();
+    accepted = C;
+    visit(form(D));
+    await assert.rejects(postAction("refresh"), name);
+  }
+  stored.set("braid-token", C);
+  visit("#/0190");
+  assert.equal(addressIncomplete(), false, "the line goes with the next address");
+});
+
+test("ordinary addresses still open what they name, and stay", () => {
+  const item = { ...BOARD, id: "0190/K" };
+  for (const [hash, route] of [
+    ["#0190", { ...BOARD, id: "0190" }],
+    ["#0190/K", item],
+    ["#/0190/K", item],
+    ["#/0190/K?tab=report", { ...item, tab: "report" }],
+    ["#/p/braid/0190/K", { ...item, project: "braid" }],
+    ["#/programme/braid/autonomous-dev-machine", { ...BOARD, programme: "braid/autonomous-dev-machine" }],
+    ["#/inbox", { ...BOARD, inbox: true }],
+    ["#/metrics?programme=all&days=30&baseline=token", BOARD],
+    ["#/", BOARD],
+  ] as const) {
+    assert.deepEqual(parseHash(hash), route, hash);
+    assert.equal(visit(hash), hash, hash);
+  }
 });

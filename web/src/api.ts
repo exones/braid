@@ -26,17 +26,26 @@ const TOKEN_KEY = "braid-token";
 /** Settled once a new token from the address has been checked against the stored one. */
 let checked: Promise<void> = Promise.resolve();
 
+/** Whether the last token address held no usable token; the page says so, never with the value. */
+let incomplete = false;
+export const addressIncomplete = (): boolean => incomplete;
+
 /**
- * Takes the token of a `#token=` address (the opened URL, or one opened in the board's own tab) into session storage and
- * removes it from the address at once. A stored token is replaced only by one the board accepts (`GET /api/session`), so an
- * old address leaves the page working.
+ * Takes the token of a token address (the opened URL, or one opened in the board's own tab; `tokenOfHash`) into session
+ * storage and removes it from the address at once, replacing the history entry. A stored token is replaced only by one the
+ * board accepts (`GET /api/session`), so an old address leaves the page working.
  */
 function takeToken(): void {
-  const token = tokenOfHash(location.hash);
-  if (token === null) {
+  const found = tokenOfHash(location.hash);
+  if (found === null) {
     return;
   }
   history.replaceState(null, "", location.pathname + location.search);
+  const { token } = found;
+  incomplete = token === null;
+  if (token === null) {
+    return;
+  }
   if (sessionStorage.getItem(TOKEN_KEY) === null) {
     sessionStorage.setItem(TOKEN_KEY, token);
     return;
@@ -52,7 +61,10 @@ function takeToken(): void {
 }
 takeToken();
 // Added when this module loads, so before the page's route listener, which then reads the cleared hash.
-globalThis.addEventListener?.("hashchange", takeToken);
+globalThis.addEventListener?.("hashchange", () => {
+  incomplete = false;
+  takeToken();
+});
 
 /** The session token to send, once any check of a new one is over. */
 async function sessionToken(): Promise<string> {
