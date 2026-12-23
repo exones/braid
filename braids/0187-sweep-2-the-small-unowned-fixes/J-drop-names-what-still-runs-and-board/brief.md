@@ -41,13 +41,17 @@ One PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`, aimed
 
 ## Completion
 
-- [ ] With one source unreadable, the refusal names what the other shows to be under way, then the unreadable source; the board offers Drop anyway with that text
+- [x] With one source unreadable, the refusal names what the other shows to be under way, then the unreadable source; the board offers Drop anyway with that text
   Proof: tests in both directions (GitHub unreadable with a running worker; T3 unreadable with an open PR) and with both unreadable, each also through `canForceDrop`; the first two fail on today's code.
-- [ ] Each `board service` subcommand refuses an unknown argument, and `-h` and `--help` print the help, with no `schtasks` call
+- [x] Each `board service` subcommand refuses an unknown argument, and `-h` and `--help` print the help, with no `schtasks` call
   Proof: a test over all subcommands with the fake `schtasks` that counts its calls (none); it fails on today's code for `remove -h`. `--if-installed` still works.
-- [ ] The docs from BRAID.md `docs` that this makes untrue are updated
+- [x] The docs from BRAID.md `docs` that this makes untrue are updated
   Proof: the diff.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: `braid gate -- npm run verify -- -Tests <files>` on the few tests the change reaches; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+`underWay` returns what is known and what is unread; `dropCommand` words both. `serviceCommand` handles `-h`/`--help` and unknown arguments before any platform check or `schtasks` call.

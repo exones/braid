@@ -342,6 +342,17 @@ const USAGE = "braid board service install [--port <n>] [--host <address>] | rem
 export async function serviceCommand(args: readonly string[], deps: ServiceDeps = {}): Promise<Out> {
   const [sub, ...rest] = args;
   const platform = deps.platform ?? process.platform;
+  // Before anything that calls schtasks: help, or an argument a subcommand doesn't take, changes nothing (0187/J).
+  if (args.includes("-h") || args.includes("--help")) {
+    return { code: 0, stdout: `usage: ${USAGE}\n`, stderr: "" };
+  }
+  if (sub !== undefined && ["remove", "stop", "start", "restart", "status"].includes(sub)) {
+    const taken = sub === "remove" || sub === "status" ? [] : ["--if-installed"];
+    const unknown = rest.filter((a) => !taken.includes(a));
+    if (unknown.length > 0) {
+      throw new UsageError(`braid board service ${sub} takes ${taken.length === 0 ? "no arguments" : `only ${taken.join(" ")}`}; got: ${unknown.join(" ")}`);
+    }
+  }
   if (["stop", "start", "restart"].includes(sub ?? "") && rest.includes("--if-installed") && platform !== "win32") {
     return { code: 0, stdout: "", stderr: "" };
   }
