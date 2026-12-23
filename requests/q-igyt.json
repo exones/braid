@@ -1,0 +1,23 @@
+{
+  "code": "q-igyt",
+  "item": "0190",
+  "kind": "review",
+  "text": "review PR #749 at e0709c6",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). PR #749 is its fourth early part into main; the braid goes on with 0190/H, I and J.\n\nWhat is merged: 0190/E (braid accept says what happened and what to do next), 0190/F (braid check and launch: clearer refusals and warnings), 0190/G (programme card, sprinters and metrics: right words and numbers), 0190/L (the last word after a release matches the braid's place in the line) and 0190/M (main merged in, so that the wake keeps both 0190/L's stay-put note and 0194/B's changed answers).\n\nWhy now: the four strands were finished and waited only for the conflict with main, which 0190/M resolved.\n\nWhat was checked: each strand had its own independent review, and PR #749 one of the five together against today's main, all with nothing blocking. CI is green on Windows and Ubuntu on this head.\n\nTo know before merging:\n- CI's full suite stood in for the local gate of 0190/E, F, G and L, because local tests were stopped on 2026-12-23. This changed one Completion box of each (scope; the PM decided it, smooth-button-lyko).\n- Nobody has seen 0190/G's changed page in a browser yet: the programme card, the hold banner and dialogs, the Sprinters section and the Metrics page. The live check is the first look.\n- Nothing ran against a real T3 or a real board.\n- One test of 0190/L (a restarted board sends a go it still owed) failed once on Windows in a probe run and passed in every full run; the cause is not known (leftover 2026-12-23-ted0).\n\nWhat to try live is listed in the PR. Merging puts the four strands in main and unblocks nothing else.",
+  "words": "wild muffin",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:749",
+  "pr": 749,
+  "head": "e0709c6e95d17555972702b52fb52b80d5312ad0",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T23:58:35.404Z",
+      "by": "coordinator"
+    }
+  ]
+}
