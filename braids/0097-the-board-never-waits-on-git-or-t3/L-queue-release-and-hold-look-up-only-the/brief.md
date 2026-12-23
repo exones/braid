@@ -62,9 +62,9 @@ Expected size: about 250 lines in 8 files.
   Proof: tests with a fake `gh` that times out once, twice, and in the merge.
 - [ ] A command that runs longer than a few seconds says what it is doing
   Proof: a test with a slow fake `gh` finds the progress line on standard error and nothing extra on standard output.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the PR's checks at its head; report.md says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
