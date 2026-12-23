@@ -1,7 +1,7 @@
 // What a braid's pause looks like on the board and in `braid status`: its phase by the clock and its texts.
 // Pure (no Node.js), so the page uses it too. The record comes from src/braids/pauses.ts.
 import { leftOf, percent } from "../braids/percent.js";
-import { reasonOf, type NoAnswer, type Pause, type PauseTarget, type Replies, type StopThread } from "../braids/pauses.js";
+import { NO_TIME, reasonOf, type NoAnswer, type Pause, type PauseTarget, type Replies, type StopThread } from "../braids/pauses.js";
 import type { Lane } from "./model.js";
 import { clock } from "./time.js";
 
@@ -63,8 +63,11 @@ export interface HeldMark {
 
 export const heldMark = (p: Pause, forwarded: boolean): HeldMark => ({ as: reasonOf(p) === "hold" ? "held" : "paused", quiet: forwarded });
 
+/** When a record's pause or hold began, as written: `not recorded` for a hold that says no time (`NO_TIME`). */
+const since = (p: Pause, now: Date): string => (p.run === NO_TIME ? "not recorded" : clock(p.at, now));
+
 /** Who holds a braid, since when and why: `Held by you since 09:12 for “…”`. */
-export const heldLead = (p: Pause, now: Date): string => `Held by ${holderOf(p)} since ${clock(p.at, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}`;
+export const heldLead = (p: Pause, now: Date): string => `Held by ${holderOf(p)} since ${since(p, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}`;
 
 /** The Questions panel's line under a request on a held or paused braid. */
 export function heldNote(p: Pause, mark: HeldMark, now: Date): string {
@@ -159,7 +162,7 @@ export function holdingSum(list: readonly Holding[]): Holding | null {
 function holdView(p: Pause, now: Date): HoldView {
   const r = p.replies;
   const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" || r.noAnswer.length === 0 ? `${r.got.length} of ${r.total} thread${r.total === 1 ? "" : "s"} answered Held` : repliesText(r).replace(/^paused/, "held");
-  return { who: holderOf(p), since: clock(p.at, now), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null, replies: `${replies}${stopNote(p)}`.replace(/^ · /, ""), holding: holdingOf(p) };
+  return { who: holderOf(p), since: since(p, now), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null, replies: `${replies}${stopNote(p)}`.replace(/^ · /, ""), holding: holdingOf(p) };
 }
 
 /** What a card, a strand row and `braid status` show of a pause. */
@@ -270,7 +273,7 @@ function baseView(p: Pause, now: Date): PauseView {
   if (reasonOf(p) === "hold") {
     const r = p.replies;
     const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" ? ` · ${r.got.length} of ${agentsWord(r.total)} answered so far` : ` · ${repliesText(r).replace(/^paused/, "held")}`;
-    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${holderOf(p)} since ${clock(p.at, now)}${replies}`, record: p };
+    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${holderOf(p)} since ${since(p, now)}${replies}`, record: p };
   }
   const resuming = resumingView(p, phase, now);
   if (resuming !== null) {
@@ -351,7 +354,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
   // The whole id (leftover 2026-12-14-qbnw): an agent copies it into --thread or a T3 tool.
   const thread = p.thread;
   if (reasonOf(p) === "hold") {
-    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)}${thread === "" ? "" : ` (thread ${thread})`}. Nothing to do: braid resume ${p.braid} clears it.` };
+    return { head: `Held · since ${since(p, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)}${thread === "" ? "" : ` (thread ${thread})`}. Nothing to do: braid resume ${p.braid} clears it.` };
   }
   const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` with ${percent(leftOf(p.usedPercent))}% left`}`;
   const command = `braid resume ${p.braid}`;
@@ -391,7 +394,7 @@ export function statusLine(view: PauseView, now: Date): string {
   const task = p.task === null ? "" : `, task ${p.task}`;
   if (reasonOf(p) === "hold") {
     // The board's Hold records no thread: its `by` says only which kind of thread would have recorded it.
-    return `${view.text} (${p.thread === "" ? "set on the board" : by} at ${clock(p.at, now)})`;
+    return `${view.text} (${p.thread === "" ? "set on the board" : by}${p.run === NO_TIME ? "" : ` at ${clock(p.at, now)}`})`;
   }
   if (view.state === "paused") {
     return `${view.text} (${by} at ${clock(p.at, now)}${task})`;

@@ -256,7 +256,7 @@ test("on a phone every new action is an icon with an accessible label: Continue�
   assert.equal(count(banner, /role="status"/g), 1, "one banner: only the held programme");
   assert.match(banner, /aria-label="revamp is held"/);
   assert.match(banner, /aria-label="Release revamp: end its hold"[^>]*>.*Release<\/button>/);
-  assert.match(banner, /since \d\d:\d\d by you · “usage pause”/);
+  assert.match(banner, /since Dec 20 \d\d:\d\d by you · “usage pause”/, "a hold of another day says its date");
   assert.match(inLines(h(app.ProgrammeBanners, { programmes, tagged: true })), /shop · revamp is held/, "with several projects the banner names the project");
 });
 
@@ -268,10 +268,13 @@ test("Release and Go all say what goes on, what stays held and who is told", () 
     ["Stays held", "0240, on its own: “wait for the contract”"],
     ["Sends to", "the PM and 1 coordinator: a go text"],
   ]);
+  // A braid with a hold of its own stays held: its coordinator isn't counted (kkky).
+  const alsoHeld = coordinated.map((b: any) => (b.id === "0240" ? { ...b, coordinator: { link: "t" } } : b));
+  assert.equal(app.releaseRows(alsoHeld, [], { project: "shop", slug: "revamp" })[2]?.[1], "the PM and 1 coordinator: a go text");
   const on = { since: "2026-12-20T15:10:00Z", who: "you", words: "T3 restarts", waitsFor: null, braids: ["0231"], limited: [], asked: 6, answered: 5, still: [], failed: [], also: [], planHeld: ["0231"], told: 3, state: "working" };
   const infos = [{ name: "shop", pausesNote: null, holdAll: { braids: [], threads: 0, held: ["0240"], under: [], on } }];
   const programmes = [...twoLines().programmes];
-  const at = new Date(SINCE).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const at = `Dec 20 ${new Date(SINCE).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
   assert.deepEqual(app.goAllRows(infos, programmes), [
     ["Goes on", "mobile and the braids in no programme, as they were"],
     ["Stays held", `revamp, since ${at}: usage pause; 0240, on its own`],
@@ -294,7 +297,7 @@ test("the marks: stopping for the hold, you can answer now, running despite the 
   assert.match(wrap(h(app.SwitchMarks, { braid: card("0227", { lane: "Waiting", heldWith: heldWith("revamp", { all: true }) }) })), /Hold all is on and revamp is held: you can answer now/);
   const despite = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "In Progress", despite: { programme: "revamp", since: SINCE } }) }));
   assert.match(despite, /Running despite the hold/);
-  assert.match(despite, /you chose “Only 0236” at \d\d:\d\d · the next hold of revamp stops it too/);
+  assert.match(despite, /you chose “Only 0236” at Dec 20 \d\d:\d\d · the next hold of revamp stops it too/);
   // Not started yet: nothing runs, so it may run.
   const free = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "Queued", despite: { programme: "revamp", since: SINCE } }) }));
   assert.match(free, /May run despite the hold/);

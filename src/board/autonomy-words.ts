@@ -1,15 +1,12 @@
 // The words of a programme's autonomy on the board (0173/B): the card's chip, the control and the change-log lines. Pure, so the
 // page and the tests share it; times are shown in the reader's time zone.
 
-const day = (d: Date): string => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const hhmm = (d: Date): string => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-const sameDay = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+import { clock } from "./time.js";
 
-/** `18:00` on the day of `now`, else `18 Dec 09:00`. */
-export function shortTime(iso: string, now: Date): string {
-  const at = new Date(iso);
-  return sameDay(at, now) ? hhmm(at) : `${day(at)} ${hhmm(at)}`;
-}
+const day = (d: Date): string => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** `18:00` on the day of `now`, else `Dec 18 09:00`: the board's one time format (`clock`). */
+export const shortTime = (iso: string, now: Date): string => clock(iso, now);
 
 /** What the card's chip says after the preset's name, which the chip shows in bold. */
 export function chipRest(a: { readonly stored: { readonly preset: string } | null; readonly effective: { readonly from: string; readonly changesAt: string | null; readonly next: string | null; readonly passed: string | null } }, now: Date): string {
