@@ -32,6 +32,7 @@ A user can try after it: release a hold from the command line right after settin
 | H scratch runs and T3 | after 0097/A and its fix 0097/J are in main |
 | I clean and requests | after 0088 and 0187, and 0097/A with 0097/J for what needs its reads, are in main (0097/C is) |
 | K the board's sign-in token never stays in the address (added after #681) | now, by itself |
+| M main merged in (added 2026-12-23, mighty-candle-8s5v) | now, by itself: E, F, G and L then go into `main` as an early PR |
 | J docs | last |
 
 ## Already decided
