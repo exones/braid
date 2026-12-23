@@ -3,8 +3,8 @@
 ## What changed
 
 - `braid drop` without `--force`, with GitHub or T3 unreadable, now names what the other source shows to be under way and then each unread source with its reason (both when both fail). It still refuses when nothing is known to run, and both wordings keep `drop it anyway with --force`, so the board still offers Drop anyway.
-- `braid board service remove | stop | start | restart | status` refuse any argument they don't take, on every platform, before any `schtasks` call. `stop`, `start` and `restart` keep `--if-installed`. `install` refuses a `--host` value that starts with `-` (the review of #695: `--host --no-start` re-created the task with it).
-- `test/cli-wording.test.ts` and `test/thread-short.test.ts` import `./support/git-pin.ts` first (asked by the PM). `-h` and `--help` on the command or any subcommand (`install` too) print the usage, exit 0 and call nothing.
+- `braid board service remove | stop | start | restart | status` refuse any argument they don't take, on every platform, before any `schtasks` call. `stop`, `start` and `restart` keep `--if-installed`. `install` refuses a `--host` value that starts with `-` (the review of #695: `--host --no-start` re-created the task with it). `-h` and `--help` on the command or any subcommand (`install` too) print the usage, exit 0 and call nothing.
+- `test/cli-wording.test.ts` and `test/thread-short.test.ts` import `./support/git-pin.ts` first (asked by the PM).
 
 ## Why
 

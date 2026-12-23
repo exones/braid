@@ -12,6 +12,7 @@ The open leftovers were checked against `main` one by one, and only the ones sti
 - **0187/G (PR lookups stay cheap past 500 PRs), PR #662:** added while running. It bounds a lookup 0187/A had introduced and fixes two related leftovers.
 - **0187/F (Docs), PR #674:** 3 doc leftovers and the docs pass over all of the above.
 - **0187/I (The board can drop anyway when GitHub or T3 can't be read), PR #682:** added after the final PR's review. The board offers Drop anyway for `braid drop`'s new refusals too.
+- **0187/J (Drop names what still runs, and board service refuses unknown arguments), PR #695:** added after the PM's live check. With GitHub or T3 unreadable, `braid drop` first names what it knows is running or open. Every `braid board service` subcommand refuses unknown arguments, and `-h` only prints help; before, `remove -h` removed the board's Windows task.
 
 Not in this braid: 2026-12-13-w7fx (two finished records on one folder hold each other for ever). It makes `braid clean` delete folders it keeps today, so it became its own strand, 0187/H (clean lets go of a folder only finished records hold), and was dropped here on the PM's word; PR #669 is closed unmerged. 0088 (braid tidies up after itself in T3) takes the work from the branch `braid/0187/H-clean-lets-go-of-finished-records`. The leftover is open again until 0088 takes it.
 
@@ -20,7 +21,7 @@ Not in this braid: 2026-12-13-w7fx (two finished records on one folder hold each
 1. **Every keep row is fixed or accounted for.** The counts match `triage.md`: A 9, B 12, C 12, D 11, E 10, F 3. Each strand's report maps its ids. Three exceptions: w7fx (E) is not fixed here and is open again for 0088; tegb's optional half needed nothing, since `braid strand new` already takes `--dep` and `--order`; the second half of bzh6 (match a plan row to its braid number) is leftover 2026-12-22-hnha.
 2. **The inbox matches `triage.md`.** A script compared every open entry with the 206 rows on 2026-12-23: no dropped, kept or routed id was open, and all 13 proposals still were. Since then w7fx was reopened on purpose.
 3. **The PM has the routed and the proposed rows.** Sent with the plan and approved (noisy-carrot-vmzs). The routed rows are taken into 0088, 0089, 0092, 0093, 0094, 0097 and 0098.
-4. **Docs.** 0187/F's report lists each doc as updated or unchanged; 0187/I updated `docs/board.md` and `docs/braids-format.md` for its own change.
+4. **Docs.** 0187/F's report lists each doc as updated or unchanged; 0187/I and 0187/J updated the docs for their own changes.
 
 ## Decisions
 
@@ -42,12 +43,13 @@ The rest: `braid decisions 0187`.
 
 ## Verified
 
-- Every strand was reviewed independently, with nothing blocking at its merged head, and CI was green on Ubuntu and Windows at each of those heads: #647 at e27f99a, #654 at 5a55a1a, #659 at f5191ee, #662 at c565c7f, #665 at a7241e5, #664 at d7361ac, #674 at 6350cdb, #682 at bc06555.
+- Every strand was reviewed independently, with nothing blocking at its merged head, and CI was green on Ubuntu and Windows at each of those heads: #647 at e27f99a, #654 at 5a55a1a, #659 at f5191ee, #662 at c565c7f, #665 at a7241e5, #664 at d7361ac, #674 at 6350cdb, #682 at bc06555, #695 at 78f8057.
 - A throwaway script (not in the repository) compared the inbox with `triage.md` before w7fx was reopened: "triage rows 206 { keep: 57, drop: 119, propose: 13, route: 17 }", "open but dropped, kept or routed in triage: none", "proposals still open: 13 of 13".
 
 ## Assumed or not checked
 
 - `Install-Skills.ps1` never stopped a real process: its tests use mocks, and a read-only process listing on one Windows machine matched the right processes. The non-Windows listing wasn't run.
+- No `braid board service` command was run for real: its new refusals are shown with a fake `schtasks` only.
 - The board's Drop anyway button was not clicked in a browser; a test ties its rule to the messages `braid drop` throws.
 - `braid usage --source t3`'s provider instance was not measured against a real T3 database (0187/D), and the answer of `gh pr list --head … --state merged` was never read from real GitHub (0187/A).
 - The behaviour past 500 PRs is tested against a fake `gh`, not a real repository of that size.
@@ -56,4 +58,4 @@ The rest: `braid decisions 0187`.
 
 ## For later
 
-Leftovers noted from the reviews, open in the inbox: 3iaq, oqqt (B); b0j1, frln (C); hnha, l6it, qo4v (D); dt71 (E); i5ou (G); uln9, g2uu (H's reviews, both about `braid clean` on `main` today); mb9h (I's merge, `braid accept` and stacked PRs). Reopened: 2026-12-13-w7fx, for 0088.
+Leftovers noted from the reviews, open in the inbox: 3iaq, oqqt (B); b0j1, frln (C); hnha, l6it, qo4v (D); dt71 (E); i5ou (G); uln9, g2uu (H's reviews, both about `braid clean` on `main` today); mb9h (I's merge, `braid accept` and stacked PRs); iz4i (J's review, `install --host` takes any word). Reopened: 2026-12-13-w7fx, for 0088.
