@@ -75,11 +75,11 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 
 ## Completion
 
-- [ ] Several workers in two projects run their gates at once: at most two run, the others wait, name who holds the slots, and all finish
+- [x] Several workers in two projects run their gates at once: at most two run, the others wait, name who holds the slots, and all finish
   Proof: a new test starts six gates across two projects on one temporary home, each fake gate a light stand-in that only sleeps (never a real suite) and records its start and end; at no time do more than two overlap, every waiting run named the holders, all six exit 0. Known bad case: with the slot check bypassed in a scratch build, the same test fails.
-- [ ] A slot whose `braid gate` was killed while its command still runs stays held, and frees when the command ends
+- [x] A slot whose `braid gate` was killed while its command still runs stays held, and frees when the command ends
   Proof: a new test kills only the `braid gate` process on Windows and Ubuntu; it fails before the change and passes after.
-- [ ] `braid gate -- <command>` runs that command under a slot and passes its exit code through, arguments with spaces included; without a slot after the wait's limit it exits 75 with the holders named and nothing started
+- [x] `braid gate -- <command>` runs that command under a slot and passes its exit code through, arguments with spaces included; without a slot after the wait's limit it exits 75 with the holders named and nothing started
   Proof: new tests, with the limit shortened for the test; they fail before the change and pass after.
 - [ ] The braid-worker skill sends the gate through `braid gate` and says what exit 75 means, and holds the kill rule in one line; the braid, braid-reviewer, braid-researcher and braid-pm skills point to it
   Proof: the diff; the search `rg -n "by its id" .agents/skills` finds the rule once, in braid-worker.
@@ -87,11 +87,11 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: `wc -w` of each changed skill file on the base and on the PR's head, in report.md; no count is higher.
 - [ ] A worker following the new text in this repository runs its gate under a slot
   Proof: this story's own gate is run as the new text says, with the built CLI (`node dist/cli.js gate -- npm run verify -- -Tests <files>`) and a temporary home; its command, exit code and test counts are in report.md. (Found at planning: Node.js started through a version manager's shim fails under a temporary home; call it by its real path.)
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
