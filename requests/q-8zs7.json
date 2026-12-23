@@ -12,12 +12,19 @@
   "doneWhen": "pr:678",
   "pr": 678,
   "head": "1ddf809a71f85f18cc1825af8a96b067c2eae5ff",
-  "eta": null,
+  "eta": "2026-12-23T13:11:03.986Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T10:53:38.366Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T11:11:03.986Z",
+      "by": "pm",
+      "text": "2026-12-23T13:11:03.986Z",
+      "reason": "the PM's short installer re-check runs; then the merge goes to the user"
     }
   ]
 }
