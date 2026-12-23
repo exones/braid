@@ -693,3 +693,45 @@ test("gh without a login on a GitHub project goes on with stored statuses and sa
   assert.equal(said("https://github.com/o/r.git"), "note: GitHub was not read (gh is not logged in; run gh auth login): no PR was looked at, the statuses are as stored\n");
   assert.equal(said(null), "");
 });
+
+// PROBE ONLY (never merged): the test above stops at its first failing command, so each command is asked on its own here,
+// with the same setup and the same assertions, to show which of them fails on the old source.
+for (const [call, refuse] of Object.entries(REFUSALS)) {
+  const more = call === "a batch" ? 12 : 0;
+  const ofTen = call === "a single lookup" ? 0 : 12;
+  const subject = call === "a batch" ? "0012" : "0016";
+  const tip = (root: string): string => git(root, "rev-parse", "origin/pm/demo").toString();
+  const fresh = (): ReturnType<typeof inState> => {
+    const p = inState("open", more, ofTen);
+    resetGithubMemory();
+    Accepted.resetAcceptedPrs();
+    return p;
+  };
+  test(`probe: queue, ${call} refused`, async () => {
+    const q = inState("open", more, ofTen);
+    const gh = refuse(q.gh);
+    const before = tip(q.w.root);
+    assert.match(await refusal(() => Q.queueCommand(q.w.root, [subject], queueOpts(gh))), RESETS);
+    assert.equal(tip(q.w.root), before);
+  });
+  test(`probe: accept, ${call} refused`, async () => {
+    const a = fresh();
+    assert.match(await refusal(() => acceptCommand(a.w.root, [subject, "--review", LINK, "--thread", "mcp:launch:abcdef0123"], { ...a.w.opts, gh: refuse(a.gh), t3: a.t3 })), RESETS);
+  });
+  test(`probe: clean, ${call} refused`, async () => {
+    const c = fresh();
+    assert.match(await refusal(() => Clean.cleanCommand(c.w.root, [subject], { gh: refuse(c.gh), t3: c.t3 })), RESETS);
+  });
+  test(`probe: edit --status Done, ${call} refused`, async () => {
+    const e = inState("open", more, ofTen);
+    assert.match(await refusal(() => Edit.editItem(e.w.root, [subject, "--status", "Done"], refuse(e.gh))), RESETS);
+  });
+  test(`probe: release --first, ${call} refused`, async () => {
+    const r = inState("open", more, ofTen);
+    Switch.holdProgramme(r.w.root, "demo", holdInput, { gh: r.gh });
+    const before = tip(r.w.root);
+    resetGithubMemory();
+    assert.match(await refusal(() => Switch.releaseProgramme(r.w.root, "demo", { gh: refuse(r.gh), first: "0016", now: new Date(NOW.getTime() + 60_000) })), RESETS);
+    assert.equal(tip(r.w.root), before);
+  });
+}

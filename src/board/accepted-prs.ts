@@ -6,8 +6,7 @@ import { Worker } from "node:worker_threads";
 import { countedMerge, doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
 import type { Braid } from "../braids/store.js";
-import { RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
-import { explain, failureOf, keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
+import { keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
 
 const FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
 
@@ -178,44 +177,7 @@ function mergedOf(key: string, r: GhResult): PullRequest | null {
   }
 }
 
-/** `gh`'s words for a PR number the repository doesn't have: an answer, not a failed read. */
-const NO_SUCH_PR = /Could not resolve to a PullRequest/i;
-
-/** What `gh pr view` says: a merged PR of the item, null for an answer without one, undefined for no answer. */
-function viewed(key: string, r: GhResult): PullRequest | null | undefined {
-  if (r.error !== undefined || r.status !== 0) {
-    return r.error === undefined && NO_SUCH_PR.test(r.stderr) ? null : undefined;
-  }
-  try {
-    JSON.parse(r.stdout);
-  } catch {
-    return undefined;
-  }
-  return mergedOf(key, r);
-}
-
 const viewArgs = (n: number): string[] => ["pr", "view", String(n), "--json", FIELDS];
-
-/**
- * The merged PRs GitHub already confirmed for these items, from `.braid/accepted-prs.json` and `.braid/head-lookups.json`:
- * what still counts as done when GitHub gives no answer.
- */
-export function keptMerges(root: string, life: ReadonlyMap<string, Lifecycle>): Map<string, PullRequest> {
-  const out = new Map<string, PullRequest>();
-  const byNumber = keptFor(root);
-  const byBranch = lookupsFor(root);
-  byNumber.attach(root);
-  byBranch.attach(root);
-  for (const [id, l] of life) {
-    const n = acceptedPrNumber(l);
-    const last = lastMove(l);
-    const pr = n !== null ? byNumber.get(String(n)) : last?.kind === "started" && last.branch !== "" ? byBranch.get(`${id} ${last.branch}`)?.pr : undefined;
-    if (pr !== undefined && pr !== null && keyOfBranch(pr.branch ?? "") === id && (n !== null || (last?.kind === "started" && Date.parse(pr.mergedAt ?? "") >= Date.parse(last.at)))) {
-      out.set(id, pr);
-    }
-  }
-  return out;
-}
 
 function joined(gh: Github, found: ReadonlyMap<string, PullRequest>): Github {
   return found.size === 0 ? gh : { ...gh, prs: new Map([...gh.prs, ...found]) };
@@ -268,16 +230,7 @@ function repositoryOf(r: GhResult): Record<string, unknown> {
     return {};
   }
   try {
-    const out = JSON.parse(r.stdout) as { data?: { repository?: Record<string, unknown> | null }; errors?: readonly { type?: string; path?: readonly unknown[] }[] };
-    const repository = { ...out.data?.repository };
-    // A number the repository doesn't have is answered: an empty object, which reads as no merged PR.
-    for (const e of out.errors ?? []) {
-      const alias = e.type === "NOT_FOUND" ? e.path?.[1] : undefined;
-      if (typeof alias === "string") {
-        repository[alias] ??= {};
-      }
-    }
-    return repository;
+    return (JSON.parse(r.stdout) as { data?: { repository?: Record<string, unknown> | null } }).data?.repository ?? {};
   } catch {
     return {};
   }
@@ -349,50 +302,26 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
     }
   };
   const unknown: string[] = [];
-  // Those GitHub didn't answer for (not those a bounded read leaves out), and why the first of them.
-  const unread: string[] = [];
-  let failed: GhResult | undefined;
-  const limited = (): boolean => failed !== undefined && rateLimited(failed.stderr);
-  const noAnswer = (ask: Ask, r: GhResult | undefined): void => {
-    failed ??= r;
-    unknown.push(ask.key);
-    unread.push(ask.key);
-  };
   const note = progress(since);
   try {
     if (asks.length <= SINGLE) {
       asks.forEach((ask, i) => {
-        // Every further call would be refused too.
-        if (limited()) {
-          noAnswer(ask, undefined);
-          return;
-        }
         note.say(asks.length - i, asks.length);
-        const r = run(root, "n" in ask ? viewArgs(ask.n) : listArgs(ask.branch));
-        const pr = "n" in ask ? viewed(ask.key, r) : newestMerged(ask.key, r);
-        take(ask, pr);
-        if (pr === undefined) {
-          noAnswer(ask, r);
-        }
+        take(ask, "n" in ask ? (mergedOf(ask.key, run(root, viewArgs(ask.n))) ?? undefined) : newestMerged(ask.key, run(root, listArgs(ask.branch))));
       });
     } else {
       // The newest items first: what a bounded read leaves out is the oldest.
       const newest = [...asks].sort((a, b) => b.key.localeCompare(a.key));
       const end = o.bounded === true ? Math.min(newest.length, BATCH * BATCHES) : newest.length;
       for (let at = 0; at < end; at += BATCH) {
-        const part = newest.slice(at, Math.min(at + BATCH, end));
-        if (limited()) {
-          part.forEach((ask) => noAnswer(ask, undefined));
-          continue;
-        }
         note.say(newest.length - at, newest.length);
-        const r = run(root, batchArgs(part));
-        const answers = repositoryOf(r);
+        const part = newest.slice(at, Math.min(at + BATCH, end));
+        const answers = repositoryOf(run(root, batchArgs(part)));
         part.forEach((ask, i) => {
           const pr = answerOf(ask, answers[`a${i}`]);
           take(ask, pr);
           if (pr === undefined) {
-            noAnswer(ask, r);
+            unknown.push(ask.key);
           }
         });
         flushKept(root);
@@ -406,46 +335,30 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
   if (unknown.length > 0) {
     process.stderr.write(`note: the PRs of ${unknown.length} item${unknown.length === 1 ? "" : "s"} could not be looked up (${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ", …" : ""}); they read as stored\n`);
   }
-  const out = joined(gh, found);
-  return unread.length === 0 || failed === undefined ? out : { ...out, unread: { ids: unread, reason: explain(root, run, failureOf(failed)) } };
+  return joined(gh, found);
 }
 
 /** `withAcceptedPrs` for the board, with `gh` run without blocking the process. */
 export async function withAcceptedPrsAsync(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunnerAsync, braids: readonly Braid[] = []): Promise<Github> {
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
-  const unread: string[] = [];
-  let failed: GhResult | undefined;
-  const noAnswer = (key: string, r: GhResult): void => {
-    failed ??= r;
-    unread.push(key);
-  };
   const entries = await Promise.all(
     [...todo].map(async ([key, n]) => {
       const hit = cache?.get(String(n));
       const known = hit !== undefined && keyOfBranch(hit.branch ?? "") === key && ofThisRepo(gh, hit);
-      let pr: PullRequest | null | undefined = hit;
-      if (!known) {
-        const r = await run(root, viewArgs(n));
-        pr = viewed(key, r);
-        if (pr === undefined) {
-          noAnswer(key, r);
-        } else if (pr !== null) {
-          cache?.set(String(n), pr);
-        }
+      const pr = known ? hit : mergedOf(key, await run(root, viewArgs(n)));
+      if (pr !== null && !known) {
+        cache?.set(String(n), pr);
       }
-      return [key, pr ?? null] as const;
+      return [key, pr] as const;
     }),
   );
   const found = new Map(entries.filter((e): e is readonly [string, PullRequest] => e[1] !== null));
   const looked = await Promise.all(
     [...startedBranches(root, gh, life, Date.now(), found, braids, [...todo.keys()].filter((k) => !found.has(k)))].map(async ([key, branch]) => {
-      const r = await run(root, listArgs(branch));
-      const pr = newestMerged(key, r);
+      const pr = newestMerged(key, await run(root, listArgs(branch)));
       if (pr !== undefined) {
         rememberLookup(root, gh, key, branch, pr);
-      } else {
-        noAnswer(key, r);
       }
       return [key, pr] as const;
     }),
@@ -457,13 +370,7 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
   }
   // One write, and no wait for a lock another process holds: the board's event loop is not held up; the next refresh tries again.
   flushKept(root, 0);
-  const out = joined(gh, found);
-  if (failed === undefined) {
-    return out;
-  }
-  // `explain`, without blocking: a rate limit is said with when it resets.
-  const reason = failureOf(failed);
-  return { ...out, unread: { ids: unread, reason: rateLimited(reason) ? withReset(reason, await run(root, RATE_ARGS)) : reason } };
+  return joined(gh, found);
 }
 
 /** Forgets what was kept in this process, for tests. */

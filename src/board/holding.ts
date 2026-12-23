@@ -5,13 +5,11 @@
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
 import { primeHolds } from "../braids/holdrecord.js";
-import { loadKnownBraids } from "../braids/branches.js";
-import { heldAsOpen, holdGh, liveDeciding, liveHolding } from "../commands/braids.js";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { UsageError } from "../commands/usage-error.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
-import { askAgain, askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
+import { askAgain, askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver } from "./switch.js";
 import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
 import { deliver } from "./deliver.js";
@@ -19,8 +17,8 @@ import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
 import { backlogText, GO_HEAD, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
-import { dropFromLine, placeForGo, type GoPlace } from "../commands/queue.js";
-import { runGh, type GhRunner } from "./github.js";
+import { placeForGo, type GoPlace } from "../commands/queue.js";
+import type { GhRunner } from "./github.js";
 import { openRequest } from "../braids/requests.js";
 import { sureOf, type T3, type T3Runner } from "./t3.js";
 
@@ -91,21 +89,6 @@ function readOf(plans: readonly PlanRead[], slug: string, verb: string): PlanRea
   return { ...read, plan: read.plan };
 }
 
-/** A card the board shows finished for another reason than a drop: its PR may say so, which a hold asks GitHub again. */
-const shownDone = (c: { readonly lane: string; readonly status: string }): boolean => c.status !== "Dropped" && (c.lane === "Done" || c.status === "Done");
-
-/** Of these braids the board shows Done, those GitHub didn't answer for and nothing confirmed: a hold takes them as open. */
-function silentOf(root: string, numbers: readonly string[], gh: GhRunner): ReadonlySet<string> {
-  const braids = numbers.length === 0 ? [] : loadKnownBraids(root).filter((b) => numbers.includes(b.number));
-  return new Set(braids.length === 0 ? [] : liveHolding(root, braids, gh).unanswered);
-}
-
-/** The part of a Hold's reply that names the braids held as if open; nothing when GitHub answered for all. */
-function silentReply(braids: readonly string[]): { readonly unanswered?: readonly string[]; readonly text?: string } {
-  const text = heldAsOpen(braids);
-  return text === null ? {} : { unanswered: [...braids].sort(), text };
-}
-
 /**
  * Hold (0086/E): `{ braid | programme | all, words, waitsFor? }`. `all` (0086/F) holds every braid of the project that the board's
  * `holdAll` view lists (not Done, with a started item or a running thread; one with a recorded hold keeps it and gets Hold all as its
@@ -136,16 +119,13 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       if (view === undefined) {
         throw new UsageError("Hold all: the board has not read this project yet; try again");
       }
-      // Every open braid, so an older braid on another machine, which knows no switch, reads each of them held too (0180). One the
-      // board shows Done only by what GitHub didn't answer for is open too.
-      const shown = (await board?.())?.braids ?? [];
-      const silent = silentOf(root, shown.filter(shownDone).map((c) => c.id), holdGh(gh ?? runGh));
-      const open = [...new Set([...(view.open ?? [...view.braids, ...view.under]), ...silent])];
+      // Every open braid, so an older braid on another machine, which knows no switch, reads each of them held too (0180).
+      const open = view.open ?? [...view.braids, ...view.under];
       if (factsIn(root, []).all !== null || open.length === 0) {
         throw new UsageError(`Hold all: ${open.length === 0 ? "no open braid here to hold" : "it is on already; Go all releases it"}`);
       }
       const out = holdAll(root, open, h);
-      return { ok: true, braids: out.held, kept: out.joined, limit: null, ...silentReply([...out.held, ...out.joined].filter((b) => silent.has(b))) };
+      return { ok: true, braids: out.held, kept: out.joined, limit: null };
     }
     if ("braid" in target) {
       const data = board === undefined ? null : await board();
@@ -153,9 +133,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       if (data !== null && card === undefined) {
         throw new UsageError(`Hold: no braid ${target.braid} on the board`);
       }
-      // A card shown Done is asked about again: without GitHub's answer the braid is held as if open.
-      const silent = card !== undefined && shownDone(card) ? silentOf(root, [target.braid], holdGh(gh ?? runGh)) : new Set<string>();
-      if (!silent.has(target.braid) && (card?.lane === "Done" || (card !== undefined && finished(card.status)))) {
+      if (card?.lane === "Done" || (card !== undefined && finished(card.status))) {
         throw new UsageError(`Hold: ${target.braid} is ${card?.status === "Dropped" ? "dropped" : "Done"}`);
       }
       // Under its programme's hold it may still get a hold of its own, which then outlives the programme's release.
@@ -168,25 +146,21 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       if (done === "held") {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(record)}; Go releases it`);
       }
-      return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null, ...silentReply([...silent]) };
+      return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null };
     }
     const slug = target.programme;
     // A sprinter braid the board shows Done (its PR merged) is not held with its programme.
     const cards = (board === undefined ? null : await board())?.braids ?? [];
-    const isDone = (c: (typeof cards)[number]): boolean => c.lane === "Done" || finished(c.status);
-    const tied = new Set((plans.find((p) => p.slug === slug)?.sprinters ?? []).map((s) => s.braid));
-    const hold = holdGh(gh ?? runGh);
-    const silent = silentOf(root, cards.filter((c) => tied.has(c.id) && shownDone(c)).map((c) => c.id), hold);
-    const read = readOf(markDone(plans, (n) => !silent.has(n) && cards.some((c) => c.id === n && isDone(c))), slug, "Hold");
+    const read = readOf(markDone(plans, (n) => cards.some((c) => c.id === n && (c.lane === "Done" || finished(c.status)))), slug, "Hold");
     if (openBraids(read.plan, read.sprinters).length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }
-    const out = holdProgramme(root, slug, h, { refuseHeld: true, plans: [read], gh: hold });
+    const out = holdProgramme(root, slug, h, { refuseHeld: true, plans: [read], ...(gh === undefined ? {} : { gh }) });
     await primeHolds(root);
     if (out.done === "already") {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }
-    return { ok: true, braids: out.braids, kept: out.own.map((p) => p.braid), limit: null, ...silentReply([...new Set([...out.unanswered, ...out.braids.filter((b) => silent.has(b))])]) };
+    return { ok: true, braids: out.braids, kept: out.own.map((p) => p.braid), limit: null };
   };
 }
 
@@ -217,17 +191,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   // A braid another hold still holds (its programme's, Hold all's) stays held, so nobody is told they are free (0086/F).
   const holds = (p: Pause): boolean => held.has(p.braid);
   // Any release tells a never started braid to start nothing; a programme's also wakes nobody for a Done or Dropped braid (0182).
-  const idle = backlog ? new Map<string, Idle>() : idleBraids(root, released.map((p) => p.braid), gh);
-  // A released braid that is finished has nothing to start: no go text and no place in the line, and the reply says so.
-  const over = released.filter((p) => !holds(p) && (idle.get(p.braid) === "done" || idle.get(p.braid) === "dropped")).map((p) => p.braid);
-  const gone = released.filter((p) => !holds(p) && !over.includes(p.braid));
-  for (const braid of over) {
-    try {
-      dropFromLine(root, braid);
-    } catch {
-      // The hold is cleared already; a line that can't be written keeps the braid, and the next take passes a finished one.
-    }
-  }
+  const idle = backlog ? new Map<string, "done" | "unstarted">() : idleBraids(root, released.map((p) => p.braid), gh);
+  const gone = released.filter((p) => !holds(p) && (programme === null || idle.get(p.braid) !== "done"));
   const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
@@ -308,16 +273,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     await send({ item: braids.join(",") || `pm/${programme ?? ""}`, kind: "pm", thread: pm }, backlog ? pmBacklogText(all, backlog.who) : pmGoText(all, programme, "user", limited, line.filter((l) => all.includes(l.braid))));
   }
   const fyi = reportUnreached(root, { failed, viaCoordinator: via });
-  const said = [
-    ...over.map((b) => `${b} is ${idle.get(b) === "dropped" ? "dropped" : "done"}: its hold is cleared, nothing to start`),
-    ...line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)),
-  ].join(" · ");
-  return { ok: true, ...(line.length === 0 ? {} : { line }), ...(said === "" ? {} : { text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
-}
-
-/** A Go puts these braids back in the line by their PRs: refused before anything is lifted when GitHub doesn't answer for them. */
-function decidable(root: string, braids: readonly string[], gh: GhRunner | undefined): void {
-  liveDeciding(root, loadKnownBraids(root).filter((b) => braids.includes(b.number)), gh);
+  const said = line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)).join(" · ");
+  return { ok: true, ...(line.length === 0 ? {} : { line, text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**
@@ -340,7 +297,6 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       // Who was held by it, with whom the board told, as it was before: some have no record of their own.
       const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
       knowsHeads(root, under.map((p) => p.braid), snapshot(), "Go all");
-      decidable(root, under.map((p) => p.braid), gh);
       if (!goAll(root).on) {
         throw new UsageError("Go all: no hold made by Hold all here");
       }
@@ -364,7 +320,6 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         // The page asks which is meant ({ only } or { programme, first }); a plain Go never guesses (0180).
         throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
       }
-      decidable(root, [target.braid], gh);
       const gone = goBraid(root, target.braid, plans);
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);

@@ -6,18 +6,14 @@ import { REQUESTS } from "../braids/requests.js";
 import { ROLES, threadTitle, titleRepoName, type TitleRole } from "../braids/title.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole } from "../trace/threads.js";
-import { loadKnownBraids } from "../braids/branches.js";
+import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
 import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
-import { statusWord } from "../braids/brief.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { keptMerges, lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
-import { requireAnswered } from "../board/ghfailure.js";
 import type { T3, T3Runner } from "../board/t3.js";
-import type { SignIn } from "../t3/live.js";
-
 import { isStale, lastActivity } from "../braids/stale.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -35,80 +31,9 @@ function strandLine(strand: Strand, withDeps = false): string {
 /**
  * Each item's status as every reader sees it (src/braids/lifecycle.ts `statusOf`): the record's events, the PRs
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
- * For printing only: what GitHub didn't answer is said on standard error. A command that decides takes `liveDeciding`.
  */
 export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number, bounded = false): Braid[] {
-  const read = liveRead(root, braids, gh, cacheMs, bounded);
-  sayUnread(read.github);
-  return read.braids;
-}
-
-/** `live` for a command that decides from it: refused when GitHub didn't answer for one of the items (`requireAnswered`). */
-export function liveDeciding(root: string, braids: readonly Braid[], gh: GhRunner = runGh): Braid[] {
-  const read = liveRead(root, braids, gh);
-  requireAnswered(read.github);
-  return read.braids;
-}
-
-/** How long a hold waits for GitHub, all of its calls together. */
-export const HOLD_LIMIT_MS = 5_000;
-
-/**
- * `gh` for one hold: its calls share `HOLD_LIMIT_MS` from the first one, and past that none is made. A hold is the user's stop,
- * so it never waits long.
- */
-export function holdGh(gh: GhRunner = runGh): GhRunner {
-  let until: number | undefined;
-  return (root, args) => {
-    until ??= Date.now() + HOLD_LIMIT_MS;
-    const left = until - Date.now();
-    return left > 0 ? gh(root, args, left) : { status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) };
-  };
-}
-
-/**
- * The braids as a hold reads them; it never refuses. A braid GitHub didn't answer for counts as open: neither a stored Done nor
- * an old answer makes it done, only the record or a merge GitHub already confirmed. `unanswered` are those, to be named.
- * `gh` is a `holdGh`.
- */
-export function liveHolding(root: string, braids: readonly Braid[], gh: GhRunner): { readonly braids: Braid[]; readonly unanswered: readonly string[]; readonly github: Github } {
-  const read = liveRead(root, braids, gh);
-  const { status, unread } = read.github;
-  const all = status.state === "unavailable" && status.absent !== true;
-  const ids = new Set(unread?.ids.map((id) => id.slice(0, 4)));
-  if (!all && ids.size === 0) {
-    return { braids: read.braids, unanswered: [], github: read.github };
-  }
-  const confirmed = new Map([...keptMerges(root, read.life), ...(read.github.status.state === "ok" ? read.github.prs : [])]);
-  const unstamped = <T extends { readonly brief: Braid["brief"] }>(item: T): T => (statusWord(item.brief.status) === "Done" ? { ...item, brief: { ...item.brief, status: "Planned" as const } } : item);
-  const unanswered: string[] = [];
-  const out = braids.map((braid, i) => {
-    if (!all && !ids.has(braid.number)) {
-      return read.braids[i] as Braid;
-    }
-    const sure = withStatuses({ ...unstamped(braid), strands: braid.strands.map(unstamped) }, read.life, confirmed);
-    const stored = withStatuses(braid, read.life, confirmed);
-    const is = finished(sure.brief.status) || finished(stored.brief.status) ? sure : stored;
-    if (!finished(is.brief.status)) {
-      unanswered.push(braid.number);
-    }
-    return is;
-  });
-  return { braids: out, unanswered: unanswered.sort(), github: read.github };
-}
-
-/** What a hold's reply says of the braids it holds that GitHub didn't answer for; null when it answered for all of them. */
-export function heldAsOpen(braids: readonly string[]): string | null {
-  const named = [...braids].sort();
-  const more = named.length > 10 ? ` and ${named.length - 10} more` : "";
-  return named.length === 0 ? null : `GitHub didn't answer for ${named.slice(0, 10).join(", ")}${more}: held as if open`;
-}
-
-/** A printing command's note when GitHub didn't answer; the lookups that got none name themselves (`withAcceptedPrs`). */
-function sayUnread(github: Github): void {
-  if (github.status.state === "unavailable" && github.status.absent !== true) {
-    process.stderr.write(`note: GitHub could not be read (${github.status.reason}); statuses are as stored\n`);
-  }
+  return liveRead(root, braids, gh, cacheMs, bounded).braids;
 }
 
 /**
@@ -193,7 +118,7 @@ function goalParagraph(braid: Braid): string {
  * `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal; a Working braid
  * nothing is moving is marked `stale` (0174/B). T3 is read only when a braid would be.
  */
-export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date(), signIn?: SignIn | null): Promise<Said> {
+export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date()): Promise<Said> {
   let stderr = "";
   if (fetch) {
     try {
@@ -208,7 +133,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
   if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
     const { readThreads } = await import("./coordinate.js");
-    const threads = await readThreads(root, read.github, t3, signIn);
+    const threads = await readThreads(root, read.github, t3);
     if (threads.status.state === "ok") {
       marked(threads).forEach((b) => stale.add(b.number));
     } else {
@@ -236,6 +161,11 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
     return lines.join("\n");
   });
   return { stdout: `${blocks.join("\n\n")}\n`, stderr };
+}
+
+/** `Open braids: <n> (braid list --open)`, the last line of `braid new`. */
+export function openBraidsLine(root: string, gh: GhRunner = runGh): string {
+  return `Open braids: ${loadOpenBraids(root, (b) => live(root, b, gh, undefined, true)).length} (braid list --open)\n`;
 }
 
 function fields(brief: Brief): string[] {
