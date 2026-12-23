@@ -108,7 +108,7 @@ export function factsIn(root: string, open: readonly string[], lifecycle: typeof
       last = new Map();
       for (const [id, l] of lifecycle(root)) {
         const n = id.split("/")[0] ?? id;
-        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => Date.parse(e.at) || 0)));
+        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => (e.kind === "reserved" ? 0 : Date.parse(e.at) || 0))));
       }
     }
     return last.get(braid) ?? 0;
