@@ -1,0 +1,23 @@
+{
+  "code": "q-5d6d",
+  "item": "0097",
+  "kind": "review",
+  "text": "review PR #686 at da850e7",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3). This is its early PR into main, not the final one: the braid stays open after the merge.\nIn it: 0097/A (CLI reads T3 over the sign-in, only the item) and 0097/C (braid ask and the request writes start fewer git processes). Not in it: 0097/B (braid clean ends in seconds), whose third fix round waits for the user (crunchy-carrot-iue6), so braid clean is as slow as before.\nWhat it does: accept, next, start, launch, drop, status and the pause commands read T3 over the stored sign-in in 1 to 6 s, where the t3 command line took 50 to 131 s; a read that hits its limit is cancelled. The request commands start fewer git processes: ask --kind fyi 40 to 17, eta 30 to 19, answer 23 to 19, withdraw 25 to 19, handover 46 to 42.\nWhat stays slow: an ordinary ask only went from 43 to 38 processes, and next in a big project still takes minutes, now from git and GitHub.\nChecked: an independent review of each strand with nothing blocking left, CI green on Ubuntu and Windows on this head, no conflict with main, no change to skills or agent instructions, no change to stored data.\nNot checked: accept, start and launch timed in a real project, since they change state; the live check is the PM's.\nWhat the merge unblocks: 0093/B, 0191, row P89 and 0190/I, which wait for 0097/C in main.",
+  "words": "giant monkey",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:686",
+  "pr": 686,
+  "head": "da850e775b7d098e179ea58f4677af265582023e",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:33:02.093Z",
+      "by": "coordinator"
+    }
+  ]
+}
