@@ -20,7 +20,10 @@ Needs the user: process: the PR changes the text of five skills, which the user 
 
 ## Verified
 
-GATE
+- This story's gate, run as the new text says, with the built CLI, Node.js by its real path and a temporary home: `node dist/cli.js gate -- npm run verify -- -Tests test/gate.test.ts,test/banned-words.test.ts,test/launch.test.ts`: exit 0 in 9 min 56 s on a loaded machine; tests 46, pass 45, fail 0, skipped 1 (the SIGTERM test, not for Windows). `braid gate` made its `.braid` folder in the temporary home and left no slot file behind.
+- The test set: the picker suggested no test, typecheck or build, because only docs changed. Added: the gate's own tests (the text describes them), `banned-words` (it scans the repository's text) and `launch` (its messages name skill files). CI runs them all.
+- `rg -n "by its id" .agents/skills` finds one line, in braid-worker.
+- `wc -w` of each `SKILL.md`, base 65fa4db9 against this PR: braid 8375, 8374; braid-worker 3229, 3224; braid-reviewer 1603, 1602; braid-researcher 985, 981; braid-pm 4990, 4987.
 
 ## Assumed or not checked
 
