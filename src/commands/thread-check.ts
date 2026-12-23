@@ -103,15 +103,25 @@ async function meant(lookup: Lookup, id: string, suggested: string | null): Prom
 }
 
 /**
- * Checks the thread `braid <command> <args>` would record from `--thread` (or `--child`) and throws `ThreadRefusal` for a
+ * Checks every thread `braid <command> <args>` would record from `--thread` and `--child` and throws `ThreadRefusal` for a
  * wrong one, naming the right id. Returns a warning when a bare uuid couldn't be checked. The host's own
  * `T3CODE_THREAD_ID`, which T3 sets to the full id, needs no check. `log` only names its file by the id, so it is warned
  * about a wrong one, never refused, and not at all when the id couldn't be checked.
  */
 export async function checkThread(command: string, args: readonly string[], env: NodeJS.ProcessEnv, lookup: Lookup = signedInLookup()): Promise<string | null> {
   const flags = Object.hasOwn(FLAGS, command) ? (FLAGS[command] ?? []) : [];
-  const flag = flags.find((f) => valueOf(args, f) !== undefined);
-  const id = flag === undefined ? undefined : valueOf(args, flag);
+  const warnings: string[] = [];
+  for (const flag of flags) {
+    const warning = await checkFlag(command, flag, valueOf(args, flag), env, lookup);
+    if (warning !== null) {
+      warnings.push(warning);
+    }
+  }
+  return warnings.length > 0 ? warnings.join("\n") : null;
+}
+
+/** `checkThread` for one option and the id it was given. */
+async function checkFlag(command: string, flag: string, id: string | undefined, env: NodeJS.ProcessEnv, lookup: Lookup): Promise<string | null> {
   const host = env["T3CODE_THREAD_ID"];
   // An id too short for braid is the command's own refusal.
   if (id === undefined || id === host || threadShort(id) === null) {
