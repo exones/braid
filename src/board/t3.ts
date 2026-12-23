@@ -107,6 +107,11 @@ export interface T3 {
   /** The braids with a recorded thread this process hasn't asked T3 about yet (`firstShows`): what runs of them isn't known, so read them through `t3For`. Absent when none. */
   readonly unasked?: ReadonlySet<string>;
   /**
+   * The braids with a recorded thread this read didn't ask T3 about because T3 said lately that it doesn't have it. Cards go by that; a hold, a limit
+   * pause, a release or a Go doesn't (`sureOf`). Absent when none, and in every read but the running board's.
+   */
+  readonly remembered?: ReadonlySet<string>;
+  /**
    * Threads this read needed T3's word on and got none (`thread show` refused, killed or unreadable): whether an agent runs there, or where, isn't
    * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
    */
@@ -309,12 +314,45 @@ const finished = new Map<string, { readonly at: string; readonly asked: number }
 export const FIRST_SHOWS = 12;
 /** The recorded threads this process asked T3 about. */
 const everAsked = new Set<string>();
-/** The braids whose records the next read asks about whatever `FIRST_SHOWS` says, as `<root>\0<number>`. */
-const wantedNext = new Set<string>();
+/** The braids `askNext` named, as `<root>\0<number>`, and until when the reads ask about all of their records; null before the first such read. */
+const wanted = new Map<string, number | null>();
 
-/** Asks T3 about every record of this braid in the next read: a hold or a limit pause waits for it. */
+/**
+ * Asks T3 about every record of this braid in the next read, whatever is remembered of them or `FIRST_SHOWS` says, and in the reads of
+ * the five minutes after it: a hold or a limit pause waits for it, and a Go pressed again some refreshes later still finds it asked.
+ */
 export function askNext(root: string, number: string): void {
-  wantedNext.add(`${root}\0${number}`);
+  wanted.set(`${root}\0${number}`, null);
+}
+
+/** The braids of `root` this read asks about in full. */
+function wantedNow(root: string, now: number): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const [key, until] of wanted) {
+    const [at, number] = key.split("\0") as [string, string];
+    if (at !== root) {
+      continue;
+    }
+    if (until !== null && until <= now) {
+      wanted.delete(key);
+      continue;
+    }
+    wanted.set(key, until ?? now + FINISHED_RECHECK_MS);
+    out.add(number);
+  }
+  return out;
+}
+
+/**
+ * Whether `t3` can say what runs of a braid to a step that stops or releases it: T3 was asked about each of its recorded threads, and none
+ * is left out for a remembered "no such thread". When not, the next read asks about them all, and the step waits for it.
+ */
+export function sureOf(t3: T3, root: string, number: string): boolean {
+  if (t3.unasked?.has(number) !== true && t3.remembered?.has(number) !== true) {
+    return true;
+  }
+  askNext(root, number);
+  return false;
 }
 
 /** The threads T3 said it doesn't have, and when: asked again as the finished ones are (d1zk). Kept by the process only. */
@@ -326,24 +364,24 @@ function knownMissing(id: string, records: readonly ReviewRecord[], now: number)
   return at !== undefined && now - at < FINISHED_RECHECK_MS && !records.some((r) => r.thread === id && Date.parse(r.at) > at);
 }
 
-/** `records` without the never asked ones past `most`, the oldest left for the next reads (none of a braid `askNext` named); `put` hears of each one left. */
-function spread(root: string, records: readonly ReviewRecord[], most: number, put: (r: ReviewRecord) => void): ReviewRecord[] {
+/** `records` without the never asked ones past `most`, the oldest left for the next reads (none of a braid in `full`); `put` hears of each one left. */
+function spread(records: readonly ReviewRecord[], most: number, full: ReadonlySet<string>, put: (r: ReviewRecord) => void): ReviewRecord[] {
   const fresh = records.filter((r) => !everAsked.has(r.thread)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
-  const later = new Set(fresh.slice(most).filter((r) => !wantedNext.has(`${root}\0${r.id.slice(0, 4)}`)));
+  const later = new Set(fresh.slice(most).filter((r) => !full.has(r.id.slice(0, 4))));
   later.forEach(put);
   return records.filter((r) => !later.has(r));
 }
 
 /**
  * The records to ask T3 about now: all but those seen finished, unless the record's time moved, `thread list` shows the thread running
- * again, or the re-check is due.
+ * again, the re-check is due, or `always` says so.
  */
-function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>, now: number): ReviewRecord[] {
+function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>, now: number, always: (r: ReviewRecord) => boolean): ReviewRecord[] {
   const changed: ReviewRecord[] = [];
   const due: { readonly r: ReviewRecord; readonly asked: number }[] = [];
   for (const r of records) {
     const seen = finished.get(r.thread);
-    if (seen === undefined || seen.at !== r.at || states.get(r.thread) === "running") {
+    if (seen === undefined || seen.at !== r.at || states.get(r.thread) === "running" || always(r)) {
       changed.push(r);
     } else if (now - seen.asked >= FINISHED_RECHECK_MS) {
       due.push({ r, asked: seen.asked });
@@ -352,14 +390,18 @@ function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, st
   return [...changed, ...due.sort((a, b) => a.asked - b.asked).slice(0, FINISHED_RECHECKS).map((d) => d.r)];
 }
 
-/** Keeps or forgets what T3 said of a record. A thread T3 doesn't have is kept as a finished one; no answer says nothing new: a remembered one waits for its next re-check. */
-function remember(r: ReviewRecord, where: Where | null, now: number): void {
+/**
+ * Keeps or forgets what T3 said of a record. A thread T3 doesn't have is kept as a finished one. No answer (`answered` false) says nothing new:
+ * a remembered one waits for its next re-check, and what was said of an older record never stands for a newer one.
+ */
+function remember(r: ReviewRecord, where: Where | null, now: number, answered: boolean): void {
   const seen = finished.get(r.thread);
-  if (where === null) {
-    const none = missing.has(r.thread);
-    if (seen !== undefined || none) {
-      finished.set(r.thread, { at: none || seen === undefined ? r.at : seen.at, asked: now });
+  if (!answered) {
+    if (seen !== undefined) {
+      finished.set(r.thread, { at: seen.at, asked: now });
     }
+  } else if (where === null) {
+    finished.set(r.thread, { at: r.at, asked: now });
   } else if (FINISHED.has(where.status?.toLowerCase() ?? "")) {
     finished.set(r.thread, { at: r.at, asked: now });
   } else {
@@ -547,12 +589,18 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   const listedIds = new Set(named.map((t) => str(t["threadId"]) ?? str(t["id"])));
   const later = new Map<string, string>();
   const unanswered = new Set<string>();
+  const full = wantedNow(root, now.getTime());
+  const remembered = new Set<string>();
+  // Only the running board's own read goes by a remembered "no such thread"; a command decides on what it read.
+  const again = (r: ReviewRecord): boolean => full.has(r.id.slice(0, 4)) || (firstShows === undefined && missing.has(r.thread));
   const read = await snapshotOf({
     root,
     named,
     unanswered,
     show: (id) => {
-      if (!listedIds.has(id) && knownMissing(id, reviews, now.getTime())) {
+      const its = reviews.filter((r) => r.thread === id);
+      if (!listedIds.has(id) && !its.some(again) && knownMissing(id, reviews, now.getTime())) {
+        its.forEach((r) => remembered.add(r.id.slice(0, 4)));
         if (tally !== undefined) {
           tally.answered += 1;
         }
@@ -588,19 +636,22 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
           },
         }),
     ask: (records, states) => {
-      const asked = toShow(records, states, now.getTime());
-      const chosen = firstShows === undefined ? asked : spread(root, asked, firstShows, (r) => void later.set(r.thread, r.id.slice(0, 4)));
+      const asked = toShow(records, states, now.getTime(), again);
+      const showing = new Set(asked);
+      records.filter((r) => !showing.has(r) && missing.has(r.thread)).forEach((r) => remembered.add(r.id.slice(0, 4)));
+      const chosen = firstShows === undefined ? asked : spread(asked, firstShows, full, (r) => void later.set(r.thread, r.id.slice(0, 4)));
       chosen.forEach((r) => everAsked.add(r.thread));
       return chosen;
     },
-    seen: (r, where) => remember(r, where, now.getTime()),
+    seen: (r, where) => remember(r, where, now.getTime(), !unanswered.has(r.thread)),
     agents,
     reviews,
     now,
     ...(prs === undefined ? {} : { prs: tallied(prs, tally) as PrChecks }),
   });
   // A record left for a later read is unknown, not gone: what its thread waits on stays as it is (`unread`), and what runs of its braid isn't known (`unasked`).
-  return later.size === 0 ? read : { ...read, unread: new Set([...(read.unread ?? []), ...later.keys()]), unasked: new Set(later.values()) };
+  const said = remembered.size === 0 ? read : { ...read, remembered };
+  return later.size === 0 ? said : { ...said, unread: new Set([...(read.unread ?? []), ...later.keys()]), unasked: new Set(later.values()) };
 }
 
 /** What a read (the CLI's or the MCP one, src/board/t3-mcp.ts) gives the one assembly of the snapshot. */

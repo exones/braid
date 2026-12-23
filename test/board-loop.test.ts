@@ -19,7 +19,7 @@ const Snoozes: any = await load("../../dist/braids/snoozes.js");
 const { snoozeTeller }: any = await load("../../dist/board/snoozetell.js");
 const { repoHandoffs }: any = await load("../../dist/board/valve.js");
 const { failureReader }: any = await load("../../dist/board/failure.js");
-const { askNext, readT3, t3For }: any = await load("../../dist/board/t3.js");
+const { askNext, readT3, sureOf, t3For }: any = await load("../../dist/board/t3.js");
 const { combine, projectInfo }: any = await load("../../dist/board/combined.js");
 const { snoozeAction }: any = await load("../../dist/commands/snooze.js");
 const { holdBraid }: any = await load("../../dist/braids/holds.js");
@@ -204,7 +204,7 @@ test("a thread T3 says it doesn't have is asked about once in three reads, whate
   const w = world();
   const { run, shown } = t3Of(new Set());
   const reviews = [record("gone-review", 1, "review"), record("gone-worker", 2, "worker"), record("gone-sprinter", 3, "sprinter")];
-  const read = (minute: number, list = reviews) => readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews: list, now: new Date(Date.UTC(2026, 11, 21, 10, minute)) });
+  const read = (minute: number, list = reviews) => readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews: list, now: new Date(Date.UTC(2026, 11, 21, 10, minute)), firstShows: 12 });
   for (const minute of [0, 1, 2]) {
     assert.equal((await read(minute)).status.state, "ok");
   }
@@ -263,6 +263,69 @@ test("a partial read says which threads T3 refused beside the ones not asked abo
   const second = await read(1);
   assert.deepEqual([second.unanswered, second.unasked], [["p13"], undefined]);
   assert.equal(shown.filter((id) => id === "p13").length, 2, "a refusal is no answer: it is asked about again");
+});
+
+/** A board's reads of one project whose T3 answers for a thread as `says` does at the time. */
+function boardReads(says: (id: string) => object, reviews: () => object[], more: object = { firstShows: 12 }) {
+  const w = world();
+  const shown: string[] = [];
+  const run = (_root: string, args: readonly string[]) => {
+    if (args[1] === "list") {
+      return Promise.resolve(ok([]));
+    }
+    shown.push(args[2] ?? "");
+    return Promise.resolve(says(args[2] ?? ""));
+  };
+  const read = async (minute: number, o: object = more) => {
+    shown.length = 0;
+    return readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews: reviews(), now: new Date(Date.UTC(2026, 11, 21, 10, minute)), ...o });
+  };
+  return { root: w.root, shown, read };
+}
+const RUNS = ok({ thread: { status: "running", worktreePath: null } });
+const NONE = { status: 1, stdout: "", stderr: "Thread x is no longer available. Refresh the thread list.\n" };
+const REFUSED = { status: 1, stdout: "", stderr: "T3 is not running" };
+
+test("a thread T3 didn't have, recorded again and then refused, is asked about at the next read: an old 'no such thread' never stands for the new record", async () => {
+  let says: object = NONE;
+  let list = [record("again", 1, "review")];
+  const b = boardReads(() => says, () => list);
+  await b.read(0);
+  list = [{ ...list[0]!, at: new Date(Date.UTC(2026, 11, 21, 10, 0, 30)).toISOString() }];
+  says = REFUSED;
+  assert.deepEqual((await b.read(1)).unanswered, ["again"]);
+  says = RUNS;
+  const third = await b.read(2);
+  assert.deepEqual([[...b.shown], third.threads.get("0001/A")?.map((t: any) => t.id)], [["again"], ["again"]]);
+});
+
+test("a board's read names the braids it left a thread out of for a remembered 'no such thread'; asked by a step that stops or releases one, the next reads ask T3 again, for five minutes", async () => {
+  let says: object = NONE;
+  const list = [record("r-review", 1, "review"), { ...record("r-sprinter", 2, "sprinter"), id: "0002" }, { ...record("r-other", 3, "review"), id: "0003/A" }];
+  const b = boardReads(() => says, () => list);
+  assert.equal((await b.read(0)).remembered, undefined, "T3 said so in this read");
+  says = RUNS;
+  const second = await b.read(1);
+  assert.deepEqual([[...second.remembered].sort(), [...b.shown], second.unasked, second.threads.size], [["0001", "0002", "0003"], [], undefined, 0], "the cards go by the memory");
+  assert.deepEqual([sureOf(second, b.root, "0009"), sureOf(second, b.root, "0001"), sureOf(second, b.root, "0002")], [true, false, false]);
+  const third = await b.read(2);
+  assert.deepEqual([[...b.shown].sort(), [...third.remembered]], [["r-review", "r-sprinter"], ["0003"]], "only the braids named are asked about");
+  assert.deepEqual([third.threads.get("0001/A")?.map((t: any) => t.id), third.coordinators.get("0002")?.id], [["r-review"], "r-sprinter"]);
+  assert.ok(sureOf(third, b.root, "0001") && sureOf(third, b.root, "0002"));
+  says = NONE;
+  await b.read(3);
+  assert.notEqual((await b.read(6)).remembered?.has("0001"), true, "still asked: a Go pressed some refreshes later isn't refused again");
+  assert.deepEqual([...(await b.read(7)).remembered].sort(), ["0001", "0002", "0003"], "then the memory serves the cards again");
+});
+
+test("every read but the board's asks T3 again about a thread it said it doesn't have", async () => {
+  let says: object = NONE;
+  const list = [record("c-review", 1, "review"), { ...record("c-sprinter", 2, "sprinter"), id: "0002" }];
+  const b = boardReads(() => says, () => list);
+  await b.read(0);
+  says = RUNS;
+  const command = await b.read(1, {});
+  assert.deepEqual([[...b.shown].sort(), command.remembered, command.threads.get("0001/A")?.length, command.coordinators.has("0002")], [["c-review", "c-sprinter"], undefined, 1, true]);
 });
 
 const idle = (_root: string, args: readonly string[]) => Promise.resolve(ok(args[1] === "list" ? [] : {}));

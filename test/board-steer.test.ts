@@ -185,15 +185,15 @@ test("over its threshold the board records 0070 and sends each working thread it
   assert.equal(records(root).length, 1);
 });
 
-test("a limit pause waits for a braid with threads not asked about yet, and comes at the refresh after", async () => {
+for (const left of ["unasked", "remembered"]) test(`a limit pause waits for a braid with ${left === "unasked" ? "threads not asked about yet" : "a thread left out for a remembered 'no such thread'"}, and comes at the refresh after`, async () => {
   const { root, caches } = project();
   cache(caches, "claude", 98, NOW);
   const t3 = fakeT3();
-  let unasked = new Set(["0070"]);
-  const b = board(root, caches, t3, { now: NOW }, () => ({ ...threads(), unasked }));
+  let braids = new Set(["0070"]);
+  const b = board(root, caches, t3, { now: NOW }, () => ({ ...threads(), [left]: braids }));
   await b.tick();
   assert.deepEqual([records(root).length, t3.texts().length], [0, 0], "some of its threads could be missed");
-  unasked = new Set(["0071"]);
+  braids = new Set(["0071"]);
   await b.tick();
   assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0070"]);
   assert.equal(t3.texts().length, 3);
