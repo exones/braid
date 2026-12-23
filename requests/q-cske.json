@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T22:09:58.279Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T22:10:22.582Z",
+      "by": "pm",
+      "text": "A. Hold always works, on the command line and on the board. A braid GitHub didn't answer for counts as open and is named. The same for one braid's `hold` and `pause --hold`. A hold must also not wait long for GitHub: the switch is written first or the lookup is short. A later release of a braid that turns out to be finished must work and say so.",
+      "reason": "a hold is the user's stop and must always work, because holding a finished braid harms nothing, instead of refusing while GitHub is out"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T22:10:22.583Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
