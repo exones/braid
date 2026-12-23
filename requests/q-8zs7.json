@@ -1,0 +1,23 @@
+{
+  "code": "q-8zs7",
+  "item": "0187",
+  "kind": "review",
+  "text": "review PR #678 at 1ddf809",
+  "context": "Project braid, programme Autonomous dev machine. Braid 0187 (Sweep #2: the small unowned fixes) fixes the small leftovers that were still true: 206 checked, 57 kept. PR #678 is its final PR into main.\n\nThe PM's second live check, at e0edfb51, failed on one point: the installer found the board's child processes by parent id alone and force-stopped them. Windows reuses process ids, so it could have stopped an unrelated program. That is fixed in 0187/K (The installer stops only the board's own processes, #703): a child counts only if it was created no earlier than its parent, at every level; each process is read again right before its stop; when in doubt it is left running, and the output says so. main is merged in up to #677.\n\nChecked at this head: the review has nothing blocking, CI is green on Ubuntu and Windows (the new private-data test included), and GitHub shows no conflict.\n\nNot proven: the installer has never stopped a real process; the first install after the merge is that check. Known and not fixed: leftover 2026-12-23-xg67, creation times could be an hour off in the clock hour that repeats when summer time ends (reasoned in review, not reproduced).\n\nThe answer unblocks: the merge into main, and 0088/L, which takes over the clean-up strand dropped here.",
+  "words": "hungry robot",
+  "by": "coordinator",
+  "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:678",
+  "pr": 678,
+  "head": "1ddf809a71f85f18cc1825af8a96b067c2eae5ff",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T10:53:38.366Z",
+      "by": "coordinator"
+    }
+  ]
+}
