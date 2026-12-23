@@ -23,8 +23,26 @@ const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
 const TOKEN_KEY = "braid-token";
 
-/** Settled once a new token from the address has been checked against the stored one. */
+/** Settled once every new token from the address has been checked against the stored one, in the order they were opened. */
 let checked: Promise<void> = Promise.resolve();
+/** How long a check may take before the stored token is kept and the actions go on with it. */
+const CHECK_TIMEOUT_MS = 5000;
+
+/** Replaces the stored token with `token` if the board accepts it. */
+async function check(token: string): Promise<void> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), CHECK_TIMEOUT_MS);
+  try {
+    const reply = await fetch("/api/session", { headers: { "x-braid-token": token }, signal: abort.signal });
+    if (reply.status === 204) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    }
+  } catch {
+    // Unreachable or too slow: the stored token stays.
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Whether the last token address held no usable token; the page says so, never with the value. */
 let incomplete = false;
@@ -50,14 +68,7 @@ function takeToken(): void {
     sessionStorage.setItem(TOKEN_KEY, token);
     return;
   }
-  checked = fetch("/api/session", { headers: { "x-braid-token": token } }).then(
-    (reply) => {
-      if (reply.status === 204) {
-        sessionStorage.setItem(TOKEN_KEY, token);
-      }
-    },
-    () => undefined,
-  );
+  checked = checked.then(() => check(token));
 }
 takeToken();
 // Added when this module loads, so before the page's route listener, which then reads the cleared hash.

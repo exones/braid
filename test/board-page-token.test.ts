@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { parseHash } from "../src/board/route.ts";
 
 // The page's session token (web/src/api.ts, 0190/C and 0190/K) with browser stand-ins: what an address opened in the board's own
@@ -14,6 +14,9 @@ const requests: { url: string; token: string; body: string }[] = [];
 const entries = [`/#token=${A}`];
 const location = { hash: `#token=${A}`, pathname: "/", search: "" };
 let session: "answers" | "unreachable" = "answers";
+/** Takes over the next session checks: `never` answers none (it ends only when the page gives up), `held` waits for `answer`. */
+let checks: "at once" | "never" | "held" = "at once";
+const held: (() => void)[] = [];
 /** The running board's token. */
 let accepted = A;
 const reply = (status: number) => ({ status, ok: status < 300, headers: new Headers({ "content-type": "application/json" }), json: async () => (status < 300 ? {} : { error: "refused" }), text: async () => "{}" });
@@ -28,11 +31,17 @@ Object.assign(globalThis, {
   },
   sessionStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) },
   addEventListener: (type: string, listener: () => void) => void (type === "hashchange" && listeners.push(listener)),
-  fetch: async (url: string, init: { headers: Record<string, string>; body?: string }) => {
+  fetch: async (url: string, init: { headers: Record<string, string>; body?: string; signal?: AbortSignal }) => {
     const token = init.headers["x-braid-token"] ?? "";
     requests.push({ url, token, body: init.body ?? "" });
     if (url === "/api/session" && session === "unreachable") {
       throw new TypeError("fetch failed");
+    }
+    if (url === "/api/session" && checks === "never") {
+      await new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    }
+    if (url === "/api/session" && checks === "held") {
+      await new Promise<void>((resolve) => held.push(resolve));
     }
     return reply(token !== accepted ? 403 : url === "/api/session" ? 204 : 200);
   },
@@ -146,4 +155,47 @@ test("ordinary addresses still open what they name, and stay", () => {
     assert.deepEqual(parseHash(hash), route, hash);
     assert.equal(visit(hash), hash, hash);
   }
+});
+
+/** Lets the page's pending promises run. */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test("a token check that never answers is given up, and the action goes with the old token", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    stored.set("braid-token", C);
+    accepted = C;
+    checks = "never";
+    visit(`#token=${D}`);
+    let sentWith: string | undefined;
+    void act().then((token) => (sentWith = token));
+    await settle();
+    assert.equal(sentWith, undefined, "it waits for the check");
+    mock.timers.tick(5000);
+    await settle();
+    assert.equal(sentWith, C);
+  } finally {
+    checks = "at once";
+    mock.timers.reset();
+  }
+});
+
+test("two links opened in a row are checked in order, and the later one wins", async () => {
+  stored.set("braid-token", C);
+  accepted = A;
+  checks = "held";
+  visit(`#token=${A}`);
+  visit(`#token=${B}`);
+  let sentWith: string | undefined;
+  void act().then((token) => (sentWith = token));
+  await settle();
+  assert.equal(held.length, 1, "the second check waits for the first");
+  held.shift()?.();
+  await settle();
+  assert.equal(sentWith, undefined, "the action waits for both");
+  accepted = B;
+  held.shift()?.();
+  await settle();
+  assert.equal(sentWith, B);
+  checks = "at once";
 });
