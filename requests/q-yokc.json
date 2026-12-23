@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T12:18:39.518Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T12:20:30.905Z",
+      "by": "pm",
+      "text": "A: one more small round for both findings; it costs no extra waiting, because 0097/D must still be measured on a quiet PC before it can merge. It is the fourth round, so it is yours to decide."
     }
   ]
 }
