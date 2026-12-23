@@ -1,0 +1,23 @@
+{
+  "code": "q-fmhw",
+  "item": "0194",
+  "kind": "review",
+  "text": "review PR #709 at 8fee6cc",
+  "context": "Programme Autonomous dev machine (braid). Braid 0194, Answers can be changed, and the board restarts sessions itself. PR #709 is an early PR into main: it brings only the finished strand 0194/B, Changed and late answers.\n\nWhat it is: until now a request that was answered, withdrawn or met was closed for good. With this PR, `braid answer <name> <answer> --change` gives it a new answer. The agent that asked is told the new answer and the old one, and undoes only its own unmerged work. `braid accept --merge` refuses while the agent hasn't been told, and also while the requests record can't be fetched.\n\nWhy now: 0093/B (Public record text is refused), 0097/H (An ordinary braid ask and handover start fewer git processes), 0190/I and 0191/A change the same code and wait for it.\n\nThe user hasn't seen the design of this feature yet; the PM approved it in the user's absence. This PR changes nothing on the board's page. The braid's final PR waits until the user has seen the design.\n\nChecked: CI green on Ubuntu and Windows at 8fee6cc0; reviews of the strand (#700) and of this PR with nothing blocking; all 597 requests on the record read as before. Not checked: a real T3 and the real board.\n\nWhat the answer unblocks: the merge into main, and with it the four items above.",
+  "words": "calm tractor",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:709",
+  "pr": 709,
+  "head": "8fee6cc0b432607652a1cdae0863dfac105428ce",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T12:14:29.743Z",
+      "by": "coordinator"
+    }
+  ]
+}
