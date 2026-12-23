@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-23T21:17:55.231Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:18:41.384Z",
+      "by": "pm",
+      "text": "A. Yes to both; reword the box to match D0159.1 and name the old review checkout there. Condition, already the rule: whatever goes is merged and clean at that moment, and with the database unreadable nothing goes. Also say in the terminal that T3's command line didn't answer and the database decided.",
+      "reason": "both stay, because only merged, clean checkouts go and T3's own database is the live record, instead of keeping everything while T3's command line hangs"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:18:41.385Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
