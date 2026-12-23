@@ -21,6 +21,7 @@ Expected size: about 80 lines in 5 files.
 ## Change
 
 - Bring the docs from `BRAID.md` `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (why the CLI reads T3 over the sign-in, why the board doesn't await a first read), help text.
+- `docs/board.md`, from 0097/L's review: say that `braid status <n>` looks up the PRs of the whole project, also when it shows one braid.
 - List in report.md each doc checked as updated or unchanged.
 
 ## Already decided
