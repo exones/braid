@@ -218,3 +218,33 @@ Describe 'Verify.ps1 -List' {
     $output | Should -Not -Match 'docs-gate'
   }
 }
+
+Describe 'Verify.ps1 -Tests' {
+  # A copy of the gate with stand-ins for what it loads next, so a list let through stops there and runs no gate.
+  BeforeAll {
+    $script:Scripts = Join-Path $TestDrive 'gate/scripts'
+    New-Item -ItemType Directory -Force -Path $script:Scripts | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../scripts/Verify.ps1') -Destination $script:Scripts
+    Set-Content -LiteralPath (Join-Path $script:Scripts 'Install-NodeToolchain.ps1') -Value "throw 'reached the toolchain'"
+    Set-Content -LiteralPath (Join-Path $script:Scripts 'Select-Tests.ps1') -Value "Write-Host 'reached the picker'"
+  }
+
+  It 'fails on a list that names no file (<List>) instead of picking tests' -ForEach @(
+    @{ List = ''; More = @() }
+    @{ List = ','; More = @() }
+    @{ List = ' , '; More = @('-List') }
+  ) {
+    $depth = $env:BRAID_VERIFY_DEPTH
+    $env:BRAID_VERIFY_DEPTH = $null
+    try {
+      $arguments = @('-NoProfile', '-File', (Join-Path $script:Scripts 'Verify.ps1'), '-Tests', $List) + $More
+      $output = (& pwsh @arguments 2>&1 | Out-String)
+      $code = $LASTEXITCODE
+    } finally {
+      $env:BRAID_VERIFY_DEPTH = $depth
+    }
+    $code | Should -Be 1
+    $output | Should -Match '-Tests is empty'
+    $output | Should -Not -Match 'reached the'
+  }
+}

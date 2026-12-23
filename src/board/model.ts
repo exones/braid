@@ -701,6 +701,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   const user: Need[] = [];
   let away: Request | undefined;
   let toPm: Request | undefined;
+  let withPm = 0;
   let coordinators = false;
   let asked = false;
   for (const r of mine) {
@@ -724,6 +725,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     } else if (!("via" in routed) && routed.to === "pm") {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.
       toPm = r;
+      withPm += 1;
       coordinators = true;
     } else {
       // An FYI blocks nothing: it neither asks nor hides the PM's line (it shows as a line of its own, below).
@@ -732,8 +734,26 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     }
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : fyiLineOf(user);
+  const pm = asked ? null : away !== undefined ? withOthers({ ...forwardedLine(away, sig.now), ...markOf(away, sig) }, withPm) : toPm !== undefined ? withOthers(pmLine(toPm, sig.now), withPm - 1) : fyiLineOf(user);
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
+}
+
+/** A PM line that says how many requests are with the PM beside the one it shows. */
+const withOthers = (line: PmLine, more: number): PmLine => (more > 0 ? { ...line, more } : line);
+
+/** Whether the line is of a request the PM is handling (not one forwarded to the user, and no FYI). */
+const atPm = (line: PmLine | null): line is PmLine => line !== null && line.forwarded !== true && line.fyi !== true;
+
+/**
+ * A braid card's PM line (its own, else a strand's) counting what the PM has over the braid and its strands: each shows one
+ * request and says how many more, so the card adds them up. A forwarded line's own request is the user's, so its count is
+ * only of those still with the PM.
+ */
+function braidPmLine(own: PmLine | null, strands: readonly { readonly pm: PmLine | null }[]): PmLine | null {
+  const lines = [own, ...strands.map((s) => s.pm)];
+  const shown = own ?? lines.find((l) => l !== null) ?? null;
+  const count = lines.reduce((n, l) => n + (atPm(l) ? 1 : 0) + (l?.more ?? 0), 0);
+  return shown === null || shown.fyi === true ? shown : withOthers(shown, atPm(shown) ? count - 1 : count);
 }
 
 /**
@@ -1212,7 +1232,7 @@ export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Sign
   const shown = gh.prs.get(braid.number) ?? null;
   const pr = shown?.state === "merged" && !finished(self.status) ? null : shown;
   const asked = asksOf(braid.number, sig, t3);
-  const pm = asked.pm ?? strands.find((s) => s.pm !== null)?.pm ?? null;
+  const pm = braidPmLine(asked.pm, strands);
   // A Done braid keeps its open requests (6B), its final PR merged or not.
   const done = finished(self.status);
   // A merged early PR leaves no coordinator's request to ask about; the PM's own stay.

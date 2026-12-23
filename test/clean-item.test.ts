@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
 
@@ -124,19 +125,51 @@ test("clean <number> asks T3 about another braid's old record only when the thre
   // No list over the sign-in: every old record is asked, as before.
   w.asked.length = 0;
   const told: string[] = [];
-  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve(null), progress: (l: string) => told.push(l) }, w.env);
+  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve({ why: "T3 access is `cli`" }), progress: (l: string) => told.push(l) }, w.env);
   assert.ok(w.asked.includes("idle-old"), w.asked.join());
-  assert.ok(told.some((l) => /5 old records of other braids, one by one/.test(l)), told.join(" | "));
+  assert.ok(told.some((l) => /5 old records of other braids, one by one \(no thread list over the sign-in: T3 access is `cli`\)/.test(l)), told.join(" | "));
 });
 
-test("the signed-in thread list gives no answer without a usable sign-in, so every record is asked", async () => {
+test("the signed-in thread list says why it gives no answer, with no token, address or path in it", async () => {
   const { signedInThreads }: any = await load("../../dist/t3/live.js");
   const store = (entry: unknown) => ({ read: () => Promise.resolve(entry), write: () => Promise.resolve(), remove: () => Promise.resolve() });
   const auto = () => ({ access: "auto" });
-  assert.equal(await signedInThreads({ store: store(null), settings: auto })(), null);
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2000-01-01T00:00:00Z" }), settings: auto })(), null);
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z", mcpUrl: "http://127.0.0.1:1/mcp", token: "x" }), settings: auto })(), null, "unreachable");
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z" }), settings: () => ({ access: "cli" }) })(), null);
+  let mode = "";
+  const server = createServer((req, res) => {
+    const reply = (status: number, result: object) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+    req.resume();
+    if (mode === "silent") {
+      return;
+    }
+    if (mode === "refused") {
+      reply(401, {});
+    } else if (mode === "error") {
+      reply(200, { isError: true, structuredContent: { code: "list_failed", message: "secret-token at C:\\Users\\someone on http://127.0.0.1" } });
+    } else {
+      reply(200, { structuredContent: { threads: mode === "full" ? [{ threadId: "a" }] : [], ...(mode === "endless" ? { nextCursor: "more" } : {}) } });
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const entry = { expiresAt: "2999-01-01T00:00:00Z", mcpUrl: `http://127.0.0.1:${port}/mcp`, token: "secret-token" };
+  const why = async (options: object): Promise<unknown> => ((await signedInThreads({ store: store(entry), settings: auto, ...options })()) as { why?: string }).why;
+  const at = async (m: string, options: object = {}): Promise<unknown> => ((mode = m), why(options));
+  try {
+    assert.equal(await why({ settings: () => ({ access: "cli" }) }), "T3 access is `cli`");
+    assert.equal(await why({ store: store(null) }), "braid isn't signed in to T3: `braid t3 login`");
+    assert.equal(await why({ store: store({ ...entry, expiresAt: "2000-01-01T00:00:00Z" }) }), "braid's T3 sign-in has expired: `braid t3 login`");
+    assert.equal(await why({ store: { read: () => Promise.reject(new Error("C:\\Users\\someone")) } }), "braid's T3 sign-in couldn't be read");
+    assert.match(String(await why({ store: store({ ...entry, mcpUrl: "http://127.0.0.1:1/mcp" }) })), /^T3 is unreachable( \([A-Z0-9_]+\))?$/);
+    assert.equal(await at("silent", { timeoutMs: 200 }), "T3 gave no answer within 200 ms");
+    assert.equal(await at("refused"), "T3 refused the sign-in: `braid t3 login`");
+    assert.equal(await at("error"), "T3 answered with an error (list_failed)");
+    assert.equal(await at("empty"), "T3's thread list is empty");
+    assert.equal(await at("endless"), "T3's thread list was cut off: too many pages");
+    assert.equal(await at("full"), undefined, "a list is no reason");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
 
 test("clean <number> keeps its checkouts when T3 can't be read", async () => {

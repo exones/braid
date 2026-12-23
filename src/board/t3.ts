@@ -106,6 +106,11 @@ export interface T3 {
   readonly unread?: ReadonlySet<string>;
   /** The braids with a recorded thread this process hasn't asked T3 about yet (`firstShows`): what runs of them isn't known, so read them through `t3For`. Absent when none. */
   readonly unasked?: ReadonlySet<string>;
+  /**
+   * Threads this read needed T3's word on and got none (`thread show` refused, killed or unreadable): whether an agent runs there, or where, isn't
+   * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
+   */
+  readonly unanswered?: readonly string[];
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
   /** The checkout of every thread T3's list names, running or not (`worktreePath`), and of every running thread read: `braid clean` never removes a recorded folder that is another thread's (0159/A). */
@@ -139,8 +144,16 @@ export interface T3Result {
   readonly queued?: boolean;
 }
 
+/** What a call may be told besides its arguments, each by name (0097/I): neither can be passed for the other. */
+export interface T3CallOptions {
+  /** Aborting it stops the call. */
+  readonly signal?: AbortSignal | undefined;
+  /** The notice gate (src/board/notices.ts) calls it right after a queued send went out; a runner that sends at once ignores it. */
+  readonly sent?: (() => Promise<void>) | undefined;
+}
+
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
-export type T3Runner = (root: string, args: readonly string[], input?: string, signal?: AbortSignal) => Promise<T3Result>;
+export type T3Runner = (root: string, args: readonly string[], input?: string, options?: T3CallOptions) => Promise<T3Result>;
 
 /** What a call that was cancelled, or that never started because its read was, gives back: no answer. */
 export const CANCELLED: T3Result = { status: null, stdout: "", stderr: "", error: Object.assign(new Error("cancelled"), { code: "ABORT_ERR" }) };
@@ -151,8 +164,9 @@ function t3Command(): string {
 }
 
 /** `t3` run with a call timeout of `timeoutMs`. */
-export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, signal) =>
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, told) =>
   new Promise((done) => {
+    const signal = told?.signal;
     if (signal?.aborted === true) {
       done(CANCELLED);
       return;
@@ -238,6 +252,22 @@ export function checkerRecord(where: Where, recordedAt: string, now: Date): "cou
   return where.status === "archived" || (!Number.isNaN(at) && now.getTime() - at >= CHECKER_CAP_MS) ? "drop" : "kept";
 }
 
+/** Whether a failed `t3 thread show` says T3 has no such thread ("Thread <id> is no longer available", "… was not found"): an answer, unlike any other failure. */
+const NO_THREAD = /(?<!\bcalling )\bthread( \S+)? (was )?(not found|is no longer available)/i;
+
+/** Whether T3 answered a `thread show`: it showed the thread, or said it has none. */
+export function showAnswered(r: T3Result): boolean {
+  if (r.error !== undefined || r.status !== 0) {
+    return r.error === undefined && NO_THREAD.test(`${r.stderr} ${r.stdout}`);
+  }
+  try {
+    JSON.parse(r.stdout);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** One thread as T3 shows it; null when T3 doesn't know it or can't be asked. The id reaches the runner as given. */
 export async function showThread(run: T3Runner, root: string, id: string): Promise<Where | null> {
   const r = await run(root, ["thread", "show", id, "--json"]);
@@ -289,8 +319,6 @@ export function askNext(root: string, number: string): void {
 
 /** The threads T3 said it doesn't have, and when: asked again as the finished ones are (d1zk). Kept by the process only. */
 const missing = new Map<string, number>();
-/** What the `t3` command says of a thread T3 doesn't have; any other failure is no answer. */
-const NO_THREAD = /\bthread( \S+)? (not found|is no longer available)/i;
 
 /** Whether T3 said lately that it doesn't have this thread; a record written since then asks again. */
 function knownMissing(id: string, records: readonly ReviewRecord[], now: number): boolean {
@@ -495,7 +523,7 @@ function archived(t: Json): boolean {
 }
 
 async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal, firstShows }: T3Options = {}): Promise<T3> {
-  const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, signal));
+  const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, { signal }));
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([call(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
@@ -518,9 +546,11 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   }
   const listedIds = new Set(named.map((t) => str(t["threadId"]) ?? str(t["id"])));
   const later = new Map<string, string>();
+  const unanswered = new Set<string>();
   const read = await snapshotOf({
     root,
     named,
+    unanswered,
     show: (id) => {
       if (!listedIds.has(id) && knownMissing(id, reviews, now.getTime())) {
         if (tally !== undefined) {
@@ -531,13 +561,16 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
       return showThread(
         async (...shown) => {
           const r = await call(...shown);
-          if (r.error === undefined && r.status !== 0 && NO_THREAD.test(r.stderr)) {
-            missing.set(id, now.getTime());
-          } else if (r.status === 0) {
-            missing.delete(id);
+          if (!showAnswered(r)) {
+            unanswered.add(id);
+            return r;
           }
-          // A call that was stopped or never started is no answer; a refusal (an unknown thread) is one.
-          if (tally !== undefined && r.error === undefined) {
+          if (r.status === 0) {
+            missing.delete(id);
+          } else {
+            missing.set(id, now.getTime());
+          }
+          if (tally !== undefined) {
             tally.answered += 1;
           }
           return r;
@@ -577,6 +610,8 @@ export interface SnapshotReads {
   readonly named: readonly Json[];
   /** One thread as `thread show` gives it; null when it isn't known. */
   show(id: string): Promise<Where | null>;
+  /** The threads `show` got no answer for, filled as it goes (`T3.unanswered`); absent when the reader has none (it fails as a whole). */
+  readonly unanswered?: ReadonlySet<string>;
   /** The recorded reviewers to ask about now. */
   ask(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>): readonly ReviewRecord[];
   /** What was said of a record asked about. */
@@ -588,7 +623,8 @@ export interface SnapshotReads {
   readonly prs?: PrChecks;
   /**
    * Only what says whether an agent of this item runs: `thread show` for the running threads not titled for another item or as a steering thread
-   * (a list row has no checkout, so any other may work in the item's) and for the item's own records. The rest of the snapshot is partial.
+   * (a list row has no checkout, so any other may work in the item's) and for the item's own records. For a braid and its strands a running thread
+   * titled for another braid is shown too, unless its row says it works elsewhere: it may be in their checkout (0097/J). The rest of the snapshot is partial.
    */
   readonly only?: Scope;
   /** Told how many `thread show`s the read needs, once the list is read. */
@@ -676,12 +712,24 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   };
   const occupied: { id: string; folder: string | null; branch: string | null }[] = [];
   const { only } = reads;
-  const elsewhere = (t: Json): boolean => {
+  const elsewhere = (t: Json, running: boolean): boolean => {
+    if (only === undefined) {
+      return false;
+    }
     const p = titled(t);
-    return only !== undefined && (parseSteeringTitle(str(t["title"]) ?? "") !== null || (p !== null && !inScope(only, p.id)));
+    if (parseSteeringTitle(str(t["title"]) ?? "") !== null) {
+      return true;
+    }
+    if (p === null || inScope(only, p.id)) {
+      return false;
+    }
+    // `accept` (one item) goes by the title alone (D0175.1); a braid's read looks where the thread works.
+    const folder = str(t["worktreePath"]);
+    return typeof only === "string" || !running || (folder !== null && !inScope(only, ownerOf(folder)?.key ?? ""));
   };
-  const listedRows = wanted.filter(({ t }) => !elsewhere(t));
-  const records = only === undefined ? reviews : reviews.filter((r) => inScope(only, r.id) && childRole(r) !== "sprinter");
+  const listedRows = wanted.filter(({ t, running }) => !elsewhere(t, running));
+  // A braid's sprinter is its coordinator, which `braid drop` asks for; no agent of an item, so `accept` leaves it out.
+  const records = only === undefined ? reviews : reviews.filter((r) => inScope(only, r.id) && (typeof only !== "string" || childRole(r) !== "sprinter"));
   const recorded = records.filter((r) => !r.id.startsWith("pm/"));
   const asked = [...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")];
   const checkers = records.filter((r) => r.id.startsWith("pm/"));
@@ -805,7 +853,17 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const checkouts = [...folderOf].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, folder]) => ({ id, folder }));
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(reads.unanswered === undefined || reads.unanswered.size === 0 ? {} : { unanswered: [...reads.unanswered].sort() }) };
+}
+
+/** What a T3 read leaves open, as a command that goes on says it: T3 unread, or threads T3 gave no answer for; empty when nothing is. */
+export function t3Note(t3: T3): string {
+  if (t3.status.state !== "ok") {
+    return `note: T3 could not be read (${t3.status.reason}); a running agent can't be ruled out\n`;
+  }
+  const ids = t3.unanswered ?? [];
+  const named = `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
+  return ids.length === 0 ? "" : `note: T3 could not read ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${named}; an agent running there can't be ruled out\n`;
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

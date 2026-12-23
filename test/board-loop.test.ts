@@ -252,6 +252,19 @@ test("a board's first read shows 12 records, the newest first, and names the oth
   assert.equal(all.shown.length, 30);
 });
 
+test("a partial read says which threads T3 refused beside the ones not asked about yet, and only T3's own 'no such thread' is remembered", async () => {
+  const w = world();
+  const names = Array.from({ length: 14 }, (_, i) => `p${i}`);
+  const { run, shown } = t3Of(new Set(names.slice(0, 13)), () => ({ status: 1, stdout: "", stderr: "The calling thread was not found" }));
+  const reviews = names.map((id, i) => record(id, i, "review"));
+  const read = (minute: number) => readT3(w.root, { run, agents: join(scratch, "no-agents"), project: w.root, reviews, now: new Date(Date.UTC(2026, 11, 21, 10, minute)), firstShows: 12 });
+  const first = await read(0);
+  assert.deepEqual([first.unanswered, [...first.unasked], [...first.unread].sort()], [["p13"], ["0001"], ["p0", "p1", "p13"]]);
+  const second = await read(1);
+  assert.deepEqual([second.unanswered, second.unasked], [["p13"], undefined]);
+  assert.equal(shown.filter((id) => id === "p13").length, 2, "a refusal is no answer: it is asked about again");
+});
+
 const idle = (_root: string, args: readonly string[]) => Promise.resolve(ok(args[1] === "list" ? [] : {}));
 
 test("an answer asked for again is not turned into JSON again, says what the board says now, and a refresh replaces it", async () => {

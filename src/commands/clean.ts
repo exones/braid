@@ -24,7 +24,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { parentsCheckout, pool as inPool, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
+import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
@@ -90,20 +90,9 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 
 /** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
-/** What T3 says of a thread it doesn't have: the CLI's "is no longer available" (or "not found"). */
-const NO_THREAD = /\bthread( \S+)? (not found|is no longer available)/i;
-const parses = (text: string): boolean => {
-  try {
-    JSON.parse(text);
-    return true;
-  } catch {
-    return false;
-  }
-};
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
-  const answered = r.error === undefined && (r.status === 0 ? parses(r.stdout) : NO_THREAD.test(`${r.stderr} ${r.stdout}`));
-  if (args[0] === "thread" && args[1] === "show" && !answered) {
+  if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
     unanswered.add(args[2] ?? "");
   }
   return r;
@@ -459,6 +448,15 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       lines.push(`keep the record of ${label}: PR #${pr} merged today, and the programme's Sprinters section shows it until tomorrow`);
       continue;
     }
+    // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (0097/J).
+    const silent = () => {
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so ${r.folder === undefined ? "the record" : "its checkout"} is kept`);
+      named(r.folder ?? r.kept?.folder, "kept");
+    };
+    if (unanswered.has(r.thread)) {
+      silent();
+      continue;
+    }
     if (!t3Ok) {
       lines.push(`skip ${label}: T3 could not be read, so its checkout is kept`);
       named(r.folder, "kept");
@@ -466,9 +464,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     const where = await shown(run, root, r.thread);
     let kept = r.kept ?? null;
-    // Only T3 saying it has no such thread lets a record with no folder go: with no answer it is kept (0170/B, v0sg).
-    if (where === null && r.folder === undefined && kept === null && unanswered.has(r.thread)) {
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept`);
+    if (where === null && unanswered.has(r.thread)) {
+      silent();
       continue;
     }
     let folder: string | null;
@@ -610,6 +607,20 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
   return { ...first, braid, card };
 }
 
+/**
+ * A read in which T3 gave no answer for a thread is no whole read: clean takes it as "T3 could not be read" (0097/J), so whatever rests on "no thread
+ * is there" keeps its folder. The running threads it did find still hold theirs (`holder`).
+ */
+function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof read>> {
+  const ids = w.t3.unanswered ?? [];
+  if (ids.length === 0 || w.t3.status.state !== "ok") {
+    return w;
+  }
+  ids.forEach((id) => unanswered.add(id));
+  const reason = `it gave no answer for ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
+  return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason } } };
+}
+
 export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   normMemo = yes ? null : new Map();
@@ -741,7 +752,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
     // `braid clean <number>` reads only that braid (0159/F): its card, its PR states and its own recorded threads; the whole-project run keeps the one read of everything.
     const w = first === undefined
-      ? (only === null ? await read(root, number, "clean", src, undefined, []) : await readItem(root, number, "clean", src, undefined, progress))
+      ? wholeT3(only === null ? await read(root, number, "clean", src, undefined, []) : await readItem(root, number, "clean", src, undefined, progress))
       : only === null ? worldOf(first, number, live) : first;
     if (first === undefined) {
       first = w;

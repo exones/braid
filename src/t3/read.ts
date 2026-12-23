@@ -1,12 +1,13 @@
 // The CLI's T3 read over the stored sign-in (0097/A): the snapshot the board's signed-in read builds (`snapshotOf`), from T3's MCP tools
-// instead of `t3 thread list` (50 s in this repository, 131 s in a big one) and one `t3 thread show` per thread. One live list, the project's
-// own list, and a `t3_thread_read` only for a thread that works. Null when there is no sign-in (`access: cli`, signed out, expired), T3
+// instead of `t3 thread list` (50 s in this repository, 131 s in a big one) and one `t3 thread show` per thread. The project's own list, whole
+// (about 0.1 s per 100 threads), and a `t3_thread_read` only for a thread that works or that the list doesn't name. It finds what the command
+// line finds (0097/J); a list cut short or a refused read is no answer. Null when there is no sign-in (`access: cli`, signed out, expired), T3
 // refuses or doesn't answer within its budget, or the read is cancelled: the caller then reads with the `t3` command line as before.
-import { listLive, listProject, pendingQuestions, projectIdAt } from "../board/t3-mcp.js";
+import { listProject, pendingQuestions, projectIdAt } from "../board/t3-mcp.js";
 import { loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { readT3, snapshotOf, statusOf, tallied, watchedPr, working, type Json, type PendingQuestion, type T3, type T3Options, type Where, type WorkingContext } from "../board/t3.js";
+import { readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type Where } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -36,72 +37,55 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
     if (id === null) {
       return null;
     }
-    const [live, unsettled, settled, reviews] = await Promise.all([
-      listLive(client),
-      listProject(client, id, false),
-      // What a scoped read decides on is live or recorded; the settled threads only name idle coordinators and items.
-      only === undefined ? listProject(client, id, true) : Promise.resolve([] as Json[]),
-      Promise.resolve(options.reviews ?? loadReviews(root)),
-    ]);
+    const [rows, reviews] = await Promise.all([listProject(client, id), Promise.resolve(options.reviews ?? loadReviews(root))]);
     if (tally !== undefined) {
       tally.listed = true;
     }
-    const all = new Map(live.flatMap((t) => (str(t["threadId"]) === null ? [] : [[str(t["threadId"]) as string, t] as const])));
-    const items = new Map<string, Json>();
-    for (const t of [...settled, ...unsettled]) {
-      const thread = str(t["threadId"]);
-      if (thread !== null && t["relationshipToParent"] !== "subagent") {
-        items.set(thread, t);
-      }
-    }
-    for (const [thread, t] of all) {
-      if (t["projectId"] === id && t["relationshipToParent"] !== "subagent") {
-        items.set(thread, { ...items.get(thread), ...t });
-      }
-    }
+    const listed = new Map(rows.flatMap((t) => (str(t["threadId"]) === null ? [] : [[str(t["threadId"]) as string, t] as const])));
     const newest = (t: Json): string => `${str(t["updatedAt"]) ?? ""} ${str(t["threadId"]) ?? ""}`;
-    const named = [...items.values()].sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
-    const watching = [...all.values()].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
-    const asked = watching ? tallied(prs, tally) : undefined;
+    // The same rows as `t3 thread list` gives. The subagents stay out, so a pending subagent task counts as work here exactly when it does there.
+    const named = [...listed.values()].filter((t) => t["relationshipToParent"] !== "subagent").sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
+    const asked = tallied(prs, tally);
     // The checks are GitHub's: a read that hit its limit stops waiting for them.
     const cancelled = new Promise<null>((done) => signal.addEventListener("abort", () => done(null), { once: true }));
-    const checks = asked === undefined ? null : await Promise.race([asked().catch(() => null), cancelled]);
-    const ctx: WorkingContext = { threads: all, ...(checks === null ? {} : { prs: checks }) };
-    const stateOf = (thread: string): Json | undefined => all.get(thread) ?? items.get(thread);
+    const answered = (): void => {
+      if (tally !== undefined) {
+        tally.answered += 1;
+      }
+    };
     return await snapshotOf({
       root,
       named,
-      known: all,
-      ...(checks === null ? {} : { prs: () => Promise.resolve(checks) }),
+      ...(asked === undefined ? {} : { prs: () => Promise.race([asked().catch(() => null), cancelled]) }),
       ...(only === undefined ? {} : { only }),
       ...(tally === undefined ? {} : { planned: (shows: number) => void (tally.shows = shows) }),
       show: async (thread): Promise<Where | null> => {
-        const state = stateOf(thread);
-        // A thread T3 doesn't list as working is placed by the list alone: the read says nothing more the lanes use.
-        if (state === undefined || !working(state, ctx)) {
-          return where(state, null, ctx, null);
+        const row = listed.get(thread);
+        // A thread its row shows idle or finished needs no read (reading a child's result marks it delivered); a row that doesn't name its pending tasks can't say so.
+        if (row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row)) {
+          answered();
+          return where(row, null, null);
         }
         let out: Json | null;
         try {
           out = obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 5, maxCharsPerItem: 1 }));
         } catch (error) {
-          if (error instanceof McpError && error.kind === "error") {
-            return null; // T3 doesn't know the thread
+          if (error instanceof McpError && error.code === "thread_not_found") {
+            answered();
+            return null; // T3 has no such thread: an answer
           }
-          throw error;
+          throw error; // T3 has it but didn't give it: the command line is asked instead
         }
         const detail = obj(out?.["thread"]);
         if (detail === null) {
-          return null;
+          throw new McpError("error", "T3 MCP tool t3_thread_read: no thread");
         }
-        if (tally !== undefined) {
-          tally.answered += 1;
-        }
+        answered();
         const count = detail["pendingRequestCount"];
         const questions = typeof count === "number" && count > 0 ? await pendingQuestions(client, thread) : [];
         const active = str(detail["activeRunId"]);
         const run = (Array.isArray(out?.["recentRuns"]) ? (out["recentRuns"] as unknown[]) : []).map(obj).find((r) => active !== null && str(r?.["runId"]) === active);
-        return where(state, detail, ctx, { questions, startedAt: str(run?.["startedAt"]) });
+        return where({ ...row, ...detail }, detail, { questions, startedAt: str(run?.["startedAt"]) });
       },
       ask: (records) => records,
       seen: () => {},
@@ -117,19 +101,19 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
   }
 }
 
-/** One thread's `Where`, from its list row and, when it was read, its detail. */
-function where(state: Json | undefined, detail: Json | null, ctx: WorkingContext, extra: { questions: readonly PendingQuestion[] | null; startedAt: string | null } | null): Where {
+/** One thread's `Where`: `state` is its list row, with its detail over it when it was read. Its status is judged alone, as `thread show`'s answer is. */
+function where(state: Json, detail: Json | null, extra: { questions: readonly PendingQuestion[] | null; startedAt: string | null } | null): Where {
   const pending = detail?.["pendingRequestCount"];
   return {
-    status: state === undefined ? "idle" : statusOf(state, ctx),
+    status: statusOf(state),
     worktreePath: str(detail?.["worktreePath"]),
     branch: str(detail?.["branch"]),
     pending: typeof pending === "number" ? pending : 0,
-    relationshipToParent: str(detail?.["relationshipToParent"]) ?? str(state?.["relationshipToParent"]),
-    parent: str(detail?.["parentThreadId"]) ?? str(state?.["parentThreadId"]),
-    provider: str(state?.["providerInstanceId"]),
-    model: str(state?.["model"]) ?? str(detail?.["model"]),
-    link: str(state?.["link"]) ?? str(detail?.["link"]),
+    relationshipToParent: str(detail?.["relationshipToParent"]) ?? str(state["relationshipToParent"]),
+    parent: str(detail?.["parentThreadId"]) ?? str(state["parentThreadId"]),
+    provider: str(state["providerInstanceId"]),
+    model: str(state["model"]) ?? str(detail?.["model"]),
+    link: str(state["link"]) ?? str(detail?.["link"]),
     error: null,
     activeRun: str(detail?.["activeRunId"]),
     runStartedAt: extra?.startedAt ?? null,
