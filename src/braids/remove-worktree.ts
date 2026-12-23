@@ -18,6 +18,10 @@ function git(cwd: string, args: readonly string[]): Out {
   // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
   const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER });
   const base = { status: r.error === undefined ? r.status : null, signal: r.signal, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  // `status` succeeds and only warns about a folder it can't open, and lists no file in it: that answer is no answer.
+  if (args[0] === "status" && UNOPENED.test(base.stderr)) {
+    return { ...base, status: 1, stderr: "git could not open a folder in it, so new files there would not show" };
+  }
   return r.error === undefined ? base : { ...base, error: r.error.message };
 }
 
@@ -44,13 +48,17 @@ const first = failureReason;
  * to keep it: a submodule folder without `.git` that holds files, which `git status` doesn't report and `--force` would delete.
  */
 function submodules(dir: string, name = ""): string[] | { readonly why: string } {
-  const r = git(dir, ["ls-files", "-z", "--stage"]);
+  const r = git(dir, ["ls-files", "-z", "--stage", "-v"]);
   if (r.status !== 0) {
     return { why: `${name === "" ? "its worktree" : `submodule ${name}`} can't be read (${first(r)})` };
   }
-  const links = r.stdout
-    .split("\0")
-    .filter((e) => e.startsWith("160000 "))
+  const entries = r.stdout.split("\0");
+  // `-v` writes a lower-case tag for assume-unchanged, which `core.ignoreStat` sets: `status` doesn't look at such a file.
+  if (entries.some((e) => /^[a-z] /.test(e))) {
+    return { why: `${name === "" ? "its worktree" : `submodule ${name}`} has files git is told not to check for changes (assume-unchanged)` };
+  }
+  const links = entries
+    .filter((e) => /^\S 160000 /.test(e))
     .map((e) => e.slice(e.indexOf("\t") + 1));
   for (const p of links) {
     const folder = join(dir, p);
@@ -99,7 +107,7 @@ function submoduleUnsafe(dir: string, name: string): string | null {
       return why;
     }
   }
-  const status = git(dir, ["status", "--porcelain", "--ignore-submodules=none"]);
+  const status = git(dir, ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `submodule ${name} can't be read (${first(status)})`;
   }
@@ -199,7 +207,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
       return why;
     }
   }
-  const status = git(path, ["status", "--porcelain", "-z", "--ignore-submodules=none"]);
+  const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `its worktree can't be read (${first(status)})`;
   }
@@ -256,6 +264,9 @@ export type Removal = { readonly removed: true } | { readonly removed: false; re
 
 /** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
 export const BUSY = "busy, retry later";
+
+/** Git's warning for a folder it can't open (a path past Windows' 260 characters without `core.longpaths`, no permission); it still exits 0. */
+export const UNOPENED = /^warning: could not open directory/m;
 
 /** How every reason src/t3/thread-folders.ts gives starts: a T3 thread has the folder, or may have it. Not for the user to settle here either. */
 export const STORE_SAYS = "T3's database";

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
-import { BUSY } from "./remove-worktree.js";
+import { BUSY, UNOPENED } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -171,6 +171,10 @@ export function folderTree(common: string, folder: string): { readonly tree: str
     };
     for (const args of [["add", "-A"], ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", "temp"]]) {
       const r = gitSync(folder, args, { env, maxBuffer: GIT_MAX_BUFFER });
+      // A folder `add` can't open is only a warning, and its files are left out of the tree: that tree would say nothing about them.
+      if (UNOPENED.test(r.stderr ?? "")) {
+        return { why: "git could not open a folder in it, so its files can't be checked" };
+      }
       if (r.status !== 0) {
         return { why: `git can't hash its files (${(r.error?.message ?? r.stderr ?? "").trim().split(/\r?\n/)[0] || `exit ${r.status}`})` };
       }

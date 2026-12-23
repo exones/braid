@@ -20,7 +20,7 @@ Expected size: about 60 lines in 5 files, tests and docs included.
 
 ## Change
 
-- Both calls pass `--untracked-files=normal`. Look for other git settings that could hide work from these two calls or from the orphan folders' check (`src/braids/leftovers.ts`), such as `core.excludesFile` or `core.untrackedCache`; fix one only if a scratch check shows it hides work that isn't ignored, and list what you checked in report.md.
+- Both calls pass `--untracked-files=all`. Look for other git settings that could hide work from these two calls or from the orphan folders' check (`src/braids/leftovers.ts`), such as `core.excludesFile` or `core.untrackedCache`; fix one only if a scratch check shows it hides work that isn't ignored, and list what you checked in report.md.
 - `docs/cli.md`, "What it removes": the bullet on Dropped and closed items says the worktree goes only when the branch tip is on `origin`. True for the item's own branch worktree; a recorded child's checkout goes also when its commits are only on a local branch, which then stays with them. A detached `t3-*` checkout goes once its commit is on a remote branch, merged or not. Say both.
 - `docs/cli.md`, "What it never removes" or next to it: only a T3 thread, or a process that keeps the folder busy on Windows, holds a finished folder; a terminal, an editor or an agent started outside T3 doesn't by itself.
 - `docs/board.md`, "Clean sweep" and "Turning it off": the sweep also records Done and opens or updates the cleanup request on `braid-requests`, so it pushes to the project's remote; `clean-sweep: off` doesn't stop a sweep that is running; `braid board --no-pause` also starts no sweep and archives no subagent (the help line of `--no-pause` too, if it fits).
@@ -33,6 +33,12 @@ Expected size: about 60 lines in 5 files, tests and docs included.
 ## Out of scope
 
 - The rename probe (`.braid-probe`) and `git worktree prune` beside another clean: leftovers.
+
+## Plan
+
+1. `--untracked-files=all` in the two `git status` calls of `remove-worktree.ts`.
+2. Scratch checks of other git settings; fix only what hides work that isn't ignored, without touching the calls further or moving code.
+3. Tests through `braid clean --yes`; the docs and the `--no-pause` help line.
 
 ## Completion
 

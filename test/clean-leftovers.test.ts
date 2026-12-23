@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, src, startCommand } from "./support/start-fixtures.ts";
 import { useStore } from "./support/t3-store.ts";
+import { canHide, hidden } from "./support/unopened.ts";
 
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -226,4 +227,42 @@ test("the plan, review and rest paths keep a locked folder a live thread owns or
   for (const f of folders) {
     assert.equal(existsSync(f), false, out);
   }
+});
+
+// 0088/N: what git is set to never hides work from clean.
+test("new files keep the folder where git is set not to show them, and so does a nested repository", async () => {
+  const { root, env, prs, a, b } = await finished();
+  git(root, "config", "status.showUntrackedFiles", "no");
+  mkdirSync(join(a, "made"));
+  writeFileSync(join(a, "made", "notes.md"), "keep me");
+  git(b, "init", "-q", "nested");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*uncommitted changes or untracked files/);
+  assert.ok(existsSync(join(a, "made", "notes.md")) && existsSync(join(b, "nested", ".git")));
+});
+
+test("a change git is set not to look at (core.ignoreStat) keeps the folder", async () => {
+  const { root, env, prs, a } = await finished();
+  git(root, "config", "core.ignoreStat", "true");
+  const tracked = git(a, "ls-files").split("\n")[0] as string;
+  rmSync(join(a, tracked));
+  git(a, "checkout", "--", tracked);
+  writeFileSync(join(a, tracked), "changed, and longer than it was");
+  assert.equal(git(a, "status", "--porcelain").trim(), "", "git status doesn't see it");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /skip 0001\/A: .*files git is told not to check for changes/);
+  assert.ok(existsSync(join(a, tracked)));
+});
+
+test("a new file in a folder git can't open keeps the folder", { skip: !canHide }, async () => {
+  const { root, env, prs, a } = await finished();
+  const { file, undo } = hidden(root, a);
+  try {
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    assert.match(out, /skip 0001\/A: .*git could not open a folder in it/);
+  } finally {
+    undo();
+  }
+  assert.ok(existsSync(file));
 });
