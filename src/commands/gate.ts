@@ -236,21 +236,24 @@ function terminate(pid: number): void {
 }
 
 /**
- * `words` as one cmd.exe line that hands each word on unchanged: quoted, and every character cmd.exe acts on escaped. A batch file
- * that forwards its arguments has cmd.exe read them a second time, where only the quotes protect them, so a word with a
- * quote of its own could run as a command: `refuseUnsafe` keeps those out.
+ * `words` as one cmd.exe line, each word quoted and the characters cmd.exe acts on escaped, for words `refuseUnsafe` let through:
+ * they reach the named program unchanged. A batch file that passes them on with `call`, or that turns on delayed expansion, may still change them.
  */
 function cmdLine(words: readonly string[]): string {
   const [program = "", ...args] = words;
-  const word = (w: string): string => `"${w.replace(/(\\+)$/, "$1$1")}"`.replace(/[()\][%!^"`<>&|;, *?]/g, "^$&");
+  const word = (w: string): string => `"${w.replace(/(\\+)$/, "$1$1")}"`.replace(/[()\][!^"`<>&|;, *?]/g, "^$&");
   return [/^[\w.:\\-]+$/.test(program) ? program : `"${program}"`, ...args.map(word)].join(" ");
 }
 
-/** Refuses, on Windows, the words cmd.exe can't hand on safely: a double quote (see `cmdLine`), a line break (it ends the line), and a % in the program's name. */
+/**
+ * Refuses, on Windows, the characters with which part of a command could run as another one: a percent sign (cmd.exe expands
+ * `%NAME:old=new%` whatever is escaped), a double quote (it ends the quoting where a batch file forwards its arguments) and a line break (it ends the line).
+ */
 function refuseUnsafe(words: readonly string[]): void {
-  const bad = words.find((w, i) => /["\r\n]/.test(w) || (i === 0 && w.includes("%")));
-  if (process.platform === "win32" && bad !== undefined) {
-    throw new UsageError(`braid gate: on Windows ${JSON.stringify(bad)} can't be passed on safely: no double quote or line break in the command, and no % in the program's name; put such a command in a script file and run that`);
+  const found = process.platform === "win32" ? /["%\r\n]/.exec(words.join(" "))?.[0] : undefined;
+  if (found !== undefined) {
+    const name = found === '"' ? "a double quote" : found === "%" ? "a percent sign" : "a line break";
+    throw new UsageError(`braid gate: the command has ${name}, which can't be passed on safely on Windows; nothing was run. Put the command in a script file and run that file`);
   }
 }
 

@@ -249,13 +249,14 @@ test("a slot whose braid gate was killed stays held while its command runs, and 
   assert.equal(existsSync(m.slot(1)), false);
 });
 
-const ARGS = ["two words", "", "--", "-Tests", "--braid", "a.ts,b.ts", "k=v;w", "a&b|c>d<e", "100%PATH%", "back\\slash\\", "(x)^!"];
+// The last one: every printable character Windows doesn't refuse.
+const ARGS = ["two words", "", "--", "-Tests", "--braid", "a.ts,b.ts", "k=v;w", "a&b|c>d<e", "&", "back\\slash\\", "(x)^!", Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("").replace(/["%]/g, "")];
 
-test("braid gate -- <command> runs that command under a slot, its arguments and exit code unchanged", async (t) => {
+test("braid gate -- <command> runs that command under a slot and passes its arguments and exit code on", async (t) => {
   const m = machine(t);
   // No gate in BRAID.md: the command after -- needs none.
   const dir = m.project("a", "");
-  const args = [...ARGS, ...(process.platform === "win32" ? [] : ["say \"hi\"", "one\ntwo"])];
+  const args = [...ARGS, ...(process.platform === "win32" ? [] : ["say \"hi\"", "one\ntwo", "100%PATH%"])];
   const run = m.run(dir, "--", "node", "../echo.mjs", ...args);
   assert.equal(await run.done, 5, run.out.stderr);
   assert.deepEqual(JSON.parse(run.out.stdout), args);
@@ -272,7 +273,7 @@ test("braid gate -- <command> runs that command under a slot, its arguments and 
   assert.equal(await held.done, 0);
 });
 
-test("braid gate -- npm passes ordinary arguments on unchanged", async (t) => {
+test("braid gate -- npm passes on spaces, commas and &", async (t) => {
   const m = machine(t);
   const dir = m.project("a", "");
   writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, scripts: { echo: "node ../echo.mjs" } }));
@@ -281,7 +282,7 @@ test("braid gate -- npm passes ordinary arguments on unchanged", async (t) => {
   assert.deepEqual(JSON.parse(run.out.stdout), ["two words", "a.ts,b.ts", "-Tests", "a&b"]);
 });
 
-test("a batch file that forwards its arguments gets them unchanged, and one that could run as a command is refused", { skip: process.platform !== "win32" && "batch files are Windows'" }, async (t) => {
+test("a batch file that forwards its arguments gets them as given, and a command with a quote, a percent sign or a line break is refused", { skip: process.platform !== "win32" && "batch files are Windows'" }, async (t) => {
   const m = machine(t);
   const dir = m.project("a", "");
   mkdirSync(join(m.base, "my tools"));
@@ -292,14 +293,27 @@ test("a batch file that forwards its arguments gets them unchanged, and one that
   assert.deepEqual(JSON.parse(run.out.stdout), ARGS);
 
   const files = readdirSync(dir);
-  for (const words of [[forward, 'q" & echo INJECTED> injected.txt & "'], [forward, 'x "y>injected.txt" z'], [forward, "one\ntwo"], ["node", "../echo.mjs", "one\rtwo"], ["%ComSpec%", "/c", "ver"]]) {
-    const refused = m.run(dir, "--", ...words);
+  // With both slots held, only a refusal before the look for a slot exits 1.
+  m.hold(1, process.pid);
+  m.hold(2, process.pid);
+  const node = ["node", "../echo.mjs"];
+  const cases: [string, string[]][] = [
+    ["a double quote", [forward, 'q" & echo INJECTED> injected.txt & "']],
+    ["a double quote", [forward, 'x "y>injected.txt" z']],
+    ["a line break", [forward, "one\ntwo"]],
+    ["a line break", [...node, "one\rtwo"]],
+    ["a percent sign", [...node, "%OS:Windows=X%"]],
+    ["a percent sign", [...node, "%CMDCMDLINE:^=%", "^&mkdir pwndir"]],
+    ["a percent sign", [...node, "100%"]],
+    ["a percent sign", ["%ComSpec%", "/c", "ver"]],
+  ];
+  for (const [name, words] of cases) {
+    const refused = m.run(dir, "--no-wait", "--", ...words);
     assert.equal(await refused.done, 1, JSON.stringify(words));
-    assert.match(refused.out.stderr, /can't be passed on safely/);
+    assert.ok(refused.out.stderr.includes(`the command has ${name}, which can't be passed on safely on Windows; nothing was run. Put the command in a script file`), refused.out.stderr);
     assert.equal(refused.out.stdout, "");
   }
   assert.deepEqual(readdirSync(dir), files);
-  assert.equal(existsSync(m.slot(1)), false);
 });
 
 test("a failed look for a killed gate's command keeps the slot held, and isn't repeated at once", { skip: process.platform !== "win32" && "only Windows needs the look" }, async (t) => {

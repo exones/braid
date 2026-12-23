@@ -77,7 +77,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: a new test starts six gates across two projects on one temporary home, each fake gate a light stand-in that only sleeps (never a real suite) and records its start and end; at no time do more than two overlap, every waiting run named the holders, all six exit 0. Known bad case: with the slot check bypassed in a scratch build, the same test fails.
 - [x] A slot whose `braid gate` was killed while its command still runs stays held, and frees when the command ends
   Proof: a new test kills only the `braid gate` process on Windows and Ubuntu; it fails before the change and passes after.
-- [x] `braid gate -- <command>` runs that command under a slot and passes its exit code through, ordinary arguments unchanged, spaces and commas included, also through npm; on Windows a double quote or a line break in the command, or a `%` in the program's name, is refused as a usage error and nothing runs; without a slot after the wait's limit it exits 75 with the holders named and nothing started
+- [x] `braid gate -- <command>` runs that command under a slot and passes its exit code through, arguments with spaces and commas included, also through npm; on Windows a command with a double quote, a percent sign or a line break is refused with a non-zero exit before anything runs or a slot is taken; without a slot after the wait's limit it exits 75 with the holders named and nothing started
   Proof: new tests, with the limit shortened for the test; they fail before the change and pass after.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
@@ -95,7 +95,7 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or 
 This run: the code, its tests and the docs that describe the code. The skill lines come later, on the coordinator's word.
 
 1. `src/commands/gate.ts`: write the command's process id into the slot file right after it starts; a slot is abandoned only when `braid gate` and the command are both gone. On Windows a killed `braid gate` takes its direct child, the shell, with it while the shell's child runs on (measured), so there the live children of the recorded shell count as the command. A slot file without the field reads as today.
-2. `braid gate [--braid | -- <command>] [--no-wait]`: the words after `--` run as they are (no shell on POSIX; through cmd.exe with every word escaped on Windows, where `npm` is a batch file; there a word with a double quote or a line break is refused, after the review).
+2. `braid gate [--braid | -- <command>] [--no-wait]`: the words after `--` run as they are (no shell on POSIX; through cmd.exe with every word escaped on Windows, where `npm` is a batch file; there a command with a double quote, a percent sign or a line break is refused, by the PM's decision fancy-planet-azqo).
 3. The wait ends after 10 minutes with exit 75; the limit is a parameter of `gateCommand`, for the tests, and no setting.
 4. Tests in `test/gate.test.ts`: six gates in two projects, the killed `braid gate`, arguments with spaces and the exit code, the end of the wait, `--` without a command.
 5. Docs: `docs/cli.md`, `docs/development.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` and its history, the README, the help line in `src/cli.ts`.
