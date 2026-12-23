@@ -54,17 +54,17 @@ Expected size: about 250 lines in 8 files.
 
 - [ ] `queue <n>`, `queue --take`, `release` (one braid and `--programme`), a hold (one braid and a programme's), `clean <id>`, `launch` and `accept` ask GitHub only about the braids they decide about and what those depend on, so their `gh` calls don't grow with the rest of the project; a command that decides looks up to 8 items by single calls and more by one query per 50, and leaves none out; a command that prints the list of all braids stops at 8 single calls or 4 queries and gives the number and the first five of what it left out; `view <id>` and `status <id>` aren't limited: `view` reads one braid's items only, and `status` saves alarms, which a cut read would get wrong
   Proof: a test with a fake `gh` runs each on a project with 20 and with 2000 accepted items outside the PR list and counts the calls: equal in both; one with more than 200 items to decide about leaves none out; one of `braid list` with more than 200 stops at 4 queries and gives the number and the first five of what it left out. The first fails on the code before this strand.
-- [ ] Each of them decides the same as before in every case it can tell
+- [x] Each of them decides the same as before in every case it can tell
   Proof: a table test over the item states (merged and kept, merged and not kept, open, closed, branch deleted, GitHub down) compares the decision with the one expected; a stale kept miss or a failed read never makes a braid start, a hold skip an agent, or a release go through.
-- [ ] A kept merged PR is used by a writing command, and nothing but a merged PR is taken from disk there
+- [x] A kept merged PR is used by a writing command, and nothing but a merged PR is taken from disk there
   Proof: a test with a filled `.braid/accepted-prs.json` sees no `gh pr view` for it; one with a kept miss sees the call.
-- [ ] `accept` repeats a timed-out PR read once and then goes on or refuses as before; a timed-out merge is never repeated
+- [x] `accept` repeats a timed-out PR read once and then goes on or refuses as before; a timed-out merge is never repeated
   Proof: tests with a fake `gh` that times out once, twice, and in the merge.
-- [ ] A command that runs longer than a few seconds says what it is doing
+- [x] A command that runs longer than a few seconds says what it is doing
   Proof: a test with a slow fake `gh` finds the progress line on standard error and nothing extra on standard output.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the PR's checks at its head; report.md says that the local gate didn't run.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

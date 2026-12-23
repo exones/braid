@@ -9,7 +9,7 @@
 - `braid edit <id> --status Done` looks up only that braid and what it depends on.
 - `braid accept` tries a timed-out GitHub read once more; a merge or a comment is never repeated.
 - From the review of #723: a kept PR is checked against the item's own branch and the repository of the PRs in the list (`src/board/accepted-prs.ts:120` for a head-branch hit, `:284` and, on the board, `:348` for a PR kept by number); `accepted-prs.json` holds 20 000 entries; new entries are collected (`set`, `src/braids/kept.ts:85`) and written together after each batch (`accepted-prs.ts:100`, `:327`, `:334`), on the board's refresh in one write that waits for no lock (`:372`); an older found PR doesn't replace a newer one in the file.
-- From the live check of #723: a kept early PR of a braid with strands no longer hides its final PR. A PR kept by head branch that doesn't make such a braid Done, or whose strands' PRs are still to be read, is asked again and the newest merged PR counts; an unanswered ask leaves the kept one. Cost: one lookup more for such a braid in each command that decides about it, and at most one per 10 minutes for read commands and the board, as for a started braid with no PR; it ends when the final PR is found or Done is recorded. A kept PR that makes the braid Done isn't asked again. `accept`'s refusal no longer ends in "()" when no strand is open.
+- From the live check of #723: a kept early PR of a braid with strands no longer hides its final PR. A PR kept by head branch that doesn't make such a braid Done, or whose strands' PRs are still to be read, is asked again and the newest merged PR counts; an unanswered ask leaves the kept one. Cost: one lookup more for such a braid in each command that decides about it, and at most one per 10 minutes for read commands and the board, as for a started braid with no PR; it ends when the final PR is found or Done is recorded. A kept PR that makes the braid Done isn't asked again once its strands' PRs are kept too; before that, a command that isn't the board asks it once more, in the same batch as the strand. `accept`'s refusal no longer ends in "()" when no strand is open.
 
 ## Joined with 0097/B and 0097/D
 
@@ -49,7 +49,7 @@ In a large project `queue`, `queue --take` and `release --programme` took 5 to 1
 
 ## Validation
 
-No local test, gate or measurement ran (stopped by the user on this PC). `npm run typecheck` and `braid check` pass. CI at 6399d29f failed on Ubuntu in four table tests only: they ran `braid start 0012 --branch-only`, a flag that doesn't exist, and counted the usage refusal as a start. The flag is `--no-worktree`; with it `start` checks dependencies, here and on `main` (`… is not ready: blocked by …`). CI at f0357eff passed on Ubuntu. The code and tests of the round after it (the kept early PR) have not run.
+No local test, gate or measurement ran (stopped by the user on this PC). `npm run typecheck` and `braid check` pass. CI at 6399d29f failed on Ubuntu in four table tests only: they ran `braid start 0012 --branch-only`, a flag that doesn't exist, and counted the usage refusal as a start. The flag is `--no-worktree`; with it `start` checks dependencies, here and on `main` (`… is not ready: blocked by …`). CI at 05b94220, the final code, passed on Windows and Ubuntu; the local gate didn't run.
 
 ## Docs
 
@@ -92,14 +92,16 @@ A field report: `braid launch --role review --pr` printed its JSON and ran on fo
 - Types: `npm run typecheck` exits 0 on this round's code (run in the worker's checkout).
 - Records: `braid check`: 182 braids, 365 strands, OK.
 - CI at 6399d29f (run 51428909745, Ubuntu job 158916360882, its log): 2242 tests, 2234 pass, 4 fail, the four dependency table tests above; the other new tests passed there, the slow-call and bound tests among them.
-- CI at f0357eff (run 51431155606): Ubuntu passed (`gh pr checks 725`); Windows was still running when read. This round's code isn't covered by it.
+- CI at 05b94220, the final code (https://github.com/exones/braid/actions/runs/51433800723): `verify` passed on Ubuntu and Windows (`gh pr checks 725`). Ubuntu job log: 2252 tests, 2248 pass, 0 fail, 4 skipped; the tests of this item ran and passed there, those for the call counts, the table, the kept early and final PR, the narrowed read, the timed-out read and the progress line among them.
+- Review at 05b94220, nothing blocking: https://github.com/exones/braid/pull/725#issuecomment-8008317300
 - The first Completion box was made exact to the code (read, not run), with the meaning the user agreed to. It is unticked.
 - The batched query's shape: one read-only `gh api graphql` on this repository answered with the open PR, an empty `nodes` list and `null` with a `NOT_FOUND` error for a number that doesn't exist, in one response.
 
 ## Assumed or not checked
 
-- assumed: the changed and new tests (the three outcomes for a dependency, `accept` of a merged PR, no alarms from `facts` and `pr wait`, the printing command's limit, and the five for a kept early or final PR in `test/head-branch-lookup.test.ts`) pass; they have not run. Only the four dependency tests were seen failing. `list --fresh` is tested as `listBraids` with a fake `gh` and no cache age.
-- assumed: no existing test breaks with this round's change to `status` and to what saves alarms; CI checks it.
+- inferred: the first Completion box's test (equal calls with 20 and 2000 items) fails on the code before this strand, which asked about every accepted item outside the list; it was never run there. The box stays unticked for that sentence of its proof.
+- assumed: the board's path asks a braid with a kept early PR again, and not at the next refresh; no test covers it (review suggestion).
+- `list --fresh` is tested as `listBraids` with a fake `gh` and no cache age.
 - inferred: the board's cache files find the main checkout from Git's files, so no synchronous `git` comes onto the refresh path except in an unusual repository layout (`mainCheckoutOf`).
 - inferred: the call counts (8 single lookups, then one query per 50; 4 queries for a printing read of the whole project), from the code and the tests.
 - assumed: the 12 and 15 minutes are mostly these lookups; not measured.
