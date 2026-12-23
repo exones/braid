@@ -27,6 +27,24 @@
       "at": "2026-12-23T20:46:25.526Z",
       "by": "pm",
       "text": "A, approve: 1A 2A 3A 4A. It is the first step to the public release: a stranger installs the skills, runs braid init in an empty repository and plans a first braid, checked on Windows, macOS and Linux in CI. The four choices are about what init asks, what it writes, the models and the command names; all are cheap to change before the release."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:03:06.568Z",
+      "by": "user",
+      "text": "A. Approve: 1A 2A 3A 4A"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:03:06.568Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:03:06.568Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
