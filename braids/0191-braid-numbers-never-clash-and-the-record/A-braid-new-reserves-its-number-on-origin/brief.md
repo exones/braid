@@ -25,6 +25,7 @@ Expected size: about 200 lines in 5 files, half of them tests.
 
 - `src/braids/lifecycle.ts`: a `reserved` event (`at`, `thread`, `folder`: the braid folder's name).
 - `src/commands/edit.ts`, `src/braids/numbers.ts`: `braid new` writes that event with `mustPush`. The number is picked inside the write's `change`: one above the highest of the taken numbers and the braid numbers in `lifecycle/`, so each retry picks again. All other checks of the command come first, so a usage error reserves nothing. The folder is created after the push went through.
+- `src/commands/edit.ts`: before anything is reserved or created, the title and a given `--slug` go through the check `braid hold` uses (`privateIn` in `src/braids/holds.ts`: local paths, this machine's user and host names, Tailscale names, IP addresses). A hit is refused, naming the words found and saying to reword the title. It applies offline and with `--no-fetch` too.
 - When the number can't be reserved (offline, no remote, `--no-fetch`, a declined or five times refused push): the braid is created as today, exit 0, and one line on stderr says that the number isn't reserved, why, and that someone planning elsewhere could get the same one. Picking and creating run under the record's lock in the main checkout, so two runs in one clone never clash, with or without a remote.
 - `src/braids/check.ts`: a warning when a braid folder's number is reserved for another folder, naming both. This is how a number taken offline shows its clash before the merge.
 - `src/braids/gitbranch.ts`: a push refused because someone else has just created the branch (`[remote rejected] (reference already exists)`) is fetched and redone like any moved tip.
@@ -37,7 +38,7 @@ Expected size: about 200 lines in 5 files, half of them tests.
 - An unreserved number is not reserved later by another command: `braid check` and the warning are the net.
 - Numbers used before this change have no event; folders and branch history still count as they do today.
 - `reserved` is not a move: it changes no status, and an item with only this event reads as if it had no lifecycle.
-- The event is public, like everything on the record branch: it holds the folder's name and no path.
+- The event is public, like everything on the record branch: it holds the folder's name and no path. That is why the title is checked here (silly-potato-m3j4, A, by the PM in the user's free mode, 2026-12-23) and not left to 0093/B (Public record text is refused when it names private details), which later moves the shared check and finds this caller.
 
 ## Out of scope
 
@@ -55,6 +56,8 @@ Expected size: about 200 lines in 5 files, half of them tests.
   Proof: a test with two clones of one bare origin where the other clone reserves between this one's fetch and push (forced, not left to chance), with and without an existing record branch; plus two real processes started together. All fail on `main` (same number, or the second push not redone).
 - [ ] Offline, without a remote and with `--no-fetch`, `braid new` creates the braid, exits 0 and says the number isn't reserved and why; two runs at once in two worktrees of a clone without a remote get two numbers
   Proof: one test per case, checking stderr and the created folders.
+- [ ] A title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address is refused, with the words found and the advice to reword; nothing is reserved or created
+  Proof: a test with made-up names for each kind, which fails on `main`, and checks that the record branch's tip didn't move and no folder exists; the titles of all braids in `braids/` pass the check, or each hit is judged in report.md by kind and count only.
 - [ ] `braid check` warns when a folder's number is reserved for another folder, and is silent for a number with no reservation
   Proof: a test with both cases.
 - [ ] A number that is only reserved shows nowhere as an item, and existing lifecycle files read as before
