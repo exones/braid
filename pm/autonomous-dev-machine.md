@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "User: the plans of 0100 and 0196, a third round for 0195; next merges #715, then a fast braid clean"
+next: "#732 (braid clean in seconds, with #715) after its live check, then one install; at 07:00 four slots by the priority order"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1252,3 +1252,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: 0100 (braid init and braid skills install) planned, A to F; P91 becomes 0100/C. The plan and its four choices are with the user (tall-pencil-wx4b, PM: 1A 2A 3A 4A). PM: 0100/D needs braid doctor (0088/H), which comes to main with #706; 0100/E after 0093; the new CI jobs become required with 0102.
 - 2026-12-23: the user: merge #723 (lucky-dolphin-b41l A): merged by the PM, 81e1f8f4 (over REST: GitHub's GraphQL limit was used up for a moment). Install after #715. 0097/M (everyday reads) and 0097/N (fewer trips per write) added. The user: polite-table-jgtl B, change something in 0196's plan; asked what. Disk: 40 GB free after 60 finished checkouts were removed.
 - 2026-12-23: autonomy: free until 2026-12-23T09:00:00+01:00 then steady → free until 2026-12-24T07:00:00+01:00 then steady, by the PM
+- 2026-12-23 22:05: the user, out for the night: "Try to take decisions with autonomy, and you can even merge stuff and reinstall braid as you see fit, but then just observe for a bit how it goes with the other PMs." Free until 07:00, then steady; PRs that change skills, AGENTS.md or BRAID.md stay the user's merge. The user: tall-pencil-wx4b A (0100: 1A 2A 3A 4A). PM decisions: 0195 gets a third fix round (jolly-anchor-fp7e A), its merge waits for the user; 0196 waits for the user to say what to change. #732 (0097/B) now contains #715 and main: one live check at acb9980a, one merge, then one install and watching the other PMs. GitHub's hourly GraphQL limit (5000 points for all agents together) was used up until 22:07; the wrong reading of a refused single lookup goes first in 0097/M.
