@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T11:25:01.242Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T11:30:06.543Z",
+      "by": "pm",
+      "text": "B. Wait; don't merge around braid's check. The cause is found: the machine is nearly out of memory (about 5 GB of commit left, CPU at 100%), so T3's list is slow for everyone. The PM is getting load off the machine. Retry braid accept every 20 to 30 minutes, not more often, since each try adds a slow T3 read. If it still refuses at 15:00, tell the PM, who then asks the user about a merge by hand.",
+      "reason": "keep braid accept's running-worker check, because going around it was the user's choice the last time and the slowness has a cause that can be removed, instead of merging by hand; no T3 restart, it would interrupt every agent"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T11:30:06.545Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
