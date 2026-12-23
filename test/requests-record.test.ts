@@ -17,7 +17,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const R: any = await load("../dist/braids/requests.js");
 const B: any = await load("../dist/braids/gitbranch.js");
 const G: any = await load("../dist/braids/gitio.js");
-const { askCommand, answerCommand, requestsCommand }: any = await load("../dist/commands/requests.js");
+const { askCommand, answerCommand, requestsCommand, withdrawCommand }: any = await load("../dist/commands/requests.js");
 
 const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -351,6 +351,21 @@ test("ask and answer start no git process they don't need", async (t) => {
   const answer = await processes(() => answerCommand(root, root, [handle, "ok"]));
   // The local read that resolves the handle (no fetch of its own), then the write; the unmoved branch's listing is read once.
   assert.deepEqual(answer, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
+  // `fyi` only: the ordinary ask (its "blocks …" line reads far more) is pinned in process-budget.test.ts.
   const ask = await processes(() => askCommand(root, ["0001", "Probe", "--kind", "fyi", "--context", "c", "--thread", "mcp:launch:aaaaaaaa11111111"]));
   assert.deepEqual(ask, ONE_WRITE);
+});
+
+// 0097/C: a full handle is resolved from the local record, which another clone may have left behind.
+test("a full handle over a stale local record: a closed request or wait is refused as closed, an unknown one is fetched", () => {
+  const [here, there] = world(2).clones as [string, string];
+  const asked = R.openRequest(there, q("0001"));
+  const wait = R.openRequest(there, q("0001", { to: "0004", doneWhen: "braid:0004" }));
+  B.fetchBranch(here, R.REQUESTS); // `here` has both as open
+  withdrawCommand(there, [wait.handle, "--why", "moved"]);
+  assert.throws(() => answerCommand(here, here, [wait.handle, "--ack"]), /is already withdrawn by/);
+  withdrawCommand(there, [asked.handle, "--why", "moved"]); // open in the record `here` just fetched
+  assert.throws(() => answerCommand(here, here, [asked.handle, "ok"]), /is already withdrawn by/);
+  const later = R.openRequest(there, q("0001", { at: "2026-11-23T11:00:00.000Z" })); // `here` hasn't seen it
+  assert.match(answerCommand(here, here, [later.handle, "ok"]), /answered by the user: ok/);
 });

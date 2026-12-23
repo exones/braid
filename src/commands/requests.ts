@@ -625,12 +625,13 @@ function matched(requests: readonly Request[], raw: string, command: string): st
  * The code of a full handle (`yellow-bear-5asx`) the record at the local refs already has, or null. A handle's code is never
  * used again, so it names the same request as the record on origin, and the write that follows fetches and checks its state:
  * no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
- * from the lifecycle files, which should be fresh.
+ * from the lifecycle files, which should be fresh. A wait is left to it too: what refuses or ends a wait reads its state first,
+ * and one closed elsewhere must be refused as closed.
  */
 function knownCode(requests: readonly Request[], raw: string): string | null {
   const name = raw.trim().toLowerCase();
   const found = requests.find((r) => handleOf(r) === name);
-  return found === undefined || (found.forwarded === undefined && askerOf(found) === "pm" && programmeOf(found.id) === null) ? null : found.code;
+  return found === undefined || isWait(found) || (found.forwarded === undefined && askerOf(found) === "pm" && programmeOf(found.id) === null) ? null : found.code;
 }
 
 /** `namedCode` for a command that goes on to write the request: `knownCode` first. */
