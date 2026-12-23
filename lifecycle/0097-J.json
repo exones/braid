@@ -1,0 +1,11 @@
+{
+  "id": "0097/J",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T03:11:41.150Z",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+      "branch": "braid/0097/J-the-signed-in-t3-read-finds-every-agent"
+    }
+  ]
+}
