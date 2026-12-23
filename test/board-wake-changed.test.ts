@@ -127,7 +127,7 @@ test("the gate never takes one answer for another: a changed percentage, or the 
   await g.wake(other.run, 3 * MIN);
   await other.flush(at(3 * MIN));
   assert.equal(g.texts().length, 2);
-  assert.match(g.texts()[1] ?? "", /now answers: 20\..*answered: 10\./);
+  assert.match(g.texts()[1] ?? "", /now answers: 20%\..*answered: 10%\./);
 });
 
 test("the board stops between the change and its wake: the next one sends it, once, saying what it replaces", async () => {

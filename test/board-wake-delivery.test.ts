@@ -69,7 +69,7 @@ test("forwarded, then answered on the board: one wake to the asker and one to th
   await f.run();
   assert.deepEqual([out.woken, out.wake], [true, null]);
   assert.deepEqual(f.threads(), [ASKER, PM]);
-  assert.equal(f.sent[1]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} has it too)`);
+  assert.equal(f.sent[1]?.text, `${f.name(code)} answered by the user: Half-up. (the asker ${ASKER} has it too)`);
   assert.ok(Rec.answerWoken(f.record(code)) && Rec.answerWoken(f.record(code), "follower"));
 });
 

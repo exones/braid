@@ -276,7 +276,7 @@ test("a PM's answer recorded with braid answer --from pm wakes the asking thread
   const s = sender();
   const now = new Date();
   await waker(s.t3)({ root: w.root, good: good() }, now, warn);
-  assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the PM: Half-up (reason: the goal says as the customer sees it). Recap it in one line, then act.` }]);
+  assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the PM: Half-up. (reason: the goal says "as the customer sees it"). Recap it in one line, then act.` }]);
   assert.equal(recordOf(w.root, code).state, "answered", "still answered: the mark is not an ending");
   assert.deepEqual(recordOf(w.root, code).events.at(-1), { event: "reminded", at: now.toISOString(), by: "board", text: "answer sent to the asking thread" });
   await waker(s.t3)({ root: w.root, good: good() }, now, warn);

@@ -102,7 +102,7 @@ test("a full list of PRs that doesn't hold the item's says unknown, not that the
   assert.equal(github.full, true);
   const s = setup();
   await s.answer("A");
-  const facts = (await Facts.answerFacts(s.record(), { ...reads, github: () => github, braid: () => ({ number: "0002" }) , lifecycle: () => { throw new Error("none"); } })) as any;
+  const facts = (await Facts.answerFacts(s.record(), { ...reads, github: () => github, braid: () => undefined })) as any;
   assert.deepEqual([facts.item.pr, facts.item.done], ["unknown", "unknown"]);
   assert.ok(facts.lines.some((l: string) => l.startsWith("unknown whether 0002's PR has merged: GitHub's list")), facts.lines.join("\n"));
 });
