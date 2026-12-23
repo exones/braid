@@ -1,0 +1,19 @@
+{
+  "code": "q-gajz",
+  "item": "0088",
+  "kind": "question",
+  "text": "0097's corrected early PR #686 (T3 reads over the sign-in), before 0088/K starts",
+  "words": "hungry robot",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "0097",
+  "doneWhen": "braid:0097",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:16:58.824Z",
+      "by": "coordinator"
+    }
+  ]
+}
