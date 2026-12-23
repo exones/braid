@@ -11,7 +11,7 @@ order: 30
 
 On the board page the user corrects an answer in two taps, seeing first what was already done with it, and text typed into a question that closed meanwhile stays and can still be sent.
 
-Expected size: about 350 lines in 7 files.
+Expected size: about 400 lines in 10 files.
 
 ## Start here
 
@@ -27,6 +27,8 @@ Expected size: about 350 lines in 7 files.
 - `src/board/questions.ts`, `web/src/api.ts`: what Decided needs (the options, the earlier answer) and the action's call.
 - `src/board/answerfacts.ts`: when an answer the agent had was changed and the new one isn't delivered yet, the facts before another change also say that braid can't tell what else the agent did (`had` from `knownBefore` too, not only from the newest answer's delivery; the review of PR #700), with a test.
 - `src/board/answerfacts.ts`, `itemOf`: when GitHub's PR list came back full (`Github.full`, since #678) and the item's PR isn't in it, the PR is `unknown`, and so is Done unless the record says it, instead of "no PR found"; and a test of `readPrStatesAsync` with a full list.
+- `src/board/wake.ts`: a wake carries an answer and its reason as the user wrote them, on one line. Today `safeText` drops `" % ^ & | < > !`, because the text goes to T3 as an argument through cmd.exe, so "keep > 5" arrives as "keep 5" (leftovers 2026-12-23-qtl3 and 2026-12-23-ps73). Send the wake on standard input (`thread send <id> -`), as the notice gate already does for combined messages.
+- Shared: `safeText`, also used by the reminders (`src/board/remind.ts`), `src/board/t3-requests.ts` and `src/board/queuewake.ts`: they keep it as it is, unless their text goes on standard input too. The gate's memory of messages already sent must still recognise a wake.
 - `src/board/demo.ts`: a changed answer, a late one, and one whose PR merged, so the demo shows every state.
 - Shared: `src/board/sends.ts`, used by the Questions panel and the cards; the card's answer line gets the same behaviour.
 
@@ -36,6 +38,7 @@ Expected size: about 350 lines in 7 files.
 - The parent's decision 17 holds the approved choices. The user may still change them (18): the 2 minutes is one constant, and the text field, the place of the unsent text and what Decided lists are each decided in one place, named in report.md.
 - Nothing is sent without a tap: a late answer waits for "send anyway".
 - The facts are read when Change is tapped, not from the last refresh; while they load, the options can't be pressed.
+- The characters in a wake are in this strand by the PM's word, as long as that part stays small (about 50 lines with its test). If it grows, stop and say so: it then gets an item of its own.
 
 ## Out of scope
 
@@ -49,6 +52,8 @@ Expected size: about 350 lines in 7 files.
   Proof: tests of the send list for both moments and the reload, which fail on `main`; the demo run shows it.
 - [ ] A change based on an answer that is no longer the newest is refused and the newest is shown
   Proof: a test with two pages on one record.
+- [ ] An answer with `" % ^ & | < > !` reaches the asking thread unchanged, alone and in a combined message, and is sent once
+  Proof: a test through the notice gate with a fake T3 that reads the message where the real one does, which fails on `main`; the other notices' texts are unchanged.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
