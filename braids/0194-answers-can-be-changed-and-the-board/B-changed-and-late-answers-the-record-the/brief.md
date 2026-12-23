@@ -70,23 +70,23 @@ Each with a regression test:
 
 ## Completion
 
-- [ ] `braid answer <handle> <answer> --change` changes the user's, the PM's, an acknowledged and a dismissed answer and answers a withdrawn or met request; both answers stay on the record
+- [x] `braid answer <handle> <answer> --change` changes the user's, the PM's, an acknowledged and a dismissed answer and answers a withdrawn or met request; both answers stay on the record
   Proof: a test per case reads the record back; on `main` each is refused.
-- [ ] The PM can't change the user's answer, and waits and T3 approvals are refused
+- [x] The PM can't change the user's answer, and waits and T3 approvals are refused
   Proof: a test per refusal, with an unchanged record.
-- [ ] The facts of decision 7 are shown before a change, and unknown ones are named
+- [x] The facts of decision 7 are shown before a change, and unknown ones are named
   Proof: tests for: not told, told, worked since, PR merged, item Done, GitHub or T3 unreadable.
-- [ ] The asking thread gets one message with the new answer, the old one and what to do, and every failure mode above holds
+- [x] The asking thread gets one message with the new answer, the old one and what to do, and every failure mode above holds
   Proof: the wake tests with a fake T3 count the messages and check their text; the red run on the old code is in report.md.
-- [ ] `braid accept --merge` refuses while a changed answer on the item isn't delivered, and merges once it is
+- [x] `braid accept --merge` refuses while a changed answer on the item isn't delivered, and merges once it is
   Proof: a test of both, on a fake `gh`.
-- [ ] Changing Close to Not yet reopens the programme on the board and in `braid programme`
+- [x] Changing Close to Not yet reopens the programme on the board and in `braid programme`
   Proof: a test through `closedBy`'s readers, which report.md lists. A reader that has already done something it can't take back is reported to the coordinator, not worked around.
-- [ ] The answer's git process count stays within what 0097/C pinned
+- [x] The answer's git process count stays within what 0097/C pinned
   Proof: its count test passes unchanged, and one counts a change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

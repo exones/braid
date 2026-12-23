@@ -79,6 +79,17 @@ test("a thread that had the old answer gets one message: the new one, the old on
   assert.ok(Rec.answerWoken(f.record()));
 });
 
+test("the board stops between the change and its wake: the next one sends it, once, saying what it replaces", async () => {
+  const f = setup();
+  await f.answer("Half-up");
+  await f.wake(f.t3.run, 0);
+  await f.change("Banker's");
+  await f.wake(f.t3.run, MIN, good(), restarted);
+  await f.wake(f.t3.run, 2 * MIN, good(), restarted);
+  assert.equal(f.texts().length, 2);
+  assert.match(f.texts()[1] ?? "", new RegExp(`^Wake: the answer to ${f.name} changed\\. The user now answers: Banker's\\. Before, at ${T}, the user answered: Half-up\\. `));
+});
+
 test("the old answer still waiting in the notice gate is dropped: the thread gets the new one alone, as a first answer", async () => {
   const f = setup();
   const gate = noticeGate(f.t3.run, { flushAfterMs: 0 });
