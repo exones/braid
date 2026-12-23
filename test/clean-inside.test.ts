@@ -88,10 +88,10 @@ test("a worktree of the repository in an ignored folder keeps the finished workt
       }
       await stays(w, args, /another worktree of this repository is inside it: \S*nested\/deep\/inner/i);
       assert.equal(existsSync(join(inner, "UNSAVED.txt")), work);
-      assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "another worktree of this repository is inside it");
+      assert.equal(publicWhy(worktreeKept(w.root, w.item) ?? ""), "another worktree of this repository is inside it and would go with it: settle that one first");
       if (args === WHOLE) {
         // Nothing records the inner one, so clean never removes it: the user hears of the outer one, and nothing of the inner one is published.
-        assert.match(request(w) ?? "", /^- 0001-A \(0001\/A\): another worktree of this repository is inside it$/m);
+        assert.match(request(w) ?? "", /^- 0001-A \(0001\/A\): another worktree of this repository is inside it and would go with it: settle that one first$/m);
         assert.doesNotMatch(request(w) ?? "", /nested/);
       }
       git(w.root, "worktree", "remove", "--force", inner);

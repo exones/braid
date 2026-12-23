@@ -631,7 +631,8 @@ export function notLinkedWorktree(root: string, path: string): string | null {
   }
   const inner = folders.find((f, i) => listed[i]?.startsWith(`${p}/`) && existsSync(f));
   if (inner !== undefined) {
-    return notePublic(`another worktree of this repository is inside it: ${inner}`, "another worktree of this repository is inside it");
+    // The request tells the user to delete the folder by hand: that would take the inner one's work.
+    return notePublic(`another worktree of this repository is inside it: ${inner}`, "another worktree of this repository is inside it and would go with it: settle that one first");
   }
   // Without its `.git`, git run there answers for another checkout; the record that names the folder says whose it is (0097/B).
   if (halfDeleted(root, path) !== null) {
