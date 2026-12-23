@@ -69,10 +69,12 @@ Needs the user: none
   | after | 56 worktrees | 51 |
 
   The 10 that differ are all unrecorded `t3-*` checkouts an open thread still has. No folder the new code would remove has a thread other than the item's own recorded children and their subagents. In one more run of the old code T3 timed out; it is not counted.
-- The worker gate, `braid gate -- npm run verify -- -Tests <files>`, in three runs because of the 30-minute limit, all exit 0:
+- The worker gate, `braid gate -- npm run verify -- -Tests <files>`, in several runs because of the 30-minute limit, all exit 0:
   - thread-folders, clean-thread-folders, clean-abandoned, clean-guards, clean-item, clean-leftovers, clean-programmes, clean-request, clean-sweep, reviews: `tests 127, pass 127, fail 0`
   - clean-pool, clean-submodules, clean-unreadable, clean-large-index, start-clean, done-record, doctor, board-t3-mcp, t3, artifacts-prune, cli: `tests 124, pass 124, fail 0`
   - board-disk, board-sweep, process-budget, startup-modules, and again thread-folders and clean-thread-folders with their last tests: `tests 55, pass 55, fail 0`
+  - git-pin and thread-folders, after the fix below: `tests 20, pass 20, fail 0`
+- The first Ubuntu CI run, at ffc3fe9c, failed one test of 2095: `test/git-pin.test.ts`, because `test/thread-folders.test.ts` makes a temporary folder and didn't import the git pin first. It does now. My set had left `git-pin` out.
 - The picker suggested every test, because `src/cli.ts` and the shared fixtures changed. The set is the files that run clean, the readers it touches, and the board's sweep; the rest is left to CI.
 
 ## Assumed or not checked
