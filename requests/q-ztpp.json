@@ -26,6 +26,25 @@
       "at": "2026-12-23T21:24:38.669Z",
       "by": "pm",
       "text": "A, approve: your points are in. The board itself saves waiting agents' messages to a permanent file and then takes them off the queue; your messages are never touched; the threshold is one setting for the PC; ten cases of fast arrivals and crashes are walked through. Approving starts nothing yet."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:54:36.357Z",
+      "by": "user",
+      "text": "A. Approve, with the changed order of the sweep (the board's message is queued first and marks the boundary; an older unread one is kept). The user, in chat: \"Okay, if you accept this modification I approve. And you can start building.\""
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:54:36.358Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:54:36.358Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
