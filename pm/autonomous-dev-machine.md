@@ -98,7 +98,7 @@ rows:
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
-  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | queued
+  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | running
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | running
   - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
@@ -1150,3 +1150,7 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: 0190's coordinator wrote its hand-off (987a94aa, 2026-12-23T0318Z-after-K.md; yellow-kettle-ij3h). When #678 is in main: send it the fresh session with the go for 0190/E, F and G, side by side, every local test run through braid gate (PM's decision, replaces the load rule). #694 (0190/K) reviewed and green, waits for its live check, after #689.
 - 2026-12-23: #678 (0187's final PR) has its fixes (0187/J) at e0edfb51; CI, a short review and the PM's second live check run. #693 (0097/C, busy-mango-bzth) and #690 (0135's early PR, sleepy-lantern-gan2) are reviewed and green and wait for their live checks. After #690: the install steps, a 24-hour shadow log, then the PM's go for 0135/C (The gate).
 - 2026-12-23 05:00: live check of #694 (0190/K, The board's sign-in token never stays in the address or on the page) passed; the PM merged it at dd0e1228 (main 5ece7f67) under free mode. Installed together with the next merge.
+- 2026-12-23 05:03: live check of #693 (0097/C, The request writes start fewer git processes) passed; the PM merged it at f17312e7 (main 36e90067) under free mode and installed main on the user's PC (with #685 and #694). The first install failed: running `braid clean` commands held a file of the installed copy, and the board was down about 12 minutes. Noted as an idea.
+- 2026-12-23: PM: clever-lantern-9nte (braid clean and a merged item's worktree while T3 can't be read) answered B: 0088/K keeps it unless T3's own database shows nobody there. 0097/J leaves that function alone.
+- 2026-12-23: P88 · 0191 (Braid numbers never clash) taken from the line; Go sent for 0191/A, request files last, after 0194/B and 0093/B.
+- 2026-12-23: PM: once 0088/K is in 0088's braid branch, an early PR of the whole braid branch goes to main (0088/A, G, H, E, J, K) with its own review and live check; L, D, I and F follow in the final PR.
