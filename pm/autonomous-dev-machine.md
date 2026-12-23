@@ -107,6 +107,7 @@ queue:
   - 0192 2026-12-22T23:24:21.580Z
   - 0191 2026-12-22T23:36:32.493Z
   - 0193 2026-12-22T23:40:47.229Z
+autonomy: free until 2026-12-23T09:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
 
@@ -1102,3 +1103,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user answered thirsty-ladder-0sbb A: 0193/B may create one private, throwaway, squash-only repository with invented content. After its proof, ask the user to delete it (an action request).
 - 2026-12-23: the user answered salty-island-4woy A: the eight follow-ups of 0188 (Release readiness) placed as proposed. P18 (0100) gets preflight and doctor, P40 (0102) the docs for outsiders, 0093/B already is the privacy check, P19 (0101) unchanged, new rows P91 and P92. Nothing starts from this until queued. muddy-ladder-52ne (GitHub issues and Jira) and the teams question stay as they are.
 - 2026-12-23: the user answered muddy-ladder-52ne D: nothing now for GitHub issues and Jira. No row; the ideas (7zbv, 0udy(4), gwwt) stay in the inbox for after the release.
+- 2026-12-23: autonomy: none → free until 2026-12-23T09:00:00+01:00 then steady, by the user
