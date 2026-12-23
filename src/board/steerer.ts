@@ -20,7 +20,7 @@ import { livePm } from "./programme.js";
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
-import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { DEFAULT_LIMITS, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { planRuns } from "../braids/sprinters.js";
@@ -176,11 +176,9 @@ export function steerer(opts: SteererOptions): Steerer {
     try {
       // The thresholds are the machine's (0135, src/braids/machine-limits.ts); the other keys the project's.
       return { lines: readModelLines(root), limits: limitsHere(root, opts.home) };
-    } catch (error) {
-      if (error instanceof LimitsError) {
-        return null;
-      }
-      throw error;
+    } catch {
+      // A project that can't be read has no lines; the pause step goes on for the others.
+      return null;
     }
   };
   const readingOf = (root: string, provider: string, at: Date): ProviderReading | null => {

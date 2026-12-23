@@ -2,7 +2,7 @@
 // staleness (`pace-stale`, 60 minutes by default: the pause keeps its 10), for the models of the slotted roles (workers and
 // reviewers) that use it in any of the given projects, so a window scoped to another role's model doesn't set their pace.
 import { join } from "node:path";
-import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { DEFAULT_LIMITS, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { withMachine, type MachineLimits } from "../braids/machine-limits.js";
 import { providerPace, type ProviderPace } from "./window.js";
 import type { PaceSettings } from "./state.js";
@@ -17,11 +17,9 @@ export function linesOf(roots: readonly string[]): ModelLine[] {
   return roots.flatMap((root) => {
     try {
       return readModelLines(root);
-    } catch (error) {
-      if (error instanceof LimitsError) {
-        return [];
-      }
-      throw error;
+    } catch {
+      // One project that can't be read must not take the others' pace with it.
+      return [];
     }
   });
 }

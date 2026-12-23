@@ -2,10 +2,10 @@
 // this board holds, count the workers and reviewers working on it (from the projects' T3 snapshots), end the reservations that
 // became a working thread, expired, or whose asking thread went idle with no child recorded, run one controller step, and
 // write `pace.json` and the decision log. A board that holds a provider's lease also writes the machine thresholds' seed once
-// (src/braids/machine-limits.ts), never from an empty project list. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent.
+// (src/braids/machine-limits.ts), never from an empty project list and never while a project can't be read. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent.
 import { join } from "node:path";
 import { t3Home } from "../braids/limits.js";
-import { ensureMachineLimits, readMachineLimits } from "../braids/machine-limits.js";
+import { ensureMachineLimits, readMachineLimits, unreadableNote } from "../braids/machine-limits.js";
 import type { T3 } from "../board/t3.js";
 import type { LimitsView } from "../board/limits.js";
 import { braidHome } from "../notify/config.js";
@@ -113,6 +113,9 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
   }
   if (machine.error !== null) {
     warn(`note: ${machine.error}; the defaults are used and the file is left as it is`, `machine-limits ${machine.error}`);
+  }
+  for (const u of machine.unreadable) {
+    warn(unreadableNote(u), `machine-limits unreadable ${u.name} ${u.why}`);
   }
   let mode;
   try {
