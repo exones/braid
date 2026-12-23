@@ -40,6 +40,12 @@
       "by": "pm",
       "text": "2026-12-23T10:04:50.602Z",
       "reason": "the live check found one fault in the saved thresholds; fix, CI and a short re-check come first"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T06:09:44.334Z",
+      "by": "coordinator",
+      "text": "The PM's live check found one blocking fault; a new request follows with the fixed head"
     }
   ]
 }
