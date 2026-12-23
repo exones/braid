@@ -1,5 +1,6 @@
 // The order of the Questions panel (docs/board.md, "The Questions panel"): the ranks, the order inside them and which
 // question opens next. Pure and free of Node imports, so the server and the page share it.
+import { ageOf } from "./time.js";
 
 /**
  * What a question blocks, in the panel's order: escalated to the user; a thread waiting in T3 for an approval or an answer (0086/K); stops a braid or programme entirely; blocks several
@@ -318,4 +319,12 @@ export function ownerQuestions<T extends Groupable>(questions: readonly T[], own
 export function chipText(acts: readonly (string | undefined)[]): string {
   const kinds = countByKind(acts);
   return kinds.length === 0 ? "" : `❓ ${kinds.reduce((n, k) => n + k.count, 0)} · ${kinds.map((k) => `${k.count} ${k.act}`).join(" · ")}`;
+}
+
+/**
+ * What a question of a project says while the latest read of it failed: the board shown is an older one, so the question may
+ * be closed already. Null when the read succeeded or there is no board at all.
+ */
+export function staleReadNote(info: { readonly failure: string | null; readonly readAt: string | null; readonly ageMs: number | null }): string | null {
+  return info.failure === null || info.readAt === null ? null : `Read failed: shown as read ${ageOf(info.ageMs)} ago, it may be closed already`;
 }

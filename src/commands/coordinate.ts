@@ -22,7 +22,7 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, runT3Slow, unfinished, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
+import { readT3, runT3, runT3Slow, t3Note, unfinished, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
 import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
 import type { ListThreads, SignIn, storedSignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
@@ -96,7 +96,8 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
     const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run: reach.run, only: key, tally, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
     const part = unfinished(tally);
-    if (t3.status.state === "ok" && part === null) {
+    // An agent already found settles the question, whatever else didn't answer.
+    if (t3.status.state === "ok" && (part === null || (t3.threads.get(key) ?? []).length > 0)) {
       return t3;
     }
     if (attempt === 2) {
@@ -283,9 +284,9 @@ export async function readItem(root: string, number: string, command: string, sr
     if (others.length === 0) {
       return mine;
     }
-    const rows = src.threads === undefined ? null : await src.threads();
-    if (rows === null) {
-      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in)`);
+    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads();
+    if ("why" in rows) {
+      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
       return [...mine, ...others];
     }
     // A row that doesn't say which tasks are pending can't be called idle: its `show` is asked.
@@ -439,9 +440,10 @@ export function unreadable(w: World, next: boolean): string {
     out += `note: GitHub could not be read (${w.github.status.reason}); ${next ? "an open PR would not show" : "PRs and checks are missing and lanes come from stored statuses"}
 `;
   }
-  if (w.t3.status.state !== "ok") {
-    out += `note: T3 could not be read (${w.t3.status.reason}); ${next ? "a running agent can't be ruled out" : "threads show as ?"}
-`;
+  if (next) {
+    out += t3Note(w.t3);
+  } else if (w.t3.status.state !== "ok") {
+    out += `note: T3 could not be read (${w.t3.status.reason}); threads show as ?\n`;
   }
   return out;
 }

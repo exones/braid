@@ -376,10 +376,10 @@ const isDryClean = (argv: readonly string[]): boolean => argv[2] === "clean" && 
  * The writing commands whose reading comes before their writes (0152/F): a ref read stays valid until a `git` command that may write has run
  * (`gitWrites`), and what Git says about an object id is kept between runs, so the reading part starts few processes and the first write ends the memo.
  */
-const WRITING_COMMANDS = new Set(["note", "ask", "answer", "forward", "launch", "accept"]);
+const WRITING_COMMANDS = new Set(["note", "ask", "answer", "withdraw", "handover", "wait", "eta", "forward", "launch", "accept"]);
 
 /** Those of them that load the braids of the working tree (`ask`, `forward`, `launch`, `accept` look the item up); `note` and `answer` read none. */
-const PRIME_WRITING = new Set(["ask", "forward", "launch", "accept"]);
+const PRIME_WRITING = new Set(["ask", "withdraw", "handover", "wait", "eta", "forward", "launch", "accept"]);
 
 /** Reads `braids/` of the project that holds `cwd` ahead; a folder that isn't a project is left to the command to refuse. */
 async function primeFor(cwd: string): Promise<void> {
@@ -815,8 +815,12 @@ if (import.meta.main) {
       await primeFor(process.cwd());
     }
     await main(process.argv.slice(2));
-  } catch {
-    process.stderr.write("error: unexpected failure\n");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`error: ${message || "unexpected failure"}\n`);
+    if (process.env["BRAID_STACK"] && error instanceof Error) {
+      process.stderr.write(`${error.stack ?? ""}\n`);
+    }
     process.exitCode = 5;
   }
 }
