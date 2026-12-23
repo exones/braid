@@ -11,7 +11,7 @@ order: 70
 
 The programme card and hold banner show the right date, state and counts, the PM isn't nudged while an early PR's checks run, and the metrics page has no false zero.
 
-Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
+Expected size: 12 entries, about 12.5 h of work by triage.md's estimates.
 
 ## Start here
 
@@ -52,7 +52,7 @@ Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
 ## Completion
 
 - [ ] Each listed entry is fixed, or the report says why not and where it goes
-  Proof: report.md maps all 11 ids to a commit, or to a reason and a new verdict.
+  Proof: report.md maps all 12 ids to a commit, or to a reason and a new verdict.
 - [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
