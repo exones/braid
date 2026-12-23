@@ -4,10 +4,8 @@
 import { useContext, useState } from "react";
 import { Dialog } from "radix-ui";
 import type { ProjectInfo, TaggedProgramme } from "./api.ts";
-import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
-import { Alert, IconButton, PauseIcon, PlayIcon, Shell, ThreadLink } from "./Hold.tsx";
-import { toast } from "./Lanes.tsx";
+import { Alert, IconButton, PauseIcon, PlayIcon, postGo, postHold, Shell, ThreadLink } from "./Hold.tsx";
 
 const HoldAllIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -77,10 +75,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
     setBusy(true);
     setError(null);
     const failed = await perProject(chosen.map((i) => i.name), async (project) => {
-      const out = await postAction<{ text?: string }>("hold", { project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
-      if (out.text !== undefined) {
-        toast(`${project}: ${out.text}`);
-      }
+      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }, project);
     });
     setBusy(false);
     refresh();
@@ -153,6 +148,16 @@ export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly Ta
   ];
 }
 
+/** Go all, project by project: shows what each says, and returns what failed or wasn't told, in words. */
+export async function goAllProjects(names: readonly string[]): Promise<string[]> {
+  const untold: string[] = [];
+  const failed = await perProject(names, async (project) => {
+    const out = await postGo({ project, all: true }, { label: project });
+    untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
+  });
+  return [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
+}
+
 /** Go all's button and its one confirmation: it ends Hold all; every other hold stays. */
 function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[] }) {
   const refresh = useContext(RefreshContext);
@@ -164,14 +169,9 @@ function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; pro
   const first = on[0]?.on;
   const go = async () => {
     setBusy(true);
-    const untold: string[] = [];
-    const failed = await perProject(names, async (project) => {
-      const out = await postAction<{ failed?: readonly { item: string; kind: string; reason: string }[] }>("go", { project, all: true });
-      untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
-    });
+    const problems = await goAllProjects(names);
     setBusy(false);
     refresh();
-    const problems = [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
     if (problems.length === 0) {
       setOpen(false);
     } else {

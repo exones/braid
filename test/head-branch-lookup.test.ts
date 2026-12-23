@@ -105,7 +105,9 @@ test("a miss is remembered across CLI runs for ten minutes", () => {
   git(root, "init", "-q");
   mkdirSync(join(root, ".braid"));
   const dist = (name: string) => new URL(`../dist/${name}`, import.meta.url).href;
+  // Not `--input-type=module`: the eval worker behind the progress line takes it too, and its `require` then fails.
   const script = `
+    (async () => {
     const { setReadRun } = await import(${JSON.stringify(dist("braids/gitio.js"))});
     const { withAcceptedPrs } = await import(${JSON.stringify(dist("board/accepted-prs.js"))});
     setReadRun();
@@ -113,9 +115,10 @@ test("a miss is remembered across CLI runs for ten minutes", () => {
     const life = new Map([["0001", { events: [{ kind: "started", at: "2026-11-27T10:00:00Z", thread: "t", branch: "braid/0001-x" }] }]]);
     const cacheMs = process.argv[2] === "decides" ? undefined : Number(process.argv[2]);
     withAcceptedPrs(process.argv[1], { status: { state: "ok" }, full: true, cacheMs, prs: new Map() }, life, () => (calls++, { status: 0, stdout: "[]", stderr: "" }));
-    process.stdout.write(String(calls));`;
+    process.stdout.write(String(calls));
+    })();`;
   const run = (cache = "30000") => {
-    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script, root, cache], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, ["--input-type=commonjs", "-e", script, root, cache], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };
@@ -132,7 +135,9 @@ test("braid status remembers a missed lookup for the next run", () => {
   const w = twoStarted();
   mkdirSync(join(w.root, ".braid"), { recursive: true });
   const dist = (name: string) => new URL(`../dist/${name}`, import.meta.url).href;
+  // Not `--input-type=module`: the eval worker behind the progress line takes it too, and its `require` then fails.
   const script = `
+    (async () => {
     const { setReadRun } = await import(${JSON.stringify(dist("braids/gitio.js"))});
     const { statusCommand } = await import(${JSON.stringify(dist("commands/coordinate.js"))});
     setReadRun();
@@ -146,9 +151,10 @@ test("braid status remembers a missed lookup for the next run", () => {
     };
     const t3 = async () => ({ status: 1, stdout: "", stderr: "t3 is not running" });
     await statusCommand(process.argv[1], ["0001"], { gh, t3, githubCacheMs: 30_000 });
-    process.stdout.write(String(lookups));`;
+    process.stdout.write(String(lookups));
+    })();`;
   const run = () => {
-    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script, w.root], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, ["--input-type=commonjs", "-e", script, w.root], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
     return r.stdout;
   };

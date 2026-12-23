@@ -99,7 +99,9 @@ export function liveHolding(root: string, braids: readonly Braid[], gh: GhRunner
 
 /** What a hold's reply says of the braids it holds that GitHub didn't answer for; null when it answered for all of them. */
 export function heldAsOpen(braids: readonly string[]): string | null {
-  return braids.length === 0 ? null : `GitHub didn't answer for ${[...braids].sort().join(", ")}: held as if open`;
+  const named = [...braids].sort();
+  const more = named.length > 10 ? ` and ${named.length - 10} more` : "";
+  return named.length === 0 ? null : `GitHub didn't answer for ${named.slice(0, 10).join(", ")}${more}: held as if open`;
 }
 
 /** A printing command's note when GitHub didn't answer; the lookups that got none name themselves (`withAcceptedPrs`). */

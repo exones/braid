@@ -33,6 +33,7 @@ import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
 import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
+import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
@@ -306,9 +307,12 @@ export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRu
     // Start decides from the PRs of the braid and of what it depends on: one GitHub didn't answer for isn't read as stored here.
     const mine = braids.find((b) => b.number === id);
     const about = new Set([id, ...(mine === undefined ? [] : [mine, ...mine.strands]).flatMap((i) => i.brief.dependencies.map((d) => d.slice(0, 4)))]);
-    const silent = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
-    if (silent.length > 0) {
-      throw new UsageError(`Start: GitHub could not be read for ${silent.join(", ")} (${github.unread?.reason ?? ""}); nothing was started`);
+    const ids = github.unread?.ids.filter((x) => about.has(x.slice(0, 4))) ?? [];
+    const { unread, ...whole } = github;
+    try {
+      requireAnswered(ids.length === 0 ? whole : { ...whole, unread: { ids, reason: unread?.reason ?? "" } });
+    } catch (e) {
+      throw e instanceof Unanswered ? new UsageError(`Start: ${e.message.replace(/nothing changed$/, "nothing was started")}`) : e;
     }
     if (card.start.reason !== null) {
       throw new UsageError(`Start: ${card.start.reason}`);

@@ -358,7 +358,8 @@ for (const state of STATES) {
 
   test(`table, ${state}: queue, a programme's hold and release, and edit decide about 0016`, async () => {
     const q = inState(state);
-    const tip = (root: string): string => git(root, "rev-parse", "pm/demo").toString();
+    // A hold, a release and the queue write on `origin`; the local branch is the PM's and stays where it is.
+    const tip = (root: string): string => git(root, "rev-parse", "origin/pm/demo").toString();
     let before = tip(q.w.root);
     const queued = await refusal(() => Q.queueCommand(q.w.root, ["0016"], queueOpts(q.gh)));
     assert.match(queued, silent(state) ? REFUSED : done(state) ? /0016 is Done/ : /^$/);
@@ -520,7 +521,8 @@ for (const [call, refuse] of Object.entries(REFUSALS)) {
     // More than eight items are asked in a batch: for single lookups the project has no accepted items of braid 0010.
     const more = call === "a batch" ? 12 : 0;
     const ofTen = call === "a single lookup" ? 0 : 12;
-    const tip = (root: string): string => git(root, "rev-parse", "pm/demo").toString();
+    // A hold, a release and the queue write on `origin`; the local branch is the PM's and stays where it is.
+    const tip = (root: string): string => git(root, "rev-parse", "origin/pm/demo").toString();
     const q = inState("open", more, ofTen);
     const gh = refuse(q.gh);
     let before = tip(q.w.root);
@@ -589,7 +591,9 @@ function holdRig(failure: (typeof FAILURES)[number]): Rig & { failing: Gh } {
 const heldAll = (root: string): boolean => Holds.holdsAt(root, Plans.readPlansSync(root), ["0016"], NOW).has("0016");
 const NAMED = /GitHub didn't answer for [^\n]*0016[^\n]*: held as if open/;
 const doneCard = { id: "0016", lane: "Done", status: "Done" };
-const boardOf = (holdAll: object = { open: [], braids: [], under: [] }) => async () => ({ braids: [doneCard], programmes: [], holdAll });
+const boardOf = (holdAll: object = { open: [], braids: [], under: [] }, done: readonly object[] = [doneCard]) => async () => ({ braids: done, programmes: [], holdAll });
+// Hold all asks only about the braids the board shows Done. 0003 has the further accepted items, so with it they go in a batch.
+const allDone = [doneCard, { id: "0003", lane: "Done", status: "Done" }];
 
 /** Each path that reads GitHub for a hold: what it replied, as words. */
 const HOLDS = {
@@ -597,7 +601,7 @@ const HOLDS = {
   "hold --all": async (p: Rig, gh: Gh) => (await Pauses.holdCommand(p.w.root, ["--all", "stop"], { gh, t3: p.t3, now: NOW })) as string,
   "the board's Hold": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ braid: "0016", words: "stop" }, boardOf())) as { text?: string }).text ?? "",
   "the board's programme Hold": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ programme: "demo", words: "stop" }, boardOf())) as { text?: string }).text ?? "",
-  "the board's Hold all": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ all: true, words: "stop" }, boardOf())) as { text?: string }).text ?? "",
+  "the board's Hold all": async (p: Rig, gh: Gh) => ((await Holding.holdAction(p.w.root, () => NOW, gh)({ all: true, words: "stop" }, boardOf(undefined, allDone))) as { text?: string }).text ?? "",
 } as const;
 
 for (const [path, hold] of Object.entries(HOLDS)) {
