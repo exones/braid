@@ -1,0 +1,25 @@
+{
+  "code": "q-gan2",
+  "item": "0135",
+  "kind": "decision",
+  "text": "Merge PR #690 into main at 75b3ff9c: the early part of 0135 (Work at the pace of the usage), in shadow, no launch waits",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). PR #690 is its early part, into main: 0135/A (Pace and slots, in shadow), 0135/B (The pace on the board) and the fix strand 0135/G (Early PR review fixes). It is not the braid's last PR: 0135/C (The gate), 0135/D (Room for new braids, and the skills) and 0135/E (Docs) follow.\n\nWhat it is for: braid shall keep the work in step with the providers' usage limits by itself, so that the user no longer watches them and the work never runs into a hard stop.\n\nWhat a user gets with it: the board shows for each provider how much of its usage is spent against how much of the time is gone, how many workers and reviewers would be right at this pace, and what braid would decide. \"braid pace\" shows the same in the terminal. No launch waits yet; braid only shows and logs. The session and weekly limits at which agents pause become one setting for the whole machine. It starts from the lowest percent left that any project has set, and \"braid limits set\" changes it. A project that had another value, or none, moves to the machine's value on the day of the upgrade.\n\nChecked at 75b3ff9c: every part had its own independent review. The whole was reviewed too, and the re-check of this version finds nothing blocking (https://github.com/exones/braid/pull/690#issuecomment-7977799589). The full tests are green on Linux and Windows. No skills, agent instructions, CI files or packages change.\n\nNot checked by this braid: the pace on a real board. The PM's live check was running at the handover; the merge waits for its result. A 24-hour log of what braid would have decided follows after the install.\n\nFor the user: the page differs from the approved mockups in eleven small points, accepted by the PM on 23 December (purple-basket-9za8), and in one sentence removed since then because it isn't true yet (\"braid pace on makes it real\"). Any of them can still be changed afterwards.\n\nThe answer unblocks: the install, the 24-hour log, and 0135/C.",
+  "options": [
+    "Merge it (the PM merges)",
+    "Don't merge yet (say what is missing)"
+  ],
+  "words": "sleepy lantern",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:690",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T03:36:53.338Z",
+      "by": "coordinator"
+    }
+  ]
+}
