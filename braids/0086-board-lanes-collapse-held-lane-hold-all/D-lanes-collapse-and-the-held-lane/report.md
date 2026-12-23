@@ -16,10 +16,10 @@ Validation:
 - F: drive: nothing was run against it after the user's rule. Before the rule arrived, one drive listing (`Get-PSDrive`) showed its free space; nothing on it was read, listed or written.
 - Screens, from the demo board:
 
-![First open: only Needs You and To Review](C:/Users/exon/.braid/artifacts/braid/0086/D/1-lanes-first-open.png)
-![Lanes opened, Held with its two parts](C:/Users/exon/.braid/artifacts/braid/0086/D/2-lanes-all-open.png)
-![The Questions panel with held requests](C:/Users/exon/.braid/artifacts/braid/0086/D/3-questions-held.png)
-![Phone, the Held tab](C:/Users/exon/.braid/artifacts/braid/0086/D/4-phone-held.png)
+- First open: only Needs You and To Review: `~/.braid/artifacts/braid/0086/D/1-lanes-first-open.png`
+- Lanes opened, Held with its two parts: `~/.braid/artifacts/braid/0086/D/2-lanes-all-open.png`
+- The Questions panel with held requests: `~/.braid/artifacts/braid/0086/D/3-questions-held.png`
+- Phone, the Held tab: `~/.braid/artifacts/braid/0086/D/4-phone-held.png`
 
 Review fixes (the review at fd0c10e3, 4 findings):
 1. A broken pause (weekly, failed, partial, overdue) now stays in Needs You whatever else is open: the question keeps the card's text with the alarm under it, a handover gives way to the alarm. It is decided from the pause, not from the need shown. A resume overdue by 25 min with something open counts too.

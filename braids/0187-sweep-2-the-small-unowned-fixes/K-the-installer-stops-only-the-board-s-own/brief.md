@@ -38,15 +38,22 @@ One PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`. #678 
 
 ## Completion
 
-- [ ] Only the board's own tree is stopped
+- [x] Only the board's own tree is stopped
   Proof: Pester tests on a made-up process table with the stop replaced by a logger: a reused id at the first level, at a deeper level, a creation time that can't be read, and a board's own tree still found whole. The reused-id tests fail on today's code.
-- [ ] A process that is no longer the same one right before the stop isn't stopped, and a failed stop isn't reported as stopped
+- [x] A process that is no longer the same one right before the stop isn't stopped, and a failed stop isn't reported as stopped
   Proof: a Pester test for each, with the seams.
-- [ ] `braid board --url` isn't stopped as a board
+- [x] `braid board --url` isn't stopped as a board
   Proof: a Pester test; it fails on today's code.
-- [ ] The docs from BRAID.md `docs` that this makes untrue are updated
+- [x] The docs from BRAID.md `docs` that this makes untrue are updated
   Proof: the diff, or the report says they stay true.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the docs gate and the installer's Pester suite locally, through `braid gate`; CI runs the full suite, Pester on both systems included.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `Get-ProcessTable` returns `Created` (UTC ticks, unknown = null) from `CreationDate` or `StartTime`, and can read one id again.
+- `Stop-LeftBoard` walks the tree only over children created no earlier than their parent, re-reads each process before its stop and reports what it stopped and what it didn't.
+- A serving board is `board` followed only by the serving run's options.
+- Pester tests with made-up tables and the stubbed stop; `docs/board.md`.
