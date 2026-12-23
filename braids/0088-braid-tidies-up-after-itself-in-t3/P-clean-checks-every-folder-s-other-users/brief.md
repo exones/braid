@@ -78,17 +78,17 @@ Regression tests: for 3, 4 and 7, red on the code before this strand, shown by a
 
 ## Completion
 
-- [ ] None of the seven shapes loses its folder, by id or over the whole project
+- [x] None of the seven shapes loses its folder, by id or over the whole project
   Proof: a test per row of the table that CI ran, named in report.md; those for 3, 4 and 7 red on the code before.
-- [ ] A finished child's own checkout, clean and merged, still goes, and so does one with an ignored junction, its target intact
+- [x] A finished child's own checkout, clean and merged, still goes, and so does one with an ignored junction, its target intact
   Proof: tests that CI ran, named in report.md.
-- [ ] The small ones of change 5 are done, or noted under "For later items:" with why
+- [x] The small ones of change 5 are done, or noted under "For later items:" with why
   Proof: a test for each one done that changes behaviour, named in report.md.
-- [ ] The cost of change 3 on a large checkout and the counts for change 2 are known
+- [x] The cost of change 3 on a large checkout and the counts for change 2 are known
   Proof: the numbers and how they were read, in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
