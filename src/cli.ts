@@ -835,8 +835,12 @@ if (import.meta.main) {
       await primeFor(process.cwd());
     }
     await main(process.argv.slice(2));
-  } catch {
-    process.stderr.write("error: unexpected failure\n");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`error: ${message || "unexpected failure"}\n`);
+    if (process.env["BRAID_STACK"] && error instanceof Error) {
+      process.stderr.write(`${error.stack ?? ""}\n`);
+    }
     process.exitCode = 5;
   }
 }

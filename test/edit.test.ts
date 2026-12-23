@@ -14,6 +14,10 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 // Git and braid run with a home inside the scratch folder, so no real config is read or written.
 const home = join(scratch, "home");
 mkdirSync(home);
+// `braid log --thread` checks the id, and the sign-in is stored per user, not per home: `access: cli` asks neither the
+// secret store nor T3.
+mkdirSync(join(home, ".braid"));
+writeFileSync(join(home, ".braid", "t3.json"), '{ "access": "cli" }\n');
 // Without --thread `braid log` takes the thread T3 runs it in; the tests read the `user` log.
 delete process.env["T3CODE_THREAD_ID"];
 const env: NodeJS.ProcessEnv = {
