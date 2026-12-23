@@ -2,7 +2,7 @@
 // without an answer, with words on the button and no confirmation. Acknowledge is for an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
+import { goneLine, mayPress, sendKey, type Closed, type Send, noticesOf } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { dropSend, setChanging, submit, useChanging, useSends, useUnsent } from "./sends.ts";
 
@@ -95,16 +95,14 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
   const { sends } = useSends();
   const unsent = useUnsent();
   const changing = useChanging();
-  // A request whose change card is open, or whose unsent text has a card, says it there.
-  const carded = new Set([...unsent.map((u) => sendKey(u.project, u.handle)), ...(changing === null ? [] : [sendKey(changing.project, changing.handle)])]);
-  const gone = sends.filter((s) => s.gone !== null && !carded.has(sendKey(s.project, s.handle)) && !(s.change === true && s.phase === "sending"));
+  const gone = noticesOf(sends, unsent, changing === null ? null : sendKey(changing.project, changing.handle));
   if (gone.length === 0) {
     return null;
   }
   return (
     <div className="fixed inset-x-3 bottom-3 z-40 max-h-[40vh] overflow-y-auto md:left-auto md:w-96">
       {gone.map((s) => (
-        <div key={sendKey(s.project, s.handle)} role="status" className="mt-2 flex items-start gap-2 break-words rounded-lg border border-green-600 bg-green-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
+        <div key={sendKey(s.project, s.handle)} role="status" className={`mt-2 flex items-start gap-2 break-words rounded-lg border ${s.change === true && s.phase !== "sent" ? "border-red-600 bg-red-50" : "border-green-600 bg-green-50"} px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg`}>
           <span className="min-w-0 flex-1">
             <b className="font-mono text-[11.5px]">{s.handle}</b> {goneLine(s, closed.get(sendKey(s.project, s.handle)))}
             {s.phase === "sent" && s.note !== null && <span className="block text-slate-500">{s.note}</span>}

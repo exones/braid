@@ -81,9 +81,9 @@ export interface Closed {
 
 /** The line of a send whose request left the open list: who closed it and with what, as the record has it. */
 export function goneLine(s: Send, closed: Closed | undefined): string {
-  // The list may still hold the answer before the change.
-  if (s.change === true && s.phase === "sent") {
-    return `changed by you: ${s.label}`;
+  // The list may still hold the answer before the change, so a change says its own outcome.
+  if (s.change === true && s.phase !== "sending") {
+    return s.phase === "sent" ? `changed by you: ${s.label}` : `your change “${s.label}” was not confirmed: ${s.note ?? "no reply"}`;
   }
   if (closed !== undefined) {
     return closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
@@ -123,6 +123,8 @@ export interface Unsent<Q = unknown> {
   readonly question: Q | null;
   /** Why the send of this very text from a change or late card was refused; typing drops it. */
   readonly refused?: string;
+  /** Typed in the change card of an answer: the request was closed before, so it stays with that card and is no late one. */
+  readonly change?: boolean;
 }
 
 const unsentKey = (u: { readonly project: string; readonly handle: string }): string => sendKey(u.project, u.handle);
@@ -133,16 +135,23 @@ export const dropUnsent = <Q>(list: readonly Unsent<Q>[], key: string): Unsent<Q
 /** The kept list with `next` in place of its request's entry; an emptied field keeps nothing. */
 export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => [...dropUnsent(list, unsentKey(next)), ...(next.send.trim() === "" ? [] : [next])];
 
-/** Whether the record shows this very text as the user's answer: it arrived, though no reply did. */
-const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
-  const at = u.option ? "ABCD".indexOf(u.send) : -1;
+/**
+ * The kept list after `sent` was recorded: only that very text goes, so what was typed while it was on its way stays.
+ * Undefined: an acknowledgement or a dismissal sent no text, and what was typed stays.
+ */
+export const afterRecorded = <Q>(list: readonly Unsent<Q>[], key: string, sent: string | undefined): readonly Unsent<Q>[] => (sent === undefined ? list : list.filter((u) => unsentKey(u) !== key || u.send !== sent));
+
+/** Whether the record shows this very text as the user's answer: it arrived, though no reply did. A lone letter, pressed or typed, is recorded as that option. */
+export const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
   const text = u.send.trim();
-  return closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (at >= 0 && closed.answer === `${u.send}. ${u.options[at] ?? ""}`));
+  const letter = /^[a-d]$/i.test(text) ? text.toUpperCase() : null;
+  const option = letter === null ? undefined : u.options["ABCD".indexOf(letter)];
+  return closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (option !== undefined && closed.answer === `${letter}. ${option}`));
 };
 
 /** The kept texts whose request is no longer open (`listed`) and that no send recorded: their cards are late ones. */
 export function lateOnes<Q>(unsent: readonly Unsent<Q>[], listed: ReadonlySet<string>, sends: readonly Pick<Send, "project" | "handle" | "phase">[], closed: ReadonlyMap<string, Closed>): Unsent<Q>[] {
-  return unsent.filter((u) => !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent"));
+  return unsent.filter((u) => u.change !== true && !listed.has(unsentKey(u)) && !recorded(u, closed.get(unsentKey(u))) && !sends.some((s) => unsentKey(s) === unsentKey(u) && s.phase === "sent"));
 }
 
 /** The panel's questions with the late ones of the shown projects where they were, in the list proper (neither snoozed nor Not active), and their keys. */
@@ -150,6 +159,56 @@ export function withLate<Q extends { readonly project: string; readonly handle: 
   const back = late.flatMap((u) => (u.question !== null && projects.includes(u.project) ? [{ ...u.question, inactive: null, snoozed: null }] : []));
   const keys = new Set(back.map(unsentKey));
   return { list: [...questions.filter((q) => !keys.has(unsentKey(q))), ...back], keys };
+}
+
+/**
+ * The lines the bottom of the window shows: sends whose request left the open list, except those a card says (one that is
+ * open, `changing`, or the card of unsent text). A change card's draft is no card: a change that fails after it was closed
+ * is said here.
+ */
+export function noticesOf(sends: readonly Send[], unsent: readonly Unsent[], changing: string | null): Send[] {
+  const carded = new Set([...unsent.filter((u) => u.change !== true).map(unsentKey), ...(changing === null ? [] : [changing])]);
+  return sends.filter((s) => s.gone !== null && !carded.has(sendKey(s.project, s.handle)) && !(s.change === true && s.phase === "sending"));
+}
+
+export const UNSENT_KEY = "braid-unsent";
+
+/** Where the kept list lives: the browser's local storage, or a fake in a test. */
+export interface Stored {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** The kept list of one tab. Each change starts from what is stored now, so another tab's texts stay. */
+export function unsentStore<Q>(storage: () => Stored) {
+  let list: readonly Unsent<Q>[] = [];
+  // A write that failed leaves the storage behind this tab's list, which then counts.
+  let unwritten = false;
+  const reread = (): void => {
+    if (unwritten) {
+      return;
+    }
+    try {
+      list = parseUnsent<Q>(storage().getItem(UNSENT_KEY));
+    } catch {
+      // no storage: kept in this tab
+    }
+  };
+  reread();
+  return {
+    list: (): readonly Unsent<Q>[] => list,
+    reread,
+    change(edit: (now: readonly Unsent<Q>[]) => readonly Unsent<Q>[]): void {
+      reread();
+      list = edit(list);
+      try {
+        storage().setItem(UNSENT_KEY, JSON.stringify(list));
+        unwritten = false;
+      } catch {
+        unwritten = true;
+      }
+    },
+  };
 }
 
 /** The kept list on the device, read leniently. */

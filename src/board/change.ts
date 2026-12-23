@@ -2,7 +2,7 @@
 // change would replace (`answerFacts`), as labelled rows, and what a tap does. Pure, and without a value import that needs
 // Node: the page runs it, tests check it.
 import type { AnswerFacts } from "./answerfacts.js";
-import type { Unsent } from "./sends.js";
+import { recorded, type Unsent } from "./sends.js";
 import { clock } from "./time.js";
 
 export interface FactRow {
@@ -13,6 +13,7 @@ export interface FactRow {
 
 export const UNDO_LINE = "braid can't tell what else the agent did, and undoes nothing.";
 export const STOP_LINE = "After your tap the agent is told to stop, and to undo only its own unmerged work.";
+export const REOPENS_LINE = "Changing to Not yet reopens the programme.";
 export const MERGED_LINE = "Nothing merged is touched: the agent reports what putting it right would take, and waits for you.";
 
 const WHO: Readonly<Record<AnswerFacts["closed"]["by"], string>> = { user: "you", pm: "the PM", coordinator: "the coordinator", board: "the board" };
@@ -93,14 +94,27 @@ export function newerBanner(f: AnswerFacts, label: string, now: Date): string {
   return `${what} at ${clock(f.closed.at, now)}${said}, after the answer you were looking at. Your “${label}” was not recorded.`;
 }
 
+/** Whether the record, as `facts` read it, shows this very text as the user's answer: it arrived, though no reply did. */
+export const arrivedAs = (kept: Unsent, facts: AnswerFacts): boolean => facts.closed.event === "answered" && recorded(kept, { by: facts.closed.by === "pm" ? "pm" : "user", answer: facts.closed.text ?? "", outcome: facts.outcome });
+
 /**
- * The kept text after its change or late answer was refused: it stays in its box, with why, also after a reload. `facts`:
- * read after the refusal; a newer answer than `over`, the one the card showed, is named in place of the board's words.
+ * The text a change or late card sent, after the send came back refused or unanswered: it stays in its box, with why, also
+ * after a reload. `facts`: read afterwards; a newer answer than `over`, the one the card showed, is named in place of the
+ * board's words. Null: the record shows this text, so it arrived and nothing is refused.
  */
-export function refusedUnsent<Q>(kept: Unsent<Q>, note: string | null, facts: AnswerFacts | null, over: string, now: Date): Unsent<Q> {
+export function refusedUnsent<Q>(kept: Unsent<Q>, note: string | null, facts: AnswerFacts | null, over: string, now: Date): Unsent<Q> | null {
+  if (facts !== null && arrivedAs(kept, facts)) {
+    return null;
+  }
   const newer = facts !== null && facts.closed.at !== over ? newerBanner(facts, kept.label, now) : null;
   return { ...kept, refused: newer ?? note ?? "no reply from the board; it may still be recorded" };
 }
+
+/** What the late card calls what it holds (frames 6a to 6c). `tried`: a send of it was refused or has left. */
+export const keptTitle = (option: boolean, tried: boolean): string => (option ? "Your answer, kept:" : tried ? "Your text, kept:" : "Your text, not sent:");
+
+/** The typed field's hint: a question without options takes only this (frame 3d). */
+export const fieldHint = (options: number, late: boolean): string => (options === 0 ? "The new answer, in one line" : late ? "Your answer, in one line" : "Or type the new answer");
 
 /** The late card's banner: why it isn't sent. `tried`: a send of it was refused. */
 export function lateBanner(f: AnswerFacts, tried: boolean, now: Date): { readonly lead: string; readonly text: string } {

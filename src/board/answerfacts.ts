@@ -3,6 +3,7 @@
 // facts, each with its own readers. What can't be read is said to be unknown, never left out.
 import type { Status } from "../braids/brief.js";
 import { withStatuses, type Lifecycle } from "../braids/lifecycle.js";
+import { closedBy } from "../braids/close.js";
 import { changed, closing, endings, heard, outcomeOf, owed, programmeOf, toldAt, type Request, type RequestEvent, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import type { Github } from "./github.js";
@@ -32,6 +33,8 @@ export interface AnswerFacts {
    * message too: `thread show` gives no time of the latest run. `no`: not even that. Null: the request names none.
    */
   readonly worked: "yes" | "changed" | "no" | "unknown" | null;
+  /** The answer closed its programme: another one reopens it. */
+  readonly reopens?: boolean;
   /** The item's PR and whether it is Done; null for a programme's request, which has neither. */
   readonly item: {
     readonly pr: { readonly number: number; readonly state: "open" | "merged" | "closed"; readonly mergedAt: string | null } | "none" | "unknown";
@@ -128,5 +131,7 @@ export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerF
         ? "with a new answer the agent is told to stop work that rests on the old one and to undo only its own unmerged work; for anything merged, deleted or sent it says what putting it right would take, and waits for the user's word"
         : "with a new answer the agent is told that answer",
   ];
-  return { closed: { at: e.at, by: e.by, event: e.event, text: e.text ?? null, reason: e.reason ?? null }, outcome: outcomeOf(r), had, told, worked, item, lines };
+  const slug = programmeOf(r.id);
+  const reopens = slug !== null && closedBy(slug, [r]) !== null;
+  return { ...(reopens ? { reopens } : {}), closed: { at: e.at, by: e.by, event: e.event, text: e.text ?? null, reason: e.reason ?? null }, outcome: outcomeOf(r), had, told, worked, item, lines };
 }

@@ -2,7 +2,7 @@
 // in the middle of a send still shows it as sending.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
-import { dropUnsent, keepUnsent, parseSends, parseUnsent, refusal, sendKey, settle, stageOf, type Send, type Unsent } from "../../src/board/sends.ts";
+import { UNSENT_KEY, afterRecorded, dropUnsent, keepUnsent, parseSends, refusal, sendKey, settle, stageOf, unsentStore, type Send, type Unsent } from "../../src/board/sends.ts";
 import { SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { answerRequest, closeRequest } from "./api.ts";
 
@@ -75,39 +75,33 @@ export const dropSend = (s: { readonly project: string; readonly handle: string 
 /** What the latest send of a request had to say: the refusal, when it was refused. */
 export const noteOf = (project: string, handle: string): string | null => list.find((s) => keyed(s) === sendKey(project, handle))?.note ?? null;
 
-const UNSENT_KEY = "braid-unsent";
 export type Kept = Unsent<TaggedQuestion>;
 
-function loadUnsent(): Kept[] {
-  try {
-    return parseUnsent<TaggedQuestion>(localStorage.getItem(UNSENT_KEY));
-  } catch {
-    return [];
-  }
-}
-
-let unsent: readonly Kept[] = loadUnsent();
-
-function writeUnsent(next: readonly Kept[]): void {
-  unsent = next;
-  try {
-    localStorage.setItem(UNSENT_KEY, JSON.stringify(next));
-  } catch {
-    // not remembered: still shown on this page
-  }
+const unsent = unsentStore<TaggedQuestion>(() => localStorage);
+const told = (): void => {
   for (const l of listeners) {
     l();
   }
+};
+// Another tab of the board wrote.
+addEventListener("storage", (e) => {
+  if (e.key === null || e.key === UNSENT_KEY) {
+    unsent.reread();
+    told();
+  }
+});
+
+function writeUnsent(edit: (now: readonly Kept[]) => readonly Kept[]): void {
+  unsent.change(edit);
+  told();
 }
 
-export const useUnsent = (): readonly Kept[] => useSyncExternalStore(subscribe, () => unsent);
-export const unsentOf = (project: string, handle: string): Kept | undefined => unsent.find((u) => keyed(u) === sendKey(project, handle));
-export const keepText = (u: Kept): void => writeUnsent(keepUnsent(unsent, u));
-export const discardText = (project: string, handle: string): void => {
-  if (unsentOf(project, handle) !== undefined) {
-    writeUnsent(dropUnsent(unsent, sendKey(project, handle)));
-  }
-};
+export const useUnsent = (): readonly Kept[] => useSyncExternalStore(subscribe, unsent.list);
+export const unsentOf = (project: string, handle: string): Kept | undefined => unsent.list().find((u) => keyed(u) === sendKey(project, handle));
+export const keepText = (u: Kept): void => writeUnsent((now) => keepUnsent(now, u));
+export const discardText = (project: string, handle: string): void => writeUnsent((now) => dropUnsent(now, sendKey(project, handle)));
+/** Drops the kept text only if it is still the one that was recorded. */
+export const dropRecorded = (project: string, handle: string, sent: string | undefined): void => writeUnsent((now) => afterRecorded(now, sendKey(project, handle), sent));
 
 /** The request whose change card is open: at the top of the panel (from a "sent" line), or in place of its Decided row. */
 export interface Changing {
@@ -150,7 +144,7 @@ export async function submit(project: string, handle: string, press: string, lab
     const note = [told, reply.warning ?? null].filter((n) => n !== null).join(" ");
     alive.delete(key);
     put({ ...base, phase: "sent", note: note === "" ? null : note });
-    discardText(project, handle);
+    dropRecorded(project, handle, press === "ack" || press === "dismiss" ? undefined : (text ?? press));
     return true;
   } catch (e) {
     alive.delete(key);

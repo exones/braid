@@ -51,6 +51,10 @@ try {
     await tap("/Decided ·/");
     await shot("f3-decided", `[...document.querySelectorAll("button")].find((b) => b.textContent.includes("Decided ·"))`);
     await shot("f4-changed-row", row("amber-kite-f012"));
+    await tap("/Change the answer of q-d015/"); // a programme's Close
+    await until(() => run(`document.querySelector("[data-facts]") !== null`));
+    await shot("f3-close-change", card);
+    await tap("/^Close$/");
     await tap("/Change the answer of bold-moss-f014/"); // tap 1
     await until(() => run(`document.querySelector("[data-facts]") !== null`));
     await shot("f2-change", card);

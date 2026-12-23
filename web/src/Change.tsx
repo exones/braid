@@ -1,14 +1,13 @@
 // The change card and the late card (0194/C, frames 2, 5 and 6 of the 0194/A mockups): a closed request takes a new answer.
 // What braid knows is read when the card opens, and the options can't be pressed until it is. The same card, red, holds a
 // text or an option kept for a question that closed before it arrived: nothing is sent without a tap.
-import { useEffect, useState, type FormEvent } from "react";
-import { UNDO_LINE, factRows, lateBanner, lateRows, refusedUnsent, thenLine, type FactRow } from "../../src/board/change.ts";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { REOPENS_LINE, UNDO_LINE, arrivedAs, factRows, fieldHint, keptTitle, lateBanner, lateRows, refusedUnsent, thenLine, type FactRow } from "../../src/board/change.ts";
 import type { AnswerFacts } from "../../src/board/answerfacts.ts";
-import { lateOnes, sendKey } from "../../src/board/sends.ts";
 import { ANSWER_MAX, factsOfAnswer } from "./api.ts";
 import { Sending, useRequestSend } from "./Close.tsx";
 import { CodeChip } from "./App.tsx";
-import { discardText, dropSend, keepText, noteOf, submit, unsentOf, type Kept } from "./sends.ts";
+import { discardText, dropRecorded, dropSend, keepText, noteOf, submit, unsentOf, type Kept } from "./sends.ts";
 
 const LETTERS = ["A", "B", "C", "D"] as const;
 const TONE: Readonly<Record<NonNullable<FactRow["tone"]>, string>> = { ok: "text-green-800", warn: "text-amber-800", bad: "font-semibold text-red-800" };
@@ -46,39 +45,61 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
   }, [project, handle, again, sending]);
   const facts = read.state === "ready" ? read.facts : null;
   // The record shows this very text as the user's answer: it arrived, though no reply did.
-  const arrived = late && facts !== null && kept !== undefined && lateOnes([kept], new Set(), [], new Map([[sendKey(project, handle), { by: facts.closed.by === "pm" ? "pm" : "user", answer: facts.closed.text ?? "", outcome: facts.outcome }]])).length === 0;
+  const arrived = !sending && facts !== null && kept !== undefined && (late || kept.refused !== undefined) && arrivedAs(kept, facts);
   useEffect(() => {
     if (arrived) {
       discardText(project, handle);
     }
   }, [arrived, project, handle]);
+  // Whether the card is still there when a send comes back.
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   // Not closed after all (it went to the PM, or its project's read failed): no card, and the text stays kept.
-  if (arrived || (late && read.state === "failed" && / is still open\b/.test(read.message))) {
+  if ((late && arrived) || (late && read.state === "failed" && / is still open\b/.test(read.message))) {
     return null;
   }
   const now = new Date();
-  const keep = (value: string, label: string, option: boolean) => keepText({ project, handle, send: value, label, option, text: subject.text, options: subject.options, question: kept?.question ?? null });
+  const keep = (value: string, label: string, option: boolean) => keepText({ project, handle, send: value, label, option, text: subject.text, options: subject.options, question: kept?.question ?? null, change: kept === undefined ? !late : kept.change === true });
   const press = async (value: string, label: string, option: boolean) => {
     if (facts === null || sending || value.trim() === "") {
       return;
     }
     keep(value, label, option);
+    const going = unsentOf(project, handle);
     const over = facts.closed.at;
-    const ok = await submit(project, handle, option ? value : "text", label, refresh, option ? undefined : value, over);
-    if (ok) {
-      onClose();
+    // Closed once recorded, unless more was typed meanwhile; a card closed meanwhile closes no other.
+    const done = () => {
+      if (shown.current && unsentOf(project, handle) === undefined) {
+        onClose();
+      }
+    };
+    if (await submit(project, handle, option ? value : "text", label, refresh, option ? undefined : value, over)) {
+      done();
       return;
     }
-    // Said in this card, not in the bottom line too; kept with the text.
     const after = await factsOfAnswer(project, handle).catch(() => null);
     const note = noteOf(project, handle);
-    dropSend({ project, handle });
-    if (after !== null) {
+    const refused = going === undefined ? undefined : refusedUnsent(going, note, after?.facts ?? null, over, new Date());
+    // Said in this card, not in the bottom line too; a card closed meanwhile leaves the line there.
+    if (shown.current || refused === null) {
+      dropSend({ project, handle });
+    }
+    if (after !== null && shown.current) {
       setRead({ state: "ready", facts: after.facts });
     }
+    if (refused === null) {
+      dropRecorded(project, handle, going?.send);
+      done();
+      return;
+    }
     const still = unsentOf(project, handle);
-    if (still !== undefined) {
-      keepText(refusedUnsent(still, note, after?.facts ?? null, over, new Date()));
+    if (still !== undefined && refused !== undefined) {
+      keepText(refused.refused === undefined ? still : { ...still, refused: refused.refused });
     }
   };
   const onSubmit = (e: FormEvent) => {
@@ -99,7 +120,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
         <span className={`rounded-full px-2 text-[11px] font-semibold ${late ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-600"}`}>{late ? "closed" : after ? "Answer after all" : "Change the answer"}</span>
         <span className="flex-1" />
         {!late && (
-          <button type="button" aria-label="Close" title="Close, leaving the answer as it is" onClick={() => { discardText(project, handle); onClose(); }} className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">
+          <button type="button" aria-label="Close" title="Close, leaving the answer as it is" onClick={onClose} className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">
             ▴
           </button>
         )}
@@ -133,16 +154,17 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
               <dd className={`min-w-0 break-words ${r.tone === null ? "" : TONE[r.tone]}`}>{r.text}</dd>
             </div>
           ))}
+          {facts?.reopens === true && <div className="mt-1.5 border-t border-slate-200 pt-1">{REOPENS_LINE}</div>}
           {showThen && then !== null && (
             <div className="mt-1.5 border-t border-slate-200 pt-1 font-semibold">
               {UNDO_LINE}
               <span className="block font-normal">{then}</span>
             </div>
           )}
-          {!late && facts !== null && !facts.had && after && <div className="mt-1.5 border-t border-slate-200 pt-1">It gets this as a normal answer.</div>}
+          {!late && facts !== null && !facts.had && after && facts.outcome !== "acknowledged" && <div className="mt-1.5 border-t border-slate-200 pt-1">It gets this as a normal answer.</div>}
         </dl>
       )}
-      {late && <div className="text-xs text-slate-500">{pressed !== null ? "Your answer, kept:" : "Your text, kept:"}</div>}
+      {late && <div className="text-xs text-slate-500">{keptTitle(pressed !== null, banner !== null || (pending !== null && at !== null))}</div>}
       {pressed !== null ? (
         <div className="mt-1.5 flex w-full items-baseline gap-2.5 rounded-lg border border-blue-600 px-3 py-2">
           <b className="rounded border border-slate-400 px-1.5 text-xs">{pressed.send}</b>
@@ -177,7 +199,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
             aria-label="The new answer"
             value={typed}
             maxLength={ANSWER_MAX}
-            placeholder={late ? "Your answer, in one line" : "Or type the new answer"}
+            placeholder={fieldHint(subject.options.length, late)}
             onChange={(e) => { setTyped(e.target.value); keep(e.target.value, e.target.value.trim(), false); }}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11 max-md:basis-full"
           />

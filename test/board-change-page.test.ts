@@ -120,3 +120,61 @@ test("a refused changed or late answer stays in its box with the refusal, also a
   const newer: any = { closed: { at: "2026-12-01T10:04:00.000Z", by: "pm", event: "answered", text: "A. Half-up", reason: null }, outcome: null };
   assert.match(Change.refusedUnsent(typed, note, newer, "2026-12-01T10:00:00.000Z", new Date("2026-12-01T10:05:00.000Z")).refused, /^the PM answered again at .*A\. Half-up.*was not recorded\.$/);
 });
+
+test("two tabs keep each other's text: each write starts from what is stored", () => {
+  const held = new Map<string, string>();
+  const storage = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => void held.set(k, v) };
+  const [a, b] = [sends.unsentStore(() => storage), sends.unsentStore(() => storage)];
+  const other = kept({ handle: "amber-lynx-4qpm", send: "in the other tab" });
+  a.change((now: any) => sends.keepUnsent(now, kept()));
+  b.change((now: any) => sends.keepUnsent(now, other));
+  assert.deepEqual(sends.unsentStore(() => storage).list().map((u: any) => u.send), [kept().send, "in the other tab"]);
+  a.change((now: any) => sends.dropUnsent(now, KEY));
+  assert.deepEqual(sends.unsentStore(() => storage).list().map((u: any) => u.send), ["in the other tab"]);
+  // A storage that can't be written: the tab keeps its own.
+  const full = sends.unsentStore(() => ({ getItem: () => null, setItem: () => { throw new Error("full"); } }));
+  full.change((now: any) => sends.keepUnsent(now, kept()));
+  full.change((now: any) => sends.keepUnsent(now, other));
+  assert.equal(full.list().length, 2);
+});
+
+test("a change that was recorded though its reply was lost isn't called refused", () => {
+  const read: any = { closed: { at: "2026-12-01T10:04:00.000Z", by: "user", event: "answered", text: "B. Banker's", reason: null }, outcome: null };
+  const over = "2026-12-01T10:00:00.000Z";
+  const at = new Date("2026-12-01T10:05:00.000Z");
+  const pressed = kept({ send: "B", label: "B · Banker's", option: true });
+  assert.equal(Change.refusedUnsent(pressed, "no reply", read, over, at), null);
+  // A lone letter typed in the field is recorded as that option too.
+  assert.equal(Change.refusedUnsent(kept({ send: "b", label: "b" }), "no reply", read, over, at), null);
+  assert.deepEqual(sends.lateOnes([kept({ send: "b" })], new Set(), [], new Map([[KEY, { by: "user", answer: "B. Banker's", outcome: null }]])), []);
+  assert.match(Change.refusedUnsent(pressed, "no reply", { ...read, closed: { ...read.closed, by: "pm" } }, over, at).refused, /was not recorded/);
+});
+
+test("closing a change card keeps its text, which is no late card; a change that then fails is said at the bottom", () => {
+  const draft = kept({ change: true, question: null });
+  assert.deepEqual(sends.lateOnes(sends.parseUnsent(JSON.stringify([draft])), new Set(), [], new Map()), [], "after a reload");
+  const failed = { project: "p", handle: "calm-otter-7k2m", press: "text", label: "Half-up", started: 0, phase: "failed", note: "the board said no", gone: 1, change: true };
+  assert.deepEqual(sends.noticesOf([failed], [draft], null), [failed]);
+  assert.deepEqual(sends.noticesOf([failed], [draft], KEY), [], "its open card says it");
+  assert.deepEqual(sends.noticesOf([failed], [kept()], null), [], "its late card says it");
+  assert.equal(sends.goneLine(failed, { by: "user", answer: "A. Half-up", outcome: null }), "your change “Half-up” was not confirmed: the board said no");
+});
+
+test("only the recorded text goes: what was typed meanwhile, or before an acknowledgement, stays", () => {
+  const list = [kept({ send: "typed while the send was on its way" })];
+  assert.deepEqual(sends.afterRecorded(list, KEY, "A"), list);
+  assert.deepEqual(sends.afterRecorded(list, KEY, undefined), list);
+  assert.deepEqual(sends.afterRecorded(list, KEY, list[0].send), []);
+});
+
+test("the card of a programme's Close says that another answer reopens it, and the hints follow the frames", async () => {
+  const facts = async (text: string): Promise<any> => {
+    const r = Rec.newRecord({ id: "pm/launch", by: "pm", kind: "decision", text: "launch is finished: close it?", at: "2026-12-01T10:00:00.000Z", thread: null, code: "q-c001", options: ["Close", "Not yet"], key: "programme-close" });
+    return Facts.answerFacts({ ...r, state: "answered", events: [...r.events, { event: "answered", at: "2026-12-01T10:01:00.000Z", by: "user", text }] }, reads);
+  };
+  assert.equal((await facts("A. Close")).reopens, true);
+  assert.equal((await facts("B. Not yet")).reopens, undefined);
+  assert.deepEqual([Change.keptTitle(false, false), Change.keptTitle(false, true), Change.keptTitle(true, true)], ["Your text, not sent:", "Your text, kept:", "Your answer, kept:"]);
+  assert.equal(Change.fieldHint(0, false), "The new answer, in one line");
+});
+
