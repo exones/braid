@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-23T22:47:50.973Z",
       "reason": "live check at 77096a86 is running"
+    },
+    {
+      "event": "met",
+      "at": "2026-12-23T21:40:13.858Z",
+      "by": "board",
+      "text": "PR #724 merged"
     }
   ]
 }
