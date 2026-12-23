@@ -19,6 +19,7 @@ import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadReco
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
+import { timedOut } from "../board/timeout.js";
 import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
 import { parse, readText, str } from "./edit.js";
@@ -60,6 +61,18 @@ export function must(cwd: string, args: readonly string[], what: string): string
   }
   return r.stdout.trim();
 }
+
+/** Whether `gh` only reads with these arguments. Anything else, a merge or a comment, is not. */
+const onlyReads = (args: readonly string[]): boolean =>
+  (args[0] === "pr" && (args[1] === "view" || args[1] === "list" || args[1] === "checks")) ||
+  (args[0] === "api" && args[1] === "graphql" && args.some((a) => a.startsWith("query=query"))) ||
+  (args[0] === "api" && args.length === 2);
+
+/** `run`, with a read that timed out tried once more (idea 2026-12-23-93kv). A write is never repeated. */
+export const retryingReads = (run: GhRunner): GhRunner => (root, args) => {
+  const r = run(root, args);
+  return r.error !== undefined && timedOut(r.error) && onlyReads(args) ? run(root, args) : r;
+};
 
 export function gh(run: GhRunner, root: string, args: readonly string[], what: string): string {
   const r = run(root, args);
@@ -599,8 +612,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     throw new UsageError("braid accept --log: the log text must not be empty");
   }
 
-  const run = opts.gh ?? runGh;
-  const w = await read(root, number, "accept", { ...opts, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
+  const run = retryingReads(opts.gh ?? runGh);
+  const w = await read(root, number, "accept", { ...opts, gh: run, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
   const t = target(w, m[2] ?? null);
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));
@@ -686,7 +699,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       }
       return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
     }
-    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
+    const open = w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ");
+    // None open: a strand's PR merged after this one.
+    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} ${open === "" ? "before its strands were all merged" : `while strands were open (${open})`}, so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }
   if (head === undefined) {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is open; give the reviewed head with --head <sha>; nothing changed`);

@@ -140,8 +140,8 @@ function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
     (p.live?.still ?? []).map((s) => ({ item: s.item, kind: p.targets?.find((t) => t.thread === s.thread)?.kind ?? "child", thread: s.thread, link: t3.links?.get(s.thread) ?? null }));
   const running = unique([...sorted.flatMap((p) => runningOf(p.braid, t3)), ...sorted.filter((p) => !stale(p)).flatMap(seen)]);
   const still = unique([...running, ...sorted.flatMap(seen)]);
-  // Unknown: a look that saw threads and wasn't renewed, or the board stopped threads and hasn't looked since.
-  const blind = sorted.some((p) => (stale(p) && seen(p).length > 0) || (p.stop !== undefined && p.live === undefined));
+  // Unknown: a thread T3 wasn't asked about yet or that is left out for a remembered "no such thread", a look that saw threads and wasn't renewed, or the board stopped threads and hasn't looked since.
+  const blind = sorted.some((p) => t3.unasked?.has(p.braid) === true || t3.remembered?.has(p.braid) === true || (stale(p) && seen(p).length > 0) || (p.stop !== undefined && p.live === undefined));
   const sending = sorted.some((p) => p.replies === undefined || p.replies.sending === true);
   const released = sorted.filter((p) => p.heldAll === undefined);
   const releasedThreads = unique(released.flatMap((p) => (p.targets ?? []).filter((t) => t.kind !== "pm")));

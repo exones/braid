@@ -1,6 +1,7 @@
 // Asynchronous Git for the board's reads: the server keeps answering requests while `git` runs. The
 // synchronous readers stay for the CLI commands.
-import { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { runProcess } from "./offthread.js";
 import { traceEnd, traceProcess } from "./processtrace.js";
 
 export interface GitOut {
@@ -116,19 +117,13 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
     inTurn(
       () =>
         new Promise<GitOut>((done) => {
-          const child = execFile(
+          runProcess(
             "git",
             [...CONFIG, ...args],
             { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
-            (error, stdout, stderr) => {
-              const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
-              done({ status: code, stdout, stderr });
-            },
+            input,
+            (error, stdout, stderr) => done({ status: error === null ? 0 : typeof error.code === "number" ? error.code : null, stdout, stderr }),
           );
-          if (input !== undefined) {
-            child.stdin?.on("error", () => {});
-            child.stdin?.end(input);
-          }
         }),
     ),
   );
@@ -150,33 +145,19 @@ export function catBatchChecked(root: string, specs: readonly string[], timeoutM
   }
   traceProcess("git", ["cat-file", "--batch"]);
   spy?.(["cat-file", "--batch"]);
-  return Promise.resolve(before?.(["cat-file", "--batch"])).then(() => catBatchRun(root, specs, timeoutMs, command));
+  return Promise.resolve(before?.(["cat-file", "--batch"])).then(() => inTurn(() => catBatchRun(root, specs, timeoutMs, command)));
 }
 
 function catBatchRun(root: string, specs: readonly string[], timeoutMs: number, command: readonly string[]): Promise<(string | null)[] | null> {
   return new Promise((done, reject) => {
-    let failed = false;
-    const child = spawn(command[0] ?? "git", command.slice(1), { cwd: root, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
-    const chunks: Buffer[] = [];
     // A hung git ends the read with an error (the board shows it) instead of waiting forever.
-    const timer = setTimeout(() => {
-      failed = true;
-      child.kill();
-      reject(new Error(`git cat-file --batch timed out after ${timeoutMs} ms`));
-    }, timeoutMs);
-    child.stdout.on("data", (c: Buffer) => chunks.push(c));
-    child.stdin.on("error", () => {});
-    child.on("error", () => {
-      clearTimeout(timer);
-      done(null);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (!failed) {
-        done(code === 0 ? parseBatch(Buffer.concat(chunks), specs.length) : null);
+    runProcess(command[0] ?? "git", command.slice(1), { cwd: root, encoding: "buffer", maxBuffer: Number.POSITIVE_INFINITY, timeout: timeoutMs, windowsHide: true }, `${specs.join("\n")}\n`, (error, stdout) => {
+      if (error?.killed === true) {
+        reject(new Error(`git cat-file --batch timed out after ${timeoutMs} ms`));
+        return;
       }
+      done(error === null ? parseBatch(stdout, specs.length) : null);
     });
-    child.stdin.end(`${specs.join("\n")}\n`);
   });
 }
 

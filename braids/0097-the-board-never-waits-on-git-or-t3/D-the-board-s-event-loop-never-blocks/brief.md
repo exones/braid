@@ -43,17 +43,29 @@ Expected size: about 400 lines in 9 files.
 
 ## Completion
 
-- [ ] The board logs its event-loop delay (p99 and max) once a minute
+- [x] The board logs its event-loop delay (p99 and max) once a minute
   Proof: a test with a fake clock and a blocking step shows the line; the live board's log shows the lines during the load run below.
-- [ ] No synchronous `git`, `gh` or `t3` spawn and no synchronous file read of a static file remains on the board's request or refresh path
+- [x] No synchronous `git`, `gh` or `t3` spawn and no synchronous file read of a static file remains on the board's request or refresh path
   Proof: a test runs a board refresh and a page request with `spyOnGit` and a gh/t3 runner spy that flag synchronous calls (`noteSyncGit`), and finds none; it fails on main. `rg` over `src/board` and `src/commands/board.ts` lists the remaining `Sync(` calls with why each is off those paths.
-- [ ] With three gates running, the board's event-loop delay stays under 200 ms at p99, and `/`, `/api/projects`, `/api/all` and `/api/metrics` answer within 1 s at p99, over 15 minutes of real 30 s refreshes
-  Proof: an isolated board on a copy of the real projects' data (as 0141 did; never the user's service), on main and on this branch, same data, same three gates (`npm run verify` in three separate scratch checkouts), each run 15 minutes, with a readiness table per side (CPU load band, gates running, refreshes seen, T3 signed in); request latencies by a probe every 2 s and the loop-delay lines from the log. A known bad case first: the probe sees a deliberate 2 s blocking step.
-- [ ] Failed-thread reads run at most 6 at a time, and the CLI path doesn't ask again about a thread T3 says it doesn't have
+
+The load measurement (three gates running) moved word for word to 0097's own brief, by the user's answer humble-tiger-7wib. Nothing of 0097/D goes into `main` before it is met, also not in an early PR.
+
+- [x] Failed-thread reads run at most 6 at a time, and the CLI path doesn't ask again about a thread T3 says it doesn't have
   Proof: tests count concurrent `thread show` calls for 20 newly failed threads (at most 6), and calls for a deleted thread across three reads (one); both fail on main.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the `verify` checks of PR #676 at its final head.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Measure what holds the loop today, on an isolated board over copied data (`run/prepare.mjs`, `run/board.mjs`, `run/probe.mjs`), then a CPU profile.
+2. `src/braids/offthread.ts` with its worker: `execFile` in a worker thread, turned on only by a real `braid board` run; elsewhere the same call runs on the main thread as before. `gitAsync` and `catBatch` (now under the same cap of 4), `runGhAsync`, `runT3` and `runTailscale` go through it.
+3. The two synchronous writes and reads left in the refresh's steps become asynchronous: the snooze teller's record (`writeTold`) and the size valve's hand-off lookup (`newestHandoff`).
+4. Static files are read asynchronously; the board's service log gets the loop delay each minute (`src/board/loop-delay.ts`).
+5. d1zk in `src/board/t3.ts`; zqfe is already capped at 4 on main, so only a test pins it.
+6. Three gates and 15-minute runs, main and branch interleaved, each side twice.
+
+The Go, Hold, queue and close actions keep their synchronous reads and writes (shared with the CLI): listed in report.md for 0097/E.

@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { gitAsync } from "../braids/gitio.js";
+import { processesOffThread } from "../braids/offthread.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
-import { stat } from "node:fs/promises";
+import { existsSync, watch, type FSWatcher } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
@@ -60,7 +61,7 @@ import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { gitDirsByFiles } from "../braids/repo.js";
-import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
+import { FIRST_SHOWS, IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { notifyLine } from "./notify.js";
@@ -78,6 +79,7 @@ import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
 import { itemFacts } from "../board/item-facts.js";
 import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, sampleMetrics, warmMetrics } from "../board/metrics.js";
+import { logLoopDelay } from "../board/loop-delay.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -97,11 +99,38 @@ export function defaultWebDir(): string {
 
 interface Reply {
   readonly status: number;
-  readonly body: string;
+  readonly body: string | Buffer;
 }
 
 function json(status: number, body: unknown): Reply {
   return { status, body: JSON.stringify(body) };
+}
+
+/** The bytes of answers asked for again unchanged, by the value they say: turning megabytes into JSON holds the event loop, so it is done once per value (0097/D). */
+const written = new WeakMap<object, Buffer>();
+function bytesOf(value: object): Buffer {
+  const bytes = written.get(value) ?? Buffer.from(JSON.stringify(value));
+  written.set(value, bytes);
+  return bytes;
+}
+
+/** Each project's entry in the project list as JSON without its age, the one part that isn't of its snapshot. */
+const infos = new WeakMap<object, { readonly of: readonly unknown[]; readonly text: string }>();
+/** `projectInfo` of each project as a JSON list: the inbox in it is most of the bytes, so an entry is written once per snapshot (0097/D). */
+function infosJson(all: readonly Held[], now: number): string {
+  const one = (h: Held): string => {
+    if (h.board === undefined) {
+      return JSON.stringify(projectInfo(h, now));
+    }
+    const of = [h.name, h.readAt, h.failure];
+    let had = infos.get(h.board);
+    if (had === undefined || !had.of.every((x, i) => x === of[i])) {
+      had = { of, text: JSON.stringify({ ...projectInfo(h, now), ageMs: undefined }).slice(0, -1) };
+      infos.set(h.board, had);
+    }
+    return `${had.text},"ageMs":${h.readAt === null ? "null" : Math.max(0, now - h.readAt)}}`;
+  };
+  return `[${all.map(one).join(",")}]`;
 }
 
 /** Where the board gets its data: the repository, `gh` and `t3`, or the built-in samples. */
@@ -116,7 +145,7 @@ export interface Sources {
   t3(prs?: PrChecks): Promise<T3>;
   signals(github: Github): ReadSignals | Promise<ReadSignals>;
   /** Adds the PRs of accepted items that `github` lacks (0167); absent: none are added. */
-  accepted?(github: Github, lifecycle: ReadSignals["lifecycle"]): Github | Promise<Github>;
+  accepted?(github: Github, lifecycle: ReadSignals["lifecycle"], braids: readonly Braid[]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
   /** Fetches `braid-requests` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
@@ -648,7 +677,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
   const signed = hub?.project(root);
-  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, ...(prs === undefined ? {} : { prs }) });
+  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, firstShows: FIRST_SHOWS, ...(prs === undefined ? {} : { prs }) });
   // The working tree as the last read saw it: one read serves the braids, the readiness check and the item pages.
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
@@ -662,7 +691,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     github: () => readGithubAsync(root, gh),
     t3: (prs) => (signed?.read(() => cli(prs), prs) ?? cli(prs)).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
     signals: (github) => readSignalsAsync(root, github),
-    accepted: (github, lifecycle) => withAcceptedPrsAsync(root, github, lifecycle ?? new Map(), gh),
+    accepted: (github, lifecycle, braids) => withAcceptedPrsAsync(root, github, lifecycle ?? new Map(), gh, braids),
     fetchRequests: () => fetchBranchAsync(root, REQUESTS),
     plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
@@ -852,7 +881,7 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
   });
   try {
     const out = await postAction(req, url, listener, pick);
-    const why = out.status === 200 ? "" : `: ${String((JSON.parse(out.body) as { error?: unknown }).error ?? "")}`;
+    const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
     log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
     return out;
   } catch (error) {
@@ -1180,6 +1209,19 @@ export function startBoardWith(
   };
   setTimeout(warm, 0).unref();
   const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
+  /** The cards, programmes and questions of `/api/all` as last combined, for the projects and the snapshots they came from: they change only with a refresh, and each open page asks for them. */
+  let combined: { readonly of: readonly unknown[]; readonly rest: object }[] = [];
+  const combinedOf = (all: readonly Held[]): object => {
+    const of = all.flatMap((h) => [h.name, h.board]);
+    const had = combined.find((c) => c.of.length === of.length && c.of.every((x, i) => x === of[i]));
+    if (had !== undefined) {
+      return had.rest;
+    }
+    const { projects: _projects, remote: _remote, missing: _missing, ...rest } = combine(all, false);
+    // A few selections of projects at once; one whose snapshot was replaced goes with the next ones.
+    combined = [{ of, rest }, ...combined].slice(0, 4);
+    return rest;
+  };
   /** Answers `/api/board`, `/api/item`, `/api/all` and `/api/projects` from the snapshots: nothing is read from GitHub or T3 here. */
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
@@ -1195,9 +1237,13 @@ export function startBoardWith(
       await Promise.all(chosen.map(([, f]) => f.ready(fresh)));
       const now = Date.now();
       const all = await Promise.all(chosen.map(([n, f]) => held(n, f)));
-      return url.pathname === "/api/all"
-        ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
-        : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
+      const own = `{"remote":${remote},"projects":${infosJson(all, now)}`;
+      if (url.pathname === "/api/projects") {
+        return { status: 200, body: `${own}}` };
+      }
+      // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
+      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
+      return { status: 200, body: Buffer.concat([Buffer.from(`${own},${head.slice(1, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
@@ -1206,7 +1252,7 @@ export function startBoardWith(
       if (sample()) {
         return json(200, sampleMetrics(url.pathname, url.searchParams.get("group")));
       }
-      return json(200, kept(answerKey(url.pathname, url.searchParams), fresh, () => {
+      const view: unknown = kept<unknown>(answerKey(url.pathname, url.searchParams), fresh, () => {
         if (url.pathname === "/api/metrics/control") {
           return metricsControl(url.searchParams.get("baseline"));
         }
@@ -1216,8 +1262,9 @@ export function startBoardWith(
         if (url.pathname === "/api/metrics/drill") {
           return metricsDrill(programme, days, url.searchParams.get("group"), url.searchParams.get("provider"));
         }
-        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1" });
-      }));
+        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1", reuse: !fresh });
+      });
+      return typeof view === "object" && view !== null ? { status: 200, body: bytesOf(view) } : json(200, view);
     }
     if (url.pathname !== "/api/board" && url.pathname !== "/api/item") {
       return json(404, { error: "no such endpoint" });
@@ -1350,11 +1397,13 @@ export function startBoardWith(
         return;
       }
       const file = resolve(base, `.${decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname)}`);
-      if (!file.startsWith(base + sep) || !existsSync(file) || !statSync(file).isFile()) {
+      // A missing file, or a folder: not found.
+      const content = file.startsWith(base + sep) ? await readFile(file).catch(() => null) : null;
+      if (content === null) {
         res.writeHead(404, { "content-type": "text/plain" }).end("not found");
         return;
       }
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(content);
     } catch {
       if (!res.headersSent) {
         res.writeHead(500, { "content-type": "text/plain" });
@@ -1636,6 +1685,12 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   const webDir = defaultWebDir();
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");
+  }
+  if (!demo) {
+    processesOffThread();
+  }
+  if (service || process.env["BRAID_BOARD_TIMINGS"] === "1") {
+    logLoopDelay((line) => void process.stderr.write(line));
   }
   const gh = run.gh ?? runGhAsync;
   const t3 = run.t3 ?? runT3;

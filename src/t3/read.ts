@@ -7,7 +7,7 @@ import { listProject, pendingQuestions, projectIdAt } from "../board/t3-mcp.js";
 import { loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type Where } from "../board/t3.js";
+import { CANCELLED, readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -132,8 +132,8 @@ export const defaultSignIn = (signIn: SignIn | null | undefined, run: unknown, s
  * The CLI's T3 read: over the sign-in first (`signIn`, none when absent or null), then `readT3` with the `t3` command line. A read that was
  * cancelled starts no fallback. `BRAID_T3_TIMING=1` prints how long the read took and by which way; a sign-in that failed says why, once.
  */
-export async function readSnapshot(root: string, options: T3Options & { readonly signIn?: SignIn | null } = {}): Promise<T3> {
-  const { signIn, ...rest } = options;
+export async function readSnapshot(root: string, options: T3Options & { readonly signIn?: SignIn | null; readonly fallbackReviews?: () => NonNullable<T3Options["reviews"]> } = {}): Promise<T3> {
+  const { signIn, fallbackReviews, ...rest } = options;
   const began = performance.now();
   const timing = process.env["BRAID_T3_TIMING"] === "1";
   const say = (way: string): void => {
@@ -155,7 +155,51 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
       delete options.tally.checks;
     }
   }
-  const out = await readT3(root, rest);
+  // The records the t3 command line asks about may be fewer than the signed read takes along (it needs no `show` for an idle one).
+  const out = await readT3(root, fallbackReviews === undefined ? rest : { ...rest, reviews: fallbackReviews() });
   say("the t3 command line");
   return out;
+}
+
+/**
+ * A `T3Runner` that answers `thread show <id> --json` over the stored sign-in (`t3_thread_read`, milliseconds) and every other call with `fallback`
+ * (`braid clean`, 0097/B). T3 not knowing a thread answers as the command line's "thread … not found"; with no sign-in every call goes to `fallback`.
+ * A call after `signal` aborted starts nothing and gives no answer. The sign-in is asked once, however many threads are shown.
+ */
+export function signedShowRunner(signIn: SignIn | null, fallback: T3Runner, signal?: AbortSignal): T3Runner {
+  if (signIn === null) {
+    return fallback;
+  }
+  let client: Promise<McpClient | null> | undefined;
+  return async (root, args, input, options) => {
+    if (input !== undefined || args[0] !== "thread" || args[1] !== "show" || args[2] === undefined) {
+      return fallback(root, args, input, options);
+    }
+    const stop = signal ?? options?.signal ?? new AbortController().signal;
+    if (stop.aborted) {
+      return CANCELLED;
+    }
+    client ??= signIn(stop).catch(() => null);
+    const c = await client;
+    if (c === null) {
+      return fallback(root, args, input, options);
+    }
+    if (stop.aborted) {
+      return CANCELLED;
+    }
+    try {
+      const out = obj(await c.callTool("t3_thread_read", { threadId: args[2], limit: 1, runLimit: 1, maxCharsPerItem: 1 }));
+      const thread = obj(out?.["thread"]);
+      if (thread === null) {
+        // Only `thread_not_found` says there is no such thread; an answer without one is no answer.
+        return { status: null, stdout: "", stderr: "", error: new Error("T3 MCP tool t3_thread_read: no thread") };
+      }
+      return { status: 0, stdout: JSON.stringify({ thread }), stderr: "" };
+    } catch (error) {
+      if (error instanceof McpError && error.code === "thread_not_found") {
+        return { status: 1, stdout: "", stderr: `thread ${args[2]} not found` };
+      }
+      return { status: null, stdout: "", stderr: "", error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  };
 }

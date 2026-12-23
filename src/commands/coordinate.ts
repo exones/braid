@@ -10,7 +10,7 @@ import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branche
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
@@ -202,10 +202,13 @@ export interface World {
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
+  // A read for one braid looks up PRs only for it and what it depends on; `facts` and `pr wait` take only that braid's branch from the read.
+  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4) ?? (command === "facts" || command === "pr wait" ? number : undefined);
+  let loaded: readonly Braid[] = [];
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => loadLiveBraids(root, undefined, undefined, skipped),
+      braids: () => (loaded = loadLiveBraids(root, undefined, undefined, skipped)),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
@@ -221,7 +224,7 @@ export async function read(root: string, number: string, command: string, src: S
       },
       // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
       // act share this read, some with a cache age of their own, and never do.
-      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
+      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh, { braids: loaded }),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -247,7 +250,8 @@ export async function read(root: string, number: string, command: string, src: S
       card = c;
     }
   }
-  if (src.agentsOf === undefined && src.braidOf === undefined) {
+  // A narrowed read looked up one braid's PRs only: another braid's merged item may read as not merged, so it commits no alarms.
+  if (only === undefined) {
     sig.commit(alarms);
   }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
@@ -287,11 +291,11 @@ export async function readItem(root: string, number: string, command: string, sr
   progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
   // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.
   // Without the list (no sign-in), or for a record it doesn't show, the `show` is asked as before.
-  const ask = async (): Promise<ReviewRecord[]> => {
+  const ask = async (signal: AbortSignal): Promise<ReviewRecord[]> => {
     if (others.length === 0) {
       return mine;
     }
-    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads();
+    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads(signal);
     if ("why" in rows) {
       progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
       return [...mine, ...others];
@@ -301,7 +305,13 @@ export async function readItem(root: string, number: string, command: string, sr
     return [...mine, ...others.filter((r) => !idle.has(r.thread))];
   };
   const run = src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
-  const t3Read = withinLimit((signal) => readT3(root, { run, reviews: ask(), signal }), src.t3Limit ?? T3_LIMIT_MS);
+  const signIn = defaultSignIn(src.signIn, src.t3, src.signInStore);
+  // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
+  // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
+  const t3Read = withinLimit(
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), signal, signIn }),
+    src.t3Limit ?? T3_LIMIT_MS,
+  );
   t3Read.catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);
@@ -317,7 +327,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);

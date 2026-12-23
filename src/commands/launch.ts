@@ -155,7 +155,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", opts.src), root);
+    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", { ...(opts.src ?? {}), braidOf: number }), root);
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
@@ -239,14 +239,17 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
   if (thread === undefined || thread === "") {
     throw new UsageError(`braid launch --role sprinter needs --thread <the PM's thread id>; nothing was started`);
   }
-  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone.
-  const braids = live(root, loadKnownBraids(root), gh);
-  const inFlight = [
+  const fixes = [
     ...new Set(
       loadReviews(root)
         .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
         .map((r) => r.id),
     ),
+  ];
+  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone. Only the fixes are read.
+  const braids = live(root, loadKnownBraids(root).filter((b) => fixes.includes(b.number)), gh);
+  const inFlight = [
+    ...fixes,
   ].filter((fixId) => {
     // A dropped fix frees its slot like a merged one (0162/A): `finished`.
     const b = braids.find((x) => x.number === fixId);

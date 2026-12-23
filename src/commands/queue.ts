@@ -546,7 +546,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
   if (p.plan.queue.length === 0 && old(p.plan).length === 0) {
     return { stdout: "", stderr: `the line of pm/${p.slug} is empty; nothing taken\n` };
   }
-  const check = startableCheck(root, opts);
+  const check = startableCheck(root, aboutOf(p.plan), opts);
   let first: QueueEntry | undefined;
   let skipped: Skipped[] = [];
   let rest: Request[] = [];
@@ -589,7 +589,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
  */
 function takeNamed(root: string, id: string, slug: string | undefined, opts: QueueOptions): Said {
   const p = programmeOf(root, id, slug);
-  const check = startableCheck(root, opts);
+  const check = startableCheck(root, aboutOf(p.plan), opts);
   const now = (opts.now ?? (() => new Date()))();
   const n = isRow(id) ? (p.plan.rows.find((r) => r.row === id)?.braid ?? null) : id;
   if (n === null) {
@@ -617,11 +617,31 @@ function takeNamed(root: string, id: string, slug: string | undefined, opts: Que
   return { stdout: `${n}\n`, stderr: `took ${n} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${n} --at 1\n${goOf(n, check.braid(n), p.slug, `it is out of the line of pm/${p.slug}`)}${behindNote(w, p.slug)}` };
 }
 
-/** Why a braid of the line can't start now, or null when it can, and the braid as every reader sees it: read once, then a lookup per braid. */
-function startableCheck(root: string, opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
+/** The braids a take can decide about or print: the programme's rows and the braids in its line. */
+const aboutOf = (plan: Plan): string[] => [...plan.rows, ...plan.queue].flatMap((e) => (e.braid === null ? [] : [e.braid]));
+
+/**
+ * Why a braid of the line can't start now, or null when it can, and the braid as every reader sees it: `about` and what they
+ * depend on are read once. A braid the plan got after that read is read when it is asked about.
+ */
+function startableCheck(root: string, about: readonly string[], opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const limited = (opts.limited ?? (() => coordinatorLimited(root)))();
-  const braids = live(root, loadKnownBraids(root), opts.gh ?? runGh);
-  return startableWhy(braids, holdsAt(root, readPlansSync(root), braids.map((b) => b.number), (opts.now ?? (() => new Date()))()), limited);
+  const known = loadKnownBraids(root);
+  const wanted = new Set(about);
+  const read = (): ReturnType<typeof startableWhy> => {
+    const deps = known.filter((b) => wanted.has(b.number)).flatMap((b) => b.brief.dependencies.map((d) => d.slice(0, 4)));
+    const braids = live(root, known.filter((b) => wanted.has(b.number) || deps.includes(b.number)), opts.gh ?? runGh);
+    return startableWhy(braids, holdsAt(root, readPlansSync(root), braids.map((b) => b.number), (opts.now ?? (() => new Date()))()), limited);
+  };
+  let checked = read();
+  const fresh = (braid: string): ReturnType<typeof startableWhy> => {
+    if (!wanted.has(braid)) {
+      wanted.add(braid);
+      checked = read();
+    }
+    return checked;
+  };
+  return { why: (braid, row) => fresh(braid).why(braid, row), braid: (braid) => fresh(braid).braid(braid) };
 }
 
 /** The checks of `--take` over braids already read (their statuses live) and the holds over them; the queue wake names the first braid they pass. */

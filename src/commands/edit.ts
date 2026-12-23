@@ -9,7 +9,7 @@ import { braidBranches, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { gitSync } from "../braids/gitio.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
 import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
@@ -83,7 +83,7 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
   const number = id.slice(0, 4);
   const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh), life, gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh), lifeOf(life, braid === undefined ? [] : [braid]), gh, { braids: braid === undefined ? [] : [braid] });
   if (github.status.state !== "ok") {
     throw new UsageError(`${id}: --status Done needs its merged PR, and GitHub could not be read (${github.status.reason}); nothing changed`);
   }

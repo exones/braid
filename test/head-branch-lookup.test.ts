@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { beforeEach } from "node:test";
-import { git, load, resetGithubMemory, scratch, statusCommand, world } from "./support/done-fixtures.ts";
+import { acceptCommand, git, load, ok, resetGithubMemory, scratch, statusCommand, world } from "./support/done-fixtures.ts";
 
 const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, e: object) => unknown };
 
@@ -154,4 +154,72 @@ test("braid status remembers a missed lookup for the next run", () => {
   };
   assert.equal(run(), "2", "both started items are asked");
   assert.equal(run(), "0", "the second run reads the misses from .braid");
+});
+
+// A braid with strands: an early PR from the braid branch into main (#4), then its strand's PR (#5), then its final PR (#9).
+const MERGED = [
+  { number: 4, url: "u/4", state: "MERGED", headRefName: "braid/0001-alpha", mergedAt: "2026-11-28T10:00:00Z" },
+  { number: 5, url: "u/5", state: "MERGED", headRefName: "braid/0001/A-first", mergedAt: "2026-11-29T10:00:00Z" },
+  { number: 9, url: "u/9", state: "MERGED", headRefName: "braid/0001-alpha", mergedAt: "2026-11-30T10:00:00Z" },
+];
+
+/** The world with all of `merged` gone from the full PR list, and `kept` as the head-branch hits of an earlier run. */
+function left(merged: readonly number[], kept: readonly number[]) {
+  const w = world();
+  for (const [id, branch] of [["0001", "braid/0001-alpha"], ["0001/A", "braid/0001/A-first"]] as const) {
+    recordEvent(w.root, id, { kind: "started", at: "2026-11-27T10:00:00Z", thread: "mcp:t", branch });
+  }
+  const hits = MERGED.filter((p) => kept.includes(p.number)).map((p) => {
+    const id = p.number === 5 ? "0001/A" : "0001";
+    const pr = { number: p.number, url: p.url, state: "merged", checks: "passing", branch: p.headRefName, mergedAt: p.mergedAt };
+    return [`${id} ${p.headRefName}`, { at: Date.now() - 60 * 60_000, pr }];
+  });
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  writeFileSync(join(w.root, ".braid", "head-lookups.json"), JSON.stringify(Object.fromEntries(hits)));
+  const asked: string[] = [];
+  const there = MERGED.filter((p) => merged.includes(p.number));
+  const gh = fullList((_r, a) => {
+    if (a[1] === "list") {
+      const head = a.includes("--head") ? a[a.indexOf("--head") + 1] : undefined;
+      if (head !== undefined) {
+        asked.push(head);
+      }
+      return ok(head === undefined ? [] : there.filter((p) => p.headRefName === head));
+    }
+    if (a[1] === "view") {
+      return ok(there.find((p) => p.number === Number(a[2])));
+    }
+    return ok("");
+  });
+  resetGithubMemory();
+  return { w, gh, asked };
+}
+const accept = (p: ReturnType<typeof left>) => acceptCommand(p.w.root, ["0001", "--thread", "mcp:launch:abcdef0123"], { ...p.w.opts, gh: p.gh });
+
+test("a kept early PR doesn't hide the final PR from accept", async () => {
+  const p = left([4, 5, 9], [4]);
+  assert.match(await accept(p), /0001 is Done: PR #9 is merged/);
+});
+
+test("a kept early PR doesn't hide the final PR from list", () => {
+  const p = left([4, 5, 9], [4, 5]);
+  assert.match(listBraids(p.w.root, p.gh), /^0001 +Done/m);
+  assert.deepEqual(p.asked, ["braid/0001-alpha"]);
+});
+
+test("with only the early PR merged the braid stays Working, and accept names what is in the way", async () => {
+  const p = left([4, 5], [4, 5]);
+  assert.match(listBraids(p.w.root, p.gh), /^0001 +Working/m);
+  await assert.rejects(accept(p), /PR #4 merged into main before its strands were all merged, so it doesn't make 0001 Done/);
+});
+
+test("accept names the strands still open next to an early PR", async () => {
+  const p = left([4], [4]);
+  await assert.rejects(accept(p), /PR #4 merged into main while strands were open \(0001\/A\)/);
+});
+
+test("a kept final PR makes the braid Done with no call", () => {
+  const p = left([4, 5, 9], [9, 5]);
+  assert.match(listBraids(p.w.root, p.gh), /^0001 +Done/m);
+  assert.deepEqual(p.asked, []);
 });

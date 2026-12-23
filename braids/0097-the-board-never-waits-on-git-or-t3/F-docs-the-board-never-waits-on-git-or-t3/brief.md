@@ -3,7 +3,7 @@ id: '0097/F'
 title: "Docs: The board never waits on git or t3"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L']
+dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L', '0097/M', '0097/N']
 order: 60
 ---
 
@@ -21,6 +21,7 @@ Expected size: about 80 lines in 5 files.
 ## Change
 
 - Bring the docs from `BRAID.md` `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (why the CLI reads T3 over the sign-in, why the board doesn't await a first read), help text.
+- `docs/board.md`, from 0097/L's review: say that `braid status <n>` looks up the PRs of the whole project, also when it shows one braid.
 - List in report.md each doc checked as updated or unchanged.
 
 ## Already decided

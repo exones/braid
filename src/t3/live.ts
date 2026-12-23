@@ -55,7 +55,7 @@ export async function liveThreads(client: McpClient): Promise<Live> {
 }
 
 /** Every thread T3 knows (subagents included, any status) as list rows, or why it can't be read this way. */
-export type ListThreads = () => Promise<readonly Json[] | { readonly why: string }>;
+export type ListThreads = (signal?: AbortSignal) => Promise<readonly Json[] | { readonly why: string }>;
 
 /** Why the list failed, in braid's own words: T3's text could name a path or an address, so of a refusal only its code is said. */
 function listWhy(error: unknown): string {
@@ -76,9 +76,24 @@ function listWhy(error: unknown): string {
   return `T3 answered with an error${/^[\w-]{1,60}$/.test(code) ? ` (${code})` : ""}`;
 }
 
+/**
+ * A client that asks a call that got no answer once more: one slow page, or a connection the server closed while braid was blocked in git,
+ * must not lose the whole thread list (0097/B). For reads only.
+ */
+const askingTwice = (client: McpClient): McpClient => ({
+  call: (method, params) => client.call(method, params),
+  callTool: (name, args) =>
+    client.callTool(name, args).catch((error: unknown) => {
+      if (error instanceof McpError && error.kind === "unreachable") {
+        return client.callTool(name, args);
+      }
+      throw error;
+    }),
+});
+
 /** `listEvery` over the stored sign-in (0159/H); with `access: cli`, signed out, an empty list or any failure it says which (0097/J), and the caller asks thread by thread. */
 export function signedInThreads(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings; readonly timeoutMs?: number } = {}): ListThreads {
-  return async () => {
+  return async (signal) => {
     try {
       if ((options.settings ?? readSettings)().access === "cli") {
         return { why: "T3 access is `cli`" };
@@ -90,7 +105,10 @@ export function signedInThreads(options: { readonly store?: SecretStore; readonl
       if (Date.parse(entry.expiresAt) <= Date.now()) {
         return { why: "braid's T3 sign-in has expired: `braid t3 login`" };
       }
-      const rows = await listEvery(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 30_000 }));
+      // 15 s a call, not 30: a call may be made twice, and a page then costs at most what one try did.
+      // The caller's limit cancels it: after that no page and no second try is sent.
+      const client = askingTwice(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 15_000, ...(signal === undefined ? {} : { signal }) }));
+      const rows = await listEvery(client);
       return rows.length === 0 ? { why: "T3's thread list is empty" } : rows;
     } catch (error) {
       return { why: listWhy(error) };
