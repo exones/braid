@@ -27,6 +27,7 @@ Expected size: about 250 lines in 8 files.
 - `src/board/accepted-prs.ts`: a command that writes also uses the merged PRs kept on disk, because a merge is final, and keeps the new ones it reads.
 - The GitHub calls of one command have a fixed upper bound that doesn't depend on the number of PRs, braids or records of the project; the worker proposes in its plan how (one query for several PRs, or a cap with the rest named as unknown).
 - Progress on standard error once a command has run for a few seconds, saying what it reads and how many are left, as `braid clean` does.
+- `src/commands/done.ts`: a GitHub read that times out in `braid accept` (`spawnSync gh ETIMEDOUT`, idea 2026-12-23-93kv) is tried once more before accept refuses. Only a read is repeated, never the merge.
 - Shared: `live` and `withAcceptedPrs`, used by list, view, status, launch, next, the board's Go and Release, and the board's refresh (`withAcceptedPrsAsync`).
 
 ## Already decided
@@ -40,6 +41,7 @@ Expected size: about 250 lines in 8 files.
 
 - `braid next` and `braid wait --for pm` reading the whole board (leftover 2026-12-23-vuph).
 - git processes of ask and handover (0097/H), and `braid clean`.
+- What `status` and `accept` ask T3 without a thread list: 0097/K (A clean by id asks T3 only about its own threads).
 
 ## Completion
 
@@ -49,6 +51,8 @@ Expected size: about 250 lines in 8 files.
   Proof: a table test over the item states (merged and kept, merged and not kept, open, closed, branch deleted, GitHub down) compares the decision with the one expected; a stale kept miss or a failed read never makes a braid start, a hold skip an agent, or a release go through.
 - [ ] A kept merged PR is used by a writing command, and nothing but a merged PR is taken from disk there
   Proof: a test with a filled `.braid/accepted-prs.json` sees no `gh pr view` for it; one with a kept miss sees the call.
+- [ ] `accept` repeats a timed-out PR read once and then goes on or refuses as before; a timed-out merge is never repeated
+  Proof: tests with a fake `gh` that times out once, twice, and in the merge.
 - [ ] A command that runs longer than a few seconds says what it is doing
   Proof: a test with a slow fake `gh` finds the progress line on standard error and nothing extra on standard output.
 - [ ] The worker gate from BRAID.md passes
