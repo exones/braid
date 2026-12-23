@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-23T02:39:45.404Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T02:40:12.850Z",
+      "by": "coordinator",
+      "text": "opened twice by mistake; the review request warm-violin-hq2j for PR #689 is the one to answer"
     }
   ]
 }
