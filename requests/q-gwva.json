@@ -1,0 +1,25 @@
+{
+  "code": "q-gwva",
+  "item": "0135",
+  "kind": "action",
+  "text": "Merge PR #690 into main at 16fe450c: the early part of 0135 (Work at the pace of the usage), in shadow, no launch waits",
+  "context": "Programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). PR #690 brings its early part into main: braid compares how much of each provider's usage window is spent with how much of its time has gone, and shows what it would do about it on the board and in `braid pace`. No launch waits yet; that is 0135/C (The gate), later.\n\nWhat changes on the day it is merged and installed:\n- `session` and `weekly` in each BRAID.md stop counting for the pause. One value for the whole machine decides, taken once from the lowest \"% left\" a listed project sets; `braid limits set` changes it.\n- A project that sets none moves to that value.\n- The trace database moves to version 3 with no way back: an older braid's `stats` and `trace collect` then fail on it. Every row is kept.\n\nChecked: the PM's live check of 75b3ff9c passed except for one point (a threshold could be saved as a guess for good). That is fixed by 0135/H (Limits seed fixes, #701), with two review rounds of its own. Head 16fe450c: CI green on Ubuntu and Windows, the independent review found nothing blocking, no conflicts with main. The fix has not been tried live yet: the PM's short re-check does that before it goes to the user.\n\nThe answer unblocks the install, the 24-hour log of what the pace would have decided, and 0135/C (The gate).",
+  "options": [
+    "Merge it (the PM merges)",
+    "Don't merge yet"
+  ],
+  "words": "fluffy puppy",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:690",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T19:09:19.556Z",
+      "by": "coordinator"
+    }
+  ]
+}
