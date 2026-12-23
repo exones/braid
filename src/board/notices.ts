@@ -11,7 +11,8 @@
 //     next ask (status and stderr as T3 gave them), so its own failure handling runs (the resume's `failedSince` and push, the
 //     wake's "answer not delivered"); the ask after that queues again: the retry at each refresh;
 //   - `direct` (the page's own answer and Retry, a user's click) sends at once, outside the window, and counts as the thread's last
-//     message; the same notice waiting in the queue is taken out, and one being sent right now is waited for, not sent twice;
+//     message. The same notice still waiting here (queued, or taken by a flush that hasn't come to its thread) is taken out; one
+//     being sent right now is waited for; one that went, its mark perhaps still being written, is answered "sent". Not sent twice;
 //   - a thread T3 says doesn't exist (`threadGone`) is given up after GONE_TRIES failed sends: one line in the log says who wasn't told
 //     what, and until the board restarts its notices are answered with that failure without a send. A `direct` send that goes through
 //     ends that. Any other failure is retried for as long as its sender asks.
@@ -33,10 +34,11 @@ export const GONE_TRIES = 3;
 export type NoticeRunner = (root: string, args: readonly string[], input?: string, sent?: () => Promise<void>) => Promise<T3Result>;
 
 /**
- * Whether T3 says the thread a send went to doesn't exist: "The thread was not found." or "Thread <id> was not found.". Not "The
- * calling thread was not found" (the sender's own) nor "… was not found in project …" (the thread may be another project's).
+ * Whether T3 says the thread a send went to doesn't exist: a line that starts "The thread was not found" or "Thread <id> was not
+ * found", T3's two sentences for it. Not one about another thread ("The calling thread was not found") nor "… was not found in project
+ * …" (the thread may be another project's).
  */
-export const threadGone = (r: Pick<T3Result, "stdout" | "stderr">): boolean => /(?<!calling )\bthread( \S+)? was not found(?! in project)/i.test(`${r.stderr}\n${r.stdout}`);
+export const threadGone = (r: Pick<T3Result, "stdout" | "stderr">): boolean => /^\s*(?:error: )?(?:The thread|Thread \S+) was not found\b(?! in project)/im.test(`${r.stderr}\n${r.stdout}`);
 
 export interface NoticeGate {
   /** The runner the notice senders use. */
@@ -71,10 +73,16 @@ function sendOf(args: readonly string[], input: string | undefined): { thread: s
   return text === undefined ? null : { thread: args[2], text };
 }
 
+/** A thread's queued notices: each text with what its sender wants done once it went. */
+interface Entry {
+  readonly root: string;
+  readonly texts: Map<string, (() => Promise<void>) | undefined>;
+}
+
 export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
   const windowMs = o.windowMs ?? NOTICE_WINDOW_MS;
   const clock = o.now ?? (() => new Date());
-  const queue = new Map<string, { root: string; texts: Map<string, (() => Promise<void>) | undefined> }>();
+  const queue = new Map<string, Entry>();
   const lastSent = new Map<string, number>();
   const delivered = new Map<string, number>();
   /** Notices of a combined send that failed, by key: the failure their sender is told at its next ask. */
@@ -82,10 +90,45 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
   /** Failed sends per thread T3 said doesn't exist; and, once given up, that failure. */
   const missing = new Map<string, number>();
   const gone = new Map<string, T3Result>();
-  /** The notices of the combined send under way, by key. */
-  const flying = new Set<string>();
+  /** What the running flush took from the queue and hasn't come to yet, by thread. */
+  const taken = new Map<string, Entry>();
+  /** The notices of the combined send under way, by key: settles once `delivered` or `failed` says how it went. */
+  const flying = new Map<string, Promise<boolean>>();
   let chain: Promise<void> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Sends one thread's notices as one message and remembers how it went; true when it was delivered. */
+  const sendTo = async (thread: string, root: string, texts: readonly string[], at: Date): Promise<boolean> => {
+    let result: T3Result;
+    try {
+      result = await t3(root, ["thread", "send", thread, "-"], texts.join("\n"));
+    } catch (error) {
+      result = { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
+    }
+    if (result.error !== undefined || result.status !== 0) {
+      for (const text of texts) {
+        failed.set(`${thread}\n${identity(text)}`, { until: at.getTime() + REMEMBER_MS, result });
+      }
+      const why = (result.stderr.trim().split("\n")[0] ?? "") || result.error?.message || "t3 failed";
+      const tries = threadGone(result) ? (missing.get(thread) ?? 0) + 1 : 0;
+      if (tries > 0) {
+        missing.set(thread, tries);
+      }
+      if (tries >= GONE_TRIES) {
+        gone.set(thread, result);
+        o.warn?.(`gave up on the thread ${thread} after ${tries} tries (${why}); it wasn't told: ${texts.map(short).join(" | ")}`);
+      } else {
+        o.warn?.(`a notice to ${thread.slice(0, 8)} failed (${why}); retrying at each refresh`);
+      }
+      return false;
+    }
+    lastSent.set(thread, at.getTime());
+    missing.delete(thread);
+    for (const text of texts) {
+      delivered.set(`${thread}\n${identity(text)}`, at.getTime() + REMEMBER_MS);
+    }
+    return true;
+  };
 
   const doFlush = async (at: Date): Promise<void> => {
     for (const memory of [delivered, failed]) {
@@ -97,8 +140,13 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     }
     const jobs = [...queue];
     queue.clear();
+    taken.clear();
+    for (const [thread, e] of jobs) {
+      taken.set(thread, e);
+    }
     const marks: Promise<void>[] = [];
     for (const [thread, e] of jobs) {
+      taken.delete(thread);
       const last = lastSent.get(thread);
       if (last !== undefined && at.getTime() - last < windowMs) {
         continue;
@@ -107,39 +155,19 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       if (texts.length === 0) {
         continue;
       }
-      for (const text of texts) {
-        flying.add(`${thread}\n${identity(text)}`);
+      const keys = texts.map((text) => `${thread}\n${identity(text)}`);
+      const going = sendTo(thread, e.root, texts, at);
+      for (const key of keys) {
+        flying.set(key, going);
       }
-      let result: T3Result;
       try {
-        result = await t3(e.root, ["thread", "send", thread, "-"], texts.join("\n"));
-      } catch (error) {
-        result = { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
-      }
-      for (const text of texts) {
-        flying.delete(`${thread}\n${identity(text)}`);
-      }
-      if (result.error !== undefined || result.status !== 0) {
-        const why = (result.stderr.trim().split("\n")[0] ?? "") || result.error?.message || "t3 failed";
-        const tries = threadGone(result) ? (missing.get(thread) ?? 0) + 1 : 0;
-        if (tries > 0) {
-          missing.set(thread, tries);
+        if (!(await going)) {
+          continue;
         }
-        if (tries >= GONE_TRIES) {
-          gone.set(thread, result);
-          o.warn?.(`gave up on the thread ${thread} after ${tries} tries (${why}); it wasn't told: ${texts.map(short).join(" | ")}`);
-        } else {
-          o.warn?.(`a notice to ${thread.slice(0, 8)} failed (${why}); retrying at each refresh`);
+      } finally {
+        for (const key of keys) {
+          flying.delete(key);
         }
-        for (const text of texts) {
-          failed.set(`${thread}\n${identity(text)}`, { until: at.getTime() + REMEMBER_MS, result });
-        }
-        continue;
-      }
-      lastSent.set(thread, at.getTime());
-      missing.delete(thread);
-      for (const text of texts) {
-        delivered.set(`${thread}\n${identity(text)}`, at.getTime() + REMEMBER_MS);
       }
       // The marks are written while the next threads are sent to: a slow write holds no other thread's notices.
       marks.push(
@@ -163,15 +191,15 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     const s = sendOf(args, input);
     if (s !== null) {
       const key = `${s.thread}\n${identity(s.text)}`;
-      const texts = queue.get(s.thread)?.texts;
-      for (const text of [...(texts?.keys() ?? [])].filter((t) => identity(t) === identity(s.text))) {
-        texts?.delete(text);
-      }
-      if (flying.has(key)) {
-        await chain;
-        if (delivered.has(key)) {
-          return { status: 0, stdout: "", stderr: "" };
+      // Not sent yet: this send replaces it. If this one fails, the record still owes it and its sender asks again.
+      for (const texts of [queue.get(s.thread)?.texts, taken.get(s.thread)?.texts]) {
+        for (const text of [...(texts?.keys() ?? [])].filter((t) => identity(t) === identity(s.text))) {
+          texts?.delete(text);
         }
+      }
+      await flying.get(key);
+      if (delivered.has(key)) {
+        return { status: 0, stdout: "", stderr: "" };
       }
     }
     const r = await t3(root, args, input);

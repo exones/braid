@@ -173,7 +173,7 @@ test("a thread T3 says was not found is given up after three sends, with one lin
 });
 
 test("any other failure is retried for as long as it is asked, also one about the calling thread or another project's", async () => {
-  for (const why of ["t3 is down", "The calling thread was not found.", "Thread th-gone-1234 was not found in project p1.", "file not found"]) {
+  for (const why of ["t3 is down", "The calling thread was not found.", "The source thread was not found.", "Parent thread th-1 was not found.", "Thread th-gone-1234 was not found in project p1.", "file not found"]) {
     const t3 = fake(() => why);
     const gate = noticeGate(t3.run, { flushAfterMs: 0 });
     await refreshes(gate, 20);
@@ -208,4 +208,101 @@ test("a click (Retry) while the same wake waits in the gate or is being sent mak
     assert.equal(t3.sent.length, 1, flying ? "while it is being sent" : "while it waits");
     assert.ok(Rec.answerWoken(f.record(code)));
   }
+});
+
+/** Waits until `ready` holds: a send or a write that another promise makes. */
+async function until(ready: () => boolean) {
+  for (let i = 0; !ready(); i++) {
+    assert.ok(i < 12_000, "waited a minute");
+    await new Promise((done) => setTimeout(done, 5));
+  }
+}
+
+test("Retry on the second answer of a message whose first mark is still being written sends nothing again, and both are marked", async () => {
+  const f = setup();
+  const [a, b] = [f.ask(), f.ask()];
+  f.answer(a, "Half-up.");
+  f.answer(b, "Metric.");
+  const t3 = fake();
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  // The first mark waits: its callback is held until the click has been answered.
+  let release = (): void => {};
+  const wait = new Promise<void>((done) => (release = done));
+  let marks = 0;
+  const run = (root: string, args: string[], input?: string, sent?: () => Promise<void>) =>
+    gate.run(root, args, input, async () => {
+      if (++marks === 1) {
+        await wait;
+      }
+      await sent?.();
+    });
+  await waker(run)({ root: f.w.root, good: good() }, new Date(), () => {});
+  const flush = gate.flush(new Date());
+  await until(() => marks === 1);
+  const second = [a, b].find((c) => t3.sent[0]?.split("\n")[1]?.includes(Rec.handleOf(f.record(c)))) as string;
+  const click = await retryWakes(gate.direct, f.w.root, f.record(second), new Date());
+  release();
+  await flush;
+  assert.equal(click.woken, true);
+  assert.equal(t3.sent.length, 1, "one message, with both");
+  assert.ok([a, b].every((c) => Rec.answerWoken(f.record(c))));
+});
+
+test("a click for a thread the running flush hasn't come to yet goes at once and once; if it fails, the notice is still owed", async () => {
+  for (const fails of [false, true]) {
+    let release = (): void => {};
+    const slow = new Promise<void>((done) => (release = done));
+    const sends: string[] = [];
+    let failNext = fails;
+    const gate = noticeGate(async (_root: string, args: string[], input?: string) => {
+      sends.push(`${args[2]}: ${args[3] === "-" ? input : args[3]}`);
+      if (args[2] === "th-1") {
+        await slow;
+      } else {
+        // Still under way when the flush comes to this thread.
+        await new Promise((done) => setTimeout(done, 100));
+        if (failNext) {
+          failNext = false;
+          return { status: 1, stdout: "", stderr: "t3 is down" };
+        }
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    }, { flushAfterMs: 0 });
+    await gate.run("r", ["thread", "send", "th-1", "one"]);
+    await gate.run("r", ["thread", "send", "th-2", "two"]);
+    const flush = gate.flush(new Date());
+    await until(() => sends.length === 1);
+    const click = gate.direct("r", ["thread", "send", "th-2", "two"]);
+    await until(() => sends.length === 2);
+    release();
+    await flush;
+    assert.equal((await click).status, fails ? 1 : 0);
+    assert.deepEqual(sends, ["th-1: one", "th-2: two"]);
+    if (fails) {
+      assert.equal((await gate.run("r", ["thread", "send", "th-2", "two"])).queued, true, "asked again: not answered as sent");
+      await gate.flush(new Date());
+      assert.equal(sends.length, 3, "and sent");
+    }
+  }
+});
+
+test("a click during a send that fails sends the notice itself, and nothing stays marked as under way", async () => {
+  let release = (): void => {};
+  const slow = new Promise<void>((done) => (release = done));
+  let calls = 0;
+  const gate = noticeGate(async () => {
+    if (++calls === 1) {
+      await slow;
+      throw new Error("t3 is down");
+    }
+    return { status: 0, stdout: "", stderr: "" };
+  }, { flushAfterMs: 0 });
+  await gate.run("r", ["thread", "send", "th-1", "one"]);
+  const flush = gate.flush(new Date());
+  await until(() => calls === 1);
+  const click = gate.direct("r", ["thread", "send", "th-1", "one"]);
+  release();
+  await flush;
+  assert.deepEqual([(await click).status, calls], [0, 2]);
+  assert.equal((await gate.direct("r", ["thread", "send", "th-1", "two"])).status, 0, "a later click isn't held up");
 });

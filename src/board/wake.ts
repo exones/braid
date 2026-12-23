@@ -9,7 +9,7 @@
 // after a delivered send is retried at the next refresh without sending again (the codes sent are kept for the board's life).
 // Behind the notice gate (src/board/notices.ts), which sends later than it is asked, the record is written right after the
 // gate's send, not at the next refresh (0190/B). The one gap left is a board that dies between the send and the end of that
-// write (a fetch, a commit and a push): that wake may come twice, which beats an answer that never comes.
+// write (a fetch, a commit and a push each, one after another for the wakes of one message): that wake may come twice, which beats an answer that never comes.
 //
 // An answer recorded outside the asking thread (0072/D: the PM's own answer, `braid answer --from pm`; the user's answer the
 // PM records on a request that went through it) wakes the asking thread the same way, once: the send first, then a `reminded`
