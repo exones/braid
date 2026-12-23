@@ -44,9 +44,9 @@ Expected size: about 60 lines in 5 files, tests and docs included.
 
 - [ ] With `status.showUntrackedFiles=no`, a worktree with a new file is kept, and so is one whose submodule has a new file
   Proof: a test for each through `braid clean --yes` in a scratch repository; both fail on the code before this strand.
-- [ ] Docs from BRAID.md `docs` that this change or the review shows to be untrue are updated (`docs/cli.md`, `docs/board.md`)
+- [x] Docs from BRAID.md `docs` that this change or the review shows to be untrue are updated (`docs/cli.md`, `docs/board.md`)
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts; while the PM's load rule holds, only the test files the change reaches, and CI on the pushed head as the full run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
