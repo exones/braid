@@ -19,14 +19,14 @@ Every command that decides from a PR, and its path:
 | `release --programme` | `switch.ts` `releaseProgramme` | stored status |
 | `release --all` (Go all) | `pauses.ts` `resumeAllHoldsCommand` | stored status |
 | board Go (braid, Go all) | `holding.ts` `decidable`, before the hold is lifted | stored status |
-| board Start | `board.ts` `startAction` (`withAcceptedPrsAsync` now names what got no answer) | stored status |
+| board Start | `board.ts` `startAction`: `requireAnswered` over the whole read and the lookups of the braid and its dependencies | stored status |
 | `backlog` and its undo | `moves.ts` `findItem` | stored status |
 | `drop` | `moves.ts` `underWay`: names what runs and what wasn't read; `--force` goes on | a lookup unnoticed |
 | `start`, without `--force` | `start.ts`; a drop or a dropped dependency is given first | stored status |
 | `launch` (worker, fast-lane cap, line refusal) | `launch.ts`, `queue.ts` `lineRefusal` | stored status |
 | `braid answer` on a wait's condition | `requests.ts` `waitEnding`: changes nothing, now names GitHub | "doesn't hold", GitHub not named |
 
-**Holds** (the PM, soft-donkey-cske): they never refuse. `liveHolding` (`src/commands/braids.ts`) counts a braid GitHub didn't answer for as open (only the record or a confirmed merge in `accepted-prs.json` / `head-lookups.json` makes it done) and the reply names it; the board shows it as a toast. All `gh` calls of one hold share 5 s (`holdGh`).
+**Holds** (the PM, soft-donkey-cske): they never refuse. `liveHolding` (`src/commands/braids.ts`) counts a braid GitHub didn't answer for as open (only the record or a confirmed merge in `accepted-prs.json` / `head-lookups.json` makes it done) and the reply names it (the first ten, then `and <n> more`; all are held); the board shows it as a toast. All `gh` calls of one hold share 5 s (`holdGh`).
 
 | Hold | How | Longest wait on GitHub |
 | --- | --- | --- |
@@ -50,6 +50,14 @@ The go text's "done or never started" read (`idleBraids`) runs after the release
 
 **Review of 6393d582** (blocking 1-4 and suggestions 5-8): the stubs are fixed; `loadRequests` runs before the count; `test/new-offline.test.ts` watches every process start of `braid new`; `test/ghfailure.test.ts` covers `noGithub`; `idleBraids` uses the read that doesn't refuse; a missing login on a GitHub project is said; board Start and `answer` as in the table; the "second list" rig refuses the second list whichever order a command reads in; `list --open` is compared with a running thread. Its Completion box 3 note is 0097/N's.
 
+**Re-check of 7e9f0445b:** Start let a refused list through (it looked at single lookups only); it now uses the guard of the other commands, tested for the list, the second list, one lookup and a batch. The board's Go all dropped the server's text; every hold and release button now sends through `postHold` or `postGo` (`web/src/Hold.tsx`), which shows it, and `test/board-hold-toasts.test.ts` reads the page's toasts after those calls and after Go all's. The buttons themselves aren't clicked: the tests have no DOM. The limit-pause "Resume now" lifts no hold and is unchanged.
+
+**CI of 7e9f0445b, 9 failures. In none was a hold at fault:**
+- Board Hold all with a batch refused: the test. Hold all asks only about braids the board shows Done; there was one, so one single lookup was made and GitHub answered it (open PR, brief stamped Done: the braid is Done). The case now has enough Done braids for a batch. Hold all with only unanswered braids is the list, second-list and single-lookup cases.
+- The six "a hold always goes on" table rows: the test. It read the local `pm/demo`; a hold writes `origin/pm/demo` and leaves the PM's branch alone. The same stale ref made "queue/release changed nothing" pass without proving it; fixed too.
+- "A Go never queues a finished braid": expected behaviour. No go text now; the reply says `is done` or `is dropped`.
+- "A miss is remembered across CLI runs": the test's script ran as `--input-type=module`, which the eval worker of the progress line inherits, so its `require` fails when the worker gets to run before the process ends. Both such scripts now run as CommonJS.
+
 **Tests changed, by what changed.**
 - A stub's meaning: `board-hold-all`, `board-hold-go`, `programme-switch`, `stored-statuses` (`S`), `holds`, `board-steer`, `pm-requests` used a failing `gh` to mean "nothing on GitHub" and now answer an empty list.
 - Expected behaviour: `lookup-bound` tables (unanswered states refuse; a hold goes on and names the braid); `github` (`absent: true`); `reserve` (a second remote isn't asked); `open`, `edit` (no count line); `launch` (`itemBranch` is synchronous); `stored-statuses` "dropped dependency" now runs `start` with GitHub unread.
@@ -63,6 +71,7 @@ The go text's "done or never started" read (`idleBraids`) runs after the release
 
 Decisions: a project with no GitHub to ask goes on with stored statuses; a hold never refuses (log, `Decided:`).
 For later items:
+- 0097/E: a board hold runs `gh` synchronously for up to 5 s, so the board answers nothing meanwhile: `holdAction` → `silentOf` (`src/board/holding.ts`) and `holdProgramme` (`src/board/switch.ts`), both through `liveHolding` and `holdGh` (`src/commands/braids.ts`). Hold all asked GitHub nothing before.
 - 0097/N: the record's own fetch, `ls-remote` and push in `src/braids/gitbranch.ts`, which `braid new`'s reservation and every hold's write use, have no time limit; this strand limits only the lookup of taken numbers and the wait for GitHub.
 Needs the user: none
 
@@ -75,7 +84,7 @@ Needs the user: none
 ## Verified
 
 - Type check passes on the final code: `npm run typecheck`, exit 0.
-- CI at 6393d582 failed on Ubuntu with 66 tests (job 158986992247); the causes are fixed as listed above.
+- CI at 6393d582 failed on Ubuntu with 66 tests (job 158986992247) and at 7e9f0445b with 9 (job 158999080592); the causes are fixed as listed above.
 
 ## Assumed or not checked
 
