@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-23T20:18:32.898Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T20:20:18.677Z",
+      "by": "pm",
+      "text": "merge PR #720 at 1e9e957792662ac2cbe357c529fc290af160b680. It writes your CI rule into BRAID.md and AGENTS.md, and two skill lines: test runs take one of the PC's two slots, and agents stop only processes they started. Text only, so no live check; I read the skill, AGENTS.md and BRAID.md changes. CI green on both systems. Not tried: the command for running one test file. I recommend merging."
     }
   ]
 }
