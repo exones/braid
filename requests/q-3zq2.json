@@ -9,7 +9,7 @@
   "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
   "to": "0194",
   "doneWhen": "answered",
-  "eta": "2026-12-23T22:30:00.000Z",
+  "eta": "2026-12-24T09:10:38.117Z",
   "events": [
     {
       "event": "opened",
@@ -62,6 +62,13 @@
       "by": "pm",
       "text": "2026-12-23T22:30:00.000Z",
       "reason": "From the PM: 0194/B's early PR #709 is green, and its live check starts next; the user's merge follows"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T19:10:38.117Z",
+      "by": "coordinator",
+      "text": "2026-12-24T09:10:38.117Z",
+      "reason": "the early PR #709 (0194/B, Changed and late answers) is green and reviewed after taking in #678; the PM's live check and the user's merge are what is left, and the internet was down this afternoon"
     }
   ]
 }
