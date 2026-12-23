@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -33,7 +33,9 @@ test("a checkout with only the gate's temp folder and an empty file is removed",
   mkdirSync(join(a, "temp"));
   writeFileSync(join(a, "temp", "gate.txt"), "gate output");
   writeFileSync(join(b, "{}"), "");
+  assert.match(await cleanCommand(root, [], src(prs), env), /^files git ignores \(.*\) would go with each removed folder$/m);
   const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /^files git ignores \(.*\) went with each removed folder$/m);
   assert.match(out, /removed 0001\/A/);
   assert.match(out, /removed 0001\/B/);
   assert.equal(existsSync(a), false);
@@ -49,6 +51,7 @@ test("a real untracked file still keeps the folder and asks", async () => {
   writeFileSync(join(b, "temp.txt"), "also real");
   const out = await cleanCommand(root, ["--yes"], src(prs), env);
   assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.doesNotMatch(out, /files git ignores/, "nothing went");
   assert.ok(existsSync(a) && existsSync(b));
   const [q, ...rest] = cleanups(root);
   assert.equal(rest.length, 0);
@@ -313,4 +316,57 @@ test("a changed skip-worktree file keeps the folder; a sparse checkout, whose sk
   assert.ok(existsSync(join(a, tracked)));
   assert.match(out, /removed 0001\/B/);
   assert.equal(existsSync(b), false);
+});
+
+// 0088/O. A junction needs no right on Windows; elsewhere the same call makes a symbolic link.
+test("an ignored junction (a linked node_modules) goes with the folder; what it points to stays whole", async () => {
+  const { root, env, prs, a, b } = await finished();
+  writeFileSync(join(root, ".git", "info", "exclude"), "node_modules\n");
+  const target = join(root, "..", "shared modules");
+  mkdirSync(join(target, "pkg"), { recursive: true });
+  writeFileSync(join(target, "pkg", "index.js"), "shared");
+  symlinkSync(target, join(a, "node_modules"), "junction");
+  mkdirSync(join(b, "packages", "x"), { recursive: true });
+  symlinkSync(target, join(b, "packages", "x", "node_modules"), "junction");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.deepEqual(readdirSync(target), ["pkg"]);
+  assert.equal(readFileSync(join(target, "pkg", "index.js"), "utf8"), "shared", "the target is intact");
+  assert.match(out, /removed 0001\/A/, out);
+  assert.match(out, /removed 0001\/B/, out);
+  assert.ok(!existsSync(a) && !existsSync(b));
+  assert.doesNotMatch(out, /orphan folder/);
+  assert.match(out, /^worktrees: 2 removed, 0 kept$/m);
+});
+
+const linuxUser = process.platform !== "win32" && process.getuid?.() !== 0;
+
+test("a skip-worktree file that can't be looked at keeps the folder", { skip: !linuxUser }, async () => {
+  const { root, env, prs, a } = await finished();
+  const tracked = git(a, "ls-files", "braids").split("\n");
+  git(a, "update-index", "--skip-worktree", ...tracked);
+  const closed = join(a, "braids");
+  // Its names can be read, nothing in it can be looked at.
+  chmodSync(closed, 0o444);
+  try {
+    assert.throws(() => lstatSync(join(a, tracked[0] as string)), { code: "EACCES" });
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    assert.match(out, /skip 0001\/A: .*files git is told not to check for changes/, out);
+  } finally {
+    chmodSync(closed, 0o755);
+  }
+  assert.ok(existsSync(join(a, tracked[0] as string)));
+});
+
+test("a new file that can't be read by its name keeps the folder, also an empty one", { skip: process.platform !== "linux" }, async () => {
+  const { root, env, prs, a } = await finished();
+  // No UTF-8: the name git prints reads back as another one, so `lstat` finds nothing there.
+  const file = Buffer.concat([Buffer.from(`${a}/new-`), Buffer.from([0xff])]);
+  writeFileSync(file, "");
+  try {
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/, out);
+    assert.ok(existsSync(file));
+  } finally {
+    unlinkSync(file);
+  }
 });

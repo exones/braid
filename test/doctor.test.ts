@@ -131,4 +131,6 @@ test("doctor says when BRAID.md turns the board's hourly clean off", async () =>
   assert.doesNotMatch(await say(), /clean sweep: off/);
   writeFileSync(join(w.root, "BRAID.md"), "---\nclean-sweep: off\n---\n");
   assert.match(await say(), /board's hourly clean sweep: off \(BRAID\.md has clean-sweep: off\)/);
+  writeFileSync(join(w.root, "BRAID.md"), "---\nmain: main\n");
+  assert.match(await say(), /board's hourly clean sweep: off \(BRAID\.md has front matter that isn't closed with ---, so it may have lost a clean-sweep: off\)/);
 });

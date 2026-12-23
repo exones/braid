@@ -673,7 +673,10 @@ function recordMergedDone(root: string, braid: Braid, id: string, pr: PullReques
   return r.commit === null ? [] : [`recorded ${id} Done on braid-requests (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
 }
 
-/** How an item ended, for clean: its PR merged, it was dropped (or its braid was), or its PR closed without a merge (0088/G); null: none of these, or a PR still open. */
+/**
+ * How an item ended, for clean: its PR merged, it was dropped (or its braid was), or its PR closed without a merge (0088/G), which ends it only once
+ * it is Done (0088/O: until then its worktree, branch and children's checkouts stay); null: none of these, or a PR still open.
+ */
 type Ending =
   | { readonly kind: "merged"; readonly pr: PullRequest; readonly label: string }
   | { readonly kind: "dropped"; readonly pr: PullRequest | null; readonly label: string }
@@ -913,10 +916,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
       const children = loadReviews(root).filter((r) => r.id === item.id);
       const own: Own = itemDone ? new Map(children.filter((r) => childRole(r) === "worker" || childRole(r) === "review").map((r) => [r.thread, r.folder ?? null])) : NOBODY;
       // A recorded child that goes on keeps the item's branch, wherever its checkout is.
-      let going = itemDone ? null : childGoing(children);
+      let going: string | null = null;
       // Asked again right before the item's worktree and before its branch goes. A sprinter's record of today isn't asked about, as in `reviewThreads`.
       const last = children.filter((r) => !(childRole(r) === "sprinter" && mergedToday(mergedPr?.mergedAt, now())));
-      // A closed PR of an item that goes on leaves its children's records for when the item finishes (0088/G).
+      // A closed PR of an item that goes on leaves its children's checkouts and records for when the item finishes (0088/G, 0088/O).
       if (itemDone) {
         going = await reviewThreads(root, yes, item.id, end.label, mergedPr?.head, mergedPr?.mergedAt, now(), w.t3.status.state === "ok", t3Run, listed, held, (others ??= othersOf(root)), own, out, only === null ? again : undefined);
       }
@@ -962,6 +965,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         const live = item.letter === null && !finished(w.card.status) ? `its braid is not Done (${w.card.status})` : null;
         if (live !== null) {
           skip = `${live}; the braid goes on`;
+        } else if (!itemDone) {
+          skip = `its item isn't Done or Dropped (${item.card.status}), so its worktree, its branch and its children's checkouts stay`;
         } else if (before === "kept") {
           skip = "its worktree is kept, as said above";
         } else if (going !== null) {
@@ -992,7 +997,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         if (skip !== null) {
           lines.push(`skip ${what}: ${skip}`);
           if (tree !== undefined) {
-            mark(out, tree.path, "kept", skip, item.id, live !== null);
+            mark(out, tree.path, "kept", skip, item.id, live !== null || !itemDone);
             need(out, tree.path, fromGit ? skip : null, item.id);
           }
           continue;
@@ -1027,7 +1032,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         }
         // Merged by the check above (its tip in the base on origin, or the merged PR's head): forced, as `git branch -d` would compare with this checkout's HEAD.
         const b = deleteBranchAt(root, ref.branch, ref.commit);
-        lines.push(b.status === 0 ? `removed ${what}` : `kept branch ${ref.branch} of ${item.id}: ${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""}`);
+        lines.push(b.status === 0 ? `removed ${what}` : `${tree === undefined ? "" : `removed ${item.id}: worktree ${tree.path} (${end.label}); `}kept branch ${ref.branch} of ${item.id}: ${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""}`);
       }
     }
     if (w.t3.status.state !== "ok") {
@@ -1057,8 +1062,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
   const o = out.orphans;
   const orphanCount = o.removed + o.kept === 0 ? "" : `orphan folders: ${o.removed} ${yes ? "removed" : "would be removed"}, ${o.kept} kept\n`;
+  // Ignored files are no work (`worktreeUnsafe`), so nothing else says that they go too.
+  const ignored = removed + o.removed === 0 ? "" : `files git ignores (build output, node_modules, a local .env) ${yes ? "went" : "would go"} with each removed folder\n`;
   const head = lines.length === 0 ? "nothing to clean\n" : `${lines.join("\n")}\n`;
-  return `${head}${count}${orphanCount}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+  return `${head}${count}${orphanCount}${ignored}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
 }
 
 /**

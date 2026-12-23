@@ -64,6 +64,15 @@ Regression tests: one per numbered change, each red on the code before this stra
 - A whole-project comparison with `main`, repeated kills of the artifact prune, a run by hand on Linux: name them in report.md as not run.
 - Making `clean-sweep` off by default (the user decides at #706's merge).
 
+## Plan
+
+1. `src/t3/thread-folders.ts` and `store.ts`: every field read there is checked for the type and words T3 writes today (counted with one read-only query); anything else is "goes on" or "can't tell".
+2. `src/board/orphans.ts` picks the candidates from the threads table alone, then asks `childGoesOn` of `thread-folders.ts` for each.
+3. `src/board/sweep.ts`: `sweepOff` also names a missing, broken or misspelt BRAID.md; the log line names what went.
+4. `src/commands/clean.ts`: a closed PR's item that isn't Done or Dropped is skipped with its reason; the ignored-files line.
+5. `src/braids/remove-worktree.ts`: leftover links go with `unlink`, never a recursive delete; `isFile` trusts only ENOENT and ENOTDIR. `src/braids/pruned-record.ts`: one entry for a prune that was stopped and finished.
+6. Tests per change, docs, CI; then the tests alone on the old code in a draft PR.
+
 ## Completion
 
 - [ ] A thread whose folder has an unexpected type keeps every folder, and so does each other field in change 1

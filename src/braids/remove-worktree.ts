@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
@@ -44,12 +44,13 @@ export function failureReason(r: { readonly stderr: string; readonly error?: str
 
 const first = failureReason;
 
-/** Whether something that isn't a folder is at `path`, a link included, whatever it points to. */
+/** Whether something that isn't a folder is at `path`, a link included, whatever it points to; also when it can't be looked at. */
 function isFile(path: string): boolean {
   try {
     return !lstatSync(path).isDirectory();
-  } catch {
-    return false;
+  } catch (error) {
+    // Only these two say that nothing is there.
+    return !["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
   }
 }
 
@@ -312,6 +313,31 @@ function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+/**
+ * Removes the folder git emptied but for links: on Windows `git worktree remove` succeeds and leaves an ignored junction (a linked `node_modules`)
+ * with its folder. `unlink` takes only the link, never what it points to. When anything but links and folders is left, nothing is touched.
+ */
+function removeLinks(path: string): void {
+  const links: string[] = [];
+  const folders = [path];
+  try {
+    for (const dir of folders) {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        const st = lstatSync(p);
+        if (!st.isSymbolicLink() && !st.isDirectory()) {
+          return;
+        }
+        (st.isSymbolicLink() ? links : folders).push(p);
+      }
+    }
+    links.forEach((p) => unlinkSync(p));
+    folders.reverse().forEach((p) => rmdirSync(p));
+  } catch {
+    // Still held: the caller sees that the folder is there.
+  }
+}
+
 /** Pause before the one retry of a busy folder; a test sets it to 0. */
 let retryPause = 1500;
 export function setRetryPauseForTest(ms: number): void {
@@ -364,6 +390,9 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   if (r.status !== 0) {
     relock();
     return { removed: false, why: holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})` };
+  }
+  if (existsSync(path)) {
+    removeLinks(path);
   }
   if (existsSync(path)) {
     relock();

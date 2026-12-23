@@ -58,7 +58,7 @@ interface ProjectOut {
   readonly storage: Storage;
   /** What the artifact prune deleted in the last 30 days, newest first. */
   readonly pruned: readonly Pruned[];
-  /** Why the board's hourly clean doesn't run here (BRAID.md `clean-sweep:`); null when it does. */
+  /** Why the board's hourly clean doesn't run here (BRAID.md `clean-sweep:`, or a BRAID.md that is missing or broken); null when it does. */
   readonly sweepOff: string | null;
   readonly warnings: readonly string[];
 }
@@ -184,7 +184,7 @@ function text(projects: readonly ProjectOut[], now: Date): string {
     if (p.pruned.length > 0) {
       out.push(`  pruned artifacts: ${p.pruned.length} deleted in the last ${PRUNED_KEEP_DAYS} days, ${humanBytes(p.pruned.reduce((n, q) => n + q.bytes, 0))}${p.pruned.length > PRUNED_SHOWN ? `; the last ${PRUNED_SHOWN}` : ""}`);
       for (const q of p.pruned.slice(0, PRUNED_SHOWN)) {
-        out.push(`    ${q.name}  ${q.item}  ${humanBytes(q.bytes)}  ${q.at.slice(0, 10)}${q.kept === 0 ? "" : `  kept ${q.kept} cited file${q.kept === 1 ? "" : "s"}`}${q.failed === undefined ? "" : `  not all of it: ${q.failed}`}`);
+        out.push(`    ${q.name}  ${q.item}  ${humanBytes(q.bytes)}  ${q.at.slice(0, 10)}${q.kept === 0 ? "" : `  kept ${q.kept} cited file${q.kept === 1 ? "" : "s"}`}${q.failed !== undefined ? `  not all of it: ${q.failed}` : q.going === true ? "  maybe not all of it: the run didn't end" : ""}`);
       }
     }
     for (const w of p.warnings) {
