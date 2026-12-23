@@ -1,0 +1,19 @@
+{
+  "code": "q-7oml",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/B starts once 0190/B (Answers and notices reach an agent once) is in main",
+  "words": "fancy tractor",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0190",
+  "doneWhen": "braid:0190",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T00:38:22.308Z",
+      "by": "coordinator"
+    }
+  ]
+}
