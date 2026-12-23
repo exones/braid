@@ -1,0 +1,21 @@
+{
+  "code": "q-y37q",
+  "item": "0190",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). A wave of four strands (0190/E, F, G and L) is merged into the braid branch, and the coordinator's session has grown large, so the next worker starts from a fresh session. The hand-off 2026-12-23T2033Z-after-E-F-G-and-L.md is on the braid branch at c02550bed. Nothing of the braid runs and everything is pushed. Needed: the PM sends the fresh session. It unblocks merging main into the braid and the early PR into main.",
+  "words": "lucky robot",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:34:06.280Z",
+      "by": "coordinator"
+    }
+  ]
+}
