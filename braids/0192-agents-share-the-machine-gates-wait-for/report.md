@@ -1,7 +1,8 @@
-Agents on one computer now take turns with their gates, and the skills tell every agent to use that and to stop only processes it started. Two parts are built; 0192/B (CI runs the test suites; this computer runs the type check) and 0192/C (Local test runs give way to other work) are to come:
+Agents on one computer now take turns with their gates, and the skills tell every agent to use that and to stop only processes it started. Three parts are built; 0192/C (Local test runs give way to other work) is to come:
 
 - **The code**, already in `main` with the early PR #685: `braid gate` runs at most two gates at once on the machine, across projects; the others wait and name who holds the gate slots.
-- **The skill lines**, 0192/A (The skills run gates under a slot and stop only their own processes, PR #707), which go into `main` early with PR #713: braid-worker sends the gate, and any other full test suite or build, through `braid gate`, says what exit 75 means, and holds the one rule on stopping processes. The braid, braid-reviewer, braid-researcher and braid-pm skills point to it. No skill got longer. Its own report has the details.
+- **The skill lines**, 0192/A (The skills run gates under a slot and stop only their own processes, PR #707), which go into `main` early with PR #720: braid-worker sends the gate, and any other full test suite or build, through `braid gate`, says what exit 75 means, and holds the one rule on stopping processes. The braid, braid-reviewer, braid-researcher and braid-pm skills point to it. No skill got longer. Its own report has the details.
+- **The CI rule**, 0192/B (CI runs the test suites; this computer runs the type check, PR #716), also in PR #720: `BRAID.md` names the type check as the worker gate, and CI's full suite is the test proof. Its own report has the details.
 
 What changed in the code:
 
@@ -21,7 +22,7 @@ Docs: updated `docs/cli.md` (the row, an example, exit code 75), `docs/developme
 
 Decisions: the user's, silly-river-5s8y: these two ideas are built, and the skills may call `braid gate`. The PM's, fancy-planet-azqo, A: on Windows a double quote, a percent sign or a line break anywhere in the command is refused, with Completion box 3 worded to match. Mine: the words after `--` are one command, not a shell line; `--braid` together with `--` is a usage error.
 For later items: (1) A project whose gate command takes a machine-wide lock of its own, everix4 for one, holds a gate slot while it waits for that lock; it can drop the lock from its `BRAID.md` once this version is installed (the PM passes it on). (2) Four leftovers are in the inbox: 2026-12-23-4rgt (an old slot file can linger in the second gate slot), 2026-12-23-gwr3 (delayed expansion turned on for the whole machine), 2026-12-23-ps73 (the board's Wake message loses some characters of an answer) and 2026-12-23-i3qt (plainer words for quoting every `--` in PowerShell).
-Needs the user: process: PR #713 changes the text of five skills, which the user asked for (silly-river-5s8y); their merge into `main` is needed.
+Needs the user: process: PR #720 changes the text of five skills, `BRAID.md` and `AGENTS.md`, which the user asked for (silly-river-5s8y and "Ci rule yes"); their merge into `main` is needed.
 
 ## Impact
 
