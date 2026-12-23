@@ -42,15 +42,23 @@ Expected size: 4 entries, about 7.5 h of work by triage.md's estimates.
 
 - Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
 
+## Plan
+
+1. rkem: both open-PR refusals name the head.
+2. lkh2(1): every step after a merge names itself and the finishing command; a rerun with --log writes a missing entry once.
+3. 8r3c(2): a stacked PR's merge refusal names the PRs below and the unstack step.
+4. j456: read() falls back to origin's main when no source has the braid.
+5. Tests in test/accept-says.test.ts, red on the old code.
+
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 4 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at the last commit that changes code, linked in report.md.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
