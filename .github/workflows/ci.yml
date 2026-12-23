@@ -194,23 +194,6 @@ jobs:
           BRAID_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npm run verify:full
 
-      # 0194/C, for this PR only, removed again after its images are read: screenshots of the demo board, as evidence; it decides nothing.
-      - name: Board screenshots
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.fast.outputs.skip != 'true' }}
-        continue-on-error: true
-        timeout-minutes: 8
-        run: |
-          npm run build
-          node braids/0194-answers-can-be-changed-and-the-board/C-change-an-answer-on-the-board-page/run/shots.mjs artifacts/shots
-
-      - name: Upload board screenshots
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.fast.outputs.skip != 'true' }}
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: board-shots
-          path: artifacts/shots/
-
       - name: Upload packed tarball
         if: steps.fast.outputs.skip != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

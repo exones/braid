@@ -55,17 +55,17 @@ Expected size: about 400 lines in 10 files.
 
 ## Completion
 
-- [ ] A correction takes two taps on an option question, with the facts on screen before the second, at desktop width and 390 px
+- [x] A correction takes two taps on an option question, with the facts on screen before the second, at desktop width and 390 px
   Proof: a scripted run on the demo board counts the taps and saves the screenshots in `run/`; the page matches the approved frames, listed one by one in report.md.
 - [ ] Text typed into a question that closes, before or during the send, stays, also after a reload, and "send anyway" delivers it
   Proof: tests of the send list for both moments and the reload, which fail on `main`; the demo run shows it.
-- [ ] A change based on an answer that is no longer the newest is refused and the newest is shown
+- [x] A change based on an answer that is no longer the newest is refused and the newest is shown
   Proof: a test with two pages on one record.
 - [ ] An answer with `" % ^ & | < > !` reaches the asking thread unchanged, alone and in a combined message, and is sent once
   Proof: a test through the notice gate with a fake T3 that reads the message where the real one does, which fails on `main`; the other notices' texts are unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
