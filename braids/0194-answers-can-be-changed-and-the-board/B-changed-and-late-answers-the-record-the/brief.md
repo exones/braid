@@ -44,6 +44,15 @@ Expected size: about 450 lines in 9 files, half of them tests.
 - The wake wording is the worker's, within decision 8; short, one line, no quote or shell character (`safeText`).
 - An answer changed back to what it was is a change like any other. The same text as the current answer is refused as nothing to change.
 
+## Plan
+
+1. `src/braids/requests.ts`: the delivery marks count from the newest closing event on; `endJob` takes the time of the closing event the caller saw; a mark says which answer it is about and is put behind that one; `mergeRecord` keeps each mark behind its own closing event.
+2. `src/board/answerfacts.ts` (new module): the facts of decision 7 as data and lines, from readers the CLI and the board each give.
+3. `src/commands/requests.ts`: `answerOrChange` (async, what the CLI calls) around today's `answerCommand`; `boardAnswer` takes the time of the answer the page showed.
+4. `src/board/wake.ts`, `src/board/notices.ts`: the changed and the late message, written from the record at the moment of the send; the gate asks right before a send whether the notice still holds.
+5. `src/commands/board.ts`, `src/commands/done.ts`, `src/braids/close.ts` as the brief says.
+6. Tests per failure mode and box, the docs, the red run on the old code.
+
 ## Out of scope
 
 - The page (0194/C), any skill (the clause on `--change` is 0194/D's), undoing anything, taking back a press of the Merge button, a time limit on changes.
