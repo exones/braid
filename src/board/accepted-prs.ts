@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import { countedMerge, doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
 import type { Braid } from "../braids/store.js";
-import { rateLimited } from "./ghfailure.js";
+import { RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
 import { explain, failureOf, keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
 
 const FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
@@ -458,7 +458,12 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
   // One write, and no wait for a lock another process holds: the board's event loop is not held up; the next refresh tries again.
   flushKept(root, 0);
   const out = joined(gh, found);
-  return failed === undefined ? out : { ...out, unread: { ids: unread, reason: failureOf(failed) } };
+  if (failed === undefined) {
+    return out;
+  }
+  // `explain`, without blocking: a rate limit is said with when it resets.
+  const reason = failureOf(failed);
+  return { ...out, unread: { ids: unread, reason: rateLimited(reason) ? withReset(reason, await run(root, RATE_ARGS)) : reason } };
 }
 
 /** Forgets what was kept in this process, for tests. */

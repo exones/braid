@@ -419,7 +419,7 @@ test("Start refuses when GitHub didn't answer for an accepted PR of the braid", 
 });
 
 // Each way GitHub can refuse, through the board's own reads (0097/M): the list, the second list behind a full one, one lookup of an
-// accepted PR, and a batch of them.
+// accepted PR, and many of them (the board asks each on its own, never in a batch).
 const reads = (await load("../dist/board/github.js")) as { readGithubAsync(root: string, run: unknown): Promise<unknown>; resetGithubMemory(): void };
 const acceptedPrs = (await load("../dist/board/accepted-prs.js")) as { withAcceptedPrsAsync(root: string, gh: unknown, life: unknown, run: unknown, braids: unknown): Promise<unknown> };
 const refused = { status: 1, stdout: "", stderr: "gh: HTTP 502" };
@@ -429,7 +429,7 @@ for (const [what, failing, accepted] of [
   ["the PR list", (args: readonly string[]) => args[1] === "list", 0],
   ["the second list", (args: readonly string[]) => args.includes("open"), 0],
   ["a single lookup", (args: readonly string[]) => args[1] === "view", 1],
-  ["a batch of lookups", (args: readonly string[]) => args[1] === "view", 12],
+  ["many single lookups", (args: readonly string[]) => args[1] === "view", 12],
 ] as const) {
   test(`Start with ${what} refused launches nothing`, async () => {
     reads.resetGithubMemory();
@@ -449,3 +449,17 @@ for (const [what, failing, accepted] of [
     assert.equal(t3.calls.length, 0);
   });
 }
+
+test("Start with a rate-limited lookup of an accepted PR launches nothing and names the reset", async () => {
+  reads.resetGithubMemory();
+  const root = join(scratch, "rate limited lookup");
+  mkdirSync(root);
+  const reset = Date.parse("2026-12-20T11:00:00Z") / 1000;
+  const run = (_root: string, args: readonly string[]): Promise<Result> =>
+    Promise.resolve(args[1] === "rate_limit" ? { status: 0, stdout: JSON.stringify({ resources: { graphql: { remaining: 0, reset } } }), stderr: "" } : args[1] === "view" ? { status: 1, stdout: "", stderr: "GraphQL: API rate limit exceeded for user ID 1." } : { status: 0, stdout: "[]", stderr: "" });
+  const life = new Map([["0012", { events: [{ kind: "accepted", at: "2026-11-28T10:00:00Z", head: "a".repeat(40), review: "https://github.com/o/r/pull/600", thread: "t" }] }]]);
+  const src: Sources = { ...board.demoSources(), github: () => reads.readGithubAsync(root, run), accepted: (github: unknown, _life: unknown, braids: unknown) => acceptedPrs.withAcceptedPrsAsync(root, github, life, run, braids) };
+  const t3 = fake();
+  await assert.rejects(board.startAction(src, scratch, t3.run, fakeGit().run)({ id: "0012" }), /Start: GitHub could not be read for 0012 \(GitHub's rate limit is used up, it resets at 2026-12-20 11:00Z: .*\); nothing was started/);
+  assert.equal(t3.calls.length, 0);
+});

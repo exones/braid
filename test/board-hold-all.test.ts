@@ -617,8 +617,13 @@ test("a braid under Hold all is never resumed, woken or nudged, and Start is off
   assert.match(todo.start.reason, /Hold all is on/);
   const src = { repo: "repo", braids: () => loadLiveBraids(root), github: () => GH, t3: () => Promise.resolve(quiet), signals: (g: any) => readSignals(root, g), plans: () => readPlans(root), start: () => readStartContext(root) };
   await assert.rejects(startAction(src, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
+  // A hold needs no PR: it is named before GitHub's silence (0097/M).
+  const silent = { ...src, github: () => ({ status: { state: "unavailable", reason: "gh failed: HTTP 502" }, prs: new Map() }) };
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
   goAll(root);
   assert.equal((await boardOf(root, quiet)).braids.find((c: any) => c.id === "0064").start.reason, null);
+  holdBraid(root, "0064", { words: "stop", who: "user", waitsFor: null, thread: "", at: later(130) });
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: 0064 is held; Go releases it/);
 });
 
 test("braid pause --all holds what the board would and braid resume --all-holds releases only that", async () => {
