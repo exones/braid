@@ -1,0 +1,11 @@
+{
+  "id": "0191/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T04:27:08.957Z",
+      "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
+      "branch": "braid/0191/A-braid-new-reserves-its-number-on-origin"
+    }
+  ]
+}
