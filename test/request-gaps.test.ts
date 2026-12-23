@@ -1,5 +1,6 @@
 // 0082/B: every place the user reads a request names it and marks it the same way: handles for a replaced wait and in
 // decisions, a wait's own words, the escalated mark on the Requests tab, and an open request that stays with its Done item.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load, world } from "./support/done-fixtures.ts";

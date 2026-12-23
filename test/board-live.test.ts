@@ -1,4 +1,5 @@
 // The board page's live updates (0078/O, src/board/live.ts) with a fake event stream and clock.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isStale, keepLive, type LiveEnv, type StreamHandlers } from "../src/board/live.ts";

@@ -110,7 +110,7 @@ export function factsIn(root: string, open: readonly string[], lifecycle: typeof
       last = new Map();
       for (const [id, l] of lifecycle(root)) {
         const n = id.split("/")[0] ?? id;
-        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => Date.parse(e.at) || 0)));
+        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => (e.kind === "reserved" ? 0 : Date.parse(e.at) || 0))));
       }
     }
     return last.get(braid) ?? 0;
@@ -466,23 +466,31 @@ const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/;
 /** An IPv6 address: eight groups, or a shortened one with `::`. */
 const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+)(?![\w:])/i;
 
-/** What in a hold's text names this machine or the network: a local path (as `scrub` finds them), a user or host name, a Tailscale name, an IP address; null when none. */
-export function privateIn(text: string, root: string, names: readonly string[] = machineNames()): string | null {
-  if (scrub(text, localPrefixes(root, [])) !== text) {
-    return "a local path, user or host name";
+/** Something private in a text: what kind of thing it is, and the words as they stand there. */
+export interface PrivateHit {
+  readonly kind: string;
+  readonly words: string;
+}
+
+/** What in a public text names this machine or the network: local paths (as `scrub` finds them), user or host names, Tailscale names, IP addresses; empty when none. */
+export function privateIn(text: string, root: string, names: readonly string[] = machineNames()): PrivateHit[] {
+  const hits: PrivateHit[] = [];
+  const prefixes = localPrefixes(root, []);
+  if (scrub(text, prefixes) !== text) {
+    const words = text.split(/\s+/).filter((w) => scrub(w, prefixes) !== w);
+    // A path that only shows in the whole text (a folder name with a space) is given as the text.
+    hits.push(...(words.length === 0 ? [text] : words).map((w) => ({ kind: "a local path, user or host name", words: w })));
   }
+  const find = (kind: string, pattern: RegExp): void => {
+    hits.push(...[...text.matchAll(new RegExp(pattern.source, "gi"))].map((m) => ({ kind, words: m[0] })));
+  };
   for (const name of names) {
-    if (new RegExp(`(?<![\\w-])${escape(name)}(?![\\w-])`, "i").test(text)) {
-      return "this machine's user or host name";
-    }
+    find("this machine's user or host name", new RegExp(`(?<![\\w-])${escape(name)}(?![\\w-])`));
   }
-  if (TAILSCALE.test(text)) {
-    return "a Tailscale name";
-  }
-  if (IPV4.test(text) || IPV6.test(text)) {
-    return "an IP address";
-  }
-  return null;
+  find("a Tailscale name", TAILSCALE);
+  find("an IP address", IPV4);
+  find("an IP address", IPV6);
+  return hits;
 }
 
 /**
@@ -492,9 +500,9 @@ export function privateIn(text: string, root: string, names: readonly string[] =
  */
 export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor">, names: readonly string[] = machineNames()): void {
   for (const [what, text] of [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]] as const) {
-    const found = text === null ? null : privateIn(text, root, names);
-    if (found !== null) {
-      throw new HoldTextError(`${what} would be published on ${REQUESTS_BRANCH} and name ${found}: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held`);
+    const found = text === null ? undefined : privateIn(text, root, names)[0];
+    if (found !== undefined) {
+      throw new HoldTextError(`${what} would be published on ${REQUESTS_BRANCH} and name ${found.kind}: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held`);
     }
   }
 }
