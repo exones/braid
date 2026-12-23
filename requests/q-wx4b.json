@@ -1,0 +1,26 @@
+{
+  "code": "q-wx4b",
+  "item": "0100",
+  "kind": "plan",
+  "text": "Approve the plan of 0100 (braid init and braid skills install)",
+  "context": "Project braid, programme \"autonomous dev machine\", on the way to the public release. 0100 (braid init and braid skills install) is planned; nothing is built. This asks for the plan's approval, with four choices about how it feels to a new user.\n\nWhat it is: someone who has never seen braid installs its skills with one command and makes their repository a braid project with another, without PowerShell and without copying a settings file by hand. Whatever is missing on their computer is named, with what to do about it.\n\nThe four choices (recommended first):\n1. What braid init asks. 1A: at most two short questions: which provider does the work, only when T3 has several, and \"write this?\" once it has shown what it found. 1B: a longer interview (gate, checks, autonomy, docs, each role's model).\n2. What it writes. 2A: BRAID.md, the braids folder, two lines in .gitignore, and a section of at most six lines in AGENTS.md or CLAUDE.md, so that agents know braid is there. It commits nothing. 2B: the same, but it only prints the section for the user to paste.\n3. Which models. 3A: one provider for all roles, with the user's favourite or first model in T3; the reviewer gets a second provider when there is one, for independent eyes. 3B: the same provider for the reviewer too.\n4. Names. 4A: braid init, braid skills install, braid doctor (one doctor: setup first, then leftover folders and disk space). 4B: other names.\n\nThe steps, one after another:\nA. First run: the whole path from an empty folder to a first planned braid, walked by CI on clean Windows, macOS and Linux machines.\nB. braid init fills the models from T3; braid check refuses a settings file with blanks left.\nC. On a wrong Node version braid stops at once with one line (the Node version policy). The supported version stays Node 26.\nD. braid doctor, and the same checks before a start.\nE. One skills installer; the braid skill's setup text gets shorter.\nF. Docs.\n\nChecked: T3 0.1.17 has the list of providers and models that init needs; its source says braid's sign-in may read it. That call was not run yet: it is the first thing B does. A real agent planning a braid is not something CI can do; the PM checks that part live.\n\nThe approval also covers: a new CI workflow, the edits to the braid skill in E (the user merges them), and merging the planning PR into the braid's own branch. Not decided here: teams, GitHub issues or Jira, and publishing to npm (that is 0102, Release candidate; until then a stranger can only try the package that CI builds).\n\nIt unblocks 0101 (Versions and updates) and 0102 (Release candidate). Work starts only on the PM's go.",
+  "options": [
+    "Approve: 1A 2A 3A 4A",
+    "Approve with other choices",
+    "Change the plan"
+  ],
+  "words": "tall pencil",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:45:43.667Z",
+      "by": "coordinator"
+    }
+  ]
+}
