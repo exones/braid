@@ -3,7 +3,7 @@ import { mock, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { parseHash } from "../src/board/route.ts";
+import { hashFor, metricsHash, parseHash, programmeHash, tokenOfHash } from "../src/board/route.ts";
 
 // The page's session token (web/src/api.ts, 0190/C and 0190/K) with browser stand-ins: what an address opened in the board's own
 // tab does. Every token is made up.
@@ -16,7 +16,9 @@ const requests: { url: string; token: string; body: string }[] = [];
 /** The tab's history entries; the last is the current one. */
 const entries = [`/#token=${A}`];
 const location = { hash: `#token=${A}`, pathname: "/", search: "" };
-let session: "answers" | "unreachable" = "answers";
+let session: "answers" | "unreachable" | "absent" = "answers";
+/** How many of the next session checks fail, after any hold. */
+let unanswered = 0;
 /** Takes over the next session checks: `never` answers none (it ends only when the page gives up), `held` waits for `answer`. */
 let checks: "at once" | "never" | "held" = "at once";
 const held: (() => void)[] = [];
@@ -45,6 +47,13 @@ Object.assign(globalThis, {
     }
     if (url === "/api/session" && checks === "held") {
       await new Promise<void>((resolve) => held.push(resolve));
+    }
+    if (url === "/api/session" && unanswered > 0) {
+      unanswered--;
+      throw new TypeError("fetch failed");
+    }
+    if (url === "/api/session" && session === "absent") {
+      return reply(404);
     }
     return reply(token !== accepted ? 403 : url === "/api/session" ? 204 : 200);
   },
@@ -113,11 +122,15 @@ const DAMAGED: readonly [name: string, form: (t: string) => string, clean: boole
   ["the token as a route", (t) => `#/p/braid/${t.toUpperCase()}`, true],
   ["every character percent-encoded", (t) => `#/0190?x=${[...t].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("")}`, true],
   ["run into a word", (t) => `#token=${t}thanks`, true],
+  ["a stray % before it", (t) => `#%${t}`, true],
+  ["a stray % after an item's token=", (t) => `#/0190?token=%${t}`, true],
+  ["an encoded % before it", (t) => `#/0190/%25${t}`, true],
   ["a cut token", (t) => `#token=${t.slice(0, 20)}`, false],
   ["a cut token and a dot", (t) => `#/token=${t.slice(0, 40)}.`, false],
   ["an empty value", () => "#token=", false],
   ["one digit too many", (t) => `#token=${t}0`, false],
   ["one digit too many, alone", (t) => `#/0190/${t}0`, false],
+  ["half an escape for the =", (t) => `#/0190?token%3${t}`, false],
   ["a space inside", (t) => `#token=${t.slice(0, 24)}%20${t.slice(24)}`, false],
 ];
 
@@ -265,4 +278,81 @@ test("two links opened in a row are checked in order, and the later one wins", a
   await settle();
   assert.equal(sentWith, B);
   checks = "at once";
+});
+
+test("no damage around a token leaves a part of it in the address, the item id or a request", async () => {
+  const token = "0123456789abcdef".repeat(3);
+  const parts = new RegExp(Array.from({ length: token.length - 7 }, (_, i) => token.slice(i, i + 8)).join("|"), "i");
+  stored.set("braid-token", C);
+  accepted = C;
+  for (const x of ["%", "%2", "%25", "%3", ".", "/", " ", "z"]) {
+    for (const damaged of [`${x}${token}`, `${token}${x}`, `${x}${token}${x}`]) {
+      for (const start of ["#", "#token=", "#/0190?", "#/0190?token="]) {
+        const hash = `${start}${damaged}`;
+        assert.doesNotMatch(parseHash(hash).id ?? "", parts, `${hash}: the item id`);
+        const from = requests.length;
+        assert.doesNotMatch(visit(hash), parts, `${hash}: the address`);
+        assert.doesNotMatch(entries.at(-1) ?? "", parts, `${hash}: the history entry`);
+        await act();
+        for (const r of requests.slice(from)) {
+          assert.doesNotMatch(`${r.url} ${r.body}`, parts, `${hash}: ${r.url}`);
+        }
+      }
+    }
+  }
+});
+
+test("the longest real form of every id and name a route carries stays", () => {
+  const launch = `mcp:launch:${"9f3a42b6a0dead8b".repeat(4)}`;
+  const uuid = "bbf53a69-4ebd-453b-966a-3109b31c620b";
+  const slug = "a-very-long-programme-slug-".repeat(5);
+  const project = "Long.project_name-".repeat(4).slice(0, 64);
+  const threads = [
+    launch,
+    `claude:${uuid}`,
+    `codex:${uuid}`,
+    `mcp:${uuid}`,
+    "title:0190/K The board's sign-in token never stays in the address or on the page worker",
+    `thread:delegated-task:command%3Amcp%3A${uuid}%3Adelegate-task%3A${uuid}`,
+    `thread:delegated-task:command%3A${encodeURIComponent(launch)}%3Adelegate-task%3A${uuid}`,
+  ];
+  const hashes = [
+    ...threads.map((thread) => metricsHash(slug, 30, { tab: "trace", compare: true, provider: "Claude_Everix", group: "0190", thread, day: "2026-12-23", baseline: "before-the-usage-pacing-change-2026-12-01-to-2026-12-15" })),
+    `#/metrics?thread=${launch}`,
+    programmeHash(`${project}/${slug}`),
+    hashFor("0190/K", "report", project),
+  ];
+  for (const hash of hashes) {
+    assert.equal(tokenOfHash(hash), null, hash);
+    assert.equal(visit(hash), hash, hash);
+  }
+  // Only a whole launch id: a token or a longer run in that place is still cleaned.
+  for (const hash of [`#/metrics?thread=mcp%3Alaunch%3A${D}`, `#/metrics?thread=mcp:launch:${D}${D}`]) {
+    assert.notEqual(tokenOfHash(hash), null, hash);
+  }
+});
+
+test("a first link with no answer is told, also when the second one is refused", async () => {
+  stored.set("braid-token", C);
+  accepted = C;
+  checks = "held";
+  unanswered = 1;
+  visit(`#token=${A}`);
+  visit(`#token=${B}`);
+  await settle();
+  held.shift()?.();
+  await settle();
+  held.shift()?.();
+  await settle();
+  checks = "at once";
+  assert.equal(signInNote(), "unchecked");
+});
+
+test("a page whose listener has no session check shows no line", async () => {
+  stored.set("braid-token", C);
+  session = "absent";
+  visit(`#token=${D}`);
+  await settle();
+  assert.equal(signInNote(), null);
+  session = "answers";
 });

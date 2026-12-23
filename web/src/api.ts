@@ -31,6 +31,8 @@ const ACTION_WAIT_MS = 5000;
 const CHECK_TIMEOUT_MS = 30_000;
 /** Counts the token addresses opened: only the latest one's failed check is told. */
 let opened = 0;
+/** Whether a check got no answer while a later address waited, so was not told: a refusal of that later one tells it. */
+let untold = false;
 
 /** What the page says about the last token address: it held no usable token, or the board gave no answer about it. */
 export type SignInNote = "incomplete" | "unchecked" | null;
@@ -55,16 +57,27 @@ async function check(token: string, seq: number): Promise<void> {
     const reply = await fetch("/api/session", { headers: { "x-braid-token": token }, signal: abort.signal });
     if (reply.status === 204) {
       sessionStorage.setItem(TOKEN_KEY, token);
-    } else if (reply.status !== 403) {
+      untold = false;
+    } else if (reply.status === 403) {
+      if (untold && seq === opened) {
+        setNote("unchecked");
+      }
+    } else if (reply.status !== 404) {
+      // 404: a listener without this check (the Tailscale page, whose actions need no token).
       throw new Error("no answer about the token");
     }
   } catch {
     // Unreachable or too slow: the stored token stays.
     if (seq === opened) {
       setNote("unchecked");
+    } else {
+      untold = true;
     }
   } finally {
     clearTimeout(timer);
+    if (seq === opened) {
+      untold = false;
+    }
   }
 }
 
