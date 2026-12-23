@@ -2,7 +2,7 @@
 id: '0192'
 title: "Agents share the machine: gates wait for a slot, no stray kills"
 status: Planned
-labels: ["kind:story", "tier:L", "ask:process"]
+labels: ["kind:goal", "tier:L", "ask:process"]
 dependencies: []
 related: ['0093', '0135', '0099']
 delivery: epic
@@ -26,15 +26,13 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 
 ## Change
 
-**Order (the PM's Go, 2026-12-23):** first the `braid gate` code, its tests and the docs that describe the code; open the PR with those and end the run. The skill files come last and only when the coordinator says so, after 0093/A is in `main` and `main` is merged in. If it isn't by the time the code is reviewed, the coordinator splits: this PR goes into `main` with the code alone, and the skill lines become a second, small PR. Until then, leave the skill files and their Completion boxes alone, and let no doc say the skills already call `braid gate`.
+**Split (the PM's Go, 2026-12-23):** the `braid gate` code, its tests and the docs that describe it are this braid's own work and go into `main` first, through an early PR (#685). The skill lines are 0192/A, once 0093/A (Skills, tree and test keep personal data out) is in `main`.
 
 - `src/commands/gate.ts`:
   - **A slot is held until the gate's command has ended too.** The slot file also records the process id of the command `braid gate` started; a slot is taken over only when both are gone. Today a `braid gate` killed outright frees its slot while its tests run on, so three can run.
   - **`braid gate -- <command>`** runs that command under a slot instead of the one in `BRAID.md`. For a gate that needs its own arguments (this repository's `npm run verify -- -Tests <files>`), a path-scoped gate, or another full test suite or build.
   - **The wait ends.** After 10 minutes without a slot it exits 75, naming the holders again and saying to run it once more. `--no-wait` stays as it is.
 - `src/cli.ts`: the help line.
-- `.agents/skills/braid-worker/SKILL.md`: the worker runs the gate, and any other full test suite or build, through `braid gate`; exit 75 means no slot yet, not a hung gate: run it again. And the kill rule, in about these words: "Stop only a process you started, by its id, never by name, pattern or path."
-- The four pointers above also name stopping processes, so coordinators, reviewers, researchers and the PM follow the same rule without a copy of it.
 - Docs: `docs/cli.md` (the row, the examples, exit code 75), `docs/development.md` ("`braid gate` passes no arguments on"), `docs/getting-started.md` ("run by hand"), `docs/roadmap.md` ("Not built: the skills running the gate"), `docs/decisions.md` with its history (D0192.1 changes D-gate-slots), the README's line if it becomes untrue.
 - Shared: the slot files `~/.braid/gate-1.lock` and `gate-2.lock`, read by every project's `braid gate` on the machine; `takeOverStale` in `src/braids/state.ts`, used by the state locks too (use it, don't change it).
 
@@ -81,12 +79,6 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: a new test kills only the `braid gate` process on Windows and Ubuntu; it fails before the change and passes after.
 - [x] `braid gate -- <command>` runs that command under a slot and passes its exit code through, arguments with spaces included; without a slot after the wait's limit it exits 75 with the holders named and nothing started
   Proof: new tests, with the limit shortened for the test; they fail before the change and pass after.
-- [ ] The braid-worker skill sends the gate through `braid gate` and says what exit 75 means, and holds the kill rule in one line; the braid, braid-reviewer, braid-researcher and braid-pm skills point to it
-  Proof: the diff; the search `rg -n "by its id" .agents/skills` finds the rule once, in braid-worker.
-- [ ] No skill file gets longer
-  Proof: `wc -w` of each changed skill file on the base and on the PR's head, in report.md; no count is higher.
-- [ ] A worker following the new text in this repository runs its gate under a slot
-  Proof: this story's own gate is run as the new text says, with the built CLI (`node dist/cli.js gate -- npm run verify -- -Tests <files>`) and a temporary home; its command, exit code and test counts are in report.md. (Found at planning: Node.js started through a version manager's shim fails under a temporary home; call it by its real path.)
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [x] The worker gate from BRAID.md passes

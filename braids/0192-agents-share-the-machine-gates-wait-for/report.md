@@ -1,4 +1,4 @@
-`braid gate` now shares the machine the way the brief asks. This PR has the code, its tests and the docs that describe the code. **Still to come:** the skill lines (the worker runs its gate through `braid gate`, exit 75, the rule to stop only a process you started, and the pointers to it), which wait for 0093/A (Skills, tree and test keep personal data out). Their three Completion boxes are open: the braid-worker text, no skill file longer, and a worker following the new text.
+`braid gate` now shares the machine the way the brief asks. This PR has the code, its tests and the docs that describe the code. **Still to come:** the skill lines are strand 0192/A, after 0093/A (Skills, tree and test keep personal data out) is in `main`; this is the braid's early PR.
 
 What changed:
 
@@ -15,7 +15,7 @@ Size: about 115 added lines in `src/commands/gate.ts` where the brief expected a
 Docs: updated `docs/cli.md` (the row, an example, exit code 75), `docs/development.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/decisions.md` (D0192.1, and D-gate-slots changed), `docs/decisions-history.md` and the help line in `src/cli.ts`. Checked and unchanged, still true: the README's line and `docs/board.md`'s mention of `braid gate`. `docs/autonomy.md`, `docs/braids-format.md` and `docs/npm-distribution.md` don't mention it. No doc says the skills call `braid gate` already.
 
 Decisions: the user's, silly-river-5s8y: these two ideas are built, and the skills may call `braid gate`. Mine: the words after `--` are one command, not a shell line, so arguments arrive unchanged; `--braid` together with `--` is a usage error.
-For later items: (1) the skill lines of this story, after 0093/A is in `main`; `docs/getting-started.md` ("run by hand"), `docs/roadmap.md` ("Not built: the skills running the gate") and D-gate-slots ("No skill calls `braid gate` yet") change with them. (2) A project whose gate command takes a machine-wide lock of its own, everix4 for one, holds a gate slot while it waits for that lock; it can drop the lock from its `BRAID.md` once this version is installed. (3) npm's `braid.ps1` drops a bare `--` in PowerShell, so there it is written `'--'`; the usage error and `docs/cli.md` say so. `braid.cmd` and POSIX shells are not affected.
+For later items: (1) the skill lines, now strand 0192/A, after 0093/A is in `main`; `docs/getting-started.md` ("run by hand"), `docs/roadmap.md` ("Not built: the skills running the gate") and D-gate-slots ("No skill calls `braid gate` yet") change with them. (2) A project whose gate command takes a machine-wide lock of its own, everix4 for one, holds a gate slot while it waits for that lock; it can drop the lock from its `BRAID.md` once this version is installed. (3) npm's `braid.ps1` drops a bare `--` in PowerShell, so there it is written `'--'`; the usage error and `docs/cli.md` say so. `braid.cmd` and POSIX shells are not affected.
 Needs the user: none
 
 ## Impact
