@@ -2,11 +2,11 @@
 // once. Each running gate holds one of two slot files in the braid home (`gate-1.lock`, `gate-2.lock`); a slot is taken over once both `braid gate` and the
 // command it started are gone.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, join } from "node:path";
 import { repoNameOf } from "../braids/repo.js";
-import { takeOverStale } from "../braids/state.js";
+import { renameRetry, takeOverStale } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
 import { UsageError } from "./usage-error.js";
 
@@ -19,6 +19,8 @@ const POLL_MS = 1000;
 const WAIT_MS = 10 * 60_000;
 /** How long a slot file without a readable holder counts as one being written. */
 const UNREADABLE_MS = 30_000;
+/** How long after a lookup of a dead shell's children that gave no answer the next one starts: the machine is loaded then. */
+const LOOKUP_AGAIN_MS = 30_000;
 
 interface Holder {
   readonly pid: number;
@@ -103,22 +105,29 @@ function alive(pid: number): boolean {
 
 /** The children of dead shells, by the shell's process id: a dead shell starts no more, so one look is enough. */
 const orphans = new Map<number, readonly number[]>();
+/** When to ask again for the children of a shell whose lookup gave no answer. */
+const askAgain = new Map<number, number>();
 
 /**
  * The processes the dead process `pid` left running, on Windows: killing `braid gate` there ends its direct child, the
  * shell, too (Node.js ties the two together), but not what the shell started, which keeps the shell's id as its parent.
- * Null when Windows didn't answer in time.
+ * Null while there is no answer (too slow, or failed): they may still run.
  */
 function orphansOf(pid: number, since: string): readonly number[] | null {
   const known = orphans.get(pid);
   if (known !== undefined) {
     return known;
   }
+  if (Date.now() < (askAgain.get(pid) ?? 0)) {
+    return null;
+  }
   // Only those started since: an older process can name a parent whose id was reused.
   const from = Date.parse(since) || 0;
-  const script = `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' | Where-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() -ge ${from} }).ProcessId`;
+  const script = `$ErrorActionPreference = 'Stop'; (Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' | Where-Object { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() -ge ${from} }).ProcessId`;
   const asked = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 20_000, windowsHide: true });
-  if ((asked.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+  // Without PowerShell there is never an answer, so the slot counts as free.
+  if (asked.status !== 0 && (asked.error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") {
+    askAgain.set(pid, Date.now() + LOOKUP_AGAIN_MS);
     return null;
   }
   const found = (asked.stdout ?? "").split(/\s+/).map(Number).filter((p) => p > 0);
@@ -226,11 +235,23 @@ function terminate(pid: number): void {
   }
 }
 
-/** `words` as one cmd.exe line that hands each word on unchanged: quoted as Windows programs read it, and every character cmd.exe acts on escaped. */
+/**
+ * `words` as one cmd.exe line that hands each word on unchanged: quoted, and every character cmd.exe acts on escaped. A batch file
+ * that forwards its arguments has cmd.exe read them a second time, where only the quotes protect them, so a word with a
+ * quote of its own could run as a command: `refuseUnsafe` keeps those out.
+ */
 function cmdLine(words: readonly string[]): string {
   const [program = "", ...args] = words;
-  const word = (w: string): string => `"${w.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`.replace(/[()\][%!^"`<>&|;, *?]/g, "^$&");
+  const word = (w: string): string => `"${w.replace(/(\\+)$/, "$1$1")}"`.replace(/[()\][%!^"`<>&|;, *?]/g, "^$&");
   return [/^[\w.:\\-]+$/.test(program) ? program : `"${program}"`, ...args.map(word)].join(" ");
+}
+
+/** Refuses, on Windows, the words cmd.exe can't hand on safely: a double quote (see `cmdLine`), a line break (it ends the line), and a % in the program's name. */
+function refuseUnsafe(words: readonly string[]): void {
+  const bad = words.find((w, i) => /["\r\n]/.test(w) || (i === 0 && w.includes("%")));
+  if (process.platform === "win32" && bad !== undefined) {
+    throw new UsageError(`braid gate: on Windows ${JSON.stringify(bad)} can't be passed on safely: no double quote or line break in the command, and no % in the program's name; put such a command in a script file and run that`);
+  }
 }
 
 /** Starts a shell line (BRAID.md's gate) or a command given as words. On Windows words go through cmd.exe too: `npm` is a batch file there. */
@@ -286,6 +307,7 @@ function commandOf(root: string, options: readonly string[], words: readonly str
   if (options.some((a) => a !== "--no-wait" && a !== "--braid") || (words !== null && (words.length === 0 || options.includes("--braid")))) {
     throw new UsageError(USAGE);
   }
+  refuseUnsafe(words ?? []);
   return words ?? gateCommandOf(root, options.includes("--braid") ? "braid" : "worker");
 }
 
@@ -323,10 +345,14 @@ export async function gateCommand(root: string, args: readonly string[], home: s
   const file = slot;
   try {
     return await execute(command, root, (pid) => {
+      // Through a rename, so no other run reads the slot file empty.
+      const next = `${file}.${process.pid}.tmp`;
       try {
-        writeFileSync(file, `${JSON.stringify({ ...holder, command: pid })}\n`);
+        writeFileSync(next, `${JSON.stringify({ ...holder, command: pid })}\n`);
+        renameRetry(next, file);
       } catch {
         // the slot stays held through this process alone
+        rmSync(next, { force: true });
       }
     });
   } finally {

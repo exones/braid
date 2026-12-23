@@ -1,9 +1,9 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -40,7 +40,7 @@ function machine(t: TestContext) {
   const home = join(base, "home");
   const braid = join(home, ".braid");
   mkdirSync(braid, { recursive: true });
-  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, XDG_CONFIG_HOME: home };
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, XDG_CONFIG_HOME: home };
   writeFileSync(join(base, "fake.mjs"), FAKE);
   writeFileSync(join(base, "sleeper.mjs"), SLEEPER);
   writeFileSync(join(base, "echo.mjs"), ECHO);
@@ -79,7 +79,7 @@ function machine(t: TestContext) {
   };
   const slot = (n: number): string => join(braid, `gate-${n}.lock`);
   const hold = (n: number, pid: number): void => writeFileSync(slot(n), JSON.stringify({ pid, project: `other${n}`, worktree: `/work/other${n}`, since: "2026-11-26T00:00:00.000Z" }));
-  return { base, project, run, runWaiting, slot, hold };
+  return { base, env, project, run, runWaiting, slot, hold };
 }
 
 async function until(what: string, met: () => boolean): Promise<void> {
@@ -249,11 +249,13 @@ test("a slot whose braid gate was killed stays held while its command runs, and 
   assert.equal(existsSync(m.slot(1)), false);
 });
 
+const ARGS = ["two words", "", "--", "-Tests", "--braid", "a.ts,b.ts", "k=v;w", "a&b|c>d<e", "100%PATH%", "back\\slash\\", "(x)^!"];
+
 test("braid gate -- <command> runs that command under a slot, its arguments and exit code unchanged", async (t) => {
   const m = machine(t);
   // No gate in BRAID.md: the command after -- needs none.
   const dir = m.project("a", "");
-  const args = ["two words", "", "--", "-Tests", "--braid", "a&b|c>d", "100%PATH%", "say \"hi\"", "back\\slash\\", "(x)^!"];
+  const args = [...ARGS, ...(process.platform === "win32" ? [] : ["say \"hi\"", "one\ntwo"])];
   const run = m.run(dir, "--", "node", "../echo.mjs", ...args);
   assert.equal(await run.done, 5, run.out.stderr);
   assert.deepEqual(JSON.parse(run.out.stdout), args);
@@ -268,6 +270,56 @@ test("braid gate -- <command> runs that command under a slot, its arguments and 
   assert.equal(refused.out.stdout, "");
   writeFileSync(join(dir, "release"), "0");
   assert.equal(await held.done, 0);
+});
+
+test("braid gate -- npm passes ordinary arguments on unchanged", async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", "");
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, scripts: { echo: "node ../echo.mjs" } }));
+  const run = m.run(dir, "--", "npm", "run", "--silent", "echo", "--", "two words", "a.ts,b.ts", "-Tests", "a&b");
+  assert.equal(await run.done, 5, run.out.stderr);
+  assert.deepEqual(JSON.parse(run.out.stdout), ["two words", "a.ts,b.ts", "-Tests", "a&b"]);
+});
+
+test("a batch file that forwards its arguments gets them unchanged, and one that could run as a command is refused", { skip: process.platform !== "win32" && "batch files are Windows'" }, async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", "");
+  mkdirSync(join(m.base, "my tools"));
+  const forward = join(m.base, "my tools", "forward.cmd");
+  writeFileSync(forward, '@node "%~dp0..\\echo.mjs" %*\r\n');
+  const run = m.run(dir, "--", forward, ...ARGS);
+  assert.equal(await run.done, 5, run.out.stderr);
+  assert.deepEqual(JSON.parse(run.out.stdout), ARGS);
+
+  const files = readdirSync(dir);
+  for (const words of [[forward, 'q" & echo INJECTED> injected.txt & "'], [forward, 'x "y>injected.txt" z'], [forward, "one\ntwo"], ["node", "../echo.mjs", "one\rtwo"], ["%ComSpec%", "/c", "ver"]]) {
+    const refused = m.run(dir, "--", ...words);
+    assert.equal(await refused.done, 1, JSON.stringify(words));
+    assert.match(refused.out.stderr, /can't be passed on safely/);
+    assert.equal(refused.out.stdout, "");
+  }
+  assert.deepEqual(readdirSync(dir), files);
+  assert.equal(existsSync(m.slot(1)), false);
+});
+
+test("a failed look for a killed gate's command keeps the slot held, and isn't repeated at once", { skip: process.platform !== "win32" && "only Windows needs the look" }, async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", `node -e "process.exit(4)"`);
+  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  writeFileSync(m.slot(1), JSON.stringify({ pid: gone, command: gone, project: "other1", worktree: "/work/other1", since: "2026-11-26T00:00:00.000Z" }));
+  m.hold(2, process.pid);
+  // A powershell.exe that doesn't know the arguments and fails.
+  const bin = join(m.base, "bin");
+  mkdirSync(bin);
+  copyFileSync(join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "where.exe"), join(bin, "powershell.exe"));
+  m.env.PATH = `${bin}${delimiter}${process.env["PATH"] ?? ""}`;
+  const run = m.runWaiting(3000, dir);
+  await until("the waiting note", () => run.out.stderr.includes("waiting for one"));
+  // From here a second look would find the real one and take the slot.
+  rmSync(bin, { recursive: true, maxRetries: 10, retryDelay: 100 });
+  assert.equal(await run.done, 75, run.out.stderr);
+  // A new run asks anew: nothing is left running, so it takes the slot over.
+  assert.equal(await m.run(dir).done, 4);
 });
 
 test("the wait for a slot ends: exit 75, the holders named again, nothing started and no slot file changed", async (t) => {
