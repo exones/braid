@@ -67,19 +67,19 @@ Expected size: about 200 lines in 8 files, half of them tests.
 
 ## Completion
 
-- [ ] Every command that publishes free text on a record branch refuses a local path, this machine's user or host name, a Tailscale name and an IP address, and writes nothing
+- [x] Every command that publishes free text on a record branch refuses a local path, this machine's user or host name, a Tailscale name and an IP address, and writes nothing
   Proof: a test per command with made-up names for each kind, which fails on `main` and passes here, and checks that the record branch's tip didn't move; report.md lists every text entry point with the search that found them.
-- [ ] The refusal names the field and the words it found, and says what to write instead
+- [x] The refusal names the field and the words it found, and says what to write instead
   Proof: the tests check the message holds the planted words and the advice.
 - [x] An answer the user typed on the board is never lost by a refusal
   Proof: a page test types an answer with a planted name and sends it: the text is still in the box, the refusal is shown, nothing was recorded, and the edited text then records.
 - [x] Ordinary text passes, and records already written still work
   Proof: the check run over the text of every request and inbox entry on the record branches today, with each refusal judged a true or false hit; report.md lists them by kind and count only, never the words themselves; a false hit is fixed or named as accepted. A test closes and forwards an old record that holds a planted path.
-- [ ] A request write starts no more git processes than before
+- [x] A request write starts no more git processes than before
   Proof: 0097/C's process count test passes unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; the doc that describes the check names its limit (only this machine's names).
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: `braid pr wait 697 --head <code commit>` in report.md's Verified section, with the CI jobs of that commit; the commits after it change only `braids/`.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
