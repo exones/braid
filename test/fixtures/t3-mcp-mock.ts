@@ -119,6 +119,8 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
     threads: null as { threadId: string; status: string; parentThreadId?: string | null }[] | null,
     /** The projects and threads the list, read and project tools answer from; null: the stubs. */
     world: null as MockWorld | null,
+    /** How many rows a page of the world's thread list holds from this offset (T3 cuts a page by its size); null: the asked limit. */
+    pageRows: null as ((from: number) => number) | null,
     /** `t3_thread_interrupt` on these answers 401, as T3 does to a revoked sign-in. */
     revokeOn: new Set<string>(),
   };
@@ -186,8 +188,8 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
           .filter((t) => a.settled === undefined || (t.settled === true) === a.settled)
           .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt) || y.threadId.localeCompare(x.threadId));
         const from = a.cursor ?? 0;
-        const limit = a.limit ?? 50;
-        return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null });
+        const limit = Math.min(a.limit ?? 50, switches.pageRows?.(from) ?? Infinity);
+        return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null, total: matching.length });
       }
       if (world !== null && p["name"] === "t3_pending_request") {
         // Questions only (0086/K): T3 lists no approvals. A thread's `questions` are `{ id, text }`.

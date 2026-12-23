@@ -34,26 +34,84 @@ const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null &&
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const idOf = (t: Json): string | null => str(t["threadId"]);
 
-/** The code of the error for a list that doesn't end in `MAX_PAGES`. */
+/** The code of the error for a list that doesn't end. */
 export const LIST_CUT_OFF = "list_cut_off";
+/** The code of the error for a list whose rows don't add up to its `total`. */
+export const LIST_UNEVEN = "list_rows_differ";
 
-/** Every page of a list tool; `field` names the array. A list that doesn't end in `MAX_PAGES` throws: a part of it is no answer (0097/J). */
-async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>): Promise<Json[]> {
-  const out: Json[] = [];
-  let cursor: unknown;
-  for (let n = 0; n < MAX_PAGES; n++) {
-    const page = obj(await client.callTool(tool, { ...args, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) }));
-    const rows = page?.[field];
+/** How far the lists of one read came, filled page by page: the pages answered, and each list's rows and `total`. */
+export interface ListTally {
+  pages: number;
+  readonly lists: { rows: number; total: number }[];
+}
+
+/**
+ * Every row of a list tool; `field` names the array. Pages follow `nextCursor`: T3 cuts a page by its size, so a page holds any number
+ * of rows. Where T3 says `total`, the rows must add up to it. The lists are newest first and paged by offset, so while a list of several
+ * pages is read a thread can move to the front, unseen: the first page is read again. One that leaves shifts the rest, which a changed
+ * `total` shows: the list is read once more. A list that is cut short or doesn't add up throws: a part of it is no answer (0097/J).
+ * Without a `total` a list that doesn't end in `MAX_PAGES` is cut off.
+ */
+async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>, tally?: ListTally): Promise<Json[]> {
+  const far = { rows: 0, total: 0 };
+  tally?.lists.push(far);
+  const fail = (why: string, code: string): McpError => new McpError("error", `T3 MCP tool ${tool}: ${why}`, code);
+  const page = async (cursor: unknown): Promise<{ rows: Json[]; total: number | null; next: unknown }> => {
+    const out = obj(await client.callTool(tool, { ...args, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) }));
+    const rows = out?.[field];
     if (!Array.isArray(rows)) {
       throw new McpError("error", `T3 MCP tool ${tool}: no ${field}`);
     }
-    out.push(...(rows as unknown[]).map(obj).filter((r): r is Json => r !== null));
-    cursor = page?.["nextCursor"];
-    if (cursor === null || cursor === undefined) {
-      return out;
+    if (tally !== undefined) {
+      tally.pages++;
+    }
+    const total = out?.["total"];
+    return { rows: (rows as unknown[]).map(obj).filter((r): r is Json => r !== null), total: typeof total === "number" ? total : null, next: out?.["nextCursor"] ?? undefined };
+  };
+  const key = (r: Json): unknown => idOf(r) ?? str(r["id"]) ?? r;
+  for (let attempt = 1; ; attempt++) {
+    const seen = new Map<unknown, Json>();
+    const totals = new Set<number>();
+    let cursor: unknown;
+    let read = 0;
+    do {
+      const p = await page(cursor);
+      read++;
+      for (const r of p.rows) {
+        seen.set(key(r), r);
+      }
+      far.rows = seen.size;
+      if (p.total !== null) {
+        totals.add(p.total);
+        far.total = p.total;
+      }
+      cursor = p.next;
+      if (cursor !== undefined && (p.total === null ? read >= MAX_PAGES : read > p.total)) {
+        throw fail(`the list didn't end after ${read} pages`, LIST_CUT_OFF);
+      }
+    } while (cursor !== undefined);
+    if (totals.size === 0) {
+      return [...seen.values()];
+    }
+    let all = seen;
+    let total = far.total;
+    if (read > 1) {
+      const first = await page(undefined);
+      all = new Map(first.rows.map((r) => [key(r), r]));
+      for (const [k, r] of seen) {
+        if (!all.has(k)) {
+          all.set(k, r);
+        }
+      }
+      total = first.total ?? total;
+    }
+    if (totals.size === 1 && all.size >= total) {
+      return [...all.values()];
+    }
+    if (attempt === 2) {
+      throw fail(`the list's rows don't add up: ${all.size} of ${total}`, LIST_UNEVEN);
     }
   }
-  throw new McpError("error", `T3 MCP tool ${tool}: the list didn't end after ${MAX_PAGES} pages`, LIST_CUT_OFF);
 }
 
 /** The live threads of every project, subagents included. */
@@ -69,13 +127,17 @@ export async function projectIdAt(client: McpClient, root: string): Promise<stri
 }
 
 /**
- * Every thread of one project, settled or not, in any status, subagents included: the CLI's signed-in read. What `t3 thread list` pages too (it drops
- * the subagents afterwards), so nothing `main` finds is missed: a live-only list leaves out a finished thread with a background task (0097/J).
+ * The threads of one project a command's signed-in read asks for, not every thread it ever had (0097/O): all that are no subagent
+ * (titles, idle coordinators), the unsettled ones and the live ones, the last two with subagents. Every thread that works is among them:
+ * T3 settles none with a run, a request or awaited background work, settling ends what else it had, and a new message unsettles
+ * it. The live list is read last, so it has a thread that started while the others were read; where rows repeat, its row counts.
  */
-export const listProject = (client: McpClient, projectId: string): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { projectId, includeSubagents: true });
-
-/** Every thread of every project, subagents included, in any status. */
-export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
+export async function listAsked(client: McpClient, projectId: string, tally?: ListTally): Promise<Json[]> {
+  const list = (args: Readonly<Record<string, unknown>>): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { projectId, ...args }, tally);
+  const [top, unsettled] = await Promise.all([list({ includeSubagents: false }), list({ includeSubagents: true, settled: false })]);
+  const live = await list({ includeSubagents: true, statuses: [...LIVE_STATUSES] });
+  return [...new Map([...top, ...unsettled, ...live].map((r) => [idOf(r) ?? r, r])).values()];
+}
 
 /** What a question's text is read from, first found first: T3 doesn't document the shape of `t3_pending_request` `read`. */
 const QUESTION_FIELDS = ["question", "text", "prompt", "header", "title"] as const;

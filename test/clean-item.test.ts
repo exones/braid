@@ -193,7 +193,7 @@ test("a page of the thread list that gets no answer is asked once more: a droppe
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a dropped connection");
     first = "silent";
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a page that gave no answer in time");
-    assert.equal(requests, 4);
+    assert.equal(requests, 8, "each of the two lists, twice");
   } finally {
     server.closeAllConnections();
     server.close();

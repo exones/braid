@@ -14,6 +14,8 @@ import { readCacheMs } from "../board/ghcache.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import type { T3, T3Runner } from "../board/t3.js";
+import type { SignIn } from "../t3/live.js";
+
 import { isStale, lastActivity } from "../braids/stale.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -115,7 +117,7 @@ function goalParagraph(braid: Braid): string {
  * `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal; a Working braid
  * nothing is moving is marked `stale` (0174/B). T3 is read only when a braid would be.
  */
-export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date()): Promise<Said> {
+export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date(), signIn?: SignIn | null): Promise<Said> {
   let stderr = "";
   if (fetch) {
     try {
@@ -130,7 +132,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
   if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
     const { readThreads } = await import("./coordinate.js");
-    const threads = await readThreads(root, read.github, t3);
+    const threads = await readThreads(root, read.github, t3, signIn);
     if (threads.status.state === "ok") {
       marked(threads).forEach((b) => stale.add(b.number));
     } else {
