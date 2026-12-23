@@ -1,0 +1,19 @@
+{
+  "code": "q-c34c",
+  "item": "0192",
+  "kind": "question",
+  "text": "0192/A (The skills run gates under a slot and stop only their own processes) waits for PR #677 (0093's early PR: nothing personal in what agents publish) in main",
+  "words": "busy anchor",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "0093",
+  "doneWhen": "pr:677",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T02:39:49.526Z",
+      "by": "coordinator"
+    }
+  ]
+}
