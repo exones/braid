@@ -101,7 +101,7 @@ rows:
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | running
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | running
-  - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
+  - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | planned
 queue:
@@ -1249,3 +1249,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: user: "braid speed bothers me a lot": 0097 is first in the priority order.
 - 2026-12-23: #723 (0097/L early) passed its live check at 54d52ac4; with the user (lucky-dolphin-b41l). One rare new fault (a kept early PR hides a braid's final PR older than the newest 500: accept refuses), two small ones; to 0097/L's #725.
 - 2026-12-23: disk C: at 28 GB, under the limit for new checkouts. everix4's `braid clean` keeps nearly all finished checkouts ("T3 could not be read"); likely the shared time limit, #715 should end it (0097 confirms). PM gave the sfil-v5 PM a safe way by thread record until then; 0187 and 0190 clean their finished strands by id.
+- 2026-12-23: 0100 (braid init and braid skills install) planned, A to F; P91 becomes 0100/C. The plan and its four choices are with the user (tall-pencil-wx4b, PM: 1A 2A 3A 4A). PM: 0100/D needs braid doctor (0088/H), which comes to main with #706; 0100/E after 0093; the new CI jobs become required with 0102.
