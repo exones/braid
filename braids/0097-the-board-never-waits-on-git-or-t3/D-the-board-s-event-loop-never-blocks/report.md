@@ -103,9 +103,19 @@ Needs the user: none
 
 ## Verified
 
-- The gate at the merged code (5be654c77; later commits change only this folder), `braid gate -- npm run verify -- -Tests <15 files>`: exit 0, 273 tests, 273 passed, 0 failed, 0 skipped, 15.6 minutes for the tests. The files: `board-wake-once`, `t3-agent-states-signed`, `t3-agent-states-cli`, `t3-cli-signed-read`, `board-loop`, `board-offthread`, `board-notices`, `t3`, `board-t3-mcp`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`, `snooze`: the T3 reads and wakes that 0097/I and 0097/J changed, and this strand's tests that use T3's answer. CI runs the full suite, on Ubuntu and Windows: the checks of PR #676 at its head.
+The third round ran test files by themselves on Windows, not the gate, before local tests were stopped on 2026-12-23 at 13:00 (the user's decision). The source is that of 8176f02d in all of these runs:
+
+- `reviews`, `board-loop`, `programme-switch`, `board-hold-all`, `board-hold-go`: 132 tests, 130 passed. The 2 failures were tests of the memory that read as a command does; they read as the board now. `reviews`, `board-loop`, `t3-memory-clean`, `board-steer`, `board-hold-all`, `programme-switch` after that: 156 tests, 155 passed; the 1 failure was a wrong expectation in a new test of `board-loop`, corrected, and that test passed in the next run.
+- The two tests of `clean-guards` that turned CI red, in one process (`--test-name-pattern="v0sg|one thread T3 gives no answer"`): 2 passed.
+- Each new test fails without its fix. The 11 tests of this rule passed on the build; then one fix at a time was taken out of the built files: `remember` without the answer (1 failed), commands using the memory (2, clean among them), `askNext` not passing the memory (1), or lasting one read (1), `sureOf` without the remembered threads (6: hold, limit pause, Release and Go, a braid's Go, Queue and To backlog, the read itself), the hold's, the pause's, the Release's and the Go's question left out (1, 1, 1, 2), and a sent hold waiting too (1).
+- Clean after a board read that remembered "no such thread" keeps the checkout of the thread that runs again: `t3-memory-clean.test.ts`.
+- S2 of `run/unread.mjs` on this build: the running thread is found at the next read, as on main.
+
+Before the third round:
+
+- The gate at the merged code (5be654c77), `braid gate -- npm run verify -- -Tests <15 files>`: exit 0, 273 tests, 273 passed, 0 failed, 0 skipped, 15.6 minutes for the tests. The files: `board-wake-once`, `t3-agent-states-signed`, `t3-agent-states-cli`, `t3-cli-signed-read`, `board-loop`, `board-offthread`, `board-notices`, `t3`, `board-t3-mcp`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`, `snooze`: the T3 reads and wakes that 0097/I and 0097/J changed, and this strand's tests that use T3's answer. CI runs the full suite, on Ubuntu and Windows; at 71a7281a it was red on both for the fault above.
 - The full suite was never run locally. The gate before the reviews, at 80a23bb7, was `npm run verify` with 17 of the 149 files the picker suggested: 223 tests, 223 passed, 21.7 minutes. The review rounds ran the changed files' tests.
-- What a refused read becomes, the merged build and main's (f3b528d5) side by side: `node run/unread.mjs <dist>`. S1 is the same on both; in S2 the running thread is found at the next read on main and after 5 minutes here.
+- What a refused read becomes, the merged build (5be654c77) and main's (f3b528d5) side by side: `node run/unread.mjs <dist>`. S1 is the same on both; in S2 the running thread was found at the next read on main and after 5 minutes on the merged build: the fault, fixed since (above).
 - 0097/C's shared `git` settings (`CONFIG` in `src/braids/gitio.ts`) reach the worker thread: `gitAsync` passes them through `runProcess`, by reading the merged file.
 - A process is dead on Linux too when its worker thread stops: `board-offthread.test.ts` in WSL (Ubuntu, Node 22.23.4), 5 tests, 5 passed; with the earlier assertion 1 of the 5 fails there, as in CI. It stays a zombie until the board exits, because the thread that would have collected it is gone.
 - A limit pause waits for a braid with an unasked thread and comes at the refresh after (`board-steer`), and the size valve skips its coordinator (`board-valve`): each fails with its condition taken out of the build.
@@ -126,6 +136,9 @@ Needs the user: none
 
 ## Assumed or not checked
 
+- The gate with the 15 named test files wasn't run for the third round: it waited for a slot from 12:42 and was cancelled when the user stopped local tests. So `clean-item`, the rest of `clean-guards`, `board-valve`, `programmes`, `board-no-false-stalls`, `board-offthread`, `board-wake-once`, `t3`, the two `t3-agent-states` files and the older tests of `board-line` were not run locally at this code. CI's full run at the PR's head shows them, on both systems.
+- That a hold already sent reaches a thread T3 lately said it doesn't have only some minutes late is by reading the code, not timed.
+- That the hourly sweep starts clean as a child process: read in 0088's branch at a9fb4088, not run.
 - Box 3: that `/` and `/api/metrics` are now under 1 s at p99 is inferred from the cause, not measured. If they aren't, this needs another round.
 - That the branch is faster than main: not decided, one run each at different loads.
 - The worker thread on Linux: CI's Ubuntu run at cfad4b9c passed all tests but one, which found a difference: the killed process stays a zombie there (above). assumed: a zombie per lost call does no harm.
