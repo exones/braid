@@ -90,7 +90,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: report.md in the PR.
 - [x] In this repository agents leave test suites to CI: `BRAID.md` and the docs say so, and the worker gate is the type check
   Proof: 0192/B's boxes and its PR into `main`.
-- [ ] A local test run in this repository has a low priority and runs at most 6 test files at once, and the PM has a recommendation on one gate slot or two
+- [x] A local test run in this repository has a low priority and runs at most 6 test files at once, and the PM has a recommendation on one gate slot or two
   Proof: 0192/C's boxes; the recommendation as a request to the PM with its answer.
 
 ## Autonomy
