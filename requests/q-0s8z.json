@@ -1,0 +1,23 @@
+{
+  "code": "q-0s8z",
+  "item": "0194",
+  "kind": "review",
+  "text": "review PR #709 at 4806f9b",
+  "context": "Programme Autonomous dev machine (braid). Braid 0194, Answers can be changed, and the board restarts sessions itself. PR #709 is an early PR into main: it brings only the finished strand 0194/B, Changed and late answers. The rest of the braid goes on afterwards. This replaces the request calm-tractor-fmhw, which named an older commit.\n\nWhat changes for the user:\n- An answer you gave can be changed: `braid answer <name> <new answer> --change`. A question that was withdrawn or met in the meantime can still be answered the same way. Until now both were closed for good.\n- Before the change, braid shows what it knows: whether the agent was told, whether its thread is running or has changed since, and whether the PR was merged. What it can't read, it calls unknown.\n- The agent gets the new answer and the old one. It undoes only its own unmerged work, and waits for your word on anything merged, deleted or sent.\n- `braid accept --merge` refuses while the agent hasn't been told of a changed answer, and also while the record of requests can't be fetched.\n- For now this works on the command line only. Nothing on the board's page changes.\n\nThe design: the user hasn't seen the mockups of the change card on the board. The programme's PM approved them in the user's absence and described the behaviour to the user in chat on 2026-12-23. The board part comes later, with 0194/C (Change an answer on the board page), and the braid's final PR waits until the user has seen the design.\n\nWhat was checked:\n- CI is green on Ubuntu and Windows at 4806f9b0, with main at f5d03abf in it.\n- The strand was reviewed in three rounds, and this PR in three more: the combination with main, the conflicts with #678 (Sweep #2, 0187), and the fixes after that. The last review has nothing blocking.\n- All 597 requests on the record at that time read as before.\n- Not checked: the real board and a real T3. The PM runs a light live check at this commit.\n\nKnown gaps, both fixed by 0194/C:\n- GitHub's list of PRs is cut off at 500, and this repository has more. If an item's old PR isn't in it, the facts shown before a change say \"no PR found\" when they should say unknown. The refusal to merge doesn't depend on this.\n- If an answer is changed twice before the first change was delivered, the facts leave out that the agent may have acted on the first answer. The message the agent gets is right.\n\nWhat the merge unblocks: 0093/B (Public record text is refused), 0097/H (An ordinary braid ask and handover start fewer git processes), 0190/I and 0191/A, which change the same code, and later 0194/C.",
+  "words": "ancient puppy",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:709",
+  "pr": 709,
+  "head": "4806f9b04c725c4a6a3dd0eb8b418fdec68659d0",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T19:25:47.359Z",
+      "by": "coordinator"
+    }
+  ]
+}
