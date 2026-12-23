@@ -57,19 +57,19 @@ Expected size: about 60 lines in 6 files, besides the merge.
 
 ## Completion
 
-- [ ] `origin/main` is merged in and nothing of either side is lost
+- [x] `origin/main` is merged in and nothing of either side is lost
   Proof: report.md names each conflict and how it was solved; CI's full suite passes, `main`'s new tests included.
-- [ ] There is one check: `privateIn`, `machineNames` and the patterns exist only in `src/braids/private-text.ts`
+- [x] There is one check: `privateIn`, `machineNames` and the patterns exist only in `src/braids/private-text.ts`
   Proof: a search over `src` in report.md.
-- [ ] `braid new` refuses a private detail in the title or `--slug`, names the field and the words, and reserves and creates nothing
+- [x] `braid new` refuses a private detail in the title or `--slug`, names the field and the words, and reserves and creates nothing
   Proof: a test per kind with made-up names, one with a name whose dots become hyphens in the slug; the remote's branches don't move; 0191/A's own refusal tests hold, changed only where they quote the wording.
-- [ ] A T3 question that names a private detail is recorded with a neutral line and none of its words, and still opens a request
+- [x] A T3 question that names a private detail is recorded with a neutral line and none of its words, and still opens a request
   Proof: tests with made-up names for each kind, one with the name after the cut, one where an ordinary question is recorded unchanged; the record and the PM's message hold none of the planted words.
-- [ ] No other command that `main` brought publishes the caller's text unchecked
+- [x] No other command that `main` brought publishes the caller's text unchecked
   Proof: report.md gives the search and each new entry point it found.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI's full suite is green on Windows and Ubuntu on the final code
+- [x] The worker gate from BRAID.md passes, and CI's full suite is green on Windows and Ubuntu on the final code
   Proof: the gate's exit code and the CI run in report.md's Verified section; commits after that one change only `braids/`.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
