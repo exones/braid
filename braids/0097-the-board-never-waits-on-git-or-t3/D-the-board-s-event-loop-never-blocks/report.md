@@ -1,4 +1,4 @@
-The board's event loop is no longer held by the start of `git`, `gh`, `t3` and `tailscale` processes, by static files, or by work repeated for every request. **The load measurement (box 3) is still open: it waits for a quiet PC (the PM, funny-blanket-ay2d), and this PR merges only after it.**
+The board's event loop is no longer held by the start of `git`, `gh`, `t3` and `tailscale` processes, by static files, or by work repeated for every request. **The load measurement was not run on the final code.** Load runs are stopped on the PC, so the user moved it, unchanged, to 0097's own brief (humble-tiger-7wib). It must be met before the braid's final PR; nothing of 0097/D goes into `main` before that, also not in an early PR.
 
 What changed, and why:
 
@@ -18,9 +18,9 @@ Runs so far, one each, so **no verdict**, and none on the final code (`run/resul
 | B1, the worker thread only | 117 ms / 4.8 s | 1 of 15 | 2.4 to 3.1 s |
 | B2, with the kept JSON, the facts and no table count | 139 ms / 2.5 s | 2 of 15, up to 475 ms | 755 ms `/api/projects`, 789 ms `/api/all`, 1096 ms `/api/metrics`, 1100 ms `/` |
 
-**What decides box 3** is the p99 over the whole 15 minutes, from one histogram of the run, and each path's p99 over all its answers in them. The minutes at 200 ms or more are reported beside it and decide nothing. The loop delay was under 200 ms on main too, so that half of box 3 doesn't tell the sides apart. B2 missed the 1 s limit on two paths; the kept Metrics view and project list came after it, from reading the code and the profiles. In A1 and B1 `/api/metrics` was an empty page: the copied trace database is of a newer schema than both builds read. The copy is fixed and the summary now flags an empty page. In B1 three requests of one moment failed (no reply) after a 4.6 s stall; A1 and B2 had none.
+**What decides the moved load measurement** is the p99 over the whole 15 minutes, from one histogram of the run, and each path's p99 over all its answers in them. The minutes at 200 ms or more are reported beside it and decide nothing. The loop delay was under 200 ms on main too, so that half of it doesn't tell the sides apart. B2 missed the 1 s limit on two paths; the kept Metrics view and project list came after it, from reading the code and the profiles. In A1 and B1 `/api/metrics` was an empty page: the copied trace database is of a newer schema than both builds read. The copy is fixed and the summary now flags an empty page. In B1 three requests of one moment failed (no reply) after a 4.6 s stall; A1 and B2 had none.
 
-**Box 4, what can't fail on main:** failed threads were already read 4 at a time there (`AT_ONCE` in `src/board/failure.ts`, through `pool`), so the test with 20 failed threads passes on main as well. It holds because every such read goes through that one pool; the test now pins it. The missing-thread test does fail on main.
+**The box on failed-thread reads, what can't fail on main:** failed threads were already read 4 at a time there (`AT_ONCE` in `src/board/failure.ts`, through `pool`), so the test with 20 failed threads passes on main as well. It holds because every such read goes through that one pool; the test now pins it. The missing-thread test does fail on main.
 
 **Waiting for the `braid-requests` lock on the board's own thread.** A write there that waits synchronously stops the event loop. If the holder is an asynchronous write of the same process, it needs that loop to finish, so both hang for up to 60 s and the action fails with "is locked". The review found that the first version of this PR had added such a holder (`writeTold`).
 
@@ -77,7 +77,7 @@ A thread T3 **refuses** when it is asked again counts as on main: no agent is sh
 - `gitSync` in `done.ts` is `doneDate`'s fallback for a caller that didn't prefetch; the board prefetches (the refresh test sees no synchronous git).
 - Small state files of a refresh, no process and no static file: `acting.ts`, `ghcache.ts`, `signals.ts`, `tidy.ts`, `inputs.ts` (`BRAID.md`), `existsSync` in `done.ts` and `t3.ts`. A few KB each; in the profiles single ones took long only when the whole machine stalled.
 
-Decisions: no user decision. Mine are in the log (`Decided:`): the worker thread only in a real board run; missing threads remembered like finished ones; 12 records in the first read, only in the board; the loop line only in the service's log or on request; the Metrics view kept until its data changes; the snooze writes in a worker thread; an unasked thread makes its braid read as T3 unread; a braid's Go is refused only when no coordinator is shown; the tie between two copies of a branch left as it is.
+Decisions: the user's, humble-tiger-7wib: "A. Move the load measurement, unchanged, to the braid, to be met before its final PR into main; merge #676." Mine are in the log (`Decided:`): the worker thread only in a real board run; missing threads remembered like finished ones; 12 records in the first read, only in the board; the loop line only in the service's log or on request; the Metrics view kept until its data changes; the snooze writes in a worker thread; an unasked thread makes its braid read as T3 unread; a braid's Go is refused only when no coordinator is shown; the tie between two copies of a branch left as it is.
 
 Files changed: `src/braids/offthread.ts`, `src/braids/offthread-worker.ts`, `src/braids/snooze-worker.ts`, `src/board/loop-delay.ts` (new); `src/braids/gitio.ts`, `src/braids/snoozes.ts`, `src/commands/board.ts`, `src/commands/handoff.ts`, `src/commands/snooze.ts`, `src/board/{github,held-moves,holdall,holding,inputs,metrics,model,programme,snoozetell,steerer,switch,t3,tailnet,valve}.ts`, `src/trace/fingerprint.ts`, `docs/board.md`; tests `board-loop`, `board-offthread` (new), `metrics-speed`, `board-hold-all`, `board-no-false-stalls`, `programmes`, `board-steer`, `board-valve`, `programme-switch`, `board-line`, `reviews`, `t3-memory-clean` (new). `inputs.ts`, `metrics.ts`, `fingerprint.ts`, `snooze.ts`, `model.ts`, `programme.ts`, `holdall.ts` and `steerer.ts` weren't in the first file list; the last four have one to a few lines each for the unasked threads. The third round added `switch.ts`, `holding.ts` and `held-moves.ts`.
 
@@ -102,6 +102,8 @@ Needs the user: none
 - docs: `docs/board.md`, "Refresh" and "Metrics".
 
 ## Verified
+
+- CI's full suite on the final code (70b2c2ff; the commit after it changes only this folder), run https://github.com/exones/braid/actions/runs/51416261957: Windows 2085 tests, 2084 passed, 0 failed, 1 skipped; Ubuntu 2085 tests, 2083 passed, 0 failed, 2 skipped. Its log shows the fourth round's tests passed on both: "a hold never goes by a remembered 'no such thread'…" (`board-hold-all`), "a braid a hold waits for has its missing threads asked about again, not those seen finished" (`board-loop`), "…one T3 can't answer waits its turn" (`reviews`). So did the third round's, and the `clean-guards` test that had been red.
 
 The third round ran test files by themselves on Windows, not the gate, before local tests were stopped on 2026-12-23 at 13:00 (the user's decision). The source is that of 8176f02d in all of these runs, so before the fourth round:
 
@@ -136,15 +138,16 @@ Before the third round:
 
 ## Assumed or not checked
 
-- **The fourth round's tests were not run here, nor seen failing without their fix:** the user stopped local tests. Only `npm run typecheck` ran (exit 0). CI runs them. Why each would fail without its fix, by reading:
+- **Nobody saw the fourth round's tests fail without their fix,** and they never ran on this PC: the user stopped local tests. Only `npm run typecheck` ran here (exit 0); in CI they pass (Verified). Why each would fail without its fix, by reading:
   - `board-hold-all`, "a hold never goes by a remembered 'no such thread'…": with the old rule for sent holds, the refresh with a remembered thread already sends to the late worker, and the test expects no send there. With `blind` counting only `unasked`, Hold all's state isn't "unknown".
   - `board-loop`, "a braid a hold waits for has its missing threads asked about again, not those seen finished": with the old `again`, the read after `sureOf` asks about all 11 threads, and the test expects only the missing one, in two reads.
   - `reviews`, "…one T3 can't answer waits its turn": now a real refusal. If `remember` didn't move `asked` for it, the second read would ask 6 threads again instead of the other 4.
 - inferred: with a signed-out board, a braid whose thread T3 keeps saying it doesn't have costs a hold already sent one skipped refresh about every five minutes, and Hold all's progress reads "unknown" for that refresh.
 - inferred: a read that must ask about so many missing threads that it takes over 60 s is still dropped, and a hold of those braids waits. That needs hundreds of such threads in unfinished braids, or a very slow T3; not measured.
-- The gate with the 15 named test files wasn't run for the third round: it waited for a slot from 12:42 and was cancelled when the user stopped local tests. So `clean-item`, the rest of `clean-guards`, `board-valve`, `programmes`, `board-no-false-stalls`, `board-offthread`, `board-wake-once`, `t3`, the two `t3-agent-states` files and the older tests of `board-line` were not run locally at this code. CI's full run at the PR's head shows them, on both systems.
+- The gate with the 15 named test files wasn't run for the third round: it waited for a slot from 12:42 and was cancelled when the user stopped local tests. So `clean-item`, the rest of `clean-guards`, `board-valve`, `programmes`, `board-no-false-stalls`, `board-offthread`, `board-wake-once`, `t3`, the two `t3-agent-states` files and the older tests of `board-line` were not run locally at this code. No local gate ran for the fourth round either. CI's full run passed them on both systems (Verified).
 - That the hourly sweep starts clean as a child process: read in 0088's branch at a9fb4088, not run.
-- Box 3: that `/` and `/api/metrics` are now under 1 s at p99 is inferred from the cause, not measured. If they aren't, this needs another round.
+- The load measurement: **not run**, moved to 0097's brief (above). That `/` and `/api/metrics` are now under 1 s at p99 is inferred from the cause, not measured. If they aren't, the braid needs another fix before its final PR.
+- The first box's proof also names the live board's log during the load run. That half comes with the moved measurement; the test and the B runs' logs (Verified) show the line until then.
 - That the branch is faster than main: not decided, one run each at different loads.
 - The worker thread on Linux: CI's Ubuntu run at cfad4b9c passed all tests but one, which found a difference: the killed process stays a zombie there (above). assumed: a zombie per lost call does no harm.
 - inferred: killing a process whose worker thread stopped does no more harm than its timeout did, which killed it the same way.

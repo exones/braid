@@ -47,14 +47,14 @@ Expected size: about 400 lines in 9 files.
   Proof: a test with a fake clock and a blocking step shows the line; the live board's log shows the lines during the load run below.
 - [x] No synchronous `git`, `gh` or `t3` spawn and no synchronous file read of a static file remains on the board's request or refresh path
   Proof: a test runs a board refresh and a page request with `spyOnGit` and a gh/t3 runner spy that flag synchronous calls (`noteSyncGit`), and finds none; it fails on main. `rg` over `src/board` and `src/commands/board.ts` lists the remaining `Sync(` calls with why each is off those paths.
-- [ ] With three gates running, the board's event-loop delay stays under 200 ms at p99, and `/`, `/api/projects`, `/api/all` and `/api/metrics` answer within 1 s at p99, over 15 minutes of real 30 s refreshes
-  Proof: an isolated board on a copy of the real projects' data (as 0141 did; never the user's service), on main and on this branch, same data, same three gates (`npm run verify` in three separate scratch checkouts), each run 15 minutes, with a readiness table per side (CPU load band, gates running, refreshes seen, T3 signed in); request latencies by a probe every 2 s and the loop-delay lines from the log. A known bad case first: the probe sees a deliberate 2 s blocking step.
-  Waits for a quiet PC (the PM, funny-blanket-ay2d).
+
+The load measurement (three gates running) moved word for word to 0097's own brief, by the user's answer humble-tiger-7wib. Nothing of 0097/D goes into `main` before it is met, also not in an early PR.
+
 - [x] Failed-thread reads run at most 6 at a time, and the CLI path doesn't ask again about a thread T3 says it doesn't have
   Proof: tests count concurrent `thread show` calls for 20 newly failed threads (at most 6), and calls for a deleted thread across three reads (one); both fail on main.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the `verify` checks of PR #676 at its final head.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
