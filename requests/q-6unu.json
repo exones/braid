@@ -27,6 +27,24 @@
       "at": "2026-12-23T20:26:24.858Z",
       "by": "pm",
       "text": "A, reword the box. A fixed number of GitHub calls could make braid leave out the very item it decides about, and a merged item would look unmerged. With the new wording a command asks only about the braids it needs, 50 per question, so it stays fast in a large project. It changes a Completion box, so it is yours to decide."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T20:27:41.937Z",
+      "by": "user",
+      "text": "A. Reword the box"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T20:27:41.937Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T20:27:41.937Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
