@@ -2,8 +2,8 @@
 
 ## What changed
 
-- **Change an answer on the page.** ✎ Change is on a "sent" line, on the line at the bottom of the window and on each Decided row. The card (`web/src/Change.tsx`) reads the facts when it opens; the options can't be pressed until they are there; one tap on an option, or Send on typed text, records the change. A newer answer refuses it and is shown.
-- **Unsent text is kept.** Typed text and a pressed option stay in the browser (`braid-unsent`) until recorded or discarded. A question that closes first keeps a red card with why, the text, **Send it anyway** and **Discard**, also after a reload. A changed or late answer the board refuses keeps its text the same way and says why (the coordinator's addition, for 0093/B's refusals).
+- **Change an answer on the page.** ✎ Change is on a "sent" line, on the line at the bottom of the window and on each Decided row. The card (`web/src/Change.tsx`) reads the facts when it opens; the options can't be pressed until they are there; one tap on an option, or Send on typed text, records the change. A newer answer refuses it and is shown. ▴ closes the card and leaves typed or refused text as it is. The card that changes a programme's "Close" says that "Not yet" reopens the programme.
+- **Unsent text is kept.** Typed text and a pressed option stay in the browser (`braid-unsent`) until that very text is recorded or discarded: two tabs keep each other's, what is typed during a send stays, and Acknowledge and Dismiss delete none. A change recorded though its reply was lost isn't called refused. A draft of a change card stays in that card and is no "closed" card. A question that closes first keeps a red card with why, the text, **Send it anyway** and **Discard**, also after a reload. A changed or late answer the board refuses keeps its text the same way and says why (the coordinator's addition, for 0093/B's refusals).
 - **Decided** shows "changed by you", the answer before, whether the agent has the new one and, for a braid, that braid won't merge it until then.
 - **Wakes** carry an answer and its reason as written, on one line, and go to T3 on standard input (`src/board/wake.ts`). `safeText` and the other notices are unchanged.
 - **Facts** (`src/board/answerfacts.ts`): an earlier delivered answer counts as something the agent had; a full PR list without the item's PR reads as `unknown`.
@@ -30,20 +30,24 @@ Screenshots: `run/*-desktop.png` (1400×900) and `run/*-phone.png` (390×844), f
 | 1b the bottom line | `f1-changed-line` (after a change) | says "changed by you"; the phone's hide button stays today's ×, not "✕ Hide" |
 | 2a not told yet | none | not on screen in the demo run; the words come from 0194/B's facts |
 | 2b–2d the change card | `f2-change` (the merged case, 2c) | the Agent line is 0194/B's wording ("its thread changed in T3 since", as T3 can't tell work from a rename); no time on the PR or in the header; options read "A. …", not "A · …" |
+| 3 a programme's Close | `f3-close-change` | the line is there; the demo's record has no delivery marks, so the Agent row says "unknown whether it was told" |
 | 3a Decided | `f3-decided` | a dismissed row is tagged "dismissed by you" and quotes today's text |
 | 3b dismissed | none | a dismissal the agent was told of shows the undo sentence, not "It gets this as a normal answer": 0194/B's wake says the answer changed (log, `Decided:`) |
-| 3c, 3d acknowledged, no options | none | not on screen in the demo run |
+| 3c acknowledged | none | compared with the code: tag, Closed and Agent rows match, and no "It gets this as a normal answer". The frame's "Item 0001 is in progress" is missing, and an item without a PR gets a "PR none yet" row the frame lacks: 0194/B's facts hold only the PR and whether the item is Done |
+| 3d no options | none | compared with the code: the field reads "The new answer, in one line"; the rows are those of 2b–2d |
 | 4a, 4b told, not told | `f4-changed-row` (both, with the merge line) | the tags are coloured text, not pills |
 | 4c not delivered | `f3-decided` (today's line with Retry) | today's wording |
 | 5 answered meanwhile | none | the demo's action accepts any change, so the refusal can't be shown there; `test/board-change-page.test.ts` covers the refusal and the newer answer read back |
-| 6a withdrawn while typing | `f6-late` | the header shows no age and, as the script seeds only the text and not the question, no asker line |
+| 6a withdrawn while typing | `f6-late` ("Your text, not sent:") | the header shows no age and, as the script seeds only the text and not the question, no asker line |
 | 6b–6d met, an option, the PM first | none | the same card with other rows |
 | 7 the fresh session | none | 0194/D |
 
 ## Validation
 
 - CI runs the tests; nothing was run on the worker's PC but `npm run typecheck` and `node --check` (the PM's temporary rules).
-- Screenshots and tap count: a temporary CI step ran `run/shots.mjs` (no dependency, the runner's Chrome) and uploaded the images. The step is removed again, so the PR changes no workflow.
+- Screenshots and tap count: a temporary CI step ran `run/shots.mjs` (no dependency, the runner's Chrome) and uploaded the images. The step is removed again, so the PR changes no workflow. It ran once more after the review, for the programme card and the late card's new label.
+- The red run, asked for by the coordinator: draft PR #744, a throwaway branch with only the two behaviours switched off, closed and deleted after.
+- Review of `a01b0173`: all four blocking findings and every suggestion are fixed. The keeping, dropping and matching rules are in `src/board/sends.ts` and `src/board/change.ts`, with tests.
 
 ## Docs
 
@@ -53,6 +57,7 @@ Screenshots: `run/*-desktop.png` (1400×900) and `run/*-phone.png` (390×844), f
 ## Open
 
 - When `main` with 0093 is taken in, the change card's refused text and `boxText` should be looked at together.
+- ▴ and the storage event are in the page's components, which no test renders; their rules are tested, the wiring is not.
 - Size: well over the brief's about 400 lines in 10 files. Most of the rest is tests, the change card and existing fakes that now read standard input; nothing outside the brief's scope but the refusal addition.
 
 For later items: the demo's `answer` action could refuse a stale change, so frame 5 can be seen there; `run/shots.mjs` could become a kept CI artifact for `ui` items.
@@ -69,17 +74,23 @@ Needs the user: none
 
 ## Verified
 
-- Tests on Ubuntu at `3b9fa20`, the last head with a code or script change: 2105 tests, 2101 pass, 0 fail (CI run 51444662826, job `verify (ubuntu-latest)`). The head of the PR differs from it only in `braids/` and in the removed CI step.
-- Two taps at 1400 px and 390 px: the same job prints `desktop: changed in 2 taps` and `phone: changed in 2 taps`; the script's second tap waits for the facts, and the card's options are off until they are read.
-- The 12 screenshots in `run/` come from that run and were compared with the frames above.
-- Unsent text stays, also after a reload; a refused change keeps its text; two pages on one record: `test/board-change-page.test.ts`, in that run.
-- An answer with `" % ^ & | < > !` reaches the thread unchanged, alone and combined, once: `test/board-wake-changed.test.ts`, "an answer with quotes and shell characters…", in that run.
+- Tests on Ubuntu at `c8f869f`, the last head with a code change: 2110 tests, 2106 pass, 0 fail (CI run 51457502860, job `verify (ubuntu-latest)`); `verify (windows-latest)` passed at the same head. This is the gate's evidence, by the PM's word: CI's full suite on the final head. The head of the PR differs from `c8f869f` only in `braids/`.
+- The kept-text and shell-character tests fail when their behaviour is switched off (CI run 51452846279, PR #744 at `e1c3c05`, Ubuntu: 2105 tests, 2093 pass, 8 fail):
+  - "text typed into a question that closes stays, before and during the send, also after a reload": the list of late cards is `[]`, not the kept text.
+  - "a refused changed or late answer stays in its box with the refusal, also after a reload": the box holds `''`, not the typed text.
+  - "an answer with quotes and shell characters reaches the thread unchanged, alone and combined, and once": the message reads `answered by the user: keep 5 a b 100 sure`. It stops at the first, single message; the combined one isn't reached.
+  - Five more fail for the same wake change: two in `test/board-wake-changed.test.ts` (the answer "as written", the percentages), one in `test/board-wake-delivery.test.ts` and two in `test/board-wake.test.ts` (quotes and full stops dropped).
+  - "the card of unsent text stays where its question was" stays green: it pins only where a late card stands, which wasn't switched off.
+- Two taps at 1400 px and 390 px: CI runs 51444662826 and 51453784651 print `desktop: changed in 2 taps` and `phone: changed in 2 taps`; the script's second tap waits for the facts, and the card's options are off until they are read.
+- The pictures in `run/` come from those runs (`f3-close-change` and `f6-late` from the second) and were compared with the frames above.
+- A change based on an older answer is refused: `test/board-change-page.test.ts`, in the run at `c8f869f`.
 - `npm run typecheck` exit 0 on the worker's PC.
 
 ## Assumed or not checked
 
-- The new tests failing on `main` was not shown: the one draft-PR round (run 51425844068) stopped at the typecheck of a new test line, before any test ran. inferred: they would fail there, as `test/board-change-page.test.ts` uses functions `main` doesn't have, and `main`'s wake drops the characters the new wake test expects.
-- The worker gate (`npm run verify`) was not run, by the PM's temporary rules; CI on the PR's head stands in.
+- The tests of the review's fixes (two tabs, a lost reply, a closed card, the programme line) were not shown failing without their fix.
+- The worker gate's own command (`npm run verify`) was not run on the worker's PC, by the PM's temporary rules.
+- The red run shows the tests fail with the behaviour switched off in this branch, not on `main` itself, where the new functions don't exist. Its Windows job was still running when the PR was closed.
 - assumed: a real phone and the live T3 accept what the tests' fake T3 and the headless browser did; neither was tried.
 - The late card in `f6-late` was opened from unsent text written into the browser store by the script, not by closing a question under a typing page.
 - The inline `Before` and `not told` states of a PM's answer changed by the user were not screenshotted.
