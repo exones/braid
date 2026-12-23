@@ -9,12 +9,19 @@
   "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
   "to": "0194",
   "doneWhen": "answered",
-  "eta": null,
+  "eta": "2026-12-23T11:16:44.328Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T05:15:03.857Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T06:16:44.328Z",
+      "by": "coordinator",
+      "text": "2026-12-23T11:16:44.328Z",
+      "reason": "PR #700 (0194/B) is in its first fix round: a red check on Ubuntu, a deep review running, and a stalled test run to explain. After it come a re-check, the early PR into main and the PM's live check. An estimate; the merge time is the PM's."
     }
   ]
 }
