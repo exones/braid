@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-23T21:24:05.134Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T21:24:38.669Z",
+      "by": "pm",
+      "text": "A, approve: your points are in. The board itself saves waiting agents' messages to a permanent file and then takes them off the queue; your messages are never touched; the threshold is one setting for the PC; ten cases of fast arrivals and crashes are walked through. Approving starts nothing yet."
     }
   ]
 }
