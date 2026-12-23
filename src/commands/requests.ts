@@ -7,9 +7,9 @@ import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
-import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
+import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, viewAll, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
 import { loadBraids, type Braid } from "../braids/store.js";
-import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
+import { loadLifecycle, loadLifecycleAsync, viewLifecycle, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import { fetchBranchCached } from "../board/fetchcache.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
@@ -261,10 +261,22 @@ export async function recordChild(root: string, id: string, thread: string, role
 `;
 }
 
-/** The snoozes as the write that opens a request finds them, for the snoozed line: no second read of the record after it (0097/C). */
-function snoozesSeen(): { readonly peek: (view: BranchView) => void; readonly read: () => SnoozesRead | undefined } {
-  let snoozes: SnoozesRead | undefined;
-  return { peek: (view) => void (snoozes = viewSnoozes(view)), read: () => snoozes };
+/** The record as the write that opens a request finds it (before it), for what the command prints: no second read of it after (0097/C, 0097/H). */
+interface Seen {
+  readonly snoozes: SnoozesRead;
+  readonly requests: readonly Request[];
+  readonly lifecycle: ReadonlyMap<string, Lifecycle>;
+}
+
+function recordSeen(): { readonly peek: (view: BranchView) => void; readonly read: () => Seen | undefined } {
+  let seen: Seen | undefined;
+  return {
+    peek: (view) => {
+      view.readMany(view.paths()); // one `cat-file` for all that follows, the write's own reads too
+      seen = { snoozes: viewSnoozes(view), requests: viewAll(view).requests, lifecycle: viewLifecycle(view) };
+    },
+    read: () => seen,
+  };
 }
 
 export async function handoverCommand(root: string, args: readonly string[], opts: RequestOptions = {}): Promise<string> {
@@ -308,15 +320,16 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     fail(checksRefusal(checks.why));
   }
   const at = (opts.now ?? (() => new Date()))();
-  const seen = snoozesSeen();
+  const seen = recordSeen();
   const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route }, seen.peek);
   // The fix a warning names keeps where this handover went.
   const toFlag = route.to === undefined ? "" : ` --to ${route.to}`;
   if (thread === null) {
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --context-file <file>|- --thread <your thread id> again (it replaces this one).`);
   }
-  const recap = await recapCommand(root, [id], { gh: run });
-  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at, seen.read())}${warned(opened.warning)}\n${recap}`;
+  // The request just opened and the ones it replaced carry no answer, so the recap's decisions read the same from the record before it.
+  const recap = await recapCommand(root, [id], { gh: run, requests: seen.read()?.requests });
+  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at, seen.read()?.snoozes)}${warned(opened.warning)}\n${recap}`;
 }
 
 /** Whether the project has this `pm/<slug>` branch, local or on `origin`. */
@@ -483,7 +496,7 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(needsContext("braid ask"));
   }
   const at = (opts.now ?? (() => new Date()))();
-  const seen = snoozesSeen();
+  const seen = recordSeen();
   const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen, ...(about === undefined ? {} : { about }), ...(beforeStart ? { beforeStart: true as const } : {}) }, seen.peek);
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
@@ -495,11 +508,11 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   }
   const asked = { code: opened.code, id, kind: kind as Kind, doneWhen, ...(route.to === undefined ? {} : { to: route.to }) };
   // A look request blocks nothing, so it reads no braid, no PR and no record again (0097/C).
-  const gist = asked.kind === "look" ? actWord(asked, new Date()) : unblockLine(asked, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh)));
+  const gist = asked.kind === "look" ? actWord(asked, new Date()) : blocksLine(root, asked, opts.gh ?? runGh, seen.read(), opened.replaced);
   const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
   const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
   const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
-  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read())}${warned(opened.warning)}`;
+  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read()?.snoozes)}${warned(opened.warning)}`;
 }
 
 const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
@@ -556,8 +569,7 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
 const WHO: Readonly<Record<Who, string>> = { user: "the user", pm: "the PM", coordinator: "the coordinator", board: "the board" };
 
 /** Every braid braid knows, each item with the status it reads as (from its lifecycle and, when given, the PRs). */
-function statused(root: string, prs: ReadonlyMap<string, PullRequest> = new Map()): Braid[] {
-  const life = loadLifecycle(root);
+function statused(root: string, prs: ReadonlyMap<string, PullRequest> = new Map(), life = loadLifecycle(root)): Braid[] {
   return loadKnownBraids(root).map((b) => withStatuses(b, life, prs));
 }
 
@@ -565,6 +577,12 @@ function statused(root: string, prs: ReadonlyMap<string, PullRequest> = new Map(
 function unblockLine(r: Pick<Request, "code" | "id" | "kind" | "to" | "doneWhen" | "key">, requests: readonly Request[], braids: readonly Braid[]): string {
   const blocked = unblocksOf(r, braids, requests);
   return `${blocked.length === 0 ? "" : `blocks ${blocked.join(", ")} · `}${actWord(r, new Date())}`;
+}
+
+/** `unblockLine` for a request just opened, from the record the write saw, without the requests it replaced. */
+function blocksLine(root: string, asked: Parameters<typeof unblockLine>[0], gh: GhRunner, seen: Seen | undefined, replaced: readonly string[]): string {
+  const open = seen === undefined ? loadRequests(root) : seen.requests.filter((r) => r.state === "open" && !replaced.includes(handleOf(r)));
+  return unblockLine(asked, open, statused(root, prsOf(root, gh), seen?.lifecycle));
 }
 
 /** A q-code in any letter case, with any punctuation after it (`Q-L9EN.`), lower-cased; null for anything else. */

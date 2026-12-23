@@ -46,3 +46,10 @@ Expected size: 0 to about 120 lines in 5 files.
   Proof: the gate's output in report.md's Verified section, with the test counts; without a code change, `braid check`.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Count in a used clone (run/measure.ps1): main, the braid branch as it was (8d89f3d7) and this branch.
+2. Over 18 and 23: keep the record the write saw (`openRequest`'s `peek`) for the "blocks …" line and the recap, so neither reads `braid-requests` again. A write's view reads each blob once, so the peek costs no extra `git cat-file`.
+3. Cut a repeated read of the braid or plan branches only where the trace shows one.
+4. A test with a braid and a dependency that exist only on a branch pins the "blocks …" text on both builds.

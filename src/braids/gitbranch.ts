@@ -428,6 +428,8 @@ function* viewAtG(root: string, b: BranchSpec, commit: string | null): Gen<Branc
   const map = commit === null ? new Map<string, string>() : yield* filesAtG(b, commit);
   const loaded = (yield { kind: "load", blobs: [...new Set(map.values())] }) as Map<string, string> | undefined;
   const text = (blob: string): string | null => (loaded === undefined ? must(root, ["cat-file", "blob", blob]) : (loaded.get(blob) ?? null));
+  // What `readMany` read, kept for the view's life: what a write's `peek` reads, its change doesn't read again (0097/H).
+  const batched = new Map<string, string>();
   return {
     has: (path) => map.has(path),
     read: (path) => {
@@ -440,10 +442,15 @@ function* viewAtG(root: string, b: BranchSpec, commit: string | null): Gen<Branc
       if (loaded !== undefined) {
         return blobs.map((blob) => (blob === undefined ? null : text(blob)));
       }
-      const known = blobs.filter((blob): blob is string => blob !== undefined);
-      const texts = catBatchSync(root, known);
-      let i = 0;
-      return blobs.map((blob) => (blob === undefined ? null : (texts[i++] ?? null)));
+      const unread = blobs.filter((blob): blob is string => blob !== undefined && !batched.has(blob));
+      const texts = catBatchSync(root, unread);
+      unread.forEach((blob, i) => {
+        const read = texts[i];
+        if (read !== null && read !== undefined) {
+          batched.set(blob, read);
+        }
+      });
+      return blobs.map((blob) => (blob === undefined ? null : (batched.get(blob) ?? null)));
     },
   };
 }

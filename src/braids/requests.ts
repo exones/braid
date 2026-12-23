@@ -343,7 +343,7 @@ function parseAll(texts: ReadonlyMap<string, string>): { requests: Request[]; pr
 }
 
 /** Every file in a write's view of the branch, read with one `git cat-file --batch`. */
-function viewAll(view: BranchView): { requests: Request[]; problems: RecordProblem[] } {
+export function viewAll(view: BranchView): { requests: Request[]; problems: RecordProblem[] } {
   const paths = view.paths().filter(isRequestPath);
   const texts = view.readMany(paths);
   return parseAll(new Map(paths.flatMap((p, i) => (texts[i] === null || texts[i] === undefined ? [] : [[p, texts[i]] as const]))));
