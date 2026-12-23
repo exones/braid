@@ -1,0 +1,21 @@
+{
+  "code": "q-frds",
+  "item": "0194",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Programme Autonomous dev machine, braid 0194 (Answers can be changed, and the board restarts sessions itself). 0194/B is in main; 0194/C (Change an answer on the board page) is next. The coordinator's session is long, so it wrote its hand-off at commit a08ba04ff on the braid branch; a fresh session of the same thread is needed to go on. It unblocks 0194/C.",
+  "words": "steady zebra",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T19:52:21.996Z",
+      "by": "coordinator"
+    }
+  ]
+}
