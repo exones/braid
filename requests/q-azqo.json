@@ -1,0 +1,27 @@
+{
+  "code": "q-azqo",
+  "item": "0192",
+  "kind": "question",
+  "text": "0192 (Agents share the machine): which arguments braid gate -- refuses on Windows",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0192 (Agents share the machine: gates wait for a slot, no stray kills), early PR #685 into main.\n\nThe PR adds `braid gate -- <command>`, which runs a worker's own test command under one of the machine's two gate slots. On Windows, npm is a batch file, so the command goes through cmd.exe, which acts on some characters itself. The plan promised that arguments arrive unchanged.\n\nTwo reviews showed that some don't. Round 1: an argument with a quote and & was cut and partly run as a command; the worker now refuses quotes and line breaks. Round 2: %NAME:old=new% is still expanded, and a crafted pair of arguments created a folder. Both were run on the built code. The one who types the command is the agent itself, which can run anything anyway, so the risk is a wrong or cut test command, not an outsider getting in.\n\nWhy it is asked: the preset leaves security choices, and a narrower Completion box, to the PM or the user.\n\nA: refuse a double quote, a percent sign or a line break anywhere in the command, on Windows only, with an error that says to put such a command in a script file. Commands like npm run verify -- -Tests a.ts,b.ts are unaffected, spaces included. The escaping code gets shorter.\nB: keep the escaping and refuse only the patterns shown to go wrong. Allows a plain %, but a third pattern may turn up.\nC: hand everything after -- to the shell as one line, as BRAID.md's own gate is. Simplest, but arguments with spaces no longer arrive whole.\n\nThe answer unblocks the last fix round of PR #685, then its re-check, CI and the PM's live check.",
+  "options": [
+    "A: Refuse quotes, percent signs, line breaks",
+    "B: Refuse only proven bad patterns",
+    "C: Treat it as a shell line"
+  ],
+  "words": "fancy planet",
+  "key": "security",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:09:03.534Z",
+      "by": "coordinator"
+    }
+  ]
+}
