@@ -1,0 +1,26 @@
+{
+  "code": "q-9za8",
+  "item": "0135/B",
+  "kind": "decision",
+  "text": "0135/B (The pace on the board), PR #680: accept the built page's remaining differences from the approved mockups?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). Its strand 0135/B puts the pace of each provider's usage on the board: a bar per usage window, the slots for running workers and reviewers, and braid's recent decisions.\n\nThe user approved the mockups \"as drawn\" (funny-table-edaa). The page is now built. An independent reviewer compared it with the mockups; most differences were then changed to match. These are left:\n\nShown differently:\n1. Header chips wrap onto more rows when there are many providers (the demo has seven); they don't fit one row.\n2. A paused provider's chip shows both its session and its week; the mockup drew one of them. Real providers have both.\n3. A chip over pace also says \"2 waiting\" when launches wait for a slot, as the far-over chip in the mockup does.\n4. The heading \"Waiting for the PM\" stands above the programme's name, with the count at the right, instead of all on one line; the lane is too narrow.\n5. The waiting line on a card names the strand (\"0041/A: 1st in line\"), because a card stands for a whole braid.\n6. With the pace on, the panel adds \"until 0135/C no launch waits\". True today; the text goes away with 0135/C (The gate).\n7. The panel keeps today's lines \"Paused\", \"Running on it\" and the answers to a pause, which the mockups didn't draw.\n8. A provider with no decisions says \"No decision in the last 24 h.\"; the mockups drew no empty case.\n9. With the pace off, chips and panel look as they do today, without the mockup's explaining sentence.\n\nNot there yet:\n10. The programme priority list, and \"(priority 1)\" in a card's details: they come with 0135/C, which makes the ranking work.\n\nNot on the page:\n11. The terminal's text when no board is running is worded differently from the mockup's example.\n\nPictures of the built page (demo data): the panel https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/190-pace-panel.png, the header chips https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/191-pace-chips.png, waiting for a slot https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/192-pace-waiting-for-a-slot.png, waiting for the PM https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/196-pace-waiting-for-the-pm.png, shadow mode https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/193-pace-shadow-panel.png, off https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-screenshots/194-pace-off-panel.png. The mockups: https://github.com/exones/braid/blob/c7d2c3a10f0d4b84500c057958d5e0a861c18e70/docs/design/board-mockups\n\nChecked: the independent review finds nothing blocking. The full tests passed on Linux; the Windows run was still going. A small follow-up fix that doesn't change how the page looks (a line in braid pace's terminal output and a docs sentence) is on its way and gets its own check.\n\nRecommended: accept them all. Each follows from real data, from today's page or from work planned for 0135/C.\n\nThe answer unblocks: merging PR #680 into the braid's branch, then the early PR of 0135/A and 0135/B into main, the live check and the install. In that version braid only shows what it would do; no launch waits.",
+  "options": [
+    "Accept them all",
+    "Change some (say which numbers)"
+  ],
+  "words": "purple basket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:39:25.648Z",
+      "by": "coordinator"
+    }
+  ]
+}
