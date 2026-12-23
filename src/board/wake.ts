@@ -7,7 +7,9 @@
 // memory of a delivered wake. A failed send records nothing and is tried again at the next refresh; a refused or failed push
 // keeps the commit on the local branch, which the record is read from, so it is never sent again; a record write that throws
 // after a delivered send is retried at the next refresh without sending again (the codes sent are kept for the board's life).
-// The one gap left is a board that dies between the send and the local commit: that wake may come twice.
+// Behind the notice gate (src/board/notices.ts), which sends later than it is asked, the record is written right after the
+// gate's send, not at the next refresh (0190/B). The one gap left is a board that dies between the send and the end of that
+// write (a fetch, a commit and a push each, one after another for the wakes of one message): that wake may come twice, which beats an answer that never comes.
 //
 // An answer recorded outside the asking thread (0072/D: the PM's own answer, `braid answer --from pm`; the user's answer the
 // PM records on a request that went through it) wakes the asking thread the same way, once: the send first, then a `reminded`
@@ -27,10 +29,11 @@ import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from 
 import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type HoldFacts } from "../braids/holds.js";
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, heldBack, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
+import type { NoticeRunner } from "./notices.js";
 import type { T3, T3Result, T3Runner } from "./t3.js";
 import { timedOut } from "./timeout.js";
 
@@ -103,14 +106,30 @@ export function answerFromElsewhere(r: Pick<Request, "state" | "kind" | "events"
   return e;
 }
 
-/** What the asking thread is sent when its request was answered elsewhere, or dismissed. */
-export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<RequestEvent, "event" | "by" | "text" | "reason">): string {
+/** An answer older than this when its wake goes says when it was given. */
+export const ANSWER_LATE_MS = 60 * 60_000;
+
+/**
+ * When an answer whose wake goes only now was given, for the message: "given 2026-12-05 13:23Z, held back until now by a hold or
+ * pause". Null for one that goes soon after it was given and that no hold held back.
+ */
+export function answerAge(r: Pick<Request, "events">, reader: Reader, at: Date): string | null {
+  const e = closing(r);
+  const held = heldBack(r, reader);
+  if (e === null || (!held && !(at.getTime() - Date.parse(e.at) > ANSWER_LATE_MS))) {
+    return null;
+  }
+  return `given ${e.at.slice(0, 10)} ${e.at.slice(11, 16)}Z${held ? ", held back until now by a hold or pause" : ""}`;
+}
+
+/** What the asking thread is sent when its request was answered elsewhere, or dismissed; `age`: `answerAge`, for one that comes late. */
+export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<RequestEvent, "event" | "by" | "text" | "reason">, age: string | null = null): string {
   if (e.event === "withdrawn" && e.by === "user" && e.text === DISMISSED) {
-    return `Wake: ${handleOf(r)} ${DISMISSED}; if you still need it, ask again with what changed.`;
+    return `Wake: ${handleOf(r)} ${DISMISSED}${age === null ? "" : ` (${age})`}; if you still need it, ask again with what changed.`;
   }
   const said = e.text === undefined ? "" : safeText(e.text);
   const reason = e.reason === undefined ? "" : safeText(e.reason);
-  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. Recap it in one line, then act.`;
+  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. ${age === null ? "Recap it in one line, then act." : `It was ${age}: if you already acted on it, end the turn; else recap it in one line, then act.`}`;
 }
 
 /**
@@ -181,14 +200,14 @@ export function followerOf(r: Pick<Request, "id" | "by" | "pm" | "forwarded">, l
   return startedBy((id) => id === r.id) ?? startedBy((id) => id === braid) ?? startedBy((id) => id.startsWith(`${braid}/`));
 }
 
-/** What the follower of a request is told, one line. */
-export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "events" | "state" | "thread">): string {
+/** What the follower of a request is told, one line; `age`: `answerAge`, for one that comes late. */
+export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "events" | "state" | "thread">, age: string | null = null): string {
   const e = closing(r);
   const outcome = outcomeOf(r);
   const who = ANSWERER[e?.by ?? "user"];
   const said = outcome === "dismissed" ? `dismissed by ${who} without an answer` : outcome === "acknowledged" ? `acknowledged by ${who}` : `answered by ${who}${e?.text === undefined ? "" : `: ${safeText(e.text)}`}`;
   const asker = r.thread === null ? "the request names no asking thread" : outcome === "acknowledged" ? `the asker ${r.thread} is not woken` : `the asker ${r.thread} has it too`;
-  return `${handleOf(r)} ${said} (${asker})`;
+  return `${handleOf(r)} ${said} (${asker})${age === null ? "" : `; ${age}`}`;
 }
 
 
@@ -250,7 +269,7 @@ export interface Told {
  * Sends one reader the wake of an answered or dismissed request and records how it went: the "sent" mark after a delivered
  * send, else the reason ("answer not delivered"). `blocked`: why it isn't to be sent now (archived, paused).
  */
-async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators): Promise<Told> {
+async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators): Promise<Told> {
   const key = keyOf(root, r.code, reader);
   if (sending.has(key)) {
     return { woken: false, why: "the wake is being sent" };
@@ -283,15 +302,20 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
     let why: Reason | null = thread === null ? (reader === "asker" ? REASONS.noThread : REASONS.noCoordinator) : blocked;
     if (why === null && thread !== null) {
       const e = closing(now);
-      const message = reader === "follower" ? followerMessage(now) : answerWakeMessage(now, e ?? { event: "answered", by: "user" });
-      const out: T3Result = await t3(root, ["thread", "send", thread, message]).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      const age = answerAge(now, reader, at);
+      const message = reader === "follower" ? followerMessage(now, age) : answerWakeMessage(now, e ?? { event: "answered", by: "user" }, age);
+      const sent = async (): Promise<void> => {
+        delivered.add(key);
+        await mark();
+      };
+      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, sent).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
-        // The thread's notice window (src/board/notices.ts): nothing recorded; asked again at the next refresh.
+        // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
+        // and until then it is asked again at each refresh.
         return { woken: false, why: QUEUED };
       }
       if (out.error === undefined && out.status === 0) {
-        delivered.add(key);
-        await mark();
+        await sent();
         return { woken: true, why: null };
       }
       why = timedOut(out.error) ? REASONS.timedOut : REASONS.failed;
@@ -348,12 +372,15 @@ async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archiv
   return out;
 }
 
-export function waker(t3: T3Runner): Waker {
+export function waker(t3: NoticeRunner): Waker {
   /** Codes whose condition wake was delivered but whose ending isn't recorded yet. */
   const sent = new Set<string>();
-  /** Sends one wake; false (and a warning) when it failed. */
-  const send = async (root: string, r: Request, message: string, warn: (line: string, once?: string) => void): Promise<boolean> => {
-    const out = await t3(root, ["thread", "send", r.thread ?? "", message]);
+  /** Sends one wake; false (and a warning) when it failed, or when the notice gate sends it later and then calls `after`. */
+  const send = async (root: string, r: Request, message: string, warn: (line: string, once?: string) => void, after: () => Promise<void>): Promise<boolean> => {
+    const out = await t3(root, ["thread", "send", r.thread ?? "", message], undefined, async () => {
+      sent.add(r.code);
+      await after();
+    });
     if (out.queued === true) {
       return false;
     }
@@ -386,21 +413,24 @@ export function waker(t3: T3Runner): Waker {
         if (e === null) {
           continue;
         }
+        const end = async (): Promise<void> => {
+          try {
+            await endRequestAsync(root, r.code, { ...e, at: at.toISOString() });
+            sent.delete(r.code);
+          } catch (error) {
+            warn(`${r.code} (${r.id}) couldn't be recorded as ${e.state} (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record ${r.code}`);
+          }
+        };
         if (e.state === "met" && r.thread !== null && !archived(r) && !sent.has(r.code)) {
           // Right before the send, the record is read again: a second board of the project may have woken it a moment ago.
           if ((await loadRecordAsync(root)).requests.find((x) => x.code === r.code)?.state !== "open") {
             continue;
           }
-          if (!(await send(root, r, wakeMessage(r, e), warn))) {
+          if (!(await send(root, r, wakeMessage(r, e), warn, end))) {
             continue;
           }
         }
-        try {
-          await endRequestAsync(root, r.code, { ...e, at: at.toISOString() });
-          sent.delete(r.code);
-        } catch (error) {
-          warn(`${r.code} (${r.id}) couldn't be recorded as ${e.state} (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record ${r.code}`);
-        }
+        await end();
       }
     }
     // Answers: the ones a thread is still owed, whatever their age; and, as an older braid recorded them (no such mark),
