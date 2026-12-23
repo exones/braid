@@ -8,7 +8,7 @@ PR #750, into `main`, an early part of 0097. The PM merges it.
 
 - **The read** (`listAsked`): the project's threads that are no subagent and, side by side, every project's unsettled ones, then every project's live ones; the last two with subagents. A recorded agent may run in another T3 project (review, fix round 1).
 - **Recorded threads no list names** are read by id when they belong to the command's own item or braid, or are a sprinter's (idle it is its braid's coordinator, archived or unknown it is none, as on `main`). Any other is taken as idle, with no read.
-- **Pages** (`pages`, the board's lists too): they follow `nextCursor`; rows must add up to `total`; after several pages the first is read again; a list that doesn't add up is read once more, then is no answer. This check holds for every list something is decided by: the command's three, the board's live and unsettled lists, and `clean`'s list for old records. The board's list of settled threads, about 90 pages in the large project and only shown, is not checked against `total`.
+- **Pages** (`pages`, the board's lists too): they follow `nextCursor`; rows must add up to `total`; after several pages the first is read again; a list that doesn't add up is read once more, then is no answer. This check holds for the command's three lists, the board's live and unsettled lists, the tidy step's list and `clean`'s list for old records. The board's list of settled threads is not checked against `total`, as on `main`: in the large project it changes while its about 90 pages are read, and a check would send the board to the slow command line. Its rows do count: they give the board idle coordinators, to which it sends holds, go and queue messages and answers, and which waits and the size valve use. The price: a thread that leaves the list between two pages can hide one idle coordinator until the settled list is read again or an event names that thread.
 - **A read that runs out of time** says how many pages and rows it got.
 - **`braid list --open`** reads over the sign-in first (`readThreads` as in 0097/M).
 - **`braid clean`'s list for old records** (used only when the project's signed read fails or there is none) is the unsettled and live threads of every project. `listEvery` and `listProject` are gone.
@@ -69,7 +69,7 @@ Needs the user: none
 
 ## Impact
 
-- components: the CLI's signed-in T3 read (`status`, `next`, `start`, `launch`, `drop`, `accept`, the pause commands, `list --open`, `clean`); `pages`, shared with the board's live, unsettled and settled lists; the settled one is no longer checked against `total` (searched `src` and `test` for `pages(`, `listLive`, `listUnsettled`, `listEvery`, `listProject`, `readThreads`, `signedInThreads`; `listAsked`'s one caller is `src/t3/read.ts`).
+- components: the CLI's signed-in T3 read (`status`, `next`, `start`, `launch`, `drop`, `accept`, the pause commands, `list --open`, `clean`); `pages`, shared with the board's live, unsettled and settled lists; the settled one is not checked against `total`, as on `main` (searched `src` and `test` for `pages(`, `listLive`, `listUnsettled`, `listEvery`, `listProject`, `readThreads`, `signedInThreads`; `listAsked`'s one caller is `src/t3/read.ts`).
 - docs: `docs/cli.md`, `docs/board.md`, `docs/decisions.md`.
 
 ## Verified
@@ -83,4 +83,4 @@ Needs the user: none
 - inferred, not run: the new tests of fix round 1 fail on b5910bf22 (read through: the recorded thread in another project was taken as idle, the archived sprinter as a coordinator, the changing settled `total` sent the board to the command line).
 - Changed test expectation, `test/clean-item.test.ts` (whole-project dry run): `gone-1` and `gone-2` are read by id once, not twice. The read that dropped out is the first one of the command's world read, for a record no list names; the lists of all projects now prove such a thread doesn't work, and `clean` still asks each by id before it drops the record.
 - assumed: the installed T3 settles and lists as that source does.
-- not checked: the time and the call counts on a real T3.
+- not checked: the time and the call counts on a real T3. With all projects in the lists a command may need more than the estimated calls, and a list whose `total` changes on both reads sends the command to the slow command line; the PM's live check looks at it.

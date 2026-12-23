@@ -52,8 +52,10 @@ export interface ListTally {
  * `total` shows: the list is read once more. A list that is cut short or doesn't add up throws: a part of it is no answer (0097/J).
  * Without a `total` a list that doesn't end in `MAX_PAGES` is cut off.
  *
- * `strict` is this check against `total`, for a list something is decided by. A list that is only shown (the board's settled threads,
- * about 90 pages in a large project, where one settles meanwhile) is taken as it came.
+ * `strict` is this check against `total`. The board's settled threads go without it, as on `main`: in a large project that list changes
+ * while its many pages (about 90) are read, and the check would send the board to the slow command line. The price: a thread that leaves
+ * the list between two pages can shift an idle coordinator past the read, unseen until the settled list is read again or an event names
+ * that thread.
  */
 async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>, tally?: ListTally, strict = true): Promise<Json[]> {
   const far = { rows: 0, total: 0 };
@@ -354,7 +356,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
       }
       const began = now();
       fullAt = began; // a `braids/` change while it is read asks for another one
-      // The settled list is only shown: it isn't checked against its `total`, which changes whenever a thread settles meanwhile (0097/O).
+      // The settled list isn't checked against its `total`, as on `main`: its rows do count (idle coordinators, which holds and messages
+      // go to), but it changes while it is paged, and one row missed is cheaper than the whole read by the command line (0097/O, `pages`).
       const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled }, undefined, !settled);
       const unsettled = await list(false);
       const settled = settledListed ? null : await list(true);
