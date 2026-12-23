@@ -1,0 +1,26 @@
+{
+  "code": "q-lyko",
+  "item": "0190",
+  "kind": "decision",
+  "text": "May green CI stand in for the workers' local gate while local tests are stopped?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). Four of its strands (0190/E, F, G and L) are bug-fix PRs going into the braid's own branch, not into main.\nEach strand's brief has a Completion box \"The worker gate from BRAID.md passes\": a chosen set of tests run on the worker's computer. The user has stopped local tests until further notice, so no worker can get a full pass on its final code, and braid accept rightly refuses a PR with an unticked box.\nState: 0190/F (braid check and launch: clearer refusals and warnings, PR #708) is reviewed with nothing blocking, and CI, which runs the full test suite on Windows and Linux, is green. Its local gate ended red: one test file ran into its time limit with no failing test, and passed in a separate run. The other three will reach the same point.\nQuestion: until tests are allowed again, may green CI at the PR's final commit close that box for these four strands, with the report saying that the gate did not run or pass locally? The independent review, green CI and every other merge check stay as they are. It does relax a check, so it isn't the coordinator's to decide.\nWithout a yes, the PRs are finished, reviewed and left open until local tests are allowed again. A yes unblocks the four merges into the braid branch.",
+  "options": [
+    "Wait for the local gate",
+    "CI counts for now"
+  ],
+  "words": "smooth button",
+  "key": "process",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T12:06:48.577Z",
+      "by": "coordinator"
+    }
+  ]
+}
