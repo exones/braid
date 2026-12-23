@@ -9,7 +9,7 @@
   "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
   "to": "0194",
   "doneWhen": "answered",
-  "eta": "2026-12-23T19:00:00.000Z",
+  "eta": "2026-12-23T22:30:00.000Z",
   "events": [
     {
       "event": "opened",
@@ -55,6 +55,13 @@
       "at": "2026-12-23T19:09:19.349Z",
       "by": "board",
       "text": "sent to the 0194 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T19:10:33.974Z",
+      "by": "pm",
+      "text": "2026-12-23T22:30:00.000Z",
+      "reason": "From the PM: 0194/B's early PR #709 is green, and its live check starts next; the user's merge follows"
     }
   ]
 }
