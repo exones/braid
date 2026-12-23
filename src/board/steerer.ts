@@ -1002,12 +1002,14 @@ ${c.pause.provider ?? ""}`;
         })
         .map((s) => s.project.root),
     );
-    let records: Held[] = [];
-    try {
-      records = boardRecords(seen);
-    } catch {
-      // a pauses file that can't be read: its providers are taken when it reads again
-    }
+    const records = seen.flatMap((s): Held[] => {
+      try {
+        return boardRecords([s]);
+      } catch {
+        // a project that can't be read: its providers are taken when it reads again
+        return [];
+      }
+    });
     const ids = new Set([...seen.flatMap((s) => (s.good.board.limits?.providers ?? []).map((p) => p.instanceId)), ...records.flatMap((h) => (h.pause.provider == null ? [] : [h.pause.provider]))]);
     const mine = new Set([...ids].filter((id) => acting.hold(providerKey(id), id)));
     return { repos, acts: (provider) => provider !== null && mine.has(provider) };
@@ -1028,13 +1030,16 @@ ${c.pause.provider ?? ""}`;
     await Promise.all(seen.map((s) => primeHolds(s.project.root).catch(() => undefined)));
     const at = now();
     // A project whose hold file is unreadable is left alone this tick (0086/F): nothing there is resumed, released, paused, woken,
-    // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual.
+    // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual. So is a project
+    // whose pauses can't be loaded at all (its folder is missing, 0135/I): left in, it would fail the steps of every project.
     const readable = seen.filter((s) => {
       let note: string | null = null;
       try {
         ({ note } = loadPauses(s.project.root));
-      } catch {
-        // no repository to find the file in: each step that needs it says so itself
+      } catch (error) {
+        const why = error instanceof Error ? error.message : String(error);
+        warn(`the project ${s.project.name} can't be read; it is left alone until it reads (${why})`, `load ${s.project.root} ${why}`);
+        return false;
       }
       if (note !== null) {
         warn(`the hold file of ${s.project.name} is unreadable; the project is left alone until it reads (${note})`, `unreadable ${s.project.root} ${note}`);

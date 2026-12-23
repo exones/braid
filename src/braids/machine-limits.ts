@@ -99,25 +99,30 @@ export interface ProjectThresholds {
   readonly listed: boolean;
 }
 
+/** Whether the front matter's top-level `limits:` block names the key. */
+function limitsGive(front: string, key: ThresholdKey): boolean {
+  const lines = front.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^limits:/.test(l));
+  if (start === -1) {
+    return false;
+  }
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) {
+      return false;
+    }
+    if (new RegExp(`^[ \\t]+${key}:`).test(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Whether `BRAID.md` names the key at all (a default isn't a setting). */
 function setsKey(root: string, key: ThresholdKey): boolean {
   try {
     const text = readFileSync(join(root, "BRAID.md"), "utf8");
     const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
-    const lines = front.split(/\r?\n/);
-    const start = lines.findIndex((l) => /^limits:/.test(l));
-    if (start === -1) {
-      return false;
-    }
-    for (const line of lines.slice(start + 1)) {
-      if (/^\S/.test(line)) {
-        return false;
-      }
-      if (new RegExp(`^[ \\t]+${key}:`).test(line)) {
-        return true;
-      }
-    }
-    return false;
+    return limitsGive(front, key);
   } catch {
     return false;
   }
@@ -142,10 +147,14 @@ function unreadableWhy(root: string): string | null {
   return front === undefined ? "its BRAID.md has no front matter that closes" : misplacedKeys(front);
 }
 
-/** A lost indent or an emptied `limits:` block reads as "sets nothing" with no error. */
+/**
+ * A threshold line `limits:` doesn't give (a lost indent or `limits:` line, an indented or misspelt `limits:`), or an emptied
+ * `limits:` block: both read as "sets nothing" with no error.
+ */
 function misplacedKeys(front: string): string | null {
   const lines = front.split(/\r?\n/);
-  if (lines.some((l) => /^(?:session|weekly):/.test(l))) {
+  const lost = (["session", "weekly"] as const).some((key) => lines.some((l) => new RegExp(`^[ \\t]*${key}:`).test(l)) && !limitsGive(front, key));
+  if (lost) {
     return "its BRAID.md has a session: or weekly: key outside limits:";
   }
   const start = lines.findIndex((l) => /^limits:/.test(l));
