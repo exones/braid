@@ -391,13 +391,13 @@ function acceptedAt(root: string, t: Target, head: string): boolean {
 }
 
 /** The braid log entry is committed in this checkout: it must be on the braid branch with no tracked changes. Checked before any merge. */
-function onBraidBranch(root: string, t: Target): void {
+function onBraidBranch(root: string, t: Target, refused = `${t.id} not accepted`): void {
   const branch = git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim();
   if (branch !== t.braidBranch) {
-    throw new UsageError(`${t.id} not accepted: this checkout is on ${branch === "" ? "a detached HEAD" : branch}, not the braid branch ${t.braidBranch}; run braid accept in your worktree on it`);
+    throw new UsageError(`${refused}: this checkout is on ${branch === "" ? "a detached HEAD" : branch}, not the braid branch ${t.braidBranch}; run braid accept in your worktree on it`);
   }
   if (must(root, ["status", "--porcelain", "--untracked-files=no"], "can't read the working tree") !== "") {
-    throw new UsageError(`${t.id} not accepted: this checkout has uncommitted changes; commit or set them aside first`);
+    throw new UsageError(`${refused}: this checkout has uncommitted changes; commit or set them aside first`);
   }
 }
 
@@ -424,23 +424,63 @@ function pullBraidBranch(root: string, t: Target): void {
     if (git(root, ["diff", "--cached", "--quiet", tip]).status === 0 && git(root, ["diff", "--cached", "--quiet", "HEAD"]).status !== 0) {
       git(root, ["read-tree", "-m", "-u", tip, "HEAD"]);
     }
-    throw new UsageError(`can't pull ${t.braidBranch}: ${(r.stderr || r.stdout).trim()}`);
+    const names = (args: string[]) => git(root, ["diff", "--name-only", ...args]).stdout.split("\n").filter((n) => n !== "");
+    const pulled = new Set(names(["HEAD", tip]));
+    const left = names(["--cached", "HEAD"]).some((n) => pulled.has(n));
+    throw new UsageError(`can't pull ${t.braidBranch}: ${(r.stderr || r.stdout).trim()}${left ? "\nthe files it pulled are still in the index (other changes are staged there, so they were not taken back)" : ""}`);
+  }
+}
+
+/**
+ * Before the push of a log entry left unpushed: refuses when other commits would go out with it, and brings origin's tip in
+ * with an ordinary merge (never a rebase or a forced push). A merge that fails is aborted and leaves the checkout as before.
+ */
+function mergeOrigin(root: string, t: Target, head: string, folder: string): void {
+  const tip = `${REMOTE}/${t.braidBranch}`;
+  const unpushed = must(root, ["log", "--format=%H%x09%P%x09%s", `${tip}..HEAD`], "can't list the unpushed commits").split("\n").filter((l) => l !== "");
+  const others = unpushed.map((l) => l.split("\t")).filter(([sha = "", parents = "", subject = ""]) => {
+    const [first = "", second] = parents.split(" ");
+    // An earlier rerun's merge of origin, or this acceptance's entry.
+    return !(second !== undefined && git(root, ["merge-base", "--is-ancestor", second, tip]).status === 0)
+      && !(subject === `docs(braids): ${t.id} accepted` && logged(root, sha, folder, t.id, head) && !logged(root, first, folder, t.id, head));
+  });
+  if (others.length > 0) {
+    throw new UsageError(`the log entry is committed here but not pushed, since other commits here aren't on origin either: ${others.map(([sha = "", , subject = ""]) => `${sha.slice(0, 7)} ${subject}`).join(", ")}; push or move them yourself, then run the command again`);
+  }
+  if (git(root, ["merge-base", "--is-ancestor", tip, "HEAD"]).status === 0) {
+    return;
+  }
+  const r = git(root, ["merge", "-q", "--no-edit", "--ff", tip]);
+  if (r.status !== 0) {
+    git(root, ["merge", "--abort"]);
+    throw new UsageError(`the log entry is committed here but not pushed: can't merge ${tip} (${(r.stderr || r.stdout).trim()}); run git merge ${tip} in this checkout, resolve and commit it, git push ${REMOTE} HEAD:${t.braidBranch}, then run the command again`);
   }
 }
 
 /** A strand merged: its braid log entry, with the "Accepted" line, committed and pushed on the braid branch checked out here. */
 function strandLog(root: string, t: Target, number: string, log: { text: string; thread: string }, head: string, line: string): string {
-  pullBraidBranch(root, t);
-  const braid = loadBraids(root).find((b) => b.number === number);
-  if (braid === undefined) {
-    throw new UsageError(`no braid ${number} on ${t.braidBranch}`);
-  }
-  assertReadable(braid);
+  const local = () => {
+    const found = loadBraids(root).find((b) => b.number === number);
+    if (found === undefined) {
+      throw new UsageError(`no braid ${number} on ${t.braidBranch}`);
+    }
+    assertReadable(found);
+    return found;
+  };
   const push = (what: string) => must(root, ["push", "-q", REMOTE, `HEAD:refs/heads/${t.braidBranch}`], `${what} but the push to ${t.braidBranch} failed`);
-  // Committed by an earlier run whose push failed.
+  // Committed by an earlier run whose push failed: a fast-forward pull can't bring in what landed on origin since.
+  if (git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim() === t.braidBranch) {
+    const folder = local().folder;
+    if (logged(root, "HEAD", folder, t.id, head) && !loggedOnOrigin(root, t, folder, head)) {
+      mergeOrigin(root, t, head, folder);
+      push("the log entry is committed here");
+      return `log entry for ${t.id} was committed here already; pushed to ${t.braidBranch}\n`;
+    }
+  }
+  pullBraidBranch(root, t);
+  const braid = local();
   if (logged(root, "HEAD", braid.folder, t.id, head)) {
-    push("the log entry is committed here");
-    return `log entry for ${t.id} was committed here already; pushed to ${t.braidBranch}\n`;
+    return `log entry for ${t.id} is on ${t.braidBranch} already\n`;
   }
   const folder = join(root, braid.folder);
   const before = new Map(readdirSync(folder).filter((n) => LOG_FILE.test(n)).map((n) => [n, readFileSync(join(folder, n), "utf8")]));
@@ -471,7 +511,7 @@ function afterMerge<T>(pr: number, step: string, finish: string, run: () => T): 
     return run();
   } catch (error) {
     const why = (error instanceof Error ? error.message : String(error)) || "no reason given";
-    throw new Error(`PR #${pr} is merged, but ${step} failed: ${why}\nnot merged again by a rerun; finish with: ${finish}`);
+    throw new UsageError(`PR #${pr} is merged, but ${step} failed: ${why}\nnot merged again by a rerun; finish with: ${finish}`);
   }
 }
 
@@ -725,7 +765,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   // The default names the PR, so the board can read it by number from the event's link once it left the listed window (0167).
   const review = str(values, "review") ?? `reviewed by the coordinator on ${found.url}`;
-  const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who, ...(programme === undefined ? {} : { programme }) });
+  const accepted = (head: string): Acceptance => ({ id: t.id, head, review, thread: who, ...(programme === undefined ? {} : { programme }) });
 
   /** The open PR's head for a refusal that asks for --head (rkem), or "" when GitHub can't say. */
   const openHead = (): string => {
@@ -777,12 +817,13 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     if (recorded !== undefined) {
       // The acceptance as recorded, so an entry written by this rerun says what the first run would have.
       const line = acceptedLineOf({ id: t.id, head: at, review: recorded.review, thread: recorded.thread ?? "user", programme: recorded.programme });
-      const missing = log !== null && !afterMerge(found.number, `reading ${t.braidBranch} for the log entry`, finish, () => loggedOnOrigin(root, t, w.braid.folder, at));
-      if (missing) {
-        onBraidBranch(root, t);
-      }
+      // Done first: a missing braid branch or a dirty checkout never leaves it unrecorded.
       const done = afterMerge(found.number, "recording Done on braid-requests", finish, () => recordMerged(run, root, t, found.number, who));
-      const entry = missing ? afterMerge(found.number, `writing the braid log entry on ${t.braidBranch}`, finish, () => strandLog(root, t, number, log, at, line)) : "";
+      const missing = log !== null && !afterMerge(found.number, `reading ${t.braidBranch} for the log entry`, finish, () => loggedOnOrigin(root, t, w.braid.folder, at));
+      const entry = !missing ? "" : afterMerge(found.number, `writing the braid log entry on ${t.braidBranch}`, finish, () => {
+        onBraidBranch(root, t, `${t.id}'s log entry was not written`);
+        return strandLog(root, t, number, log, at, line);
+      });
       if (!done.wrote && !missing) {
         markNoChange();
         return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (its log entry is on the braid branch)"}\n${done.line}`;

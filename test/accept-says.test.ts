@@ -123,3 +123,127 @@ test("a merged story this checkout doesn't have yet is found on origin's main (j
   resetGithubMemory();
   assert.match(await acceptCommand(w.root, ["0003"], w.opts), /0003 is Done: PR #9 is merged/);
 });
+
+test("a rerun after an id typed unpadded writes no second entry, also after a failed push", async () => {
+  for (const failPush of [false, true]) {
+    const w = world();
+    const { log, args } = strandMerge(w);
+    args[0] = "1/A";
+    if (failPush) {
+      git(w.root, "config", "remote.origin.pushurl", join(w.root, "..", "nowhere.git"));
+      await assert.rejects(acceptCommand(w.root, args, w.opts), /the push to braid\/0001-alpha failed/);
+      git(w.root, "config", "--unset", "remote.origin.pushurl");
+    } else {
+      await acceptCommand(w.root, args, w.opts);
+    }
+    resetGithubMemory();
+    await acceptCommand(w.root, ["1/A", "--log", log, "--thread", THREAD], w.opts);
+    assert.equal(entries(w), 1);
+  }
+});
+
+/** A strand merge whose log entry is committed here but not pushed. */
+async function unpushed(w: ReturnType<typeof world>): Promise<string[]> {
+  const { log, args } = strandMerge(w);
+  git(w.root, "config", "remote.origin.pushurl", join(w.root, "..", "nowhere.git"));
+  await assert.rejects(acceptCommand(w.root, args, w.opts), /the push to braid\/0001-alpha failed/);
+  git(w.root, "config", "--unset", "remote.origin.pushurl");
+  resetGithubMemory();
+  return ["0001/A", "--log", log, "--thread", THREAD];
+}
+
+/** Another strand's commit landing on origin's braid branch. */
+function land(w: ReturnType<typeof world>, path: string, text: string): void {
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "braid/0001-alpha", "origin/braid/0001-alpha");
+  writeFileSync(join(w.worker, path), text);
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "feat: another strand");
+  git(w.worker, "push", "-q", "origin", "braid/0001-alpha");
+}
+
+test("an unpushed log entry is merged with what landed on origin meanwhile, and pushed", async () => {
+  const w = world();
+  const rerun = await unpushed(w);
+  const entry = git(w.root, "rev-parse", "HEAD");
+  land(w, "other.txt", "b\n");
+  const landed = w.headOf("braid/0001-alpha");
+  await acceptCommand(w.root, rerun, w.opts);
+  assert.equal(entries(w), 1);
+  // An ordinary merge: both commits are kept as they were.
+  const tip = w.headOf("braid/0001-alpha");
+  assert.equal(git(w.root, "rev-parse", `${tip}^1`, `${tip}^2`), `${entry}\n${landed}`);
+});
+
+test("a merge that conflicts is aborted and names the step to do by hand", async () => {
+  const w = world();
+  const rerun = await unpushed(w);
+  const entry = git(w.root, "rev-parse", "HEAD");
+  land(w, git(w.root, "diff", "--name-only", "HEAD~1", "HEAD"), "other\n");
+  const landed = w.headOf("braid/0001-alpha");
+  await assert.rejects(acceptCommand(w.root, rerun, w.opts), /can't merge origin\/braid\/0001-alpha.*git merge origin\/braid\/0001-alpha/s);
+  assert.equal(git(w.root, "rev-parse", "HEAD"), entry);
+  assert.equal(git(w.root, "status", "--porcelain"), "");
+  assert.equal(w.headOf("braid/0001-alpha"), landed);
+});
+
+test("an unpushed log entry is not pushed together with other unpushed commits", async () => {
+  const w = world();
+  const rerun = await unpushed(w);
+  writeFileSync(join(w.root, "mine.txt"), "c\n");
+  git(w.root, "add", "mine.txt");
+  git(w.root, "commit", "-q", "-m", "wip: mine");
+  const before = w.headOf("braid/0001-alpha");
+  await assert.rejects(acceptCommand(w.root, rerun, w.opts), /not pushed, since other commits here aren't on origin either: [0-9a-f]{7} wip: mine/);
+  assert.equal(w.headOf("braid/0001-alpha"), before);
+});
+
+test("a rerun records Done before its log-entry checks, and its refusal doesn't call the item unaccepted", async () => {
+  const w = world();
+  const { log, args } = strandMerge(w);
+  writeFileSync(join(w.root, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  git(w.root, "config", "core.hooksPath", ".git/hooks");
+  await assert.rejects(acceptCommand(w.root, args, w.opts), (e: Error) => e.name === "UsageError");
+  const done = () => git(w.root, "--git-dir", w.remote, "log", "--format=%s", "braid-requests").split("\n").filter((s) => s === "docs(record): 0001/A done").length;
+  assert.equal(done(), 1);
+  git(w.root, "checkout", "-q", "main");
+  resetGithubMemory();
+  await assert.rejects(acceptCommand(w.root, ["0001/A", "--log", log, "--thread", THREAD], w.opts), (e: Error) => {
+    assert.match(e.message, /PR #5 is merged, but writing the braid log entry .* failed: 0001\/A's log entry was not written: this checkout is on main/s);
+    assert.doesNotMatch(e.message, /not accepted/);
+    return true;
+  });
+});
+
+/** Braid 0003 planned on main without strands; its braid branch, which this checkout never fetched, holds a strand not done. */
+function planned(w: ReturnType<typeof world>): string {
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "plan", "origin/main");
+  const dir = join(w.worker, "braids", "0003-gone");
+  mkdirSync(join(dir, "A-open"), { recursive: true });
+  writeFileSync(join(dir, "brief.md"), brief("0003", "In Progress", TICKED));
+  writeFileSync(join(dir, "report.md"), "# report\n");
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "docs: plan");
+  git(w.worker, "push", "-q", "origin", "HEAD:main");
+  writeFileSync(join(dir, "A-open", "brief.md"), brief("0003/A", "To Do"));
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "docs: strand");
+  git(w.worker, "push", "-q", "origin", "HEAD:braid/0003-gone");
+  return w.headOf("braid/0003-gone");
+}
+
+test("main's copy never serves a braid whose PR is open or whose braid branch is still on origin", async () => {
+  const w = world();
+  const head = planned(w);
+  w.prs.push({ number: 9, branch: "braid/0003-gone", base: "main", state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" });
+  resetGithubMemory();
+  const before = w.headOf("main");
+  await assert.rejects(acceptCommand(w.root, ["0003", "--head", head, "--merge"], w.opts), /no braid 0003 .*fetch/);
+  assert.equal(w.headOf("main"), before);
+  assert.equal(w.merges.length, 0);
+  // An early PR merged while the braid branch lives on.
+  w.prs[w.prs.length - 1]!.state = "MERGED";
+  resetGithubMemory();
+  await assert.rejects(acceptCommand(w.root, ["0003"], w.opts), /no braid 0003 .*fetch/);
+});
