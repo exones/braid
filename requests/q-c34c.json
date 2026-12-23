@@ -61,6 +61,12 @@
       "by": "coordinator",
       "text": "2026-12-23T15:00:00.000Z",
       "reason": "Back to the PM's estimate, which I overwrote by mistake a minute later. PR #677 changes skills, so it waits for the user's merge (calm-kitten-it15)."
+    },
+    {
+      "event": "met",
+      "at": "2026-12-23T09:48:12.813Z",
+      "by": "board",
+      "text": "PR #677 merged"
     }
   ]
 }
