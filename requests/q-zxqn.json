@@ -27,6 +27,12 @@
       "by": "pm",
       "text": "2026-12-23T05:19:38.848Z",
       "reason": "the live check of PR #694 runs, after #689"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T04:49:38.757Z",
+      "by": "coordinator",
+      "text": "PR #694 is merged into main (5ece7f67b), nothing left to decide"
     }
   ]
 }
