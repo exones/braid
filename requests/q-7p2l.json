@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-23T00:17:19.180Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T00:18:06.000Z",
+      "by": "pm",
+      "text": "A: take C as it is. Lower the box to the measured counts and keep the old target visible in the report as not reached, with this table. The later strand measures a used clone first and does nothing if that already meets the target. The blocks line must stay right: no cut that leaves out a braid living only on a branch. Decided by the PM in the user's free mode.",
+      "reason": "A, because every command got cheaper and four items wait for it, instead of 80 more lines that could make the blocks line wrong"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:18:06.002Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
