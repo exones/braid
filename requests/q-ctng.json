@@ -27,6 +27,26 @@
       "at": "2026-12-23T00:36:05.368Z",
       "by": "pm",
       "text": "Recommend A, with A on all five choices. I looked at the frames: a misclick is fixed in two taps, and before the second one the card shows whether the agent already has the old answer and whether anything was merged. Nothing is built from the design before your answer."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T00:42:03.814Z",
+      "by": "pm",
+      "text": "A. Approve, with A on all five choices.\nThe PM decided this in the user's absence, on their word to decide what is easy to undo. The user sees the mockups in the morning and may still change them: build the choices so each is a small edit (the 2 minutes, the text field, the place of the unsent text, Dismiss only, withdrawn questions not listed). 0194/B still waits for 0190/B and 0097/C in main; the PM tells you when they land. No final PR into main before the user has seen the design.",
+      "reason": "approve the design with A on all five choices, because the user asked the PM to decide everything it can tonight and a design is cheap to change, instead of leaving 0194/C and 0194/D waiting until morning"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:42:03.816Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T00:42:03.816Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
