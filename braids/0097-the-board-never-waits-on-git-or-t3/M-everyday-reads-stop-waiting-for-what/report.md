@@ -58,6 +58,8 @@ The go text's "done or never started" read (`idleBraids`) runs after the release
 - "A Go never queues a finished braid": expected behaviour. No go text now; the reply says `is done` or `is dropped`.
 - "A miss is remembered across CLI runs": the test's script ran as `--input-type=module`, which the eval worker of the progress line inherits, so its `require` fails when the worker gets to run before the process ends. Both such scripts now run as CommonJS.
 
+**Re-check of 362af46f6:** the board's lookup of a single PR now names a rate limit's reset (`withAcceptedPrsAsync`, without blocking); Start names a hold before GitHub's silence; the test once called "a batch of lookups" is "many single lookups", as the board never batches. The PM accepts ten names and `and <n> more` (windy-chair-z7qm). The braid branch with `main` is merged in.
+
 **Tests changed, by what changed.**
 - A stub's meaning: `board-hold-all`, `board-hold-go`, `programme-switch`, `stored-statuses` (`S`), `holds`, `board-steer`, `pm-requests` used a failing `gh` to mean "nothing on GitHub" and now answer an empty list.
 - Expected behaviour: `lookup-bound` tables (unanswered states refuse; a hold goes on and names the braid); `github` (`absent: true`); `reserve` (a second remote isn't asked); `open`, `edit` (no count line); `launch` (`itemBranch` is synchronous); `stored-statuses` "dropped dependency" now runs `start` with GitHub unread.
