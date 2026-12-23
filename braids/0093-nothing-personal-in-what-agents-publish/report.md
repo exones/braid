@@ -4,6 +4,7 @@ braid's agents no longer publish personal or private data unnoticed: a review bl
 - **0093/B, Public record text is refused when it names private details** (#697, in this PR): one check, `src/braids/private-text.ts`, in front of every command and board action that publishes the caller's text: ask, handover, forward, answer (also changed and late), withdraw, eta, the waits, hold, drop, note, inbox drop, `accept --review` and the board's answer, Hold and Drop. It finds local paths, this machine's user and host name, Tailscale names and IP addresses, names the field and the words, and says what to write instead. A refused answer stays in its box on the board.
 - **0093/C, The decisions record says what a review blocks on**: D0093.1 follows the reviewer skill's wording, found by the review of this PR.
 - **0093/D, braid new uses the one check for private details** (#739): `main` with 0191/A came in, `braid new` checks its title and `--slug` with this braid's check, and a question an agent asks in T3 that names a private detail is recorded as "The question names private details: read it in T3".
+- **0093/E, The new test files import the git pin first**: two test files follow a rule that came with `main` (#690), found by CI on this PR.
 
 What stays open:
 - The check knows only the names of the machine it runs on. Another person's or a client's name passes, so a passed check is no promise; the docs say so and the reviewer still looks.
