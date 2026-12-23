@@ -160,7 +160,7 @@ This repository is planned and built with braid: its own items are in [`braids/`
 
 ## Contributing
 
-Issues and pull requests are welcome. Building, testing and the pre-PR gate (`npm run verify`) are in [development](docs/development.md); agents also read [AGENTS.md](AGENTS.md).
+Issues and pull requests are welcome. Building, testing and the checks before a PR are in [development](docs/development.md); agents also read [AGENTS.md](AGENTS.md).
 
 ## Licence
 

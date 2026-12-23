@@ -267,7 +267,7 @@ braid next 0008     # the next strand to run, or why none is ready
 braid gate          # BRAID.md's worker gate here, waiting while two others run on this machine
 braid gate --braid  # its braid gate (before a braid branch's PR into main); none runs nothing
 braid gate --no-wait   # the same, but exit 75 at once when both gate slots are held
-braid gate -- npm run verify -- -Tests test/gate.test.ts   # this command instead, under a gate slot
+braid gate -- npm run test -- test/gate.test.ts   # this command instead, under a gate slot
 braid start 0008/B  # its branch from the braid tip, pushed, plus a worktree in $BRAID_WORKTREES_DIR/<project name> (default ~/braid-worktrees)
 braid note 'Retry the fetch in braid start' --from 'review 0008/B' --ref <comment url>   # a leftover on braid-inbox, pushed at once
 braid note --idea 'A phone view of the board'   # an idea
