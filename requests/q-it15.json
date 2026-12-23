@@ -24,6 +24,12 @@
       "at": "2026-12-23T01:09:03.782Z",
       "by": "pm",
       "text": "live check passed · merge PR #677 at 4610718b. The re-check confirms the fix; its one objection was other note edits in the same change, which the PM had asked for. The full check ran at cec317f0, and only 0093's own notes changed since. Yours to merge because it changes three braid skills. Whether to rewrite Git history stays your separate, open decision."
+    },
+    {
+      "event": "met",
+      "at": "2026-12-23T09:48:12.813Z",
+      "by": "board",
+      "text": "PR #677 merged"
     }
   ]
 }
