@@ -131,6 +131,16 @@ test("a thread with a background task under way, or blocked on a thread wait, is
   assert.deepEqual(plan([co("0007", { blockedOnThreadWait: true })], input({ "0007": { state: "Queued" } })), []);
 });
 
+test("a PR watch holds a thread only while that PR's checks are pending: a finished or merged one is settled, an unread one left", async () => {
+  const root = repo();
+  const watch = (n: number) => ({ status: "completed", pendingBackgroundTasks: [{ taskId: "t", kind: "monitor", description: `Watching pull request #${n}` }] });
+  const rows = [co("0007", watch(1)), child("0007", "worker", watch(2)), child("0007", "review", watch(3)), child("0007", "research", watch(4))];
+  const f: Fake = { rows, calls: [], root };
+  const pr = (number: number, state: string, checks: string) => [number, { number, state, checks }] as [number, unknown];
+  await step(f)({ root, good: good([card("0007", "Done")], [pr(1, "merged", "passing"), pr(2, "open", "pending"), pr(3, "open", "passing")]) }, T0, () => {});
+  assert.deepEqual(organize(f), ["settle co-0007", "settle review-0007"]);
+});
+
 test("a titled thread or checker of another T3 project with the same repository name is left; a recorded one is still the braid's", () => {
   const other = { projectId: "p2" };
   const rows = [co("0007", other), child("0007", "worker", other), row("k1", `🧭 ${REPO} pm check: 0007 live`, other), row("r1", "Review PR #12", other), co("0008")];
@@ -193,7 +203,7 @@ function client(f: Fake): any {
 }
 
 const card = (id: string, lane: string, over: Record<string, unknown> = {}) => ({ id, lane, dropped: null, section: null, heldByLimit: null, asks: [], strands: [], ...over });
-const good = (cards: unknown[]): any => ({ board: { braids: cards, programmes: [] } });
+const good = (cards: unknown[], prs: [number, unknown][] = []): any => ({ board: { braids: cards, programmes: [] }, github: { status: { state: "ok" }, prs: new Map(prs) } });
 const organize = (f: Fake): string[] => f.calls.filter((c) => c.name === "t3_thread_organize").map((c) => `${c.args.action} ${c.args.threadId}`);
 
 function step(f: Fake | null, logs: string[] = []): any {

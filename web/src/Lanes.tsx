@@ -6,6 +6,7 @@ import { createContext, useContext, useState, useSyncExternalStore, type DragEve
 import { Dialog } from "radix-ui";
 import type { TaggedCard, TaggedQueueRow } from "./api.ts";
 import { postAction } from "./api.ts";
+import { canForceDrop } from "./dropForce.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, Shell } from "./Hold.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -101,7 +102,7 @@ export function MoveButton({ label, verb, name, body, primary = false, extra, ic
   );
 }
 
-/** Drop with a reason; a drop over a running agent or an open PR says so and asks again (the command refuses it without --force). */
+/** Drop with a reason; a drop the command refuses without --force (work under way, or GitHub or T3 not read) says so and asks again. */
 function DropButton({ project, id, title }: { project: string; id: string; title: string }) {
   const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
@@ -128,7 +129,7 @@ function DropButton({ project, id, title }: { project: string; id: string; title
       refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      setForce(/has work under way/.test(message));
+      setForce(canForceDrop(message));
       setError(message);
     } finally {
       setBusy(false);

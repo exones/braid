@@ -11,7 +11,7 @@ import { ciAll, ciChecks } from "./coordinate.js";
 import { checksProblem, git, must, view, type PrView } from "./done.js";
 import { readMergeGate } from "./mergegate.js";
 import { mainBranch } from "./start.js";
-import { itemBranch, parsePrRef, requireItemPr } from "./pr-ref.js";
+import { braidIdHint, itemBranch, ownRepo, parsePrRef, requireItemPr } from "./pr-ref.js";
 
 const REMOTE = "origin";
 const FACTS_USAGE = "usage: braid facts <pr number or PR URL> [--item <id>]  (--item: a bare number must be that item's PR, else refused)";
@@ -31,8 +31,8 @@ const lines = (s: string): string[] => s.split(/\r?\n/).filter((l) => l !== "");
 /** The number of lines on the brief's "Expected size:" line (the upper bound of `N to M` or `N-M`), or null when no number comes directly before "lines". */
 export function expectedSize(brief: string): number | null {
   const line = /^Expected size:(.*)$/m.exec(brief)?.[1] ?? "";
-  const found = /(\d+)\s*lines?\b/i.exec(line)?.[1];
-  return found === undefined ? null : Number(found);
+  const found = /(\d+(?:,\d{3})*)\s*lines?\b/i.exec(line)?.[1];
+  return found === undefined ? null : Number(found.replaceAll(",", ""));
 }
 
 /** The stop-case facts of `<base>...<head>`; empty when the diff shows none. */
@@ -87,15 +87,19 @@ interface Gathered {
 function gather(root: string, run: GhRunner, prNumber: number, repo: string | null = null, expect: { id: string; branch: string } | null = null): Gathered {
   const pr = view(run, root, prNumber, repo);
   if (repo !== null) {
-    const own = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(git(root, ["remote", "get-url", REMOTE]).stdout.trim())?.[1];
+    const own = ownRepo(root) ?? undefined;
     if (own === undefined || own.toLowerCase() !== repo.toLowerCase()) {
       throw new UsageError(`PR #${pr.number} is in ${repo}, not in this repository (${own ?? "no origin"}); facts reads the PR's branches here, so run it in ${repo}'s checkout`);
     }
   }
   if (expect !== null) {
-    requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch);
+    requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch, root);
   }
-  must(root, ["fetch", "-q", REMOTE, `+refs/heads/${pr.baseRefName}:refs/remotes/${REMOTE}/${pr.baseRefName}`, `+refs/heads/${pr.headRefName}:refs/remotes/${REMOTE}/${pr.headRefName}`], "can't fetch the PR's branches");
+  const fetched = git(root, ["fetch", "-q", REMOTE, `+refs/heads/${pr.baseRefName}:refs/remotes/${REMOTE}/${pr.baseRefName}`, `+refs/heads/${pr.headRefName}:refs/remotes/${REMOTE}/${pr.headRefName}`]);
+  if (fetched.status !== 0) {
+    const gone = /couldn't find remote ref|no such ref|not found/i.test(fetched.stderr);
+    throw new UsageError(gone ? `PR #${pr.number}'s head branch ${pr.headRefName} is gone from ${REMOTE} (deleted after the merge?); facts reads the PR's branches, so it can't read this PR` : `can't fetch the PR's branches: ${fetched.stderr.trim().split("\n")[0] ?? ""}`);
+  }
   const id = keyOfBranch(pr.headRefName);
   const item = id === null ? null : itemAt(root, pr.headRefOid, id);
   return { pr, item, facts: diffFacts(root, `${REMOTE}/${pr.baseRefName}`, pr.headRefOid, item === null ? null : expectedSize(item.brief)) };
@@ -126,7 +130,7 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
   const rest = flagAt < 0 ? args : args.filter((_, i) => i !== flagAt && i !== flagAt + 1);
   const ref = rest.length === 1 && (flagAt < 0 || itemId !== undefined) ? parsePrRef(rest[0] ?? "") : null;
   if (ref === null) {
-    throw new UsageError(FACTS_USAGE);
+    throw new UsageError(braidIdHint(rest[0] ?? "") ?? FACTS_USAGE);
   }
   const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId, "facts") };
   const { pr, item, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
@@ -162,6 +166,28 @@ function decidedAt(root: string, head: string, item: Item, whole: boolean): stri
 function section(report: string, name: RegExp): string | null {
   const found = report.split(/^## +/m).slice(1).find((p) => name.test(p.split(/\r?\n/, 1)[0] ?? ""));
   return found === undefined ? null : found.split(/\r?\n/).slice(1).join("\n").trim();
+}
+
+/**
+ * The report's opening text, for a report with no "What changed" or "Done" section: what follows its title line, up to the first heading
+ * or `Label:` line, or null when nothing does.
+ */
+function opening(report: string): string | null {
+  const lines = report.split(/\r?\n/);
+  const first = lines.findIndex((l) => l.trim() !== "");
+  const from = first >= 0 && /^# /.test(lines[first] ?? "") ? first + 1 : first;
+  if (from < 0) {
+    return null;
+  }
+  const taken: string[] = [];
+  for (const l of lines.slice(from)) {
+    if (/^#{1,6} /.test(l) || /^\**[A-Z][A-Za-z' ]{0,30}:\**(\s|$)/.test(l)) {
+      break;
+    }
+    taken.push(l);
+  }
+  const text = taken.join("\n").trim();
+  return text === "" ? null : text;
 }
 
 /** The text after `Label:` on a report line (bold or plain), or null. */
@@ -206,7 +232,7 @@ export async function recapCommand(root: string, args: readonly string[], opts: 
   const out = [
     `**${key}: ${title}** — ${pr.state === "MERGED" ? "merged" : "ready for your merge"}. PR: ${pr.url} at ${pr.headRefOid}`,
     "",
-    `**Done:** ${section(report, /what changed|done/i) ?? "<edit: 1-5 bullets from report.md>"}`,
+    `**Done:** ${section(report, /what changed|done/i) ?? opening(report) ?? "<edit: 1-5 bullets from report.md>"}`,
     ...decisions,
     "**Deviations:** <edit: only if the work departed from the brief>",
     `**Needs the user:** ${needsLine === "" ? "none" : needsLine}${report === "" ? " (no report.md at the head)" : ""}`,
