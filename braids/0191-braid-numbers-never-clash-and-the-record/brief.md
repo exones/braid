@@ -23,8 +23,8 @@ Sources: inbox ideas 2026-12-17-jwpf (with its duplicates 2026-11-25-1hox and 20
 - The old branch `braid-requests` is never deleted without the user's word.
 - Not part of this braid: strand letters (they can clash the same way, but a braid has one coordinator), and anything else for teams (0188/B F2 to F7).
 - Order: 0191/A first, since its retry when two machines create the branch at once is also what the move needs; then 0191/B; then the docs.
-- Related to 0097 (The board never waits on git or t3, on `braid/0097-the-board-never-waits-on-git-or-t3`): its strand 0097/C (braid ask and the request writes start fewer git processes) rewrites the record's writer and pins its git process count. This braid's code starts after 0097/C is in `main`, and keeps that count.
-- 0093 (Nothing personal in what agents publish, on `braid/0093-nothing-personal-in-what-agents-publish`) edits the braid skills and a test: this braid's code starts after it is in `main`.
+- Related to 0097 (The board never waits on git or t3, on `braid/0097-the-board-never-waits-on-git-or-t3`): its strand 0097/C (braid ask and the request writes start fewer git processes) rewrites the record's writer and pins its git process count. 0191/A starts once 0097/C is in `main` (an early PR, asked for by the PM), and this braid keeps that count.
+- 0093 (Nothing personal in what agents publish, on `braid/0093-nothing-personal-in-what-agents-publish`): its strand 0093/B (Public record text is refused when it names private details) changes the request commands, and 0093/A the braid skills. 0191/A shares no code file with them and doesn't wait; 0191/B starts after 0093/B is in `main` (the PM, 2026-12-23).
 - Related to 0101 (Versions and updates, Backlog): it owns versions and migrations in general. This braid moves one branch and builds no migration framework; 0101 can note the move as its first case.
 - 0189 (Safer state files, on `braid/0189-safer-state-files-and-a-local-index`) owns local files in `.braid/`; this braid changes none of their formats and keeps the lock file `.braid/requests.lock` under its name.
 - Related to 0188 (Release readiness): the source of the finding.
