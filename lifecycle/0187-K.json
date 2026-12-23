@@ -1,0 +1,11 @@
+{
+  "id": "0187/K",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T05:54:59.222Z",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+      "branch": "braid/0187/K-the-installer-stops-only-the-board-s-own"
+    }
+  ]
+}
