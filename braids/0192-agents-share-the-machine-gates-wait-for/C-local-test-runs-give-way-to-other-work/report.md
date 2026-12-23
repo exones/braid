@@ -1,14 +1,15 @@
 # 0192/C: Local test runs give way to other work
 
-PR #730, into the braid branch. Final code at 0247b39.
+PR #730, into the braid branch. Final code at 795e8fb.
 
 ## What changed
 
 - `scripts/Test-Node.ps1`, outside CI: the run and everything it starts have a low priority. On Windows the script lowers its own priority class to below normal (never raises it) and restores it afterwards; `node` and its children inherit it. On Linux `node` starts through `nice -n 10`, which replaces itself with `node`. No extra process stays running.
 - Outside CI at most 6 test files run at once, half the cores under 12. With `CI` set, priority and concurrency are untouched.
-- A named test file that doesn't exist stops the run before anything starts, in CI too, naming it. A glob has to match something. An argument without a leading `-` counts as a file unless it follows an option the script knows takes a value; for another option write `--option=value`.
-- A named glob that matches now runs only the glob. Before, it also ran every suite.
-- `test/pester/Test-Node.Tests.ps1`: 12 new tests.
+- A named test file that doesn't exist, or a pattern that matches no file, stops the run before any test starts, in CI too, naming it. An argument without a leading `-` counts as a file or pattern unless it follows an option in the script's list of those that take a value (the test runner's and the common runtime ones of Node 26); for another option write `--option=value`.
+- A pattern (`*`, `**`, `?`, `[…]`, `{…}`) is matched with Node's `fs.globSync` in one short `node` run, and Node gets the matched files. Leaving it to Node doesn't work: `node --test` exits 0 when a pattern matches nothing (read in Node 26.13's `createTestFileList`), and on Linux PowerShell expands `*` itself first, `**` as one folder level (read in PowerShell 7.6's `NativeCommandParameterBinder`).
+- A matching pattern now runs only what it matches. Before, it also ran every suite.
+- `test/pester/Test-Node.Tests.ps1`: 20 new tests.
 - `docs/development.md`, decision D0192.3 (and D-gate-slots' half-the-cores sentence), and the warning removed from `BRAID.md`.
 
 ## Why
@@ -42,28 +43,29 @@ Processes (code and inferred; none counted on this computer):
 - Fewer files at once (6 here instead of 12, the 12 from the brief) halves the file processes and their children alive at once. The total started over a full run is the same, spread over a longer time (inferred).
 - A waiting `braid gate` adds one idle `node` process and starts nothing on Linux. On Windows, only when the holder's `braid gate` and shell are dead, each waiter asks `powershell.exe` for the shell's children once, and again every 30 seconds while that fails (code: `orphansOf`).
 
-For the recommendation (inferred): one slot mainly protects against two long gates of other projects at once; in this repository the gate is now too short to matter, and one slot would make it wait behind those. Keeping two looks right unless two long gates at once are still a problem.
+For the recommendation (inferred): the type check is seconds long, but the one test file an agent runs under `braid gate --` can hold a slot for minutes, and so can another project's gate. With one slot, a type check or another test file waits behind either of these; with two it waits only when both are held. What one slot would add is that two test runs never go at once, which the low priority and the cap of 6 files now make less harmful (not measured). Keep two, unless two long runs at once still make the computer slow.
 
 ## Validation
 
-See Verified. `npm run test` had no tests of its own before; the exit-code and temp-folder test is new. A stopped run is not tested; its cleanup code only gained the priority restore.
+See Verified. `npm run test` had no tests of its own before; the exit-code and temp-folder test is new. A stopped run is not tested. It does not remove its temp folder, neither before nor after this change (`Remove-Item` comes after the `finally`); the `finally` restores the environment and now the priority.
 
-For later items: none
+For later items: "a slot whose braid gate was killed stays held while its command runs" (`test/gate.test.ts`) failed once on windows-latest (run 51441817516): the refusal listed the killed `braid gate` as the holder. This change doesn't touch it. Inferred: Windows still reported the killed process as running for a moment.
 
 Needs the user: none. (`BRAID.md` changes by one removed warning, as the brief asked; it reaches `main` through the user's merge.)
 
 ## Impact
 
-- components: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify` (`Verify.ps1` calls it), `npm run verify:full` and CI. In CI only the missing-file check is new; `Verify.ps1` passes existing files or none. Searched `rg -n "Test-Node|npm run test|test-concurrency"` outside `braids/` and `epics/`: the callers are `package.json` and `Verify.ps1`; `test/support/git-pin.ts` relies on the leak check, which is unchanged; the rest are docs.
-- docs: a local test run's low priority, its limit of 6 files and the missing-file error.
+- components: `scripts/Test-Node.ps1`, used by `npm run test`, `npm run verify` (`Verify.ps1` calls it), `npm run verify:full` and CI. In CI only the check of names and patterns is new; `Verify.ps1` passes existing files or none, which go to `node` as before. Searched `rg -n "Test-Node|npm run test|test-concurrency"` outside `braids/` and `epics/`: the callers are `package.json` and `Verify.ps1`; `test/support/git-pin.ts` relies on the leak check, which is unchanged; the rest are docs.
+- docs: a local test run's low priority, its limit of 6 files, patterns and the missing-file error.
 
 ## Verified
 
 - The tests fail on both systems before the change: run 51433120954 (commit 4814da2, tests only), 5 failed on each: 6 at once on 32 cores (got 16), three missing-file cases (exit 0), low priority (got 0).
+- Patterns with `**`, braces and `*` run exactly what they match; one matching nothing stops the run beside a named file; two options the review named keep their values: run 51441817516 (commit 795e8fb), on both systems.
 - Low priority outside CI, unchanged with `CI` set, for the test file's process and a process it starts: run 51434134860, both systems.
-- At most 6 files at once, fewer under 12 cores, none added in CI; missing files stop the run; options pass through; a failed run gives exit 1 and removes its temp folder: the same run.
-- CI full suite at 0247b39: windows-latest Pester 188 passed, 0 failed; node 2097 tests, 2096 passed, 0 failed, 1 skipped. ubuntu-latest Pester 186 passed, 0 failed, 2 skipped; node 2097 tests, 2093 passed, 0 failed, 4 skipped.
-- Worker gate: `npm run typecheck`, exit 0. No script or product code under `tsc` changed after it.
+- At most 6 files at once, fewer under 12 cores, none added in CI; missing files stop the run; options pass through; a failed run gives exit 1 and removes its temp folder: run 51441817516.
+- CI full suite at 795e8fb (run 51441817516): ubuntu-latest green, Pester 193 passed, 0 failed, 2 skipped; node 2097 tests, 2093 passed, 0 failed, 4 skipped. windows-latest Pester 195 passed, 0 failed; node 2097 tests, 2095 passed, 1 failed, 1 skipped (the `gate.test.ts` case above). The run on the PR's head, after this report's commit, is the final proof.
+- Worker gate: `npm run typecheck`, exit 0. The fix changed no file `tsc` checks, so it was not run again.
 
 ## Assumed or not checked
 
