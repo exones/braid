@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-23T13:11:03.986Z",
       "reason": "the PM's short installer re-check runs; then the merge goes to the user"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T12:04:44.516Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #678 at 1ddf809a71f85f18cc1825af8a96b067c2eae5ff"
     }
   ]
 }
