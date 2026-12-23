@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-23T21:02:42.029Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T21:08:55.710Z",
+      "by": "pm",
+      "text": "no recommendation: you chose 'change something' for the plan of 0196 (no swamped threads); say what in your own words, nothing starts before that"
     }
   ]
 }
