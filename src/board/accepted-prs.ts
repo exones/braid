@@ -3,7 +3,7 @@
 // (a merge is final) in memory and in `.braid/accepted-prs.json`, by every command, so each is read once. A failed read changes nothing
 // and is tried again at the next refresh. An item is merged only from GitHub's answer for that PR, never from the event alone.
 import { Worker } from "node:worker_threads";
-import { doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
+import { countedMerge, doneOn, lastMove, type Lifecycle } from "../braids/lifecycle.js";
 import { KeptMap } from "../braids/kept.js";
 import type { Braid } from "../braids/store.js";
 import { keyOfBranch, type GhResult, type GhRunner, type GhRunnerAsync, type Github, type PullRequest } from "./github.js";
@@ -68,6 +68,8 @@ function missing(gh: Github, life: ReadonlyMap<string, Lifecycle>): Map<string, 
  * A found merged PR is kept in `.braid/head-lookups.json` and used by every command: a merge is final. A branch can carry
  * a new PR after its merged one, so a kept PR is used only while nothing says otherwise: any PR of the item in the list
  * (every open one, and the newest) comes first, and one merged before the item was last started is asked again, as a miss is.
+ * So is one that doesn't make a braid with strands Done (`countedMerge`: an early PR, merged before its strands were), or
+ * whose strands' PRs are still to be read: the final PR may have left the list since. The newest merged PR then counts.
  * A miss isn't asked again for `RETRY_MS` in one process (the board). A read command (`gh.cacheMs` set) also keeps its
  * misses in the file for the next one, and asks again under `--fresh`; a command that decides something asks again.
  */
@@ -100,13 +102,15 @@ function flushKept(root: string, waitMs?: number): void {
   lookups.get(root)?.flush(waitMs);
 }
 
-function startedBranches(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, now: number, hits: Map<string, PullRequest>): Map<string, string> {
+function startedBranches(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, now: number, hits: Map<string, PullRequest>, braids: readonly Braid[], unread: readonly string[]): Map<string, string> {
   const out = new Map<string, string>();
   if (gh.status.state !== "ok" || gh.full !== true) {
     return out;
   }
   const kept = lookupsFor(root);
   kept.attach(root);
+  // Kept PRs of braids with strands: judged once every strand's kept PR is in `hits`.
+  const judged: [Braid, string][] = [];
   for (const [id, l] of life) {
     const last = lastMove(l);
     if (last?.kind === "started" && last.branch !== "" && !doneOn(l) && acceptedPrNumber(l) === null && !gh.prs.has(id)) {
@@ -121,7 +125,18 @@ function startedBranches(root: string, gh: Github, life: ReadonlyMap<string, Lif
         out.set(id, last.branch);
       } else if (seen?.pr != null) {
         hits.set(id, seen.pr);
+        const braid = recent ? undefined : braids.find((b) => b.number === id && b.strands.length > 0);
+        if (braid !== undefined) {
+          judged.push([braid, last.branch]);
+        }
       }
+    }
+  }
+  for (const [braid, branch] of judged) {
+    const pending = braid.strands.some((s) => out.has(`${braid.number}/${s.letter}`) || unread.includes(`${braid.number}/${s.letter}`));
+    // The kept PR stays in `hits` for an ask that isn't answered; an answer replaces it.
+    if (pending || countedMerge(braid, braid.number, life, new Map([...gh.prs, ...hits])) === null) {
+      out.set(braid.number, branch);
     }
   }
   return out;
@@ -255,9 +270,10 @@ function progress(since: number): { say(left: number, of: number): void; done():
 
 /**
  * `gh` with the accepted items' PRs outside its list added (merged ones only). `bounded` is for a read that only prints
- * the whole project: a command that decides something leaves no item out.
+ * the whole project: a command that decides something leaves no item out. `braids` are those the command reads: a braid
+ * with strands among them has its kept PR judged against its strands.
  */
-export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunner, o: { readonly bounded?: boolean } = {}): Github {
+export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunner, o: { readonly bounded?: boolean; readonly braids?: readonly Braid[] } = {}): Github {
   const since = Date.now();
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
@@ -271,7 +287,7 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
       asks.push({ key, n });
     }
   }
-  for (const [key, branch] of startedBranches(root, gh, life, Date.now(), found)) {
+  for (const [key, branch] of startedBranches(root, gh, life, Date.now(), found, o.braids ?? [], asks.map((a) => a.key))) {
     asks.push({ key, branch });
   }
   const take = (ask: Ask, pr: PullRequest | null | undefined): void => {
@@ -323,7 +339,7 @@ export function withAcceptedPrs(root: string, gh: Github, life: ReadonlyMap<stri
 }
 
 /** `withAcceptedPrs` for the board, with `gh` run without blocking the process. */
-export async function withAcceptedPrsAsync(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunnerAsync): Promise<Github> {
+export async function withAcceptedPrsAsync(root: string, gh: Github, life: ReadonlyMap<string, Lifecycle>, run: GhRunnerAsync, braids: readonly Braid[] = []): Promise<Github> {
   const todo = missing(gh, life);
   const cache = todo.size === 0 ? null : keptFor(root);
   const entries = await Promise.all(
@@ -339,7 +355,7 @@ export async function withAcceptedPrsAsync(root: string, gh: Github, life: Reado
   );
   const found = new Map(entries.filter((e): e is readonly [string, PullRequest] => e[1] !== null));
   const looked = await Promise.all(
-    [...startedBranches(root, gh, life, Date.now(), found)].map(async ([key, branch]) => {
+    [...startedBranches(root, gh, life, Date.now(), found, braids, [...todo.keys()].filter((k) => !found.has(k)))].map(async ([key, branch]) => {
       const pr = newestMerged(key, await run(root, listArgs(branch)));
       if (pr !== undefined) {
         rememberLookup(root, gh, key, branch, pr);

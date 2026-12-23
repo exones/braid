@@ -224,7 +224,7 @@ export async function read(root: string, number: string, command: string, src: S
       },
       // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
       // act share this read, some with a cache age of their own, and never do.
-      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh),
+      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh, { braids: loaded }),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -327,7 +327,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh),
+    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);

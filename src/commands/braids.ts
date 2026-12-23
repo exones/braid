@@ -42,7 +42,7 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
  */
 function liveRead(root: string, braids: readonly Braid[], gh: GhRunner, cacheMs?: number, bounded = false): { braids: Braid[]; life: ReturnType<typeof loadLifecycle>; github: Github } {
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), lifeOf(life, braids), gh, { bounded });
+  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), lifeOf(life, braids), gh, { bounded, braids });
   const prs = github.status.state === "ok" ? github.prs : new Map();
   return { braids: braids.map((b) => withStatuses(b, life, prs)), life, github };
 }

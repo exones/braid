@@ -83,7 +83,7 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
   const number = id.slice(0, 4);
   const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh), lifeOf(life, braid === undefined ? [] : [braid]), gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh), lifeOf(life, braid === undefined ? [] : [braid]), gh, { braids: braid === undefined ? [] : [braid] });
   if (github.status.state !== "ok") {
     throw new UsageError(`${id}: --status Done needs its merged PR, and GitHub could not be read (${github.status.reason}); nothing changed`);
   }

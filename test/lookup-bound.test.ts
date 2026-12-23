@@ -179,7 +179,7 @@ test("a command that only prints stays under its limit and names the rest", () =
   }
   assert.equal(p.calls.filter((c) => c === "api graphql").length, 4);
   assert.ok(!p.calls.includes("pr view"));
-  assert.match(err, /note: the PRs of 62 items could not be looked up \(/);
+  assert.match(err, /note: the PRs of 62 items could not be looked up \((?:0010\/[A-Z]+, ){5}…\)/);
 });
 
 test("one slow call is named while it runs", () => {

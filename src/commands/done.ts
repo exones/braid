@@ -675,7 +675,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       }
       return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
     }
-    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
+    const open = w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ");
+    // None open: a strand's PR merged after this one.
+    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} ${open === "" ? "before its strands were all merged" : `while strands were open (${open})`}, so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }
   if (head === undefined) {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is open; give the reviewed head with --head <sha>; nothing changed`);
