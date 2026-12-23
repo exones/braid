@@ -37,3 +37,7 @@ Expected size: about 2 lines in 2 files.
   Proof: the gate's exit code and the CI run in report.md's Verified section; commits after that one change only `braids/`.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Add `import "./support/git-pin.ts";` as the first import of both test files. Both already load the pin through `./support/done-fixtures.ts`, whose first line is that import, so the scratch home and git settings already apply to them: only the order rule is unmet, and nothing else should need a change. Install packages for the type check, run `npm run typecheck`, push, open the PR into the braid branch; CI proves the suite.

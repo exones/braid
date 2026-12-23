@@ -1,6 +1,7 @@
 // 0093/B: a text a person or an agent gives for a public record branch is refused before anything is written when it names a local
 // path, this machine's user or host name, a Tailscale name or an IP address; the refusal names the words found and says what to write
 // instead. What the board writes itself, and what is on the record already, is never refused. Every name here is made up.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
