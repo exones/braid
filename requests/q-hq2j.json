@@ -32,6 +32,20 @@
       "by": "pm",
       "text": "2026-12-23T06:37:45.397Z",
       "reason": "the PM's live check of this PR is running; the merge follows when it passes"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T04:49:28.727Z",
+      "by": "pm",
+      "text": "PM merged #689 at 45dee3f3 into main after its live check passed (6346e71c, 2026-12-23).",
+      "reason": "the PM's message: live check passed, merging it into main"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T04:49:28.729Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
