@@ -1,0 +1,19 @@
+{
+  "code": "q-qiyt",
+  "item": "0097",
+  "kind": "question",
+  "text": "the early PR of 0097/A, 0097/I and 0097/J into main waits for #678 (0187, Sweep #2, final PR); if #678 isn't merged at 14:00, open it on the main of that moment",
+  "words": "little zebra",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "self",
+  "doneWhen": "time:2026-12-23T13:00:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T06:23:48.799Z",
+      "by": "coordinator"
+    }
+  ]
+}
