@@ -79,7 +79,7 @@ function demoDecisions(mode: PaceMode, now: Date): LoggedRow[] {
 }
 
 /** The demo's pace: `on` by default (launches wait), `shadow` (they would), `off` (nothing). */
-export function demoPace(readings: { readonly paused: ProviderReading; readonly on: ProviderReading; readonly reset: ProviderReading; readonly over: ProviderReading; readonly far: ProviderReading }, mode: PaceMode, now: Date): PaceBoard {
+export function demoPace(readings: { readonly paused: ProviderReading; readonly on: ProviderReading; readonly reset: ProviderReading; readonly over: ProviderReading; readonly far: ProviderReading; readonly resumed: ProviderReading }, mode: PaceMode, now: Date): PaceBoard {
   const base = { thresholds: { sessionLeft: DEMO_LEFT, weeklyLeft: DEMO_LEFT }, readAt: now.toISOString(), error: null, settings: { aim: AIM, staleMs: 60 * MIN, reservationMs: 20 * MIN }, traced: true };
   if (mode === "off") {
     return { ...base, mode, traced: false, providers: [] };
@@ -94,6 +94,7 @@ export function demoPace(readings: { readonly paused: ProviderReading; readonly 
       demoProvider(readings.reset, { slots: 4, inUse: 3 }, now),
       demoProvider(readings.over, { slots: 3, inUse: 4, waiting, decisions: demoDecisions(mode, now), unslotted: 0.48 }, now),
       demoProvider(readings.far, { slots: 1, inUse: 1 }, now),
+      demoProvider(readings.resumed, { slots: 3, inUse: 3, resumed: true }, now),
     ],
   };
 }

@@ -621,6 +621,9 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
   };
 }
 
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
+
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
@@ -644,7 +647,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
-    limits: (threads, pauses) => readLimitsView(root, threads, pauses),
+    limits: (threads, pauses) => readLimitsView(root, threads, pauses, new Date(), undefined, undefined, sharedPace),
     valve: () => {
       try {
         return { limits: valveLimits(root), records: readValve(root), usage: boardUsage() };
@@ -1112,6 +1115,7 @@ export function startBoardWith(
     feeds = next;
   };
   const refreshAll = (): void => {
+    sharedPace.clear();
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
     sync();

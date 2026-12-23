@@ -2,6 +2,7 @@
 // drop between Not started and Queued and inside Queued; up/down on a phone; a toast saying what moved or why nothing did. Every move
 // is a server action (src/board/lane-moves.ts) that runs the command of the same name, so a drop and the command make the same
 // commit. Nothing moves on the page until the board is read again, so a refused or failed move leaves the card where it was.
+import { waitsForSlot } from "../../src/board/pace-view.ts";
 import { createContext, useContext, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import type { TaggedCard, TaggedQueueRow } from "./api.ts";
@@ -173,7 +174,7 @@ export function MoveButtons({ braid }: { braid: TaggedCard }) {
   const p = braid.project;
   const id = braid.id;
   // A launch waiting for a slot moves by itself: only Hold applies.
-  if (braid.lane === "Queued" && braid.slotWait !== undefined) {
+  if (braid.lane === "Queued" && waitsForSlot(braid)) {
     return null;
   }
   if (braid.lane === "Done") {
@@ -508,7 +509,7 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
   const [isFolded, toggle] = useFolded("Queued");
   const [over, setOver] = useState(false);
   // Launches waiting for a slot (0135, the pace queue) stand apart, above the lines of braids waiting for the PM.
-  const slotWaits = cards.filter((c): c is TaggedCard => !isRowItem(c) && c.slotWait !== undefined).sort((a, b) => (a.slotWait?.place ?? 0) - (b.slotWait?.place ?? 0));
+  const slotWaits = cards.filter((c): c is TaggedCard => !isRowItem(c) && waitsForSlot(c)).sort((a, b) => (a.slotWait?.place ?? 0) - (b.slotWait?.place ?? 0));
   const inLines = slotWaits.length === 0 ? cards : cards.filter((c) => !slotWaits.includes(c as TaggedCard));
   const lines = linesOf(inLines, braids, scope);
   // A Planned braid of a programme with no line in this lane starts one: dropped anywhere outside the lines, at the end.
@@ -539,7 +540,6 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
         <section aria-label="Waiting for a slot" data-slot-section>
           <h4 className="mx-1 mb-1.5 text-xs font-semibold text-slate-700">Waiting for a slot ({slotWaits.length})</h4>
           {slotWaits.map((b) => <div key={`${b.project}/${b.id}`}>{render(b, null)}</div>)}
-          {lines.length > 0 && <h4 className="mx-1 mb-1.5 mt-2 text-xs font-semibold text-slate-700">Waiting for the PM</h4>}
         </section>
       )}
       {lines.length === 0 && slotWaits.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
@@ -548,7 +548,8 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
         const next = l.cards[0];
         return (
           <section key={l.key} aria-label={`${scope.heads === "project" ? `${l.project} · ` : ""}${l.programme ?? "no programme"}`}>
-            <GroupHeading project={l.project} programme={l.programme} count={l.cards.length} hold={l.hold} note={joinsWords(l.joining)} folded={folded} onToggle={() => toggle(l.key)} foldedNote={next === undefined || l.hold !== null ? null : `next in line: ${next.id}`} />
+            {slotWaits.length > 0 && scope.heads === "none" && <h4 className="mx-1 mb-1.5 mt-2 text-xs font-semibold text-slate-700">Waiting for the PM · {l.programme ?? "no programme"} ({l.cards.length})</h4>}
+            <GroupHeading prefix={slotWaits.length > 0 ? "Waiting for the PM · " : ""} project={l.project} programme={l.programme} count={l.cards.length} hold={l.hold} note={joinsWords(l.joining)} folded={folded} onToggle={() => toggle(l.key)} foldedNote={next === undefined || l.hold !== null ? null : `next in line: ${next.id}`} />
             {!folded && l.held.length > 0 && <HeldFold members={l.held} all={all} line={l.key} />}
             {!folded && <LineZone line={l.key} cards={l.cards} all={all} render={render} />}
           </section>

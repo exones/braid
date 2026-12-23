@@ -26,7 +26,8 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { SlotWaitDetails, SlotWaitLines } from "./Pace.tsx";
+import { PACE_PILL, SlotWaitDetails, SlotWaitLines } from "./Pace.tsx";
+import { waitsForSlot } from "../../src/board/pace-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -1142,13 +1143,12 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.slotWait !== undefined && !braid.slotWait.shadow && braid.lane === "Queued" ? "border-dashed border-violet-500 bg-violet-50" : braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.slotWait !== undefined && braid.lane === "Queued" ? "" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${waitsForSlot(braid) && braid.lane === "Queued" ? "border-dashed border-violet-500 bg-violet-50" : braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : waitsForSlot(braid) && braid.lane === "Queued" ? "" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        {braid.lane === "Queued" && braid.slotWait === undefined && braid.queue !== null && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside={braid.queue.outside === true} />}
+        {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue?.outside === true && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
-        {braid.lane === "Queued" && braid.slotWait === undefined && braid.queue?.place === 1 && braid.queue.outside !== true && <span className="text-[11px] text-slate-500">next in line</span>}
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
         {tier.map((l) => (
@@ -1193,11 +1193,11 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
-      {braid.lane === "Queued" && braid.slotWait === undefined && braid.queue !== null && braid.queue.outside !== true && (
-        <div className="mt-1 text-xs"><span className="rounded-full bg-slate-100 px-2 font-semibold text-slate-700">⏳ waiting for the PM</span> #{braid.queue.place} of {braid.queue.of}</div>
+      {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue !== null && braid.queue.outside !== true && (
+        <div className="mt-1 text-xs"><span className="rounded-full bg-slate-100 px-2 font-semibold whitespace-nowrap text-slate-700 text-[11px]">⏳ waiting for the PM</span> #{braid.queue.place} of {braid.queue.of}</div>
       )}
       <SlotWaitLines braid={braid} now={new Date()} />
-      {braid.lane === "Queued" && braid.slotWait === undefined && <StartedLine braid={braid} />}
+      {braid.lane === "Queued" && !waitsForSlot(braid) && <StartedLine braid={braid} />}
       <SwitchMarks braid={braid} />
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
       {braid.stale === true && (
@@ -2528,6 +2528,20 @@ function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
 // The card-chip test renders Card with the panel's list.
 export { QuestionsContext };
 
+/** The two waits of a programme, as two pills: braids in its line, launches waiting for a slot. */
+export function ProgrammeWaits({ p }: { p: { readonly queued: number; readonly slotWaiting?: number | undefined } }) {
+  const slots = p.slotWaiting ?? 0;
+  if (p.queued === 0 && slots === 0) {
+    return null;
+  }
+  return (
+    <div data-programme-waits className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
+      {slots > 0 && <span className={`rounded-full px-2 ${PACE_PILL.slot}`}>{slots} {slots === 1 ? "launch" : "launches"} waiting for a slot</span>}
+      {p.queued > 0 && <span className="rounded-full bg-slate-100 px-2 text-slate-700">{p.queued} {p.queued === 1 ? "braid" : "braids"} waiting for the PM</span>}
+    </div>
+  );
+}
+
 /** The programme card's `Next` (0169): one clamped line, the whole text on a click or tap. */
 export function NextLine({ text }: { text: string }) {
   const [full, setFull] = useState(false);
@@ -2569,10 +2583,11 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
             <div className="h-full bg-green-600" style={{ width: `${p.total === 0 ? 0 : (p.done / p.total) * 100}%` }} />
           </div>
           <span className="text-xs whitespace-nowrap text-slate-500">
-            {p.done}/{p.total} done{p.running > 0 ? ` · ${p.running} running` : ""}{p.queued > 0 ? ` · ${p.queued} waiting for the PM` : ""}{(p.slotWaiting ?? 0) > 0 ? ` · ${p.slotWaiting} waiting for a slot` : ""}{p.onHold > 0 ? ` · ${p.onHold} held` : ""}
+            {p.done}/{p.total} done{p.running > 0 ? ` · ${p.running} running` : ""}{p.onHold > 0 ? ` · ${p.onHold} held` : ""}
           </span>
         </div>
       )}
+      {p.error === null && <ProgrammeWaits p={p} />}
       {p.error === null && p.hold !== null && (
         <div className={`mt-1.5 rounded-md border-l-[3px] px-2 py-1 text-[12.5px] leading-snug ${p.resume?.pending === true ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
           ⏸ {p.status}

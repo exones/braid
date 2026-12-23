@@ -159,7 +159,7 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
  * file (`caches`, `$T3CODE_HOME/caches` unless given), with the machine thresholds (`home`, `~/.braid` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
  * running providers only, with the reason in `note`.
  */
-export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string): LimitsView {
+export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>): LimitsView {
   let limits: Limits | null = null;
   let lines: ModelLine[] = [];
   let note: string | null = null;
@@ -177,7 +177,11 @@ export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string,
   const extra = runningProviders(t3).filter((id) => !named.includes(id));
   const readings = [...named, ...extra].map((id) => readProvider(caches, id, lines.filter((l) => l.instanceId === id), effective, now));
   const view = buildView(readings, effective, t3, pauses, now, note);
-  return { ...view, pace: paceBoard(root, { home: paceHome(home), now, caches }) };
+  // The pace is the machine's: the projects of one board's refresh share one computation.
+  const key = `${paceHome(home)}\n${caches}`;
+  const pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches });
+  shared?.set(key, pace);
+  return { ...view, pace };
 }
 
 /**

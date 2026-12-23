@@ -1,6 +1,8 @@
 // The words and numbers of the pace on the board (0135/B, docs/board.md "The pace"): the shapes the server sends and what the
 // page prints from them, as the approved mockups (docs/design/board-mockups/pace-*.html). Pure (no Node.js): the page uses it.
+import { countOf } from "../pace/count.js";
 import type { LoggedRow } from "../pace/log.js";
+import type { ChipState } from "./limits.js";
 import type { PaceMode } from "../pace/state.js";
 import type { Band, ProviderPace, WindowPace } from "../pace/window.js";
 
@@ -31,6 +33,9 @@ export interface WaitingLaunch {
   /** True in shadow: it would have waited, but it started. */
   readonly shadow: boolean;
 }
+
+/** Whether a card really waits for a slot: a shadow wait changes nothing on the board but the card's badge and the panel. */
+export const waitsForSlot = (c: { readonly slotWait?: { readonly shadow: boolean } | undefined }): boolean => c.slotWait !== undefined && !c.slotWait.shadow;
 
 export interface PaceProviderView {
   readonly instanceId: string;
@@ -119,51 +124,86 @@ export const oldestOf = (waiting: readonly WaitingLaunch[]): string | null => wa
 /** A reset "resumed": the slots restarted after a pause within the last quarter of an hour. */
 export const resumedNow = (p: PaceProviderView, now: Date): boolean => p.resumedAt !== null && now.getTime() - Date.parse(p.resumedAt) < 15 * 60_000;
 
-/** The chip's tone and pill: paused wins, then frozen, resumed, the band (with "· shadow"); null when the provider has no pace. */
-export function chipPace(p: PaceProviderView | null, mode: PaceMode | null, paused: boolean, now: Date): { readonly tone: PaceTone | "frozen"; readonly note: string | null } | null {
+/** The age in a sentence: minutes below two hours, else hours. */
+const ageText = (ms: number): string => (ms < 120 * 60_000 ? `${Math.max(0, Math.round(ms / 60_000))} min` : `${Math.round(ms / 3_600_000)} h`);
+
+/** The limits state of the chip as today's chip words it (`chipNote`). */
+export interface ChipLimits {
+  readonly state: ChipState;
+  readonly note: string;
+}
+
+/**
+ * The chip's tone and pill; null when the provider has no pace. The limits state stays visible: paused, then a frozen reading,
+ * then an unknown one, then over (or pausing) and near win over the pace band.
+ */
+export function chipPace(p: PaceProviderView | null, mode: PaceMode | null, limits: ChipLimits, now: Date): { readonly tone: PaceTone | "frozen"; readonly note: string | null } | null {
   if (p === null || mode === null || mode === "off" || p.windows.length === 0) {
     return null;
   }
-  if (paused) {
-    return { tone: "pause", note: null };
+  if (limits.state === "paused") {
+    // The chip says "paused · resumes …" for a weekly pause too, as drawn.
+    return { tone: "pause", note: limits.note.replace(/^weekly · /, "paused · ") };
   }
-  const shadow = mode === "shadow" ? " · shadow" : "";
   if (p.frozen) {
-    return { tone: "frozen", note: `frozen · reading ${minutesText((p.ageMinutes ?? 0) * 60_000)} old` };
+    return { tone: "frozen", note: `frozen · reading ${Math.round(p.ageMinutes ?? 0)} min old` };
+  }
+  if (limits.state === "unknown") {
+    return { tone: "frozen", note: limits.note };
+  }
+  if (limits.state === "over") {
+    return { tone: "far", note: limits.note };
+  }
+  if (limits.state === "near") {
+    return { tone: "over", note: "near" };
   }
   if (p.pace.band === null) {
     return null;
   }
+  const shadow = mode === "shadow" ? " · shadow" : "";
   return { tone: toneOfBand(p.pace.band), note: resumedNow(p, now) ? "resumed" : `${BAND_WORDS[toneOfBand(p.pace.band)]}${shadow}` };
 }
 
+const slotCount = (n: number): string => `${n} slot${n === 1 ? "" : "s"}`;
+
+/** ` (counted 3 h ago)` for an old count; empty with nothing counted. */
+const countedWords = (ageMs: number | null): string => (ageMs === null ? "" : ` (counted ${ageText(ageMs)} ago)`);
+
 /** The chip's slot words: `4 running · 3 slots`, `1 of 1 slot · 3 waiting`, `0 running` while paused; null with no slots yet. */
-export function chipSlots(p: PaceProviderView, paused: boolean): string | null {
+export function chipSlots(p: PaceProviderView, paused: boolean, now: Date): string | null {
   if (p.slots === null) {
     return null;
   }
+  const { running, ageMs } = countOf(p.inUse, p.inUseAt, now);
+  const nobody = p.acting ? "" : " · no board";
   if (paused) {
-    return `${p.inUse ?? 0} running`;
+    return running === null ? `running unknown${countedWords(ageMs)}${nobody}` : `${running} running${nobody}`;
   }
-  const slot = (n: number): string => `${n} slot${n === 1 ? "" : "s"}`;
-  const base = p.inUse === null ? `${slot(p.slots)}, running unknown` : p.inUse > p.slots ? `${p.inUse} running · ${slot(p.slots)}` : `${p.inUse} of ${slot(p.slots)}`;
-  return p.waiting.some((w) => !w.shadow) ? `${base} · ${p.waiting.length} waiting` : base;
+  const base = running === null ? `${slotCount(p.slots)}, running unknown${countedWords(ageMs)}` : running > p.slots ? `${running} running · ${slotCount(p.slots)}` : `${running} of ${slotCount(p.slots)}`;
+  const waiting = p.waiting.filter((w) => !w.shadow).length;
+  return `${base}${waiting > 0 ? ` · ${waiting} waiting` : ""}${nobody}`;
 }
 
-/** The panel's words beside the slot squares. */
+/** The panel's words beside the slot squares; a provider no board acts for says so, as `braid pace` does. */
 export function slotWords(p: PaceProviderView, mode: PaceMode, paused: boolean, now: Date): string {
+  const nobody = p.acting ? "" : " No board acts for it: a launch grants.";
+  return `${slotState(p, mode, paused, now)}${nobody}`;
+}
+
+function slotState(p: PaceProviderView, mode: PaceMode, paused: boolean, now: Date): string {
   if (p.slots === null) {
     return "No slots yet: no board has paced this provider.";
   }
   if (paused) {
     return "Paused: the slots don't move, and time under a pause doesn't count as waiting.";
   }
-  if (p.inUse === null) {
-    return `${p.slots} slots; the agents running are unknown.`;
+  const { running, ageMs } = countOf(p.inUse, p.inUseAt, now);
+  if (running === null) {
+    return `${slotCount(p.slots)}; the agents running are unknown${countedWords(ageMs)}.`;
   }
-  const of = `${p.inUse} of ${p.slots} in use`;
-  if (p.inUse > p.slots) {
-    return mode === "shadow" ? `Would allow ${p.slots}; ${p.inUse} are running. Nothing waits.` : `${p.slots} slot${p.slots === 1 ? "" : "s"}, ${p.inUse} running: nobody is stopped. The next one starts when ${p.inUse - p.slots + 1} of them have finished.`;
+  const of = `${running} of ${p.slots} in use`;
+  if (running > p.slots) {
+    return mode === "shadow" ? `Would allow ${p.slots}; ${running} are running. Nothing waits.` : `${slotCount(p.slots)}, ${running} running: nobody is stopped. The next one starts when ${running - p.slots + 1} of them have finished.`;
   }
   if (resumedNow(p, now)) {
     return `${of}: the slots restart from the agents that resumed`;
@@ -174,15 +214,18 @@ export function slotWords(p: PaceProviderView, mode: PaceMode, paused: boolean, 
     return `${of} · ${waiting.length} waiting · oldest ${waitedText(oldest, now)}`;
   }
   const reserved = p.reserved > 0 ? ` · ${p.reserved} reserved` : "";
-  const free = p.slots - p.inUse - p.reserved;
+  const free = p.slots - running - p.reserved;
   return free > 0 ? `${of}${reserved} · ${free === 1 ? "one spare" : `${free} spare`}: a new launch starts at once` : `${of}${reserved}`;
 }
 
-/** The squares: `used`, `free` or `extra` (running beyond the slots). */
-export function slotSquares(p: PaceProviderView): ("used" | "free" | "extra")[] {
+/** The squares: `used`, `free`, `extra` (running beyond the slots) or `unknown` (no current count). */
+export function slotSquares(p: PaceProviderView, now: Date): ("used" | "free" | "extra" | "unknown")[] {
   const slots = p.slots ?? 0;
-  const used = p.inUse ?? 0;
-  return Array.from({ length: Math.max(slots, used) }, (_, i) => (i >= slots ? "extra" : i < used ? "used" : "free"));
+  const { running } = countOf(p.inUse, p.inUseAt, now);
+  if (running === null) {
+    return Array.from({ length: slots }, () => "unknown" as const);
+  }
+  return Array.from({ length: Math.max(slots, running) }, (_, i) => (i >= slots ? "extra" : i < running ? "used" : "free"));
 }
 
 /** The line under the windows: the aim, the pause and the machine's thresholds. */
@@ -227,7 +270,7 @@ function paceReason(r: LoggedRow): string {
   return `${windowSpan(r.window)}: used ${p.spent}% of its budget, ${p.gone}% gone · ${p.gap === 0 ? "on the clock" : points(p.gap)}${r.band === "considerably-over" ? ": far over" : ""}`;
 }
 
-const slotCount = (n: number): string => `${n} slot${n === 1 ? "" : "s"}`;
+
 const STAGE_PLACE = (r: LoggedRow): string => (r.rank === null ? "no free slot" : `${ordinal(r.rank)} in line${r.stage === null ? "" : ` (${r.stage})`}`);
 
 /** One log row as the panel prints it. */
@@ -250,7 +293,7 @@ export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number
     case "queued":
       return line("waiting for a slot", "slot", STAGE_PLACE(r));
     case "reserved":
-      return line("woken", "plain", `a slot freed${r.rank === null ? "" : `; ${STAGE_PLACE(r)}`}${r.waitMs === null ? "" : `, waited ${minutesText(r.waitMs)}`}`);
+      return line("woken", "plain", `a slot freed${r.rank === null ? "" : `; ${r.rank === 1 ? STAGE_PLACE(r).replace(/^1st/, "first") : STAGE_PLACE(r)}`}${r.waitMs === null ? "" : `, waited ${minutesText(r.waitMs)}`}`);
     case "served-by-age":
       return line("served by age", "over", `${r.waitMs === null ? "waited long" : `waited ${minutesText(r.waitMs)}`}, so it went first`);
     case "granted":

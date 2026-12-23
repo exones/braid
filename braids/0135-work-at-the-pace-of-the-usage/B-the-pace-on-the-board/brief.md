@@ -48,7 +48,7 @@ Expected size: about 650 lines in 8 files, plus the mockups.
 - [x] Mockups of the views above on the demo's data, the step-by-step walk-through (7) included, approved by the user before building
   Proof: the mockup files in the PR and the user's approval recorded in the item's log (converge loop).
 - [x] The board shows each provider window's pace bar with its band and the provider's slots, matching `braid pace` at the same refresh
-  Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md.
+  Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md. The screenshot on the user's board is taken in the PM's live check.
 - [x] The recent scheduler decisions show in the pace panel, newest first, in shadow mode labelled as would-be
   Proof: a view test on a fixed decision list (shadow and on); a screenshot.
 - [x] The built page shows the walk-through's states as approved: a demo provider in each of on pace, over pace with a waiting launch, far over at one slot, paused at the threshold, and after the reset; and the mode in shadow and off

@@ -267,6 +267,8 @@ export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date
     reset: reading("Claude_Side", ["worker.story"], ["claude-sonnet-5-5"], pair([4, 12], [2, 8])),
     over: reading("Claude_Backup", ["worker.story"], ["claude-opus-5-5"], pair([30, 40], [54, 48])),
     far: reading("Claude_Work", ["reviewer"], ["claude-sonnet-5-5"], pair([60, 55], [65, 50])),
+    // Its window has just reset after a pause: nothing used, and the slots restarted from the agents that resumed.
+    resumed: reading("Claude_Fresh", ["worker.task"], ["claude-sonnet-5-5"], pair([0, 0], [0, 0])),
   };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
   return { ...buildView([...Object.values(readings), cursor], limits, t3, pauses, now), pace: demoPace(readings, mode, now) };

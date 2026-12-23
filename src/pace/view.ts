@@ -98,7 +98,7 @@ export function paceBoard(root: string, opts: PaceViewOptions): PaceBoard {
   }
   let rows: LoggedRow[] | null = null;
   try {
-    rows = readPaceLog(now.getTime() - 24 * 3_600_000, home);
+    rows = readPaceLog(now.getTime() - 24 * 3_600_000, home, true);
   } catch {
     rows = null;
   }

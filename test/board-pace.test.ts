@@ -3,9 +3,10 @@
 // Every file goes to a temporary home: never the real ~/.braid.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -13,7 +14,8 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const fixtures = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
 const { readLimitsView, mergeLimits } = await load("../dist/board/limits.js");
 const V = await load("../dist/board/pace-view.js");
-const { demoLimits, demoT3, demoPauses, demoBraids, demoGithub, demoShown } = await load("../dist/board/demo.js");
+const { demoLimits, demoT3, demoPauses, demoBraids, demoGithub, demoShown, demoPlans } = await load("../dist/board/demo.js");
+const { openTrace } = await load("../dist/trace/db.js");
 const { deriveBoard } = await load("../dist/board/model.js");
 const { paceCommand } = await load("../dist/commands/pace.js");
 
@@ -78,7 +80,7 @@ test("a frozen reading shows as it stood when read; off shows no pace; an unread
   const read = readLimitsView(root, NO_THREADS, new Map(), new Date("2026-11-21T18:00:00.000Z"), fixtures, h).pace.providers[0];
   assert.equal(frozen.frozen, true);
   assert.deepEqual(frozen.windows, read.windows, "the last reading, not one aged by the clock");
-  assert.match(V.chipPace(frozen, "shadow", false, later).note, /^frozen · reading 2 h old$/);
+  assert.equal(V.chipPace(frozen, "shadow", { state: "unknown", note: "no reading for 2 h" }, later).note, "frozen · reading 125 min old", "minutes, as the panel says");
   const lines = V.decisionLines(frozen, { ...readLimitsView(root, NO_THREADS, new Map(), later, fixtures, h).pace });
   assert.equal(lines[0].pill, "no move");
   assert.equal(readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, home("off")).pace.providers.length, 0);
@@ -114,7 +116,8 @@ const paceOf = (mode: string, id: string) => demo(mode).pace.providers.find((p: 
 const state = (mode: string, id: string) => {
   const p = paceOf(mode, id);
   const paused = demo(mode).providers.find((v: any) => v.instanceId === id).state === "paused";
-  return { p, paused, chip: V.chipPace(p, mode, paused, demoNow), slots: V.chipSlots(p, paused), words: V.slotWords(p, mode, paused, demoNow) };
+  const limits = { state: paused ? "paused" : "ok", note: paused ? "weekly · resumes Thu 07:05" : "" };
+  return { p, paused, chip: V.chipPace(p, mode, limits, demoNow), slots: V.chipSlots(p, paused, demoNow), words: V.slotWords(p, mode, paused, demoNow) };
 };
 
 test("the demo shows on pace, over pace with a waiting launch, far over at one slot, paused and under pace after a reset", () => {
@@ -125,12 +128,13 @@ test("the demo shows on pace, over pace with a waiting launch, far over at one s
   assert.equal(over.chip.note, "over pace");
   assert.equal(over.slots, "4 running · 3 slots · 2 waiting");
   assert.match(over.words, /^3 slots, 4 running: nobody is stopped\. The next one starts when 2 of them have finished\.$/);
-  assert.deepEqual(V.slotSquares(over.p), ["used", "used", "used", "extra"]);
+  assert.deepEqual(V.slotSquares(over.p, demoNow), ["used", "used", "used", "extra"]);
   const far = state("on", "Claude_Work");
   assert.equal(far.chip.note, "far over pace");
   assert.equal(far.slots, "1 of 1 slot");
   const paused = state("on", "Claude_Everix");
   assert.equal(paused.chip.tone, "pause");
+  assert.equal(paused.chip.note, "paused · resumes Thu 07:05", "a weekly pause reads paused, as drawn");
   assert.equal(paused.slots, "0 running");
   assert.match(paused.words, /^Paused: the slots don't move/);
   const reset = state("on", "Claude_Side");
@@ -139,13 +143,11 @@ test("the demo shows on pace, over pace with a waiting launch, far over at one s
   for (const w of reset.p.windows) {
     assert.match(V.windowWords(w).lead, /of the (session|week)'s budget \(up to 93%\)/);
   }
+  const resumed = state("on", "Claude_Fresh");
+  assert.equal(resumed.chip.note, "resumed");
+  assert.equal(resumed.slots, "3 of 3 slots");
+  assert.equal(resumed.words, "3 of 3 in use: the slots restart from the agents that resumed");
   assert.equal(demo("on").pace.providers.find((p: any) => p.instanceId === "cursor"), undefined, "not measured: no pace");
-});
-
-test("right after a resume the chip says resumed and the slots restart from the agents that resumed", () => {
-  const p = { ...paceOf("on", "Claude_Side"), resumedAt: demoNow.toISOString(), inUse: 4 };
-  assert.equal(V.chipPace(p, "on", false, demoNow).note, "resumed");
-  assert.equal(V.slotWords(p, "on", false, demoNow), "4 of 4 in use: the slots restart from the agents that resumed");
 });
 
 test("shadow says what it would do and off draws no pace", () => {
@@ -155,7 +157,7 @@ test("shadow says what it would do and off draws no pace", () => {
   assert.equal(over.slots, "4 running · 3 slots");
   assert.ok(over.p.waiting.every((w: any) => w.shadow));
   assert.deepEqual(demo("off").pace.providers, []);
-  assert.equal(V.chipPace(null, "off", false, demoNow), null);
+  assert.equal(V.chipPace(null, "off", { state: "ok", note: "" }, demoNow), null);
 });
 
 test("the recent decisions are newest first, and in shadow labelled as would-be", () => {
@@ -187,4 +189,67 @@ test("a launch waiting for a slot puts a braid in Queued; a held braid with one 
   const shadow = board("shadow");
   assert.notEqual(shadow("0041").lane, "Queued");
   assert.equal(shadow("0041").slotWait.shadow, true);
+});
+
+test("the limits state stays on the paced chip: unknown, over and pausing, and near win over the band", () => {
+  const p = paceOf("on", "codex");
+  const chip = (state: string, note: string) => V.chipPace(p, "shadow", { state, note }, demoNow);
+  assert.deepEqual(chip("unknown", "no reading for 40 min"), { tone: "frozen", note: "no reading for 40 min" });
+  assert.deepEqual(chip("over", "over"), { tone: "far", note: "over" });
+  assert.deepEqual(chip("over", "pausing…"), { tone: "far", note: "pausing…" });
+  assert.deepEqual(chip("near", ""), { tone: "over", note: "near" });
+  assert.deepEqual(chip("ok", ""), { tone: "on", note: "on pace · shadow" });
+});
+
+test("an old count reads as unknown with its age, and a provider no board acts for says so", () => {
+  const p = { ...paceOf("on", "Claude_Side"), inUseAt: new Date(demoNow.getTime() - 3 * 3_600_000).toISOString(), acting: false };
+  assert.equal(V.chipSlots(p, false, demoNow), "4 slots, running unknown (counted 3 h ago) · no board");
+  assert.equal(V.slotWords(p, "on", false, demoNow), "4 slots; the agents running are unknown (counted 3 h ago). No board acts for it: a launch grants.");
+  assert.deepEqual(V.slotSquares(p, demoNow), ["unknown", "unknown", "unknown", "unknown"]);
+  assert.equal(V.chipSlots({ ...p, inUseAt: demoNow.toISOString(), acting: true }, false, demoNow), "3 of 4 slots");
+});
+
+test("a shadow wait leaves a queued braid where it stands: its lane, place and programme count", () => {
+  const board = (mode: string) => {
+    const limits = demo(mode);
+    const providers = limits.pace.providers.map((p: any) => (p.instanceId === "Claude_Backup" ? { ...p, waiting: p.waiting.filter((w: any) => w.braid === "0041") } : p));
+    const plans = demoPlans();
+    const plan = plans.find((x: any) => x.slug === "release-notes").plan;
+    plan.queue = [{ braid: "0041", since: null }];
+    const data = deriveBoard("demo", demoBraids(), demoGithub(), demoT3(), { ...demoShown(), plans }, undefined, undefined, undefined, { ...limits, pace: { ...limits.pace, providers } }).board;
+    return { card: data.braids.find((c: any) => c.id === "0041"), programme: data.programmes.find((x: any) => x.slug === "release-notes") };
+  };
+  const none = board("off");
+  const shadow = board("shadow");
+  assert.equal(none.card.lane, "Queued");
+  assert.deepEqual([shadow.card.lane, shadow.card.queue, shadow.programme.queued, shadow.programme.slotWaiting], [none.card.lane, none.card.queue, none.programme.queued, undefined]);
+  assert.equal(shadow.card.slotWait.shadow, true);
+  const on = board("on");
+  assert.deepEqual([on.card.lane, on.programme.queued, on.programme.slotWaiting], ["Queued", 0, 1], "a real wait counts apart from the line");
+});
+
+test("reading the board neither creates nor migrates the trace database", () => {
+  const root = project(MODELS);
+  const h = home("shadow");
+  const db = join(h, "trace.sqlite");
+  writeFileSync(join(h, "trace.json"), JSON.stringify({ enabled: true, path: db, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  assert.equal(readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h).pace.traced, true);
+  assert.equal(existsSync(db), false, "not created");
+  openTrace(db).close();
+  const raw = new DatabaseSync(db);
+  raw.exec("PRAGMA journal_mode = DELETE");
+  for (const column of ["budget_used", "elapsed", "used_before", "used_after"]) raw.exec(`ALTER TABLE pace_decisions DROP COLUMN ${column}`);
+  raw.exec("UPDATE meta SET value = '2' WHERE key = 'schema_version'");
+  raw.close();
+  const before = readFileSync(db);
+  const view = readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h).pace;
+  assert.ok(view.providers.every((p: any) => p.decisions.length === 0));
+  assert.ok(readFileSync(db).equals(before), "an older schema is left as it is");
+});
+
+test("the projects of one refresh share one pace computation", () => {
+  const h = home("shadow");
+  const shared = new Map();
+  const views = [project(MODELS), project(MODELS)].map((root) => readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures, h, shared));
+  assert.equal(views[0].pace, views[1].pace);
 });

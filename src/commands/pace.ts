@@ -9,7 +9,7 @@ import { readMachineLimits, type MachineLimits } from "../braids/machine-limits.
 import { percent, thresholdText } from "../braids/percent.js";
 import { braidHome } from "../notify/config.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
-import { IN_USE_STALE_MS } from "../pace/launch.js";
+import { countOf } from "../pace/count.js";
 import { PACE_MODES, PaceFileError, readPace, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
 import { paceViews } from "../pace/view.js";
 import { parse, str } from "./args.js";
@@ -45,7 +45,8 @@ function settingsText(s: PaceSettings): string {
 }
 
 function providerText(v: Omit<PaceProviderView, "windows" | "decisions" | "waiting" | "resumedAt">, now: Date): string {
-  const counted = v.inUseAt === null ? "never counted" : now.getTime() - Date.parse(v.inUseAt) > IN_USE_STALE_MS ? `counted ${minutes(now.getTime() - Date.parse(v.inUseAt))} ago: in use unknown` : `counted ${minutes(now.getTime() - Date.parse(v.inUseAt))} ago`;
+  const count = countOf(v.inUse, v.inUseAt, now);
+  const counted = count.ageMs === null ? "never counted" : `counted ${minutes(count.ageMs)} ago${count.running === null && v.inUse !== null ? ": in use unknown" : ""}`;
   const slots = v.slots === null ? "slots: not yet set (no acting board has run its pace)" : `slots ${v.slots}, in use ${v.inUse ?? "unknown"}, reserved ${v.reserved}, free ${v.free ?? "unknown"} (${counted})`;
   const pace = v.pace.gap === null ? `no pace: ${v.pace.why ?? ""}` : `gap ${signed(v.pace.gap)} (${v.pace.band ?? ""}; set by ${v.pace.window ?? ""})`;
   const age = v.ageMinutes === null ? "no reading" : `reading ${minutes(v.ageMinutes * 60_000)} old${v.frozen ? ", frozen" : ""}`;

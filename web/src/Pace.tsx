@@ -56,10 +56,17 @@ export function ChipWindow({ w, tone, dim }: { w: PaceWindowView; tone: PaceTone
   );
 }
 
-const Squares = ({ p }: { p: PaceProviderView }) => (
+const SQUARE: Readonly<Record<"used" | "free" | "extra" | "unknown", string>> = {
+  used: "border-violet-600 bg-violet-600",
+  free: "border-violet-600",
+  extra: "border-amber-600 bg-amber-600",
+  unknown: "border-dashed border-slate-400",
+};
+
+const Squares = ({ p, now }: { p: PaceProviderView; now: Date }) => (
   <>
-    {slotSquares(p).map((s, i) => (
-      <span key={i} data-slot={s} className={`inline-block h-3.5 w-[22px] rounded-sm border-[1.5px] ${s === "extra" ? "border-amber-600 bg-amber-600" : s === "used" ? "border-violet-600 bg-violet-600" : "border-violet-600"}`} />
+    {slotSquares(p, now).map((s, i) => (
+      <span key={i} data-slot={s} className={`inline-block h-3.5 w-[22px] rounded-sm border-[1.5px] ${SQUARE[s]}`} />
     ))}
   </>
 );
@@ -69,13 +76,13 @@ export function PaceWindowRow({ w, sets, tone, dim, lastRead, now }: { w: PaceWi
   const words = windowWords(w);
   const short = shortWords(w);
   return (
-    <div className="mt-2 grid grid-cols-[92px_1fr] items-center gap-x-2 gap-y-0.5 text-xs" data-pace-window={w.id}>
+    <div className="mt-2 grid grid-cols-[92px_1fr] items-center gap-x-2 gap-y-0.5 text-xs min-[1000px]:grid-cols-[92px_minmax(0,380px)_1fr]" data-pace-window={w.id}>
       <span>
         {w.label}
         {sets && <span className="mt-0.5 block"><Pill tone="plain">sets the pace</Pill></span>}
       </span>
       <PaceBar w={w} {...(tone === undefined ? {} : { tone })} big dim={dim} />
-      <span />
+      <span className="min-[1000px]:hidden" />
       <span className="text-[11px] text-slate-600">
         {words.lead} · <b>{words.gap}</b>
         <span className="block text-slate-500">
@@ -87,8 +94,8 @@ export function PaceWindowRow({ w, sets, tone, dim, lastRead, now }: { w: PaceWi
   );
 }
 
-/** Below a provider's windows: the aim, the slots, the launches waiting and the recent decisions. */
-export function PaceSection({ p, board, paused, titles, now }: { p: PaceProviderView; board: PaceBoard; paused: boolean; titles: (braid: string) => string | null; now: Date }) {
+/** Below a provider's windows: the aim, another board's note, the slots, the launches waiting and the recent decisions. */
+export function PaceSection({ p, board, paused, watching, titles, now }: { p: PaceProviderView; board: PaceBoard; paused: boolean; watching: string | null; titles: (braid: string) => string | null; now: Date }) {
   const mode = board.mode ?? "shadow";
   const real = p.waiting;
   const oldest = oldestOf(real);
@@ -96,8 +103,13 @@ export function PaceSection({ p, board, paused, titles, now }: { p: PaceProvider
   return (
     <div data-pace={p.instanceId}>
       {p.windows.length > 0 && <p className="mt-2 text-[11px] text-slate-500">{aimWords(p.windows)} (<code className="rounded bg-slate-100 px-1 font-mono">braid limits set</code>).</p>}
+      {watching !== null && (
+        <p data-watching className="mt-2 rounded-md border-l-[3px] border-sky-600 bg-sky-50 px-2 py-1 text-xs text-sky-900">
+          Watching: {watching} moves the slots for {p.instanceId}. This one only shows them.
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-        <b>Slots</b> <Squares p={p} /> <span data-slot-words>{slotWords(p, mode, paused, now)}</span>
+        <b>Slots</b> <Squares p={p} now={now} /> <span data-slot-words>{slotWords(p, mode, paused, now)}</span>
       </div>
       {real.length > 0 && oldest !== null && (
         <div className="mt-2 text-xs" data-waiting>
@@ -119,7 +131,7 @@ export function PaceSection({ p, board, paused, titles, now }: { p: PaceProvider
         </div>
       )}
       {p.unslottedShare !== null && <p className="mt-1.5 text-[11px] text-slate-500">{unslottedWords(p.unslottedShare)}</p>}
-      <Decisions lines={lines} board={board} titles={titles} />
+      <Decisions provider={p.instanceId} lines={lines} board={board} titles={titles} />
     </div>
   );
 }
@@ -130,10 +142,10 @@ const itemText = (item: NonNullable<DecisionLine["item"]>, title: string | null)
   </>
 );
 
-function Decisions({ lines, board, titles }: { lines: readonly DecisionLine[]; board: PaceBoard; titles: (braid: string) => string | null }) {
+function Decisions({ provider, lines, board, titles }: { provider: string; lines: readonly DecisionLine[]; board: PaceBoard; titles: (braid: string) => string | null }) {
   return (
     <div className="mt-2 text-xs" data-decisions>
-      <b>Recent decisions</b> {board.mode === "shadow" ? <Pill tone="plain">shadow: nothing waits</Pill> : <Pill tone="slot">on</Pill>}
+      <b>Recent decisions · {provider}</b> {board.mode === "shadow" ? <Pill tone="plain">shadow: nothing waits</Pill> : <Pill tone="slot">on</Pill>}
       {lines.length === 0 ? (
         <p className="text-[11px] text-slate-500">{board.traced ? "No decision in the last 24 h." : "The decision log is kept when tracing is on (braid trace on)."}</p>
       ) : (
@@ -182,7 +194,7 @@ export function SlotWaitLines({ braid, now }: { braid: TaggedCard; now: Date }) 
 /** The card's details: what waits, why and what happens next. */
 export function SlotWaitDetails({ wait, now }: { wait: NonNullable<TaggedCard["slotWait"]>; now: Date }) {
   if (wait.shadow) {
-    return <div className="mt-2 text-xs text-slate-600"><Pill tone="slot">shadow</Pill> Its {wait.role} launch would have waited for a slot on {wait.provider}; it started.</div>;
+    return null;
   }
   return (
     <div className="mt-2 rounded-md border border-dashed border-violet-500 bg-violet-50 px-2.5 py-1.5 text-[13px]" data-slot-details>
@@ -191,7 +203,7 @@ export function SlotWaitDetails({ wait, now }: { wait: NonNullable<TaggedCard["s
         {wait.band === null ? "" : ` (${BAND_WORDS[toneOfBand(wait.band)]})`} · waiting {waitedText(wait.since, now)}
       </div>
       <div className="mt-0.5">
-        Wants: a <b>{wait.role}</b>{wait.strand === null ? "" : ` for ${wait.strand}`} · {wait.stage}
+        Wants: a <b>{wait.role}</b>{wait.stage === "finishing" ? " for its open PR" : wait.strand === null ? "" : ` for ${wait.strand}`} · {wait.stage}
         {wait.programme === null ? "" : ` · programme ${wait.programme}`}
       </div>
       <p className="mt-0.5 text-xs text-slate-500">Starts by itself: when a slot frees, the board wakes the coordinator that asked. After 12 h of waiting it goes first. To stop it from starting, hold the braid.</p>

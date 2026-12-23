@@ -3,7 +3,7 @@
 // never stops a launch or a tick.
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "../trace/config.js";
-import { openTrace, type PACE_KINDS } from "../trace/db.js";
+import { openTrace, readTrace, type PACE_KINDS } from "../trace/db.js";
 
 export type PaceKind = (typeof PACE_KINDS)[number];
 
@@ -77,13 +77,17 @@ export interface LoggedRow extends Required<Omit<PaceRow, "kind">> {
   readonly kind: string;
 }
 
-/** The rows since `since` (ms), oldest first; null when tracing is off. */
-export function readPaceLog(since: number, home: string = braidHome()): LoggedRow[] | null {
+/** The rows since `since` (ms), oldest first; null when tracing is off. `readOnly` (the board) neither creates nor migrates the
+ * database, and reads no rows from one without them. */
+export function readPaceLog(since: number, home: string = braidHome(), readOnly = false): LoggedRow[] | null {
   const config = traceOn(home);
   if (config === null) {
     return null;
   }
-  const db = openTrace(config.path);
+  const db = readOnly ? readTrace(config.path, 3) : openTrace(config.path);
+  if (db === null) {
+    return [];
+  }
   try {
     const rows = db
       .prepare(
@@ -105,7 +109,11 @@ export function unslottedShare(now: number, hours = 24, home: string = braidHome
   if (config === null) {
     return null;
   }
-  const db = openTrace(config.path);
+  // Read only: the board and `braid pace` never create or migrate the database.
+  const db = readTrace(config.path, 1);
+  if (db === null) {
+    return null;
+  }
   try {
     const rows = db
       .prepare(

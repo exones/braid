@@ -183,10 +183,10 @@ test("the demo shows Claude_Everix paused, codex ok and cursor not measured, and
   const t3 = demoT3();
   const pauses = new Map(demoPauses(new Date()).map((p: any) => [p.braid, p]));
   const view = demoLimits(t3, pauses);
-  assert.deepEqual(states(view), { Claude_Everix: "paused", codex: "ok", Claude_Side: "ok", Claude_Backup: "ok", Claude_Work: "ok", cursor: "unmeasured" });
+  assert.deepEqual(states(view), { Claude_Everix: "paused", codex: "ok", Claude_Side: "ok", Claude_Backup: "ok", Claude_Work: "ok", Claude_Fresh: "ok", cursor: "unmeasured" });
   assert.deepEqual(view.providers[0].agents.filter((a: any) => a.state === "paused").map((a: any) => a.id), ["0025", "0026", "0027"]);
   const data = toBoard("demo", [], { status: { state: "ok" } }, t3, undefined, undefined, undefined, [], view);
-  assert.equal(data.limits.providers.length, 6);
+  assert.equal(data.limits.providers.length, 7);
   assert.equal(toBoard("demo", [], { status: { state: "ok" } }, t3).limits, null);
 });
 

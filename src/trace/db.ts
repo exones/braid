@@ -2,7 +2,7 @@
 // here at once (version 1), so later strands fill tables rather than change the format; a later change is a numbered
 // migration (`MIGRATIONS`): each adds tables and changes none of the earlier ones (2: the pace's decision log, 0135). Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
 // tool inputs or outputs (the privacy rule; `ALLOWED_COLUMNS` is checked by a test).
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -159,6 +159,25 @@ export function openTrace(path: string, now: Date = new Date()): DatabaseSync {
       version = versionOf(db);
     }
     migrate(db, version);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** The database for reading only: null when there is none, or when its schema is older than `from` or newer than this braid's. Never creates or migrates. */
+export function readTrace(path: string, from: number): DatabaseSync | null {
+  if (!existsSync(path)) {
+    return null;
+  }
+  const db = new DatabaseSync(path, { readOnly: true, timeout: BUSY_MS });
+  try {
+    const version = versionOf(db);
+    if (version < from || version > SCHEMA_VERSION) {
+      db.close();
+      return null;
+    }
     return db;
   } catch (error) {
     db.close();
