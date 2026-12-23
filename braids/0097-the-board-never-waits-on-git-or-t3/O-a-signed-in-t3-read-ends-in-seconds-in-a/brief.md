@@ -62,9 +62,9 @@ Expected size: about 250 lines in 7 files.
   Proof: tests with a page missing, a `total` that is larger, and a list that never ends.
 - [ ] A read that runs out of time says how many pages and rows it got
   Proof: a test with a slow fake T3 and a shortened budget.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR; it says per command what the user will notice, as an estimate until the one run in the large project at the PM's live check.
