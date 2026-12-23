@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-23T20:18:23.158Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T20:19:49.149Z",
+      "by": "pm",
+      "text": "A, approve. I read the plan: it does what you asked, sending fewer messages first, your own messages always to the front, and one clear-up message per overfull queue, never a chain. The first version (0196/A and 0196/B) goes into main early. The mockup of the card comes to you before it is built. It reads T3's local database, read-only, as braid already does; if a T3 update breaks that, the board behaves as today."
     }
   ]
 }
