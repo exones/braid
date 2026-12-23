@@ -1,0 +1,25 @@
+{
+  "code": "q-b41l",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Merge #723 into main at 54d52ac4 (0097 early: a merged PR that braid already knows isn't asked for again)?",
+  "context": "Project braid, programme of the board and its commands, braid 0097 (The board never waits on git or t3). PR #723 is a small early PR into main, ahead of the rest of 0097.\n\nWhy it exists: in a large project, braid launch and braid clean ran for more than 10 minutes and were cut off by the caller. From reading the code, not measured: every command that writes asked GitHub again, one call after another, about each merged PR that braid already had on disk (about 96 in that project).\n\nWhat it does: every command reuses a merged PR that is on disk, because a merge is final. Anything not merged, or not found, is still asked again. New merged PRs are written to disk as soon as they are found.\n\nWhat merging accepts: it reverses an earlier decision (D0187.1), under which a command that acts never read that kept file.\n\nChecked: independent review of commit 54d52ac4, nothing blocking; by reading, it found no way for clean to delete unmerged work. The full test suite is green on Windows and Ubuntu. Not checked: no test ran on the user's PC (stopped), and the time saved in a large project isn't measured.\n\nWhat stays open: a rare case, a newer merged PR on the same branch that has left GitHub's list of the newest 500, shows the older PR's number. Commands still look at the whole project the first time; the rest of 0097/L (PR #725) narrows that.\n\nThe answer unblocks the merge of #723, then of #715, the early PR that makes launch end at its T3 limit.",
+  "options": [
+    "Merge it (the PM merges)",
+    "Leave it open"
+  ],
+  "words": "lucky dolphin",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:24:46.726Z",
+      "by": "coordinator"
+    }
+  ]
+}
