@@ -177,8 +177,8 @@ The user, 2026-12-23: from the weekly reset (2026-12-24 07:00) four slots, not o
 
 For the public release:
 
-1. 0093 (Nothing personal in what agents publish)
-2. 0097 (The board never waits on git or t3)
+1. 0097 (The board never waits on git or t3): braid's speed
+2. 0093 (Nothing personal in what agents publish)
 3. 0100 (braid init and braid skills install), with P91 (A Node version policy)
 4. 0191 (Braid numbers never clash, and the record branch is braid-records)
 5. 0193 (An accepted change stays accepted, and squash merges work)
@@ -1246,3 +1246,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: 0190: E, F, G and L are in the braid branch. PM: mighty-candle-8s5v A: 0190/M resolves main's conflicts (0194/B in wake.ts, done.ts, cli.md) with a review, then the early PR; fresh session sent.
 - 2026-12-23: 0195 (a PM clears a long queue in one turn, #729): one blocking point after two rounds (T3 shows no sender or attachments of a waiting message); a third round is the user's to decide (jolly-anchor-fp7e), A recommended.
 - 2026-12-23: user: four slots from the reset at 07:00 (replaces "only one from tomorrow"), top priority is preparing the public release, lower ones back to the queue. Order in "Priority order"; the scheduled message at 07:00 is updated. Coordinator of 0100 (braid init and braid skills install) launched to plan it, no start yet; its plan goes to the user.
+- 2026-12-23: user: "braid speed bothers me a lot": 0097 is first in the priority order.
