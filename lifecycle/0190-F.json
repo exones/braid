@@ -1,0 +1,11 @@
+{
+  "id": "0190/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-23T07:26:18.986Z",
+      "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+      "branch": "braid/0190/F-braid-check-and-launch-clearer-refusals"
+    }
+  ]
+}
