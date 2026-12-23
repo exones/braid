@@ -2,13 +2,14 @@ braid's agents no longer publish personal or private data unnoticed: a review bl
 
 - **0093/A, Skills, tree and test keep personal data out** (#673, in `main` since the early PR #677): the braid-reviewer skill's "Private data" check, one line each in braid-worker and braid, 81 past files cleaned, and the home folder path test.
 - **0093/B, Public record text is refused when it names private details** (#697, in this PR): one check, `src/braids/private-text.ts`, in front of every command and board action that publishes the caller's text: ask, handover, forward, answer (also changed and late), withdraw, eta, the waits, hold, drop, note, inbox drop, `accept --review` and the board's answer, Hold and Drop. It finds local paths, this machine's user and host name, Tailscale names and IP addresses, names the field and the words, and says what to write instead. A refused answer stays in its box on the board.
+- **0093/C, The decisions record says what a review blocks on**: D0093.1 follows the reviewer skill's wording, found by the review of this PR.
 
 What stays open:
 - The check knows only the names of the machine it runs on. Another person's or a client's name passes, so a passed check is no promise; the docs say so and the reviewer still looks.
 - `braid new` (title and slug) gets the check with 0191/A (braid new reserves its number on origin).
 - The page for changing an answer (0194/C) has to keep a refused text in its box.
 - What the record branches already hold wasn't changed: 13 records hold a text that would be refused today. Cleaning them, like rewriting Git history, is out of scope; the history is the user's separate, open decision.
-- Leftovers: 2026-12-22-no32 (CI's light check doesn't run the home path test), 2026-12-23-5ayo (a refused answer can vanish when the next press fails too), 2026-12-23-b7h7 (some unusual links to the user's own repositories are refused).
+- Leftovers: 2026-12-23-h1k6 (a question an agent asks in T3 is published with only its local paths taken out), 2026-12-22-no32 (CI's light check doesn't run the home path test), 2026-12-23-5ayo (a refused answer can vanish when the next press fails too), 2026-12-23-b7h7 (some unusual links to the user's own repositories are refused).
 - The inbox entry 2026-12-23-gtui (private details in changed answers) is covered and can be closed after the merge.
 
 Decisions: the user approved the plan of 0093/A (giant-magnet-suci, A). The PM approved 0093/B's boxes (funny-anchor-bsee, A) and that paths starting with `~` pass (hungry-feather-cjat, A), and let CI's full suite stand in for the local gate on 0093/B. Own: the owner in a GitHub repository address passes, and a name next to a hyphen is refused; the others are in the strands' logs (`braid decisions 0093`).
