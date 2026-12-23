@@ -364,6 +364,56 @@ test("start says that T3 couldn't be read, and drop finds a braid's running spri
   }
 });
 
+/** A project with braid 0005 (strands A and B), the unanswered thread `refused` recorded for `items` in that order and listed as `rows`, and `braid drop` there. */
+function dropWithUnread(items: readonly string[], rows: readonly Row[] = []) {
+  const w = world();
+  const put = (path: string, id: string) => {
+    mkdirSync(join(w.root, "braids", path), { recursive: true });
+    writeFileSync(join(w.root, "braids", path, "brief.md"), `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  };
+  put("0005-next", "0005");
+  put("0005-next/A-one", "0005/A");
+  put("0005-next/B-two", "0005/B");
+  for (const item of items) {
+    recordReview(w.root, item, "refused", undefined, null, "worker");
+  }
+  const run = async (_root: string, args: readonly string[]) => (args[1] === "list" ? ok(rows) : { status: 1, stdout: "", stderr: "Error: database is locked" });
+  return (id: string) => dropCommand(w.root, [id, "--why", "x"], { ...w.opts, t3: run, signIn: null });
+}
+const refusedOver = (id: string) => new RegExp(`${id} can't be checked for work under way: T3 could not read thread refused; try again, or drop it anyway with --force; nothing was recorded$`);
+
+test("drop refuses over a thread of the item that T3 gave no answer for and names it; one of another strand is a note", async () => {
+  const drop = dropWithUnread(["0005/A"]);
+  for (const id of ["0005/A", "0005"]) {
+    await assert.rejects(drop(id), refusedOver(id));
+  }
+  const other = await drop("0005/B");
+  assert.match(other.stdout, /^0005\/B: Planned → Dropped/);
+  assert.match(other.stderr, /note: T3 could not read thread refused; an agent running there can't be ruled out\n$/);
+});
+
+test("a thread recorded for two strands holds the drop of each, whichever was recorded last", async () => {
+  for (const items of [["0005/A", "0005/B"], ["0005/B", "0005/A"]]) {
+    const drop = dropWithUnread(items);
+    for (const id of items) {
+      await assert.rejects(drop(id), refusedOver(id));
+    }
+  }
+});
+
+test("an unanswered thread in the item's checkout holds the drop of the strand and its braid, whatever its title; one elsewhere by every sign is a note", async () => {
+  const listed = (title: string, folder: string | null) => dropWithUnread([], [row("refused", title, "running", folder === null ? {} : { worktreePath: join(process.env.BRAID_WORKTREES_DIR as string, "proj", folder) })]);
+  const inA = listed("🔨 proj 0007 worker: x", "0005-A");
+  for (const id of ["0005/A", "0005"]) {
+    await assert.rejects(inA(id), refusedOver(id));
+  }
+  const other = await inA("0005/B");
+  assert.match(other.stdout, /^0005\/B: Planned → Dropped/);
+  assert.match(other.stderr, /note: T3 could not read thread refused; an agent running there can't be ruled out\n$/);
+  await assert.rejects(listed("👀 proj 0005/A review: x", "0005-B")("0005/A"), refusedOver("0005/A"), "its title names the item, in any role");
+  await assert.rejects(listed("🔨 proj 0007 worker: x", null)("0005/A"), refusedOver("0005/A"), "its row names no folder");
+});
+
 test("in a project of hundreds of threads a command makes one call per 100 threads and one per running or unlisted thread", async () => {
   const w = world();
   const rows = [...Array.from({ length: 440 }, (_, i) => row(`old-${i}`, `🔨 proj ${String(5000 + i)} worker: x`, "completed", i % 2 === 0 ? { settled: true } : { relationshipToParent: "subagent" })), ...many()];

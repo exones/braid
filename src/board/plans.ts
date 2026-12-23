@@ -25,6 +25,8 @@ export interface PlanRead {
   readonly beside?: Plan;
   readonly key?: string;
   readonly besideKey?: string;
+  /** The commit of `branch` the refs named when this was read (the board's read only): what the branch got after it is news. */
+  readonly tip?: string;
   /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
   /** The plan's `## Change log` autonomy lines, oldest first, without the leading `- ` (0173/B). */
@@ -76,7 +78,11 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
   }
   const other = otherRefs(slugs, chosen, found);
   const second = other.length === 0 ? [] : await read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
-  const plans = withPlans(slugs, refOf, first, other, second, apart.diverged);
+  const plans = withPlans(slugs, refOf, first, other, second, apart.diverged).map((p) => {
+    const t = found.get(p.slug);
+    const tip = p.branch === `pm/${p.slug}` ? t?.local : t?.remote;
+    return tip === undefined ? p : { ...p, tip };
+  });
   // A failed fallback read isn't cached: the slugs it couldn't settle show their reason and are read again next time.
   if (second !== null) {
     last.set(root, { key: refs.stdout, plans });

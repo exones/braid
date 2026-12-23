@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
@@ -23,41 +23,100 @@ const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
 const TOKEN_KEY = "braid-token";
 
-/** Settled once a new token from the address has been checked against the stored one. */
+/** Settled once every new token from the address has been checked against the stored one, in the order they were opened. */
 let checked: Promise<void> = Promise.resolve();
+/** How long an action waits for a check before it goes on with the stored token. */
+const ACTION_WAIT_MS = 5000;
+/** How long a check itself may take, for a board on a loaded machine; after that the new token is given up. */
+const CHECK_TIMEOUT_MS = 30_000;
+/** Counts the token addresses opened: only the latest one's failed check is told. */
+let opened = 0;
+/** Whether a check got no answer while a later address waited, so was not told: a refusal of that later one tells it. */
+let untold = false;
+
+/** What the page says about the last token address: it held no usable token, or the board gave no answer about it. */
+export type SignInNote = "incomplete" | "unchecked" | null;
+let note: SignInNote = null;
+const noteListeners = new Set<() => void>();
+function setNote(next: SignInNote): void {
+  note = next;
+  noteListeners.forEach((listener) => listener());
+}
+export const signInNote = (): SignInNote => note;
+const onNote = (listener: () => void) => {
+  noteListeners.add(listener);
+  return () => void noteListeners.delete(listener);
+};
+export const useSignInNote = (): SignInNote => useSyncExternalStore(onNote, signInNote);
+
+/** Replaces the stored token with `token` if the board accepts it; `seq` is the address's place among those opened. */
+async function check(token: string, seq: number): Promise<void> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), CHECK_TIMEOUT_MS);
+  try {
+    const reply = await fetch("/api/session", { headers: { "x-braid-token": token }, signal: abort.signal });
+    if (reply.status === 204) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      untold = false;
+    } else if (reply.status === 403) {
+      if (untold && seq === opened) {
+        setNote("unchecked");
+      }
+    } else if (reply.status !== 404) {
+      // 404: a listener without this check (the Tailscale page, whose actions need no token).
+      throw new Error("no answer about the token");
+    }
+  } catch {
+    // Unreachable or too slow: the stored token stays.
+    if (seq === opened) {
+      setNote("unchecked");
+    } else {
+      untold = true;
+    }
+  } finally {
+    clearTimeout(timer);
+    if (seq === opened) {
+      untold = false;
+    }
+  }
+}
 
 /**
- * Takes the token of a `#token=` address (the opened URL, or one opened in the board's own tab) into session storage and
- * removes it from the address at once. A stored token is replaced only by one the board accepts (`GET /api/session`), so an
- * old address leaves the page working.
+ * Takes the token of a token address (the opened URL, or one opened in the board's own tab; `tokenOfHash`) into session
+ * storage and removes it from the address at once, replacing the history entry. A stored token is replaced only by one the
+ * board accepts (`GET /api/session`), so an old address leaves the page working.
  */
 function takeToken(): void {
-  const token = tokenOfHash(location.hash);
-  if (token === null) {
+  const found = tokenOfHash(location.hash);
+  if (found === null) {
     return;
   }
   history.replaceState(null, "", location.pathname + location.search);
+  const { token } = found;
+  const seq = ++opened;
+  setNote(token === null ? "incomplete" : null);
+  if (token === null) {
+    return;
+  }
   if (sessionStorage.getItem(TOKEN_KEY) === null) {
     sessionStorage.setItem(TOKEN_KEY, token);
     return;
   }
-  checked = fetch("/api/session", { headers: { "x-braid-token": token } }).then(
-    (reply) => {
-      if (reply.status === 204) {
-        sessionStorage.setItem(TOKEN_KEY, token);
-      }
-    },
-    () => undefined,
-  );
+  checked = checked.then(() => check(token, seq));
 }
 takeToken();
 // Added when this module loads, so before the page's route listener, which then reads the cleared hash.
-globalThis.addEventListener?.("hashchange", takeToken);
+globalThis.addEventListener?.("hashchange", () => {
+  setNote(null);
+  takeToken();
+});
 
-/** The session token to send, once any check of a new one is over. */
+/** The session token to send, once any check of a new one is over or has taken too long. */
 async function sessionToken(): Promise<string> {
   takeToken();
-  await checked;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([checked, new Promise<void>((resolve) => (timer = setTimeout(resolve, ACTION_WAIT_MS)))]);
+  clearTimeout(timer);
   return sessionStorage.getItem(TOKEN_KEY) ?? "";
 }
 

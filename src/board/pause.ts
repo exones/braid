@@ -385,7 +385,9 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
 /** The line `braid status` prints under a paused braid. */
 export function statusLine(view: PauseView, now: Date): string {
   const p = view.record;
-  const by = p.by === "board" ? "by the board" : `by ${p.by === "pm" ? "PM" : "coordinator"} ${p.thread}`;
+  // A hold's `who` says who held it (`--by user`); `by` is only the kind of thread that recorded it.
+  const holder = p.who ?? p.by;
+  const by = p.by === "board" ? "by the board" : `by ${holder === "user" ? "the user" : holder === "pm" ? "PM" : "coordinator"} ${p.thread}`.trim();
   const task = p.task === null ? "" : `, task ${p.task}`;
   if (reasonOf(p) === "hold") {
     // The board's Hold records no thread: its `by` says only which kind of thread would have recorded it.

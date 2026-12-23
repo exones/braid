@@ -14,7 +14,7 @@ export const REPORT_SECTIONS = ["Verified", "Assumed or not checked"] as const;
 /** The cutoff of this project; `error` says why BRAID.md's `evidence-from` can't be used (`from` is then the default). */
 export function evidenceFrom(tree: Tree): { readonly from: string; readonly error: string | null } {
   const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(tree.read("BRAID.md") ?? "")?.[1] ?? "";
-  const raw = /^evidence-from:[ \t]*(.*?)[ \t\r]*$/m.exec(front)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
+  const raw = /^evidence-from:[ \t]*(.*?)[ \t\r]*$/m.exec(front)?.[1]?.replace(/[ \t]+#.*$/, "").replace(/^(["'])(.*)\1$/, "$2");
   if (raw === undefined) {
     return { from: EVIDENCE_FROM, error: null };
   }
