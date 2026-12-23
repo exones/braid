@@ -48,17 +48,17 @@ Expected size: about 120 lines of our own in 5 files, most of them a test; the m
 
 ## Completion
 
-- [ ] `main` is merged in and nothing of either side is lost
+- [x] `main` is merged in and nothing of either side is lost
   Proof: `git merge-base --is-ancestor <the main commit> HEAD` succeeds; report.md lists every conflicted file with what was kept of each side, from `git show --remerge-diff <merge commit>`; the tests of 0190/E, 0190/L and 0194/B are all still there and pass in CI. A test of either side deleted or loosened fails it.
-- [ ] A changed or late answer that reaches a coordinator that must stay put carries the note, and it is sent
+- [x] A changed or late answer that reaches a coordinator that must stay put carries the note, and it is sent
   Proof: a new test changes the answer to a request of a held braid, a release puts the braid back in its line, and the wake is sent once, through the notice check, with both the changed text and the note; the same for a late answer. It is red in the CI probe that leaves the note out.
-- [ ] A changed answer to a coordinator that may go on reads as on `main`, with no note
+- [x] A changed answer to a coordinator that may go on reads as on `main`, with no note
   Proof: 0194/B's own tests pass unchanged, or report.md names each changed line and why.
-- [ ] `braid accept --merge` checks that changed answers were heard before it merges, and still says what happened as 0190/E made it
+- [x] `braid accept --merge` checks that changed answers were heard before it merges, and still says what happened as 0190/E made it
   Proof: the tests of both strands for the merge path pass in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes here and CI's full suite is green on Windows and Ubuntu on the final code
+- [x] The type check passes here and CI's full suite is green on Windows and Ubuntu on the final code
   Proof: the output of `npm run typecheck`, and the CI run at the last commit that changes code, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
