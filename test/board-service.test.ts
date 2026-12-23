@@ -404,6 +404,13 @@ test("every subcommand refuses an argument it doesn't take, and -h and --help pr
         }
       }
     }
+    if (platform === "win32") {
+      for (const bad of [["--bogus"], ["now"], ["--host", "--no-start"], ["--host", "--dry-run"], ["--host", "--if-installed"], ["--port", "--no-start"], ["--host", "--port", "8765"]]) {
+        const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+        await assert.rejects(svc.serviceCommand(["install", ...bad], deps(fake)), /takes only --port|--host needs an address|--port needs a port number/, `install ${bad.join(" ")}`);
+        assert.equal(fake.calls.length, 0);
+      }
+    }
     for (const flag of ["-h", "--help"]) {
       assert.equal((await svc.serviceCommand([flag], deps(fakeSchtasks(), { platform }))).code, 0);
     }

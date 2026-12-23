@@ -377,7 +377,7 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
     const { port, rest: afterPort } = portFlag(rest);
     const h = afterPort.indexOf("--host");
     const host = h === -1 ? undefined : afterPort[h + 1];
-    if (h !== -1 && (host === undefined || !/^[A-Za-z0-9.:-]+$/.test(host))) {
+    if (h !== -1 && (host === undefined || host.startsWith("-") || !/^[A-Za-z0-9.:-]+$/.test(host))) {
       throw new UsageError("--host needs an address: tailscale, this machine's Tailscale IP or its MagicDNS name");
     }
     const unknown = h === -1 ? afterPort : [...afterPort.slice(0, h), ...afterPort.slice(h + 2)];
