@@ -1,0 +1,23 @@
+{
+  "code": "q-suau",
+  "item": "0190",
+  "kind": "review",
+  "text": "review PR #681 at f60f0cb",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers).\nWhat this is: the early PR of the braid into main, #681, at f60f0cb1. It holds three finished strands of ten, because 0194 (Answers can be changed) builds on two of them. The braid itself goes on.\nWhat it changes:\n- 0190/B (Answers and notices reach an agent once, and say how old they are): a restart of the board or a click on Retry no longer repeats an answer to an agent; a late answer says when it was given.\n- 0190/C (Board page: small faults in requests, times and the sign-in link): the board's own address opened in its tab works, an old token no longer replaces a working one, long lines wrap on a phone, times are 24-hour on cards and dialogs.\n- 0190/D (CLI: wrong thread ids refused, errors that say why, an empty test list): more commands check the thread id they are given, and an unexpected failure prints its reason.\nWhat was checked: an independent review of each strand and one of the three together, nothing blocking; CI green on Windows and Ubuntu at this head. The PM's live check is separate.\nKnown and kept for later: a board killed in the seconds after a send can still repeat a message, never lose one (2026-12-23-i3mu); reminders and nudges can still repeat after a restart (2026-12-23-c5sy); two texts still promise endless retries (2026-12-23-lzvx).\nNot in it: 0190/A (A release always gets every agent working again), which is in its first fix round and follows in its own PR.\nWhat the answer unblocks: 0194, and the rest of 0190, whose branch takes no commits until this is merged.",
+  "words": "fancy pickle",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:681",
+  "pr": 681,
+  "head": "f60f0cb1e7366fd047fe3082c9c32cac1544f564",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:10:38.749Z",
+      "by": "coordinator"
+    }
+  ]
+}
