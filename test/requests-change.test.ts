@@ -184,6 +184,19 @@ test("the facts: told or not, worked since, the PR and Done; what can't be read 
   assert.equal(await facts(recordWith([])), null, "open");
 });
 
+test("the facts of an answer behind a later withdrawal say whether the agent was told that answer", async () => {
+  const WITHDRAWN = { event: "withdrawn", at: "2026-12-23T01:20:00.000Z", by: "coordinator", text: "settled" };
+  const told = await facts(recordWith([ANSWER, OWED, WOKEN, WITHDRAWN]));
+  assert.deepEqual([told.closed.event, told.told], ["withdrawn", WOKEN.at]);
+  assert.deepEqual(told.lines.slice(0, 3), ["withdrawn by the coordinator at 2026-12-23 01:20Z: settled", "before that, answered by the PM at 2026-12-23 01:10Z: A. Half-up (reason: cheaper)", "the agent was told at 2026-12-23 01:12Z"]);
+  assert.ok(told.lines.includes(UNDOES_NOTHING) && told.lines.at(-1).startsWith("with a new answer the agent is told to stop work"), told.lines.join("\n"));
+  const not = await facts(recordWith([ANSWER, OWED, WITHDRAWN]));
+  assert.equal(not.told, null);
+  assert.ok(not.lines.includes("the agent wasn't told yet") && not.lines.at(-1) === "with a new answer the agent is told that answer", not.lines.join("\n"));
+  const never = await facts(recordWith([WITHDRAWN]));
+  assert.ok(never.lines.includes("the agent never had an answer"));
+});
+
 test("a PR merged a moment ago reads as merged, on the command line and on the board, whatever either read before", async (t) => {
   const f = setup();
   const code = f.ask();

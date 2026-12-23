@@ -84,19 +84,22 @@ test("an answer replayed with a later withdrawal from another machine still reac
   const f = setup();
   await f.answer("Half-up");
   const path = `requests/${f.code}.json`;
+  // Every time from the answer's own, however long the setup took.
+  const after = (minutes: number): number => Date.parse(Rec.closing(Rec.heard(f.record())).at) + minutes * MIN - START;
+  const withdrawn = at(after(1)).toISOString();
   Git.writeBranch(f.w.root, Rec.REQUESTS, (view: any) => {
     const ours = view.readMany([path])[0];
     const file = JSON.parse(ours);
-    file.events = [file.events[0], { event: "withdrawn", at: at(MIN).toISOString(), by: "coordinator", text: "settled" }];
+    file.events = [file.events[0], { event: "withdrawn", at: withdrawn, by: "coordinator", text: "settled" }];
     return { files: new Map([[path, Rec.mergeRecord(path, ours, JSON.stringify(file))]]), message: "replay" };
   });
   assert.equal(f.record().state, "withdrawn");
   f.t3.why = "t3 is not running";
-  await f.wake(f.t3.run, 2 * MIN);
+  await f.wake(f.t3.run, after(2));
   assert.equal(Rec.owed(f.record(), "asker").failed.reason, Rec.REASONS.failed, "a failed try is on the record, with Retry");
   f.t3.why = null;
-  await f.wake(f.t3.run, 3 * MIN);
-  await f.wake(f.t3.run, 4 * MIN, good(), restarted);
+  await f.wake(f.t3.run, after(3));
+  await f.wake(f.t3.run, after(4), good(), restarted);
   assert.equal(f.texts().length, 1);
   assert.match(f.texts()[0] ?? "", new RegExp(`^Wake: ${f.name} answered by the user: Half-up\\. `));
   assert.deepEqual([f.record().state, Rec.answerWoken(f.record()), Rec.undelivered(f.record())], ["withdrawn", true, null]);
@@ -156,7 +159,7 @@ test("the old answer still waiting in the notice gate is dropped: the thread get
 
 for (const failed of [false, true]) test(`the old answer is being sent when the change is recorded and ${failed ? "fails: only the new one arrives" : "goes out: the change arrives after it"}`, async () => {
   const f = setup();
-  const gate = noticeGate(f.t3.run, { flushAfterMs: 0 });
+  const gate = noticeGate(f.t3.run, { flushAfterMs: 0, now: () => at(2000) });
   await f.answer("Half-up");
   await f.wake(gate.run, 0);
   let release = (): void => {};

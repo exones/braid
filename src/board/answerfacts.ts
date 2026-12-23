@@ -3,7 +3,7 @@
 // facts, each with its own readers. What can't be read is said to be unknown, never left out.
 import type { Status } from "../braids/brief.js";
 import { withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { closing, endings, outcomeOf, owed, programmeOf, toldAt, type Request, type RequestEvent, type Who } from "../braids/requests.js";
+import { closing, endings, heard, outcomeOf, owed, programmeOf, toldAt, type Request, type RequestEvent, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import type { Github } from "./github.js";
 import type { Where } from "./t3.js";
@@ -89,7 +89,9 @@ async function itemOf(r: Request, reads: FactReads): Promise<AnswerFacts["item"]
 /** The facts about the newest closing event of a closed request; null while it is open. */
 export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerFacts | null> {
   const e = closing(r);
-  const last = endings(r).at(-1);
+  // What the agent was told: the newest answer or dismissal, also behind a later withdrawal from an offline machine.
+  const h = heard(r);
+  const last = endings(h).at(-1);
   if (e === null || last === undefined) {
     return null;
   }
@@ -102,7 +104,8 @@ export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerF
   const had = told !== null;
   const lines = [
     closedLine(r, e),
-    toldLine(r, e, told),
+    ...(h === r ? [] : [`before that, ${closedLine(h, last.event)}`]),
+    toldLine(h, last.event, told),
     ...(worked === null ? [] : [worked === "unknown" ? "unknown whether its thread has worked since: T3 can't be read or doesn't say" : worked === "no" ? "its thread hasn't changed in T3 since" : worked === "yes" ? "its thread is working now" : `its thread last changed in T3 at ${stamp(active ?? "")}: that may be work, a rename or a message`]),
     ...(item === null ? [] : [itemLine(r.id, item)]),
     ...(had ? ["braid can't tell what else the agent did, and undoes nothing"] : []),
