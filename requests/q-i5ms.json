@@ -24,6 +24,25 @@
       "at": "2026-12-23T23:57:13.953Z",
       "by": "pm",
       "text": "Live check passed at 2de2f641 and CI is green on both systems: I recommend A, merge PR #736 at 2de2f641. It is yours because it rewords two skills: agents put nothing private in what they commit or post, and the reviewer blocks on private details in added text. Known gaps (strand titles, thread names, a few false refusals) come as a small fix afterwards."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T23:58:48.165Z",
+      "by": "user",
+      "text": "Merge #736 at 2de2f6412fbc1891af47614dce8df7feffb9eba7, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:58:48.166Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T23:58:48.166Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
