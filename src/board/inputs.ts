@@ -9,7 +9,7 @@ import type { Failure } from "./failure.js";
 import type { Github } from "./github.js";
 import type { StartContext } from "./model.js";
 import type { PlanRead } from "./plans.js";
-import { NO_FACTS, withHolds } from "../braids/holds.js";
+import { NO_FACTS, withHolds, type HoldFacts } from "../braids/holds.js";
 import { withStatuses } from "../braids/lifecycle.js";
 import { markDone } from "../braids/sprinters.js";
 import type { ReadSignals } from "./signals.js";
@@ -80,7 +80,7 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     const over = new Set(braids.flatMap((b) => (finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status) ? [b.number] : [])));
     const plans = markDone(tied, (n) => over.has(n));
     // Every hold through the one reader (0086/C, 0180): the braids' own, their programmes' and Hold all.
-    const holdFacts = { ...(read.holdFacts ?? NO_FACTS), open: braids.flatMap((b) => (over.has(b.number) ? [] : [b.number])) };
+    const holdFacts = { ...readOnce(read.holdFacts ?? NO_FACTS), open: braids.flatMap((b) => (over.has(b.number) ? [] : [b.number])) };
     const held: ReadSignals = plans.length === 0 && holdFacts.all === null ? read : { ...read, plans, holdFacts, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, holdFacts) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
@@ -88,6 +88,19 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
   } finally {
     await Promise.allSettled([github, t3, requests]);
   }
+}
+
+/** The facts with what they read of `.braid/resumed.json` kept: every card asks for each programme, and one read's cards all go by the same answer (0097/D). */
+function readOnce(facts: HoldFacts): HoldFacts {
+  const once = <T>(read: (slug: string) => T): ((slug: string) => T) => {
+    const known = new Map<string, T>();
+    return (slug) => {
+      const value = known.has(slug) ? (known.get(slug) as T) : read(slug);
+      known.set(slug, value);
+      return value;
+    };
+  };
+  return { ...facts, released: once(facts.released), ended: once(facts.ended) };
 }
 
 /** What BRAID.md says about the main branch and the coordinator (`models.coordinator: <provider> / <model> / effort=…`). */

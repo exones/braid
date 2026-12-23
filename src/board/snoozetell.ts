@@ -8,7 +8,7 @@
 // refresh; a send delivered whose record failed is kept for the board's life and recorded again without sending.
 import { handleOf, isT3Request, loadRecordAsync, type Request } from "../braids/requests.js";
 import { isTold, lastOf, programmeSnoozeMessage, snoozeMessage, type SnoozeFile } from "../braids/snooze.js";
-import { loadSnoozes, writeTold } from "../braids/snoozes.js";
+import { loadSnoozes, snoozeOffThread } from "../braids/snoozes.js";
 import type { PlanRead } from "./plans.js";
 import { programmeOfRequest } from "./snoozed.js";
 import type { T3Runner } from "./t3.js";
@@ -101,7 +101,7 @@ export function snoozeTeller(t3: T3Runner): Waker {
         sent.add(key);
       }
       try {
-        writeTold(root, tell.of, tell.for, [tell.thread], at.toISOString());
+        await snoozeOffThread({ told: true, args: [root, tell.of, tell.for, [tell.thread], at.toISOString()] });
         sent.delete(key);
       } catch (error) {
         warn(`the snooze message of ${tell.of} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record snooze ${tell.of}`);
