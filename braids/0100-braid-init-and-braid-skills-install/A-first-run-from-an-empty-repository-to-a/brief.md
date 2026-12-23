@@ -60,3 +60,10 @@ Expected size: about 700 lines in 12 files, tests included.
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/commands/skills.ts`: `braid skills install [--target <folder>] [--force]`, the installer script's rules in Node, the skills read from the package's `.agents/skills/braid*`.
+- `src/commands/init.ts`: `braid init [--yes] [--gate] [--model]`: detect, plan the writes, show them, ask once, write; an injected `gh` call for tests.
+- Both handled in `dispatchMain`; help lines; `package.json` `files`; `Test-Package.ps1` requires the skills in the tarball.
+- `.github/workflows/first-run.yml` (bash, three OSes, PATH without pwsh); one test file `test/init-skills.test.ts`; docs/cli.md, npm-distribution, decisions.

@@ -291,3 +291,7 @@ The root MVP plan remains the long-term requirements reference. These changes su
 ## Distribution
 
 The user confirmed using npm directly. Public packages can use npm's free tier; private npm packages require paid access. A scoped package such as `@exones/braid` still installs the `braid` executable. Publishing uses GitHub Actions [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC, no `NPM_TOKEN`) from `.github/workflows/release.yml`; Forgejo is not an npm OIDC provider. Registry selection itself does not authorize a public upload.
+
+## braid init and braid skills install (0100)
+
+Approved by the user with the 0100 plan (2026-12-23): the two command names, what `braid init` asks and writes, and the CI workflow that walks the first run on GitHub's hosted Windows, macOS and Linux machines, which are the clean machines. `braid init` writes only values it can find; the rest stay placeholders.

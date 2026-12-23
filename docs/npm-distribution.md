@@ -17,7 +17,7 @@ Open release work, checked 2026-11-05: npm still lists only `0.0.0-stage` and `0
 
 Checked against npm's docs on 2026-11-03. Public `@exones/braid@0.1.0` is on the registry, along with `0.0.0-stage`. This source is `0.2.0`. Preparing this workflow does not publish, tag, or create a GitHub Release.
 
-`.github/workflows/release.yml` runs only on `workflow_dispatch`. The required input `confirm` must be the word `publish`. The job checks out the selected ref, runs the same verify gate as pull requests, and uploads `artifacts/package/` as the workflow artifact `braid-release-tarball`. For source `0.2.0` that directory holds `exones-braid-0.2.0.tgz` and `exones-braid-0.2.0.provenance.json`. The workflow does not create a git tag or a GitHub Release.
+`.github/workflows/release.yml` runs only on `workflow_dispatch`. The required input `confirm` must be the word `publish`. The job checks out the selected ref, runs the same verify gate as pull requests, and uploads `artifacts/package/` as the workflow artifact `braid-release-tarball`. For source `0.2.0` that directory holds `exones-braid-0.2.0.tgz` and `exones-braid-0.2.0.provenance.json`. The workflow does not create a git tag or a GitHub Release. The tarball holds the built CLI (`dist/`) and the braid skills (`.agents/skills/braid*`), which `braid skills install` copies from it.
 
 `npm publish` runs only when both of these are true:
 
