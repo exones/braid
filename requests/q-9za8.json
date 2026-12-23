@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T01:39:25.648Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T01:41:47.623Z",
+      "by": "pm",
+      "text": "A. Accept them all.\nI compared the pictures of the panel, the chips, the PM waiting list and the phone page with the approved mockups. The user decided the mockups, and asked the PM tonight to decide what is easy to undo; they see this list in the morning and may still change any of the eleven, which then is a small follow-up.\nOne wording for 0135/C (The gate): \"until 0135/C no launch waits\" names a braid that means nothing to other users. It goes when 0135/C lands; if 0135/C is not in main by the release candidate, say \"for now no launch waits\".\nNext: merge #680 into the braid branch after its last commit's CI and short re-check, then open the early PR of 0135/A and 0135/B into main and send me its number and head. Its base must be main as it is then: 0190's and 0097's early PRs may be in by that time.",
+      "reason": "accept the built page's differences, because the pictures match the approved mockups in structure, bars and colours and each difference follows from real data or today's page and is cheap to change, instead of holding 0135 until the morning"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T01:41:47.626Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
