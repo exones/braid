@@ -30,6 +30,11 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/D, the board's event loop never blocks: leftovers jni7, 5phl, zqfe, d1zk.
 - 0097/G, braid clean says what it is doing and stops a stuck step: leftover 5rby.
 - 0097/E, the board answers at once after a start and on a refused action: leftover z7y0.
+- 0097/H, An ordinary braid ask and handover start fewer git processes.
+- 0097/I, a build with main's notice gate; 0097/J, The signed-in T3 read finds every agent.
+- 0097/K, A clean by id asks T3 only about its own threads.
+- 0097/L, Queue, release and hold look up only the PRs they need.
+- 0097/M, Everyday reads stop waiting for what they don't need, and 0097/N, A write to the record makes fewer trips to GitHub: added by the PM on 2026-12-23 (windy-basket-sg8b), because the user said "braid speed bothers me a lot". They run after 0097/H and before 0097/K, 0097/G and 0097/E.
 - 0097/F, docs.
 
 ## Already decided
@@ -46,6 +51,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 
 - The board's look: no UI change. If a strand finds the page must show something new, its worker stops with a mockup (`ui` label added then).
 - T3 itself (its CLI's list time is T3's), and how the install restarts the board.
+- `braid status <n>` reading only its own braid: a later item (the PM, 2026-12-23), because that read also saves the whole project's alarms.
 
 ## Completion
 
@@ -61,6 +67,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
   Proof: 0097/B's timing.
 - [ ] `braid ask` starts at most half of today's 36 git processes
   Proof: 0097/C's before and after trace counts, and 0097/H's in a used clone for an ask of a decision (0097/C reached 17 only for `--kind fyi`).
+- [ ] `braid new`, `list --open`, a reviewer's `launch` and `queue` wait for nothing they don't use, and a record write with nobody else writing talks to GitHub once, losing nothing when two write at once
+  Proof: the tests of 0097/M and 0097/N, and the review of 0097/N that looks only at the safety of the writes.
 - [ ] Docs from BRAID.md `docs` are brought up to date by the docs strand
   Proof: 0097/F's report lists each doc checked.
 
