@@ -3,8 +3,8 @@
 ## What changed
 
 - A merged PR that braid keeps on disk is used by every command, not only read-only runs (part 1, also in PR #723 into `main`).
-- A command that decides about some braids looks up PRs only for their items and for those of the braids they depend on: `queue <n>`, `queue --take`, `release`, a hold, `clean <id>`, `launch` and `accept`. A read of the whole project that commits alarms, and the project-wide `clean`, are not narrowed.
-- Bound: up to 8 lookups are one `gh` call each, more go into `gh api graphql` queries of 50. A read of the whole project that only prints stops after 4 queries and names what it left; a read a command decides from leaves nothing out, so it makes one query per 50 of the items it decides about.
+- A command that decides about some braids looks up PRs only for their items and for those of the braids they depend on: `queue <n>`, `queue --take`, `release`, a hold, `clean <id>`, `launch` and `accept`. `status` and the project-wide `clean` are not narrowed. Only a read that isn't narrowed saves alarms (`.braid/broke.json`): `facts` and `pr wait` look up one braid's PRs and save none; `next`, `start`, `launch`, `drop` and `accept` saved none before.
+- Bound: a command that only prints makes at most 8 single `gh` calls or 4 queries; a command that decides makes one query per 50 items it decides about, whatever the size of the project. `view <id>` (one braid's items) and `status` (it saves alarms) aren't cut. Up to 8 lookups are one call each, more go into `gh api graphql` queries of 50; a cut read names what it left.
 - A line on standard error says how many lookups are left once they have taken 2 s, also while one call or query runs.
 - `braid edit <id> --status Done` looks up only that braid and what it depends on.
 - `braid accept` tries a timed-out GitHub read once more; a merge or a comment is never repeated.
@@ -29,13 +29,18 @@ Every caller of the sync lookup (`withAcceptedPrs`); the board's own path makes 
 
 | Never cut: the command decides from it | Cut after 4 queries: it only prints |
 | --- | --- |
-| `queue <n>`, `queue --take`, a Go's place in the line, `launch`'s line check, `backlog` and `drop` | `list`, `list --dropped`, the open-braid count |
+| `queue <n>`, `queue --take`, a Go's place in the line, `launch`'s line check, `backlog` and `drop`, the go text of a release (`idleBraids`) | `list`, `list --dropped`, the open-braid count |
 | hold and release (one braid, a programme, `resume --all-holds`), the sprinter cap | `list --open`, the "Linked from" of `view --links` |
-| `next`, `start`, `launch`, `drop`, `accept`, `clean` (by id and whole project), `facts`, `pr wait`, `edit --status Done` | `braid status <n>` |
+| `next`, `start`, `launch`, `drop`, `accept`, `clean` (by id and whole project), `facts`, `pr wait`, `edit --status Done` | |
+| `status <n>` (it saves alarms), `view <id>` (one braid only) | |
 
-The table test (`test/lookup-bound.test.ts`) compares the decisions of `queue <n>`, `queue --take`, `start`, `launch`, a programme's hold and release, `edit --status Done`, `clean <id>` and `accept` over: merged and kept, merged and not kept, open, closed, lookup unanswered, GitHub down, and more lookups than a printing read makes. The subjects' branches don't exist, so each merged row is also a deleted branch. A hold or release of one braid decides nothing from a PR (the lookup only words its go line), so it has no row; `accept` has rows for open, closed and GitHub down only, as it reads its own PR directly.
+The table test (`test/lookup-bound.test.ts`) compares the decisions of `queue <n>`, `queue --take`, `start`, `launch`, a programme's hold and release, `edit --status Done`, `clean <id>` and `accept` over: merged and kept, merged and not kept, open, closed, lookup unanswered, GitHub down, and (for `queue --take`, `start` and `launch`) more lookups than a printing read makes. For a dependency it tells "started", "blocked by 0003" and any other refusal apart. The subjects' branches don't exist, so each merged row is also a deleted branch. A hold or release of one braid decides nothing from a PR (the lookup only words its go line), so it has no row. `accept` reads its own PR from the list when it is open or closed; a merged one that has left the list comes from this lookup, so it has rows for merged and kept, merged and not kept, and unanswered too.
 
 "Unknown" reads as the stored status, as before this strand: it never satisfies a dependency, takes a braid out of a hold or makes `clean` remove something.
+
+## Decisions
+
+- The user, 2026-12-23 (little-chair-6unu): "A. Reword the box." The first Completion box and its proof now ask that calls don't grow with the rest of the project, instead of a fixed number of calls; the brief's Change line says the same.
 
 ## Why
 
@@ -43,7 +48,7 @@ In a large project `queue`, `queue --take` and `release --programme` took 5 to 1
 
 ## Validation
 
-No local test, gate or measurement ran (stopped by the user on this PC). `npm run typecheck` and `braid check` pass. CI at b29911a2 failed on Ubuntu in one test only (a new test file didn't import the git pin first); this round's code and tests have not run.
+No local test, gate or measurement ran (stopped by the user on this PC). `npm run typecheck` and `braid check` pass. CI at 6399d29f failed on Ubuntu in four table tests only: they ran `braid start 0012 --branch-only`, a flag that doesn't exist, and counted the usage refusal as a start. The flag is `--no-worktree`; with it `start` checks dependencies, here and on `main` (`… is not ready: blocked by …`). This round's code and tests have not run.
 
 ## Docs
 
@@ -55,8 +60,8 @@ No local test, gate or measurement ran (stopped by the user on this PC). `npm ru
 - The board writes what it found synchronously: one write, with no wait for a lock, only when a lookup found something new.
 - A newer merged PR of the same branch, with no new `started` record, that has left the newest 500, stays hidden behind the kept older one. For a braid with strands whose kept PR is an early one, the braid can then read not Done (from the review of #723).
 - A project whose PR list holds no braid PR at all has nothing to check a kept PR's repository against, and believes the file.
-- `braid status <n>` isn't narrowed (it reads, and commits alarms for, the whole project), so with an empty `.braid/` an old braid can show stored statuses for a while, until other commands or the board have kept the merged PRs. Whether an alarm can come from such an item wasn't checked.
-- Differs from the brief's "a fixed upper bound": a deciding command's calls grow with the items it decides about (never with the rest of the record). The first whole-project `clean` of a large project makes one query per 50 of its unkept accepted items; merged ones are then kept.
+- `braid status <n>` isn't narrowed and isn't cut: it saves alarms for the whole project, so it looks up every item it needs. With an empty `.braid/` in a large project its first run makes one query per 50 of them.
+- The board's Hold and Go (`src/commands/board.ts` → `src/board/holding.ts`) reach these synchronous lookups with no limit, and the board waits while they run. The calls were synchronous and one by one before this strand. A note for 0097/E (The board answers at once after a start and on a refused action).
 
 For later items:
 
@@ -83,14 +88,14 @@ A field report: `braid launch --role review --pr` printed its JSON and ran on fo
 
 - Types: `npm run typecheck` exits 0 on this round's code (run in the worker's checkout).
 - Records: `braid check`: 182 braids, 365 strands, OK.
-- CI at b29911a2 (run 51425973647, job 158906275056): one Ubuntu test failed, the git pin check, and everything else there passed (reported by the coordinator; the rest of the run was not read here).
+- CI at 6399d29f (run 51428909745, Ubuntu job 158916360882, its log): 2242 tests, 2234 pass, 4 fail, the four dependency table tests above; the other new tests passed there, the slow-call and bound tests among them.
+- The first Completion box's words against the code (read, not run): up to 8 lookups are single `gh` calls, not a query; `braid view <id>` and `status` only print for their caller and are not cut (`view` is one braid; `status` saves alarms); a cut read names the count and the first five items. The box is unticked.
 - The batched query's shape: one read-only `gh api graphql` on this repository answered with the open PR, an empty `nodes` list and `null` with a `NOT_FOUND` error for a number that doesn't exist, in one response.
 
 ## Assumed or not checked
 
-- assumed: the table test, the slow-call test and the new bound test pass, and fail on the code before; they have not run.
-- inferred: a worker thread's timer writes its line while the main thread is blocked in `gh`.
-- assumed: no existing test breaks, and the four conflict resolutions and the files Git merged by itself hold together; no test has run on this code.
+- assumed: the changed and new tests (the three outcomes for a dependency, `accept` of a merged PR, no alarms from `facts` and `pr wait`) pass; they have not run. Only the four dependency tests were seen failing.
+- assumed: no existing test breaks with this round's change to `status` and to what saves alarms; CI checks it.
 - inferred: the board's cache files find the main checkout from Git's files, so no synchronous `git` comes onto the refresh path except in an unusual repository layout (`mainCheckoutOf`).
 - inferred: the call counts (8 single lookups, then one query per 50; 4 queries for a printing read of the whole project), from the code and the tests.
 - assumed: the 12 and 15 minutes are mostly these lookups; not measured.

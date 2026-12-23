@@ -25,7 +25,7 @@ Expected size: about 250 lines in 8 files.
 - `src/commands/braids.ts`, `src/board/accepted-prs.ts`: look up PRs only for the items whose status the command needs: the braids passed in, their strands and what they depend on.
 - The callers that pass every known braid: pass only those the command decides about or prints (the programme's rows, the braids in the line, their dependencies).
 - `src/board/accepted-prs.ts`: a command that writes also uses the merged PRs kept on disk, because a merge is final, and keeps the new ones it reads.
-- The GitHub calls of one command have a fixed upper bound that doesn't depend on the number of PRs, braids or records of the project; the worker proposes in its plan how (one query for several PRs, or a cap with the rest named as unknown).
+- The GitHub calls of one command don't grow with the PRs, braids or records of the project that it doesn't decide about or print: a command that decides makes one query per 50 items it decides about and leaves none out; one that only prints makes at most 8 single calls or 4 queries and names what it left out.
 - Progress on standard error once a command has run for a few seconds, saying what it reads and how many are left, as `braid clean` does.
 - `src/commands/done.ts`: a GitHub read that times out in `braid accept` (`spawnSync gh ETIMEDOUT`, idea 2026-12-23-93kv) is tried once more before accept refuses. Only a read is repeated, never the merge.
 - Shared: `live` and `withAcceptedPrs`, used by list, view, status, launch, next, the board's Go and Release, and the board's refresh (`withAcceptedPrsAsync`).
@@ -46,14 +46,14 @@ Expected size: about 250 lines in 8 files.
 ## Plan
 
 1. Narrow at one place each: `live` (src/commands/braids.ts) looks up only the items of the braids passed in and of what they depend on; `read` and `readItem` (coordinate.ts) do the same for a read of one braid (never for a read that commits alarms); `braid queue --take` passes the programme's braids; the sprinter's launch passes the fixes in flight.
-2. Bound (src/board/accepted-prs.ts): up to 8 lookups are one `gh` call each, as before; more go into at most 4 `gh api graphql` queries of 50, newest items first. What is left or unanswered stays unknown and is named on standard error.
+2. Bound (src/board/accepted-prs.ts): up to 8 lookups are one `gh` call each, as before; more go into `gh api graphql` queries of 50, newest items first, at most 4 for a command that only prints. What is left or unanswered stays unknown and is named on standard error.
 3. Progress on standard error once the lookups have run for 2 s.
 4. `braid accept` repeats a timed-out GitHub read once; never a write.
 
 ## Completion
 
-- [ ] `queue <n>`, `queue --take`, `release` (one braid and `--programme`) and a hold (one braid and a programme's) make at most a fixed number of `gh` calls, and `clean <id>`, `launch` and `accept` look up only the braids they need
-  Proof: a test with a fake `gh` runs each on a project with 20 and with 2000 accepted items outside the PR list and counts the calls: equal in both, under the bound named in report.md; it fails on the code before this strand.
+- [ ] `queue <n>`, `queue --take`, `release` (one braid and `--programme`), a hold (one braid and a programme's), `clean <id>`, `launch` and `accept` ask GitHub only about the braids they decide about and what those depend on, so their `gh` calls don't grow with the rest of the project; a command that decides makes one query per 50 such items and leaves none out, and one that only prints makes at most 8 single calls or 4 queries and names what it left out
+  Proof: a test with a fake `gh` runs each on a project with 20 and with 2000 accepted items outside the PR list and counts the calls: equal in both; one with more than 200 items to decide about leaves none out; one of a printing command stays under its limit and names the rest. The first fails on the code before this strand.
 - [ ] Each of them decides the same as before in every case it can tell
   Proof: a table test over the item states (merged and kept, merged and not kept, open, closed, branch deleted, GitHub down) compares the decision with the one expected; a stale kept miss or a failed read never makes a braid start, a hold skip an agent, or a release go through.
 - [ ] A kept merged PR is used by a writing command, and nothing but a merged PR is taken from disk there
