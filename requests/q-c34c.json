@@ -8,7 +8,7 @@
   "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
   "to": "0093",
   "doneWhen": "pr:677",
-  "eta": null,
+  "eta": "2026-12-23T09:00:00.000Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-23T03:40:25.295Z",
       "by": "board",
       "text": "sent to the 0093 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T03:41:59.041Z",
+      "by": "coordinator",
+      "text": "2026-12-23T09:00:00.000Z",
+      "reason": "PR #677 is ready: reviewed, CI green, live check passed. It changes skills, so only the user merges it (calm-kitten-it15, asked at night). 10:00 is a guess for the morning, not a promise; nothing is left to do on 0093's side."
     }
   ]
 }
