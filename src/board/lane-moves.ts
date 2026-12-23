@@ -10,6 +10,8 @@ import { backlogCommand, dropCommand } from "../commands/moves.js";
 import { queueCommand, reorder, unqueueCommand } from "../commands/queue.js";
 import type { Sources } from "../commands/coordinate.js";
 import { UsageError } from "../commands/usage-error.js";
+import { checkPublicText, PublicTextError } from "../braids/private-text.js";
+import { REQUESTS_BRANCH } from "../braids/requests.js";
 
 type Json = Record<string, unknown>;
 
@@ -31,12 +33,12 @@ const said = (out: { readonly stdout: string; readonly stderr: string }): { read
   note: out.stderr.trim(),
 });
 
-/** A failure that isn't a usage error (git, the network) as a refusal that says nothing changed. */
+/** A failure that isn't a refusal of its own (git, the network) as one that says nothing changed. */
 async function guarded<T>(verb: string, run: () => T | Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof UsageError) {
+    if (error instanceof UsageError || error instanceof PublicTextError) {
       throw error;
     }
     throw new UsageError(`${verb} wasn't made: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}; nothing changed`);
@@ -104,7 +106,12 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
     drop: (body) => {
       const b = bodyOf(body);
       const why = typeof b["why"] === "string" ? b["why"] : "";
-      return guarded("Drop", async () => said(await dropCommand(root, [idOf(b, "Drop"), "--why", why, ...(b["force"] === true ? ["--force"] : [])], src)));
+      return guarded("Drop", async () => {
+        const id = idOf(b, "Drop");
+        // Checked here first, so the page names its own field and not the command's flag.
+        checkPublicText(root, REQUESTS_BRANCH, [["the reason", why]]);
+        return said(await dropCommand(root, [id, "--why", why, ...(b["force"] === true ? ["--force"] : [])], src));
+      });
     },
     undrop: (body) => guarded("Undo drop", async () => said(await dropCommand(root, [idOf(bodyOf(body), "Undo drop"), "--undo"], src))),
   };

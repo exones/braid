@@ -59,21 +59,27 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - Ordinary text is refused (a version number read as an IP address, the public GitHub owner name, `~/.braid/`): the run over the existing records shows it.
 - A board's own record is refused and the board stops telling agents: the tests cover a board write whose text holds a path.
 
+## Plan
+
+1. `src/braids/private-text.ts`: the one check (`privateIn` gives kinds and words, `checkPublicText` refuses fields), moved out of `holds.ts`; `pathsIn` beside `scrub` finds what `scrub` would take out. Run it over every record, fix false hits.
+2. Wire it in: hold, drop, `wait --for pm`, note, inbox drop, `accept --review`, the board's answer action; the page keeps a refused answer in its box. Skills, docs, home path test.
+3. After 0194/B is in `main`: `ask`, `handover`, `forward`, `answer`, `withdraw`, `eta` and the waits that go through `ask`, in `src/commands/requests.ts`, with a test per command, and their names in the docs.
+
 ## Completion
 
-- [ ] Every command that publishes free text on a record branch refuses a local path, this machine's user or host name, a Tailscale name and an IP address, and writes nothing
+- [x] Every command that publishes free text on a record branch refuses a local path, this machine's user or host name, a Tailscale name and an IP address, and writes nothing
   Proof: a test per command with made-up names for each kind, which fails on `main` and passes here, and checks that the record branch's tip didn't move; report.md lists every text entry point with the search that found them.
-- [ ] The refusal names the field and the words it found, and says what to write instead
+- [x] The refusal names the field and the words it found, and says what to write instead
   Proof: the tests check the message holds the planted words and the advice.
-- [ ] An answer the user typed on the board is never lost by a refusal
+- [x] An answer the user typed on the board is never lost by a refusal
   Proof: a page test types an answer with a planted name and sends it: the text is still in the box, the refusal is shown, nothing was recorded, and the edited text then records.
-- [ ] Ordinary text passes, and records already written still work
+- [x] Ordinary text passes, and records already written still work
   Proof: the check run over the text of every request and inbox entry on the record branches today, with each refusal judged a true or false hit; report.md lists them by kind and count only, never the words themselves; a false hit is fixed or named as accepted. A test closes and forwards an old record that holds a planted path.
-- [ ] A request write starts no more git processes than before
+- [x] A request write starts no more git processes than before
   Proof: 0097/C's process count test passes unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; the doc that describes the check names its limit (only this machine's names).
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI jobs of the code commit 67266354 (run 51432443781), with their test counts in report.md's Verified section; the commits after it change only `braids/`.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
