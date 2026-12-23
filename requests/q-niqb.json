@@ -8,7 +8,7 @@
   "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
   "to": "0097",
   "doneWhen": "braid:0097",
-  "eta": null,
+  "eta": "2026-12-23T04:40:00.116Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-23T01:39:42.300Z",
       "by": "board",
       "text": "sent to the 0097 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T01:40:00.116Z",
+      "by": "coordinator",
+      "text": "2026-12-23T04:40:00.116Z",
+      "reason": "0097/C is in the early PR #686, green and handed to the PM; it goes into main after the live check. All of 0097 takes days longer, so wait on PR 686 instead."
     }
   ]
 }
