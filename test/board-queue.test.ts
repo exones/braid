@@ -259,15 +259,20 @@ test("every text the board writes for the user's answer, dismissal or merge is k
 test("the user's messages, and the board's with the user's answer or merge, move before the first agent's, once and in their order", async () => {
   const agents = [1, 2, 3, 4, 5].map((n) => message(`a${n}`, "agent"));
   assert.deepEqual(await reorders([...agents, message("u1", "user"), message("u2", "user")]), [["reorder", "u1", "a1"], ["reorder", "u2", "a1"]]);
+  const answer = "Wake: x-y-cd34 answered by the user: B. Recap it in one line, then act.";
   assert.deepEqual(
     await reorders([
       message("a1", "agent"),
-      message("b1", "other", "Gentle reminder: I'm still waiting for you."),
-      message("b2", "other", "Wake: x-y-ab12 is met (its condition holds): t.\nWake: x-y-cd34 answered by the user: B. Recap it in one line, then act."),
-      message("b3", "other", "Merge #7 at 0123abc, from the board."),
+      message("b2", "other", `Wake: x-y-ab12 is met (its condition holds): t.\n${answer}`),
       message("n1", "other", "Wake: x-y-ef56 answered by the user: A.", "notification"),
     ]),
-    [["reorder", "b2", "a1"], ["reorder", "b3", "a1"]],
+    [["reorder", "b2", "a1"]],
   );
+  // A message of the board's is never moved past another of the board's, whatever it says; the user's own still goes to the front.
+  assert.deepEqual(
+    await reorders([message("a1", "agent"), message("p1", "other", "Pause for the provider"), message("a2", "agent"), message("b1", "other", answer), message("u1", "user"), message("b2", "other", "Merge #7 at 0123abc, from the board.")]),
+    [["reorder", "b1", "a2"], ["reorder", "u1", "a1"], ["reorder", "b2", "a2"]],
+  );
+  assert.deepEqual(await reorders([message("p1", "other", "Pause for the provider"), message("a1", "agent"), message("b1", "other", answer)]), [["reorder", "b1", "a1"]]);
   assert.deepEqual(await reorders([message("u1", "user"), message("a1", "agent")]), [], "already in front");
 });
