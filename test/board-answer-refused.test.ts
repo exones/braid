@@ -1,5 +1,6 @@
 // 0093/B: an answer typed on the board that names a private detail is refused, and never lost: the text is still in its box with the
 // refusal under it, nothing is recorded, and the changed text records. The page's own send and card, against a real board server.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
