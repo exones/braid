@@ -45,6 +45,15 @@ Expected size: about 650 lines in 11 files, more than half of them tests.
 
 - Shared: the `wake` list in `src/commands/board.ts`; `noticeGate` (0196/A), used by every notice.
 
+## Plan
+
+1. `src/usage/t3queue.ts`: each waiting message's sender, place in the lane and first field beyond plain text; `readT3Runs` for what became of single messages.
+2. `src/board/worklist.ts`: the two files (append under the lock, flushed; torn lines; clean after 7 days), the threshold, the worklist message, the open work and its mark.
+3. `src/board/sweep-queue.ts`: the step after `userFirst`: restore, boundary, save, remove, one message stays, follow-up messages, alarm.
+4. `src/commands/worklist.ts` and `src/cli.ts`: the command and its help; `src/commands/board.ts`, `feed.ts`, `remind.ts`, `web/src/App.tsx`: the step, the mark, reminders that wait.
+5. `test/worklist.test.ts`: a made-up T3 with a real SQLite file; one test per failure mode of the brief.
+6. Docs: board.md, cli.md, braids-format.md, decisions.md.
+
 ## Already decided
 
 The cases and their outcome:
@@ -77,21 +86,21 @@ Failure modes with a required regression test: stop after the message and before
 
 ## Completion
 
-- [ ] Above the threshold every message the rule takes is in the file and gone from the queue; the user's, the board's, helpers' reports, scheduled ones and those with an attachment are untouched
+- [x] Above the threshold every message the rule takes is in the file and gone from the queue; the user's, the board's, helpers' reports, scheduled ones and those with an attachment are untouched
   Proof: a test with one of each kind and 12 agents' messages against a mocked T3 and a made-up database; at 10 nothing happens.
-- [ ] No message is lost or listed twice in any failure mode above
+- [x] No message is lost or listed twice in any failure mode above
   Proof: one test per failure mode, each checking that every id is in the queue, delivered, or in the file.
-- [ ] A sweep touches nothing behind its boundary, always ends, and leaves one worklist message, in front of every agent's message
+- [x] A sweep touches nothing behind its boundary, always ends, and leaves one worklist message, in front of every agent's message
   Proof: a test that adds 5 messages per refresh for 20 refreshes, some between the boundary and the cancels: one worklist message after each sweep, the oldest unread one, and none of the later messages in that sweep.
-- [ ] `braid worklist` lists open entries as described and marks them done, also while the board writes
+- [x] `braid worklist` lists open entries as described and marks them done, also while the board writes
   Proof: command tests, one with the board's writer and `done` at the same time.
-- [ ] The threshold holds for every project on the machine; absent is 10, `off` sweeps nothing, a damaged setting is named and read as `off`
+- [x] The threshold holds for every project on the machine; absent is 10, `off` sweeps nothing, a damaged setting is named and read as `off`
   Proof: tests of each.
-- [ ] Open work that stays high for an hour is told to the user once
+- [x] Open work that stays high for an hour is told to the user once
   Proof: a clock test: one push and the mark; none while it falls; none again before it was short.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/board.md, docs/cli.md, docs/braids-format.md for the two files, the help text).
-- [ ] The worker gate from BRAID.md passes, as the PC's rules of the day allow
+- [x] The worker gate from BRAID.md passes, as the PC's rules of the day allow
   Proof: the gate's output in report.md's Verified section; while suites run only in CI, the type check here and the PR's CI run with its test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

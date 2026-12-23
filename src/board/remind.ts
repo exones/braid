@@ -8,8 +8,8 @@
 // keeps the user's view quiet, not the agents' waits on each other. Nothing goes to the user. As the wake: send first, record after
 // (the event is the memory); a failed send records nothing and is tried at the next refresh.
 // A thread with messages still waiting gets no reminder and no escalation (0196/A): it stays due and goes at the first refresh that
-// finds the queue empty. With the queues unknown it goes as ever. The move of a request to the user (src/board/pm.ts) doesn't
-// depend on either.
+// finds the queue empty. So too while the thread's "too much for one thread" alarm is on (0196/B, `swamped`). With the queues
+// unknown it goes as ever. The move of a request to the user (src/board/pm.ts) doesn't depend on either.
 import { addEventAsync, handleOf, isQueued, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
 import { clock } from "./pause.js";
 import { waitingIn, type QueueSource } from "../usage/t3queue.js";
@@ -71,7 +71,7 @@ export function remindersOf(r: Request, a: Addressee | null, pm: string | null, 
   return out;
 }
 
-export function reminder(t3: T3Runner, queue: QueueSource = () => null): Waker {
+export function reminder(t3: T3Runner, queue: QueueSource = () => null, swamped: (thread: string) => boolean = () => false): Waker {
   /** Sends delivered whose event isn't recorded yet: `<code> <event text>`. */
   const sent = new Set<string>();
   return async ({ root, good }, at, warn) => {
@@ -102,7 +102,7 @@ export function reminder(t3: T3Runner, queue: QueueSource = () => null): Waker {
         };
         if (!sent.has(key)) {
           const view = queue();
-          if ((waitingIn(view, s.thread)?.count ?? 0) > 0) {
+          if ((waitingIn(view, s.thread)?.count ?? 0) > 0 || swamped(s.thread)) {
             continue;
           }
           // Right before the send, the record is read again: a second board of the project may have sent it a moment ago.
