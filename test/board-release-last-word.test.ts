@@ -313,3 +313,51 @@ test("an ordinary release sends each agent one go, from the command and then fro
   assert.deepEqual(goes.filter((s) => s.thread === CO).length, 1);
   assert.deepEqual(owedGoes(root), []);
 });
+
+/** What the waker reads of a refresh. */
+const good = (root: string, paused: string[] = []) => ({
+  braids: loadLiveBraids(root),
+  sig: { pauses: new Map(paused.map((n) => [n, { braid: n }])) },
+  start: { main: "main", expected: null },
+  github: GH,
+  t3: { states: new Map() },
+});
+
+function waking(root: string) {
+  const sent: Sent[] = [];
+  const t3 = async (_root: string, args: readonly string[]) => {
+    sent.push({ thread: args[2] ?? "", input: args[3] ?? "" });
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  return { sent, wake: (paused: string[] = []) => waker(t3)({ root, good: good(root, paused) }, at(5), () => {}) };
+}
+
+test("finding 4: a wake tells nobody to go on whose braid never started or is in the line; a running braid's says go on", async () => {
+  const root = demo();
+  const ask = (id: string) => Cmd.askCommand(root, ["--context", "Why.", id, `Look at ${id}`, "--done-when", `time:${at(1).toISOString()}`, "--thread", `co-${id}-thread`]);
+  for (const id of ["0011", "0012", "0015"]) {
+    ask(id);
+  }
+  // 0012 is started here, so only its place in the line keeps it put.
+  const { recordEvent } = await load("../../dist/braids/lifecycle.js");
+  recordEvent(root, "0012", { kind: "started", at: at(-5).toISOString(), thread: null, branch: "braid/0012-b" });
+  const w = waking(root);
+  await w.wake();
+  const told = (id: string) => last(w.sent, `co-${id}-thread`);
+  assert.match(told("0011"), /Go on where you left off\.$/);
+  assert.match(told("0012"), /It is back in the queue of pm\/demo at place 1\..*start nothing new/);
+  assert.match(told("0015"), /is not started yet, and this wake is no Start/);
+  assert.doesNotMatch(told("0012") + told("0015"), /Go on where you left off/);
+});
+
+test("finding 4: an answer a hold kept back says the same to a coordinator that must stay put", async () => {
+  const root = demo();
+  const out = Cmd.askCommand(root, ["--context", "Why.", "0015", "Which colour?", "--thread", "co-0015-thread"]);
+  const code = loadRequests(root).find((r: any) => out.includes(handleOf(r))).code;
+  Cmd.answerCommand(root, root, [code, "blue", "--from", "pm", "--reason", "the default"], { env: {} });
+  const w = waking(root);
+  await w.wake(["0015"]);
+  assert.deepEqual(w.sent, []);
+  await w.wake();
+  assert.match(last(w.sent, "co-0015-thread"), /held back until now by a hold or pause.*this wake is no Start/s);
+});

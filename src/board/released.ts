@@ -12,7 +12,7 @@ import { deliver } from "./deliver.js";
 import type { PullRequest } from "./github.js";
 import type { GoReply } from "./holding.js";
 import { readPlans, type PlanRead } from "./plans.js";
-import { backlogText, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, type GoLine } from "./steer.js";
+import { backInLine, backlogText, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, type GoLine } from "./steer.js";
 import { idleOf } from "./switch.js";
 import type { T3Runner } from "./t3.js";
 
@@ -64,6 +64,18 @@ export interface Read {
 /** Never started as `sendGo` reads it: the whole record and the PRs over the stored words, strands too. */
 const unstartedIn = (read: Read, braid: string, life: ReadonlyMap<string, Lifecycle>): boolean =>
   idleOf(read.braids.filter((b) => b.number === braid).map((b) => withStatuses(b, life, read.prs))).get(braid) === "unstarted";
+
+/** A wake to the coordinator of a braid nobody has started: true whether or not it was held, and it takes back no go. */
+export const WAKE_UNSTARTED = "Its braid is not started yet, and this wake is no Start: go on with any planning; start its items only on your PM's or the user's Start.";
+
+/** What a wake says instead of "go on" to a coordinator that must stay put; null for one that may go on. */
+export async function stayPut(root: string, braid: string, read: Read): Promise<string | null> {
+  if (unstartedIn(read, braid, await loadLifecycleAsync(root))) {
+    return WAKE_UNSTARTED;
+  }
+  const line = lineOf(await readPlans(root).catch(() => []), braid);
+  return line === null ? null : backInLine(line);
+}
 
 export interface Sender {
   readonly t3: T3Runner;
