@@ -1,0 +1,27 @@
+{
+  "code": "q-9nte",
+  "item": "0097",
+  "kind": "decision",
+  "text": "0097/J: should braid clean keep a merged item's worktree when T3 can't be read, instead of removing it with a note?",
+  "context": "Project braid, programme \"Autonomous dev machine\", goal 0097 (The board never waits on git or t3). `braid clean` removes the worktrees of finished items.\n\nWhen T3 can't be read, clean can't know whether an agent still works in a worktree. It keeps the folders its own records name, but it still removes the worktree of a merged item and prints a note. That is documented on purpose in docs/cli.md. It goes against the newer rule of 0097/J (The signed-in T3 read finds every agent the command line finds): what can't be read is \"unread\", never \"nothing running\". It happened in another project, where T3 didn't answer within 60 s.\n\nWhat can be lost: only merged and pushed work without uncommitted files goes, with its ignored files, but an agent still running there loses its checkout.\n\nWith A, clean keeps the worktree of a merged item or planning branch whenever T3 is unread, says why, and a later run finishes. Its cost: while T3 is too slow to answer, clean removes nothing. 0097/J is running and already tests clean with an unreadable T3, so it is the shortest way. B leaves it to 0088/K, which changes the same rule for idle agents. C keeps today's behaviour.\n\nThe answer unblocks nothing else; 0097/J goes on meanwhile.",
+  "options": [
+    "Keep it, in 0097/J",
+    "Keep it, in 0088/K",
+    "Leave as documented"
+  ],
+  "words": "clever lantern",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T04:11:53.759Z",
+      "by": "coordinator"
+    }
+  ]
+}
