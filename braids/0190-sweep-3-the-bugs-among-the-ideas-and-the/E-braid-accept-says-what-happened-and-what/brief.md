@@ -54,7 +54,7 @@ Expected size: 4 entries, about 7.5 h of work by triage.md's estimates.
 
 - [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 4 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
