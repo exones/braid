@@ -212,18 +212,23 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
 
 /** Where these braids stand for a go text: `done` (Done or Dropped), or `unstarted` (never started). Others, and unread ones, are absent. */
 export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, "done" | "unstarted"> {
-  const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
   try {
-    return new Map(
-      live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh).flatMap((b): [string, "done" | "unstarted"][] => {
-        const is = word(b.brief.status);
-        const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
-        return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
-      }),
-    );
+    return idleOf(live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh));
   } catch {
     return new Map();
   }
+}
+
+/** `idleBraids` of braids already read with their live statuses. */
+export function idleOf(braids: readonly Braid[]): ReadonlyMap<string, "done" | "unstarted"> {
+  const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
+  return new Map(
+    braids.flatMap((b): [string, "done" | "unstarted"][] => {
+      const is = word(b.brief.status);
+      const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
+      return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
+    }),
+  );
 }
 
 /** What holds a braid besides a hold of its own: its programme, Hold all (since when), or both; null when neither does. */
