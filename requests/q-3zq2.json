@@ -9,7 +9,7 @@
   "thread": "mcp:launch:a5991a1db7612b04208804e53ff3a261f1ba63b72bb07076d69ad3a724e7d9d4",
   "to": "0194",
   "doneWhen": "answered",
-  "eta": "2026-12-24T09:10:38.117Z",
+  "eta": "2026-12-23T23:14:38.035Z",
   "events": [
     {
       "event": "opened",
@@ -69,6 +69,13 @@
       "by": "coordinator",
       "text": "2026-12-24T09:10:38.117Z",
       "reason": "the early PR #709 (0194/B, Changed and late answers) is green and reviewed after taking in #678; the PM's live check and the user's merge are what is left, and the internet was down this afternoon"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T19:14:38.035Z",
+      "by": "pm",
+      "text": "2026-12-23T23:14:38.035Z",
+      "reason": "#709 (0194/B into main) is green after the internet outage; its live check and the user's merge come next"
     }
   ]
 }
