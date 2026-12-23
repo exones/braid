@@ -1,6 +1,7 @@
 // 0196/A: one query says what waits in every thread (src/usage/t3queue.ts); the notice gate keeps one message of its own there
 // (src/board/notices.ts); no reminder goes while a thread has messages waiting (src/board/remind.ts); the user's messages are
 // moved before the agents' (src/board/userfirst.ts). A made-up database, a fake T3 and made-up messages.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
