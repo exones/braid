@@ -1,4 +1,4 @@
-repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+repo: ~\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
 builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 3 (+0 warm-up round); threshold 10%, same-bound ±5%
 machine at start: CPU 36% busy, processes {"codex":2,"node":12,"claude":8,"pwsh":1,"git":2}, free disk 372 GB; CPU per round: 29 32 40
 

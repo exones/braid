@@ -39,6 +39,10 @@ export interface Github {
   readonly plans?: ReadonlyMap<string, number>;
   /** The merged planning PR's head commit by head branch, when GitHub gave it: how `braid clean` tells a squash-merged `plan/<slug>` branch (0159/D). */
   readonly planHeads?: ReadonlyMap<string, string>;
+  /** A PR list came back full (`LIMIT` rows), so a PR can have left it (0187/G). */
+  readonly full?: boolean;
+  /** The age of an answer this read accepted (`braid list`, `view`, `status`); absent for a read that decides something or the board's. */
+  readonly cacheMs?: number;
   /** Open planning PRs (head `plan/<slug>`, base `braid/<number>-<slug>`) by the braid number of the base. Never the braid's own PR, so they are not in `prs`. */
   readonly planning?: ReadonlyMap<string, PullRequest>;
 }
@@ -145,6 +149,8 @@ interface Memory {
   /** Closed without merging; a PR can reopen, so one that shows up open is dropped from here. */
   readonly closed: Map<number, RawPr>;
   open: Set<number>;
+  /** A list of this process came back full; the lists only grow, so it stays so. */
+  full?: boolean;
 }
 // One page view asks for the board and an item; they share one read made within this many ms.
 const SHARE_MS = 3000;
@@ -156,7 +162,17 @@ export function setGithubClock(now: () => number = Date.now): void {
 const recent = new Map<string, { at: number; github: Github }>();
 const memory = new Map<string, Memory>();
 
-const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", "500", "--json", fields];
+const LIMIT = 500;
+/** A full list may have cut off older open PRs (0187/A, 8hr9): add the ones the open list has and it lacks. */
+const withOpen = (fetched: RawPr[], open: RawPr[] | string): RawPr[] => {
+  if (typeof open === "string") {
+    return fetched;
+  }
+  const known = new Set(fetched.map((p) => p.number));
+  return [...fetched, ...open.filter((p) => !known.has(p.number))];
+};
+
+const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", String(LIMIT), "--json", fields];
 const PLAIN_FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
 
 function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: number): RawPr[] | string {
@@ -172,7 +188,12 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
   const joined = (opened: readonly RawPr[], all: readonly RawPr[]): RawPr[] | null => {
     const byNumber = new Map(opened.map((p) => [p.number, p]));
     const merged = all.map((p) => (p.state === "OPEN" ? byNumber.get(p.number) : p));
-    return merged.some((p) => p === undefined) ? null : (merged as RawPr[]);
+    if (merged.some((p) => p === undefined)) {
+      return null;
+    }
+    // An open PR older than the 500 newest of `all` is only in `open`: keep it (0187/A, 8hr9).
+    const known = new Set(all.map((p) => p.number));
+    return [...(merged as RawPr[]), ...opened.filter((p) => !known.has(p.number))];
   };
   const all = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
   if (typeof all === "string") {
@@ -232,6 +253,9 @@ export async function readGithubAsync(root: string, run: GhRunnerAsync = runGhAs
   if (typeof fetched !== "string" && vanished(mem, fetched)) {
     fetched = parsed(await run(root, listArgs("all")));
   }
+  if (typeof fetched !== "string" && fetched.length >= LIMIT) {
+    fetched = withOpen(fetched, parsed(await run(root, listArgs("open"))));
+  }
   return assemble(root, mem, fetched);
 }
 
@@ -256,6 +280,7 @@ function assemble(root: string, mem: Memory, fetched: RawPr[] | string): Github 
   if (typeof fetched === "string") {
     return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
   }
+  mem.full = mem.full === true || fetched.length >= LIMIT;
   mem.open = new Set(fetched.filter((p) => p.state === "OPEN").map((p) => p.number));
   for (const p of fetched) {
     if (p.state === "MERGED") {
@@ -292,7 +317,7 @@ function assemble(root: string, mem: Memory, fetched: RawPr[] | string): Github 
       planning.set(number, { number: raw.number, url: raw.url, state: "open", ...(raw.headRefOid === undefined ? {} : { head: raw.headRefOid }), base: raw.baseRefName ?? "", branch: raw.headRefName, checks: checksOf(raw.statusCheckRollup), failed: failedChecks(raw.statusCheckRollup), runs: runsOf(raw.statusCheckRollup) });
     }
   }
-  return { status: { state: "ok" }, prs, plans, planHeads, planning };
+  return { status: { state: "ok" }, full: mem.full, prs, plans, planHeads, planning };
 }
 
 /** The PR to show per item key: closed ones first, then merged, so a later (higher-numbered) one wins within a kind; an open PR wins over all of them. */
@@ -309,16 +334,33 @@ function pick(closed: readonly RawPr[], merged: readonly RawPr[], open: readonly
 
 /**
  * The PRs of braid and strand branches by item key, picked as `readGithub` picks them, without their checks: one
- * `gh pr list` without the check rollup, which is several times faster. For readers that need only whether an item's
+ * `gh pr list` without the check rollup, which is several times faster (and, when that list is full, a second one for the
+ * open PRs older than its rows, as `readGithub` does). For readers that need only whether an item's
  * PR merged (`braid list`, `braid view`). Any failure gives `unavailable` with the reason.
  */
 export function readPrStates(root: string, run: GhRunner = runGh, cacheMs?: number): Github {
-  const fetched = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
-  if (typeof fetched === "string") {
-    return { status: { state: "unavailable", reason: fetched }, prs: new Map() };
+  const read = (state: "open" | "all"): RawPr[] | string => parsed(cachedGh(run, root, listArgs(state, PLAIN_FIELDS), cacheMs));
+  const all = read("all");
+  return prStates(all, isFull(all) ? read("open") : null, cacheMs);
+}
+
+/** `readPrStates` for the board, read now, without blocking the process. */
+export async function readPrStatesAsync(root: string, run: GhRunnerAsync = runGhAsync): Promise<Github> {
+  const read = async (state: "open" | "all"): Promise<RawPr[] | string> => parsed(await run(root, listArgs(state, PLAIN_FIELDS)));
+  const all = await read("all");
+  return prStates(all, isFull(all) ? await read("open") : null);
+}
+
+const isFull = (all: RawPr[] | string): boolean => typeof all !== "string" && all.length >= LIMIT;
+
+/** `open` is the list of open PRs, read only when `all` came back full; null otherwise. */
+function prStates(all: RawPr[] | string, open: RawPr[] | string | null, cacheMs?: number): Github {
+  if (typeof all === "string") {
+    return { status: { state: "unavailable", reason: all }, prs: new Map() };
   }
+  const fetched = open === null ? all : withOpen(all, open);
   const of = (state: string) => fetched.filter((p) => p.state === state).sort((a, b) => a.number - b.number);
-  return { status: { state: "ok" }, prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
+  return { status: { state: "ok" }, full: open !== null, ...(cacheMs === undefined ? {} : { cacheMs }), prs: pick(of("CLOSED"), of("MERGED"), of("OPEN")) };
 }
 
 /** Forgets what was read, for tests. */

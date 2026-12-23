@@ -1,4 +1,4 @@
-repo: C:\Users\exon\AppData\Local\Temp\claude\4109a8cec7a6c108\ac0b83cb-5d77-4108-ab4b-cf357ddd364b\scratchpad\bench at 43fb6924; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+repo: ~\AppData\Local\Temp\claude\4109a8cec7a6c108\ac0b83cb-5d77-4108-ab4b-cf357ddd364b\scratchpad\bench at 43fb6924; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
 builds: A=43fb6924, B=43fb6924, A2=43fb6924; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
 machine at start: CPU 24% busy, processes {"codex":2,"node":7,"claude":6,"git":1}, free disk 343 GB; CPU per round: 24 38 11 22 22 16 12 21
 

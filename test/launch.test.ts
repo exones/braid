@@ -188,6 +188,14 @@ test("a research launch is shared, carries the question, and starts nothing", as
   await assert.rejects(run(root, ["0001/B", "--role", "research"], opts), /needs --question/);
 });
 
+test("a research launch takes its own decision and time box, and defaults to the plan and 20 minutes", async () => {
+  const { root, opts } = project();
+  const dflt = (await run(root, ["0001/B", "--role", "research", "--question", "Q?"], opts)).json?.["task"] as string;
+  assert.ok(dflt.includes("Decision it feeds: the plan of 0001/B. Time box: 20 minutes."));
+  const own = (await run(root, ["0001/B", "--role", "research", "--question", "Q?", "--decision", "which store", "--time-box", "45 minutes"], opts)).json?.["task"] as string;
+  assert.ok(own.includes("Decision it feeds: which store. Time box: 45 minutes."));
+});
+
 test("an item labelled experiment names braid-experimenter in its worker and review tasks; research and unlabelled items don't", async () => {
   const line = "Also use the braid-experimenter skill (sibling folder): this item measures or compares.";
   const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
@@ -267,7 +275,8 @@ test("a sprinter launch prints a coordinator subagent on the coordinator model, 
   assert.deepEqual(json["target"], { providerInstanceId: "claude_ok", model: "claude-opus-5-5", options: { effort: "medium" } });
   const task = json["task"] as string;
   assert.ok(task.includes("braid skill"));
-  assert.ok(task.includes(".agents/skills/braid/references/fast-lane.md"));
+  assert.ok(task.includes("the braid skill's fast-lane reference"));
+  assert.ok(!task.includes(".agents/skills"), "no repository path other projects lack");
   assert.ok(task.includes(PM));
   assert.equal(events(root).length, 0, "a sprinter launch records no start");
 });

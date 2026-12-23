@@ -33,7 +33,7 @@ function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: str
     return null;
   }
   if (isChecked(id, proofsFrom)) {
-    errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line: "${box}" ${checkedFrom(proofsFrom)}`));
+    errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "${box}" ${checkedFrom(proofsFrom)}`));
   }
   const report = reportChecked && isImpactChecked(id, proofsFrom) ? tree.read(`${dir}/report.md`) : null;
   const impact = report === null ? null : impactProblem(report);

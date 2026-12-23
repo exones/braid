@@ -466,9 +466,10 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     const where = await shown(run, root, r.thread);
     let kept = r.kept ?? null;
-    // Only T3 saying it has no such thread lets a record with no folder go: with no answer it is kept (0170/B, v0sg).
-    if (where === null && r.folder === undefined && kept === null && unanswered.has(r.thread)) {
+    // With no answer the child may be running, so it and its checkout are kept; only T3 saying it has no such thread lets them go (v0sg, lflg).
+    if (where === null && unanswered.has(r.thread)) {
       lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept`);
+      named(r.folder ?? kept?.folder, "kept");
       continue;
     }
     let folder: string | null;

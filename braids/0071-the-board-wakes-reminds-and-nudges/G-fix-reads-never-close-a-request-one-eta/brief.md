@@ -15,7 +15,7 @@ Seen twice in the check:
 - `braid requests` closed held 0077's wait, which the board had correctly skipped.
 - With no board running, a passed `time:` wait was met by a plain list, and a board started afterwards sent nothing.
 
-Report: C:\Users\exon\.braid\artifacts\agento\0071\report-test-0071.md, with the sends in t3-send.log beside it.
+Report: ~\.braid\artifacts\agento\0071\report-test-0071.md, with the sends in t3-send.log beside it.
 
 Expected size: about 150 lines in 8 files.
 
