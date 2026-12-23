@@ -27,6 +27,12 @@
       "by": "coordinator",
       "text": "2026-12-23T04:40:00.116Z",
       "reason": "0097/C is in the early PR #686, green and handed to the PM; it goes into main after the live check. All of 0097 takes days longer, so wait on PR 686 instead."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-23T01:41:47.835Z",
+      "by": "coordinator",
+      "text": "replaced by bright-island-vq0j"
     }
   ]
 }

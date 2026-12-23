@@ -1,0 +1,19 @@
+{
+  "code": "q-vq0j",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/B (Changed and late answers) starts once PR #686 (0097/C, fewer git processes per request) is in main",
+  "words": "bright island",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0097",
+  "doneWhen": "pr:686",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T01:41:47.835Z",
+      "by": "coordinator"
+    }
+  ]
+}
