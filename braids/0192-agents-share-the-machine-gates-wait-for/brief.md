@@ -1,7 +1,7 @@
 ---
 id: '0192'
 title: "Agents share the machine: gates wait for a slot, no stray kills"
-status: Planned
+status: Working
 labels: ["kind:goal", "tier:L", "ask:process"]
 dependencies: []
 related: ['0093', '0135', '0099']
