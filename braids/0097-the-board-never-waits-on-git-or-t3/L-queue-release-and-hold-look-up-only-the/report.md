@@ -42,6 +42,7 @@ The table test (`test/lookup-bound.test.ts`) compares the decisions of `queue <n
 ## Decisions
 
 - The user, 2026-12-23 (little-chair-6unu): "A. Reword the box." The first Completion box and its proof now ask that calls don't grow with the rest of the project, instead of a fixed number of calls; the brief's Change line says the same.
+- muddy-tiger-6c35, the PM, 2026-12-23: the sentence "The first fails on the code before this strand." is taken out of the first Completion box's proof, because the user's stop on local tests still stands. The box is ticked.
 
 ## Why
 
@@ -94,12 +95,12 @@ A field report: `braid launch --role review --pr` printed its JSON and ran on fo
 - CI at 6399d29f (run 51428909745, Ubuntu job 158916360882, its log): 2242 tests, 2234 pass, 4 fail, the four dependency table tests above; the other new tests passed there, the slow-call and bound tests among them.
 - CI at 05b94220, the final code (https://github.com/exones/braid/actions/runs/51433800723): `verify` passed on Ubuntu and Windows (`gh pr checks 725`). Ubuntu job log: 2252 tests, 2248 pass, 0 fail, 4 skipped; the tests of this item ran and passed there, those for the call counts, the table, the kept early and final PR, the narrowed read, the timed-out read and the progress line among them.
 - Review at 05b94220, nothing blocking: https://github.com/exones/braid/pull/725#issuecomment-8008317300
-- The first Completion box was made exact to the code (read, not run), with the meaning the user agreed to. It is unticked.
+- The first Completion box was made exact to the code (read, not run), with the meaning the user agreed to.
 - The batched query's shape: one read-only `gh api graphql` on this repository answered with the open PR, an empty `nodes` list and `null` with a `NOT_FOUND` error for a number that doesn't exist, in one response.
 
 ## Assumed or not checked
 
-- inferred: the first Completion box's test (equal calls with 20 and 2000 items) fails on the code before this strand, which asked about every accepted item outside the list; it was never run there. The box stays unticked for that sentence of its proof.
+- inferred: the first Completion box's test (equal calls with 20 and 2000 items) was never shown to fail on the code before this strand; reading the old code says it would, because it asked about every accepted item outside the list.
 - assumed: the board's path asks a braid with a kept early PR again, and not at the next refresh; no test covers it (review suggestion).
 - `list --fresh` is tested as `listBraids` with a fake `gh` and no cache age.
 - inferred: the board's cache files find the main checkout from Git's files, so no synchronous `git` comes onto the refresh path except in an unusual repository layout (`mainCheckoutOf`).
