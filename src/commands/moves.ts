@@ -10,6 +10,7 @@ import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
 import { runGh, type GhRunner } from "../board/github.js";
+import { t3Note } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live } from "./braids.js";
@@ -109,7 +110,7 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
  * sprinter), a running coordinator of a braid, an open PR (for a braid, its strands' too). A drop over these would leave
  * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`.
  */
-async function underWay(root: string, id: string, src: Sources): Promise<string[]> {
+async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly note: string }> {
   const number = id.slice(0, 4);
   const w = await read(root, number, "drop", { ...src, braidOf: number });
   const strand = id.includes("/");
@@ -126,7 +127,7 @@ async function underWay(root: string, id: string, src: Sources): Promise<string[
       out.push(`PR #${c.pr.number} of ${c.id} is open`);
     }
   }
-  return out;
+  return { busy: out, note: t3Note(w.t3) };
 }
 
 /** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
@@ -174,11 +175,14 @@ export async function dropCommand(root: string, args: readonly string[], src: So
   if (f.status === "Dropped") {
     throw new UsageError(`${f.id} is already Dropped (braid list --dropped); nothing was recorded`);
   }
+  let unread = "";
   if (!force) {
-    const busy = await underWay(root, f.id, src);
+    const { busy, note } = await underWay(root, f.id, src);
+    unread = note;
     if (busy.length > 0) {
       throw new UsageError(`${f.id} has work under way: ${busy.join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
     }
   }
-  return recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
+  const said = recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
+  return { ...said, stderr: `${said.stderr}${unread}` };
 }

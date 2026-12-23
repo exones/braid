@@ -2,6 +2,7 @@
 // its limit starts nothing more. The sign-in is a fake MCP client that counts its calls; the `t3` command line a fake runner.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -10,11 +11,18 @@ import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
-const { readSnapshot }: any = await load("../dist/t3/read.js");
+const { readSnapshot, readSignedIn }: any = await load("../dist/t3/read.js");
 const { unfinished }: any = await load("../dist/board/t3.js");
 const t3Module: any = await load("../dist/board/t3.js");
 const { mainCheckout } = t3Module;
 const { nextCommand }: any = await load("../dist/commands/coordinate.js");
+const { startCommand }: any = await load("../dist/commands/start.js");
+const { dropCommand }: any = await load("../dist/commands/moves.js");
+const { recordReview }: any = await load("../dist/braids/reviews.js");
+const { McpError, mcpClient }: any = await load("../dist/t3mcp/client.js");
+const mcp: any = await load("../dist/board/t3-mcp.js");
+const { tickMcp }: any = await load("../dist/board/stop.js");
+const { liveThreads }: any = await load("../dist/t3/live.js");
 
 const wait = (ms: number) => new Promise<void>((done) => void setTimeout(done, ms));
 /** Waits until `what` holds (a loaded machine makes a fixed wait a guess). */
@@ -52,7 +60,10 @@ function fakeT3(root: string, threads: readonly Row[], options: { slow?: Record<
         return { threads: threads.filter((t) => (live ? ["running", "waiting"].includes(t.status) : args.projectId === undefined || t.projectId === args.projectId)) };
       }
       if (tool === "t3_thread_read") {
-        const t = threads.find((x) => x.threadId === args.threadId) as Row;
+        const t = threads.find((x) => x.threadId === args.threadId);
+        if (t === undefined) {
+          throw new McpError("error", "no such thread", "thread_not_found");
+        }
         return { thread: { ...t, worktreePath: join(process.env.BRAID_WORKTREES_DIR as string, "proj", "elsewhere"), pendingRequestCount: 0 }, recentRuns: [] };
       }
       throw new Error(`unexpected tool ${tool}`);
@@ -98,30 +109,43 @@ test("signed in, the read never calls the t3 command line; failing, refused or s
   }
 });
 
-test("a scoped read reads only that item's threads; the project-wide read reads them all", async () => {
+/** Every running thread of `many`: one titled for another braid may still work in this one's checkout, which only its read says (0097/J). */
+const RUNNING = ["coord", "mine", ...Array.from({ length: 8 }, (_, i) => `other-${i}`)].sort();
+
+test("an item's read asks only about its own threads, a braid's about every running one; idle ones and other items' finished children cost no read", async () => {
   const w = world();
   const scoped = fakeT3(w.root, many());
   await readSnapshot(w.root, { signIn: scoped.signIn, only: "0002" });
   assert.deepEqual(scoped.reads(), ["mine"]);
-  const braid = fakeT3(w.root, many());
+  recordReview(w.root, "0002", "0002-child", undefined, null, "review");
+  recordReview(w.root, "0001/A", "own-finished", undefined, null, "worker");
+  const child = { relationshipToParent: "subagent" };
+  const idle = [row("idle", "🔨 proj 0001/A worker: x", "completed"), row("own-finished", "🔨 proj 0001/A worker: x", "completed", child), row("0002-child", "👀 proj 0002 review: x", "running", child)];
+  const braid = fakeT3(w.root, [...many(), ...idle]);
   await readSnapshot(w.root, { signIn: braid.signIn, only: { braid: "0001" } });
-  assert.deepEqual(braid.reads(), ["coord", ...Array.from({ length: 8 }, (_, i) => `other-${i}`)].sort());
+  assert.deepEqual(braid.reads(), RUNNING);
+  writeFileSync(join(w.root, ".braid", "reviews.json"), "[]");
+  // A row that says where the thread works needs no read: the one in 0001's checkout is read, the one elsewhere isn't.
+  const at = (folder: string) => ({ worktreePath: join(process.env.BRAID_WORKTREES_DIR as string, "proj", folder) });
+  const placed = fakeT3(w.root, [row("here", "🔨 proj 0002 worker: x", "running", at("0001-A")), row("there", "🔨 proj 0002 worker: x", "running", at("0002"))]);
+  await readSnapshot(w.root, { signIn: placed.signIn, only: { braid: "0001" } });
+  assert.deepEqual(placed.reads(), ["here"]);
   const wide = fakeT3(w.root, many());
   await readSnapshot(w.root, { signIn: wide.signIn });
   assert.equal(wide.reads().length, 10);
 });
 
-test("next reads only its braid's threads (the signed-in read and the command line alike)", async () => {
+test("next reads every running thread, whatever braid its title names (the signed-in read and the command line alike)", async () => {
   const w = world();
   const t3 = fakeT3(w.root, many());
   const used = cli(many().map((r) => ({ ...r })));
   await nextCommand(w.root, ["0001"], { ...w.opts, t3: used.run, signIn: t3.signIn });
-  assert.deepEqual(t3.reads(), ["coord", ...Array.from({ length: 8 }, (_, i) => `other-${i}`)].sort());
+  assert.deepEqual(t3.reads(), RUNNING);
   assert.equal(used.calls.length, 0);
   const cliOnly = cli(many());
   await nextCommand(w.root, ["0001"], { ...w.opts, t3: cliOnly.run, signIn: null });
   const shown = cliOnly.calls.filter((c) => c.startsWith("thread show")).map((c) => c.split(" ")[2]);
-  assert.ok(!shown.includes("mine"), `0002's thread is not shown: ${shown.join(",")}`);
+  assert.deepEqual([...shown].sort(), RUNNING);
 });
 
 test("after the limit no MCP call or t3 process starts", async () => {
@@ -226,9 +250,135 @@ test("a command with the real runner and no sign-in given reads T3 over the stor
     const tools = t3.requests.filter((r) => r.method === "tools/call").map((r) => `${r.params["name"]}`);
     assert.ok(tools.includes("t3_thread_list"), `the sign-in was used: ${tools.join(",")}`);
     const reads = t3.requests.filter((r) => (r.params["name"] as string) === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId);
-    assert.deepEqual(reads, ["mine"], "only the braid's thread is read");
+    assert.deepEqual([...reads].sort(), ["mine", "other"], "each running thread is read once");
   } finally {
     await t3.close();
+  }
+});
+
+/** A signed-in T3 whose thread list never ends. */
+const endless = (root: string) => {
+  let pages = 0;
+  const callTool = async (tool: string) => {
+    if (tool === "t3_project_list") {
+      return { projects: [{ id: "p1", workspaceRoot: mainCheckout(root) }] };
+    }
+    pages += 1;
+    return { threads: [{ ...row(`t${pages}`, "x", "completed"), worktreePath: "/w/x" }], nextCursor: pages };
+  };
+  return { client: { call: async () => ({}), callTool }, pages: () => pages };
+};
+
+test("a thread list that doesn't end after 100 pages is no answer, for every reader of one", async () => {
+  const w = world();
+  // The commands' read: the command line is asked instead, and the note says why.
+  const cut = endless(w.root);
+  const used = cli();
+  const said: string[] = [];
+  assert.equal(await readSignedIn(w.root, {}, async () => cut.client, undefined, (why: string) => void said.push(why)), null);
+  assert.equal(cut.pages(), 100);
+  assert.match(said.join(), /the list didn't end after 100 pages/);
+  assert.equal((await readSnapshot(w.root, { run: used.run, signIn: async () => endless(w.root).client })).status.state, "ok");
+  assert.ok(used.calls[0]?.startsWith("thread list"));
+  // The lists others share: the live one (the board, the stop step), the unsettled one (the tidier), every thread (`braid clean <n>`), the project's.
+  for (const list of [mcp.listLive, mcp.listUnsettled, mcp.listEvery, (c: unknown) => mcp.listProject(c, "p1")]) {
+    await assert.rejects(list(endless(w.root).client), /the list didn't end after 100 pages/);
+  }
+  // The board reads by the command line and says so; the stop step stops nothing; clean's live list says why it can't be trusted.
+  const warned: string[] = [];
+  const hub = mcp.boardT3({ client: () => endless(w.root).client, warn: (l: string) => void warned.push(l) });
+  let fell = 0;
+  await hub.project(w.root).read(async () => (fell++, { status: { state: "ok" }, threads: new Map() }));
+  assert.equal(fell, 1);
+  assert.match(warned.join(), /didn't end after 100 pages\); reading it by the t3 command line/);
+  const stop: string[] = [];
+  assert.equal(await tickMcp(endless(w.root).client, (l: string) => void stop.push(l)).live(), null);
+  assert.match(stop.join(), /nothing is stopped this refresh/);
+  assert.deepEqual(await liveThreads(endless(w.root).client), { why: "T3's live thread list didn't end" });
+});
+
+test("a project of exactly 100 pages is read whole: an agent on the last one is found", async () => {
+  const w = world();
+  let page = 0;
+  const client = {
+    call: async () => ({}),
+    callTool: async (tool: string) => {
+      if (tool === "t3_project_list") {
+        return { projects: [{ id: "p1", workspaceRoot: mainCheckout(w.root) }] };
+      }
+      if (tool === "t3_thread_read") {
+        return { thread: { status: "running", pendingRequestCount: 0 } };
+      }
+      page += 1;
+      return page === 100 ? { threads: [row("last", "🔨 proj 0002 worker: story")], nextCursor: null } : { threads: [row(`t${page}`, "x", "completed")], nextCursor: page };
+    },
+  };
+  const out = await readSnapshot(w.root, { signIn: async () => client, only: "0002" });
+  assert.deepEqual(out.threads.get("0002").map((t: any) => t.id), ["last"]);
+});
+
+test("the signed-in read's own limit gives no answer, and the command line is asked", async () => {
+  const w = world();
+  const slow = fakeT3(w.root, many(), { slow: { t3_thread_list: 300 } });
+  assert.equal(await readSignedIn(w.root, {}, slow.signIn, 50), null);
+  await wait(400);
+  assert.deepEqual(slow.reads(), [], "nothing is asked after the limit");
+});
+
+test("a recorded thread that the project's list doesn't name is read by its id; one T3 doesn't have is an answer", async () => {
+  const w = world();
+  recordReview(w.root, "0002", "in-another-project", undefined, null, "worker");
+  recordReview(w.root, "0002", "deleted", undefined, null, "worker");
+  const t3 = fakeT3(w.root, [row("in-another-project", "x", "running", { projectId: "p2", relationshipToParent: "subagent" })]);
+  const tally = { listed: false, shows: null, answered: 0 };
+  const out = await readSnapshot(w.root, { signIn: t3.signIn, only: "0002", tally });
+  assert.deepEqual(t3.reads(), ["deleted", "in-another-project"]);
+  assert.deepEqual(out.threads.get("0002").map((t: any) => t.id), ["in-another-project"]);
+  assert.equal(unfinished(tally), null);
+});
+
+test("accept names an agent it found though T3 refused another thread, and refuses when only the refusal is left", async () => {
+  const w = world();
+  const runner = (rows: readonly Row[]) => async (_root: string, args: readonly string[]) => (args[1] === "list" ? ok(rows) : args[2] === "refused" ? { status: 1, stdout: "", stderr: "Error: database is locked" } : ok({ thread: { status: "running" } }));
+  recordReview(w.root, "0002", "refused", undefined, null, "review");
+  const accept = (rows: readonly Row[]) => acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], { ...w.opts, t3: runner(rows), signIn: null });
+  await assert.rejects(accept([row("mine", "🔨 proj 0002 worker: story")]), /a worker thread for 0002 is still running \(mine, /);
+  await assert.rejects(accept([]), /1 of 1 thread shows didn't finish\), so a running worker can't be ruled out/);
+});
+
+test("start says that T3 couldn't be read, and drop finds a braid's running sprinter, by both ways", async () => {
+  const w = world();
+  const put = (id: string) => {
+    mkdirSync(join(w.root, "braids", `${id}-next`), { recursive: true });
+    writeFileSync(join(w.root, "braids", `${id}-next`, "brief.md"), `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  };
+  put("0003");
+  put("0004");
+  w.setT3Down(true);
+  assert.match(await startCommand(w.root, ["0003", "--no-worktree"], w.opts), /^branch braid\/0003-next\n[\s\S]*note: T3 could not be read \(T3 is not running .*a running agent can't be ruled out\n$/);
+  recordReview(w.root, "0004", "sprinter", undefined, null, "sprinter");
+  const rows = [row("sprinter", "🧠 proj 0004 sprinter: x", "running", { relationshipToParent: "subagent" })];
+  const run = async (_root: string, args: readonly string[]) => (args[1] === "list" ? ok([]) : ok({ thread: rows[0] }));
+  for (const way of [{ t3: run, signIn: null }, { t3: cli().run, signIn: fakeT3(w.root, rows).signIn }]) {
+    await assert.rejects(dropCommand(w.root, ["0004", "--why", "x"], { ...w.opts, ...way }), /the coordinator of 0004 is running/);
+  }
+});
+
+test("in a project of hundreds of threads a command makes one call per 100 threads and one per running or unlisted thread", async () => {
+  const w = world();
+  const rows = [...Array.from({ length: 440 }, (_, i) => row(`old-${i}`, `🔨 proj ${String(5000 + i)} worker: x`, "completed", i % 2 === 0 ? { settled: true } : { relationshipToParent: "subagent" })), ...many()];
+  for (let i = 1; i < 41; i += 2) {
+    recordReview(w.root, "0001/A", `old-${i}`, undefined, null, "review");
+  }
+  const mock = await startT3Mock();
+  try {
+    mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads: rows.map((r) => ({ ...r, updatedAt: "2026-12-22T10:00:00.000Z" }) as never) };
+    const signIn = async () => mcpClient(mock.url, () => MOCK_TOKEN);
+    await nextCommand(w.root, ["0001"], { ...w.opts, t3: () => assert.fail("no command line"), signIn });
+    const count = (name: string) => mock.requests.filter((r) => r.params["name"] === name).length;
+    assert.deepEqual([count("t3_project_list"), count("t3_thread_list"), count("t3_thread_read")], [1, 5, 10], "450 threads, 10 running, 20 recorded children finished");
+  } finally {
+    await mock.close();
   }
 });
 
