@@ -5,7 +5,7 @@
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { blobMap } from "./kept.js";
 import { join } from "node:path";
-import { GitError } from "./numbers.js";
+import { FETCH_TRIES, GitError, refLocked } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
@@ -176,19 +176,33 @@ function localOnly(b: BranchSpec, why: string): string {
 }
 
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
-export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string };
+export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote was reached, but the ref here stayed locked. */ readonly locked?: true };
+
+/** The one fetch of the branch into its tracking ref, run again while another process here is moving that ref. `LC_ALL=C` fixes Git's words, which are matched. */
+function* fetchRefG(b: BranchSpec): Gen<GitStepOut> {
+  for (let tries = 1; ; tries++) {
+    const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+    if (f.status === 0 || tries >= FETCH_TRIES || !refLocked(f.stderr)) {
+      return f;
+    }
+  }
+}
+
+/** A failed fetch: the remote has no such branch, or it couldn't be done. */
+const fetchFailed = (f: GitStepOut): FetchResult =>
+  fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout), ...(refLocked(f.stderr) ? { locked: true as const } : {}) };
 
 function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   // The config file says whether `origin` is there, with no process (0152/I); an unusual config asks Git.
   if (originUrlByFiles(root) === null && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  // One round trip (0152/F): the fetch tells an absent branch by Git's own message (`LC_ALL=C` fixes its words), where `ls-remote` then `fetch` was two.
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  // One round trip (0152/F): the fetch tells an absent branch by Git's own message, where `ls-remote` then `fetch` was two.
+  const f = yield* fetchRefG(b);
   if (f.status === 0) {
     return { state: "present" };
   }
-  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchFailed(f);
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -629,6 +643,9 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
       const lines = block.split(/\r?\n/);
       const path = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
       if (path !== undefined && lines.includes(`branch ${local(b)}`)) {
+        if (remoteOnly) {
+          return { local: null, remote: row(tracking(b))?.[1] ?? null, worktree: path };
+        }
         throw checkedOut(b, path);
       }
     }
@@ -638,16 +655,18 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
 
 /** `fetchBranchG` for a write: one process when the fetch works; the remote is asked what is wrong only when it fails. */
 function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
-  // `LC_ALL=C`: Git's message for a branch the remote doesn't have is matched below.
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  const f = yield* fetchRefG(b);
   if (f.status === 0) {
     return { state: "present" };
   }
   if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchFailed(f);
 }
+
+/** A write that must reach the remote while a ref here stays locked: the remote is there, so this isn't offline. */
+const refStuck = (b: BranchSpec, why: string): GitError => new GitError(`${b.what} can't be brought up to date: ${why}. Another git process here holds the ref, or left its .lock file behind: run the command again, and remove that file if no git process is running. Nothing was changed.`);
 
 /** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
@@ -686,12 +705,41 @@ export class NotPushedError extends GitError {
   }
 }
 
+/**
+ * Whether a push of `ref` lost a race, from its `--porcelain` output: the tip moved, or someone else created the branch. It is then fetched and
+ * redone. `[rejected]` (fetch first, non-fast-forward) is Git's own check here; the server says it as `[remote rejected]`, in the words of its
+ * version, GitHub's with `cannot lock ref '…': ` in front. Any other `[remote rejected]` (a declining hook, a protected branch, a lock file left
+ * on the server) is final.
+ */
+export const lostRace = (stdout: string, ref: string): boolean =>
+  stdout.split(/\r?\n/).some(
+    (line) =>
+      line.startsWith("!") &&
+      line.includes(ref) &&
+      (line.includes("[rejected]") || /\((?:failed to update ref|incorrect old value provided|(?:cannot lock ref '[^']*': )?(?:reference already exists|is at [0-9a-f]+ but expected [0-9a-f]+))\)/.test(line)),
+  );
+
+/** Why a push was given up, with the server's own words: its last `remote: error:` line, else what stands beside `[remote rejected]`. */
+function pushFailure(pushed: GitStepOut, raced: boolean): string {
+  const said =
+    /^remote: (?:error|fatal): (.*?)\s*$/.exec(pushed.stderr.split(/\r?\n/).findLast((l) => /^remote: (?:error|fatal): /.test(l)) ?? "")?.[1] ??
+    /\[remote rejected\] \((.*)\)\s*$/m.exec(pushed.stdout)?.[1];
+  if (raced) {
+    return `the push was refused ${TRIES} times${said === undefined ? "" : `: ${said}`}`;
+  }
+  const line = reasonLine(pushed.stderr || pushed.stdout);
+  return `the push failed: ${line.startsWith("error: failed to push") ? (said ?? line) : line}`;
+}
+
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   for (let attempt = 1; ; attempt++) {
     const fetched: FetchResult = push ? yield* fetchForWriteG(b) : { state: "offline", why: "not pushed" };
     const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
     if (worktree !== undefined && (fetched.state !== "present" || remote === null)) {
+      if (fetched.state === "offline" && fetched.locked === true) {
+        throw refStuck(b, fetched.why);
+      }
       const why = fetched.state === "offline" ? `can't reach ${REMOTE} (${fetched.why})` : `${REMOTE} has no ${b.branch}`;
       throw new NotPushedError(b, why, worktree);
     }
@@ -707,6 +755,9 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     checkHeld(`${b.lock}.lock`);
     if (fetched.state === "offline") {
       if (options.mustPush === true) {
+        if (fetched.locked === true) {
+          throw refStuck(b, fetched.why);
+        }
         throw new NotPushedError(b, `can't reach ${REMOTE} (${fetched.why})`);
       }
       yield* moveLocalG(b, commit, l);
@@ -722,10 +773,9 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
     }
-    // `[rejected]` (fetch first, non-fast-forward) is a moved tip: fetch and redo. A tip that moved during the push (`failed to update ref`, `incorrect old value provided`), or a branch someone else created during it (`reference already exists`), is redone too; any other `[remote rejected]` (a declining hook, a protected branch) is final.
-    const moved = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && (line.includes("[rejected]") || /\((failed to update ref|incorrect old value provided|reference already exists)\)/.test(line)) && line.includes(local(b)));
+    const moved = lostRace(pushed.stdout, local(b));
     if (!moved || attempt >= TRIES) {
-      const why = moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`;
+      const why = pushFailure(pushed, moved);
       if (worktree !== undefined || options.mustPush === true) {
         throw new NotPushedError(b, why, worktree);
       }

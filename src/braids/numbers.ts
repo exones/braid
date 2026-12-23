@@ -29,6 +29,15 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
+/** How many times a fetch that lost a ref's lock to another process here is run. */
+export const FETCH_TRIES = 5;
+
+/**
+ * Whether a fetch failed on a ref of this clone that another Git process was moving (the board, another `braid`): the remote was reached, so
+ * the fetch is run again and never read as offline (0191/A). The words are Git's own (`LC_ALL=C`), older and newer.
+ */
+export const refLocked = (stderr: string): boolean => /cannot lock ref|incorrect old value provided|reference already exists|unable to create '[^\n]*\.lock'/i.test(stderr);
+
 /** Brings remote-tracking branches up to date when the repository has a remote; what went wrong, or null. */
 export function fetchProblem(root: string): string | null {
   if (!isRepository(root)) {
@@ -38,7 +47,11 @@ export function fetchProblem(root: string): string | null {
   if (remotes.status !== 0 || remotes.stdout.trim() === "") {
     return null;
   }
-  const r = git(root, ["fetch", "--all", "--quiet"]);
+  const fetch = () => gitSync(root, ["fetch", "--all", "--quiet"], { maxBuffer: GIT_MAX_BUFFER, env: { LC_ALL: "C" } });
+  let r = fetch();
+  for (let tries = 1; r.status !== 0 && refLocked(r.stderr) && tries < FETCH_TRIES; tries++) {
+    r = fetch();
+  }
   if (r.status === 0) {
     return null;
   }
