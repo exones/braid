@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-23T23:56:49.115Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-23T23:57:13.953Z",
+      "by": "pm",
+      "text": "Live check passed at 2de2f641 and CI is green on both systems: I recommend A, merge PR #736 at 2de2f641. It is yours because it rewords two skills: agents put nothing private in what they commit or post, and the reviewer blocks on private details in added text. Known gaps (strand titles, thread names, a few false refusals) come as a small fix afterwards."
     }
   ]
 }
