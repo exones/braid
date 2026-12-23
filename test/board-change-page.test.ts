@@ -178,3 +178,53 @@ test("the card of a programme's Close says that another answer reopens it, and t
   assert.equal(Change.fieldHint(0, false), "The new answer, in one line");
 });
 
+
+test("a kept text is shown by the line or by its late card, never by neither: recorded with text kept, before and after the 2 minutes", () => {
+  const closed = new Map([[KEY, { by: "user", answer: "A. Half-up", outcome: null }]]);
+  for (const press of ["A", "dismiss", "ack"]) {
+    // Typed while the answer was on its way, or before Dismiss or Acknowledge: the text stays.
+    const list = [kept({ send: "one more thing" })];
+    const sent = { project: "p", handle: "calm-otter-7k2m", press, label: press, started: 0, phase: "sent", note: null, gone: null };
+    for (const [now, line] of [[1_000, true], [1_000 + sends.KEPT_MS - 1, true], [1_000 + sends.KEPT_MS, false]] as const) {
+      const state = sends.settle(sends.settle([sent], new Set(), 1_000), new Set(), now);
+      const lines = sends.noticesOf(state, list, null, closed, ["p"]).length;
+      const cards = sends.lateOnes(list, new Set(), state, closed).length;
+      assert.deepEqual([lines, cards], line ? [1, 0] : [0, 1], `${press} at ${now}`);
+    }
+  }
+  // A project that isn't shown has no card, so its line stays.
+  const failed = { project: "p", handle: "calm-otter-7k2m", press: "A", label: "A", started: 0, phase: "failed", note: "no", gone: 1 };
+  assert.equal(sends.noticesOf([failed], [kept()], null, new Map(), ["p"]).length, 0);
+  assert.equal(sends.noticesOf([failed], [kept()], null, new Map(), ["other"]).length, 1);
+});
+
+test("a refusal marks only the text that was sent", () => {
+  const typedSince = [kept({ send: "typed meanwhile" })];
+  assert.deepEqual(sends.markRefused(typedSince, KEY, "Half-up, but log it", "the board said no"), typedSince);
+  assert.equal(sends.markRefused([kept()], KEY, kept().send, "the board said no")[0].refused, "the board said no");
+});
+
+test("a change card's draft that the record shows as the answer goes away, also one left by a reload", () => {
+  const draft = kept({ change: true, question: null, send: "B", label: "B · Banker's", option: true });
+  assert.deepEqual(sends.arrivedTexts([draft], new Map([[KEY, { by: "user", answer: "B. Banker's", outcome: null }]])), [draft]);
+  assert.deepEqual(sends.arrivedTexts([draft], new Map([[KEY, { by: "user", answer: "A. Half-up", outcome: null }]])), []);
+  assert.deepEqual(sends.arrivedTexts([draft], new Map()), []);
+});
+
+test("after a failed write the next one rereads the store first, and keeps this tab's unwritten text", () => {
+  const held = new Map<string, string>();
+  let full = false;
+  const storage = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error("full"); held.set(k, v); } };
+  const [a, b] = [sends.unsentStore(() => storage), sends.unsentStore(() => storage)];
+  const named = (handle: string): any => kept({ handle, send: handle });
+  b.change((now: any) => sends.keepUnsent(now, named("gone-later-aaaa")));
+  full = true;
+  a.change((now: any) => sends.keepUnsent(now, named("unwritten-bbbb")));
+  full = false;
+  // The other tab discards its text and types another.
+  b.change((now: any) => sends.dropUnsent(now, "p/gone-later-aaaa"));
+  b.change((now: any) => sends.keepUnsent(now, named("other-tab-cccc")));
+  a.change((now: any) => sends.keepUnsent(now, named("mine-dddd")));
+  assert.deepEqual(a.list().map((u: any) => u.send).sort(), ["mine-dddd", "other-tab-cccc", "unwritten-bbbb"]);
+  assert.deepEqual(sends.unsentStore(() => storage).list().map((u: any) => u.send).sort(), ["mine-dddd", "other-tab-cccc", "unwritten-bbbb"]);
+});
