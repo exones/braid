@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T05:15:39.739Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T05:16:44.060Z",
+      "by": "pm",
+      "text": "A. A path that starts with ~ passes; a full home folder path is still refused. The words inside a ~ path still go through the other checks (user names, host and Tailscale names, addresses, private names), and a test shows that.",
+      "reason": "let ~ paths pass, because ~ names nobody and the refusal itself tells agents to write it, instead of refusing them and leaving no way to name a folder; easy to tighten later"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T05:16:44.061Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
