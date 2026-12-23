@@ -28,6 +28,7 @@ Expected size: about 200 lines in 5 files.
 - For that to be true, braid deletes the checked folder itself in a fixed order: the checks as today, then the folder's `.git` file, then the rest, then the record. A stop at any point after the checks then leaves the state 0097/B finishes. A worktree with submodules can't be finished that way today: keep `git worktree remove` for it, or say in report.md what was chosen and why.
 - `src/commands/clean.ts`: `memoT3` and `noting` pass the runner's options (`signal`) on; today they drop them, so a `t3` process already running isn't stopped when the T3 read hits its limit (0097/I's review).
 - The T3 answers a dry run got over the sign-in are kept when the 20 s budget runs out, and no thread is asked twice; today they are thrown away and the `t3` command line starts over (`readSignedIn` in `src/t3/read.ts`; found by the worker of #732). The reads of recorded threads after it get a total limit too. Each checkout kept because its thread wasn't reached is named with that reason, never silently (the PM, 2026-12-23).
+- From the live check of #732 (the PM, 2026-12-23): `docs/cli.md` says a link counts "whatever it points at", which isn't true for a new folder that holds only a junction; correct the sentence to what the code does. T3 calls already running when clean's 60 s limit is reached add up to 28 s: they end at the limit too.
 - Shared: `src/braids/remove-worktree.ts` (clean, and every other caller of `removeWorktree`).
 
 ## Already decided
