@@ -24,6 +24,25 @@
       "at": "2026-12-23T21:42:42.039Z",
       "by": "pm",
       "text": "A, merge PR #729 at 2b527feac (it changes the PM's skill, so the merge is yours). Review clean, CI green; no PM has followed the written rule yet, but the SFIL PM works this way already. 0196/B later replaces most of it: the board then does the copying."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T21:44:57.855Z",
+      "by": "user",
+      "text": "A. Yes, merge (the user, in chat: \"Cheerful banana yes\"). Merged by the PM over REST."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:44:57.856Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T21:44:57.856Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
