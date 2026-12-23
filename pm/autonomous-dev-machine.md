@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "Sweep #3 triage, then the release candidate ideas to the user; 0097 early PR to live-check"
+next: "Free until 09:00: merge the 0097 early PR, 0187 final and 0190 early PR after live checks; skill PRs wait for the user"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -100,7 +100,7 @@ rows:
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | queued
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
-  - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
+  - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | running
   - P91 | - | A Node version policy: the CLI says at start what it needs | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
 queue:
@@ -1104,3 +1104,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user answered muddy-ladder-52ne D: nothing now for GitHub issues and Jira. No row; the ideas (7zbv, 0udy(4), gwwt) stay in the inbox for after the release.
 - 2026-12-23: autonomy: none → free until 2026-12-23T09:00:00+01:00 then steady, by the user
 - 2026-12-23 01:10: the user: "I'm out for the night, you are in free mode, please make all the decisions that you possibly can, and especially if they are quite easy to roll back." Preset free until 09:00, then steady (their words give no end; the PM chose the morning). Still the user's: merges of PRs that change skills, AGENTS.md, CLAUDE.md or BRAID.md (hard limit), a third fix round, publishing, tags, releases, repository settings. Decided: golden-wagon-eaxf A (0191, the record branch moves by itself, old branch kept); 0192 starts now with its code, its skill lines last, after 0093/A; limit 9 for it, because it is the cure for the overloaded PC.
+- 2026-12-23 01:20: 0192 taken and started (code first, skill lines last or as a second PR). Coordinators of 0097, 0187, 0088, 0190 and 0135 told about free mode. 0190/C merged into its braid branch (#667, 0cb1466b); its token handling is on the live check's list.
