@@ -12,12 +12,19 @@
   "doneWhen": "pr:709",
   "pr": 709,
   "head": "8fee6cc0b432607652a1cdae0863dfac105428ce",
-  "eta": null,
+  "eta": "2026-12-23T14:15:23.673Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-23T12:14:29.743Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-23T12:15:23.673Z",
+      "by": "pm",
+      "text": "2026-12-23T14:15:23.673Z",
+      "reason": "The live check starts once #678 is in main, #709 still merges with it, and the PC is quiet"
     }
   ]
 }
