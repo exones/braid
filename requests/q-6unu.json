@@ -1,0 +1,26 @@
+{
+  "code": "q-6unu",
+  "item": "0097/L",
+  "kind": "decision",
+  "text": "Reword the first box of 0097/L (Queue, release and hold look up only the PRs they need, #725): GitHub calls grow with the items a command decides about, not with the project, instead of a fixed number?",
+  "context": "Project braid, programme of the board and its commands. Strand 0097/L (Queue, release and hold look up only the PRs they need), PR #725 into the braid branch, not into main. In a large project, commands such as queue, release, launch and clean ran for minutes because they asked GitHub about every old PR of the project.\n\nWhy this is asked: the first Completion box promises \"at most a fixed number of gh calls\". The review showed that a fixed limit is unsafe for a command that decides something: in a big project the limit could leave out the very item being decided about, and a merged item would read as not merged. So the worker removed the limit for those commands. The box is no longer true as written, and a changed box is the user's to confirm.\n\nProposed box: these commands ask GitHub only about the braids they decide about and what those depend on, so the number of calls doesn't grow with the rest of the project. A command that decides makes one query per 50 such items and leaves none out; a command that only prints makes at most 8 single calls or 4 queries and names what it left out.\n\nIn practice: a command about one braid makes a few calls, whether the project has 20 or 2000 old items. Holding a whole programme with 200 items not yet known as merged makes about 4 queries, the first time only, since merged PRs are kept on disk.\n\nChecked: the review of the code. The full test suite isn't green yet: four new tests failed on Ubuntu and are being looked into. The PR merges only when the review passes and the suite is green on both systems. The answer unblocks that merge and, after it, 0097/E (The board answers at once after a start and on a refused action).",
+  "options": [
+    "Reword the box",
+    "Keep a fixed number"
+  ],
+  "words": "little chair",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T20:24:02.015Z",
+      "by": "coordinator"
+    }
+  ]
+}
