@@ -3,7 +3,7 @@ id: '0097/E'
 title: "The board answers at once after a start and on a refused action"
 status: Planned
 labels: ["kind:story", "tier:M", "experiment"]
-dependencies: []
+dependencies: ["0097/C", "0097/D"]
 order: 50
 ---
 
@@ -11,7 +11,7 @@ order: 50
 
 Right after the board starts, `/` and `/api/projects` answer within 1 s, with whatever the board has, instead of waiting for each project's first read (today 9.4 s and 60 s). A board action that will be refused ("already answered", "the PR isn't open") says so within 1 s from the board's snapshot, not after 32 to 45 s. An accepted `answer` finishes at least twice as fast as today's 22 to 27 s.
 
-Expected size: about 300 lines in 5 files.
+Expected size: about 300 lines in 5 files, without the lock waits; if they take more than about 150 lines, stop and propose a strand of their own.
 
 ## Start here
 
@@ -27,6 +27,7 @@ Expected size: about 300 lines in 5 files.
 - An action first checks what the board's last snapshot already knows (the request is answered, the PR isn't open) and refuses at once; the full check still runs when the snapshot can't decide.
 - The `answer` action's wake goes over the sign-in when signed in (as 0097/A does for the CLI) and doesn't hold the reply once the answer is recorded, if the page doesn't need the wake's result to show (check what it shows from `woken` and `wake`).
 - The synchronous git calls left in the request writes that actions run become asynchronous (0097/D's report.md lists them; 0097/C held those files).
+- No action waits synchronously for the `braid-requests` lock, or a programme's plan lock, while an asynchronous write of the same process may hold it: both then hang for up to 60 s and the action fails with "is locked". On main that can happen to Hold, Go, Release, queue moves, Backlog and Drop against the Done recorder, wake marks, T3 requests, reminders, answer and close (0097/D's report.md lists every waiter and holder; its snooze worker is one way out).
 - `braid backlog` and the board's held moves (`src/board/held-moves.ts`) read T3 through `readSnapshot` with the default sign-in, like the other commands (leftover z7y0).
 - Shared: the board's action endpoints (`/api/action/*`), used by the page.
 
@@ -50,6 +51,8 @@ Expected size: about 300 lines in 5 files.
   Proof: the step timings before and after in report.md, five answers each side on an isolated board with its own scratch record branch, the same load band (readiness table); today's 22 to 27 s is the reference, the before side is re-measured.
 - [ ] `braid backlog` reads T3 over the sign-in when signed in, and no action runs a synchronous git call
   Proof: a test through the backlog command with no runner given sees the signed-in read; a test with `spyOnGit` over `answer`, `merge` and `order` finds no synchronous call; both fail on main.
+- [ ] No board action hangs on a record or plan lock that the board's own process holds
+  Proof: for each waiter in 0097/D's list, a test runs it while an asynchronous write of the same process holds the lock; it finishes and the event loop keeps running; it fails on main for at least Hold and a queue move.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
