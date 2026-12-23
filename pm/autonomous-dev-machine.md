@@ -106,7 +106,7 @@ rows:
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | planned
 queue:
   - 0193 2026-12-22T23:40:47.229Z
-autonomy: free until 2026-12-23T09:00:00+01:00 then steady
+autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
 
@@ -1251,3 +1251,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: disk C: at 28 GB, under the limit for new checkouts. everix4's `braid clean` keeps nearly all finished checkouts ("T3 could not be read"); likely the shared time limit, #715 should end it (0097 confirms). PM gave the sfil-v5 PM a safe way by thread record until then; 0187 and 0190 clean their finished strands by id.
 - 2026-12-23: 0100 (braid init and braid skills install) planned, A to F; P91 becomes 0100/C. The plan and its four choices are with the user (tall-pencil-wx4b, PM: 1A 2A 3A 4A). PM: 0100/D needs braid doctor (0088/H), which comes to main with #706; 0100/E after 0093; the new CI jobs become required with 0102.
 - 2026-12-23: the user: merge #723 (lucky-dolphin-b41l A): merged by the PM, 81e1f8f4 (over REST: GitHub's GraphQL limit was used up for a moment). Install after #715. 0097/M (everyday reads) and 0097/N (fewer trips per write) added. The user: polite-table-jgtl B, change something in 0196's plan; asked what. Disk: 40 GB free after 60 finished checkouts were removed.
+- 2026-12-23: autonomy: free until 2026-12-23T09:00:00+01:00 then steady → free until 2026-12-24T07:00:00+01:00 then steady, by the PM
