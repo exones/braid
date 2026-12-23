@@ -20,28 +20,38 @@ On 2026-12-23 one PM had 58 messages waiting, the oldest over 8 hours old. Its f
 
 ## Change
 
-One new item in "Running", at most about 130 words, in the skill's own style. It says:
+One new item in "Running", as close to 130 words as possible and at most about 160, in the skill's own style. It says:
 
-- **When:** at a wake, when more than about 10 messages wait in the PM's own queue, or when the user or the board asks for it.
-- **How:** note the start time and list the whole queue. The user's messages first. Then the rest by braid, acting only on each braid's newest state, after a look at what is still open. Decisions and merges keep their usual rules.
-- **Cancel** only what was read in full and dealt with, or needs nothing; never a message of the user's before it is acted on and answered. What is unsure stays in the queue.
-- **What arrived meanwhile:** messages keep coming during the sweep. List again and deal with those newer than the start time in the same way, until a pass finds nothing new (at most three passes; the rest comes in the normal way).
-- **End** with one summary for the user: the start time, how many were handled, how many came in since, what was decided, what waits for the user, what was left.
-- **Prevent:** a short command (an answer, a plan line, a request) is run in the PM's own turn, not by a helper, because each helper's report is a turn of its own and goes ahead of the queue.
+- **When:** at every wake where more than one message waits in the PM's own queue, all of them together in this turn; also when the user or the board asks.
+- **How:** note the start time. The user's messages first. Then the rest by braid, acting only on each braid's newest state, after a look at what is still open. Decisions and merges keep their usual rules.
+- **Cancel:** read a message in full, write it to a worklist file (run id, sender, what it asks, state; the user's messages in their exact words, at the top), then cancel it from the queue at once and work from the file. A message not read in full stays in the queue. The file lies where a compaction or a fresh session finds it, never in a commit; a hand-off names it while it has open entries. After a compaction the PM goes on from the file.
+- **What arrived meanwhile:** before ending, list the queue once more and take in the user's messages and anything that changes an answer just given. The rest waits for the next turn, which again takes everything together. No repeated passes.
+- **End** with one summary for the user.
+- **Prevent:** a short command (an answer, a plan line, a request) is run in the PM's own turn, not by a helper.
+- **Still growing:** when the queue is longer at the end of a turn than at its start, two turns in a row, the PM says so to the user in one line, with a proposal (fewer braids at once, or fewer messages from a named sender).
 
 Nothing else in the skill changes. No code.
 
+The PM changed this on 2026-12-23, after the brief was written (log, `Decided:`): when (every wake, not above 10), what arrived meanwhile (one more look, not up to three passes), still growing (new), cancel (after writing to the file, not after dealing with it) and the length (was at most about 130 words).
+
+## Plan
+
+Add item 9 "Clear your queue" to "Running" in `.agents/skills/braid-pm/SKILL.md`; read it against the other Running items, "Fast lane", "Answering coordinators", "The digest", "Provider limits", "Hold", "Resuming" and the hand-off reference; write `report.md`; `braid check`; PR into `main`. No local tests or builds.
+
 ## Already decided
 
-- The user, 2026-12-23: "A, start now", for the skill rule first and the board part as a braid of its own (idea 2026-12-23-ak0f). On what arrives meanwhile: "when you start the sweep, the Q messages continue to accumulate, and you should still read those that arrived after you started the sweep", with the start time noted at the beginning.
+- The user, 2026-12-23: "A, start now", for the skill rule first and the board part as a braid of its own (idea 2026-12-23-ak0f). On what arrives meanwhile: "when you start the sweep, the Q messages continue to accumulate, and you should still read those that arrived after you started the sweep", with the start time noted at the beginning. Now met by the second look before ending and the next turn taking everything together (the PM, 2026-12-23; "What arrived meanwhile").
 - For the whole programme: "don't overblow skills".
 - It is a skill change the user asked for; the user merges it.
 
 ## Completion
 
-- [ ] The new item is in `.agents/skills/braid-pm/SKILL.md` and says the six points above in at most about 130 words. Proof: the diff.
-- [ ] No other rule of the skill contradicts it. Proof: the review names the items it was read against.
-- [ ] CI is green on Windows and Ubuntu at the final head. Proof: the run's link.
+- [x] The new item is in `.agents/skills/braid-pm/SKILL.md` and says the points under "Change" in at most about 160 words.
+  Proof: the diff.
+- [ ] No other rule of the skill contradicts it.
+  Proof: the review names the items it was read against.
+- [ ] CI is green on Windows and Ubuntu at the final head.
+  Proof: the run's link.
 
 ## Impact
 
