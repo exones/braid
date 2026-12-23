@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-23T02:06:25.610Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-23T02:07:15.258Z",
+      "by": "pm",
+      "text": "A. Push it.\nBefore the push, run the build and the page tests that touch the programme's details, one test process at a time. In the early PR's text, name the resolved line, so its reviewer looks at it, and the seven files that merged by themselves.\nOpen the early PR from a branch of its own at that commit, not from the braid branch: this repository deletes a head branch at the merge, and GitHub then moves strand PRs onto main.",
+      "reason": "push the coordinator's one-line resolution, because it keeps both changes and CI and the PR's own review check the merged code, instead of a worker for one line"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-23T02:07:15.260Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
