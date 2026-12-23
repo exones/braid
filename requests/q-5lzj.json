@@ -1,0 +1,19 @@
+{
+  "code": "q-5lzj",
+  "item": "0190",
+  "kind": "question",
+  "text": "local tests are stopped on the user's word; checking at 13:21 that 0190/L's last run has ended",
+  "words": "thirsty cactus",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "self",
+  "doneWhen": "time:2026-12-23T12:21:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T12:03:27.456Z",
+      "by": "coordinator"
+    }
+  ]
+}
