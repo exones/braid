@@ -21,11 +21,11 @@ import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import { t3Note, type T3Runner } from "../board/t3.js";
-import { startBranch, target } from "./start.js";
+import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
-const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
+const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] [--decision <text>] [--time-box <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
 /** The role's key in BRAID.md `models`, its `delegate_task` role, isolation, title role and skill. */
 const ROLES = {
@@ -38,7 +38,8 @@ const ROLES = {
 
 /** The most fast-lane fixes in flight under one PM thread. */
 export const FAST_LANE_CAP = 3;
-const FAST_REFERENCE = ".agents/skills/braid/references/fast-lane.md";
+/** The sprinter reads the braid skill's fast-lane reference by skill, not by a repository path that other projects lack. */
+const FAST_REFERENCE = "the braid skill's fast-lane reference (references/fast-lane.md in the braid skill folder)";
 
 export interface LaunchOptions {
   /** The provider caches folder, as `braid limits` reads it. */
@@ -64,6 +65,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     pr: { type: "string" },
     focus: { type: "string" },
     question: { type: "string" },
+    decision: { type: "string" },
+    "time-box": { type: "string" },
     child: { type: "string" },
   });
   const role = str(values, "role");
@@ -97,6 +100,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   }
   // A started braid standing in its programme's line starts no new worker until the PM's continue takes it out (0171, decision 4).
   if (role === "worker") {
+    // A held braid is refused as held, naming the hold, before the line's own refusal, which would not say why (0187/C, ro45).
+    refuseHeld(root, number);
     const refusal = lineRefusal(root, number, opts.gh ?? runGh);
     if (refusal !== null) {
       throw new UsageError(refusal);
@@ -150,7 +155,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", opts.src));
+    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", { ...(opts.src ?? {}), braidOf: number }), root);
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
@@ -163,7 +168,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   } else {
     task = [
       `You are a braid researcher for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
-      `Question: ${need("--question <text>", str(values, "question"))}. Decision it feeds: the plan of ${id}. Time box: 20 minutes. Source ids start at S1.`,
+      `Question: ${need("--question <text>", str(values, "question"))}. Decision it feeds: ${str(values, "decision") ?? `the plan of ${id}`}. Time box: ${str(values, "time-box") ?? "20 minutes"}. Source ids start at S1.`,
     ].join("\n");
   }
 
@@ -234,14 +239,17 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
   if (thread === undefined || thread === "") {
     throw new UsageError(`braid launch --role sprinter needs --thread <the PM's thread id>; nothing was started`);
   }
-  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone.
-  const braids = live(root, loadKnownBraids(root), gh);
-  const inFlight = [
+  const fixes = [
     ...new Set(
       loadReviews(root)
         .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
         .map((r) => r.id),
     ),
+  ];
+  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone. Only the fixes are read.
+  const braids = live(root, loadKnownBraids(root).filter((b) => fixes.includes(b.number)), gh);
+  const inFlight = [
+    ...fixes,
   ].filter((fixId) => {
     // A dropped fix frees its slot like a merged one (0162/A): `finished`.
     const b = braids.find((x) => x.number === fixId);

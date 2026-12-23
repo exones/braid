@@ -7,7 +7,7 @@ Signed in to T3, `next`, `start`, `launch`, `drop`, `accept` and `clean` now fin
 - **One whole list (faults 1 and 2).** The signed-in read lists the project once: any status, settled or not, subagents included (`listProject`). A finished recorded child is answered from its row, with no read, so `accept` no longer refuses. A child that is `completed` with a background task or blocked on a thread wait, and a settled worker, are in the list and judged by the same `working` rule as before. A recorded thread that is in no list is read by its id.
 - **Thread titled for another braid (fault 3).** `next`, `start`, `launch` and `drop` find a running thread that works in the item's checkout whatever its title, signed in and by the command line.
 - **A list cut off after 100 pages (fault 4)** is an error in `pages`, so no reader takes a part for the whole.
-- **Unread is said.** A thread T3 refuses to show is unread; "no such thread" is an answer. `accept` refuses, `next`, `start`, `launch` and `drop` go on as `main` does and name the thread, and `clean` treats the whole read as "T3 could not be read". `start` was silent before.
+- **Unread is said.** A thread T3 refuses to show is unread; "no such thread" is an answer. `accept` refuses, `next`, `start` and `launch` go on as `main` does and name the thread, `drop` refuses too since the merge with `main` in #715, and `clean` treats the whole read as "T3 could not be read". `start` was silent before.
 - **Running sprinter.** `braid drop <n>` had stopped seeing a running sprinter since 0097/A (the CLI reads T3 over the sign-in); it finds it again.
 - **Why clean has no thread list** (asked for while I worked). `braid clean <id>` said only "no thread list over the sign-in". It now adds the reason: access is `cli`, not signed in, expired, sign-in unreadable, refused, no answer in time, unreachable, an error (its code only), an empty list, or a cut-off one. T3's own text is never shown, as it can name a path or address.
 
@@ -19,7 +19,8 @@ In every other cell of the state × command table the answer is `main`'s (`run/t
 | --- | --- | --- | --- | --- |
 | Recorded child, its read refused | `accept` | goes on | refuses, unread | unread is never "nothing runs" |
 | Recorded child, its read refused | `clean` | removes its checkout | keeps it, unread | the same |
-| Recorded child, its read refused | `next`, `start`, `launch`, `drop` | go on silently | go on and name the thread | the same |
+| Recorded child, its read refused | `next`, `start`, `launch` | go on silently | go on and name the thread | the same |
+| Recorded child, its read refused | `drop` | goes on silently | refuses and names the thread, unless `--force` (since #715) | the same |
 | Top-level thread running, its read refused | `clean` | removes | removes, with a note | known gap, below |
 
 Signed in, a child the list shows finished needs no read, so there a refusal changes nothing for the first five commands.

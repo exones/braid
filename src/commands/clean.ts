@@ -454,10 +454,10 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       lines.push(`keep the record of ${label}: PR #${pr} merged today, and the programme's Sprinters section shows it until tomorrow`);
       continue;
     }
-    // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (0097/J).
+    // Only T3 saying it has no such thread lets a record go: with no answer it is kept (0170/B, v0sg), and its checkout with it, since the child may work in it (lflg, 0097/J).
     const silent = () => {
-      // "Its checkout" only where a folder stays: a record may name none, or one that is gone.
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so ${r.folder != null && existsSync(r.folder) ? "its checkout" : "the record"} is kept`);
+      // "With its checkout" only where a folder stays: a record may name none, or one that is gone.
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept${r.folder != null && existsSync(r.folder) ? ", with its checkout" : ""}`);
       named(r.folder ?? r.kept?.folder, "kept");
     };
     if (unanswered.has(r.thread)) {

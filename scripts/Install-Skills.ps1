@@ -27,14 +27,23 @@
 # braid had disabled is enabled first. After a failure the task is not started,
 # so never on a half-built install, and the error says whether the board still
 # runs or the task is disabled, with the schtasks commands that start it with any
-# braid. No other task, board or process is touched.
+# braid. Right before `npm install -g`, processes that run the installed
+# package's own cli.js (found beside the `braid` on PATH) would keep the package
+# folder in use: one left serving the board after the stop is stopped with its
+# children, any other braid command is waited for (-WaitSeconds, then the install
+# goes on), and a failed `npm install -g` is tried twice more (-RetrySeconds
+# apart) before it fails, naming the processes still in the way. No checkout's
+# board, other task or other process is touched. A child counts only if it was
+# created no earlier than its parent (a reused id can name a dead parent), and
+# each process is read again right before its stop: when in doubt, it is left.
 # Without -Ref it runs `git fetch origin main` and installs origin/main, never
 # the local main, which can be stale. -Ref origin/<branch> fetches that branch
 # first and a failed fetch stops the install; any other ref (a local branch, a
 # tag, a commit) is installed as it is.
 # -ListTargets prints the target folders and exits before any git, npm or file
-# work (a test seam: it cannot install). -SkipCli leaves the CLI alone. -NpmCommand, -BraidCommand and -SchtasksCommand
-# are test seams.
+# work (a test seam: it cannot install). -SkipCli leaves the CLI alone. -NpmCommand, -BraidCommand, -SchtasksCommand,
+# -ProcessListCommand (prints objects with Id, ParentId, CommandLine, Created) and -ProcessStopCommand (takes a process id,
+# throws when it can't stop it) are test seams.
 #Requires -Version 7.6
 [CmdletBinding()]
 param(
@@ -46,7 +55,11 @@ param(
   [switch]$ListTargets,
   [string]$NpmCommand = 'npm',
   [string]$BraidCommand = 'braid',
-  [string]$SchtasksCommand = $(if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32/schtasks.exe' } else { 'schtasks' })
+  [string]$SchtasksCommand = $(if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32/schtasks.exe' } else { 'schtasks' }),
+  [int]$WaitSeconds = 120,
+  [int]$RetrySeconds = 15,
+  [string]$ProcessListCommand,
+  [string]$ProcessStopCommand
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,6 +130,146 @@ function Write-Stopped {
   if ($Lines) { Write-Output ($Lines -join "`n") }
   if ($script:Board -eq 'disabled') {
     Write-Output "the board task is disabled until this script starts it again; if the script is interrupted, start it with: $StartByHand"
+  }
+}
+
+# A creation time as UTC ticks; $null when it isn't known.
+function ConvertTo-CreationTick {
+  param($Value)
+  if ($Value -is [datetime]) { return $Value.ToUniversalTime().Ticks }
+  return $null
+}
+
+# Every process (with -Id, that one) as Id, ParentId, CommandLine and Created; none when the list can't be read
+# (the install then just runs, and nothing is stopped).
+function Get-ProcessTable {
+  param([Nullable[int]]$Id)
+  try {
+    if ($ProcessListCommand) {
+      return @(& $ProcessListCommand | Where-Object { $null -eq $Id -or $_.Id -eq $Id } | ForEach-Object {
+          [pscustomobject]@{ Id = [int]$_.Id; ParentId = [int]$_.ParentId; CommandLine = [string]$_.CommandLine; Created = ConvertTo-CreationTick $(if ($_.PSObject.Properties['Created']) { $_.Created }) }
+        })
+    }
+    if ($IsWindows) {
+      $query = @{ ClassName = 'Win32_Process'; Property = 'ProcessId', 'ParentProcessId', 'CommandLine', 'CreationDate' }
+      if ($null -ne $Id) { $query.Filter = "ProcessId = $Id" }
+      return @(Get-CimInstance @query | ForEach-Object {
+          [pscustomobject]@{ Id = [int]$_.ProcessId; ParentId = [int]$_.ParentProcessId; CommandLine = [string]$_.CommandLine; Created = ConvertTo-CreationTick $_.CreationDate }
+        })
+    }
+    $found = if ($null -ne $Id) { Get-Process -Id $Id -ErrorAction SilentlyContinue } else { Get-Process }
+    return @($found | ForEach-Object {
+        # Another user's start time may be refused.
+        $started = try { $_.StartTime } catch { $null }
+        [pscustomobject]@{ Id = $_.Id; ParentId = $(if ($_.Parent) { $_.Parent.Id } else { 0 }); CommandLine = [string]$_.CommandLine; Created = ConvertTo-CreationTick $started }
+      })
+  } catch {
+    Write-Output "install-skills: the running processes can't be listed: $_" | Out-Host
+    return @()
+  }
+}
+
+# Where the installed package's cli.js can be, beside the `braid` on PATH: npm's
+# global folder on Windows and elsewhere, and Volta's package image.
+function Get-InstalledCli {
+  $found = Get-Command $BraidCommand -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $found) { return @() }
+  $bin = Split-Path -Parent $found.Source
+  $up = Split-Path -Parent $bin
+  $tail = 'node_modules/@exones/braid/dist/cli.js'
+  $image = Join-Path $up 'tools/image/packages/@exones/braid'
+  return @((Join-Path $bin $tail), (Join-Path $up "lib/$tail"), (Join-Path $image $tail), (Join-Path $image "lib/$tail")) |
+    ForEach-Object { [System.IO.Path]::GetFullPath($_) -replace '[\\/]+', '/' }
+}
+
+# The processes that run the installed cli.js, each with whether it serves the board:
+# `board` followed only by the options of a serving run (src/commands/board.ts), so
+# `board --url`, `--help`, `service` and anything unknown count as other commands.
+# Runs of separators count as one (npm's braid.cmd makes `npm\\node_modules`). The path
+# counts only as node's script, with nothing before it but the node or cmd launcher:
+# a command line that only mentions it is another process.
+function Get-BraidProcess {
+  param([string[]]$Cli, [object[]]$Table)
+  $cmd = '(?:(?:"(?:[^"]*/)?cmd(?:\.exe)?"|(?:[^\s"]*/)?cmd(?:\.exe)?)(?:\s+/[a-z])+\s+"*)?'
+  $node = '(?:"(?:[^"]*/)?node(?:\.exe)?"|(?:[^\s"]*/)?node(?:\.exe)?)'
+  $launcher = "^\s*$cmd$node(?:\s+--[^\s`"]+)*\s+`"?`$"
+  $value = '(?:"[^"]*"|(?!--)[^\s"'']+)'
+  $option = "(?:--(?:no-open|no-pause|service|demo|demo-t3-down|demo-not-ready)|--(?:host|project)\s+$value|--port\s+`"?\d+`"?)"
+  $serving = "^[`"']?\s+board(?:\s+$option(?![^\s`"']))*\s*[`"']?\s*`$"
+  foreach ($process in $Table) {
+    if ($process.Id -eq $PID) { continue }
+    $line = ([string]$process.CommandLine) -replace '[\\/]+', '/'
+    foreach ($path in $Cli) {
+      $at = $line.IndexOf($path, [System.StringComparison]::OrdinalIgnoreCase)
+      if ($at -lt 0 -or $line.Substring(0, $at) -notmatch $launcher) { continue }
+      $rest = $line.Substring($at + $path.Length)
+      [pscustomobject]@{ Id = $process.Id; CommandLine = [string]$process.CommandLine; Created = $process.Created; Board = ($rest -cmatch $serving) }
+      break
+    }
+  }
+}
+
+function Format-Process {
+  param([object[]]$Processes)
+  return (@($Processes | ForEach-Object {
+        $line = $_.CommandLine
+        if ($line.Length -gt 160) { $line = $line.Substring(0, 160) + '...' }
+        "process $($_.Id): $line"
+      }) -join '; ')
+}
+
+# Stops the installed package's board processes and whatever they started (a trace collect), and says what
+# happened. Windows reuses ids, so a parent id alone proves nothing: a child is one created no earlier than its
+# parent, and each process is read again right before its stop.
+function Stop-LeftBoard {
+  param([string[]]$Cli)
+  $table = @(Get-ProcessTable)
+  $tree = [System.Collections.Generic.List[object]]::new()
+  $ids = [System.Collections.Generic.HashSet[int]]::new()
+  $unread = [System.Collections.Generic.List[object]]::new()
+  foreach ($board in @(Get-BraidProcess -Cli $Cli -Table $table | Where-Object Board)) {
+    if ($null -eq $board.Created) { $unread.Add($board) } elseif ($ids.Add($board.Id)) { $tree.Add($board) }
+  }
+  for ($i = 0; $i -lt $tree.Count; $i++) {
+    $parent = $tree[$i]
+    foreach ($child in @($table | Where-Object { $_.ParentId -eq $parent.Id -and $_.Id -ne $PID })) {
+      if ($null -eq $child.Created) { $unread.Add($child) } elseif ($child.Created -ge $parent.Created -and $ids.Add($child.Id)) { $tree.Add($child) }
+    }
+  }
+  $stopped = [System.Collections.Generic.List[int]]::new()
+  $kept = [System.Collections.Generic.List[string]]::new()
+  foreach ($process in @($unread | Where-Object { -not $ids.Contains($_.Id) } | Sort-Object Id -Unique)) {
+    $kept.Add("its creation time can't be read: $(Format-Process $process)")
+  }
+  foreach ($process in $tree) {
+    $now = @(Get-ProcessTable -Id $process.Id)
+    if ($now.Count -eq 0) { $kept.Add("gone, or couldn't be read again: process $($process.Id)"); continue }
+    if ($now[0].Created -ne $process.Created) { $kept.Add("no longer the same process: process $($process.Id)"); continue }
+    try {
+      if ($ProcessStopCommand) { & $ProcessStopCommand $process.Id } else { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+      $stopped.Add($process.Id)
+    } catch {
+      $kept.Add("the stop failed: process $($process.Id): $($_.Exception.Message)")
+    }
+  }
+  if ($stopped.Count -gt 0) { Write-Output "stopped the board processes left running: $($stopped -join ', ')" }
+  foreach ($line in $kept) { Write-Output "not stopped, $line" }
+}
+
+# Waits, up to -WaitSeconds, for the other braid commands that run the installed cli.js.
+function Wait-BraidCommand {
+  param([string[]]$Cli)
+  $deadline = [DateTime]::UtcNow.AddSeconds($WaitSeconds)
+  $said = $false
+  while ($true) {
+    $running = @(Get-BraidProcess -Cli $Cli -Table @(Get-ProcessTable) | Where-Object { -not $_.Board })
+    if ($running.Count -eq 0) { return }
+    if ([DateTime]::UtcNow -ge $deadline) {
+      Write-Output "braid commands still run after ${WaitSeconds}s, installing anyway: $(Format-Process $running)"
+      return
+    }
+    if (-not $said) { Write-Output "waiting up to ${WaitSeconds}s for running braid commands: $(Format-Process $running)"; $said = $true }
+    Start-Sleep -Seconds 1
   }
 }
 
@@ -218,9 +371,23 @@ try {
         Write-Stopped $stop.Lines
       }
     }
+    $installed = @(Get-InstalledCli)
+    Stop-LeftBoard -Cli $installed
+    Wait-BraidCommand -Cli $installed
     $script:Stage = 'installing'
-    $output = & $NpmCommand install -g $tarball[0].FullName 2>&1
-    if ($LASTEXITCODE -ne 0) { Fail "npm install -g exited ${LASTEXITCODE}: $output" }
+    for ($attempt = 1; ; $attempt++) {
+      $output = & $NpmCommand install -g $tarball[0].FullName 2>&1
+      $code = $LASTEXITCODE
+      if ($code -eq 0) { break }
+      if ($attempt -ge 3) {
+        $inWay = @(Get-BraidProcess -Cli $installed -Table @(Get-ProcessTable))
+        $who = if ($inWay.Count) { "; processes in the way: $(Format-Process $inWay)" } else { '' }
+        Fail "npm install -g exited ${code}: $output$who"
+      }
+      Write-Output "npm install -g exited $code; trying again in ${RetrySeconds}s"
+      Start-Sleep -Seconds $RetrySeconds
+      Stop-LeftBoard -Cli $installed
+    }
     $printed = (@(& $BraidCommand --version 2>&1) | ForEach-Object { "$_" }) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $printed.Trim() -ne "braid $cliVersion") {
       Fail "braid --version printed '$($printed.Trim())' after install, expected 'braid $cliVersion'"

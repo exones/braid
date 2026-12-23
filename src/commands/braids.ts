@@ -11,7 +11,7 @@ import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import type { T3, T3Runner } from "../board/t3.js";
 import { isStale, lastActivity } from "../braids/stale.js";
@@ -25,21 +25,24 @@ const STATUS_WIDTH = Math.max(...STATUSES.map((s) => s.length));
 function strandLine(strand: Strand, withDeps = false): string {
   const order = strand.brief.order === null ? "-" : String(strand.brief.order);
   const deps = withDeps && strand.brief.dependencies.length > 0 ? `  (needs ${strand.brief.dependencies.join(", ")})` : "";
-  return `  ${strand.brief.id.padEnd(6)}  ${strand.brief.status.padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
+  return `  ${strand.brief.id.padEnd(6)}  ${(strand.unreadable === undefined ? strand.brief.status : "unreadable").padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
 }
 
 /**
  * Each item's status as every reader sees it (src/braids/lifecycle.ts `statusOf`): the record's events, the PRs
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
  */
-export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number): Braid[] {
-  return liveRead(root, braids, gh, cacheMs).braids;
+export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number, bounded = false): Braid[] {
+  return liveRead(root, braids, gh, cacheMs, bounded).braids;
 }
 
-/** `live`, with the record and the GitHub read it used. */
-function liveRead(root: string, braids: readonly Braid[], gh: GhRunner, cacheMs?: number): { braids: Braid[]; life: ReturnType<typeof loadLifecycle>; github: Github } {
+/**
+ * `live`, with the record and the GitHub read it used. PRs outside the list are looked up only for `braids` (`lifeOf`);
+ * `bounded`, for a list of the whole project that only prints, stops after a fixed number of them.
+ */
+function liveRead(root: string, braids: readonly Braid[], gh: GhRunner, cacheMs?: number, bounded = false): { braids: Braid[]; life: ReturnType<typeof loadLifecycle>; github: Github } {
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), life, gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), lifeOf(life, braids), gh, { bounded, braids });
   const prs = github.status.state === "ok" ? github.prs : new Map();
   return { braids: braids.map((b) => withStatuses(b, life, prs)), life, github };
 }
@@ -60,7 +63,7 @@ export function recordStatuses(root: string): Map<string, Brief["status"]> {
 export function listBraids(root: string, gh: GhRunner = runGh): string {
   // The requests record and the inbox are both read below: one process names the tips of both (0152/J).
   prefetchTips(root, [REQUESTS, INBOX_SPEC]);
-  const braids = live(root, loadBraidsStrict(root), gh, readAge(gh));
+  const braids = live(root, loadBraidsStrict(root), gh, readAge(gh), true);
   const lines: string[] = [];
   if (braids.length === 0) {
     lines.push("No braids.");
@@ -91,7 +94,7 @@ export function listDropped(root: string, gh: GhRunner = runGh): string {
     const move = lastMove(life.get(id));
     return move?.kind === "dropped" && move.why !== "" ? move.why : "no reason recorded";
   };
-  const lines = live(root, loadKnownBraids(root), gh, readAge(gh)).flatMap((b) => [
+  const lines = live(root, loadKnownBraids(root), gh, readAge(gh), true).flatMap((b) => [
     ...(b.brief.status === "Dropped" ? [`${b.brief.id}  ${b.brief.title}`, `  why: ${why(b.number)}`] : []),
     ...b.strands.filter((s) => s.brief.status === "Dropped").map((s) => [`${s.brief.id}  ${s.brief.title}`, `  why: ${why(s.brief.id)}`]).flat(),
   ]);
@@ -124,7 +127,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
       stderr = `warning: ${error instanceof Error ? error.message : String(error)}; going on with what is local\n`;
     }
   }
-  const read = liveRead(root, loadKnownBraids(root), gh, readAge(gh));
+  const read = liveRead(root, loadKnownBraids(root), gh, readAge(gh), true);
   const braids = read.braids.filter((b) => !finished(b.brief.status));
   const stale = new Set<string>();
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
@@ -141,7 +144,10 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
     return { stdout: "No open braids.\n", stderr };
   }
   const blocks = braids.map((braid) => {
-    const lines = [`${braid.brief.id}  ${braid.brief.status}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    const lines = [`${braid.brief.id}  ${braid.unreadable === undefined ? braid.brief.status : "unreadable"}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    if (braid.unreadable !== undefined) {
+      lines.push(`  can't be read: ${braid.unreadable.reason} (run braid check)`);
+    }
     if (braid.brief.related.length > 0) {
       lines.push(`  related: ${braid.brief.related.join(", ")}`);
     }
@@ -159,7 +165,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
 
 /** `Open braids: <n> (braid list --open)`, the last line of `braid new`. */
 export function openBraidsLine(root: string, gh: GhRunner = runGh): string {
-  return `Open braids: ${loadOpenBraids(root, (b) => live(root, b, gh)).length} (braid list --open)\n`;
+  return `Open braids: ${loadOpenBraids(root, (b) => live(root, b, gh, undefined, true)).length} (braid list --open)\n`;
 }
 
 function fields(brief: Brief): string[] {
@@ -234,7 +240,7 @@ export function titleCommand(root: string, args: readonly string[], home?: strin
  * titles, read from every source `braid list --open` reads, since a link is stored one way only.
  */
 function linkedFrom(root: string, braid: Braid, gh: GhRunner): string[] {
-  const from = live(root, loadKnownBraids(root), gh, readAge(gh)).filter(
+  const from = live(root, loadKnownBraids(root), gh, readAge(gh), true).filter(
     (b) => !finished(b.brief.status) && b.number !== braid.number && b.brief.related.includes(braid.number),
   );
   return from.length === 0 ? ["Linked from: none"] : ["Linked from:", ...from.map((b) => `  ${b.number}  ${b.brief.title}`)];

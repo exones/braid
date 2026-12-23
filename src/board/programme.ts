@@ -262,6 +262,22 @@ function rowSlot(read: PlanRead, row: string): QueueSlot | null {
   return e === undefined ? null : { place: at + 1, of: line.length, programme: read.slug, since: e.since, row };
 }
 
+/** How each PM thread's last ended turn ended, as this process saw it: a running turn says nothing yet. */
+const failedTurns = new Map<string, boolean>();
+
+/** Whether the thread's last ended turn failed; while it runs, what the one before it did (else each new turn would read as a change). */
+function turnFailed(thread: string | null, state: string | null): boolean {
+  if (thread === null) {
+    return false;
+  }
+  if (state === "running") {
+    return failedTurns.get(thread) ?? false;
+  }
+  const failed = state === "failed" || state === "interrupted";
+  failedTurns.set(thread, failed);
+  return failed;
+}
+
 function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, alarms: Alarm[]): Programme {
   const raise: Raise = raiseTo(sig, alarms);
   const clock = `${repo}/${read.slug} pm`;
@@ -340,12 +356,17 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
   const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
   // An unread T3 or GitHub, or a thread of an open braid T3 wasn't asked about yet, neither starts nor stops the clock, and tells nothing of what changed.
-  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
+  const failed = turnFailed(thread, pmState);
+  const elsewhere = mine.some((c) => busy(c, t3)) || checking;
+  // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
+  const retrying = pmRunning && failed && sig.nudged?.(clock) === true && !elsewhere;
+  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : retrying ? null : !(pmRunning || elsewhere);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
-  // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line.
+  // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
+  // state, and a PM turn that ended failed where the last one didn't, or the other way round.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
-  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, pmState === "failed" || pmState === "interrupted"]);
+  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
   const since = raise(clock, "stalled", holds, nudge, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =

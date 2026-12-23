@@ -17,7 +17,7 @@ Expected size: `report.md` and `sources.md` in this folder; no product code.
 
 ## Start here
 
-- T3 v0.1.12 release notes (Workflows: PRs #38882, #38884 and the fixes after them, for example #41202, #41751, #41977, #41989): the release page of https://github.com/pingdotgg/t3code, and a local copy at `C:\Users\exon\AppData\Local\Temp\claude\16d1ed9473cdd88d\64afd607-f1a2-4f69-8ab2-1948e9dc674c\scratchpad\r12.md` (temporary: it may be gone).
+- T3 v0.1.12 release notes (Workflows: PRs #38882, #38884 and the fixes after them, for example #41202, #41751, #41977, #41989): the release page of https://github.com/pingdotgg/t3code, and a local copy at `~\AppData\Local\Temp\claude\16d1ed9473cdd88d\64afd607-f1a2-4f69-8ab2-1948e9dc674c\scratchpad\r12.md` (temporary: it may be gone).
 - T3's source at the installed version (v0.1.12): the workflow engine and its persistence, triggers (schedule, webhook, issue/PR), `ask`, signals, store, agent steps and typed results, the `t3 workflow` CLI, the `t3_workflow` MCP tool, and the "broadest mode" (Full access) rule for workflow control. Read the code and docs, not only PR titles.
 - `docs/board.md`, `docs/decisions.md`, `docs/autonomy.md`: what the board does today and why (the click-only and state-file rules, wakes, reminders, nudges, pauses).
 - The braid code per part: `src/board/wake.ts`, `remind.ts`, `nudge.ts`, `waits.ts` (stall wake, reminders, timed waits); `src/braids/requests.ts`, `src/commands/requests.ts` (requests); `src/board/pause.ts`, `steer.ts`, `steerer.ts`, `src/braids/limits.ts`, `src/braids/pauses.ts` (limits); `src/board/pm.ts`, `programme.ts` and the braid-pm skill (digest); `src/commands/start.ts`, `coordinate.ts`, `src/board/t3.ts` and the braid skill's launch steps (launch).

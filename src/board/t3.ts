@@ -116,8 +116,11 @@ export interface T3 {
    * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
    */
   readonly unanswered?: readonly string[];
-  /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
-  readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
+  /**
+   * The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. For a listed thread that T3 didn't show
+   * they are its list row's, and `titled` is the item its title names, in any role (absent: none), so `braid drop` can tell where it may belong.
+   */
+  readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null; readonly titled?: string }[];
   /** The checkout of every thread T3's list names, running or not (`worktreePath`), and of every running thread read: `braid clean` never removes a recorded folder that is another thread's (0159/A). */
   readonly checkouts?: readonly { readonly id: string; readonly folder: string }[];
 }
@@ -693,6 +696,13 @@ export function inScope(scope: Scope, id: string): boolean {
   return typeof scope === "string" ? id === scope : id === scope.braid || id.startsWith(`${scope.braid}/`);
 }
 
+/** The item whose worker's worktree `path` is: a folder directly inside `agents` (the braid worktree folder) named for the item; null for any other, a leftover `-review` checkout included. */
+export function itemAt(agents: string, path: string | null): { readonly key: string } | null {
+  const mine = norm(agents);
+  const folder = path === null ? null : norm(path);
+  return path !== null && folder !== null && folder.startsWith(`${mine}/`) && !folder.slice(mine.length + 1).includes("/") ? itemOfFolder(basename(resolve(path))) : null;
+}
+
 /** The snapshot the lanes read, from the listed threads and what each is asked. */
 export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const { root, named, agents, reviews, now } = reads;
@@ -740,12 +750,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
       turns.set(id, { run: where.activeRun, startedAt: where.runStartedAt ?? null, pending: where.pending, link: where.link ?? link });
     }
   };
-  const mine = norm(agents);
-  // Only a worker's worktree directly inside the braid worktree folder, named for an item, is an agent's; a leftover `-review` checkout is no one's.
-  const ownerOf = (path: string | null) => {
-    const folder = path === null ? null : norm(path);
-    return path !== null && folder !== null && folder.startsWith(`${mine}/`) && !folder.slice(mine.length + 1).includes("/") ? itemOfFolder(basename(resolve(path))) : null;
-  };
+  const ownerOf = (path: string | null) => itemAt(agents, path);
   const repos = new Set([titleRepoName(root), repoNameOf(root) ?? basename(root)]);
   // The title of a braid thread of this repository (`<emoji> <repo> <id> <role>: <title>`); other titles are no braid thread's.
   const titled = (t: Json) => {
@@ -762,7 +767,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
       unread.add(id);
     }
   };
-  const occupied: { id: string; folder: string | null; branch: string | null }[] = [];
+  const occupied: { id: string; folder: string | null; branch: string | null; titled?: string }[] = [];
   const { only } = reads;
   const elsewhere = (t: Json, running: boolean): boolean => {
     if (only === undefined) {
@@ -807,7 +812,8 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
     if (running) {
       const branch = where?.branch ?? null;
-      occupied.push({ id, folder: where?.worktreePath ?? str(t["worktreePath"]), branch: branch ?? str(t["branch"]) });
+      const p = where === null ? titled(t) : null;
+      occupied.push({ id, folder: where?.worktreePath ?? str(t["worktreePath"]), branch: branch ?? str(t["branch"]), ...(p === null ? {} : { titled: p.id }) });
       if (branch !== null && branch.startsWith(IDEA_BRANCH) && !ideaThreads.has(branch)) {
         ideaThreads.set(branch, { id, link: str(t["link"]), provider: str(t["providerInstanceId"]), model: str(t["model"]) });
       }
@@ -908,14 +914,18 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(reads.unanswered === undefined || reads.unanswered.size === 0 ? {} : { unanswered: [...reads.unanswered].sort() }) };
 }
 
+/** Threads in words: `thread a`, or `5 threads: a, b, c and 2 more`. */
+export function threadsNamed(ids: readonly string[]): string {
+  return `${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
+}
+
 /** What a T3 read leaves open, as a command that goes on says it: T3 unread, or threads T3 gave no answer for; empty when nothing is. */
 export function t3Note(t3: T3): string {
   if (t3.status.state !== "ok") {
     return `note: T3 could not be read (${t3.status.reason}); a running agent can't be ruled out\n`;
   }
   const ids = t3.unanswered ?? [];
-  const named = `${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
-  return ids.length === 0 ? "" : `note: T3 could not read ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${named}; an agent running there can't be ruled out\n`;
+  return ids.length === 0 ? "" : `note: T3 could not read ${threadsNamed(ids)}; an agent running there can't be ruled out\n`;
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

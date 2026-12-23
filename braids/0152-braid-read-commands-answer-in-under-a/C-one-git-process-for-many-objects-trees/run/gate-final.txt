@@ -2,12 +2,12 @@
 > @exones/braid@0.2.0 verify
 > pwsh -NoProfile -File ./scripts/Verify.ps1
 
-Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
-node v26.13.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
-npm 11.20.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
+Using Node.js on PATH: ~\AppData\Local\Volta\tools\image\node\26.13.0
+node v26.13.0 (~\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
+npm 11.20.0 (~\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
 verify: quick
 docs-gate: tracked Markdown links and tracked text
-Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+Using Node.js on PATH: ~\AppData\Local\Volta\tools\image\node\26.13.0
 docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=2178
 select-tests: 34 changed file(s) since refs/remotes/origin/braid/0152-braid-read-commands-answer-in-under-a
   test/autonomy.test.ts (imports src/braids/autonomy.ts)
