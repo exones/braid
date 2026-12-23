@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, gone, ok, repo, src } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0159/D: `braid clean` sweeps finished planning (`plan-<slug>`) and PM plan (`pm-<slug>`) worktrees by the worker checkouts' safe rules.
 // A PM worktree goes only for a done or stopped programme that is pushed; the record branch `pm/<slug>` stays. Temporary repositories, faked GitHub and T3.
@@ -58,19 +59,20 @@ test("a done or stopped programme's clean, pushed PM worktree is removed, its br
   }
 });
 
-test("a PM worktree a running thread uses, or T3 lists for any thread, is kept even when its programme is done", async () => {
+test("a PM worktree a running or an idle thread has is kept even when its programme is done", async () => {
   const r = repo();
   const used = pm(r, "used", "done");
   const listed = pm(r, "listed", "done");
+  useStore([{ id: "pm-1", folder: used, run: "running" }, { id: "idle-2", folder: listed }]);
   const t3 = (_r: string, args: readonly string[]) =>
     Promise.resolve(
       args[1] === "list"
-        ? ok([{ threadId: "pm-1", status: "running", title: "pm", worktreePath: used }, { threadId: "idle-2", status: "idle", title: "idle", worktreePath: listed }])
+        ? ok([{ threadId: "pm-1", status: "running", title: "pm" }, { threadId: "idle-2", status: "idle", title: "idle" }])
         : ok({ thread: { status: args[2] === "pm-1" ? "running" : "idle", worktreePath: args[2] === "pm-1" ? used : listed, branch: null } }),
     );
   const out = await cleanCommand(r.root, ["--yes"], { ...src(), t3 }, r.env);
   assert.match(out, /keep .*pm-used: running thread pm-1 uses the checkout/);
-  assert.match(out, /keep .*pm-listed: T3 lists it as the checkout of thread idle-2/);
+  assert.match(out, /keep .*pm-listed: T3's database has it as the checkout of thread idle-2/);
   assert.ok(existsSync(used) && existsSync(listed));
 });
 

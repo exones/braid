@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -187,6 +188,7 @@ async function otherPaths() {
   git(r.root, "worktree", "add", "-q", plan, "plan/x");
   const t3 = join(proj, "t3-scratch");
   git(r.root, "worktree", "add", "-q", "--detach", t3, "main");
+  useStore([{ id: "coord", folder: r.root }, { id: "rev-1", folder: review, parent: "coord" }]);
   const folders = [review, plan, t3];
   for (const f of folders) {
     git(r.root, "worktree", "lock", "--reason", "t3-create-eee", f);
