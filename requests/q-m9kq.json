@@ -1,0 +1,24 @@
+{
+  "code": "q-m9kq",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Renew braid's T3 sign-in before Monday 2026-12-28 17:49: run braid t3 login",
+  "context": "Project braid, programme \"autonomous dev machine\". The board and the braid commands read T3 with a sign-in that lasts a limited time. It ends on 2026-12-28 at 17:49 local time, over the holidays.\n\nWhat to do: in a terminal on the PC where the board runs, `braid t3 login`, and confirm in the browser. It takes a minute and can be done today.\n\nWithout it from then on: braid falls back to the slow command line of T3, the board sends no messages of its own to agents, and the coming clean-up of long message queues (0196) does nothing.",
+  "options": [
+    "Done",
+    "Not now"
+  ],
+  "words": "early carrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-23T22:03:24.237Z",
+      "by": "pm"
+    }
+  ]
+}
