@@ -61,11 +61,13 @@ Needs the user: none
 - The Quick start's commands against the workflow: the table above, read from `.github/workflows/first-run.yml`.
 - The `braid check` messages in getting-started: read from `braidMdProblems` and `braidMdErrors` in `src/braids/braid-md.ts`.
 - The setup checks, states, exit code, start lines and launch refusals in `docs/cli.md`: read against `src/braids/setup.ts`.
+- CI is green on 13a18980, the last commit that changes anything outside this folder: [CI run](https://github.com/exones/braid/actions/runs/51625891522) (second attempt), [first run](https://github.com/exones/braid/actions/runs/51625891550). All 11 checks passed.
+- Node tests, 3001 in each `verify` job, 0 failed: `verify (windows-latest)` 2998 passed, 3 skipped; `verify (ubuntu-latest)` and `verify node 24 (ubuntu-latest)` 2995 passed, 6 skipped. Pester: 218 passed on Windows; 216 passed, 2 skipped in both Ubuntu jobs.
+- `verify (windows-latest)` was red on the first attempt and green on a rerun of the same head: 1 of 3001 tests failed, "finding 2: a go lost with a process killed before its texts left is sent by the restarted board, once" (`test/board-release-last-word.test.ts`), the known flaky test of leftover 2026-12-24-xfbj, in code this PR doesn't touch.
+- The matrix makes four `first run` jobs, all passed: `windows-latest`, `macos-latest`, `ubuntu-latest` and `ubuntu-latest, Node 24`, in the first run linked above.
 
 ## Assumed or not checked
 
-- inferred: that the matrix now makes four `first run` jobs, from GitHub's documented `include` rules; the PR's run shows it.
-- not checked: CI on this PR, the docs gate's link check included, when this was written.
 - assumed: the Quick start and update commands work on a stranger's machine as `first run` walks them; none was run here.
 - inferred: on Windows a running board holds files that `npm install -g` replaces, from `docs/board.md` on the installer.
 - inferred: how a version manager keeps global packages per Node.js version, and that a Node.js outside Volta keeps the exit codes; neither tried.
