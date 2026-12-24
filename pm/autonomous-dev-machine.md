@@ -7,8 +7,8 @@ limit: 4
 state: running
 hold:
 
-next: "0100 (0100/H) takes the next free slot, from 0088 once 0088/U is merged; the user: merge #785, #706, #781, 0101 plan, two choices; install"
-digest: "07:37 · 15 PRs merged overnight · 4 running, 1 waiting for the merge · 5 queued · 6 wait for the user"
+next: "0100 takes the next free slot; the user: #706, the 0101 plan, the second machine"
+digest: "07:43 · 0191 done · 4 running · 5 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -98,7 +98,7 @@ rows:
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | queued
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | running
-  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | running
+  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | done
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | queued
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | done
   - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
@@ -1293,3 +1293,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:36: the user on noisy-camel-i76n (0196/D, the message line on the programme card): "I would only show the cue information if it is alarming and not show it in normal case, not to crowd the card space. For example, if everything is normal and number of queued message is under threshold, then we show nothing. Only if there is Qed messages over the threshold we can start showing it as you propose". The PM reads: nothing at or under the worklist threshold (10), waiting and still to do counted together; above it form A, the sentence; no second warning. 0196 was the first in the line that can go on: taken, Go sent in a fresh session.
 - 2026-12-24 07:37: the user on smooth-tiger-f3ac: "A. Node 24 and 26 (recommended)". 0100 gets a small strand for it (before 0100/F); 24 on Ubuntu for every PR, Windows with 24 before a release (a step for P40 · 0102). Told the coordinator: brief now, no launch until the Go.
 - 2026-12-24 07:39: the user on busy-anchor-mm7a (#706) asked for an explanation (does clean leave things behind?), no yes: explained in chat, 0088's coordinator opens the handover again. 0196 had put itself back in the line by mistake: taken out again. 0100 planned 0100/H (braid runs on Node 24 and 26, tier M): doesn't need #706, so 0100 can go on; it takes 0088's slot once 0088/U (#788) is merged and 0088 only waits for the user. For P40 · 0102 (Release candidate): run the hand-started Windows check with Node 24 before a release. 0100's final PR adds a third CI check to BRAID.md and the version range to AGENTS.md (the user's merge); an open PR with an older CI run may lack the new check then.
+- 2026-12-24 07:43: the user merged from the board #785 (0191 done, ac17b37c) and #781 (0193/C, fba8207d); released 0089 (noisy-donkey-rr2m A, stays at place 3); tiny-otter-i79b A: 0097's load measurement on a GitHub runner, planned as 0097/S. PM on quick-robot-cp2y: A, compare with and without 0097/D on one runner; the 200 ms and 1 s limits stay a later check. Installed main fba8207d here (way back: -Ref 428c2fc4; #785's merge has the same tree as the live-checked head); the record branch moved to braid-records. News sent to 0088, 0097, 0193, 0196 and the other project's two PMs; 0089, 0100, 0101, 0135, 0190, 0194 reread at their Go. Second machine: asked as happy-castle-fdje. #706 again with the user as grumpy-castle-gxit. main CI at 27bf1fbb failed twice on Windows, the second time on another test (the board serves the braid favicon files, 8.8 s, looks like timing); the runs on ac17b37c and fba8207d are going on.
