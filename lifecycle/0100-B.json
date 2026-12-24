@@ -1,0 +1,11 @@
+{
+  "id": "0100/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T03:02:48.343Z",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+      "branch": "braid/0100/B-braid-init-fills-the-models-from-t3-and"
+    }
+  ]
+}
