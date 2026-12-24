@@ -3,7 +3,7 @@
 // one never moves a PR's head. Hand-offs written before are files in `braids/<number>-<slug>/handoffs/` where the braid lives and are
 // still read. A checkpoint is a worker's as often as the coordinator's, so it never counts as the newest hand-off: the size valve would
 // start the coordinator from it.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../commands/usage-error.js";
 import { BRAID_BRANCH, braidBranches, loadKnownBraids, STRAND_BRANCH, treeOf } from "./branches.js";
@@ -77,6 +77,19 @@ function onBranch(root: string, braid: Braid | undefined): Handoff | null {
   return name === undefined ? null : { name, path: `${folder}/${name}`, from: braid.source?.branch ?? "working tree", text: () => tree.read(`${folder}/${name}`) ?? "" };
 }
 
+/**
+ * The items a checkpoint's file is of: the heading on its first line and, where two offline machines took one name, the other part's, which
+ * has the opening lines with the time in this file's name. A checkpoint quoted in a text is older than the file, so its time never fits.
+ */
+function itemsOf(h: Handoff): string[] {
+  const text = h.text();
+  const first = /^# Checkpoint (\d{4}(?:\/[A-Z]{1,2})?)\n/.exec(text)?.[1];
+  const joined = [...text.matchAll(/\n\n# Checkpoint (\d{4}(?:\/[A-Z]{1,2})?)\n\n- Time: (\S+)Z\n- Moment: checkpoint\n- Thread: .*\n- Previous hand-off: .*\n/g)]
+    .filter((m) => `${stampOf(m[2] ?? "")}-${CHECKPOINT}.md` === h.name)
+    .map((m) => m[1] ?? "");
+  return [...(first === undefined ? [] : [first]), ...joined];
+}
+
 /** Each item's newest checkpoint on the record, oldest first, whatever hand-off came later and also when the item is Done (a Done strand's is the braid's own work while its final PR waits): what `braid log` saves here is printed. */
 function checkpointsIn(all: readonly Handoff[]): Handoff[] {
   const seen = new Set<string>();
@@ -84,8 +97,7 @@ function checkpointsIn(all: readonly Handoff[]): Handoff[] {
     .filter((h) => isCheckpoint(h.name))
     .reverse()
     .filter((h) => {
-      // Two in one file when two offline machines took one name.
-      const items = [...h.text().matchAll(/^# Checkpoint (\d{4}(?:\/[A-Z]{1,2})?)$/gm)].map((m) => m[1] ?? "");
+      const items = itemsOf(h);
       const fresh = items.some((id) => !seen.has(id));
       items.forEach((id) => seen.add(id));
       return fresh;
@@ -153,7 +165,7 @@ export function sendHandoff(root: string, h: NewHandoff): string {
 /** The folder in the main checkout's `.braid/` where a text that wasn't sent is kept. */
 const unsentDir = (root: string): string => join(mainCheckout(root), ".braid", "unsent");
 
-/** Keeps the text of a refused call in a new local file and returns its path; a text that came from such a file (`file`) stays there. */
+/** Keeps the text in a new local file and returns its path; a text that came from such a file (`file`) stays there. */
 function keepText(root: string, text: string, file: string | undefined): string {
   const dir = unsentDir(root);
   if (file !== undefined && dirname(file) === dir) {
@@ -163,43 +175,73 @@ function keepText(root: string, text: string, file: string | undefined): string 
   mkdirSync(dir, { recursive: true });
   for (let n = 1; ; n++) {
     const path = join(dir, `handoff-${stampOf(new Date().toISOString())}${n === 1 ? "" : `-${n}`}.md`);
+    let fd: number;
     try {
-      writeFileSync(path, `${text}\n`, { flag: "wx" });
+      fd = openSync(path, "wx");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        continue;
+      }
+      throw error;
+    }
+    try {
+      try {
+        writeFileSync(fd, `${text}\n`);
+      } finally {
+        closeSync(fd);
+      }
       return path;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw error;
+      try {
+        rmSync(path, { force: true });
+      } catch {
+        // the reason the text couldn't be kept is the one to tell
       }
+      throw error;
     }
   }
 }
 
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 /**
- * Runs `send`; when it is refused or fails, the text is kept in a local file and the error also says where, with the command that sends
- * it again (`again`, without its `--file`): the agent that wrote it may have no room left to write it twice. `file`: the absolute path
- * the text was read from, if any; one of the kept files is removed once its text is sent.
+ * Keeps the text in a local file, runs `send`, then removes the file: the agent that wrote the text may have no room left to write it
+ * twice, and the process may end at any moment. When `send` is refused or fails, the error also says where the text is, with the command
+ * that sends it again (`again`, without its `--file`). `send` calls `saved` once the text is safe elsewhere: a later error then needs no
+ * copy. `file`: the absolute path the text was read from, if any; one of the kept files isn't copied, and is removed like a copy.
  */
-export function orKeep(root: string, text: string, file: string | undefined, again: () => string, send: () => string): string {
+export function orKeep(root: string, text: string, file: string | undefined, again: () => string, send: (saved: () => void) => string): string {
+  let path: string | null = null;
+  let unkept = "";
+  try {
+    path = keepText(root, text, file);
+  } catch (error) {
+    unkept = reasonOf(error);
+  }
+  let safe = false;
+  let warning = "";
+  const saved = (): void => {
+    if (!safe && path !== null) {
+      try {
+        rmSync(path, { force: true });
+      } catch (error) {
+        warning = `warning: the text is saved, but its copy ${path} can't be removed (${reasonOf(error)})\n`;
+      }
+    }
+    safe = true;
+  };
   let said: string;
   try {
-    said = send();
+    said = send(saved);
   } catch (error) {
-    if (error instanceof Error) {
-      let kept: string;
-      try {
-        const path = keepText(root, text, file);
-        kept = `The text is kept in ${path}; fix it there and send it with: ${again()} --file "${path}"`;
-      } catch (failed) {
-        kept = `The text could not be kept in a local file either (${failed instanceof Error ? failed.message : String(failed)})`;
-      }
+    if (!safe && error instanceof Error) {
+      const kept = path === null ? `The text could not be kept in a local file either (${unkept})` : `The text is kept in ${path}; fix it there and send it with: ${again()} --file "${path}"`;
       error.message = `${error.message.replace(/\.$/, "")}. ${kept}`;
     }
     throw error;
   }
-  if (file !== undefined && dirname(file) === unsentDir(root)) {
-    rmSync(file, { force: true });
-  }
-  return said;
+  saved();
+  return `${said}${warning}`;
 }
 
 /** The item whose branch is checked out here: a commit would land on it; null on any other branch. */
@@ -216,6 +258,12 @@ export interface Waiting {
   readonly unfetched: string | null;
 }
 
+/** Fetches the braid's own branches, its strands' too; null when that worked, else Git's reason. */
+export function fetchBraid(root: string, number: string): string | null {
+  const f = gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/braid/${number}*:refs/remotes/${REMOTE}/braid/${number}*`]);
+  return f.status === 0 ? null : reasonLine(f.stderr || String(f.error ?? "")) || "git fetch failed";
+}
+
 /** `waitsForMerge` of one item, from the record as it is here. `offline`: why the record couldn't be fetched; `remote`: there is one. */
 function waits(root: string, id: string, remote: boolean, offline: string | null): Waiting | null {
   const reviews = loadRequests(root).filter((r) => r.kind === "review" && r.id === id);
@@ -226,11 +274,7 @@ function waits(root: string, id: string, remote: boolean, offline: string | null
   }
   const [number = "", letter = null] = id.split("/");
   // The PR's head is origin's branch: a fix pushed from another clone moved it.
-  let unfetched = offline;
-  if (remote && offline === null) {
-    const f = gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/braid/${number}*:refs/remotes/${REMOTE}/braid/${number}*`]);
-    unfetched = f.status === 0 ? null : reasonLine(f.stderr || String(f.error ?? "")) || "git fetch failed";
-  }
+  const unfetched = remote && offline === null ? fetchBraid(root, number) : offline;
   const waiting = (why: string): Waiting => ({ why: unfetched === null ? why : `${why}, as far as can be told: ${REMOTE} couldn't be fetched (${unfetched})`, unfetched });
   const refs = braidBranches(root, number).filter((b) => b.letter === letter);
   const pushed = refs.filter((b) => b.branch.startsWith(`${REMOTE}/`));

@@ -6,7 +6,7 @@ import { CHECKPOINT, orKeep, sendHandoff, waitsForMerge } from "../braids/handof
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";
 import { REMOTE } from "../braids/gitbranch.js";
 import { GitError } from "../braids/numbers.js";
-import { loadBraids } from "../braids/store.js";
+import { loadBraids, type Item } from "../braids/store.js";
 import type { Options } from "./args.js";
 import { UsageError } from "./usage-error.js";
 import { find, parse, readText, str } from "./edit.js";
@@ -61,28 +61,51 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
   const thread = str(values, "thread") ?? (host === undefined || threadShort(host) === null ? undefined : host);
   const short = threadShort(thread);
   const checkpoint = values["checkpoint"] === true;
-  const refused = new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
+  const badThread = new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
   if (short === null && !checkpoint) {
-    throw refused;
+    throw badThread;
   }
-  const { item } = find(loadBraids(root), positionals[0], "braid log");
-  const text = input("braid log", values, cwd, positionals[1]);
+  const locate = (): Item => find(loadBraids(root), positionals[0], "braid log").item;
+  let text: string;
+  try {
+    text = input("braid log", values, cwd, positionals[1]);
+  } catch (error) {
+    locate(); // a wrong id is said first
+    throw error;
+  }
   const commit = values["commit"] === true;
-  // A commit on the branch of a PR that waits for its merge moves its head and voids the review, the acceptance and the handover (0193/A).
-  const id = item.brief.id;
-  const file = textFile(values, cwd, positionals[1]);
-  if (short === null) {
-    // The text may be piped, and its writer without room to write it again.
-    return orKeep(root, text, file, () => `braid log ${id} --checkpoint`, () => {
-      throw refused;
-    });
+  if (!checkpoint && short !== null) {
+    return writeEntry(root, locate(), { thread, short, text, checkpoint, commit }, () => undefined);
   }
+  // The text may be piped, and its writer without room to write it again: it is kept before anything else can fail or end the process.
+  const given = short === null ? undefined : str(values, "thread");
+  let id = "<id>";
+  return orKeep(root, text, textFile(values, cwd, positionals[1]), () => `braid log ${id} --checkpoint${commit ? " --commit" : ""}${given === undefined ? "" : ` --thread ${given}`}`, (saved) => {
+    const item = locate();
+    id = item.brief.id;
+    if (short === null) {
+      throw badThread;
+    }
+    return writeEntry(root, item, { thread, short, text, checkpoint, commit }, saved);
+  });
+}
+
+interface Entry {
+  readonly thread: string | undefined;
+  /** The thread as the log file's name has it. */
+  readonly short: string;
+  readonly text: string;
+  readonly checkpoint: boolean;
+  readonly commit: boolean;
+}
+
+/** Writes the entry to the item's log or, a checkpoint while its PR waits, to the record; `saved` is called once it is in the log. */
+function writeEntry(root: string, item: Item, { thread, short, text, checkpoint, commit }: Entry, saved: () => void): string {
+  const id = item.brief.id;
+  // A commit on the branch of a PR that waits for its merge moves its head and voids the review, the acceptance and the handover (0193/A).
   const waits = checkpoint || commit ? waitsForMerge(root, id) : null;
   if (waits !== null && checkpoint) {
-    const given = str(values, "thread");
-    const said = orKeep(root, text, file, () => `braid log ${id} --checkpoint${given === undefined ? "" : ` --thread ${given}`}`, () =>
-      sendHandoff(root, { number: id.slice(0, 4), item: id, moment: CHECKPOINT, thread: thread ?? null, text, at: now() }),
-    );
+    const said = sendHandoff(root, { number: id.slice(0, 4), item: id, moment: CHECKPOINT, thread: thread ?? null, text, at: now() });
     return `${said}${waits.why}, so nothing was staged: commit nothing on its branch. braid handoff ${id.slice(0, 4)} prints it\n`;
   }
   if (waits !== null && waits.unfetched === null) {
@@ -104,6 +127,7 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
     }
   }
   const name = appendLog(join(root, item.folder), short, text, checkpoint, now());
+  saved();
   const path = `${item.folder}/${name}`;
   const add = gitSync(root, ["add", "--", path]);
   if (add.status !== 0) {

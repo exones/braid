@@ -1,7 +1,7 @@
 // `braid handoff <number>`: the newest hand-off of a braid, from the record branch or the braid's own files, whichever is newer, so a fresh
 // coordinator session on the main checkout finds it from the number alone. With `--file` it writes one (.agents/skills/braid/references/handoff.md).
 import { fetchBranch } from "../braids/gitbranch.js";
-import { checkMoment, orKeep, readHandoffs, sendHandoff, type Handoff } from "../braids/handoffs.js";
+import { checkMoment, fetchBraid, orKeep, readHandoffs, sendHandoff, type Handoff } from "../braids/handoffs.js";
 import { now, threadShort } from "../braids/logs.js";
 import { checkPublicText, checkThreadText } from "../braids/private-text.js";
 import { HANDOFFS_FOLDER, REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
@@ -95,7 +95,7 @@ export function keepRefused(root: string, command: string, args: readonly string
     }
     const given = log ? positionals[1] : undefined;
     const text = input(`braid ${command}`, values, cwd, given);
-    orKeep(root, text, textFile(values, cwd, given), () => (log ? `braid log ${raw} --checkpoint` : resend(root, raw, str(values, "moment"), undefined)), () => {
+    orKeep(root, text, textFile(values, cwd, given), () => (log ? `braid log ${raw} --checkpoint${values["commit"] === true ? " --commit" : ""}` : resend(root, raw, str(values, "moment"), undefined)), () => {
       throw refused;
     });
   } catch {
@@ -112,17 +112,22 @@ const shown = (h: Handoff): string => {
 function printNewest(root: string, number: string): string {
   // One written on another machine counts too; offline, what is here.
   const fetched = fetchBranch(root, REQUESTS);
+  // Without a remote there is nothing newer to miss; when origin can't be reached it isn't tried twice.
+  const offline = fetched.state === "offline" && !fetched.why.startsWith("no remote") ? fetched.why : null;
+  const unfetched = fetched.state === "offline" ? offline : fetchBraid(root, number);
   const { braid, newest, checkpoints, unread } = readHandoffs(root, number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
   const own = `${braid.folder}/handoffs/ on ${braid.source?.branch ?? "the working tree"}`;
+  const last = unfetched === null ? "" : " as last fetched";
   let note = "";
   if (unread !== null) {
-    note = `note: ${REQUESTS_BRANCH} can't be read (${unread}); only ${own} was read, and a newer hand-off may exist\n`;
-  } else if (fetched.state === "offline" && !fetched.why.startsWith("no remote")) {
-    // Without a remote there is nothing newer to miss.
-    note = `note: ${REQUESTS_BRANCH} couldn't be fetched (${fetched.why}); read from its copy here and ${own}, and a newer hand-off may exist\n`;
+    note = `note: ${REQUESTS_BRANCH} can't be read (${unread}); only ${own}${last} was read, and a newer hand-off may exist\n`;
+  } else if (offline !== null) {
+    note = `note: ${REQUESTS_BRANCH} couldn't be fetched (${offline}); read from its copy here and ${own}${last}, and a newer hand-off may exist\n`;
+  } else if (unfetched !== null) {
+    note = `note: the branches of braid ${number} couldn't be fetched (${unfetched}); ${own} was read${last}, and a newer hand-off may exist\n`;
   }
   const all = [...(newest === null ? [] : [newest]), ...checkpoints()];
   if (all.length === 0) {

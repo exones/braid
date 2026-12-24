@@ -54,17 +54,25 @@ Expected size: about 160 lines in 6 files, two thirds of them tests.
 
 ## Completion
 
-- [ ] A checkpoint that quotes another item's heading hides no checkpoint, and a joined file still shows both
+- [x] A checkpoint that quotes another item's heading hides no checkpoint, and a joined file still shows both
   Proof: a test per case in `test/handoffs.test.ts`; the quoting one fails on the code before this strand.
-- [ ] `braid handoff <number>` prints an old-style hand-off just pushed from another clone, and says "as last fetched" when the branch can't be fetched
+- [x] `braid handoff <number>` prints an old-style hand-off just pushed from another clone, and says "as last fetched" when the branch can't be fetched
   Proof: a test with two clones, and one with an origin that can't be reached.
-- [ ] A piped hand-off or checkpoint is in `.braid/unsent/` when the process ends before the push, and the folder holds nothing of it after a send that worked
+- [x] A piped hand-off or checkpoint is in `.braid/unsent/` when the process ends before the push, and the folder holds nothing of it after a send that worked
   Proof: a test that ends a child process inside the write, for both commands; it fails on the code before this strand.
-- [ ] `braid log <unknown id> --checkpoint --file -` keeps the text and says where
+- [x] `braid log <unknown id> --checkpoint --file -` keeps the text and says where
   Proof: a test.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, on CI
+- [x] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Tests first, pushed alone to a draft PR, so CI shows which fail on the code before this strand; then the code in a second push.
+2. `src/braids/handoffs.ts`: `checkpointsIn` counts the file's first line, and a later heading only with its opening lines and the time in the file's own name: two machines share one file only when they took the same name, and a quoted checkpoint is always older. `fetchBraid`, taken out of `waits`, is the shared fetch. `orKeep` keeps the text before it calls `send`, and removes the copy when `send` returns or says the text is safe.
+3. `src/commands/handoff.ts`: `printNewest` fetches the braid's branches after the record and names a failed fetch in the note.
+4. `src/commands/logs.ts`: the text is read first; a checkpoint runs as a whole inside `orKeep`, so an unknown item, the fetch and the write all keep it, and an appended log entry lets it go.
+5. `docs/cli.md`, `docs/braids-format.md`, `docs/decisions.md` (D0193.1), `braid help`; `docs/board.md` checked.
