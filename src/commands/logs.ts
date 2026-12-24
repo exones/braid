@@ -74,7 +74,7 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
     throw error;
   }
   const commit = values["commit"] === true;
-  if (!checkpoint) {
+  if (!checkpoint && short !== null) {
     return writeEntry(root, locate(), { thread, short, text, checkpoint, commit }, () => undefined);
   }
   // The text may be piped, and its writer without room to write it again: it is kept before anything else can fail or end the process.
