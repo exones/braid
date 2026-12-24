@@ -8,7 +8,7 @@ state: running
 hold:
 
 next: "0191 final PR and its live check; 0088/S for #706; 07:00 four slots and recap"
-digest: "04:01 · 10 PRs merged tonight · installed 428c2fc4 · 8 running · 0 held · 0 wait for the user"
+digest: "04:01 · 14 PRs merged tonight · installed 428c2fc4 · 8 running · 0 held · 0 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
