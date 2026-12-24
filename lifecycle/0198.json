@@ -6,6 +6,12 @@
       "at": "2026-12-24T21:17:58.671Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0198-braid-runs-in-a-project-that-pins-an-old"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-24T23:11:24.673Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A9cbb5dc3-3564-4817-b613-890e0013fa04%3Adelegate-task%3A880f6f76-4db7-465a-97d5-6c4b7783f57f",
+      "branch": "braid/0198-braid-runs-in-a-project-that-pins-an-old"
     }
   ]
 }
