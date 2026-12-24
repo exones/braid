@@ -142,17 +142,26 @@ function Test-BoardTask {
 # One line per tool the install lacks, with what to install.
 function Get-MissingTool {
   $range = [string](Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).engines.node
-  $getNode = 'install Node.js 26 from https://nodejs.org/en/download'
+  # Alternatives separated by `||`, each one major line (`>=24.2.0 <25`), as src/node-check.ts reads them.
+  $lines = @($range -split '\|\|' | ForEach-Object { [regex]::Match($_.Trim(), '^>=((\d+)\.\d+\.\d+) <(\d+)$') })
+  $readable = @($lines | Where-Object { -not $_.Success }).Count -eq 0
+  $needs = $range
+  $majors = '26'
+  if ($readable) {
+    $needs = @($lines | ForEach-Object { "$($_.Groups[2].Value) ($($_.Groups[1].Value) or newer)" }) -join ' or '
+    $majors = @($lines | ForEach-Object { $_.Groups[2].Value }) -join ' or '
+  }
+  $getNode = "install Node.js $majors from https://nodejs.org/en/download"
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    "node is not on PATH; braid needs Node.js ${range}: $getNode"
+    "node is not on PATH; braid needs Node.js ${needs}: $getNode"
   } else {
     $found = "$(& node --version)".Trim()
     $version = $found -replace '^v' -replace '-.*$'
-    $limits = [regex]::Match($range, '^>=([\d.]+) <(\d+)$')
-    $inRange = $limits.Success -and $version -match '^\d+\.\d+\.\d+$' -and
-      [version]$version -ge [version]$limits.Groups[1].Value -and [version]$version -lt [version]"$($limits.Groups[2].Value).0.0"
-    if ($limits.Success -and -not $inRange) {
-      "node is '$found'; braid needs Node.js ${range}: $getNode"
+    $inRange = $version -match '^\d+\.\d+\.\d+$' -and @($lines | Where-Object {
+        $_.Success -and [version]$version -ge [version]$_.Groups[1].Value -and [version]$version -lt [version]"$($_.Groups[3].Value).0.0"
+      }).Count -gt 0
+    if ($readable -and -not $inRange) {
+      "node is '$found'; braid needs Node.js ${needs}: $getNode"
     }
   }
   if (-not $SkipCli -and -not (Get-Command $NpmCommand -ErrorAction SilentlyContinue)) {

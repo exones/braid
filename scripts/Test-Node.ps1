@@ -1,5 +1,6 @@
-# `npm run test`: every suite under test/, or only the test files named as arguments (the quick gate passes the
-# ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. A named test file that doesn't exist, or a pattern that
+# `npm run test`: every test file under test/ (`*.test.ts`, `*.test.mjs`), or only the test files named as arguments (the
+# quick gate passes the ones scripts/Select-Tests.ps1 picked) and any other argument handed to node --test. The files are
+# named one by one: Node 24 takes a folder for one failing test. A named test file that doesn't exist, or a pattern that
 # matches no file, stops the run.
 # Outside CI the run gives way to the rest of the computer: node and everything it starts have a low priority (below normal
 # on Windows, nice 10 elsewhere), and node runs at most 6 test files at once, half the cores under 12. A CI runner (`CI` set)
@@ -61,6 +62,16 @@ foreach ($argument in @($Files)) {
   $pass += $found
 }
 
+if (-not $named) {
+  $every = @(Get-ChildItem -Path test -Recurse -File -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match '\.test\.(ts|mjs)$' -and $_.FullName -notmatch '[\\/]node_modules[\\/]' } |
+      ForEach-Object { [System.IO.Path]::GetRelativePath($PWD.ProviderPath, $_.FullName) } | Sort-Object)
+  if (-not $every) {
+    [Console]::Error.WriteLine('no test file under test/ (nothing was run)')
+    exit 1
+  }
+  $pass += $every
+}
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("braid-test-run-" + [guid]::NewGuid().ToString('N').Substring(0, 12))
 $null = New-Item -ItemType Directory -Path $tempRoot
 $saved = @{}
@@ -79,9 +90,6 @@ if (-not $env:CI) {
 }
 # Options (`--test-name-pattern x`) pass through; with no test file or folder among the arguments, every suite runs.
 $arguments += $pass
-if (-not $named) {
-  $arguments += 'test'
-}
 $code = 0
 $priority = $null
 try {

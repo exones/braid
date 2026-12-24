@@ -6,7 +6,7 @@
 #   Current checkout major. v7 refuses unsafe fork checkout for pull_request_target.
 # - actions/setup-node v7.1.0 (2026-10-08), commit 949feb2413d6458794dcd2491c4babbbce0c15c1.
 #   Current setup-node release. node-version "26" is the seed contract's Actions spec.
-#   check-latest avoids a cached 26.x older than the >=26.13.0 engine floor.
+#   check-latest avoids a cached 26.x or 24.x older than the engine floors.
 #     Hosted images cache Node 22 and 24, not Node 26.
 #
 # PowerShell baseline, from actions/runner-images on 2026-11-03:
@@ -29,11 +29,15 @@ name: CI
 # seconds (D58) and runs only a docs check (D0112.1, scripts/Test-PlanDocs.ps1): when the whole PR diff is under braids/ or epics/, or when the commits since the previous
 # head (github.event.before) are, and that previous head has a successful check run with this job's name.
 # Any error while deciding runs the full suite. checks: read is for that check-run lookup.
+# braid runs on Node.js 24 and 26 and is developed on 26 (package.json's engines). Every change runs the full suite on 26 on
+# both systems and on 24 on Ubuntu (`verify node 24 (ubuntu-latest)`). Windows on 24 runs only by hand, before a release:
+# `gh workflow run ci.yml --ref <branch>` (a dispatched run takes all four jobs, none on the fast path).
 on:
   push:
     branches: [main]
     paths-ignore: ['epics/**', 'braids/**']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,12 +50,17 @@ defaults:
 
 jobs:
   verify:
-    name: verify (${{ matrix.os }})
+    name: ${{ matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
+        node: ["26", "24"]
+        exclude:
+          # Windows on 24 only when started by hand.
+          - os: ${{ github.event_name != 'workflow_dispatch' && 'windows-latest' || 'none' }}
+            node: "24"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,7 +79,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           REPO: ${{ github.repository }}
-          JOB_NAME: verify (${{ matrix.os }})
+          # The job's `name`, above.
+          JOB_NAME: ${{ matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
         run: |
           # Prints why it skips or doesn't. Any failure leaves skip=false (full suite).
           $skip = 'false'
@@ -115,11 +125,11 @@ jobs:
 
       # The fast path still checks the plan itself: braid check and the relative links of the changed
       # Markdown files (D0112.1). Setup-node and npm ci are the same as below; only tsc builds the CLI.
-      - name: Setup Node.js 26 (docs check)
+      - name: Setup Node.js ${{ matrix.node }} (docs check)
         if: steps.fast.outputs.skip == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26"
+          node-version: ${{ matrix.node }}
           check-latest: true
           cache: npm
 
@@ -173,11 +183,11 @@ jobs:
           "TMP=$tmp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Output "TEMP and TMP: $tmp"
 
-      - name: Setup Node.js 26
+      - name: Setup Node.js ${{ matrix.node }}
         if: steps.fast.outputs.skip != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26"
+          node-version: ${{ matrix.node }}
           check-latest: true
           cache: npm
 
@@ -192,12 +202,14 @@ jobs:
         env:
           BRAID_REQUIRE_CLEAN: "1"
           BRAID_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Empty on 26. On another line the scripts take that line's Node.js from PATH, or stop (Install-NodeToolchain.ps1).
+          BRAID_NODE_LINE: ${{ matrix.node != '26' && matrix.node || '' }}
         run: npm run verify:full
 
       - name: Upload packed tarball
         if: steps.fast.outputs.skip != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: braid-package-${{ matrix.os }}
+          name: braid-package-${{ matrix.os }}${{ matrix.node != '26' && format('-node-{0}', matrix.node) || '' }}
           path: artifacts/package/
           if-no-files-found: error

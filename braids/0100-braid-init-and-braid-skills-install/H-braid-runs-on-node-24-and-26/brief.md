@@ -45,6 +45,14 @@ Expected size: about 200 lines in 14 files, most of them ranges, tests and CI.
 - What a user does when braid is missing under a project's own Node.js version: 0100/F (Docs).
 - Node 22, 25 and 27. T3's own Node.js version. Publishing.
 
+## Plan
+
+- Floor: **24.2.0**. `import.meta.main`, which starts the CLI (`src/cli.ts`), came in 24.2.0; on 24.0 and 24.1 braid would exit 0 and do nothing. The other recent features in use are older: `node:sqlite` without a flag (23.4), its `timeout` option and `location()` (24.0), type stripping by default for the tests (23.6). The packages need 22.13 at most. A full Ubuntu run on exactly 24.2.0 proves it; if it fails there, the floor moves up and this line says why.
+- `engines`: `>=24.2.0 <25 || >=26.13.0 <27`, read by `src/node-check.ts`, `Install-Skills.ps1`, `Install-NodeToolchain.ps1` and npm. Both lines in words: "24 (24.2.0 or newer) or 26 (26.13.0 or newer)".
+- Verify on 24: the toolchain selection stays on 26 by default; `BRAID_NODE_LINE=24` takes a supported 24 from `PATH` or stops, so a job can't run on another Node.js unnoticed.
+- CI: the `verify` job gets a `node` dimension (26, 24); Windows on 24 only on `workflow_dispatch`.
+- Proofs before the merge from a throwaway branch `tmp/0100-H-…` with a temporary trigger and matrix.
+
 ## Completion
 
 - [ ] On Node 24 the whole `verify:full` passes on Ubuntu and Windows: Node tests, Pester, the package check

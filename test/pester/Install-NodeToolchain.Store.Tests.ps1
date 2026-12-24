@@ -17,6 +17,9 @@ BeforeAll {
   $script:OriginalPath = $env:PATH
   $script:OriginalStorePresent = Test-Path Env:BRAID_TOOLCHAIN_DIR
   $script:OriginalStore = $env:BRAID_TOOLCHAIN_DIR
+  # The cases here are about the default, 26; a CI run on another line sets this.
+  $script:OriginalLine = $env:BRAID_NODE_LINE
+  $env:BRAID_NODE_LINE = $null
   $script:OriginalLocalPresent = Test-Path Env:LOCALAPPDATA
   $script:OriginalLocal = $env:LOCALAPPDATA
   $script:ToolsBefore = Test-Path -LiteralPath (Join-Path $script:RepoRoot '.tools')
@@ -596,6 +599,7 @@ Write-Output $result
 
 AfterAll {
   Stop-Children
+  $env:BRAID_NODE_LINE = $script:OriginalLine
   if ($script:OriginalStorePresent) {
     $env:BRAID_TOOLCHAIN_DIR = $script:OriginalStore
   } else {
@@ -648,10 +652,23 @@ Describe 'Resolve-BraidNodeToolchain' {
     $nodeOld = Join-Path $script:OldRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $nodeLow = Join-Path $script:LowRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $nodeNext = Join-Path $script:NextRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
+    $savedPath = $env:PATH
     Assert-True (Test-BraidNodeInRange -NodeExe $node26) '26.13.0 was rejected'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeOld)) '24.19.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeLow)) '26.12.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeNext)) '27.0.0 was accepted'
+    try {
+      $env:BRAID_NODE_LINE = '24'
+      Assert-True (Test-BraidNodeInRange -NodeExe $nodeOld) '24.19.0 was rejected when the run names 24'
+      Assert-True (-not (Test-BraidNodeInRange -NodeExe $node26)) '26.13.0 was accepted when the run names 24'
+      $env:PATH = $script:CompatibleRuntime
+      $message = ''
+      try { $null = Resolve-BraidNodeToolchain } catch { $message = "$_" }
+      Assert-Match $message 'BRAID_NODE_LINE is 24' 'another line was taken instead of the named one'
+    } finally {
+      $env:BRAID_NODE_LINE = $null
+      $env:PATH = $savedPath
+    }
   }
 
   It 'prefers a compatible Node.js on PATH and creates no store' {

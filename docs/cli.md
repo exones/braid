@@ -350,7 +350,7 @@ Briefs and reports are plain Markdown files, so you may edit them directly; run 
 
 Errors are printed on stderr. Most start with `error:`; `braid check` lists each problem as `<file>: <message>` and ends with the error count.
 
-On a Node.js outside the range in `package.json`'s `engines`, every command stops at once with exit 1 and one line: `braid needs Node.js >=26.13.0 <27; this is v24.0.0. Get it from https://nodejs.org/en/download`.
+On a Node.js outside the range in `package.json`'s `engines`, every command stops at once with exit 1 and one line: `braid needs Node.js 24 (24.2.0 or newer) or 26 (26.13.0 or newer); this is v22.14.0. Get it from https://nodejs.org/en/download`.
 
 | Code | Means |
 | --- | --- |

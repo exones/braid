@@ -114,7 +114,7 @@ Describe 'Test-Node.ps1' {
     It 'runs every suite when only options are given' {
       $run = Invoke-WithFakeNode @('--test-name-pattern', 'x')
       $run.Code | Should -Be 0 -Because $run.Text
-      $run.Args[-3..-1] | Should -Be @('--test-name-pattern', 'x', 'test')
+      ($run.Args[-3..-1] -replace '\\', '/') | Should -Be @('--test-name-pattern', 'x', 'test/a.test.mjs')
     }
   }
 

@@ -4,7 +4,7 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 
 ## Requirements
 
-- Node.js `>=26.13.0 <27`. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
+- Node.js 26 (`>=26.13.0`) to work on braid. braid itself also runs on Node.js 24 (`>=24.2.0`; `engines` in `package.json` is `>=24.2.0 <25 || >=26.13.0 <27`), and CI runs every change on both. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
 - PowerShell 7.6 or newer (`pwsh`).
 - Pester 5.5 or newer for the PowerShell tests: `Install-PSResource -Name Pester -Version 5.7.1 -Scope CurrentUser`. CI installs it when the runner lacks it.
 
@@ -13,6 +13,8 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 ## Node.js toolchain
 
 A compatible `node` already on `PATH`, with the npm that shipped in that same install, is used as-is. A version-manager launcher such as Volta's counts too: the runtime it points to (`process.execPath`) is what gets checked and used. With Volta, `package.json` pins `"volta": { "node": "26.13.0" }`, so `node` inside this checkout is already the right version.
+
+"Compatible" means the 26 line. To run `npm run verify` or `verify:full` on Node.js 24, put a 24 that `engines` allows on `PATH` and set `BRAID_NODE_LINE=24`; the scripts then take that one or stop, and never download the 26 archive in its place.
 
 Otherwise, on Windows, the installer reuses or downloads the official Node.js `26.13.0` archive into `%LOCALAPPDATA%\braid\toolchains`. `BRAID_TOOLCHAIN_DIR` can name an absolute alternate root; it does not change the pin or the checksums. The installer does not replace the system Node.js, and it does not read, migrate or delete a checkout-local `.tools/` directory.
 
@@ -32,7 +34,7 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 ## Install policy
 
-`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js older than 26.13.0, an unreviewed dependency install script, a git dependency and a remote URL dependency. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the installer and runs the npm that shipped with the selected Node.js.
+`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js outside `engines`, an unreviewed dependency install script, a git dependency and a remote URL dependency. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the installer and runs the npm that shipped with the selected Node.js.
 
 ## Running the CLI
 
@@ -115,11 +117,13 @@ How fast braid's read commands are, and that their output stays the same, is mea
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs `npm ci` and `npm run verify:full` on `windows-latest` and `ubuntu-latest` with `shell: pwsh` and Node.js `26`, for pull requests and for pushes to `main`; a push to a braid or story branch (`braid/<number>-<slug>`) starts no run, since the PR runs test the same code (`braid ci` answers a merge on a braid branch from the merged strand's PR run, D71). A push to `main` that only changes files under `epics/` (past records) or `braids/` (briefs, reports and logs) doesn't run CI. Setup-node puts that runtime on `PATH`, so CI uses it instead of the shared Windows store. The job fails if `pwsh` is older than 7.6.0. A pull request whose changes are all under `braids/` or `epics/` (a plan, brief, log or report) takes a fast path (D58): the full suite is skipped, and the job runs `scripts/Test-PlanDocs.ps1` instead, which is `braid check`, the docs gate's CR and trailing-whitespace check on the changed files under `braids/` and `epics/`, and the offline relative-link check on the changed Markdown files (on every tracked Markdown file when a file under those folders was deleted or renamed), after `npm ci` and `tsc` (D0112.1). Run it locally on a plan-only change: `npx tsc -p tsconfig.build.json`, then `pwsh -NoProfile -File scripts/Test-PlanDocs.ps1 -Base origin/main`. The check names are unchanged and always report. Verification requires a clean checkout and uploads `artifacts/package/` as a workflow artifact. That upload is not a GitHub Release and not an npm publication.
+`.github/workflows/ci.yml` runs `npm ci` and `npm run verify:full` on `windows-latest` and `ubuntu-latest` with `shell: pwsh` and Node.js `26`, and on `ubuntu-latest` again with Node.js `24` (`verify node 24 (ubuntu-latest)`), for pull requests and for pushes to `main`; a push to a braid or story branch (`braid/<number>-<slug>`) starts no run, since the PR runs test the same code (`braid ci` answers a merge on a braid branch from the merged strand's PR run, D71). A push to `main` that only changes files under `epics/` (past records) or `braids/` (briefs, reports and logs) doesn't run CI. Setup-node puts that runtime on `PATH`, so CI uses it instead of the shared Windows store. The job fails if `pwsh` is older than 7.6.0. A pull request whose changes are all under `braids/` or `epics/` (a plan, brief, log or report) takes a fast path (D58): the full suite is skipped, and the job runs `scripts/Test-PlanDocs.ps1` instead, which is `braid check`, the docs gate's CR and trailing-whitespace check on the changed files under `braids/` and `epics/`, and the offline relative-link check on the changed Markdown files (on every tracked Markdown file when a file under those folders was deleted or renamed), after `npm ci` and `tsc` (D0112.1). Run it locally on a plan-only change: `npx tsc -p tsconfig.build.json`, then `pwsh -NoProfile -File scripts/Test-PlanDocs.ps1 -Base origin/main`. The check names are unchanged and always report. Verification requires a clean checkout and uploads `artifacts/package/` as a workflow artifact. That upload is not a GitHub Release and not an npm publication.
 
 On Windows the job sets `TEMP` and `TMP` to a folder under `$RUNNER_TEMP` (on D:) before setup-node and `npm ci`. The hosted runner's default temporary folder is on the slow C: drive, and the tests create thousands of small files and Git repositories there; the 0057/A spike measured `node --test` 13–21% faster in paired runs with the move. The two slowest test files are split in two so the test runner can run the halves on separate threads: `done.test.ts` and `done-merge.test.ts` share `test/support/done-fixtures.ts`, and `start.test.ts` and `start-clean.test.ts` share `test/support/start-fixtures.ts`.
 
 The workflow uses pinned checkout, setup-node and upload-artifact actions and the runner's PowerShell installation. It needs no T3 access, private infrastructure or npm publishing credentials. `.github/workflows/release.yml` is a manual dispatch and is not part of the pull-request gate.
+
+Windows with Node.js 24 runs only by hand, before a release, so that no change waits for a second Windows run: `gh workflow run ci.yml --ref <branch>`. The dispatched run takes all four jobs with no fast path; `verify (windows-latest)`, `verify (ubuntu-latest)`, `verify node 24 (windows-latest)` and `verify node 24 (ubuntu-latest)` must be green.
 
 ## Contributing
 
