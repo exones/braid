@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097: #778 joins main, live check, the user's merge; 0100/H then 0100/D; usage measured again about 11:45"
+next: "the user: merge #778 at e7515fbd (merge commit); 0100/H, 0097/T; usage measured again about 11:45"
 digest: "09:18 · #706 merged and installed · 2 running (0097, 0100) · 7 queued"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1320,3 +1320,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 10:02: live check of #778 (0097/R) launched at a8b42e8f, #706 joined in, CI green on both systems, two reviews not blocking; one braids/-only commit follows, that head goes to the user (merge commit). #791 (0097/P) merged into its braid branch.
 - 2026-12-24 10:09: 0097/S (load measured on a GitHub runner, #796): the board is slower with 0097/D (four of five values worse, one undecided). PM on fuzzy-monkey-0dmz: A, the worker thread and shared queue go out, the less-repeated-work half stays and is measured once more on the runner; if the box (none worse, at least one better) isn't met, 0097/D goes out completely; instead of a cause hunt or dropping it now. #778's handover is thirsty-helmet-x8t7, final head e7515fbd (only braids/ after a8b42e8f): forward it to the user when the live check passes.
 - 2026-12-24 10:12: live check of #778 at a8b42e8f passed for clean and doctor --clean (nothing kept was lost; GitHub unreachable or partly answering: refuses), but it hit its git ceiling (306 of 300) before the record writes and the everyday commands: not a pass yet. Second clean checker for those at the final head e7515fbd, then the user's merge. Two small faults noted (gpmi), not blocking. 0097 restarted from hand-off 2026-12-24T091128Z-after-S.md: 0097/T.
+- 2026-12-24 10:19: second live check of #778 at e7515fbd passed (record writes, two clones at once, origin unreachable, new to accept). Not run after the join: requests, status, plain doctor, whole-project clean against its dry run. Forwarded to the user (thirsty-helmet-x8t7); after the merge: install, tell 0097, 0100 (0100/D can start on it) and the sfil-v5 PM. main's CI at 7399a367 is green.
