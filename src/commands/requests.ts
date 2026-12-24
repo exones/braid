@@ -3,7 +3,7 @@
 import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { threadShort } from "../braids/logs.js";
-import { braidAt, loadKnownBraids } from "../braids/branches.js";
+import { braidAt, loadKnownBraids, openPlanCopies } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
@@ -103,8 +103,19 @@ export function pmOfBraid(root: string, id: string): string | null {
   if (braid === undefined) {
     return null;
   }
-  // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
-  return PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? null;
+  // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several;
+  // else the line an open plan's brief has, which the braid branch gets only when the planning PR merges.
+  return PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? pmOfPlan(root, braid.number);
+}
+
+function pmOfPlan(root: string, number: string): string | null {
+  for (const copy of openPlanCopies(root, number, mainBranch(root))) {
+    const pm = PM_RUN.exec(copy.brief.body)?.[1];
+    if (pm !== undefined) {
+      return pm;
+    }
+  }
+  return null;
 }
 
 /**

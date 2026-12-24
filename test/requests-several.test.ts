@@ -113,3 +113,23 @@ test("braid forward takes a request's name, and refuses an id with several to fo
   assert.match(Cmd.forwardCommand(w.root, ["0001"]), /forwarded to the user/);
   assert.deepEqual(forwarded(), [true, true]);
 });
+
+test("braid ask --to pm finds the PM in an open plan's brief, and no longer once the planning PR merged", () => {
+  const w = world();
+  const planned = brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`);
+  const commit = (text: string, message: string): void => {
+    writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), text);
+    git(w.root, "commit", "-q", "-am", message);
+  };
+  const ask = (text: string): string => Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, "--to", "pm"], w.opts);
+  // The braid branch holds the Outline; the planning branch has the PM's line.
+  git(w.root, "checkout", "-q", "-b", "plan/alpha", "main");
+  commit(planned, "docs: plan");
+  git(w.root, "checkout", "-q", "braid/0001-alpha");
+  assert.match(ask("Approve the plan?"), /question request to the PM opened/);
+  assert.equal(Rec.loadRequests(w.root)[0].pm, PM);
+  // Merged into the braid branch, the braid's own brief decides again: a line taken out there stays out.
+  git(w.root, "merge", "-q", "--no-ff", "-m", "docs: merge the plan", "plan/alpha");
+  commit(brief("0001", "In Progress"), "docs: the PM leaves");
+  assert.throws(() => ask("Still there?"), /--to pm needs the PM's thread/);
+});
