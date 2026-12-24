@@ -12,12 +12,19 @@
   "doneWhen": "pr:778",
   "pr": 778,
   "head": "e7515fbd433c9e59f97a05b7ddf6d4a1bfcc6a3d",
-  "eta": null,
+  "eta": "2026-12-24T10:42:23.011Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-24T09:05:24.080Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T09:12:23.011Z",
+      "by": "pm",
+      "text": "2026-12-24T10:42:23.011Z",
+      "reason": "first live check passed for clean; the everyday commands are checked in a second one"
     }
   ]
 }
