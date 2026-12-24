@@ -24,6 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+        # The empty value makes the entry below a job of its own: without it, GitHub adds `node` to the Ubuntu job on 26.
+        node: [""]
         include:
           - os: ubuntu-latest
             node: "24"

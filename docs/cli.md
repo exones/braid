@@ -429,7 +429,7 @@ error: braids/0002-braids-folder/brief.md: line 4: status must be one of Backlog
 
 ## Running from a checkout
 
-After `npm run build` (see [development](development.md)), run `node dist/cli.js <command>`, for example `node dist/cli.js help`. The braid skills' installer puts a `braid` command on `PATH`; see [getting started](getting-started.md).
+After `npm run build` (see [development](development.md)), run `node dist/cli.js <command>`, for example `node dist/cli.js help`. Installing the package (`npm install -g`) puts a `braid` command on `PATH`; see [getting started](getting-started.md#install-the-skills-and-the-cli).
 
 ## Long runs
 
