@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T02:10:13.556Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T02:11:05.508Z",
+      "by": "pm",
+      "text": "A, go: the 0100/B worker runs it once.\n- Exactly one call, without `refresh` (that would make T3 probe every provider again and start processes on this PC) and without `search`.\n- It prints and stores only the number of providers and the field names; no token, account name, address or model list in the log, the report or the PR. The sign-in is read by braid's own code, never printed or copied to a file.\n- From a one-off script outside the repository, or the strand's own code; no board and no test run beside it.\n- If T3 refuses or the answer has another form than expected: stop, report it, and build the `--model` fallback; no second try with other rights.\nWhat the tests need is a made-up answer with the same fields, never the real one.",
+      "reason": "one read-only call over the sign-in braid already has, because it changes nothing and settles what 0100/B builds on, instead of guessing from T3's source or going without"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T02:11:05.509Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
