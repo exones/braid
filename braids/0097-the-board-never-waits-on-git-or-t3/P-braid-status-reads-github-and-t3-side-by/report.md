@@ -33,6 +33,8 @@ No test ran on this computer (the PM's rule). Type check and build passed. CI is
 
 **Red on the code before the review fixes** (not yet read): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the present test file on the code of `75b87f3`. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner), so that test has its red too. Expected to fail: the two `clean` worktree tests and the two parent-checkout tests (both forms), the failing-GitHub count (`accept`, cut off: 4 calls), `drop`'s words, the unlisted project, and the side-by-side lists. Expected to pass: the rest, the two "parent recorded elsewhere" tests among them.
 
+**Red on the code before the second round's fix** (not yet read): a further commit on #790's branch puts the present test file on the code of `314175b5`. Expected to fail: the cleanup request test only; the test of a running thread nothing places passes there, as that code already shows `?`.
+
 **Green on this code:** the CI runs of this PR's head. **Not yet read.**
 
 No test that was on the braid branch changed; all are in the new `test/beside-reads.test.ts`.
@@ -47,6 +49,14 @@ No test that was on the braid branch changed; all are in the new `test/beside-re
 - The limit was armed when T3 didn't list the project: no longer.
 - No test failed for lists asked in turn: one does.
 - An unasked running thread with no title or folder left `status` at `-`: it shows `?` for the command's own braid.
+
+## Re-check of 314175b5
+
+[The re-check](https://github.com/exones/braid/pull/791#issuecomment-8023564741):
+
+- `clean --yes` over all braids could close or shorten the open cleanup request while the folders were still there: while any thread is unasked it now leaves the request as it is and says so, the dry run too.
+- The `?` for an unasked running thread nothing places had no test: it has one.
+- The signed-out and expired sign-in burst, and a record's word on where a thread is: under "For later items".
 
 ## Decisions
 
@@ -63,6 +73,8 @@ No test that was on the braid branch changed; all are in the new `test/beside-re
 - `hold`, `release` and `resume` have no limit on `t3` processes after a failed signed-in read (`pauses.ts`, once 0097/R is in).
 - Signed out or with `access: cli`, a command still starts one `t3 thread show` per recorded thread: the same burst. A limit there would make `accept` and `clean` refuse more often, so it needs its own decision.
 - `clean <id>` could read GitHub without blocking too.
+- A stored sign-in past its expiry counts as signed out (`src/t3/live.ts`), so no read fails and nothing limits the `t3` processes: the same burst as signed out.
+- `clean` takes an unasked thread as elsewhere on the folder and branch in its record, and recording a thread again renews only the time (`src/braids/reviews.ts`). Not shown to happen: a subagent's checkout normally doesn't move.
 - `list --open` reads T3 with no item of its own, so a braid whose only running thread is unasked and unplaced can still be marked stale under the limit.
 
 Needs the user: none
@@ -70,6 +82,7 @@ Needs the user: none
 ## Impact
 
 - components: `braid status`, `next`, `start`, `launch`, `accept`, `drop`, `clean`, `list --open`. The board: `readInputs` and its readers are unchanged (`rg "readInputs|readGithubAsync" src`); `runGhAsync` now also writes the `end gh` trace line; `snapshotOf`, shared with the board's signed-in read, behaves as before without a limit, which only a command sets.
+- the cleanup request: a whole-project `clean` run with any unasked thread neither opens, changes nor closes it.
 - data: `.braid/github-cache.json` keeps its format; an answer is now stored into the file as re-read after its call, so two calls made together both stay (`cachedGh` callers: `rg cachedGh src` → `github.ts`, `ghcache.ts`).
 - docs: `docs/cli.md` (a new part "T3 after a failed signed-in read", and the `status` row), D0097.2.
 - upgrade: no impact; no stored format changed.
