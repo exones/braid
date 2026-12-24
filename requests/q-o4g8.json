@@ -1,0 +1,26 @@
+{
+  "code": "q-o4g8",
+  "item": "0097/E",
+  "kind": "decision",
+  "text": "How the board's page says that a project is still being read for the first time",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/E (The board answers at once after a start and on a refused action).\n\nWhat it is about: right after the board starts, its page today shows only \"Loading…\" until every project has been read once; the slowest project holds all others back (up to 60 s measured on a busy computer). 0097/E lets the page answer at once with what it already has. Then the page needs words for a project that isn't read yet; without them its lanes look empty, as if it had no work.\n\nWhy now: braid 0097 allows no change to the page's look without an approved mockup. The mockup is on made-up data; its lane names are the older ones and aren't part of the question.\nMockup: https://github.com/exones/braid/blob/cdb6c1ef4b88eedd5d062ee3c4a404cb6fc19774/braids/0097-the-board-never-waits-on-git-or-t3/E-the-board-answers-at-once-after-a-start/mockups/first-read.png\n\nOption A: while no shown project is read, the page keeps today's \"Loading…\". As soon as one is read, its braids appear, and one grey line under the Projects bar says: \"Reading api for the first time. Its braids and questions aren't shown yet.\" The line goes away when the project is read.\nOption B: the same grey line in both cases, over empty lanes when nothing is read yet.\nOption C: something else, in your words.\n\nWhat was checked: the page's code, by reading it. Nothing of the page is built.\n\nWhat the answer unblocks: the page's part of 0097/E and then its load run on a GitHub runner. The parts without a page change (refusals, locks, the T3 sign-in) go on meanwhile.",
+  "options": [
+    "A: Loading, then a grey line",
+    "B: the grey line always",
+    "C: something else"
+  ],
+  "words": "muddy cloud",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T16:46:09.363Z",
+      "by": "coordinator"
+    }
+  ]
+}
