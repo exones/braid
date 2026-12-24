@@ -120,7 +120,7 @@ merge-gate-on: [main]
 ## Set up a repository
 
 1. Install the skills and the `braid` CLI once per machine, as above. If `braid` is missing, the `braid` skill stops and points here.
-2. Run `braid init` in the repository (it writes `BRAID.md` from the template, `braids/`, the `.gitignore` lines and a `## braid` section in `AGENTS.md`), or create `BRAID.md` from the template by hand and add `braids/**/temp/` to `.gitignore`. Signed in to T3 (`braid t3 login`), `braid init` fills the models from T3's providers, asking which one does the work when there are several; else it leaves them to fill in. `braid check` refuses a `BRAID.md` with a `<…>` placeholder left.
+2. Run `braid init` in the repository (it writes `BRAID.md` from the template, `braids/`, the `.gitignore` lines and a `## braid` section in `AGENTS.md`), or create `BRAID.md` from the template by hand and add `braids/**/temp/` to `.gitignore`. Signed in to T3 (`braid t3 login`), `braid init` fills the models from T3's providers, asking which one does the work when there are several; else it leaves them to fill in. `braid check` refuses a `BRAID.md` with a placeholder left: a value that is only a `<…>`, or a `<…>` text of the template. A `<…>` inside a command, such as `--filter <name>`, is fine.
 3. A project whose work is in Backlog.md (`backlog/` and no `braids/`) runs `braid import-backlog --dry-run`, then `braid import-backlog`, once; the skill stops and asks for this until it is done.
 4. Commit on `main` and push, add the repository as a T3 project and start a thread there with `braid`.
 
