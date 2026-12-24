@@ -30,9 +30,9 @@ Someone who has never seen braid installs the package, runs `braid skills instal
 
 ## Open
 
-- The live check on a scratch repository with the real T3 (the braid's second box) is the PM's.
+- Four small faults the live check found, none blocking, are leftovers: the lines `braid init` prints (2026-12-24-u5wn), the model of `steering.first` (2026-12-24-5z2f), no Node.js line in `braid doctor` (2026-12-24-4wua).
 - A first braid by a real agent, `braid t3 login`, `braid board` and the update commands are walked by no CI job.
-- Leftovers of this braid: 2026-12-24-vbj5, -5ewl, -k2i6 (0100/B); -duy5 (0100/E); -c8ks (0100/G); -g22c, -rmok, -6bto, -xfbj (0100/H); -brne, -h64b (0100/D); -um7b; -7rhc, -zzha, -e8tt (0100/F).
+- Leftovers of this braid: 2026-12-24-vbj5, -5ewl, -k2i6 (0100/B); -duy5 (0100/E); -c8ks (0100/G); -g22c, -rmok, -6bto, -xfbj (0100/H); -brne, -h64b (0100/D); -um7b; -7rhc, -zzha, -e8tt (0100/F); -5z2f, -4wua, -u5wn (the live check).
 - For 0101 (Versions and updates): `braid update` builds on this install. For 0102 (Release candidate): publishing, the requirements page, the outsiders' README, a walk with a real provider account, and the Windows run with Node.js 24 before a release (the steps are in 0100/H's report).
 
 ## Impact
@@ -49,13 +49,16 @@ Someone who has never seen braid installs the package, runs `braid skills instal
 - Every strand is merged after an independent review with nothing blocking left and green required checks: the braid's log names each PR, head and review.
 - One implementation installs the skills: `scripts/Install-Skills.ps1` calls `braid skills install --from`, and CI compared old and new script on both systems: same files, stamps and folders (0100/E's report).
 - The setup text is shorter: 16974 words before, 16908 after, over the braid skill's files (0100/E's report).
-- A missing or too old tool is named: the tests of `test/setup.test.ts` and `test/node-check.test.ts`, one per tool, green in all three `verify` jobs of [run 51625891522](https://github.com/exones/braid/actions/runs/51625891522) on 13a18980, the last strand's code.
-- The first run is green on Windows, macOS and Ubuntu with 26 and on Ubuntu with 24 on the same code: [run 51625891550](https://github.com/exones/braid/actions/runs/51625891550). It fails without `braid init`: [run 51474783055](https://github.com/exones/braid/actions/runs/51474783055).
+- CI is green on 276af519, the final PR's last commit that changes anything outside `braids/`, all 11 checks: [CI run](https://github.com/exones/braid/actions/runs/51647247972), [first run](https://github.com/exones/braid/actions/runs/51647247725). Node tests, 3001 in each `verify` job, 0 failed: Windows 2998 passed, 3 skipped; Ubuntu with 26 and with 24 2995 passed, 6 skipped. Pester: 218 passed on Windows; 216 passed, 2 skipped on Ubuntu.
+- braid runs on Node.js 24 as on 26: the hand-started [run 51647244420](https://github.com/exones/braid/actions/runs/51647244420) on the same commit, four jobs green, Windows with 24.24.0 among them (3001 tests, 2998 passed, 3 skipped, 0 failed; Pester 218 passed).
+- With the real T3 and a signed-in `gh`, read-only, on a build of 276af519 (the PM's live check, wild-forest-64rt): `braid init` offered exactly the four providers T3 lists as usable and wrote their models; `braid check` refused the placeholder left; `braid doctor` ran; a launch with a placeholder was refused and left no file, branch or record behind.
+- A missing or too old tool is named: the tests of `test/setup.test.ts` and `test/node-check.test.ts`, one per tool, green in all three `verify` jobs of that CI run.
+- The first run is green on Windows, macOS and Ubuntu with 26 and on Ubuntu with 24, in the first run linked above; macOS on its third attempt, as the first two got no runner. It fails without `braid init`: [run 51474783055](https://github.com/exones/braid/actions/runs/51474783055).
 - T3's provider list was read once for real, in the expected form (0100/B's log).
 
 ## Assumed or not checked
 
-- not checked: `braid init`, `braid doctor` and the check before `braid launch` against a real T3, a signed-in `gh`, the real secret store and real skills folders. The tests use stand-ins.
+- not checked live: a launch that passes the check; `braid init` reading the default branch of a real GitHub remote; `braid skills install` into the real skills folders; `braid doctor` with a running board.
 - not checked: `scripts/Install-Skills.ps1` with the real npm launcher and a real board task; the next install of braid shows it.
 - not checked: the question `braid init` asks, in a real terminal.
 - inferred: `gh auth status` offline is told apart from signed out by its message text.

@@ -45,13 +45,13 @@ Sources: 0188/A's report (Release readiness, section "Ranked hiccups", 1 to 6, a
 
 ## Completion
 
-- [ ] On clean Windows, macOS and Linux machines without PowerShell on PATH, the packed braid goes from an empty folder to a planned braid that `braid check` accepts, with only the documented commands
+- [x] On clean Windows, macOS and Linux machines without PowerShell on PATH, the packed braid goes from an empty folder to a planned braid that `braid check` accepts, with only the documented commands
   Proof: the `first run` CI jobs on the final PR's head, all three green; each fails when a step is left out (0100/A's known bad case).
-- [ ] `braid init` writes the models from the providers T3 lists, and `braid check` refuses a BRAID.md with a placeholder left
+- [x] `braid init` writes the models from the providers T3 lists, and `braid check` refuses a BRAID.md with a placeholder left
   Proof: 0100/B's boxes, and the PM's live check on a scratch repository with the real T3.
-- [ ] A missing or too old tool is named with what to do, by `braid doctor` and before a start, never by a later error
+- [x] A missing or too old tool is named with what to do, by `braid doctor` and before a start, never by a later error
   Proof: 0100/C's and 0100/D's tests in CI on the final PR's head, one per missing tool.
-- [ ] braid installs and runs on Node 24 as on Node 26
+- [x] braid installs and runs on Node 24 as on Node 26
   Proof: 0100/H's jobs on the final PR's head: the full suite and the first run on Ubuntu with 24; the Windows run with 24 linked in 0100/H's report.
 - [x] One implementation installs the skills, and the skills' setup text is shorter than before
   Proof: 0100/E's report: the script calls the command; words before and after.
