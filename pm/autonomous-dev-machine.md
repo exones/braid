@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/U and 0100/F run; then 0100's final PR: live check, the user's merge; then 0135 and 0101"
+next: "0097/E and 0100/F run; then 0100's final PR: live check, the user's merge; then 0135 and 0101"
 digest: "16:20 · #706 and #778 in main and installed · 2 running (0097, 0100) · 7 queued"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1334,3 +1334,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 16:21: the user: "A": 0101 (Versions and updates) goes in the line right after 0135. It starts only when 0100 is in main; until then the line goes past it to 0193.
 - 2026-12-24 17:25: 0100/D (#798) merged into its braid branch with #778 joined in; restarted for 0100/F (docs), then the final PR. Its live check must try braid doctor and the launch check against a real T3 and gh as far as they only read. Reports from sfil-v5's threads, all noted: jcc4 (finished fixes counted as in flight when the main checkout is behind), nyg9 (a braid can't be Done when a strand merged into main last; a closing PR worked for its 0018), u2fb (braid log: command line too long), 8tt4 and 7fgh (review launch for a follow-up PR).
 - 2026-12-24 17:26: the usage reading works again: 5% at 09:05, 10% at 15:15, 11% at 16:20 and 17:05. About 0.75% an hour since 09:05 (0.6 to 0.9), against 0.52 that lasts to the reset: 93% around 2026-12-29 morning. Told the user with options; measured again 2026-12-25 09:00. main's CI at f2293af1 is green.
+- 2026-12-24 17:42: 0097/U (#799, main taken in) merged into its braid branch, green on both systems; restarted for 0097/E. Leftover 4zg0 (clean removes on a second run what it kept on the first) looked at in the code: not a gap in the guard, only a needless second run; braid clean stays safe to use.
