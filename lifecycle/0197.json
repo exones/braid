@@ -6,6 +6,12 @@
       "at": "2026-12-24T00:00:34.153Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0197-private-check-gaps"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-24T00:02:32.022Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Af55a1ed0-fd43-4f4c-b52b-99e0c05201d8%3Adelegate-task%3A6c9abf0c-c4fe-4345-9241-79e9d4b88e1e",
+      "branch": "braid/0197-private-check-gaps"
     }
   ]
 }
