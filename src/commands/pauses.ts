@@ -23,7 +23,7 @@ import { runT3, type T3, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { titleRepoName } from "../braids/title.js";
-import { heldAsOpen, holdGh, live, liveDeciding, liveHolding } from "./braids.js";
+import { heldAsOpen, holdGh, liveDeciding, liveHolding } from "./braids.js";
 import { UsageError } from "./usage-error.js";
 import { loadBraids } from "../braids/store.js";
 import { markDone } from "../braids/sprinters.js";
@@ -361,7 +361,8 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
 async function owedLine(root: string, head: string, braids: readonly string[] | null, options: PauseOptions, unclaim: () => void): Promise<string> {
   // This command's own claim goes first: the entries are claimed again, one sender at a time.
   unclaim();
-  const read = (numbers: readonly string[]) => ({ braids: live(root, numbers.flatMap((n) => loadKnownBraids(root, n)), options.gh ?? runGh), prs: new Map() });
+  // Refused when GitHub doesn't answer (0097/M): a braid that finished by now is told nothing (0190/N), and no answer can't say it.
+  const read = (numbers: readonly string[]) => ({ braids: liveDeciding(root, numbers.flatMap((n) => loadKnownBraids(root, n)), options.gh ?? runGh), prs: new Map() });
   const sent = await sendOwed({ t3: options.t3 ?? runT3 }, root, braids, read, options.now ?? new Date());
   const told = [...sent.told];
   const lines = [
