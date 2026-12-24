@@ -8,7 +8,7 @@
   "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
   "to": "0193",
   "doneWhen": "braid:0193",
-  "eta": null,
+  "eta": "2026-12-24T11:00:00.000Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-24T02:22:04.583Z",
       "by": "board",
       "text": "sent to the 0193 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T02:22:20.688Z",
+      "by": "coordinator",
+      "text": "2026-12-24T11:00:00.000Z",
+      "reason": "0193/A (Hand-offs and pause checkpoints leave the PR alone) waits only for CI; 0193/C (Skills: one call for a hand-off) follows it. Both go into main in an early PR that the user merges, so the time depends on that merge. This wait names all of 0193, which ends later: start 0194/D once the early PR is merged."
     }
   ]
 }
