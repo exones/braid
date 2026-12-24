@@ -1,0 +1,229 @@
+## Two plans on two branches, one started, each with an open request
+
+$ braid new Login
+Created 0001 braids/0001-login
+Open braids: 0 (braid list --open)
+[exit 0]
+$ braid strand new 0001 Form
+Created 0001/A braids/0001-login/A-form
+[exit 0]
+$ braid new Search --no-fetch
+Created 0001 braids/0001-search
+Open braids: 0 (braid list --open)
+warning: number 0001 isn't reserved on origin (--no-fetch): someone planning elsewhere could get the same one
+[exit 0]
+$ braid strand new 0001 Index --no-fetch
+Created 0001/A braids/0001-search/A-index
+[exit 0]
+$ braid strand new 0001 Page --dep 0001/A --no-fetch
+Created 0001/B braids/0001-search/B-page
+[exit 0]
+$ braid ask 0001 "Which login form?" --context "Two forms exist."
+warm-donkey-pite 0001: question request opened: Which login form?
+context stored (16 characters)
+blocks 0001/A · decide
+WARNING: warm-donkey-pite (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw warm-donkey-pite --why "no thread", then braid ask 0001 … --thread <your thread id>.
+[exit 0]
+$ braid ask 0001 "Which search index?" --context "Two indexes exist."
+polite-banana-oh66 0001: question request opened: Which search index?
+context stored (18 characters)
+blocks 0001/A, 0001/B · decide
+WARNING: polite-banana-oh66 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw polite-banana-oh66 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+[exit 0]
+$ braid start 0001/A --no-worktree --force
+branch braid/0001/A-index
+commit 4cc1c3d3be36e25342ff50dabb774dddd3273f72
+base braid/0001-search
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+[exit 0]
+$ braid hold 0001 "wait for the index" --thread c0001111-0000-4000-8000-000000000000
+0001 held: Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid new Report --dep 0001 --related 0001
+Created 0002 braids/0002-report
+Open braids: 1 (braid list --open)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+warning: braids/0001-search: braid number 0001 is reserved on braid-requests for 0001-login: one of the two needs another number before both merge
+[exit 0]
+
+### The steps
+
+$ braid new Search --slug search
+Created 0003 braids/0003-search
+Open braids: 1 (braid list --open)
+[exit 0]
+$ braid edit 0002 --dep 0003 --related 0003
+Updated 0002
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+[exit 0]
+strand branch: origin/braid/0001/A-index
+$ braid withdraw polite-banana-oh66 --why "0001 is now 0003: asked again there"
+polite-banana-oh66 0001: withdrawn: 0001 is now 0003: asked again there
+[exit 0]
+$ braid ask 0003 "Which search index?" --context "Two indexes exist."
+humble-ladder-sccx 0003: question request opened: Which search index?
+context stored (18 characters)
+blocks 0002, 0003/A · decide
+WARNING: humble-ladder-sccx (0003) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw humble-ladder-sccx --why "no thread", then braid ask 0003 … --thread <your thread id>.
+[exit 0]
+$ braid start 0003/A --no-worktree
+branch braid/0003/A-index (existing)
+commit 32b4b4ddf8efaf712125a327e96cf1c561cb9761
+base braid/0003-search
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+[exit 0]
+$ braid edit 0003/B --status Done
+error: 0003/B: --status Done needs its merged PR, and GitHub could not be read (gh is not installed or not on PATH); nothing changed
+[exit 1]
+$ braid release 0001
+0001 resumed: cleared Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+sent the go text to 0 threads
+[exit 0]
+$ braid hold 0003 "wait for the index" --thread c0001111-0000-4000-8000-000000000000
+0003 held: Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid edit 0001/A --status Planned
+0001/A: Working → Planned, recorded on braid-requests; this checkout is on braid/0001-login, not braid/0001/A-index, so its brief was left alone. It catches up at the next commit on braid/0001/A-index: braid edit 0001/A --status Planned
+[exit 0]
+
+### Afterwards
+
+$ braid check
+braids OK: 1 braids, 1 strands
+[exit 0]
+$ braid requests
+warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+humble-ladder-sccx  0003  question  0m  blocks 0003/A · decide  Which search index?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid list --open
+0001  Planned  Login
+  read from: main
+
+  0001/A  Planned   -  Form
+
+0003  Planned  Search
+  read from: origin/braid/0003-search
+
+  0003/A  Working   -  Index
+  0003/B  Done      -  Page
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Needs You (question)  branch local+pushed  PR -  ci -  thread ?  Login
+    warm-donkey-pite  Which login form? (asked 0 min ago)
+  0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+[exit 0]
+$ braid status 0003
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0003  Planned  Held (question)  branch +pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+    humble-ladder-sccx  Which search index? (asked 0 min ago)
+  0003/A  Working  Held  branch +pushed  PR -  ci -  thread ?  Index
+  0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+[exit 0]
+$ braid requests
+warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+humble-ladder-sccx  0003  question  0m  blocks 0002, 0003/A · decide  Which search index?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid list --open
+0001  Planned  Login
+  read from: origin/braid/0001-login
+
+  0001/A  Planned   -  Form
+
+0002  Planned  Report
+  read from: main
+  related: 0003
+
+0003  Planned  Search
+  read from: main
+
+  0003/A  Working   -  Index
+  0003/B  Done      -  Page
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Needs You (question)  branch +pushed  PR -  ci -  thread ?  Login
+    warm-donkey-pite  Which login form? (asked 0 min ago)
+  0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+[exit 0]
+$ braid status 0003
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0003  Planned  Held (question)  branch local+pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+    humble-ladder-sccx  Which search index? (asked 0 min ago)
+  0003/A  Working  Held  branch local+pushed  PR -  ci -  thread ?  Index
+  0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+[exit 0]
+$ braid requests --closed
+polite-banana-oh66  0001  question  withdrawn  2026-12-24 02:21Z  by the coordinator  Which search index? -> 0001 is now 0003: asked again there
+[exit 0]
+$ braid requests
+warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+humble-ladder-sccx  0003  question  0m  blocks 0003/A · decide  Which search index?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid check
+braids OK: 3 braids, 3 strands
+[exit 0]
+
+## Both already merged into main
+
+$ braid new Login
+Created 0001 braids/0001-login
+Open braids: 0 (braid list --open)
+[exit 0]
+$ braid strand new 0001 Form
+Created 0001/A braids/0001-login/A-form
+[exit 0]
+$ braid new Search --no-fetch
+Created 0001 braids/0001-search
+Open braids: 0 (braid list --open)
+warning: number 0001 isn't reserved on origin (--no-fetch): someone planning elsewhere could get the same one
+[exit 0]
+$ braid strand new 0001 Index --no-fetch
+Created 0001/A braids/0001-search/A-index
+[exit 0]
+$ braid strand new 0001 Page --dep 0001/A --no-fetch
+Created 0001/B braids/0001-search/B-page
+[exit 0]
+$ braid check
+warning: braids/0001-search: braid number 0001 is reserved on braid-requests for 0001-login: one of the two needs another number before both merge
+braids/0001-search: braid number 0001 is also used by 0001-login
+1 error
+[exit 2]
+$ braid new Search --slug search
+Created 0002 braids/0002-search
+Open braids: 1 (braid list --open)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 3 strands
+[exit 0]
+
+all steps passed

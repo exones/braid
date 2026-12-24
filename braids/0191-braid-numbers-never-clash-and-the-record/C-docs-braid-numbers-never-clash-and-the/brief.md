@@ -48,3 +48,10 @@ Expected size: about 60 lines in 12 files, mostly one word each.
   Proof: report.md lists each doc checked as updated or unchanged; each statement about the move is checked against 0191/B's tests or a run in scratch clones.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Skills and `AGENTS.md`: the new branch name, nothing else.
+2. Work out the renumbering steps in scratch clones with the installed `braid` (`run/renumber.mjs`), then write them into `docs/braids-format.md`.
+3. Read the docs of BRAID.md `docs`; fix what 0191/A and 0191/B made untrue; complete D0191.1 and D0191.2.
+4. Draft PR early, since it is also the first CI run of the merge of `main`; report.md; PR ready.
