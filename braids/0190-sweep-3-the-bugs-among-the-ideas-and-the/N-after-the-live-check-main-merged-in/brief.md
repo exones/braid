@@ -60,9 +60,9 @@ One commit per step, a test per fault, typecheck, then push and mark ready; CI p
   Proof: a test per fault on the rendered text (once, the banner's words, the braid's number in the wake); the wake's also covers a plain go text. Each names the wording the old code gave.
 - [ ] Releasing the own hold of a braid that is Done tells its coordinator nothing, or the report says why it takes more than a condition
   Proof: a test for the command and for the board's Go with a braid that became Done under its hold; one that is not Done still gets its go.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes
+- [x] The type check passes
   Proof: the output of `npm run typecheck` in report.md's Verified section. CI's full suite is checked at acceptance.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
