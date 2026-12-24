@@ -1,0 +1,26 @@
+{
+  "code": "q-i76n",
+  "item": "0196/D",
+  "kind": "decision",
+  "text": "0196/D (The programme card shows what waits and what is still to do): which form should the line on the programme card have?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0196 (No PM or coordinator thread is swamped with messages). The user chooses the form; the PM shows it to them.\n\nThe programme card on the board gets one line that says how much is open for the PM: messages that wait unread, those taken to the worklist and still to do, and how old the oldest is.\n\nThe mockup page, on made-up data, shows both forms side by side, wide and on a phone: https://github.com/exones/braid/blob/braid/0196/D-the-programme-card-shows-what-waits/braids/0196-no-pm-or-coordinator-thread-is-swamped/D-the-programme-card-shows-what-waits/mockup.html (download it and open it in a browser). Nobody has seen it rendered yet.\n\nA, a sentence (recommended): \"Messages for the PM: 2 waiting unread · 23 still to do · oldest 8 h ago\". It says whose messages they are.\nB, pills: the same numbers as small pills. They look like the card's pill for braids that wait for the PM, which counts something else.\n\nIn both: nothing is shown when nothing waits or the number is unknown. When it is too much for one thread, a warning with words replaces today's amber line. On the phone, the line and the warning are added to the short card and the one-line row; neither shows the warning today. News that needs no answer is left out of the line, so the PM doesn't look behind.\n\nThe answer lets the worker build the line; the docs strand 0196/E and the final PR into main come after it.",
+  "options": [
+    "Form A, a sentence",
+    "Form B, pills",
+    "Change something"
+  ],
+  "words": "noisy camel",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T02:44:33.612Z",
+      "by": "coordinator"
+    }
+  ]
+}
