@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-23T23:58:35.404Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T00:15:13.016Z",
+      "by": "pm",
+      "text": "A, after one more round: the live check of #749 passed at e0709c6e, but #736 (0093) is in main since and #749 conflicts with it. Merge main (704b19bf) into it; keep both sides, above all 0093's checks of public text in src/cli.ts, holds.ts, done.ts and queue.ts.\nIn the same round, only these small faults, as they are new or newly visible:\n1. The programme details show a sprinter's \"held by you since ...\" twice; at 390 px that squeezes the title into a narrow column. Show it once.\n2. The banner \"old is held, since: not recorded by the PM of old\" reads as if the PM forgot it: say \"old is held (start time not recorded)\".\n3. The changed-answer message: \"It is back in the queue\" doesn't say what \"it\" is: name the braid.\n4. Releasing the own hold of a braid that became Done meanwhile still tells its coordinator to go on. If one condition does it, send nothing, as Hold all and the board's later send already do, and change the sentence in docs/board.md; if it takes more, make it a leftover.\nEverything else in the check goes to leftovers: the phone strip says \"2 working\" for two held programmes; \"57% of the week gone, burn 0.37x\" without any Claude usage; \"1/5 done, 1 held\" counts a sprinter outside the rows; old Done braids with unticked boxes get a warning that accept will refuse them.\nThen a review of the delta, CI green on both systems, and a new handover to me with the new head; the re-check covers only the delta. Evidence and screenshots: ~/.braid/artifacts/agento/0190/live-check-749.",
+      "reason": "the live check passed, but main moved (0093) and the PR now conflicts, instead of merging it as it is"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T00:15:13.017Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
