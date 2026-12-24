@@ -178,6 +178,31 @@ test("the GitHub remote: GitHub, another host by name, Enterprise, a folder, an 
   assert.equal((await remote({ "git remote": { status: 128, stderr: "not a repository" } })).state, "unknown");
 });
 
+test("a GitHub Enterprise host gh can't ask says nothing about github.com", async () => {
+  const unreachable = { "git remote get-url": { stdout: "git@ghe.example.com:o/r.git\n" }, "gh auth status --active --hostname ghe.example.com": { status: 1, stderr: "dial tcp: lookup ghe.example.com: no such host" } };
+  const onlyEnterprise = { ...unreachable, "gh auth status --active --hostname github.com": { status: 1, stderr: "You are not logged into any accounts on github.com" } };
+  for (const runs of [onlyEnterprise, unreachable]) {
+    const checks = await S.projectChecks(project({ "BRAID.md": GOOD }), deps({}, runs));
+    assert.equal(of(checks, "remote").state, "unknown");
+    assert.equal(of(checks, "gh-auth").state, "unknown");
+    assert.doesNotMatch(of(checks, "gh-auth").note, /github\.com/);
+  }
+  // An SSH alias names no host to ask about.
+  const alias = await S.projectChecks(project({ "BRAID.md": GOOD }), deps({}, { "git remote get-url": { stdout: "git@work:o/r.git\n" } }));
+  assert.equal(of(alias, "gh-auth").state, "unknown");
+});
+
+test("a gh without --active: success is fine, anything else can't be told, another host is still named", async () => {
+  const old = { "gh auth status --active": { status: 1, stderr: "unknown flag: --active" } };
+  const checks = async (runs: Record<string, Answer>) => S.projectChecks(project({ "BRAID.md": GOOD }), deps({}, { ...old, ...runs }));
+  assert.equal(of(await checks({}), "gh-auth").state, "fine");
+  const out = { status: 1, stderr: "You are not logged into any accounts on gitlab.example.com" };
+  assert.equal(of(await checks({ "gh auth status": out }), "gh-auth").state, "unknown");
+  const lab = await checks({ "git remote get-url": { stdout: "git@gitlab.example.com:o/r.git\n" }, "gh auth status": out });
+  assert.match(of(lab, "remote").note, /gitlab\.example\.com, not GitHub/);
+  assert.equal(of(lab, "remote").state, "missing");
+});
+
 test("BRAID.md, the Claude wait settings and the section in CLAUDE.md", async () => {
   const checks = async (files: Record<string, string>, over: Record<string, unknown> = {}) => S.projectChecks(project(files), deps(over));
   assert.equal(of(await checks({ "BRAID.md": GOOD }), "braid-md").state, "fine");
@@ -342,7 +367,9 @@ test("on Windows t3RunnerWith reads no t3 as ENOENT, and keeps a failing t3's ow
     assert.equal(failed.error, undefined);
   } finally {
     for (const [key, value] of Object.entries(saved)) {
-      if (value !== undefined) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
         process.env[key] = value;
       }
     }

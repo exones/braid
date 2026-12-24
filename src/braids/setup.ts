@@ -118,23 +118,41 @@ async function gitCheck(c: Ctx): Promise<SetupCheck> {
   return r.status === 0 ? check("git", "Git", "fine", r.stdout.trim()) : check("git", "Git", "unknown", `git --version: ${why(r)}`);
 }
 
-/** Whether gh's active account on `host` is signed in: another host or account that has a problem doesn't count. */
-async function ghSignIn(c: Ctx, host: string, cwd?: string): Promise<SetupCheck> {
-  const state = (state: CheckState, note: string): SetupCheck => check("gh-auth", "gh sign-in", state, note);
-  const auth = await c.run("gh", ["auth", "status", "--active", "--hostname", host], cwd, c.timeoutMs);
+interface SignedIn {
+  readonly check: SetupCheck;
+  /** gh says it has no account on the host at all. */
+  readonly signedOut: boolean;
+}
+
+/**
+ * Whether gh's active account on `host` is signed in: another host or account that has a problem doesn't count.
+ * `host` null: which host the remote is on isn't known, so nothing is said about any.
+ */
+async function ghSignIn(c: Ctx, host: string | null, cwd?: string): Promise<SignedIn> {
+  const state = (state: CheckState, note: string, signedOut = false): SignedIn => ({ check: check("gh-auth", "gh sign-in", state, note), signedOut });
+  if (host === null) {
+    return state("unknown", "the remote's GitHub host isn't known");
+  }
+  const ask = (...flags: string[]) => c.run("gh", ["auth", "status", ...flags, "--hostname", host], cwd, c.timeoutMs);
+  let auth = await ask("--active");
+  // An older gh has no --active: without it another account's problem fails the call too, so only success counts.
+  const old = auth.status !== 0 && /unknown flag/i.test(auth.stderr);
+  if (old) {
+    auth = await ask();
+  }
   if (auth.missing === true) {
     return state("unknown", "needs gh");
   }
   if (auth.status === 0) {
     return state("fine", `signed in to ${host}`);
   }
-  // Offline fails the same way as signed out, and an older gh has no --active: then it can't be told.
+  // Offline fails the same way as signed out: then it can't be told.
   const said = `${auth.stdout}${auth.stderr}`;
   if (auth.timedOut === true || auth.status === null || /timeout|error connecting|dial tcp|no such host/i.test(said)) {
     return state("unknown", `${host} can't be reached`);
   }
-  if (/unknown flag/i.test(said)) {
-    return state("unknown", "this gh can't say which account is active; update gh");
+  if (old) {
+    return state("unknown", `this gh can't say whether the sign-in to ${host} works; update gh`, /not logged in/i.test(said));
   }
   return state("missing", `gh isn't signed in to ${host}; run gh auth login${host === "github.com" ? "" : ` --hostname ${host}`}`);
 }
@@ -148,7 +166,7 @@ async function ghChecks(c: Ctx): Promise<SetupCheck[]> {
     : version.status === 0
       ? check("gh", name, "fine", version.stdout.split("\n")[0]?.trim() ?? "")
       : check("gh", name, "unknown", `gh --version: ${why(version)}`);
-  return c.signInByProject === true ? [found] : [found, await ghSignIn(c, "github.com")];
+  return c.signInByProject === true ? [found] : [found, (await ghSignIn(c, "github.com")).check];
 }
 
 /** The `t3` command and its version, the two checks a start needs. */
@@ -292,9 +310,10 @@ function hostOf(url: string): string | null {
   return /^(?:[^/\\@]+@)?([^/\\:@]{2,}):/.exec(url)?.[1] ?? null;
 }
 
-async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; host: string }> {
+/** The remote, and the GitHub host whose sign-in the project needs: null when that isn't known. */
+async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; host: string | null }> {
   const name = "GitHub remote";
-  const found = (state: CheckState, note: string, host = "github.com") => ({ check: check("remote", name, state, note), host });
+  const found = (state: CheckState, note: string, host: string | null = null) => ({ check: check("remote", name, state, note), host });
   const remotes = await c.run("git", ["remote"], root, c.timeoutMs);
   if (remotes.missing === true || remotes.status !== 0) {
     return found("unknown", remotes.missing === true ? "needs git" : `git remote: ${why(remotes)}`);
@@ -302,7 +321,7 @@ async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; h
   const names = remotes.stdout.split(/\r?\n/).filter(Boolean);
   const remote = names.includes("origin") ? "origin" : names[0];
   if (remote === undefined) {
-    return found("missing", "this repository has no remote; push it to a GitHub repository (gh repo create)");
+    return found("missing", "this repository has no remote; push it to a GitHub repository (gh repo create)", "github.com");
   }
   const got = await c.run("git", ["remote", "get-url", remote], root, c.timeoutMs);
   if (got.status !== 0) {
@@ -310,10 +329,10 @@ async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; h
   }
   const host = hostOf(got.stdout.trim());
   if (host === null) {
-    return found("missing", `the remote ${remote} is a folder on this computer, not GitHub; braid needs a GitHub repository`);
+    return found("missing", `the remote ${remote} is a folder on this computer, not GitHub; braid needs a GitHub repository`, "github.com");
   }
   if (/^(ssh\.)?github\.com$/i.test(host)) {
-    return found("fine", "on GitHub");
+    return found("fine", "on GitHub", "github.com");
   }
   // A name without a dot is an SSH alias: it may well stand for GitHub.
   if (!host.includes(".")) {
@@ -321,11 +340,15 @@ async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; h
   }
   // A GitHub Enterprise host is one gh is signed in to.
   const known = await ghSignIn(c, host, root);
-  if (known.state === "fine") {
+  if (known.check.state === "fine") {
     return found("fine", `on GitHub Enterprise (${host})`, host);
   }
-  return known.state === "unknown" ? found("unknown", `the remote is on ${host}; gh can't say whether that is GitHub`) : found("missing", `the remote is on ${host}, not GitHub; braid needs a GitHub repository (GitHub Enterprise: gh auth login --hostname ${host})`);
+  if (known.check.state === "missing" || known.signedOut) {
+    return found("missing", `the remote is on ${host}, not GitHub; braid needs a GitHub repository (GitHub Enterprise: gh auth login --hostname ${host})`);
+  }
+  return found("unknown", `the remote is on ${host}; gh can't say whether that is GitHub`, host);
 }
+
 function braidMdCheck(root: string): SetupCheck[] {
   try {
     const tree = fsTree(root);
@@ -388,7 +411,7 @@ function claudeChecks(c: Ctx, root: string): SetupCheck[] {
 export async function projectChecks(root: string, deps: SetupDeps = {}): Promise<SetupCheck[]> {
   const c = ctx(deps);
   const remote = await remoteCheck(c, root);
-  return [remote.check, await ghSignIn(c, remote.host, root), ...braidMdCheck(root), ...claudeChecks(c, root)];
+  return [remote.check, (await ghSignIn(c, remote.host, root)).check, ...braidMdCheck(root), ...claudeChecks(c, root)];
 }
 
 /** One line for a check that isn't fine, as `braid init` and `braid board` print it; checks that can't tell say nothing. */

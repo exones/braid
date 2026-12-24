@@ -9,7 +9,7 @@
 - `braid doctor --all` goes on past a project whose BRAID.md can't be opened (leftover 2026-12-23-f9vi).
 - `first-run.yml` runs `braid doctor` on the clean machines and expects exit 1, naming T3 and `gh auth login`.
 
-- After review: the `gh` sign-in is judged for the remote's host and its active account only (`gh auth status --active`; an older `gh` without it reads can't tell); "T3 isn't running" only on a refused connection; a skipped (unreadable or invalid) Claude `settings.json` reads can't tell; a quoted Windows `PATH` entry counts; a failing setup check no longer ends `braid board`.
+- After review: the `gh` sign-in is judged for the remote's host and its active account only (`gh auth status --active`; an older `gh` without it is asked again without it, where only success counts and anything else reads can't tell), and reads can't tell when that host can't be known (an SSH alias, another host, a remote that can't be read), never judged on github.com; "T3 isn't running" only on a refused connection; a skipped (unreadable or invalid) Claude `settings.json` reads can't tell; a quoted Windows `PATH` entry counts; a failing setup check no longer ends `braid board`.
 
 ## Why
 
