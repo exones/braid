@@ -33,9 +33,10 @@ Expected size: about 400 lines in 9 files, half of them tests.
 ## Already decided
 
 - "Accepted or handed over" is judged from the record and git only: an open review request on the item, or an `accepted` event at the tip of the item's branch while the item isn't Done. No GitHub read.
-- The record branch is public. A hand-off with a local path, home folder or host name is refused with the check holds use (`privateIn` in `src/braids/holds.ts`). The agent may have little room left then, so nothing is lost: the refusal prints the words found, keeps the text in a local file under `.braid/`, and prints that file's path and the command that sends it again once fixed. The same holds for a checkpoint sent there.
+- The record branch is public. A hand-off with a local path, home folder or host name is refused with the one check for public text (`checkPublicText` in `src/braids/private-text.ts`, D0093.2). The agent may have little room left then, so nothing is lost: the refusal prints the words found, keeps the text in a local file under `.braid/`, and prints that file's path and the command that sends it again once fixed. The same holds for a checkpoint sent there.
 - An unreadable or missing `handoffs/` folder never breaks reading requests, lifecycle or holds.
-- Starts after 0187 (Sweep #2) is in `main`. 0135/A changes `src/board/valve.ts`: keep that hunk small. Related to 0097/C: see the braid's brief.
+- Limits on this computer until the user lifts them (the PM, 2026-12-24): no local tests, builds, type checks or gates, stop no process, no script that lists or watches processes, no bursts of commands. CI proves: open a draft PR early and batch fixes, since a CI run takes 35 to 40 minutes.
+- 0135/A changes `src/board/valve.ts`: keep that hunk small. Related to 0097/C: see the braid's brief.
 - 0194/D (The board starts every fresh session) later adds `--fresh` to the same call and simplifies the valve: leave room for the flag, export the read of the newest hand-off with the thread that wrote it, and change no more of the valve than named above.
 - See the parent brief: no check is loosened, no new state.
 
@@ -53,18 +54,18 @@ Failure modes to cover with tests:
 ## Completion
 
 - [ ] After a hand-off and after a pause checkpoint, a handed-over PR can be merged at the same head, for a story and for a goal's final PR
-  Proof: an end-to-end test in a scratch repository with a local bare remote and a fake GitHub: accept, hand over, `braid handoff --file`, `braid log --checkpoint`, then the PR branch's tip is unchanged, the review request is still open and `braid accept --merge` at that head succeeds. Known bad case: the same test with the hand-off committed on the branch, as today, ends in a withdrawn handover and a refused merge.
+  Proof: an end-to-end test in a scratch repository with a local bare remote and a fake GitHub: accept, hand over, `braid handoff --file`, `braid log --checkpoint`, then the PR branch's tip is unchanged, the review request is still open and `braid accept --merge` at that head succeeds. Known bad case, in the same test file: the same steps with the hand-off committed on the branch, as today, ends in a withdrawn handover and a refused merge.
 - [ ] The size valve starts the fresh session from a hand-off on the record branch
-  Proof: a valve test that fails before the change; the older place still works in a second test.
+  Proof: a valve test where the only newer hand-off is on the record branch, which the old read can't see; the older place still works in a second test.
 - [ ] `braid handoff <n>` prints the newest hand-off of both places
   Proof: tests with a hand-off in either place and in both.
 - [ ] Each failure mode above has a test
   Proof: the test names in report.md's Verified section.
 - [ ] A request write starts no more git processes than before
-  Proof: the count test from 0097/C still passes; if 0097/C isn't in `main` yet, the `GIT_TRACE2_EVENT` file count of one `braid ask` before and after, in the same scratch clone.
+  Proof: the count test from 0097/C still passes, unchanged, on CI (0097/C is in `main`).
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] The worker gate from BRAID.md passes, on CI
+  Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

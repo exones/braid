@@ -33,14 +33,16 @@ Expected size: about 350 lines in 6 files, half of them tests.
 
 ## Already decided
 
-- Starts after 0187 (Sweep #2) and 0190/E (braid accept says what happened and what to do next) are in `main`; it builds on 0190/E's messages for a failed merge.
+- Limits on this computer until the user lifts them (the PM, 2026-12-24): no local tests, builds, type checks or gates, stop no process, no script that lists or watches processes, no bursts of commands. CI proves: open a draft PR early and batch fixes, since a CI run takes 35 to 40 minutes.
+- Anything that acts on real repository settings or leaves this computer goes to the PM first, through the coordinator, also the creation of the allowed throwaway repository (the PM, 2026-12-24).
+- Starts after 0190/E (braid accept says what happened and what to do next) is in `main`; it builds on 0190/E's messages for a failed merge.
 - No check is loosened. No option and no setting for the merge method.
-- The real run needs a throwaway private repository on the user's GitHub account, squash-only, with invented content. The user allowed exactly one on 2026-12-23 (thirsty-ladder-0sbb); the worker creates it. braid's own repository settings are never changed. The sign-in can't delete repositories, so the user deletes it afterwards.
+- The real run needs a throwaway private repository on the user's GitHub account, squash-only, with invented content. The user allowed exactly one on 2026-12-23 (thirsty-ladder-0sbb); the worker creates it, after the PM's word. braid's own repository settings are never changed. The sign-in can't delete repositories, so the user deletes it afterwards.
 - `braid accept --plan` doesn't check that the user approved the plan: as today, that is the coordinator's rule.
 
 ## Out of scope
 
-- Skills (0193/C). Merge queues. A commit message for the squash: GitHub's default for the repository stays.
+- Skills (0193/D). Merge queues. A commit message for the squash: GitHub's default for the repository stays.
 
 ## Completion
 
@@ -58,7 +60,7 @@ Expected size: about 350 lines in 6 files, half of them tests.
   Proof: one test per refusal.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] The worker gate from BRAID.md passes, on CI
+  Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
