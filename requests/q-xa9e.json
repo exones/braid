@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-24T07:38:23.480Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T07:38:51.288Z",
+      "by": "pm",
+      "text": "A: closing round, then merge into the braid branch, then stop.",
+      "reason": "a few lines finish the strand, because leaving it open would cost a larger catch-up later, instead of waiting for the Go"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T07:38:51.289Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
