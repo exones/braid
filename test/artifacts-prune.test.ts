@@ -153,6 +153,20 @@ test("finished since: the record's newest event counts over an old folder commit
   assert.match(since().why, /braid-records can't be read/);
 });
 
+test("finished since: an event that is only on the earlier braid-requests counts", async () => {
+  const r = repo(false);
+  const b = { number: "0002", folder: "braids/0002-story" };
+  const since = () => A.finishedSince("main")(r.root, b);
+  const committed = since();
+  const before = Date.now();
+  await new Promise((done) => setTimeout(done, 1100));
+  await dropCommand(r.root, ["0002", "--why", "not needed", "--force"], src());
+  git(r.root, "update-ref", "refs/heads/braid-requests", git(r.root, "rev-parse", "braid-records").trim());
+  git(r.root, "update-ref", "-d", "refs/heads/braid-records");
+  git(r.root, "update-ref", "-d", "refs/remotes/origin/braid-records");
+  assert.ok(since() > committed && since() >= before, String(since().why ?? since()));
+});
+
 test("BRAID.md artifacts-keep: absent is 14 days, a longer number keeps longer, never and an unreadable value prune nothing", () => {
   const r = repo(false);
   const put = (line: string) => writeFileSync(join(r.root, "BRAID.md"), `---\nmain: main\n${line}---\n`);
@@ -283,6 +297,19 @@ test("a finished braid's old file that only a hand-off on braid-records cites by
   const h = home("proj", ["0005/handed.png", "0005/none.png"]);
   run(handoff("0005", "2026-12-24T000000Z-limit", "see artifacts/proj/0005/handed.png"), h);
   assert.deepEqual(["handed.png", "none.png"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false]);
+});
+
+test("a file that only a text on the earlier braid-requests cites stays, with or without a braid-records beside it", () => {
+  for (const beside of [false, true]) {
+    const h = home("proj", ["0005/handed.png", "0005/none.png"]);
+    const root = project();
+    onBranch(root, "braid-requests", "handoffs/0005/2026-12-24T000000Z-limit.md", "see artifacts/proj/0005/handed.png");
+    if (beside) {
+      onBranch(root, "braid-records", "handoffs/0005/2026-12-25T000000Z-limit.md", "nothing cited here");
+    }
+    run(root, h);
+    assert.deepEqual(["handed.png", "none.png"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false], `braid-records beside: ${beside}`);
+  }
 });
 
 test("a finished braid's old file that only its own hand-off or checkpoint names, without a path, stays", () => {
