@@ -42,7 +42,7 @@ test("an id T3 has is accepted with one lookup", async () => {
 
 test("an id short of its prefix is refused, naming the full one, for every command that records a thread", async () => {
   const message = new RegExp(`--thread ${BARE}: T3 has no such thread; did you mean ${FULL}\\? Pass the full id`);
-  for (const command of ["ask", "handover", "answer", "review", "pause", "start", "launch", "long", "wait", "queue", "hold", "accept", "backlog", "drop", "programme", "title"]) {
+  for (const command of ["ask", "handover", "answer", "review", "pause", "start", "launch", "long", "wait", "queue", "hold", "accept", "backlog", "drop", "programme", "title", "worklist"]) {
     await assert.rejects(checkThread(command, ["0001", "--thread", BARE], {}, t3([FULL]).lookup), message, command);
     await assert.rejects(checkThread(command, ["0001", `--thread=${BARE}`], {}, t3([FULL], true).lookup), message, command);
   }

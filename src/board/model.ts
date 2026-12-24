@@ -298,6 +298,8 @@ export interface BraidCard {
   readonly long: readonly LongTurn[];
   /** The size valve's mark (src/board/valve.ts) when the coordinator's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** "Too much for one thread" (src/board/sweep-queue.ts), while the coordinator's open work stays high; absent otherwise. */
+  readonly swamped?: string | null;
   /** Started, nothing of it running, and waiting on purpose (0145, the badge of 0162/D): on a Working card, or kept as a line on a card that needs you; null otherwise. */
   readonly waitsOn: WaitsView | null;
   /** In the Queued lane, held from it or not: its place in its programme's line (the plan file's `queue:`); null when it isn't in a line. */

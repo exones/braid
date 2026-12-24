@@ -7,8 +7,12 @@
 // A held or paused braid, asking or waited on, is skipped, and so is a request the user snoozed itself (0183/C): a programme's snooze
 // keeps the user's view quiet, not the agents' waits on each other. Nothing goes to the user. As the wake: send first, record after
 // (the event is the memory); a failed send records nothing and is tried at the next refresh.
+// A thread with messages still waiting gets no reminder and no escalation (0196/A): it stays due and goes at the first refresh that
+// finds the queue empty. So too while the thread's "too much for one thread" alarm is on (0196/B, `swamped`). With the queues
+// unknown it goes as ever. The move of a request to the user (src/board/pm.ts) doesn't depend on either.
 import { addEventAsync, handleOf, isQueued, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
 import { clock } from "./pause.js";
+import { waitingIn, type QueueSource } from "../usage/t3queue.js";
 import type { T3Runner } from "./t3.js";
 import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, queueReminderDue, remindable, reminderDue, type Addressee } from "./waits.js";
 import { safeText, type Waker } from "./wake.js";
@@ -67,7 +71,7 @@ export function remindersOf(r: Request, a: Addressee | null, pm: string | null, 
   return out;
 }
 
-export function reminder(t3: T3Runner): Waker {
+export function reminder(t3: T3Runner, queue: QueueSource = () => null, swamped: (thread: string) => boolean = () => false): Waker {
   /** Sends delivered whose event isn't recorded yet: `<code> <event text>`. */
   const sent = new Set<string>();
   return async ({ root, good }, at, warn) => {
@@ -87,13 +91,28 @@ export function reminder(t3: T3Runner): Waker {
       }
       for (const s of remindersOf(r, addressee, live, at)) {
         const key = `${r.code} ${s.event.text ?? ""} ${s.event.reason ?? ""}`;
+        const record = async (): Promise<void> => {
+          sent.add(key);
+          try {
+            await addEventAsync(root, r.code, s.event);
+            sent.delete(key);
+          } catch (error) {
+            warn(`the reminder of ${r.code} (${r.id}) couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record remind ${r.code}`);
+          }
+        };
         if (!sent.has(key)) {
+          const view = queue();
+          if ((waitingIn(view, s.thread)?.count ?? 0) > 0 || swamped(s.thread)) {
+            continue;
+          }
           // Right before the send, the record is read again: a second board of the project may have sent it a moment ago.
           const now = (await loadRecordAsync(root)).requests.find((x) => x.code === r.code);
           if (now === undefined || !remindersOf(now, addressee, live, at).some((x) => x.event.text === s.event.text && x.event.reason === s.event.reason)) {
             continue;
           }
-          const out = await t3(root, ["thread", "send", s.thread, s.message]);
+          // With the queues known, the record is written right after the notice gate's send: at the next refresh the message itself
+          // may still wait, and no reminder would ask for it again.
+          const out = await t3(root, ["thread", "send", s.thread, s.message], undefined, { about: r.code, ...(view === null ? {} : { sent: record }) });
           if (out.queued === true) {
             continue;
           }
@@ -102,14 +121,8 @@ export function reminder(t3: T3Runner): Waker {
             warn(`the reminder of ${r.code} (${r.id}) failed (${why}); retrying at each refresh`, `remind ${r.code}`);
             continue;
           }
-          sent.add(key);
         }
-        try {
-          await addEventAsync(root, r.code, s.event);
-          sent.delete(key);
-        } catch (error) {
-          warn(`the reminder of ${r.code} (${r.id}) couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record remind ${r.code}`);
-        }
+        await record();
       }
     }
   };

@@ -321,6 +321,28 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 
 `~/.braid/limits.json` holds the machine's `session` and `weekly` thresholds and `~/.braid/pace.json` the pace's mode, settings and per-provider slots (0135; both in [the CLI](cli.md#machine-thresholds)). Both are per machine and per user, written like `projects.json` (a lock next to the file, re-read, a temporary file renamed over it), and a file braid can't read is reported and never rewritten.
 
+## The worklists
+
+`~/.braid/worklists/<thread>.jsonl` holds the messages the board took from one PM's or coordinator's queue (0196/B, [the board](board.md#the-worklist)). It is local and per machine and holds the messages' full text: never commit or share it. `<thread>` is T3's thread id with every character other than letters, digits, `.`, `_` and `-` written as `%xx` (a very long one is cut and ends in a hash).
+
+```json
+{"kind":"note","run":"run-90","at":"2026-12-23T14:02:31.000Z","role":"pm","who":"spring"}
+{"kind":"entry","run":"run-71","thread":"thread:…","braid":"0042","sent":"2026-12-23T14:01:12.000Z","at":"2026-12-23T14:02:31.000Z","text":"PR #7 is green at abc1234.","state":"taking"}
+{"kind":"state","run":"run-71","state":"open","at":"2026-12-23T14:02:32.000Z"}
+{"kind":"seen","at":"2026-12-23T14:05:09.000Z"}
+{"kind":"state","run":"run-71","state":"done","at":"2026-12-23T14:09:44.000Z"}
+```
+
+- Lines are only added, under the file's lock (as [the project list](#the-project-list)'s) and flushed to disk; the last one about a message counts. Their order, not their times, says whether a message opened after the agent looked.
+- `entry`: a message taken, by its run id in T3: the sender's thread, the braid, when it was sent and taken, the text, its state, and `restored` when it was written again after a loss. `state`: a change, with `text` when the message was edited meanwhile. The states: `taking` (saved, still being cancelled in T3), `open`, `delivered` (the agent got the message itself), `withdrawn` (its sender cancelled it) and `done`.
+- `note`: a worklist message the board sent, and whose thread it is; `told` and `again` when it was for entries already open. `told`: a waiting worklist message covers all above it. `seen`: the agent ran `braid worklist`. `alarm`: since when the open work is above the threshold, how much it was then, and whether you were told.
+- A line that can't be read is skipped and named; a `kind` this braid doesn't know is skipped and kept.
+- `<thread>.cancelled.jsonl`, beside it, is written only by the board's sweep, under the same lock: `{"run":"run-71"}` before each cancel, and `"settled":true` for an id the first file needn't hold. From it a lost or damaged worklist is filled again, and a cancel of the board's is told from a sender's.
+- `<thread>.jsonl.sweep.lock` is there while a board sweeps the thread; one its board left behind is taken over after 30 s.
+- Once a day the acting board removes entries `done`, `delivered` or `withdrawn` for over 7 days from both files. An `open` one is never removed.
+
+`~/.braid/worklist.json` is the machine's threshold: `{"threshold": 10}` or `{"threshold": "off"}` ([the CLI](cli.md#the-worklist)). Absent it is 10; one braid can't read counts as `off`, and only `braid worklist threshold <n>|off` writes it.
+
 ## Plan files
 
 A programme manager (the `braid-pm` agent) keeps its programme in `pm/<slug>.md` on the branch `pm/<slug>`. Its front matter is what [the board](board.md#programmes) reads; the body (the goal in full, decisions, change log) is for people and is never read. The front matter uses the brief's YAML subset (`key: value`, quoted or plain strings, lists), read by `parsePlan` in `src/braids/plan.ts`:
