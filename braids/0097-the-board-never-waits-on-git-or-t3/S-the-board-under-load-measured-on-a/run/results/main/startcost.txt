@@ -1,2 +1,2 @@
-defender: realtime False, antivirus True, excluded paths C:\;D:\, excluded processes 
+defender: realtime False, antivirus True, excluded paths C:\;D:\, excluded processes
 start cost as the runner comes (ms): {"git":{"n":200,"median":2.2,"p99":3.5,"mean":2.31},"cmd":{"n":200,"median":2.67,"p99":3.65,"mean":2.78}}

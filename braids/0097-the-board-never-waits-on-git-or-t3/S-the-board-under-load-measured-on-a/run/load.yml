@@ -82,7 +82,7 @@ jobs:
           function Get-Scan {
             $s = Get-MpComputerStatus
             $p = Get-MpPreference
-            "defender: realtime $($s.RealTimeProtectionEnabled), antivirus $($s.AntivirusEnabled), excluded paths $(@($p.ExclusionPath) -join ';'), excluded processes $(@($p.ExclusionProcess) -join ';')"
+            "defender: realtime $($s.RealTimeProtectionEnabled), antivirus $($s.AntivirusEnabled), excluded paths $(@($p.ExclusionPath) -join ';'), excluded processes $(@($p.ExclusionProcess) -join ';')".TrimEnd()
           }
           function Measure-Start($label) {
             $line = node "$run\startcost.mjs" $label

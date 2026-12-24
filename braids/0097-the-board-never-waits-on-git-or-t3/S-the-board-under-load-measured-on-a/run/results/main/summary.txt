@@ -1,6 +1,6 @@
 
 bad (side A, 8c34ba27): settle 1 min, measured 4 min, T3 stub, ready after 82 s
-  load: before 4 %, CPU 100 (99 to 100) %, queue 13 (0 to 25), memory free 12104 (11894 to 12172) MB, gates 3 (3 to 3), disk free 145 GB, gates finished 
+  load: before 4 %, CPU 100 (99 to 100) %, queue 13 (0 to 25), memory free 12104 (11894 to 12172) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
   machine: 4 cores, 16 GB, node v26.15.1
   refreshes (project reads, whole run): 47; stub calls 1286 (gh 53, t3 1233), unknown 0
   loop over the window: p99 40 ms max 2099 ms; per minute p99 40 (36 to 43), minutes at 200 or more: 0 of 4

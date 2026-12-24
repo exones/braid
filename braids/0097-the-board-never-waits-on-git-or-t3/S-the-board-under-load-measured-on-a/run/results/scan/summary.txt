@@ -1,6 +1,6 @@
 
 A1 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 88 s
-  load: before 22 %, CPU 100 (99 to 100) %, queue 20 (8 to 46), memory free 11846 (11286 to 12336) MB, gates 3 (3 to 3), disk free 145 GB, gates finished 
+  load: before 22 %, CPU 100 (99 to 100) %, queue 20 (8 to 46), memory free 11846 (11286 to 12336) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
   machine: 4 cores, 16 GB, node v26.15.1
   refreshes (project reads, whole run): 158; stub calls 4189 (gh 166, t3 4023), unknown 0
   loop over the window: p99 143 ms max 2436 ms; per minute p99 144 (106 to 185), minutes at 200 or more: 0 of 15
@@ -12,7 +12,7 @@ A1 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 88 s
   /api/metrics: n 442, not 200: 0, bytes 14027, p50 31, p95 290, p99 637, max 1192 ms
 
 B1 (side B, 326a163c): settle 4 min, measured 15 min, T3 stub, ready after 97 s
-  load: before 11 %, CPU 100 (100 to 100) %, queue 20 (10 to 41), memory free 11804 (11552 to 11953) MB, gates 3 (3 to 3), disk free 145 GB, gates finished 
+  load: before 11 %, CPU 100 (100 to 100) %, queue 20 (10 to 41), memory free 11804 (11552 to 11953) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
   machine: 4 cores, 16 GB, node v26.15.1
   refreshes (project reads, whole run): 154; stub calls 3994 (gh 162, t3 3832), unknown 0
   loop over the window: p99 433 ms max 2409 ms; per minute p99 414 (336 to 499), minutes at 200 or more: 15 of 15
@@ -24,7 +24,7 @@ B1 (side B, 326a163c): settle 4 min, measured 15 min, T3 stub, ready after 97 s
   /: n 442, not 200: 0, bytes 602, p50 174, p95 872, p99 1061, max 1819 ms
 
 A2 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 90 s
-  load: before 10 %, CPU 100 (100 to 100) %, queue 20 (10 to 53), memory free 11380 (11179 to 11870) MB, gates 3 (3 to 3), disk free 145 GB, gates finished 
+  load: before 10 %, CPU 100 (100 to 100) %, queue 20 (10 to 53), memory free 11380 (11179 to 11870) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
   machine: 4 cores, 16 GB, node v26.15.1
   refreshes (project reads, whole run): 156; stub calls 4111 (gh 164, t3 3947), unknown 0
   loop over the window: p99 190 ms max 3178 ms; per minute p99 178 (121 to 384), minutes at 200 or more: 3 of 15
@@ -36,7 +36,7 @@ A2 (side A, 8c34ba27): settle 4 min, measured 15 min, T3 stub, ready after 90 s
   /api/metrics: n 440, not 200: 0, bytes 14027, p50 39, p95 474, p99 949, max 2396 ms
 
 B2 (side B, 326a163c): settle 4 min, measured 15 min, T3 stub, ready after 84 s
-  load: before 11 %, CPU 100 (100 to 100) %, queue 18 (0 to 31), memory free 11191 (10949 to 11372) MB, gates 3 (3 to 3), disk free 145 GB, gates finished 
+  load: before 11 %, CPU 100 (100 to 100) %, queue 18 (0 to 31), memory free 11191 (10949 to 11372) MB, gates 3 (3 to 3), disk free 145 GB, gates finished
   machine: 4 cores, 16 GB, node v26.15.1
   refreshes (project reads, whole run): 152; stub calls 3871 (gh 160, t3 3711), unknown 0
   loop over the window: p99 419 ms max 3505 ms; per minute p99 409 (350 to 520), minutes at 200 or more: 15 of 15

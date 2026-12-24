@@ -25,7 +25,7 @@ for (const l of labels) {
   const whole = board.filter((r) => r.whole && inside(r)).at(-1)?.whole;
   const answers = rows(l, "probe.jsonl").filter(inside);
   console.log(`\n${l} (side ${start.side}${start.commit === undefined ? "" : `, ${start.commit.slice(0, 8)}`}): settle ${start.settle} min, measured ${start.measured} min, T3 ${ready.t3}, ready after ${Math.round((began - Date.parse(start.at)) / 1000)} s`);
-  console.log(`  load: before ${start.cpuBefore} %, CPU ${range(samples.map((s) => s.cpu))} %, queue ${range(samples.map((s) => s.queue ?? 0))}, memory free ${range(samples.map((s) => s.memory ?? 0))} MB, gates ${range(samples.map((s) => s.gates))}, disk free ${Math.min(...samples.map((s) => s.freeGb))} GB, gates finished ${load.filter((r) => r.code !== undefined).map((r) => r.code).join(" ")}`);
+  console.log(`  load: before ${start.cpuBefore} %, CPU ${range(samples.map((s) => s.cpu))} %, queue ${range(samples.map((s) => s.queue ?? 0))}, memory free ${range(samples.map((s) => s.memory ?? 0))} MB, gates ${range(samples.map((s) => s.gates))}, disk free ${Math.min(...samples.map((s) => s.freeGb))} GB, gates finished ${load.filter((r) => r.code !== undefined).map((r) => r.code).join(" ") || "none"}`);
   const stub = readFileSync(join(work, "runs", `${l}.stub.log`), "utf8").split("\n").filter(Boolean);
   const unknown = stub.filter((x) => x.includes(" UNKNOWN "));
   const calls = stub.filter((x) => !x.includes(" UNKNOWN "));

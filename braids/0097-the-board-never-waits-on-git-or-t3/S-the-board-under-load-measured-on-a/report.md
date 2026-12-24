@@ -1,10 +1,10 @@
 # 0097/S: The board under load, measured on a GitHub runner
 
-**Result: the box in 0097's brief is not met.** On the runner, the board with 0097/D is **worse** for the loop's p99 and for the p99 of `/`, `/api/projects` and `/api/all`, and **can't decide** for `/api/metrics`. None of the five is better.
+**Result: the box in 0097's brief is not met.** On the runner, the board with 0097/D is **worse** for the loop's p99 and for the p99 of `/`, `/api/projects` and `/api/all`, and **can't decide** for `/api/metrics`. None of the five is better. **There are two runs a side:** this is an indication by the rule fixed before the run, not a proof.
 
 ## Verdict
 
-Run 51534798663 (head 232d2a17b, 2026-12-24 07:19 to 08:50 UTC), job `main`, which decides. p99 in ms; A is 8c34ba27 (without 0097/D), B is 326a163c (with it). Runs in the order A1, B1, A2, B2.
+[Run 51534798663](https://github.com/exones/braid/actions/runs/51534798663) (head 232d2a17b, 2026-12-24 07:19 to 08:50 UTC; its artifacts are kept until 2027-03-24), job `main`, which decides. p99 in ms; A is 8c34ba27 (without 0097/D), B is 326a163c (with it). Runs in the order A1, B1, A2, B2.
 
 | Value | A1 | A2 | B1 | B2 | d = \|A1 − A2\| | Verdict of B |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -14,9 +14,11 @@ Run 51534798663 (head 232d2a17b, 2026-12-24 07:19 to 08:50 UTC), job `main`, whi
 | `/api/all` | 135 | 141 | 201 | 207 | 6 | **worse** |
 | `/api/metrics` | 188 | 156 | 196 | 192 | 32 | **can't decide** |
 
-447 answers a path in each run, all 200. Full table: `run/results/main/summary.txt`.
+447 answers a path in each run, all 200. Full table: `run/results/main/summary.txt`. Spaces at the ends of lines were removed from the `summary.txt` and `startcost.txt` files of both jobs (the docs check refuses them); no number changed. `run/sum.mjs` and `run/load.yml` no longer write them.
 
 Known bad case (a 2 s blocking step once a minute, 4 minutes, side A): the loop's maximum was 2099 ms, the pages' p99 1214 to 1254 ms and their maximum 1726 to 1760 ms, against 123 to 188 ms p99 without it. The tools show a bad board.
+
+The bad case did **not** move the loop's p99 (40 ms, against 41 and 45 without the step), only its maximum and the pages' p99: one 2 s stall a minute is too rare for that percentile. So the loop's verdict covers delay that happens often, not rare long stalls. The loop's maximum of the four runs of `main`: without 0097/D 1489 and 1577 ms, with it 1295 and 1578 ms (`scan`: 2436 and 3178 without, 2409 and 3505 with). B still stalls over 1 s with no process start on its loop.
 
 Job `scan` (informs only; Defender's scanning on):
 
@@ -63,6 +65,8 @@ Job `main`:
 | stub calls (`gh`, `t3`); unknown | 4223 (166, 4057); 0 | 4240 (164, 4076); 0 | 4243 (167, 4076); 0 | 4240 (164, 4076); 0 | result |
 | one process start on the loop, mean | 4.6 ms (424 a minute) | none on the loop | 4.5 ms (424 a minute) | none on the loop | result (0097/D's subject) |
 
+One thing of the harness is in B only: `board.mjs` sets `BRAID_BOARD_TIMINGS=1`, which in B also starts 0097/D's own loop-delay monitor (a log line a minute; A has none). Its cost is inferred to be negligible.
+
 Every row that must be equal is equal or close, so the sides give a verdict. (`sum.mjs` also prints "one start on the loop" for B, 8 and 9 ms; that is from about one start a minute and says nothing about B's starts, which the worker thread makes and no instrument times.)
 
 Job `scan`:
@@ -86,16 +90,17 @@ From the rows of the run, without another run (`run/rows.mjs`, output in `run/re
 
 - **Measured:** no process starts on B's loop (A: about 424 a minute, taking about 1.9 s of each minute). So B's higher delay is not from starts on the loop.
 - **Measured:** B's loop is later all the time, not only in bursts. The median of the per-minute p50 is 10 ms against 6 in `main`, 28 to 31 against 7 to 8 in `scan`. The per-minute p99 is 52 to 92 ms against 30 to 57 (`main`).
-- **Measured:** the typical answer isn't slower. The median of `/api/all` and `/api/metrics` is 13 to 14 ms in B against 17 to 18 in A (`main`), `/api/projects` 5 against 5. The tail is: 23 to 42 of 447 answers on a path took over 100 ms in B, 6 to 16 in A. `/` is slower also at the median (10 to 11 ms against 4).
+- **Measured, job `main`:** there the typical answer of the three `/api` paths isn't slower. The median of `/api/all` and `/api/metrics` is 13 to 14 ms in B against 17 to 18 in A, `/api/projects` 5 against 5. The tail is: 23 to 42 of 447 answers on a path took over 100 ms in B, 6 to 16 in A. `/` is slower also at the median (10 to 11 ms against 4).
+- **Measured, job `scan`:** there B is far slower at the median on all four paths too: `/` 174 and 236 ms against 9 and 17, `/api/projects` 98 and 130 against 15 and 22, `/api/all` 111 and 141 against 30 and 39, `/api/metrics` 117 and 144 against 31 and 39. So with dearer starts and longer git work, B's extra time is not only in the tail: most answers are later.
 - **Measured:** in a refresh of the largest project, reading the braids from git takes 2.0 to 2.2 s in B against 0.45 to 0.47 s in A (`scan`: 9.9 s against 0.9 to 1.1), and putting the board together 115 to 122 ms against 54 to 56 (`scan` 299 to 369 against 56 to 63). The other steps are alike. The T3 read (about 11 s in `main`) still ends last, so a refresh's end moves little (inferred: the steps run side by side and the log has no total).
 - **Measured:** the gates took as long beside B as beside A, and B made as many refreshes and stub calls as A in `main`.
 - **Inferred**, from the diff: B puts `git cat-file --batch` into the same queue of four as the other `git` calls (in A it isn't capped), and every start goes through one worker thread. That could explain the slower braid read.
-- **Inferred**, from the diff: B reads static files asynchronously, so `/` now waits for Node's thread pool and another turn of a busy loop. That fits `/` being the one path slower at the median.
+- **Inferred**, from the diff: B reads static files asynchronously, so `/` now waits for Node's thread pool and another turn of a busy loop. That fits `/` being the one path slower at the median in `main`. It doesn't explain `scan`, where every path is slower at the median; that fits the loop being late all the time there (p50 28 to 31 ms against 7 to 8), whose cause the rows don't name. Whoever looks for the cause should look at the whole delay, not only at the tail.
 - **Can't tell from the rows:** why the loop is late. Candidates, none measured: the main thread's work to hand each call to the worker (it copies the environment into every message and receives megabytes of output back); the worker thread as one more runnable thread beside three gates on 4 cores, so that the main thread waits for a core (the delay histogram counts that wait); the garbage collection of those copies. A CPU profile of B's main thread under this load would tell the first and third from the second.
 
 ## What the result does not show
 
-- Not the user's computer. It has more cores, its process starts cost the loop about 8 times as much (38 ms against 4.5), and 0097/D's gain is the starts it takes off the loop. 0097/D's own runs there, one a side on unfinished code, had B's loop p99 lower (117 and 139 ms against 163).
+- Not the user's computer. It has more cores, its process starts cost the loop about 8 times as much (38 ms against 4.5), and 0097/D's gain is the starts it takes off the loop. 0097/D's own runs there, one without the change and two with it, on unfinished and different code, had the loop p99 lower with it (117 and 139 ms against 163).
 - Not a signed-in board. Signed in, the board reads T3 over MCP and starts far fewer processes, so B's worker thread has less to take off the loop, and also less to carry.
 - Not the user's data, nor the first minute after a board's start (0097/E).
 - Not the old limits. In `main` every p99 is far under 200 ms and 1 s on both sides; on the user's data and computer it may not be.
