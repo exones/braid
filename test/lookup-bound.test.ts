@@ -39,16 +39,16 @@ const put = (dir: string, path: string, text: string): void => {
 };
 const brief = (id: string, status: string, dep = ""): string => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: [${dep}]\n---\n\n## Goal\n\nx\n`;
 
-/** One commit on `braid-requests` with an `accepted` event for each item, made by one `git fast-import`, and pushed. */
+/** One commit on `braid-records` with an `accepted` event for each item, made by one `git fast-import`, and pushed. */
 function record(root: string, items: readonly (readonly [string, number])[]): void {
   const files = items.map(([id, pr]) => {
     const text = `${JSON.stringify({ id, events: [{ kind: "accepted", at: "2026-11-28T10:00:00Z", head: "a".repeat(40), review: `https://github.com/o/r/pull/${pr}`, thread: "t" }] })}\n`;
     return `M 100644 inline lifecycle/${id.replace("/", "-")}.json\ndata ${Buffer.byteLength(text)}\n${text}`;
   });
-  const input = `commit refs/heads/braid-requests\ncommitter t <t@example.com> 1700000000 +0000\ndata 3\nold\n${files.join("")}\n`;
+  const input = `commit refs/heads/braid-records\ncommitter t <t@example.com> 1700000000 +0000\ndata 3\nold\n${files.join("")}\n`;
   const r = spawnSync("git", ["fast-import", "--quiet"], { cwd: root, input, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  git(root, "push", "-q", "origin", "braid-requests");
+  git(root, "push", "-q", "origin", "braid-records");
 }
 
 /** The batch's answer: every PR asked about is open, so none counts as merged and none stays unknown. */

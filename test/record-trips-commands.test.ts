@@ -14,7 +14,7 @@ const { launchCommand }: any = await load("../../dist/commands/launch.js");
 const { mcpClient }: any = await load("../../dist/t3mcp/client.js");
 
 const slashed = (path: string): string => path.replaceAll("\\", "/");
-const origin = (w: any, path: string): any => JSON.parse(git(w.root, "--git-dir", w.remote, "show", `braid-requests:${path}`));
+const origin = (w: any, path: string): any => JSON.parse(git(w.root, "--git-dir", w.remote, "show", `braid-records:${path}`));
 const kinds = (w: any): string[] => origin(w, "lifecycle/0001-A.json").events.map((e: any) => e.kind);
 
 /** A strand with an open PR and a review request the user never saw, which the accept meets. */
@@ -24,7 +24,7 @@ function strand(): { w: any; head: string; code: string; writes: () => number } 
   const log = slashed(join(w.root, "..", "record-pushes.txt"));
   writeFileSync(log, "");
   const hook = join(w.remote, "hooks", "post-receive");
-  writeFileSync(hook, `#!/bin/sh\nwhile read old new ref; do [ "$ref" = refs/heads/braid-requests ] && echo x >> '${log}'; done\nexit 0\n`);
+  writeFileSync(hook, `#!/bin/sh\nwhile read old new ref; do [ "$ref" = refs/heads/braid-records ] && echo x >> '${log}'; done\nexit 0\n`);
   chmodSync(hook, 0o755);
   return { w, code, head: w.headOf("braid/0001/A-first"), writes: () => readFileSync(log, "utf8").split("\n").filter(Boolean).length };
 }
@@ -46,7 +46,7 @@ test("a run stopped after the merge says so, and running accept again records wh
   const stopping = (root: string, args: readonly string[]) => {
     const out = gh(root, args);
     if (args[1] === "merge") {
-      git(w.root, "worktree", "add", "-q", blocker, "braid-requests");
+      git(w.root, "worktree", "add", "-q", blocker, "braid-records");
     }
     return out;
   };
@@ -68,9 +68,9 @@ test("a rerun that can't record Done names that write, with the acceptance recor
   recordEvent(w.root, "0001/A", { kind: "accepted", at: new Date().toISOString(), head, review: "https://x/pr/5#c1", thread: null });
   // The PR merged since, and the record can't be written: a worktree has its branch checked out.
   w.prs[0].state = "MERGED";
-  git(w.root, "worktree", "add", "-q", join(w.root, "..", "record-worktree"), "braid-requests");
+  git(w.root, "worktree", "add", "-q", join(w.root, "..", "record-worktree"), "braid-records");
   await assert.rejects(acceptCommand(w.root, ["0001/A", "--review", "https://x/pr/5#c1"], w.opts), (error: Error) => {
-    assert.match(error.message, /^PR #5 is merged, but recording Done on braid-requests failed\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review "https:\/\/x\/pr\/5#c1"$/s);
+    assert.match(error.message, /^PR #5 is merged, but recording Done on braid-records failed\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review "https:\/\/x\/pr\/5#c1"$/s);
     return true;
   });
 });
@@ -85,7 +85,7 @@ test("a run with --log stopped after the merge finishes on a rerun with one reco
   const stopping = (root: string, args: readonly string[]) => {
     const out = gh(root, args);
     if (args[1] === "merge") {
-      git(w.root, "worktree", "add", "-q", blocker, "braid-requests");
+      git(w.root, "worktree", "add", "-q", blocker, "braid-records");
     }
     return out;
   };

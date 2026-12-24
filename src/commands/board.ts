@@ -140,7 +140,7 @@ export interface Sources {
   accepted?(github: Github, lifecycle: ReadSignals["lifecycle"], braids: readonly Braid[]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
-  /** Fetches `braid-requests` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
+  /** Fetches `braid-records` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
   fetchRequests?(): Promise<unknown>;
   /** The plans of the project's programmes (`pm/*` branches); absent: none. A failed read gives none. */
   plans?(): Promise<PlanRead[]>;

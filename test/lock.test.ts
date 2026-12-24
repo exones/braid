@@ -78,6 +78,24 @@ test("a dead holder's lock is no longer refreshed and is taken over after the st
   assert.equal(existsSync(lock), false);
 });
 
+test("a process started with --input-type=module refreshes its lock like any other", () => {
+  const file = place("module");
+  // The child holds the lock until it was touched again, so its refresher has run whatever the machine's load; one that inherits the
+  // child's option can't load its text, and its error ends the child.
+  const holder = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { statSync, utimesSync } from "node:fs"; import { lockedAsync } from ${JSON.stringify(stateUrl)}; const lock = process.argv[1] + ".lock";
+      await lockedAsync(process.argv[1], async () => { utimesSync(lock, new Date(0), new Date(0)); while (statSync(lock).mtimeMs < 60000) await new Promise((done) => setTimeout(done, 10)); }, "q", () => {}, undefined, 20);`,
+      file,
+    ],
+    { encoding: "utf8", timeout: 60_000 },
+  );
+  assert.equal(holder.status, 0, holder.stderr);
+});
+
 test("a holder that lost its lock leaves the new holder's lock alone, never refreshes it, and checkHeld refuses", () => {
   const file = place("lost");
   const lock = `${file}.lock`;

@@ -420,7 +420,7 @@ function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread
     // The writer's own "Nothing was changed." would read as if the merge hadn't happened.
     const reason = (error instanceof Error ? error.message : String(error)).replace(/\s*Nothing was changed\.$/, "");
     // With the acceptance recorded already (a rerun), only Done is missing (0190/E names the step).
-    const failed = a === null ? "recording Done on braid-requests failed" : `the record wasn't changed: ${t.id}'s acceptance couldn't be recorded`;
+    const failed = a === null ? `recording Done on ${REQUESTS_BRANCH} failed` : `the record wasn't changed: ${t.id}'s acceptance couldn't be recorded`;
     throw new UsageError(`PR #${pr} is merged, but ${failed}. ${reason} Run this again to record it (without --head and --merge): ${again}`);
   }
 }
@@ -900,7 +900,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (its log entry is on the braid branch)"}\n${done.line}`;
       }
-      return `${t.id} is already accepted at ${at}${done.wrote ? "; Done recorded on braid-requests" : ""}\n${done.line}${entry}`;
+      return `${t.id} is already accepted at ${at}${done.wrote ? `; Done recorded on ${REQUESTS_BRANCH}` : ""}\n${done.line}${entry}`;
     }
     if (log !== null) {
       onBraidBranch(root, t);
@@ -919,7 +919,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n${done.line}`;
       }
-      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
+      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on ${REQUESTS_BRANCH}\n${done.line}`;
     }
     const open = w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ");
     // None open: a strand's PR merged after this one.
@@ -952,7 +952,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   if (merge) {
     mergePr(run, root, pr, `${t.id} is accepted at ${pr.headRefOid.slice(0, 7)}, but PR #${pr.number} not merged`);
-    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${afterMerge(pr.number, "recording Done on braid-requests", finish, () => recordMerged(run, root, t, pr.number, who)).line}`;
+    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${afterMerge(pr.number, `recording Done on ${REQUESTS_BRANCH}`, finish, () => recordMerged(run, root, t, pr.number, who)).line}`;
   }
   return out;
 }
