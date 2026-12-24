@@ -272,6 +272,33 @@ test("a file cited on another branch stays: an open braid's branch, origin/main 
   assert.deepEqual(files.map((f) => existsSync(at(h, f))), [true, true, true, true, true, false]);
 });
 
+/** A hand-off or checkpoint of braid `number` on `braid-requests`, the only text there. */
+function handoff(number: string, name: string, text: string): string {
+  const root = project();
+  onBranch(root, "braid-requests", `handoffs/${number}/${name}.md`, text);
+  return root;
+}
+
+test("a finished braid's old file that only a hand-off on braid-requests cites by path stays", () => {
+  const h = home("proj", ["0005/handed.png", "0005/none.png"]);
+  run(handoff("0005", "2026-12-24T000000Z-limit", "see artifacts/proj/0005/handed.png"), h);
+  assert.deepEqual(["handed.png", "none.png"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false]);
+});
+
+test("a finished braid's old file that only its own hand-off or checkpoint names, without a path, stays", () => {
+  for (const name of ["2026-12-24T000000Z-limit", "2026-12-24T000000Z-checkpoint"]) {
+    const h = home("proj", ["0005/gate.log", "0005/none.png"]);
+    run(handoff("0005", name, "the failure is in gate.log"), h);
+    assert.deepEqual(["gate.log", "none.png"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false], name);
+  }
+});
+
+test("another braid's hand-off that names a file without a path keeps nothing of this braid", () => {
+  const h = home("proj", ["0005/gate.log"]);
+  run(handoff("0006", "2026-12-24T000000Z-limit", "the failure is in gate.log"), h);
+  assert.equal(existsSync(at(h, "0005/gate.log")), false);
+});
+
 test("a citation with anything after the path keeps the file, and the folder; a sibling file goes", () => {
   const cited = ["gate.log", "a.png", "b.png", "c.png", "d.png", "e.png", "shots/x.png", "clips/y/z.mp4"].map((f) => `0005/${f}`);
   const gone = ["0005/other.log", "0005/shotsb/x.png", "0005/sho/x.png"];
