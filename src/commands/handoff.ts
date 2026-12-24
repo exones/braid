@@ -95,7 +95,7 @@ export function keepRefused(root: string, command: string, args: readonly string
     }
     const given = log ? positionals[1] : undefined;
     const text = input(`braid ${command}`, values, cwd, given);
-    orKeep(root, text, textFile(values, cwd, given), () => (log ? `braid log ${raw} --checkpoint` : resend(root, raw, str(values, "moment"), undefined)), () => {
+    orKeep(root, text, textFile(values, cwd, given), () => (log ? `braid log ${raw} --checkpoint${values["commit"] === true ? " --commit" : ""}` : resend(root, raw, str(values, "moment"), undefined)), () => {
       throw refused;
     });
   } catch {

@@ -3,7 +3,7 @@
 // one never moves a PR's head. Hand-offs written before are files in `braids/<number>-<slug>/handoffs/` where the braid lives and are
 // still read. A checkpoint is a worker's as often as the coordinator's, so it never counts as the newest hand-off: the size valve would
 // start the coordinator from it.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../commands/usage-error.js";
 import { BRAID_BRANCH, braidBranches, loadKnownBraids, STRAND_BRANCH, treeOf } from "./branches.js";
@@ -175,13 +175,29 @@ function keepText(root: string, text: string, file: string | undefined): string 
   mkdirSync(dir, { recursive: true });
   for (let n = 1; ; n++) {
     const path = join(dir, `handoff-${stampOf(new Date().toISOString())}${n === 1 ? "" : `-${n}`}.md`);
+    let fd: number;
     try {
-      writeFileSync(path, `${text}\n`, { flag: "wx" });
+      fd = openSync(path, "wx");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        continue;
+      }
+      throw error;
+    }
+    try {
+      try {
+        writeFileSync(fd, `${text}\n`);
+      } finally {
+        closeSync(fd);
+      }
       return path;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw error;
+      try {
+        rmSync(path, { force: true });
+      } catch {
+        // the reason the text couldn't be kept is the one to tell
       }
+      throw error;
     }
   }
 }

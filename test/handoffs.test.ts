@@ -3,7 +3,8 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -314,6 +315,7 @@ test("the printed command leaves out what was refused, and a --thread refused be
   const cases: [string[], string][] = [
     [["handoff", "0002", "--moment", "limit", "--file", "-", "--thread", "thread-10.0.0.12"], "handoff 0002 --moment limit"],
     [["log", "0002", "-", "--checkpoint", "--thread", "thread-10.0.0.12"], "log 0002 --checkpoint"],
+    [["log", "0002", "-", "--checkpoint", "--commit", "--thread", "thread-10.0.0.12"], "log 0002 --checkpoint --commit"],
   ];
   for (const [args, command] of cases) {
     const r = cli(...args);
@@ -540,7 +542,7 @@ test("a text is kept only until it is safe: sent, committed offline, or staged i
   assert.deepEqual(unsent(root), []);
   writeFileSync(join(root, "other.txt"), "x\n");
   git(root, "add", "other.txt");
-  assert.throws(() => logEntry(root, root, ["0001", "Done: z.", "--checkpoint", "--commit"], {}), /other changes are staged [^]*The text is kept in /);
+  assert.throws(() => logEntry(root, root, ["0001", "Done: z.", "--checkpoint", "--commit"], {}), /other changes are staged [^]*The text is kept in .+ send it with: braid log 0001 --checkpoint --commit --file /);
   assert.equal(unsent(root).length, 1);
 });
 
@@ -563,6 +565,28 @@ test("a kept file that can't be removed is only a warning, and a text that can't
   writeFileSync(join(b, ".braid", "unsent"), "a file where the folder goes\n");
   assert.match(write(b, "0002", "text\n"), /^Hand-off of 0002: .*, pushed\)\n$/);
   assert.throws(() => write(b, "0002", "Ask Robinvale\n"), /Robinvale[^]*The text could not be kept in a local file either \(.+\)$/);
+});
+
+test("a text whose copy can't be written whole, as on a full disk, leaves no part of it behind and is still sent", () => {
+  const { root } = world();
+  const real = fs.writeFileSync;
+  fs.writeFileSync = ((file: Parameters<typeof real>[0], data: Parameters<typeof real>[1], options: Parameters<typeof real>[2]) => {
+    if (typeof file !== "number" && !String(file).includes("unsent")) {
+      return real(file, data, options);
+    }
+    real(file, "par", options);
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  }) as typeof fs.writeFileSync;
+  syncBuiltinESMExports();
+  try {
+    assert.match(write(root, "0002", "text\n"), /^Hand-off of 0002: .*, pushed\)\n$/);
+    assert.deepEqual(unsent(root), []);
+    assert.throws(() => write(root, "0002", "Ask Robinvale\n"), /could not be kept in a local file either \(ENOSPC: no space left on device\)$/);
+    assert.deepEqual(unsent(root), []);
+  } finally {
+    fs.writeFileSync = real;
+    syncBuiltinESMExports();
+  }
 });
 
 test("braid log --checkpoint for an item that isn't here keeps the piped text and says where", () => {

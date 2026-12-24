@@ -80,7 +80,7 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
   // The text may be piped, and its writer without room to write it again: it is kept before anything else can fail or end the process.
   const given = short === null ? undefined : str(values, "thread");
   let id = "<id>";
-  return orKeep(root, text, textFile(values, cwd, positionals[1]), () => `braid log ${id} --checkpoint${given === undefined ? "" : ` --thread ${given}`}`, (saved) => {
+  return orKeep(root, text, textFile(values, cwd, positionals[1]), () => `braid log ${id} --checkpoint${commit ? " --commit" : ""}${given === undefined ? "" : ` --thread ${given}`}`, (saved) => {
     const item = locate();
     id = item.brief.id;
     if (short === null) {
