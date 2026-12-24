@@ -1,0 +1,21 @@
+{
+  "code": "q-a4yg",
+  "item": "0100",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "braid (programme autonomous-dev-machine), braid 0100 (braid init and braid skills install): 0100/B (braid init fills the models from T3) is merged into the braid branch. The coordinator's context is large at this strand border, so it wrote its hand-off at e5fdc59a1; a fresh session is needed to start 0100/E (One skills installer). It unblocks 0100/E, 0100/D and 0100/F.",
+  "words": "silly river",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T04:12:47.312Z",
+      "by": "coordinator"
+    }
+  ]
+}
