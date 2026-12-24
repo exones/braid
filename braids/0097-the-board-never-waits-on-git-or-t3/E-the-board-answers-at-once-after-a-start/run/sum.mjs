@@ -59,7 +59,7 @@ for (const l of labels) {
   for (const path of PATHS) {
     const v = answers.filter((a) => a.path === path).sort((x, y) => x.after - y.after);
     const slow = v.filter((a) => a.ms > 1000);
-    console.log(`  start ${path}: first answer ${v[0]?.ms} ms; over 1 s ${slow.length}: ${slow.slice(0, 40).map((a) => `${a.ms === Infinity ? "none" : Math.round(a.ms)}@${a.after / 1000}s`).join(" ")}${slow.length > 40 ? " ..." : ""}`);
+    console.log(`  start ${path}: first answer ${v[0]?.ms} ms; over 1 s ${slow.length}: ${slow.slice(0, 40).map((a) => `${a.ms === Infinity ? "none" : Math.round(a.ms)}@${a.after / 1000}s`).join(" ")}${slow.length > 40 ? " ..." : ""}`.trimEnd());
   }
   const overStandIn = rows(l, "standin.jsonl").filter((r) => r.tool === "t3_thread_send");
   const overCli = read(l, "stub.log").flatMap((x) => {
@@ -86,7 +86,7 @@ for (const l of labels) {
   }
   for (const a of actions) {
     const loop = board.filter((r) => r.second !== undefined && Date.parse(r.at) >= Date.parse(a.at) && Date.parse(r.at) <= Date.parse(a.at) + (a.ms ?? 0) + 1000).map((r) => r.second);
-    console.log(`  ${a.action} at ${a.after} s: ${a.status}, ${a.ms} ms, loop max ${Math.max(0, ...loop)} ms: ${a.said}`);
+    console.log(`  ${a.action} at ${a.after} s: ${a.status}, ${a.ms} ms, loop max ${Math.max(0, ...loop)} ms: ${a.said}`.trimEnd());
   }
   const steps = (name) => read(l, "board.log").flatMap((x) => new RegExp(`action step answer ${name}: (\\d+) ms`).exec(x)?.[1] ?? []).map(Number);
   if (l !== "bad") {

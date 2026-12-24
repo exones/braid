@@ -12,11 +12,11 @@ bad (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
   sends: over the stand-in 0, over the t3 command line 3
   refused answer at 150 s: 400, 1772 ms, loop max 57 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 2832 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 180 s: 200, 5675 ms, loop max 149 ms: 
+  answer at 180 s: 200, 5675 ms, loop max 149 ms:
   queue at 225 s: 200, 3619 ms, loop max 3618 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (2665d3f).
-  refused answer at 240 s: 400, 1972 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 1972 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 2680 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 270 s: 200, 5160 ms, loop max 84 ms: 
+  answer at 270 s: 200, 5160 ms, loop max 84 ms:
   action step answer record: 1734 ms
   action step merge read: 2822 ms
   action step answer record: 2163 ms
@@ -40,11 +40,11 @@ A1 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 25 s after start
   sends: over the stand-in 0, over the t3 command line 3
   refused answer at 150 s: 400, 2099 ms, loop max 53 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 2632 ms, loop max 61 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 180 s: 200, 5643 ms, loop max 113 ms: 
+  answer at 180 s: 200, 5643 ms, loop max 113 ms:
   queue at 225 s: 200, 3629 ms, loop max 35 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (0473af3).
-  refused answer at 240 s: 400, 1725 ms, loop max 167 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 1725 ms, loop max 167 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 2664 ms, loop max 41 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 270 s: 200, 6688 ms, loop max 107 ms: 
+  answer at 270 s: 200, 6688 ms, loop max 107 ms:
   action step answer record: 2074 ms
   action step merge read: 2624 ms
   action step answer record: 1974 ms
@@ -63,17 +63,17 @@ B1 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
   /api/projects steady: n 480, not 200 0, p50 13, p99 110.4, max 182.2 ms, oldest data 31126 ms, unread at most 0
   /api/all first minute: n 120, not 200 0, p50 17.1, p99 404, max 413.8 ms, oldest data 29201 ms, unread at most 4
   /api/all steady: n 480, not 200 0, p50 19.3, p99 114.8, max 194.2 ms, oldest data 31127 ms, unread at most 0
-  start /: first answer 410.8 ms; over 1 s 0: 
-  start /api/projects: first answer 412.8 ms; over 1 s 0: 
-  start /api/all: first answer 413.8 ms; over 1 s 0: 
+  start /: first answer 410.8 ms; over 1 s 0:
+  start /api/projects: first answer 412.8 ms; over 1 s 0:
+  start /api/all: first answer 413.8 ms; over 1 s 0:
   sends: over the stand-in 2, over the t3 command line 1
   refused answer at 150 s: 400, 28 ms, loop max 42 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 26 ms, loop max 40 ms: Merge: the PR isn't open
-  answer at 180 s: 200, 5897 ms, loop max 141 ms: 
+  answer at 180 s: 200, 5897 ms, loop max 141 ms:
   queue at 225 s: 200, 5284 ms, loop max 54 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (7b6bbd1).
-  refused answer at 240 s: 400, 25 ms, loop max 45 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 25 ms, loop max 45 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 27 ms, loop max 41 ms: Merge: the PR isn't open
-  answer at 270 s: 200, 5767 ms, loop max 143 ms: 
+  answer at 270 s: 200, 5767 ms, loop max 143 ms:
   action step answer record: 2252 ms
   action step answer wake: 3631 ms
   action step Queue move: 4598 ms
@@ -88,17 +88,17 @@ B2 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
   /api/projects steady: n 480, not 200 0, p50 12.6, p99 98.9, max 180.3 ms, oldest data 31388 ms, unread at most 0
   /api/all first minute: n 120, not 200 0, p50 16.4, p99 260, max 406.3 ms, oldest data 29368 ms, unread at most 4
   /api/all steady: n 480, not 200 0, p50 19.1, p99 111.1, max 203.3 ms, oldest data 31388 ms, unread at most 0
-  start /: first answer 384.4 ms; over 1 s 0: 
-  start /api/projects: first answer 386.7 ms; over 1 s 0: 
-  start /api/all: first answer 406.3 ms; over 1 s 0: 
+  start /: first answer 384.4 ms; over 1 s 0:
+  start /api/projects: first answer 386.7 ms; over 1 s 0:
+  start /api/all: first answer 406.3 ms; over 1 s 0:
   sends: over the stand-in 2, over the t3 command line 1
   refused answer at 150 s: 400, 36 ms, loop max 54 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 17 ms, loop max 39 ms: Merge: the PR isn't open
-  answer at 180 s: 200, 6779 ms, loop max 119 ms: 
+  answer at 180 s: 200, 6779 ms, loop max 119 ms:
   queue at 225 s: 200, 5084 ms, loop max 54 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (7f74155).
-  refused answer at 240 s: 400, 14 ms, loop max 53 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 14 ms, loop max 53 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 10 ms, loop max 39 ms: Merge: the PR isn't open
-  answer at 270 s: 200, 5929 ms, loop max 140 ms: 
+  answer at 270 s: 200, 5929 ms, loop max 140 ms:
   action step answer record: 2712 ms
   action step answer wake: 4054 ms
   action step Queue move: 4407 ms
@@ -118,11 +118,11 @@ A2 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
   sends: over the stand-in 0, over the t3 command line 3
   refused answer at 150 s: 400, 2350 ms, loop max 60 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 2783 ms, loop max 44 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 180 s: 200, 6120 ms, loop max 90 ms: 
+  answer at 180 s: 200, 6120 ms, loop max 90 ms:
   queue at 225 s: 200, 4106 ms, loop max 44 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (95ac3ff).
-  refused answer at 240 s: 400, 2347 ms, loop max 133 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 2347 ms, loop max 133 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 2684 ms, loop max 49 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 270 s: 200, 5847 ms, loop max 75 ms: 
+  answer at 270 s: 200, 5847 ms, loop max 75 ms:
   action step answer record: 2275 ms
   action step merge read: 2763 ms
   action step answer record: 2541 ms
@@ -141,17 +141,17 @@ B3 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
   /api/projects steady: n 480, not 200 0, p50 11.5, p99 79.1, max 197.5 ms, oldest data 31295 ms, unread at most 0
   /api/all first minute: n 120, not 200 0, p50 16.9, p99 685.5, max 744.7 ms, oldest data 31219 ms, unread at most 4
   /api/all steady: n 480, not 200 0, p50 18.2, p99 93.2, max 202.4 ms, oldest data 31296 ms, unread at most 0
-  start /: first answer 647.7 ms; over 1 s 0: 
-  start /api/projects: first answer 649.8 ms; over 1 s 0: 
-  start /api/all: first answer 651.1 ms; over 1 s 0: 
+  start /: first answer 647.7 ms; over 1 s 0:
+  start /api/projects: first answer 649.8 ms; over 1 s 0:
+  start /api/all: first answer 651.1 ms; over 1 s 0:
   sends: over the stand-in 2, over the t3 command line 1
   refused answer at 150 s: 400, 70 ms, loop max 43 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 8 ms, loop max 39 ms: Merge: the PR isn't open
-  answer at 180 s: 200, 5720 ms, loop max 80 ms: 
+  answer at 180 s: 200, 5720 ms, loop max 80 ms:
   queue at 225 s: 200, 5167 ms, loop max 42 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (8767bc9).
-  refused answer at 240 s: 400, 24 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 24 ms, loop max 50 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 31 ms, loop max 56 ms: Merge: the PR isn't open
-  answer at 270 s: 200, 5314 ms, loop max 74 ms: 
+  answer at 270 s: 200, 5314 ms, loop max 74 ms:
   action step answer record: 2198 ms
   action step answer wake: 3509 ms
   action step Queue move: 4495 ms
@@ -171,11 +171,11 @@ A3 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
   sends: over the stand-in 0, over the t3 command line 3
   refused answer at 150 s: 400, 1875 ms, loop max 47 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 2592 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 180 s: 200, 7224 ms, loop max 113 ms: 
+  answer at 180 s: 200, 7224 ms, loop max 113 ms:
   queue at 225 s: 200, 3596 ms, loop max 39 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (f9f1f39).
-  refused answer at 240 s: 400, 2136 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 2136 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 2634 ms, loop max 75 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 270 s: 200, 6243 ms, loop max 103 ms: 
+  answer at 270 s: 200, 6243 ms, loop max 103 ms:
   action step answer record: 1851 ms
   action step merge read: 2570 ms
   action step answer record: 2646 ms
@@ -199,11 +199,11 @@ A4 (side A, fe591352f): CPU 100 %, gates 3, free 218 GB, ready 23 s after start
   sends: over the stand-in 0, over the t3 command line 3
   refused answer at 150 s: 400, 1945 ms, loop max 68 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 2655 ms, loop max 46 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 180 s: 200, 5726 ms, loop max 148 ms: 
+  answer at 180 s: 200, 5726 ms, loop max 148 ms:
   queue at 225 s: 200, 3678 ms, loop max 40 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (5fd0d6f).
-  refused answer at 240 s: 400, 2261 ms, loop max 155 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 2261 ms, loop max 155 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 2646 ms, loop max 91 ms: Merge: the PR isn't open (or GitHub can't be read)
-  answer at 270 s: 200, 5725 ms, loop max 51 ms: 
+  answer at 270 s: 200, 5725 ms, loop max 51 ms:
   action step answer record: 1916 ms
   action step merge read: 2641 ms
   action step answer record: 2184 ms
@@ -222,17 +222,17 @@ B4 (side B, 2190c94a5): CPU 100 %, gates 3, free 218 GB, ready 24 s after start
   /api/projects steady: n 480, not 200 0, p50 14.6, p99 122, max 237 ms, oldest data 31291 ms, unread at most 0
   /api/all first minute: n 120, not 200 0, p50 17, p99 423.4, max 453.2 ms, oldest data 28585 ms, unread at most 4
   /api/all steady: n 480, not 200 0, p50 22.3, p99 130.6, max 263.4 ms, oldest data 31291 ms, unread at most 0
-  start /: first answer 420.3 ms; over 1 s 0: 
-  start /api/projects: first answer 422.5 ms; over 1 s 0: 
-  start /api/all: first answer 423.4 ms; over 1 s 0: 
+  start /: first answer 420.3 ms; over 1 s 0:
+  start /api/projects: first answer 422.5 ms; over 1 s 0:
+  start /api/all: first answer 423.4 ms; over 1 s 0:
   sends: over the stand-in 2, over the t3 command line 1
   refused answer at 150 s: 400, 36 ms, loop max 39 ms: Answer: q-z0ij (0038/C) is already answered by the user at 2026-12-16 20:37Z: Time sweep board trace sweep report merge write.; nothing changed
   refused merge at 165 s: 400, 16 ms, loop max 43 ms: Merge: the PR isn't open
-  answer at 180 s: 200, 5293 ms, loop max 91 ms: 
+  answer at 180 s: 200, 5293 ms, loop max 91 ms:
   queue at 225 s: 200, 5905 ms, loop max 58 ms: Queued 0120 (board closed lane write board) in pm/alpha-program at place 1 of 1 (2904d74).
-  refused answer at 240 s: 400, 68 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.; 
+  refused answer at 240 s: 400, 68 ms, loop max 52 ms: Answer: q-z0ii (0066/E) is already answered by the PM at 2026-12-16 17:31Z: Last push release accept read log fast card notice accept sweep notice log report.;
   refused merge at 255 s: 400, 117 ms, loop max 61 ms: Merge: the PR isn't open
-  answer at 270 s: 200, 7138 ms, loop max 134 ms: 
+  answer at 270 s: 200, 7138 ms, loop max 134 ms:
   action step answer record: 2073 ms
   action step answer wake: 3204 ms
   action step Queue move: 5129 ms
