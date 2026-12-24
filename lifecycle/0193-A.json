@@ -1,0 +1,11 @@
+{
+  "id": "0193/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T01:25:12.281Z",
+      "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+      "branch": "braid/0193/A-hand-offs-and-pause-checkpoints-leave"
+    }
+  ]
+}
