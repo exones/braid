@@ -3,7 +3,7 @@ id: '0097/P'
 title: "braid status reads GitHub and T3 side by side"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0097/M', '0097/O', '0097/Q', '0097/R']
+dependencies: ['0097/M', '0097/O', '0097/Q']
 order: 52
 ---
 
@@ -38,6 +38,8 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 - The PM, 2026-12-24 (ancient-ribbon-0rll, the live check of #750): the limit on the processes belongs to this strand. `main` before 0097/O had the same burst.
 - The rules of 0097/M stay: a command that decides from a PR refuses, changes nothing and names the reset time when GitHub didn't answer; a hold always works and waits at most 5 s.
 - GitHub's hourly limit is shared by all agents: the number of `gh` calls doesn't grow.
+- The PM, 2026-12-24: this strand starts before 0097/R (The faster commands go into main without the board's part) is merged and runs beside it, so it no longer depends on it. It stays away from the record writer, which 0097/R is still changing: no edit in `src/braids/gitbranch.ts`, `src/braids/lifecycle.ts`, `src/commands/pauses.ts` or `test/record-trips.test.ts`. If the change needs one of them, stop with a proposal.
+- The braid branch takes `main` in again only after 0097/R is merged. Don't merge `main` into this item's branch.
 
 ## Out of scope
 
