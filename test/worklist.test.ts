@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, test } from "node:test";
-import { load, scratch, world } from "./support/done-fixtures.ts";
+import { brief, git, load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { readT3Queue, readT3Runs }: any = await load("../../dist/usage/t3queue.js");
@@ -877,4 +877,214 @@ test("whether a thread is held is read from the repository", () => {
   const store = W.worklistStore({ home: mkdtempSync(join(scratch, "home-")) });
   store.changeNow(TH, () => [{ kind: "note", run: "w", at: T0.toISOString(), role: "coordinator", who: "0001" }]);
   assert.doesNotMatch(worklistCommand(w.root, ["--thread", TH], { store, env: {} }), /held/);
+});
+
+// 0196/C: news that needs no answer.
+
+const { newsCommand }: any = await load("../../dist/commands/news.js");
+const { newsBox }: any = await load("../../dist/board/news.js");
+const Rec: any = await load("../../dist/braids/requests.js");
+const Cmd: any = await load("../../dist/commands/requests.js");
+const { waker }: any = await load("../../dist/board/wake.js");
+const { t3Requests }: any = await load("../../dist/board/t3-requests.js");
+const { autonomyWaker }: any = await load("../../dist/board/autonomywake.js");
+const Plans: any = await load("../../dist/board/plans.js");
+const Auto: any = await load("../../dist/board/autonomy.js");
+const Prog: any = await load("../../dist/commands/programme.js");
+
+/** A repository whose braid 0001 is PM-run by `TH`, and 0002 by no one. */
+function pmWorld() {
+  const w = world();
+  writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${TH}): made up.\n`));
+  return w;
+}
+const leave = (store: any, about: string, braid: string | null, min: number, text = `news ${about} at ${min}`) => store.changeNow(TH, (had: any) => W.newsLines(had, { thread: null, braid, about, text }, at(min)));
+const texts = (list: any): string[] => W.openNews(list).map((e: any) => e.text).sort();
+/** The board's watch step, with `TH` as a live programme's PM. */
+const pmGood = (): any => ({ board: { braids: [], programmes: [{ slug: "demo", thread: TH, section: "running", braids: [], branch: "pm/demo" }] }, t3: { status: { state: "ok" }, states: new Map() }, sig: {} });
+async function box(store: any, on = () => true) {
+  const news = newsBox(store, on);
+  await news.watch({ root: "r", good: pmGood() }, T0, () => {});
+  return news;
+}
+/** A notice gate with news over a runner that records what it sends. */
+async function gateOver(store: any, more: Record<string, unknown> = {}) {
+  const sent: { thread: string; text: string }[] = [];
+  const run = async (_root: string, args: readonly string[], input?: string) => {
+    if (args[1] === "send") {
+      sent.push({ thread: args[2] as string, text: (args[3] === "-" ? input : args[3]) as string });
+    }
+    return { status: 0, stdout: "{}", stderr: "" };
+  };
+  const gate = noticeGate(run, { news: await box(store), flushAfterMs: 0, ...more });
+  return { gate, sent, run: gate.run };
+}
+const newStore = () => W.worklistStore({ home: mkdtempSync(join(scratch, "home-")) });
+
+test("braid news: one open entry per braid, the newest; two braids leave two; no PM refuses; it wakes nobody and says how much the PM has", () => {
+  const w = pmWorld();
+  const store = newStore();
+  const run = (...args: string[]) => newsCommand(w.root, w.root, args, { store, env: {}, queue: () => null });
+  const out: string = run("0001", "made-up: first");
+  run("0001", "made-up: second");
+  assert.match(out, /nobody is woken\. The PM has 0 open, .*and 1 news\./);
+  assert.deepEqual(texts(store.read(TH)), ["made-up: second"]);
+  leave(store, "0002", "0002", 0, "made-up: other braid");
+  assert.deepEqual(texts(store.read(TH)), ["made-up: other braid", "made-up: second"]);
+  assert.throws(() => run("0002", "x"), /names no PM/);
+  assert.throws(() => run("0001"), /usage/);
+  assert.equal(W.openWork(store.read(TH), undefined, at(1)).open, 0, "news is no open work");
+});
+
+test("two writers of news at once leave one open entry per braid", async () => {
+  const home = mkdtempSync(join(scratch, "home-"));
+  const lib = JSON.stringify(new URL("../dist/board/worklist.js", import.meta.url).href);
+  // Not `--input-type=module`: the lock's helper thread inherits it and can't start.
+  const code = `import(${lib}).then((W) => {
+    const store = W.worklistStore({ home: process.argv[1] });
+    for (let i = 0; i < 10; i++) store.changeNow(${JSON.stringify(TH)}, (had) => W.newsLines(had, { thread: null, braid: "0001", about: "0001", text: process.argv[2] + i }, new Date()));
+  });`;
+  const ends = ["a", "b"].map((n) => {
+    const child = spawn(process.execPath, ["-e", code, home, n], { stdio: ["ignore", "ignore", "pipe"] });
+    let said = "";
+    child.stderr.on("data", (d) => (said += String(d)));
+    return new Promise((done) => child.once("close", (status) => done(`${status} ${said}`)));
+  });
+  assert.deepEqual(await Promise.all(ends), ["0 ", "0 "]);
+  const list = W.worklistStore({ home }).read(TH);
+  assert.deepEqual([W.openNews(list).length, list.entries.size, list.broken], [1, 20, []]);
+});
+
+test("news alone wakes nobody for 2 hours, then one message goes when the thread is idle, and no second", async () => {
+  const t3 = fakeT3();
+  const b = boardOver(t3);
+  leave(b.store, "0001", "0001", 0);
+  const idle = good({ state: "idle" });
+  await b.refresh(1, idle);
+  await b.refresh(100, idle);
+  leave(b.store, "0001", "0001", 110, "newer: the wait goes on");
+  await b.refresh(119, idle);
+  await b.refresh(121, good({ state: "running" }));
+  assert.equal(t3.sends(), 0);
+  await b.refresh(122, idle);
+  assert.equal(t3.sends(), 1);
+  assert.equal(t3.calls[0].message, W.NEWS_MESSAGE);
+  assert.equal(W.isWorklistText(W.NEWS_MESSAGE) && W.isWorklistText(W.WORKLIST_MESSAGE), true);
+  await b.refresh(123, idle);
+  leave(b.store, "0002", "0002", 124);
+  await b.refresh(300, idle);
+  assert.equal(t3.sends(), 1, "one waits: no second");
+  t3.set(t3.waiting()[0] as string, "completed");
+  await b.refresh(301, idle);
+  assert.equal(t3.sends(), 2, "the newer news was never named");
+  t3.set(t3.waiting()[0] as string, "completed");
+  await b.refresh(600, idle);
+  assert.equal(t3.sends(), 2, "named news isn't told again");
+});
+
+test("news the thread has looked at needs no message; braid worklist lists it last under its own heading", async () => {
+  const t3 = fakeT3();
+  const b = boardOver(t3);
+  await b.store.change(TH, () => [{ kind: "entry", run: "m1", thread: null, braid: "0009", sent: T0.toISOString(), at: T0.toISOString(), text: "a swept message", state: "open" }, { kind: "seen", at: T0.toISOString() }]);
+  leave(b.store, "0001", "0001", 1, "made-up news");
+  const out: string = worklistCommand("r", [], { store: b.store, env: OWN, held: notHeld, now: () => at(2) });
+  assert.match(out, /: 1 open, 1 news\n/);
+  assert.ok(out.indexOf("News (needs no answer)") > out.indexOf("a swept message"), out);
+  assert.match(out, /braid 0001, sent .*\n {4}made-up news/);
+  assert.equal(W.unnamedNews(b.store.read(TH)).length, 0);
+  await b.refresh(600, good({ state: "idle" }));
+  assert.equal(t3.calls.filter((c) => c.message === W.NEWS_MESSAGE).length, 0);
+});
+
+test("the board's next message to the thread ends with the news, which then gets no message of its own", async () => {
+  const store = newStore();
+  leave(store, "0001", "0001", 0);
+  leave(store, "0002", "0002", 0);
+  const g = await gateOver(store);
+  await g.run("r", ["thread", "send", TH, "a notice"]);
+  await g.gate.flush(at(1));
+  assert.deepEqual(g.sent.map((s) => s.text), ["a notice\nand 2 news: braid worklist"]);
+  assert.equal(W.unnamedNews(store.read(TH)).length, 0);
+  await g.run("r", ["thread", "send", TH, "another"]);
+  await g.gate.flush(at(10));
+  assert.equal(g.sent[1]?.text, "another");
+});
+
+test("a message of the board's that carries the user's answer passes the worklist messages, and no other of the board's", async () => {
+  for (const note of [W.WORKLIST_MESSAGE, W.NEWS_MESSAGE]) {
+    for (const pause of [false, true]) {
+      const t3 = fakeT3();
+      if (pause) {
+        t3.add("pause", { createdBy: "agent", text: "Pause: made up" });
+      }
+      t3.agent("a1");
+      t3.add("note", { createdBy: "agent", text: note });
+      t3.agent("a2");
+      t3.add("wake", { createdBy: "agent", text: "Wake: a-b-1234 answered by the user: yes. Recap it in one line, then act." });
+      await userFirst(() => t3.client, t3.view)({ root: "r", good: good() }, T0, () => {});
+      assert.deepEqual(t3.waiting(), [...(pause ? ["pause"] : []), "wake", "a1", "note", "a2"]);
+    }
+  }
+});
+
+test("a changed autonomy line is left as news for the PM, not sent", async () => {
+  const w = world();
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "pm/demo", "origin/main");
+  mkdirSync(join(w.worker, "pm"), { recursive: true });
+  writeFileSync(join(w.worker, "pm/demo.md"), ["---", "programme: demo", "title: Demo", "goal: A demo programme", `thread: ${TH}`, "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "---", "", "# Demo", ""].join("\n"));
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(w.worker, "push", "-q", "origin", "pm/demo");
+  git(w.root, "fetch", "-q", "origin");
+  const store = newStore();
+  const g = await gateOver(store);
+  const wake = autonomyWaker(g.run);
+  const refresh = async () => wake({ root: w.root, good: { board: { programmes: [{ slug: "demo", held: null, paused: false }] }, sig: { plans: Auto.withAutonomy(w.root, await Plans.readPlans(w.root)) }, t3: { states: new Map() } } }, T0, () => {});
+  await refresh();
+  await Prog.autonomyAction(w.root, () => T0)({ programme: "demo", preset: "free" });
+  await refresh();
+  await refresh();
+  await g.gate.flush(at(1));
+  assert.deepEqual(g.sent, []);
+  assert.match(texts(store.read(TH)).join(), /^Autonomy: pm\/demo now free.*set by the user\.$/);
+});
+
+test("\"a thread waits in T3\" is left as news for the PM, not sent", async () => {
+  const w = pmWorld();
+  const store = newStore();
+  const g = await gateOver(store);
+  const snapshot: any = {
+    t3: { status: { state: "ok" }, threads: new Map(), states: new Map([[TH, "idle"]]), waiting: new Map([["mcp:w", { thread: "mcp:w", item: "0001/A", role: "worker", pending: 1, questions: null, link: "https://t3.example/w" }]]) },
+    board: { braids: [{ id: "0001", title: "Alpha", lane: "In Progress", strands: [] }] },
+    sig: { plans: [{ slug: "demo", branch: "pm/demo", error: null, plan: { title: "demo", state: "running", thread: TH, rows: [{ braid: "0001", state: "running" }] } }], pauses: new Map() },
+    start: { main: "main", expected: null },
+    github: { status: { state: "ok" }, prs: new Map() },
+  };
+  await t3Requests(g.run)({ root: w.root, good: snapshot }, T0, () => {});
+  await g.gate.flush(at(1));
+  assert.deepEqual(g.sent, []);
+  assert.match(texts(store.read(TH)).join(), /^FYI: .* 0001\/A: /);
+});
+
+test("the user's answer to a request the PM only forwarded is news for the PM; a handover's stays a message", async () => {
+  for (const [kind, news] of [["question", true], ["review", false]] as const) {
+    const w = pmWorld();
+    const store = newStore();
+    const g = await gateOver(store);
+    if (kind === "question") {
+      Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding rule?", "--thread", "coord-thread-1111", "--to", "pm"], w.opts);
+    } else {
+      Rec.openRequest(w.root, { id: "0001/A", kind, text: "review PR #5", at: T0.toISOString(), thread: "coord-thread-1111", to: "pm", pm: TH, pr: 5, head: "abc1234", context: "Why." });
+    }
+    const code = Rec.loadRecord(w.root).requests[0].code as string;
+    Cmd.forwardCommand(w.root, [code, "--note", "your call"]);
+    Cmd.answerCommand(w.root, w.root, [code, "Half-up."], { ...w.opts, env: {} });
+    const good_ = { sig: { pauses: new Map() }, start: { main: "main", expected: null }, github: { status: { state: "ok" }, prs: new Map() }, t3: { states: new Map() } };
+    await waker(g.run)({ root: w.root, good: good_ }, new Date(), () => {});
+    await g.gate.flush(new Date());
+    assert.deepEqual(g.sent.map((s) => s.thread).sort(), news ? ["coord-thread-1111"] : ["coord-thread-1111", TH], kind);
+    assert.equal(/answered by the user: Half-up \(the asker coord-thread-1111 has it too\)/.test(texts(store.read(TH)).join()), news, kind);
+    assert.ok(Rec.answerWoken(Rec.loadRecord(w.root).requests[0], "follower"), kind);
+  }
 });

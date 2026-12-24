@@ -23,6 +23,7 @@ Expected size: about 150 lines in 5 files, half of them tests.
 - `braid worklist` lists news last, under its own heading.
 - The board's next message to that thread names it ("and 3 news"). If none goes for 2 hours, one message goes when the thread is idle.
 - The board's own messages to a PM that are only news go the same way. List them in report.md with a yes or no each; at least a user's answer to a request the PM only forwarded, "a thread waits in T3", and a changed autonomy line.
+- A board message with the user's answer, dismissal or merge may pass a waiting worklist message (`src/board/userfirst.ts`; from the review of PR #759, sent by the coordinator). Any other message of the board's still can't be passed. Not counted in the expected size.
 
 ## Already decided
 
@@ -43,9 +44,18 @@ Expected size: about 150 lines in 5 files, half of them tests.
   Proof: tests with a clock.
 - [ ] The board's own news-only messages are listed and go the same way
   Proof: the list in report.md; one test per changed sender, failing on main.
+- [ ] A wake with the user's answer passes a worklist message, and stays behind a pause
+  Proof: a test with an agent's message, the worklist message, an agent's message and the wake; it fails without the change.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/cli.md, docs/board.md and the help text).
 - [ ] The worker gate from BRAID.md passes, as the PC's rules of the day allow
   Proof: the gate's output in report.md's Verified section; while suites run only in CI, the type check here and the PR's CI run with its test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. News is one more entry in the worklist (`news: {about, since}`), never open work; the message for news alone counts as the worklist message.
+2. The notice gate names unnamed news at the end of its message; the sweep sends one message after 2 hours, idle, none waiting.
+3. The board's news-only notices carry `news` to the gate, which writes them for a PM thread the sweep watches.
+4. Tests in `test/worklist.test.ts`; then docs, report, PR.

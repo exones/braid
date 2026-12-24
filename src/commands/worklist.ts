@@ -4,7 +4,7 @@
 import { factsIn, holdsOf, programmeHold } from "../braids/holds.js";
 import { readablePauses } from "../braids/pauses.js";
 import { readPlansSync } from "../board/plans.js";
-import { inState, parseThreshold, readThreshold, thresholdFile, worklistStore, writeThreshold, type Entry, type Worklist, type WorklistStore } from "../board/worklist.js";
+import { inState, messagesIn, openNews, parseThreshold, readThreshold, thresholdFile, worklistStore, writeThreshold, type Entry, type Worklist, type WorklistStore } from "../board/worklist.js";
 import { stable } from "../usage/t3db.js";
 import { parse } from "./args.js";
 import { hostThread, threadOf } from "./requests.js";
@@ -61,25 +61,34 @@ function byBraid(entries: readonly Entry[]): [string, Entry[]][] {
 }
 
 function listText(list: Worklist, shown: readonly Entry[], all: boolean): string[] {
-  const groups = byBraid(shown);
+  const groups = byBraid(shown.filter((e) => e.news === null));
+  const news = shown.filter((e) => e.news !== null).sort((a, b) => time(b) - time(a));
   // The newest of each braid has its text first; the older ones share what is left.
   const full = new Set<string>();
   let left = TEXT_LIMIT;
-  for (const e of [...groups.flatMap(([, g]) => g.slice(0, 1)), ...groups.flatMap(([, g]) => g.slice(1))]) {
+  for (const e of [...groups.flatMap(([, g]) => g.slice(0, 1)), ...groups.flatMap(([, g]) => g.slice(1)), ...news]) {
     if (e.text.length <= left) {
       full.add(e.run);
       left -= e.text.length;
     }
   }
+  const by = (e: Entry): string => (e.thread === null ? "" : ` by ${e.thread}`);
+  const textOf = (e: Entry): string => (full.has(e.run) ? e.text.trimEnd().replace(/^/gm, "    ") : `    ${headOf(e.text)}\n    (shortened, ${e.text.length} characters; the whole text: braid worklist ${e.id})`);
   const lines: string[] = [];
   for (const [braid, group] of groups) {
     lines.push("", braid === "" ? "No braid named" : `Braid ${braid}`);
     // "Older" is said of a known braid only: messages that name none may be about different things.
     group.forEach((e, i) => {
       const marks = [...(i > 0 && braid !== "" ? ["older"] : []), ...(all ? [e.state === "taking" ? "on its way" : e.state] : []), ...(e.restored ? ["restored, may be done"] : [])];
-      lines.push(`[${e.id}] ${marks.map((m) => `${m}, `).join("")}sent ${when(e.sent)}${e.thread === null ? "" : ` by ${e.thread}`}`);
-      lines.push(full.has(e.run) ? e.text.trimEnd().replace(/^/gm, "    ") : `    ${headOf(e.text)}\n    (shortened, ${e.text.length} characters; the whole text: braid worklist ${e.id})`);
+      lines.push(`[${e.id}] ${marks.map((m) => `${m}, `).join("")}sent ${when(e.sent)}${by(e)}`);
+      lines.push(textOf(e));
     });
+  }
+  if (news.length > 0) {
+    lines.push("", "News (needs no answer)");
+    for (const e of news) {
+      lines.push(`[${e.id}] ${all ? `${e.state}, ` : ""}${e.braid === null ? "" : `braid ${e.braid}, `}sent ${when(e.sent)}${by(e)}`, textOf(e));
+    }
   }
   if (list.broken.length > 0) {
     lines.push("", `${count(list.broken.length, "line")} of the file can't be read and ${list.broken.length === 1 ? "is" : "are"} skipped (${list.broken.join(", ")}); the board writes again what it took from the queue.`);
@@ -169,7 +178,8 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
       return [{ kind: "seen", at }];
     });
   }
-  const open = inState(list, "open");
+  const open = messagesIn(list, "open");
+  const news = openNews(list);
   const taking = inState(list, "taking").length;
   const taken = new Map<string, number>();
   for (const e of open.filter((x) => !x.restored)) {
@@ -177,13 +187,13 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
   }
   const held = list.who === null ? false : (o.held ?? heldNow)(root, list.who, now);
   const lines = [
-    `${stamp(now)}: ${open.length} open`,
+    `${stamp(now)}: ${open.length} open${news.length === 0 ? "" : `, ${news.length} news`}`,
     ...(taken.size === 0 ? [] : [`Taken from the queue: ${[...taken].sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => `${n} at ${when(t)}`).join(", ")}`]),
     ...(held === true ? ["This thread is held: read and note, act on nothing until Go."] : held === null ? ["Whether this thread is held can't be read: check before you act."] : []),
     ...(taking === 0 ? [] : [`${taking} more ${taking === 1 ? "is" : "are"} on ${taking === 1 ? "its" : "their"} way: run it once more.`]),
     ...(open.length === 0 ? [] : ["First look for a hold or a Go in all of it, the older and the shortened ones too, and follow the newest before you handle anything else."]),
-    ...listText(list, all ? [...list.entries.values()] : open, all),
-    ...(open.length === 0 ? [] : ["", "Then the newest state per braid first: an older message never overrules a newer one. Mark what you dealt with: braid worklist done <ids>"]),
+    ...listText(list, all ? [...list.entries.values()] : [...open, ...news], all),
+    ...(open.length === 0 && news.length === 0 ? [] : ["", "Then the newest state per braid first: an older message never overrules a newer one. Mark what you dealt with: braid worklist done <ids>"]),
   ];
   return `${lines.join("\n")}\n`;
 }

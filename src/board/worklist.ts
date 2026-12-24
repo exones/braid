@@ -4,7 +4,7 @@
 // (src/board/sweep-queue.ts) and `braid worklist` (src/commands/worklist.ts) write it. Local, never committed: it holds private text.
 // Beside it `<thread>.cancelled.jsonl`, which only the sweep writes: the ids it is about to cancel, written before the cancel, so a
 // lost or damaged worklist file can be filled again from T3's database.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
 import { checkHeld, locked, lockedAsync, LockError, renameRetry } from "../braids/state.js";
@@ -17,13 +17,24 @@ import { clock } from "./time.js";
 export type EntryState = "taking" | "open" | "delivered" | "withdrawn" | "done";
 const STATES: ReadonlySet<unknown> = new Set<EntryState>(["taking", "open", "delivered", "withdrawn", "done"]);
 
+/**
+ * What makes an entry news (0196/C), which needs no answer: a newer one with the same `about` replaces it; `since`: when news
+ * about it first waited unnamed.
+ */
+export interface News {
+  readonly about: string;
+  readonly since: string;
+}
+
 /** The lines of the file. */
 export type Line =
-  | { readonly kind: "entry"; readonly run: string; readonly thread: string | null; readonly braid: string | null; readonly sent: string; readonly at: string; readonly text: string; readonly state: EntryState; readonly restored?: true }
+  | { readonly kind: "entry"; readonly run: string; readonly thread: string | null; readonly braid: string | null; readonly sent: string; readonly at: string; readonly text: string; readonly state: EntryState; readonly restored?: true; readonly news?: News }
   /** A change of state; `text` when the message was edited after it was saved. */
   | { readonly kind: "state"; readonly run: string; readonly state: EntryState; readonly at: string; readonly text?: string }
   /** A worklist message of the board's to the thread. `told`: sent for entries already open; `again`: the one reminder of entries it had seen. */
   | { readonly kind: "note"; readonly run: string | null; readonly at: string; readonly role: "coordinator" | "pm"; readonly who: string; readonly told?: true; readonly again?: true }
+  /** The board named these news entries to the thread. */
+  | { readonly kind: "named"; readonly runs: readonly string[]; readonly at: string }
   /** A worklist message still waited after everything above was open: reading it, the agent finds all of it. */
   | { readonly kind: "told"; readonly at: string }
   /** The agent ran `braid worklist`. */
@@ -49,6 +60,7 @@ export interface Entry {
   readonly opened: number;
   /** Written again after the file was lost or damaged. */
   readonly restored: boolean;
+  readonly news: News | null;
 }
 
 /** A line number and its time; `NEVER` for none. */
@@ -68,6 +80,8 @@ export interface Worklist {
   readonly told: Mark;
   readonly again: Mark;
   readonly alarm: { readonly since: string | null; readonly from: number; readonly on: boolean };
+  /** The news the board has named to the thread. */
+  readonly named: ReadonlySet<string>;
   /** The numbers of the lines that can't be read. */
   readonly broken: readonly number[];
 }
@@ -76,6 +90,11 @@ export const shortId = (run: string): string => createHash("sha1").update(run).d
 
 const str = (v: unknown): v is string => typeof v === "string";
 const textOrNull = (v: unknown): string | null => (str(v) ? v : null);
+
+const newsField = (v: unknown): { news?: News } => {
+  const n = v as Partial<News> | null | undefined;
+  return str(n?.about) && str(n?.since) ? { news: { about: n.about, since: n.since } } : {};
+};
 
 /** One line; null when it can't be read, undefined for a kind this braid doesn't know. */
 function lineOf(text: string): Line | null | undefined {
@@ -91,7 +110,7 @@ function lineOf(text: string): Line | null | undefined {
   switch (v["kind"]) {
     case "entry":
       return str(v["run"]) && str(v["sent"]) && str(v["at"]) && str(v["text"]) && STATES.has(v["state"])
-        ? { kind: "entry", run: v["run"], thread: textOrNull(v["thread"]), braid: textOrNull(v["braid"]), sent: v["sent"], at: v["at"], text: v["text"], state: v["state"] as EntryState, ...(v["restored"] === true ? { restored: true as const } : {}) }
+        ? { kind: "entry", run: v["run"], thread: textOrNull(v["thread"]), braid: textOrNull(v["braid"]), sent: v["sent"], at: v["at"], text: v["text"], state: v["state"] as EntryState, ...(v["restored"] === true ? { restored: true as const } : {}), ...newsField(v["news"]) }
         : null;
     case "state":
       return str(v["run"]) && str(v["at"]) && STATES.has(v["state"]) ? { kind: "state", run: v["run"], state: v["state"] as EntryState, at: v["at"], ...(str(v["text"]) ? { text: v["text"] } : {}) } : null;
@@ -99,6 +118,8 @@ function lineOf(text: string): Line | null | undefined {
       return str(v["at"]) && (v["role"] === "coordinator" || v["role"] === "pm") && str(v["who"])
         ? { kind: "note", run: textOrNull(v["run"]), at: v["at"], role: v["role"], who: v["who"], ...(v["told"] === true ? { told: true as const } : {}), ...(v["again"] === true ? { again: true as const } : {}) }
         : null;
+    case "named":
+      return str(v["at"]) && Array.isArray(v["runs"]) ? { kind: "named", runs: v["runs"].filter(str), at: v["at"] } : null;
     case "told":
     case "seen":
       return str(v["at"]) ? { kind: v["kind"], at: v["at"] } : null;
@@ -114,6 +135,7 @@ export function parseWorklist(text: string): Worklist {
   const entries = new Map<string, Entry>();
   const notes = new Set<string>();
   const broken: number[] = [];
+  const named = new Set<string>();
   let who: Worklist["who"] = null;
   let [seen, told, again] = [NEVER, NEVER, NEVER];
   let alarm: Worklist["alarm"] = { since: null, from: 0, on: false };
@@ -125,7 +147,7 @@ export function parseWorklist(text: string): Worklist {
     if (l === null) {
       broken.push(i + 1);
     } else if (l?.kind === "entry" && !entries.has(l.run)) {
-      entries.set(l.run, { run: l.run, id: shortId(l.run), thread: l.thread, braid: l.braid, sent: l.sent, taken: l.at, text: l.text, state: l.state, at: l.at, opened: l.state === "open" ? i : -1, restored: l.restored === true });
+      entries.set(l.run, { run: l.run, id: shortId(l.run), thread: l.thread, braid: l.braid, sent: l.sent, taken: l.at, text: l.text, state: l.state, at: l.at, opened: l.state === "open" ? i : -1, restored: l.restored === true, news: l.news ?? null });
     } else if (l?.kind === "state") {
       const e = entries.get(l.run);
       if (e !== undefined) {
@@ -142,6 +164,8 @@ export function parseWorklist(text: string): Worklist {
       if (l.again === true) {
         again = { line: i, at: l.at };
       }
+    } else if (l?.kind === "named") {
+      l.runs.forEach((r) => named.add(r));
     } else if (l?.kind === "told") {
       told = { line: i, at: l.at };
     } else if (l?.kind === "seen") {
@@ -150,10 +174,28 @@ export function parseWorklist(text: string): Worklist {
       alarm = { since: l.since, from: l.from, on: l.on };
     }
   });
-  return { entries, notes, who, seen, told, again, alarm, broken };
+  return { entries, notes, who, seen, told, again, alarm, named, broken };
 }
 
 export const inState = (w: Worklist, state: EntryState): Entry[] => [...w.entries.values()].filter((e) => e.state === state);
+
+/** The entries in this state that are messages, not news: the open work. */
+export const messagesIn = (w: Worklist, state: EntryState): Entry[] => inState(w, state).filter((e) => e.news === null);
+export const openNews = (w: Worklist): Entry[] => inState(w, "open").filter((e) => e.news !== null);
+/** Open news the thread has neither looked at nor been told of. */
+export const unnamedNews = (w: Worklist): Entry[] => openNews(w).filter((e) => e.opened > w.seen.line && !w.named.has(e.run));
+
+/** The lines that leave one news entry: older open news about the same are done, and their wait goes on. */
+export function newsLines(w: Worklist, news: { readonly thread: string | null; readonly braid: string | null; readonly about: string; readonly text: string }, now: Date): Line[] {
+  const at = now.toISOString();
+  const older = openNews(w).filter((e) => e.news?.about === news.about);
+  const unnamed = new Set(unnamedNews(w).map((e) => e.run));
+  const since = older.flatMap((e) => (unnamed.has(e.run) && e.news !== null ? [e.news.since] : [])).sort()[0] ?? at;
+  return [
+    ...older.map((e): Line => ({ kind: "state", run: e.run, state: "done", at })),
+    { kind: "entry", run: `news:${randomUUID()}`, thread: news.thread, braid: news.braid, sent: at, at, text: news.text, state: "open", news: { about: news.about, since } },
+  ];
+}
 
 /** The file name of a thread: its id with every character a file name can't hold written as `%xx`; a very long one is cut and told apart by a hash. */
 export function threadFile(thread: string): string {
@@ -310,7 +352,7 @@ export function worklistStore(o: StoreOptions = {}): WorklistStore {
     const keep = lines.filter((_, i) => {
       const l = read[i];
       // A line that can't be read goes: what the board cancelled is in the second file.
-      return l === undefined ? true : l === null ? false : l.kind === "entry" || l.kind === "state" ? !over.has(l.run) : last.has(i) || (l.kind === "note" && now.getTime() - Date.parse(l.at) <= KEEP_MS);
+      return l === undefined ? true : l === null ? false : l.kind === "named" ? l.runs.some((r) => !over.has(r)) : l.kind === "entry" || l.kind === "state" ? !over.has(l.run) : last.has(i) || (l.kind === "note" && now.getTime() - Date.parse(l.at) <= KEEP_MS);
     });
     checkHeld(`${basename(file)}.lock`);
     // The second file first: an id there without an entry would bring the entry back.
@@ -425,8 +467,12 @@ const FIRST_LINE = "From the board: too many messages waited in your queue, so t
 export const WORKLIST_MESSAGE = `${FIRST_LINE}
 First look for a hold or a Go in what it lists and follow the newest. Then handle the rest, newest state per braid first, and end your turn; what comes later is for your next turn. An older message never overrules a newer one: before a merge or an answer, check the PR's head or the request as it is now. Mark what you dealt with: braid worklist done <ids>`;
 
-/** Whether a text is the worklist message's. */
-export const isWorklistText = (text: string): boolean => text.startsWith(FIRST_LINE);
+const NEWS_LINE = "From the board: news that needs no answer waits in your worklist. Run: braid worklist";
+/** The message for news alone, with the same instructions: it may be the one that stays when a sweep comes. */
+export const NEWS_MESSAGE = `${NEWS_LINE}${WORKLIST_MESSAGE.slice(FIRST_LINE.length)}`;
+
+/** Whether a text is one of the worklist messages'. */
+export const isWorklistText = (text: string): boolean => text.startsWith(FIRST_LINE) || text.startsWith(NEWS_LINE);
 
 /** Whether a waiting message is the board's worklist message: by its run id, else by its first line. */
 export const isNote = (m: WaitingMessage, w: Worklist): boolean => m.writer === "other" && m.lane === "message" && (w.notes.has(m.run) || isWorklistText(m.text));
@@ -444,15 +490,15 @@ const HOUR = 60 * 60_000;
 /** What waits in the queue plus what is open in the file, each message once. */
 export function openWork(w: Worklist, queue: ThreadQueue | undefined, now: Date): OpenWork {
   const sent = new Map<string, string>((queue?.messages ?? []).filter((m) => !isNote(m, w)).map((m) => [m.run, m.at]));
-  for (const e of [...inState(w, "open"), ...inState(w, "taking")]) {
+  for (const e of [...messagesIn(w, "open"), ...messagesIn(w, "taking")]) {
     sent.set(e.run, e.sent);
   }
   const recent = (at: string): boolean => now.getTime() - Date.parse(at) < HOUR;
-  const all = new Map<string, string>([...[...w.entries.values()].map((e) => [e.run, e.sent] as const), ...sent]);
+  const all = new Map<string, string>([...[...w.entries.values()].filter((e) => e.news === null).map((e) => [e.run, e.sent] as const), ...sent]);
   return {
     open: sent.size,
     added: [...all.values()].filter(recent).length,
-    done: [...inState(w, "done"), ...inState(w, "delivered")].filter((e) => recent(e.at)).length,
+    done: [...messagesIn(w, "done"), ...messagesIn(w, "delivered")].filter((e) => recent(e.at)).length,
     oldest: [...sent.values()].sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null,
   };
 }

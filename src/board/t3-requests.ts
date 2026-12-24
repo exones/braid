@@ -137,7 +137,7 @@ export function t3Requests(t3run: T3Runner): Waker {
       if (pm === null || held.has(braid) || good.t3.states?.get(pm) === "archived") {
         continue;
       }
-      const out = await t3run(root, ["thread", "send", pm, pmMessage(r)], undefined, { about: r.code }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error), queued: false }));
+      const out = await t3run(root, ["thread", "send", pm, pmMessage(r)], undefined, { about: r.code, news: { about: `request ${r.code}`, braid } }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error), queued: false }));
       if (out.queued === true) {
         continue;
       }

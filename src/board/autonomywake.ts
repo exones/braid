@@ -75,7 +75,7 @@ export function autonomyWaker(t3: T3Runner): Waker {
       }
       const text = effectiveText(effectiveAutonomy(stored, at, read.context?.fallback ?? DEFAULT_PRESET));
       const why = by === null ? "the until-time passed" : by === "user" ? "set by the user" : "changed in the plan file";
-      const out = await t3(root, ["thread", "send", thread, `Autonomy: pm/${read.slug} now ${text}, ${why}.`], undefined, { about: `autonomy ${read.slug}` });
+      const out = await t3(root, ["thread", "send", thread, `Autonomy: pm/${read.slug} now ${text}, ${why}.`], undefined, { about: `autonomy ${read.slug}`, news: { about: `autonomy ${read.slug}`, braid: null } });
       if (out.queued === true) {
         continue;
       }
