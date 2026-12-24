@@ -918,6 +918,14 @@ function* fetchForWriteG(b: BranchSpec, root: string): Gen<FetchResult> {
 const fetchStuck = (b: BranchSpec, why: string): GitError =>
   new GitError(`${b.what} can't be brought up to date: ${why.startsWith("git fetch didn't") ? "git fetch ran out of time" : `git fetch failed ${FETCH_TRIES} times`}, though ${REMOTE} answers: ${why}. Run the command again; if git names a .lock file and no git process is running, remove that file first. Nothing was changed.`);
 
+/** `fetchForWriteG` for a caller that must not go on from what this clone last saw while `origin` answers: it stops as such a write would. */
+export function fetchForCertain(root: string, b: BranchSpec): void {
+  const fetched = drive(root, fetchForWriteG(b, root));
+  if (fetched.state === "offline" && fetched.reached === true) {
+    throw fetchStuck(b, fetched.why);
+  }
+}
+
 /** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
 

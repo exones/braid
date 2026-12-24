@@ -229,16 +229,16 @@ const numberOfPath = (path: string): number | null => {
  * `reserved` event (0191/A). The pick runs inside the write, so when another clone wrote first it is made again on what that clone wrote.
  * `folderOf` names the braid's folder for a number (null: none left) and may refuse by throwing; nothing is written then. `unreserved`:
  * why it can't be reserved, when that is known before (null: try). Call it holding the record's lock (`lockedBranch`), and create the
- * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is.
+ * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is; `warning` is what the write said (late commits it took in, 0191/B), for the command to say.
  */
-export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null; readonly unsure?: true } {
+export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null; readonly unsure?: true; readonly warning?: string } {
   const pick = (paths: Iterable<string>): string => folderOf(nextNumber({ ...taken, numbers: new Set([...taken.numbers, ...[...paths].flatMap((p) => numberOfPath(p) ?? [])]) }));
   if (unreserved !== null) {
     return { folder: pick(currentFiles(root, REQUESTS).keys()), unreserved };
   }
   let folder: string | null = null;
   try {
-    writeBranchUnlocked(
+    const { warning } = writeBranchUnlocked(
       root,
       REQUESTS,
       (view) => {
@@ -250,7 +250,7 @@ export function reserveNumber(root: string, taken: Taken, folderOf: (number: str
       // On the remote tip when a worktree has the record checked out: that must not stop a plan.
       { mustPush: true, checkedOut: "remote" },
     );
-    return { folder: folder ?? "", unreserved: null };
+    return { folder: folder ?? "", unreserved: null, ...(warning === null ? {} : { warning }) };
   } catch (error) {
     if (!(error instanceof NotPushedError)) {
       throw error;

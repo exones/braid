@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -550,7 +550,27 @@ test("an older braid reserves a number after the move, and braid new in an updat
   const older = number(await asBefore(() => newBraid(old, ["Planned by the older braid"])));
   assert.match(git(origin, "ls-tree", "-r", "--name-only", OLD, "--", "lifecycle"), new RegExp(`lifecycle/${String(older).padStart(4, "0")}\\.json`), "the older braid reserved nothing: the test would compare too little");
   // `updated` hasn't seen that commit: the fetch `braid new` makes itself brings it.
-  assert.equal(number(newBraid(updated, ["Planned by the updated one"])), older + 1);
+  const said = newBraid(updated, ["Planned by the updated one"]);
+  assert.equal(number(said), older + 1);
+  // Its write took the older braid's commit in, and it says so.
+  assert.match(said.stderr, /^warning: commits made on braid-requests after the move to braid-records were taken in: [^\n]*\n$/);
+});
+
+test("braid new stops, with nothing created, while only the old branch's tracking ref can't be updated", async () => {
+  const { origin, clones } = world(2);
+  const [updated, old] = clones as [string, string];
+  write(updated, "0001"); // the move
+  await asBefore(() => newBraid(old, ["Planned by the older braid"]));
+  // What another Git process holding the ref leaves: the push to braid-records would still go through, past the number above.
+  const lock = join(updated, ".git", "refs", "remotes", "origin", `${OLD}.lock`);
+  writeFileSync(lock, "");
+  const before = tip(origin, NEW);
+  const folders = readdirSync(join(updated, "braids"));
+  assert.throws(() => newBraid(updated, ["Planned by the updated one"]), /the requests record can't be brought up to date: git fetch failed 5 times, though origin answers: .*braid-requests/);
+  assert.equal(tip(origin, NEW), before);
+  assert.deepEqual(readdirSync(join(updated, "braids")), folders);
+  rmSync(lock);
+  assert.match(newBraid(updated, ["Planned by the updated one"]).stdout, /^Created \d{4} /);
 });
 
 for (const [which, oldAt, newAt] of [
