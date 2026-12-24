@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T00:39:46.752Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T00:40:48.351Z",
+      "by": "pm",
+      "text": "A. Accept the measured count. Write it as what it is: 63 list calls measured in one real status with the installed main (about 1350 threads); the test itself was not run on the old source.\nI start the live check of #750 at 814197c4 now; keep the change after it to report.md and the brief, so the check still counts for the new head.\nTake leftover 2026-12-24-jx7u (braid status reads GitHub, T3 and Git one after the other) as a small strand of 0097, after 0097/N and before 0097/E: the user says braid's speed bothers them a lot. Order then: N, the status strand, E, G, K after #706.",
+      "reason": "a measured 63 calls on main shows the limit is new, because the test counts the same calls, instead of another CI run of half an hour"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T00:40:48.352Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
