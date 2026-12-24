@@ -42,6 +42,7 @@ Expected size: about 350 lines in 9 files.
   - `lostRace`, which reads GitHub's wording of a refused push too. Push first makes a refused push the normal case for a clone that is behind, and a real one against GitHub isn't proved yet.
   - `test/reserve.test.ts` forces a race between the fetch and the push; with push first its hook may miss it. Check that the test still loses a race.
 - 0191/B (The record branch moves to braid-records by itself) will change the same writer. It hasn't started; whichever merges second takes the other in.
+- The coordinator, during the work: 0191/B (The record branch moves to braid-records by itself) has started and changes `writeBranchG` at the same time; whichever merges second takes the other in. After it a write also takes in commits a not yet updated machine made on the old `braid-requests`, seen through the write's fetch; a write without a fetch doesn't see them. Nothing is built for that here: the write's fetch stays in one function, named in report.md under "For later items".
 
 ## Out of scope
 
@@ -55,6 +56,13 @@ Expected size: about 350 lines in 9 files.
 - The push is refused more often than it is tried again; the remote can't be reached; the push reached origin but its answer was lost.
 - The record branch is missing on origin, or was never fetched in this clone.
 - `accept` is stopped between the merge and its write.
+
+## Plan
+
+- `writeBranchG`: build on the last seen tip and push; fetch first only with no tracking ref or a branch checked out in a worktree; a `change` that refuses or writes nothing on an unfetched tip runs again after a fetch; after a failed push always fetch and look for the commit on origin; a time limit on fetch, `ls-remote` and push; the fetch stays in `fetchForWriteG`.
+- Commands: `ask` says saved or not before the "blocks …" read; a strand's accept writes accepted, done and closed requests once; `forward` and the other stale-copy refusals fetch before refusing; `launch --child` and `review` read T3 over the sign-in first.
+- Tests on local bare remotes: `test/record-trips.test.ts` (the write), `test/record-trips-commands.test.ts` (accept, launch, review); counts in existing tests updated. CI runs them; probe PRs show them red on the old source and with each safety step taken out.
+- Docs: `docs/braids-format.md`, `docs/decisions.md`, `docs/cli.md` and whatever else in `docs/` or the README the change makes untrue.
 
 ## Completion
 

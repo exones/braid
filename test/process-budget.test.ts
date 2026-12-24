@@ -174,8 +174,8 @@ test("without BRAID_TRACE_PROCESSES the trace writes nothing", async () => {
 // The writing commands (0152/F): how many `git` processes each starts before its first write and in all, on a copy of the fixture with its own local `origin`.
 // Exact, like the read budgets: the commands write to the copy, never to the shared fixture.
 const WRITING: { name: string; setup: string[][]; args: string[]; before: number; total: number }[] = [
-  { name: "note", setup: [["note", "--idea", "an earlier idea"]], args: ["note", "--idea", "an idea"], before: 4, total: 7 },
-  { name: "ask", setup: [["ask", "0001", "earlier", "--kind", "question", "--context", "c"]], args: ["ask", "0001", "what now", "--kind", "question", "--context", "c"], before: 5, total: 10 },
+  { name: "note", setup: [["note", "--idea", "an earlier idea"]], args: ["note", "--idea", "an idea"], before: 3, total: 6 },
+  { name: "ask", setup: [["ask", "0001", "earlier", "--kind", "question", "--context", "c"]], args: ["ask", "0001", "what now", "--kind", "question", "--context", "c"], before: 4, total: 9 },
 ];
 for (const w of WRITING) {
   test(`braid ${w.name} starts the git processes of its budget before its first write and in all`, () => {

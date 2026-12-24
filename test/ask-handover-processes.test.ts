@@ -111,7 +111,7 @@ function braid(t: TestContext, name: string, args: string[]): { out: string; sta
 }
 
 /** The processes of the one write that opens a request. */
-const ONE_WRITE = ["fetch", "for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
+const ONE_WRITE = ["for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
 const sorted = (names: readonly string[]): string[] => [...names].sort();
 
 test("an ask of a decision in a used clone: its blocks line, and the record read by the write alone", (t) => {

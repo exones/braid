@@ -1,11 +1,12 @@
 // A data branch (`braid-inbox`, `braid-requests`): read without a checkout, and written with Git's
 // low-level commands (fast-import, update-ref), so no checkout, index or current branch ever changes.
-// Writes push at once as a fast-forward and never force; a refused push is fetched and redone on top.
-// Offline, the commit stays on the local branch and the next write pushes it.
+// A write builds on what this clone last saw of origin and pushes at once, as a fast-forward, never forced: it lands only on a tip the
+// write has seen. A refused push is fetched and redone on top; so is a change that would write nothing or that refuses, so neither is
+// said from a stale copy (0097/N). Offline, the commit stays on the local branch and the next write pushes it.
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { blobMap } from "./kept.js";
 import { join } from "node:path";
-import { FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
+import { FETCH_LIMIT_MS, FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
@@ -33,7 +34,13 @@ export interface BranchSpec {
 const local = (b: BranchSpec): string => `refs/heads/${b.branch}`;
 const tracking = (b: BranchSpec): string => `refs/remotes/${REMOTE}/${b.branch}`;
 
-type Options = { input?: string; env?: NodeJS.ProcessEnv };
+type Options = { input?: string; env?: NodeJS.ProcessEnv; timeout?: number };
+
+let remoteLimit = FETCH_LIMIT_MS;
+/** How long a fetch, `ls-remote` or push of a record branch may run before it is killed; tests lower it, no argument restores it. */
+export function setRemoteLimit(ms = FETCH_LIMIT_MS): void {
+  remoteLimit = ms;
+}
 
 // The algorithms below are written once, as generators that yield each `git` call they need, and run by one of two
 // drivers: `drive` (the CLI commands: each call blocks) or `driveAsync` (the board: each call is awaited, so the
@@ -43,6 +50,8 @@ interface GitStepOut {
   readonly stdout: string;
   readonly stderr: string;
   readonly error?: Error | undefined;
+  /** The asynchronous runner killed it at its time limit; the blocking one says so in `error`. */
+  readonly timedOut?: boolean;
 }
 type Step = { readonly kind: "git"; readonly args: readonly string[]; readonly options: Options } | { readonly kind: "load"; readonly blobs: readonly string[] } | { readonly kind: "wait"; readonly ms: number };
 type Gen<T> = Generator<Step, T, GitStepOut | Map<string, string> | undefined>;
@@ -79,7 +88,7 @@ async function driveAsync<T>(root: string, gen: Gen<T>): Promise<T> {
   while (step.done !== true) {
     const s = step.value;
     if (s.kind === "git") {
-      step = gen.next(await gitAsync(root, s.args, s.options.env, s.options.input));
+      step = gen.next(await gitAsync(root, s.args, s.options.env, s.options.input, s.options.timeout));
     } else if (s.kind === "wait") {
       await new Promise((done) => setTimeout(done, s.ms));
       step = gen.next(undefined);
@@ -182,13 +191,20 @@ function localOnly(b: BranchSpec, why: string): string {
 }
 
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or the fetch failed (`offline`): what is here may be old. */
-export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote answered: the fetch failed in this clone. Only a write asks; a read leaves it out. */ readonly reached?: true };
+export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string; /** The remote answered: the fetch failed in this clone. Only a write asks; a read leaves it out. */ readonly reached?: true; /** It ran out of its time limit. */ readonly late?: true };
+
+/** Whether `git` was killed at its time limit. */
+const cutOff = (r: GitStepOut): boolean => r.timedOut === true || (r.error as (Error & { code?: unknown }) | undefined)?.code === "ETIMEDOUT";
+const overLimit = (): string => `didn't finish within ${remoteLimit / 1000} s`;
 
 /** One fetch of the branch into its tracking ref. `LC_ALL=C`: Git's words for a branch the remote doesn't have are matched. */
 function* fetchOnceG(b: BranchSpec): Gen<FetchResult> {
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" }, timeout: remoteLimit });
   if (f.status === 0) {
     return { state: "present" };
+  }
+  if (cutOff(f)) {
+    return { state: "offline", why: `git fetch ${overLimit()}`, late: true };
   }
   return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
@@ -662,7 +678,7 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
 }
 
 /**
- * The fetch for a write: one process when it works. A failure doesn't say by its words whether the remote is away or this clone is busy (another
+ * The one fetch of a write: run only when the write has to know what origin has now. One process when it works. A failure doesn't say by its words whether the remote is away or this clone is busy (another
  * process moves the ref, or writes the same object), so the remote is asked once, after the first one. When it answers, the fetch is run again;
  * when it doesn't, it is offline (or isn't set), and no connection is waited for more than twice (0191/A).
  */
@@ -672,10 +688,11 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
     if (f.state !== "offline") {
       return f;
     }
-    if (tries === 1 && (yield* gitG(["ls-remote", REMOTE, local(b)])).status !== 0) {
+    if (tries === 1 && (yield* gitG(["ls-remote", REMOTE, local(b)], { timeout: remoteLimit })).status !== 0) {
       return (yield* gitG(["remote", "get-url", REMOTE])).status === 0 ? f : { state: "offline", why: `no remote ${REMOTE}` };
     }
-    if (tries >= FETCH_TRIES) {
+    // A fetch that ran out of its limit isn't run again.
+    if (f.late === true || tries >= FETCH_TRIES) {
       return { ...f, reached: true };
     }
     yield { kind: "wait", ms: fetchPause(tries) };
@@ -684,7 +701,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
 
 /** A write that must reach the remote when the fetch keeps failing in this clone: the remote is there, so this isn't offline. */
 const fetchStuck = (b: BranchSpec, why: string): GitError =>
-  new GitError(`${b.what} can't be brought up to date: git fetch failed ${FETCH_TRIES} times, though ${REMOTE} answers: ${why}. Run the command again; if git names a .lock file and no git process is running, remove that file first. Nothing was changed.`);
+  new GitError(`${b.what} can't be brought up to date: ${why.startsWith("git fetch didn't") ? "git fetch ran out of time" : `git fetch failed ${FETCH_TRIES} times`}, though ${REMOTE} answers: ${why}. Run the command again; if git names a .lock file and no git process is running, remove that file first. Nothing was changed.`);
 
 /** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
@@ -718,8 +735,10 @@ export class NotPushedError extends GitError {
     b: BranchSpec,
     readonly why: string,
     worktree?: string,
+    /** The push was cut off and origin couldn't be looked at: the commit may be there. */
+    unsure = false,
   ) {
-    super(`${worktree === undefined ? "" : `${b.branch} is checked out in the worktree ${worktree}, so `}${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`);
+    super(`${worktree === undefined ? "" : `${b.branch} is checked out in the worktree ${worktree}, so `}${b.what} is written on ${REMOTE} only, and ${why}. ${unsure ? "Nothing was changed here; look at origin before running it again." : "Nothing was changed."}`);
   }
 }
 
@@ -739,6 +758,9 @@ export const lostRace = (stdout: string, ref: string): boolean =>
 
 /** Why a push was given up, with the server's own words: its last `remote: error:` line, else what stands beside `[remote rejected]`. */
 function pushFailure(pushed: GitStepOut, raced: boolean): string {
+  if (cutOff(pushed)) {
+    return `the push ${overLimit()}`;
+  }
   const said =
     /^remote: (?:error|fatal): (.*?)\s*$/.exec(pushed.stderr.split(/\r?\n/).findLast((l) => /^remote: (?:error|fatal): /.test(l)) ?? "")?.[1] ??
     /\[remote rejected\] \((.*)\)\s*$/m.exec(pushed.stdout)?.[1];
@@ -749,12 +771,25 @@ function pushFailure(pushed: GitStepOut, raced: boolean): string {
   return `the push failed: ${line.startsWith("error: failed to push") ? (said ?? line) : line}`;
 }
 
+/** Words of Git for a connection that broke while it sent: the server may have taken the push all the same. */
+const BROKEN = /hung up|unexpected disconnect|early EOF|RPC failed|Connection (?:reset|closed)|Broken pipe/i;
+
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
-  for (let attempt = 1; ; attempt++) {
-    const fetched: FetchResult = push ? yield* fetchForWriteG(b) : { state: "offline", why: "not pushed" };
+  // What this write knows of origin: null until it has had to fetch, then `fetchForWriteG`'s last answer. While it is null the write
+  // builds on what this clone last saw; only origin taking the push confirms that.
+  let fetched: FetchResult | null = push ? null : { state: "offline", why: "not pushed" };
+  /** Pushes that didn't land, the one from a clone that was only behind too. */
+  let refused = 0;
+  for (;;) {
     const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
-    if (worktree !== undefined && (fetched.state !== "present" || remote === null)) {
+    // Fetch first where this clone has nothing to build on, and for a branch someone has checked out: it is written only while origin
+    // still has it, which a push can't tell (it would create a deleted branch again).
+    if (fetched === null && (remote === null || worktree !== undefined)) {
+      fetched = yield* fetchForWriteG(b);
+      continue;
+    }
+    if (worktree !== undefined && fetched !== null && (fetched.state !== "present" || remote === null)) {
       if (fetched.state === "offline" && fetched.reached === true) {
         throw fetchStuck(b, fetched.why);
       }
@@ -762,16 +797,31 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       throw new NotPushedError(b, why, worktree);
     }
     // A branch deleted on the remote is pushed again from the local copy, or the last fetched one.
-    const r = fetched.state === "absent" ? null : remote;
-    const base = yield* rebaseG(b, l ?? (fetched.state === "absent" ? remote : null), r);
-    const next = change(yield* viewAtG(root, b, base));
+    const absent = fetched?.state === "absent";
+    const base = yield* rebaseG(b, l ?? (absent ? remote : null), absent ? null : remote);
+    let next: BranchChange;
+    try {
+      next = change(yield* viewAtG(root, b, base));
+    } catch (error) {
+      // A refusal ("already answered", "no such request") is only said of what origin has now.
+      if (fetched !== null) {
+        throw error;
+      }
+      fetched = yield* fetchForWriteG(b);
+      continue;
+    }
     if (next.files.size === 0) {
-      return { commit: null, pushed: false, warning: null };
+      // So is "nothing to do".
+      if (fetched !== null) {
+        return { commit: null, pushed: false, warning: null };
+      }
+      fetched = yield* fetchForWriteG(b);
+      continue;
     }
     const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), next.message);
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
-    if (fetched.state === "offline") {
+    if (fetched?.state === "offline") {
       if (options.mustPush === true) {
         if (fetched.reached === true) {
           throw fetchStuck(b, fetched.why);
@@ -782,7 +832,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       return { commit, pushed: false, warning: push ? localOnly(b, failedFetch(fetched)) : null };
     }
     // A record branch holds no LFS files, so LFS's pre-push has nothing to verify or upload: GIT_LFS_SKIP_PUSH skips its lock check (set per URL or not) and leaves the project's other hooks alone.
-    const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" } });
+    const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" }, timeout: remoteLimit });
     if (pushed.status === 0) {
       if (worktree !== undefined) {
         yield* gitG(["update-ref", tracking(b), commit]);
@@ -791,21 +841,48 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
     }
-    const moved = lostRace(pushed.stdout, local(b));
-    if (!moved || attempt >= TRIES) {
-      const why = pushFailure(pushed, moved);
+    const raced = lostRace(pushed.stdout, local(b));
+    // Whatever the push answered, or didn't, the commit may be on origin: look before it is made again or called failed.
+    const looked: FetchResult = yield* fetchForWriteG(b);
+    if (looked.state === "offline") {
+      const unsure = !raced && (cutOff(pushed) || BROKEN.test(pushed.stderr));
+      if (options.mustPush === true && looked.reached === true && !unsure) {
+        throw fetchStuck(b, looked.why);
+      }
+      const why = unsure ? `${failedFetch(looked)}, and the push was cut off, so it may have arrived there` : failedFetch(looked);
       if (worktree !== undefined || options.mustPush === true) {
-        throw new NotPushedError(b, why, worktree);
+        throw new NotPushedError(b, why, worktree, unsure);
       }
       yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: localOnly(b, why) };
     }
+    const now: string | null = looked.state === "present" ? yield* refCommitG(tracking(b)) : null;
+    if (now !== null && (yield* isAncestorG(commit, now))) {
+      if (worktree === undefined) {
+        yield* moveLocalG(b, commit, l);
+        return { commit, pushed: true, warning: null };
+      }
+      return { commit, pushed: true, warning: null, worktree };
+    }
+    // Origin has something this commit wasn't built on: it is made again, whatever words the refusal had.
+    const moved: boolean = now !== null && !(yield* isAncestorG(now, commit));
+    fetched = looked;
+    if ((raced || moved) && ++refused < TRIES) {
+      continue;
+    }
+    const why = pushFailure(pushed, raced);
+    if (worktree !== undefined || options.mustPush === true) {
+      throw new NotPushedError(b, why, worktree);
+    }
+    yield* moveLocalG(b, commit, l);
+    return { commit, pushed: false, warning: localOnly(b, why) };
   }
 }
 
 /**
  * Commits one change to the branch and pushes it. `change` sees the branch as it is and returns the files
- * to write; after a refused push it runs again on the fetched tip. With `push: false` nothing is fetched or
+ * to write. It runs on what this clone last saw of origin; after a refused push, and when it writes nothing or throws on that, it runs
+ * again on the fetched tip, so it must not add up anything across runs. With `push: false` nothing is fetched or
  * pushed: the commit goes on the local branch, and the next write pushes it. Call it holding `lockedBranch`.
  */
 export function writeBranchUnlocked(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): WriteResult {
