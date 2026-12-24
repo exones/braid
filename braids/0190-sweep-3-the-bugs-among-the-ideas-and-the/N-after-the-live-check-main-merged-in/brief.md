@@ -39,6 +39,15 @@ Expected size: about 80 lines of our own in 7 files; the merge itself brings in 
 - This PC's rules until the PM lifts them: no local tests at all, no heavy builds, one `npm run typecheck` at a time; stop no process; no scripts that list or watch processes; no loops or bursts of commands. CI proves.
 - Everything is pushed at a clean point by 06:30 local time on 2026-12-24.
 
+## Plan
+
+1. Merge main at 704b19bf4 (done; only docs/cli.md conflicted).
+2. Details view of a sprinter: the reason stays under the title, the right side says only "held" or "waiting".
+3. Banner of a programme hold with no start time: "<name> is held (start time not recorded)".
+4. backInLine names the braid.
+5. sendGo filters Done braids for every release, not only a programme's; docs/board.md and docs/cli.md follow.
+One commit per step, a test per fault, typecheck, then push and mark ready; CI proves.
+
 ## Out of scope
 
 - Every other finding of the live check. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets beyond what the merge brings unchanged.
