@@ -38,6 +38,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/O, A signed-in T3 read ends in seconds in a large project: added on the PM's order of 2026-12-23. It runs next, before 0097/N, 0097/G and 0097/E, is cut from `main` and goes into `main` early.
 - 0097/P, braid status reads GitHub and T3 side by side: added on the PM's order of 2026-12-24 (leftover 2026-12-24-jx7u). 0097/Q, Take in main with 0190's releases and accepts: added by the coordinator on 2026-12-24, because the merge conflicts in product code. 0097/R, The faster commands go into main without the board's part: added on the PM's order of 2026-12-24, an early PR of 0097/L, H, M and N without 0097/D. The order from here: 0097/N, 0097/Q, 0097/R, 0097/P, 0097/E, 0097/G, 0097/K once 0088's part is in `main`, 0097/F.
 - 0097/S, The board under load, measured on a GitHub runner: added on 2026-12-24 for the user's answer tiny-otter-i79b. It runs beside 0097/R's review and before 0097/E.
+- 0097/T, The board keeps 0097/D's useful half, or none of it: added on 2026-12-24 for the PM's answer fuzzy-monkey-0dmz. The order from here: 0097/T, 0097/R's merge and `main` taken back, 0097/E, 0097/G, 0097/K, 0097/F.
 - 0097/F, docs.
 
 ## Already decided
@@ -63,7 +64,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - [ ] With three gates running, the board's `/`, `/api/projects` and `/api/all` answer within 1 s at p99, including the first minute after a board start, and the board's data is never older than 60 s
   Proof: 0097/D's and 0097/E's load runs, with their readiness tables, in their reports.
 - [ ] On one GitHub runner, beside three gates and on the same made-up data, the braid with 0097/D is not worse than without it: neither the event loop's delay nor the answer time of `/`, `/api/projects`, `/api/all` and `/api/metrics`, each at p99, and at least one of the five is better
-  Proof: 0097/S's report, with matching readiness tables. Each side runs twice for 15 minutes, in turn. A value counts as better or worse only when both runs of one side lie outside both of the other's, by more than the runs without 0097/D differ from each other. If nothing is worse and nothing is clearly better, the box stays open and the PM is asked again.
+  Proof: 0097/T's report, by the rule and tools of 0097/S and with matching readiness tables. 0097/S's own run, with the whole of 0097/D, said no (four values worse, none better). Each side runs twice for 15 minutes, in turn. A value counts as better or worse only when both runs of one side lie outside both of the other's, by more than the runs without 0097/D differ from each other. If 0097/T's run doesn't meet it for any reason, nothing worse and nothing better included, 0097/D goes out completely (the PM, fuzzy-monkey-0dmz) and the box falls away with it.
 - [ ] A refused board action answers within 1 s; an accepted `answer` finishes at least twice as fast as today's 22 to 27 s on the same load
   Proof: 0097/E's measurement against background.md's numbers.
 - [ ] `braid accept`, `next`, `start`, `launch`, `drop` and `status` read T3 in seconds when signed in, and make no T3 call after their limit

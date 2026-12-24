@@ -3,8 +3,8 @@ id: '0097/E'
 title: "The board answers at once after a start and on a refused action"
 status: Planned
 labels: ["kind:story", "tier:M", "experiment"]
-dependencies: ['0097/C', '0097/D', '0097/S']
-order: 53
+dependencies: ['0097/C', '0097/D', '0097/S', '0097/T']
+order: 54
 ---
 
 ## Goal
