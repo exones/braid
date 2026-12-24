@@ -667,8 +667,8 @@ function goneKept(root: string, path: string, safe: readonly string[]): string |
   if (there !== null) {
     return there;
   }
-  const kept = (rest: string): string => {
-    const text = (at: string): string => `its folder is not at ${at} (deleted, or moved by hand), and git's record of it ${rest}: run \`git worktree repair\` in the folder if it was moved, or \`git worktree prune\` if nothing of it is needed`;
+  const kept = (rest: string, pruning = ""): string => {
+    const text = (at: string): string => `its folder is not at ${at} (deleted, or moved by hand), and git's record of it ${rest}: run \`git worktree repair\` in the folder if it was moved, or \`git worktree prune\` if nothing of it is needed${pruning}`;
     return notePublic(text(path), text("its place"));
   };
   if (folderAway(path)) {
@@ -691,7 +691,7 @@ function goneKept(root: string, path: string, safe: readonly string[]): string |
       return kept("names no commit that can be read");
     }
     if (headUnsafe(root, head, safe) !== null) {
-      return kept("has commits on no branch and no remote");
+      return kept("has commits on no branch and no remote", `; pruning leaves commit ${head.slice(0, 9)} on no branch`);
     }
     const open = unfinished(record);
     if (open !== null) {
@@ -706,7 +706,30 @@ function goneKept(root: string, path: string, safe: readonly string[]): string |
       return kept("holds the git folders of its submodules");
     }
   }
+  const moved = movedBeside(path, records);
+  if (moved !== null) {
+    const text = (at: string, folder: string): string => `its folder is not at ${at}, and ${folder} is linked to git's record of it, so it was moved there: run \`git worktree repair\` in it`;
+    return notePublic(text(path, `the folder ${moved} beside it`), text("its place", "a folder beside it"));
+  }
   return null;
+}
+
+/**
+ * The folder directly beside `path` whose `.git` names one of `records`: the worktree, moved by hand (0088/U). Null when none does; a folder that
+ * can't be read proves nothing either way, and one moved further off isn't seen.
+ */
+function movedBeside(path: string, records: readonly string[]): string | null {
+  const names = new Set(records.map(norm));
+  let beside: string[];
+  try {
+    beside = readdirSync(dirname(path), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(dirname(path), e.name));
+  } catch {
+    return null;
+  }
+  return beside.find((folder) => {
+    const link = gitDirOf(folder);
+    return link !== null && names.has(norm(link));
+  }) ?? null;
 }
 
 /**

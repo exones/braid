@@ -83,6 +83,7 @@ test("a checkout moved by hand to beside its old place with only an unstaged cha
       const out = await run(w, a);
       assert.deepEqual(records(w), ["kid"], out);
       assert.ok(listed(w, "t3-kid"), out);
+      assert.doesNotMatch(out, /orphan folder \S*moved/, "it is that worktree, not an orphan");
       assert.match(lineOf(out, `skip ${KID}`), /: its folder is not at \S*t3-kid, and the folder \S*\/moved beside it is linked to git's record of it, so it was moved there: run `git worktree repair` in it/, out);
     }
     if (args === WHOLE) {

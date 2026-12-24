@@ -59,9 +59,9 @@ Regression tests: an example in a code block and a plain line below the front ma
   Proof: a test that CI ran, named in report.md, red on the code before.
 - [ ] A checkout moved by hand to beside its old place keeps git's record, or report.md says why this was left for later
   Proof: a test that CI ran, named in report.md, or the entry under "For later items".
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
