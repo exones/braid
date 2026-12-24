@@ -4,8 +4,8 @@ A hand-off, and the checkpoint of an item whose PR waits for its merge, are now 
 
 ## What changed
 
-- `braid handoff <number> --file <path>|- [--moment <word>] [--thread <id>]` writes `handoffs/<number>/<UTC time>-<moment>.md` on the record branch, adds the opening lines, pushes and prints the name. `braid handoff <number>` prints the newest of that folder and the braid's own `handoffs/`, then each item's newest checkpoint until the item is Done. When the record can't be fetched or read, a first line says so and what was read instead.
-- `braid log <id> --checkpoint` goes there too while the PR of the item, or of the branch checked out here, waits: an open review request or an `accepted` event at the head its branch still has, and not Done; read from the record and Git, both fetched. So a strand's log on the braid branch can't move the final PR's head, and a fix round after the head moved is not refused. `--commit` without it is refused then and says why.
+- `braid handoff <number> --file <path>|- [--moment <word>] [--thread <id>]` writes `handoffs/<number>/<UTC time>-<moment>.md` on the record branch, adds the opening lines, pushes and prints the name. `braid handoff <number>` prints the newest of that folder and the braid's own `handoffs/`, then each item's newest checkpoint, Done or not: none is saved where no command prints it. When the record can't be fetched or read, a first line says so and what was read instead.
+- `braid log <id> --checkpoint` goes there too while the PR of the item, or of the branch checked out here, waits: an open review request or an `accepted` event at the head its branch still has, and not Done; read from the record and Git, both fetched. So a strand's log on the braid branch can't move the final PR's head, and a fix round after the head moved is not refused. When origin can't be fetched, a review request or acceptance on the record is taken to stand: `--commit` is refused, naming the failed fetch, and the entry stays staged. `--commit` without it is refused then and says why.
 - A text refused as private, or one whose write fails with an error, is kept in `.braid/unsent/`; the message names the words, the file and the command that sends it again, without a `--moment` or `--thread` that was refused. A `--thread` refused before the command runs keeps the piped text too.
 - The size valve's ask names the call, and its check for a newer hand-off reads both places. The worker's pause and hold texts say that an item whose PR is handed over commits nothing.
 - For 0194/D: `newestHandoff` and `handoffThread` in `src/braids/handoffs.ts` give the newest hand-off and the thread that wrote it.
@@ -47,9 +47,10 @@ Read, not run, on the computer; each test runs in both `verify` checks of the PR
 - Same minute or two machines: "two hand-offs in the same minute, or from two machines, are both kept".
 - Private text: "a private text is refused with its words, kept in a local file, and the printed command sends it once it is fixed: a hand-off and a checkpoint".
 - Offline or push refused: "offline, or when the push is refused, the hand-off stays on the local record branch, the output says so, and the next write pushes it".
-- A strand's log on the braid branch: "a strand's log on the braid branch counts as that branch's: refused, or sent to the record, while the braid's final PR is handed over".
+- A strand's log on the braid branch: "a strand's log on the braid branch counts as that branch's while the braid's final PR is handed over: refused, or sent to the record and printed, though the strand is Done".
 - A head that moved: "a handover whose head the branch has left no longer holds commits back, though its request is still open".
-- The worker's checkpoint stays findable: "each item's newest checkpoint is printed below the hand-off, a later one too, until the item is Done; it is never the newest hand-off".
+- Origin can't be fetched: "when origin can't be fetched a handover on the record is taken to stand: --commit is refused, the entry stays staged; a checkpoint is kept on the local record".
+- The worker's checkpoint stays findable: "each item's newest checkpoint is printed below the hand-off, a later one too, also once the item is Done; it is never the newest hand-off".
 - The resend command: "the printed command leaves out what was refused, and a --thread refused before the command runs keeps the piped text too".
 - A failed fetch or read: "braid handoff says when the record couldn't be fetched or read, and what it read instead".
 - Hand-off texts aren't loaded: "reads and writes of the record load no hand-off's text; a write that asks for one gets it".

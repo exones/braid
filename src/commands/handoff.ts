@@ -108,7 +108,7 @@ const shown = (h: Handoff): string => {
   return `Read from: ${h.from}  ${h.path}\n\n${text.endsWith("\n") ? text : `${text}\n`}`;
 };
 
-/** The newest hand-off, then each item's newest checkpoint on the record; first a note when what is here may not be the newest. */
+/** The newest hand-off, then each item's newest checkpoint on the record, Done or not; first a note when what is here may not be the newest. */
 function printNewest(root: string, number: string): string {
   // One written on another machine counts too; offline, what is here.
   const fetched = fetchBranch(root, REQUESTS);

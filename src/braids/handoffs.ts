@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../commands/usage-error.js";
 import { BRAID_BRANCH, braidBranches, loadKnownBraids, STRAND_BRANCH, treeOf } from "./branches.js";
-import { currentFiles, fetchBranch, readBlobs, REMOTE, writeBranch } from "./gitbranch.js";
+import { currentFiles, fetchBranch, readBlobs, reasonLine, REMOTE, writeBranch } from "./gitbranch.js";
 import { gitSync } from "./gitio.js";
 import { doneOn, loadLifecycle } from "./lifecycle.js";
 import { checkPublicText, checkThreadText } from "./private-text.js";
@@ -77,22 +77,18 @@ function onBranch(root: string, braid: Braid | undefined): Handoff | null {
   return name === undefined ? null : { name, path: `${folder}/${name}`, from: braid.source?.branch ?? "working tree", text: () => tree.read(`${folder}/${name}`) ?? "" };
 }
 
-/** Each item's newest checkpoint on the record, oldest first, whatever hand-off came later: the item goes on from it. One of an item that is Done is left out. */
-function checkpointsIn(root: string, all: readonly Handoff[]): Handoff[] {
-  const checkpoints = all.filter((h) => isCheckpoint(h.name));
-  if (checkpoints.length === 0) {
-    return [];
-  }
-  const life = loadLifecycle(root);
+/** Each item's newest checkpoint on the record, oldest first, whatever hand-off came later and also when the item is Done (a Done strand's is the braid's own work while its final PR waits): what `braid log` saves here is printed. */
+function checkpointsIn(all: readonly Handoff[]): Handoff[] {
   const seen = new Set<string>();
-  return checkpoints
+  return all
+    .filter((h) => isCheckpoint(h.name))
     .reverse()
     .filter((h) => {
       // Two in one file when two offline machines took one name.
       const items = [...h.text().matchAll(/^# Checkpoint (\d{4}(?:\/[A-Z]{1,2})?)$/gm)].map((m) => m[1] ?? "");
-      const fresh = items.filter((id) => !seen.has(id));
+      const fresh = items.some((id) => !seen.has(id));
       items.forEach((id) => seen.add(id));
-      return fresh.some((id) => !doneOn(life.get(id)));
+      return fresh;
     })
     .reverse();
 }
@@ -103,7 +99,7 @@ export function readHandoffs(root: string, number: string): { readonly braid: Br
   const { all, unread } = recorded(root, number);
   const old = onBranch(root, braid);
   const newest = [...(old === null ? [] : [old]), ...all.filter((h) => !isCheckpoint(h.name))].sort((a, b) => byTime(a.name, b.name)).at(-1) ?? null;
-  return { braid, newest, checkpoints: () => checkpointsIn(root, all), unread };
+  return { braid, newest, checkpoints: () => checkpointsIn(all), unread };
 }
 
 /** The braid's newest hand-off, as `braid handoff` finds it, checkpoints left out; null when it has none. `handoffThread` says who wrote it. */
@@ -213,8 +209,15 @@ function itemHere(root: string): string | null {
   return strand !== null ? `${strand[1]}/${strand[2]}` : (BRAID_BRANCH.exec(branch)?.[1] ?? null);
 }
 
-/** `waitsForMerge` of one item, from the record as it is here. */
-function waits(root: string, id: string): string | null {
+/** Why nothing may be committed for an item now. */
+export interface Waiting {
+  readonly why: string;
+  /** Git's reason when origin couldn't be fetched: whether the PR still has the reviewed head can't be told, so it is taken to. */
+  readonly unfetched: string | null;
+}
+
+/** `waitsForMerge` of one item, from the record as it is here. `offline`: why the record couldn't be fetched; `remote`: there is one. */
+function waits(root: string, id: string, remote: boolean, offline: string | null): Waiting | null {
   const reviews = loadRequests(root).filter((r) => r.kind === "review" && r.id === id);
   const life = loadLifecycle(root).get(id);
   const accepted = life === undefined || doneOn(life) ? [] : life.events.flatMap((e) => (e.kind === "accepted" && e.head !== "" ? [e.head.toLowerCase()] : []));
@@ -222,31 +225,38 @@ function waits(root: string, id: string): string | null {
     return null;
   }
   const [number = "", letter = null] = id.split("/");
-  // The PR's head is origin's branch: a fix pushed from another clone moved it. Offline, what is here.
-  gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/braid/${number}*:refs/remotes/${REMOTE}/braid/${number}*`]);
+  // The PR's head is origin's branch: a fix pushed from another clone moved it.
+  let unfetched = offline;
+  if (remote && offline === null) {
+    const f = gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/braid/${number}*:refs/remotes/${REMOTE}/braid/${number}*`]);
+    unfetched = f.status === 0 ? null : reasonLine(f.stderr || String(f.error ?? "")) || "git fetch failed";
+  }
+  const waiting = (why: string): Waiting => ({ why: unfetched === null ? why : `${why}, as far as can be told: ${REMOTE} couldn't be fetched (${unfetched})`, unfetched });
   const refs = braidBranches(root, number).filter((b) => b.letter === letter);
   const pushed = refs.filter((b) => b.branch.startsWith(`${REMOTE}/`));
   const tips = (pushed.length > 0 ? pushed : refs).map((b) => b.commit);
   // A handover whose head the branch has left is void, though the board may not have ended it yet: a fix round commits as ever.
-  const review = reviews.find((r) => r.head === undefined || tips.length === 0 || tips.includes(r.head));
+  const review = reviews.find((r) => unfetched !== null || r.head === undefined || tips.length === 0 || tips.includes(r.head));
   if (review !== undefined) {
-    return `${id}'s PR${review.pr === undefined ? "" : ` #${review.pr}`} is handed over (${handleOf(review)})`;
+    return waiting(`${id}'s PR${review.pr === undefined ? "" : ` #${review.pr}`} is handed over (${handleOf(review)})`);
   }
-  const head = accepted.findLast((h) => tips.some((t) => t.startsWith(h)));
-  return head === undefined ? null : `${id} is accepted at ${head.slice(0, 7)} and waits for its merge`;
+  const head = accepted.findLast((h) => unfetched !== null || tips.some((t) => t.startsWith(h)));
+  return head === undefined ? null : waiting(`${id} is accepted at ${head.slice(0, 7)} and waits for its merge`);
 }
 
 /**
  * Why nothing may be committed for the item now: its PR, or the PR of the branch checked out here (a strand's log on the braid branch
  * lands in the braid's final PR), waits for its merge, so a commit would void the review and the handover. Judged from the record
  * and Git only, both fetched: an open review request, or an `accepted` event while the record doesn't say Done, at the head the item's
- * branch still has. Null: no such PR, or the record can't be read.
+ * branch still has; when origin can't be fetched, one on the record is taken to stand. Null: no such PR, or the record can't be read.
  */
-export function waitsForMerge(root: string, id: string): string | null {
+export function waitsForMerge(root: string, id: string): Waiting | null {
   try {
-    fetchBranch(root, REQUESTS);
+    const fetched = fetchBranch(root, REQUESTS);
+    const remote = !(fetched.state === "offline" && fetched.why.startsWith("no remote"));
+    const offline = remote && fetched.state === "offline" ? fetched.why : null;
     const here = itemHere(root);
-    return waits(root, id) ?? (here === null || here === id ? null : waits(root, here));
+    return waits(root, id, remote, offline) ?? (here === null || here === id ? null : waits(root, here, remote, offline));
   } catch {
     return null;
   }

@@ -4,6 +4,7 @@ import { gitSync } from "../braids/gitio.js";
 import { join, resolve } from "node:path";
 import { CHECKPOINT, orKeep, sendHandoff, waitsForMerge } from "../braids/handoffs.js";
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";
+import { REMOTE } from "../braids/gitbranch.js";
 import { GitError } from "../braids/numbers.js";
 import { loadBraids } from "../braids/store.js";
 import type { Options } from "./args.js";
@@ -82,10 +83,10 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
     const said = orKeep(root, text, file, () => `braid log ${id} --checkpoint${given === undefined ? "" : ` --thread ${given}`}`, () =>
       sendHandoff(root, { number: id.slice(0, 4), item: id, moment: CHECKPOINT, thread: thread ?? null, text, at: now() }),
     );
-    return `${said}${waits}, so nothing was staged: commit nothing on its branch. braid handoff ${id.slice(0, 4)} prints it\n`;
+    return `${said}${waits.why}, so nothing was staged: commit nothing on its branch. braid handoff ${id.slice(0, 4)} prints it\n`;
   }
-  if (waits !== null) {
-    throw new UsageError(`--commit refused, nothing changed: ${waits}, and a commit on its branch would void the review and the handover; log a checkpoint with --checkpoint instead, which commits nothing there`);
+  if (waits !== null && waits.unfetched === null) {
+    throw new UsageError(`--commit refused, nothing changed: ${waits.why}, and a commit on its branch would void the review and the handover; log a checkpoint with --checkpoint instead, which commits nothing there`);
   }
   const ownStaged: string[] = [];
   if (commit) {
@@ -107,6 +108,9 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
   const add = gitSync(root, ["add", "--", path]);
   if (add.status !== 0) {
     throw new GitError(`wrote ${path} but git add failed: ${(add.stderr || String(add.error ?? "")).trim()}`);
+  }
+  if (waits !== null) {
+    throw new GitError(`wrote and staged ${path}, but --commit refused: ${waits.why}. A commit could void the review and the handover: commit it once ${REMOTE} can be fetched, or log a checkpoint with --checkpoint`);
   }
   if (!commit) {
     return `Logged ${item.brief.id}: ${path} (staged, not committed)\n`;

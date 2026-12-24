@@ -126,21 +126,40 @@ test("braid log while the PR waits: --commit is refused and says why, a plain en
   assert.match(plain(), /^Logged 0002: /);
 });
 
-test("a strand's log on the braid branch counts as that branch's: refused, or sent to the record, while the braid's final PR is handed over", async () => {
+test("a strand's log on the braid branch counts as that branch's while the braid's final PR is handed over: refused, or sent to the record and printed, though the strand is Done", async () => {
   const f = await handedOver("0001");
   const { root } = f.w;
+  Life.recordDone(root, "0001/A", 5, { merge: null, mergedAt: null, thread: null });
+  assert.equal(Life.doneOn(Life.loadLifecycle(root).get("0001/A")), true, "a strand is Done by the final PR");
   const local = git(root, "rev-parse", "HEAD");
   assert.throws(() => logEntry(root, root, ["0001/A", "Found: x", "--commit"], {}), /--commit refused, nothing changed: 0001's PR #7 is handed over /);
   assert.match(logEntry(root, root, ["0001/A", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0001\/A: \S+ \(handoffs\/0001\/ on braid-requests, pushed\)\n0001's PR #7 is handed over [^]*nothing was staged/);
   assert.equal(git(root, "rev-parse", "HEAD"), local);
   assert.equal(git(root, "status", "--porcelain", "--", "braids"), "");
   assert.equal(f.w.headOf(f.branch), f.head);
+  assert.match(handoffCommand(root, ["0001"]), /^Read from: \S+ {2}handoffs\/0001\/\S+-checkpoint\.md\n\n# Checkpoint 0001\/A\n[^]*Done: x\.\n$/, "what the output promises is printed");
+});
+
+test("when origin can't be fetched a handover on the record is taken to stand: --commit is refused, the entry stays staged; a checkpoint is kept on the local record", async () => {
+  const f = await handedOver("0002");
+  const { root } = f.w;
+  // The head has moved, which this clone can't know: it saw the new head, then lost origin.
+  f.w.workerCommit(f.branch, "code.txt", "a fix\n");
+  git(root, "fetch", "-q", "origin");
+  git(root, "remote", "set-url", "origin", join(root, "no-such-remote"));
+  const local = git(root, "rev-parse", "HEAD");
+  assert.throws(() => logEntry(root, root, ["0002", "Found: x", "--commit"], {}), /^\S*Error: wrote and staged braids\/0002-story\/log-\S+, but --commit refused: 0002's PR #6 is handed over \(.+\), as far as can be told: origin couldn't be fetched \(.+\)\. /);
+  assert.equal(git(root, "rev-parse", "HEAD"), local);
+  assert.match(git(root, "diff", "--cached", "--name-only"), /^braids\/0002-story\/log-\S+-user\.md$/);
+  assert.match(logEntry(root, root, ["0002", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0002: .*not pushed\)\n/);
+  git(root, "remote", "set-url", "origin", f.w.remote);
+  assert.equal(H.waitsForMerge(root, "0002"), null, "with origin back the moved head is known");
 });
 
 test("a handover whose head the branch has left no longer holds commits back, though its request is still open", async () => {
   const f = await handedOver("0002");
   const { root } = f.w;
-  assert.match(H.waitsForMerge(root, "0002"), /is handed over/);
+  assert.match(H.waitsForMerge(root, "0002").why, /is handed over/);
   // Pushed from another clone: this one hasn't fetched it.
   f.w.workerCommit(f.branch, "code.txt", "a fix\n");
   assert.ok(f.review() !== undefined, "the board hasn't ended it yet");
@@ -188,7 +207,7 @@ test("braid handoff prints the newest of both places: only on the branch, only o
   assert.match(handoffCommand(w.root, ["1"]), /^Read from: braid-requests {2}handoffs\/0001\/2026-12-04T100000Z-hand-off\.md\n[^]*the goal's\n$/);
 });
 
-test("each item's newest checkpoint is printed below the hand-off, a later one too, until the item is Done; it is never the newest hand-off", async () => {
+test("each item's newest checkpoint is printed below the hand-off, a later one too, also once the item is Done; it is never the newest hand-off", async () => {
   const f = await handedOver("0002");
   const { root } = f.w;
   const checkpoint = (iso: string, text: string) => at(iso, () => logEntry(root, root, ["0002", text, "--checkpoint", "--thread", WORKER], {}));
@@ -206,7 +225,7 @@ test("each item's newest checkpoint is printed below the hand-off, a later one t
   assert.match(handoffCommand(root, ["0002"]), /^Read from: \S+ {2}\S+-daily\.md\n[^]*a later hand-off\n\nRead from: \S+ {2}\S+-checkpoint\.md\n[^]*Done: late\.\n$/);
   resetGithubMemory();
   await acceptCommand(root, ["0002", "--head", f.head, "--merge"], f.w.opts);
-  assert.doesNotMatch(handoffCommand(root, ["0002"]), /# Checkpoint/);
+  assert.match(handoffCommand(root, ["0002"]), /Done: late\.\n$/, "saved is printed");
 });
 
 test("two hand-offs in the same minute, or from two machines, are both kept", () => {
