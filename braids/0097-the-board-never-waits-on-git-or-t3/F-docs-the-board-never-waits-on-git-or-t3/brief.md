@@ -27,6 +27,7 @@ Expected size: about 80 lines in 5 files.
 - `docs/board.md` and D0097.2/D0097.3 in `docs/decisions.md`, from the PM's live check of #750: the price of the settled list that isn't checked is wider than the text says. An idle PM thread or an idle worker can be hidden too, until its next event, a gap in T3's events or a restart.
 - The same check: 15 list calls is no ceiling. The number grows with the unsettled threads of all projects (above 15 from about 110 of them); correct any doc or decision that reads as if it were.
 - `docs/braids-format.md`, from 0097/N's review: after the fifth refused try, when origin has moved on, a cut-off push was given up; the time-limit point still says it may arrive.
+- `docs/cli.md`, "The cleanup request" (under `braid clean`), from 0097/P's review: it says that every `--yes` run without a number keeps the request current and withdraws it when nothing is left. Add the exception that "T3 after a failed signed-in read" already names: while threads are left unasked, the request stays as it is.
 - List in report.md each doc checked as updated or unchanged.
 
 ## Already decided
