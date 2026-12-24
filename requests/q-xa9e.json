@@ -1,0 +1,25 @@
+{
+  "code": "q-xa9e",
+  "item": "0196/D",
+  "kind": "decision",
+  "text": "PR #793 (The programme card shows what waits and what is still to do): do the short closing round and merge, or leave it for the Go?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0196 (No PM or coordinator thread is swamped with messages). Its strand 0196/D makes a programme's card show the PM's open messages only when there are too many. PR #793 is built and reviewed at 2b8e4d3f with nothing blocking; the full CI run is still going.\nYou said: merge it when green and stop; leave it if it needs another fix round or review. CI is not the only thing open. One Completion box stays unticked until CI has run the new tests, and braid accept refuses an unticked box. Ticking it is one more commit by the worker, in the brief and the report only, which moves the PR's head, and a merge needs the reviewed head. So a short closing round is left: that commit, a CI run of seconds, and a re-check of those few lines. No code changes in it.\nThe answer unblocks the merge of 0196/D into the braid branch. Without an answer PR #793 stays open, and nothing more is spent on it until the Go.",
+  "options": [
+    "Closing round, then merge",
+    "Leave it for the Go"
+  ],
+  "words": "steady river",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T07:38:23.480Z",
+      "by": "coordinator"
+    }
+  ]
+}
