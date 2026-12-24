@@ -747,21 +747,19 @@ export function loadKnownBraids(root: string, only?: string): Braid[] {
 }
 
 /**
- * Braid `number` as each open plan has it, newest first: the `plan/` branches whose own commits change its brief and that neither HEAD
- * nor the braid's branch has yet. While a planning PR is open, the braid branch still holds the Outline, and `loadKnownBraids` reads that.
+ * Braid `number` as each open plan has it, newest first: the `plan/` branches whose own commits change its brief and that the braid's
+ * branch doesn't have yet. HEAD may have them: the coordinator asks from the `plan/` checkout itself. While a planning PR is open, the braid branch still holds the Outline, and `loadKnownBraids` reads that.
  */
 export function openPlanCopies(root: string, number: string, main: string): Braid[] {
   const base = [`origin/${main}`, main].find((ref) => verifiedCommit(root, ref) !== null);
   if (base === undefined) {
     return [];
   }
-  const head = headOf(root);
   const braidRefs = [`refs/heads/braid/${number}-*`, `refs/remotes/*/braid/${number}-*`];
   return planBranches(root).flatMap((plan) => {
     // Exit 1: the plan's own commits change the brief (a plan of another braid, or one `main` has, changes nothing here).
     const open =
       git(root, ["diff", "--quiet", `${base}...${plan.commit}`, "--", `:(glob)braids/${number}-*/brief.md`]).status === 1 &&
-      (head === null || !inHead(root, head, plan.commit)) &&
       git(root, ["for-each-ref", "--count=1", "--contains", plan.commit, ...braidRefs]).stdout.trim() === "";
     const braid = open ? braidAt(root, plan.branch, number, plan.commit) : null;
     return braid === null ? [] : [braid];

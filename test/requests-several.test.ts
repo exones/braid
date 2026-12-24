@@ -134,6 +134,26 @@ test("braid ask --to pm finds the PM in an open plan's brief, and no longer once
   assert.throws(() => ask("Still there?"), /--to pm needs the PM's thread/);
 });
 
+test("braid ask finds the open plan's PM from the plan/ checkout too, and keeps the host's thread for the PM's own request", () => {
+  const w = world();
+  const HOST = "22222222-aaaa-4bbb-8ccc-333333333333";
+  const commit = (text: string, message: string): void => {
+    writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), text);
+    git(w.root, "commit", "-q", "-am", message);
+  };
+  // The braid branch is ahead on an Outline, so its copy replaces the working tree's brief in the plan/ checkout.
+  commit(brief("0001", "In Progress", "\nOutline.\n"), "docs: outline");
+  git(w.root, "checkout", "-q", "-b", "plan/alpha", "main");
+  commit(brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`), "docs: plan");
+  const ask = (text: string, extra: string[], env: NodeJS.ProcessEnv): { thread: string; pm?: string } => {
+    Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, ...extra], { ...w.opts, env });
+    return Rec.loadRequests(w.root).find((r: any) => r.text === text);
+  };
+  assert.equal(ask("Approve the plan?", ["--to", "pm"], {}).pm, PM);
+  assert.equal(ask("Go?", ["--by", "pm"], { T3CODE_THREAD_ID: HOST }).thread, HOST);
+  assert.equal(ask("And now?", ["--by", "pm"], {}).thread, PM);
+});
+
 test("braid forward by id lists every request that is already the user's", () => {
   const w = world();
   writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
