@@ -6,6 +6,13 @@
       "at": "2026-12-24T06:00:35.568Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/U-only-braid-md-s-front-matter-turns-the"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-24T08:05:59.289Z",
+      "head": "10c34a1fadbe3dd822cd1e95b9767fdf771c9993",
+      "review": "https://github.com/exones/braid/pull/788#issuecomment-8025953711",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
