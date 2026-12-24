@@ -12,12 +12,19 @@
   "doneWhen": "pr:781",
   "pr": 781,
   "head": "5b938a9e12fc804e5248670581376766eec27fbd",
-  "eta": null,
+  "eta": "2026-12-24T06:15:29.389Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-24T04:43:59.153Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T04:45:29.389Z",
+      "by": "pm",
+      "text": "2026-12-24T06:15:29.389Z",
+      "reason": "the user is asleep; forwarded with the 07:00 recap"
     }
   ]
 }
