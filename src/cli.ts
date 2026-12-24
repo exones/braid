@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// First: it stops an unsupported Node.js before any other module of braid runs.
+import "./node-check.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Said } from "./commands/inbox.js";

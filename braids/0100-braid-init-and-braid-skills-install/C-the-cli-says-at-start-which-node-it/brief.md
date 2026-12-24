@@ -32,15 +32,21 @@ Expected size: about 80 lines in 5 files.
 
 - Changing `engines`, supporting Node 24 or 27, checking T3's version (0100/D).
 
+## Plan
+
+- `src/node-check.ts`: compares `process.version` with `engines.node`, writes the line, exits 1; `src/cli.ts` imports it first. A module of its own raises the startup-module ceiling by one.
+- `first-run.yml`: job `node floor` (matrix 18, 22, 24). One throwaway branch from the base: the full suite on Node 24, and the same job without the check.
+- Unit test of the range reader; docs: cli.md (exit codes), development.md.
+
 ## Completion
 
-- [ ] On Node 18, 22 and 24 `braid --version`, `braid list` and `braid board` print the one line and exit 1; on Node 26 nothing changes
+- [x] On Node 18, 22 and 24 `braid --version`, `braid list` and `braid board` print the one line and exit 1; on Node 26 nothing changes
   Proof: the CI job on the PR's head; the same job on the code before the change shows `braid list` running on Node 22 (0188/A measured it).
-- [ ] The Node 24 result is in the report
+- [x] The Node 24 result is in the report
   Proof: the linked CI run with its pass and fail counts.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
