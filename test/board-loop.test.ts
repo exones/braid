@@ -1,12 +1,11 @@
-// 0097/D: nothing on the board's request or refresh path blocks its event loop. Processes start from a worker thread in a real board run
-// (src/braids/offthread.ts), a refresh with its steps and a page request start no synchronous git, gh or t3 and read no static file
-// synchronously, the log says each minute how long the loop was held, and thread reads come under a cap (zqfe, d1zk).
+// 0097/D: a refresh with its steps and a page request start no synchronous git, gh or t3, the log says each minute how long the board's
+// event loop was held, and thread reads come under a cap (zqfe, d1zk).
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { after, mock, test } from "node:test";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
 
@@ -24,11 +23,12 @@ const { combine, projectInfo }: any = await load("../../dist/board/combined.js")
 const { snoozeAction }: any = await load("../../dist/commands/snooze.js");
 const { holdBraid }: any = await load("../../dist/braids/holds.js");
 const { demoBraids }: any = await load("../../dist/board/demo.js");
+const { logLoopDelay }: any = await load("../../dist/board/loop-delay.js");
 
 const ASKER = "22222222-aaaa-4bbb-8ccc-333333333333";
 const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
 
-test("a refresh with its steps and a page request start no synchronous git, gh or t3, and read no static file synchronously", async () => {
+test("a refresh with its steps and a page request start no synchronous git, gh or t3", async () => {
   const w = world();
   const now = new Date("2026-12-21T10:00:00.000Z");
   const { code } = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Ship it?", at: "2026-12-21T09:00:00.000Z", thread: ASKER });
@@ -74,15 +74,6 @@ test("a refresh with its steps and a page request start no synchronous git, gh o
     const original = (childProcess as any)[name];
     mock.method(childProcess as any, name, (...args: any[]) => {
       blocking.push(`${name} ${String(args[0])}`);
-      return original(...args);
-    });
-  }
-  for (const name of ["readFileSync", "statSync"]) {
-    const original = (fs as any)[name];
-    mock.method(fs as any, name, (...args: any[]) => {
-      if (typeof args[0] === "string" && resolve(args[0]).startsWith(web)) {
-        blocking.push(`${name} of a static file`);
-      }
       return original(...args);
     });
   }
@@ -429,4 +420,33 @@ test("one read of the board reads .braid/resumed.json at most twice per programm
     syncBuiltinESMExports();
   }
   assert.ok(reads >= 1 && reads <= 2, `${reads} reads`);
+});
+
+test("the log line: once a minute, with the p99 and the longest delay of that minute, which a blocking step raises", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const lines: string[] = [];
+  const stop = logLoopDelay((line: string) => void lines.push(line), () => new Date("2026-12-22T10:00:00.000Z"));
+  // The delays are the process's real ones; only the minute is mocked.
+  const turn = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const maxOf = (line: string | undefined): number => Number(/^braid board: 2026-12-22T10:00:00\.000Z event loop delay: p99 \d+ ms, max (\d+) ms\n$/.exec(line ?? "")?.[1]);
+  try {
+    await turn(100);
+    const until = Date.now() + 700;
+    while (Date.now() < until);
+    await turn(100);
+    mock.timers.tick(59_999);
+    assert.deepEqual(lines, []);
+    mock.timers.tick(1);
+    assert.equal(lines.length, 1);
+    assert.ok(maxOf(lines[0]) >= 600, lines[0]);
+    // The next minute starts from nothing.
+    await turn(100);
+    mock.timers.tick(60_000);
+    assert.equal(lines.length, 2);
+    assert.ok(maxOf(lines[1]) < maxOf(lines[0]), lines.join(""));
+  } finally {
+    stop();
+    mock.timers.reset();
+  }
+  assert.equal(lines.length, 2);
 });

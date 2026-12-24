@@ -2,10 +2,9 @@ import { spawn } from "node:child_process";
 import { paceTick } from "../pace/tick.js";
 import { PACE_MODES, type PaceMode } from "../pace/state.js";
 import { gitAsync } from "../braids/gitio.js";
-import { processesOffThread } from "../braids/offthread.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, watch, type FSWatcher } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
+import { stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
@@ -1447,13 +1446,11 @@ export function startBoardWith(
         return;
       }
       const file = resolve(base, `.${decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname)}`);
-      // A missing file, or a folder: not found.
-      const content = file.startsWith(base + sep) ? await readFile(file).catch(() => null) : null;
-      if (content === null) {
+      if (!file.startsWith(base + sep) || !existsSync(file) || !statSync(file).isFile()) {
         res.writeHead(404, { "content-type": "text/plain" }).end("not found");
         return;
       }
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(content);
+      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
     } catch {
       if (!res.headersSent) {
         res.writeHead(500, { "content-type": "text/plain" });
@@ -1743,9 +1740,6 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   const webDir = defaultWebDir();
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");
-  }
-  if (!demo) {
-    processesOffThread();
   }
   if (service || process.env["BRAID_BOARD_TIMINGS"] === "1") {
     logLoopDelay((line) => void process.stderr.write(line));

@@ -1,7 +1,7 @@
 // `braid board --host`: which Tailscale address the board may listen on, and who may use it there.
 // Everything comes from tailscaled at run time (`tailscale status --json`, `tailscale whois --json`);
 // tests pass a fake runner, so no real tailscaled is needed.
-import { runProcess } from "../braids/offthread.js";
+import { execFile } from "node:child_process";
 import { BlockList, isIP } from "node:net";
 import { UsageError } from "../commands/usage-error.js";
 
@@ -19,8 +19,8 @@ export const TAILSCALE_TIMEOUT_MS = 3_000;
 
 export const runTailscale: TailscaleRunner = (args) =>
   new Promise((done) => {
-    runProcess("tailscale", args, { encoding: "utf8", timeout: TAILSCALE_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, undefined, (error, stdout, stderr) => {
-      const code = error === null ? 0 : typeof error.code === "number" ? error.code : null;
+    execFile("tailscale", [...args], { encoding: "utf8", timeout: TAILSCALE_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+      const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
       done({ status: code, stdout: stdout ?? "", stderr: stderr || error?.message || "" });
     });
   });
