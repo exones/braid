@@ -1,0 +1,64 @@
+# 0193/C report
+
+A coordinator is now told to write its hand-off with one call, `braid handoff <n> --moment <moment> --file -`, and to commit nothing. So a coordinator that follows the text while its PR waits no longer moves the PR's head.
+
+## What changed
+
+- `braid/references/handoff.md`: the table and one paragraph name the call. The file name, opening lines, commit, push and branch are gone for coordinators; those rules now stand in a paragraph about the PM's hand-off only, which works as before. The request's context and the report to the PM name the hand-off's file, not a commit and a branch, since the call prints a file name.
+- `braid-pm/SKILL.md`: the report line a PM waits for matches: `hand-off written (<n> <title>): <file>`.
+- `braid/references/resuming.md`: no longer says the hand-off is in `braids/<number>/handoffs/`.
+- `braid-worker/SKILL.md`: two checkpoint lines that 0193/A made untrue. A checkpoint is committed only if it was staged, and on `Go` or `Resume` the last one may be printed by `braid handoff <number>` instead of being in the log.
+- `braid/SKILL.md`: unchanged. Its lines link to the reference and none says where a hand-off is committed.
+- How the fresh session starts is unchanged (0194/D).
+
+Words, counted by splitting on white space:
+
+| File | Before | After |
+| --- | --- | --- |
+| `braid/references/handoff.md` | 960 | 970 |
+| `braid/references/resuming.md` | 373 | 357 |
+| `braid-pm/SKILL.md` | 5171 | 5166 |
+| `braid-worker/SKILL.md` | 3228 | 3234 |
+| Together | 9732 | 9727 |
+
+`handoff.md` itself is 10 words longer: the PM's file rules had to stay beside the coordinator's call.
+
+## Docs
+
+- Updated: `docs/decisions.md`, D0120.1 (the report line names the file, no branch).
+- Checked, unchanged: `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, `braid help`. 0193/A already describes the call there.
+
+## Validation
+
+No test, build, type check or gate ran on this computer (the PM's limit of 2026-12-24). The gate box stays open until both `verify` runs of this PR are green.
+
+Decisions: the call is named without `--thread`, because it takes T3's own thread id when none is given.
+For later items: none
+Needs the user: process: this changes skill text that every coordinator, PM and worker reads; the user merges it with the early PR into `main`.
+
+## Impact
+
+- components: the skills `braid`, `braid-pm` and `braid-worker`. The report line `hand-off written …` is written by coordinators and read by PMs; both places are changed, and no code in `src` parses it (searched `hand-off` in `src`).
+- docs: D0120.1.
+- client communication: after the merge into `main` the PM tells the running coordinators to use the call.
+
+## Verified
+
+- No text still describes the old way: a search of `.agents/skills/` for `handoffs/`, `committed and pushed`, `commit and push` and `hand-off written` leaves these hits:
+  - `handoff.md`, the PM's table row and the PM's restart message (`pm/<slug>/handoffs/`): the PM's hand-offs, which stay.
+  - `handoff.md` and `braid-pm/SKILL.md`, `hand-off written (<n> <title>): <file>`: the new report line.
+  - `braid-worker/SKILL.md`, "Phases: commit and push your log and work": not about a hand-off.
+- The word counts: the table above, `git show HEAD:<file>` against the changed file.
+- The commands work as written, by 0193/A's code (`src/commands/handoff.ts`, `src/braids/handoffs.ts` and `src/commands/logs.ts`, unchanged since 8f252cb6) and its tests in `test/handoffs.test.ts`, green on both systems in [CI's run at 8f252cb6](https://github.com/exones/braid/actions/runs/51486339038):
+  - writing, `--moment after-A`, the opening lines, the thread taken from T3: "a hand-off has its opening lines, names the previous one of either place, and its writer's thread can be read". `daily` is used in "each item's newest checkpoint is printed below the hand-off, …", `limit` in most.
+  - it pushes, prints the file name and moves no PR's head: "after a hand-off and a pause checkpoint a story's PR / a goal's final PR that was handed over still merges at the reviewed head".
+  - `--file -` reads the piped text, and a refused text is kept with the command that sends it: "the printed command leaves out what was refused, and a --thread refused before the command runs keeps the piped text too".
+  - `braid handoff <number>` finds the newest from the number alone: "braid handoff prints the newest of both places: only on the branch, only on the record, and in both".
+  - a worker's checkpoint is staged only when no PR waits: "braid log while the PR waits: …"; `braid handoff` prints it otherwise: "each item's newest checkpoint is printed below the hand-off, …".
+
+## Assumed or not checked
+
+- inferred: an accepted hand-off piped through `--file -`. The test pipes a text that is then refused and kept whole; the accepted ones are read from a file, and both go through the same `input` function.
+- inferred: `--moment wait` works as `limit` does; no test uses that word, and `checkMoment` accepts any short word but `checkpoint`.
+- not checked: a real coordinator following the new text.
+- not checked: the gate and both `verify` runs of this PR, which CI runs.
