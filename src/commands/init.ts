@@ -58,8 +58,28 @@ const defaultDeps = (): InitDeps => ({
     : null,
 });
 
-function read(path: string): string | null {
-  return existsSync(path) ? readFileSync(path, "utf8") : null;
+interface Text {
+  readonly text: string;
+  /** Whether writing `text` back as UTF-8 keeps the file's bytes. When not, the file is only read, to see what it holds. */
+  readonly utf8: boolean;
+}
+
+/** A file's text, a UTF-8 BOM kept in it; null when there is no file. */
+function read(path: string): Text | null {
+  if (!existsSync(path)) {
+    return null;
+  }
+  const bytes = readFileSync(path);
+  // UTF-16 without a BOM is valid UTF-8 byte for byte; its NULs give it away.
+  if (!bytes.includes(0)) {
+    try {
+      return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), utf8: true };
+    } catch {
+      // not UTF-8
+    }
+  }
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+  return { text: utf16 === null ? bytes.toString("latin1") : new TextDecoder(utf16).decode(bytes), utf8: false };
 }
 
 function mainBranch(root: string, deps: InitDeps): string | null {
@@ -193,6 +213,17 @@ interface Write {
   readonly content: string;
 }
 
+/** What a file that isn't UTF-8 still needs: init leaves it as it is and the user adds the text. */
+interface ByHand {
+  readonly file: string;
+  readonly text: string;
+}
+
+interface Planned {
+  readonly writes: Write[];
+  readonly byHand: ByHand[];
+}
+
 function samePath(a: string, b: string): boolean {
   try {
     return realpathSync(a) === realpathSync(b);
@@ -202,41 +233,51 @@ function samePath(a: string, b: string): boolean {
 }
 
 /** The `## braid` section for AGENTS.md, and for a CLAUDE.md that doesn't import it. */
-function agentWrites(root: string): Write[] {
+function agentWrites(root: string): Planned {
   const agentsPath = join(root, "AGENTS.md");
   const claudePath = join(root, "CLAUDE.md");
   const agents = read(agentsPath);
   const claude = read(claudePath);
-  const has = (text: string): boolean => /^## braid[ \t]*\r?$/m.test(text);
-  const writes: Write[] = [];
+  const has = (text: string): boolean => /^\uFEFF?## braid[ \t]*\r?$/m.test(text);
+  const planned: Planned = { writes: [], byHand: [] };
+  const add = (file: string, found: Text): void => {
+    if (found.utf8) {
+      planned.writes.push({ file, shown: `add to ${file}:\n${SECTION}`, content: appended(found.text, SECTION) });
+    } else {
+      planned.byHand.push({ file, text: SECTION });
+    }
+  };
   if (agents === null) {
-    writes.push({ file: "AGENTS.md", shown: `write AGENTS.md:\n${SECTION}`, content: `${SECTION}\n` });
-  } else if (!has(agents)) {
-    writes.push({ file: "AGENTS.md", shown: `add to AGENTS.md:\n${SECTION}`, content: appended(agents, SECTION) });
+    planned.writes.push({ file: "AGENTS.md", shown: `write AGENTS.md:\n${SECTION}`, content: `${SECTION}\n` });
+  } else if (!has(agents.text)) {
+    add("AGENTS.md", agents);
   }
   if (claude === null) {
     if (agents === null) {
-      writes.push({ file: "CLAUDE.md", shown: "write CLAUDE.md:\n@AGENTS.md", content: "@AGENTS.md\n" });
+      planned.writes.push({ file: "CLAUDE.md", shown: "write CLAUDE.md:\n@AGENTS.md", content: "@AGENTS.md\n" });
     }
-  } else if (!/(^|\s)@(\.\/)?AGENTS\.md\b/.test(claude) && !has(claude) && !samePath(agentsPath, claudePath)) {
-    writes.push({ file: "CLAUDE.md", shown: `add to CLAUDE.md:\n${SECTION}`, content: appended(claude, SECTION) });
+  } else if (!/(^|\s)@(\.\/)?AGENTS\.md\b/.test(claude.text) && !has(claude.text) && !samePath(agentsPath, claudePath)) {
+    add("CLAUDE.md", claude);
   }
-  return writes;
+  return planned;
 }
 
-function gitignoreWrite(root: string): Write[] {
-  const text = read(join(root, ".gitignore")) ?? "";
+function gitignoreWrite(root: string): Planned {
+  const found = read(join(root, ".gitignore"));
+  const text = found?.text ?? "";
   const bare = (line: string): string => line.trim().replace(/^\//, "").replace(/\/$/, "");
   const present = new Set(text.split("\n").map(bare));
   const add = GITIGNORE_LINES.filter((line) => !present.has(bare(line)));
   if (add.length === 0) {
-    return [];
+    return { writes: [], byHand: [] };
+  }
+  if (found !== null && !found.utf8) {
+    return { writes: [], byHand: [{ file: ".gitignore", text: add.join("\n") }] };
   }
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const before = text === "" || text.endsWith("\n") ? text : `${text}${eol}`;
-  return [{ file: ".gitignore", shown: `add to .gitignore:\n${add.join("\n")}`, content: `${before}${add.join(eol)}${eol}` }];
+  const before = text === "" || text === "\uFEFF" || text.endsWith("\n") ? text : `${text}${eol}`;
+  return { writes: [{ file: ".gitignore", shown: `add to .gitignore:\n${add.join("\n")}`, content: `${before}${add.join(eol)}${eol}` }], byHand: [] };
 }
-
 export async function initCommand(args: readonly string[], cwd: string, deps: InitDeps = defaultDeps()): Promise<number> {
   let yes = false;
   let gate: string | null = null;
@@ -265,31 +306,45 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
 
   const known: Known = { main: mainBranch(root, deps), gate: gate ?? gateCommand(root), model };
   const writes: Write[] = [];
-  const existing = read(join(root, "BRAID.md"));
+  const byHand: ByHand[] = [];
+  const found = read(join(root, "BRAID.md"));
+  const existing = found?.text ?? null;
   let braidMd: string;
   if (existing === null) {
     const template = readFileSync(join(packageRoot(), ".agents", "skills", "braid", "assets", "braid-md.md"), "utf8");
     braidMd = newBraidMd(template, known, hasWorkflows(root));
     writes.push({ file: "BRAID.md", shown: `write BRAID.md:\n${braidMd.trimEnd()}`, content: braidMd });
   } else {
-    const found = FRONT.exec(existing);
-    braidMd = found === null ? existing : `${found[1] ?? ""}${fill(found[2] ?? "", known)}${existing.slice((found[1] ?? "").length + (found[2] ?? "").length)}`;
-    if (braidMd !== existing) {
-      const changed = braidMd.split(/\r?\n/).filter((line, i) => line !== existing.split(/\r?\n/)[i]);
-      writes.push({ file: "BRAID.md", shown: `fill in BRAID.md:\n${changed.join("\n")}`, content: braidMd });
+    const front = FRONT.exec(existing);
+    braidMd = front === null ? existing : `${front[1] ?? ""}${fill(front[2] ?? "", known)}${existing.slice((front[1] ?? "").length + (front[2] ?? "").length)}`;
+    const old = existing.split(/\r?\n/);
+    const changed = braidMd.split(/\r?\n/).filter((line, i) => line !== old[i]).join("\n");
+    if (found?.utf8 === false) {
+      byHand.push({ file: "BRAID.md", text: changed === "" ? "(save it as UTF-8: braid reads it as UTF-8)" : `(save it as UTF-8, then set)\n${changed}` });
+    } else if (braidMd !== existing) {
+      writes.push({ file: "BRAID.md", shown: `fill in BRAID.md:\n${changed}`, content: braidMd });
     }
   }
   const braids = join(root, "braids");
-  const makeBraids = !existsSync(braids);
-  if (!makeBraids && !statSync(braids).isDirectory()) {
+  const hasBraids = existsSync(braids);
+  if (hasBraids && !statSync(braids).isDirectory()) {
     throw new UsageError("braids is a file here; braid keeps its items in a braids/ folder");
   }
-  writes.push(...gitignoreWrite(root), ...agentWrites(root));
+  // An empty braids/ would hide that the backlog is still to be imported.
+  const backlog = !hasBraids && existsSync(join(root, "backlog"));
+  const makeBraids = !hasBraids && !backlog;
+  for (const planned of [gitignoreWrite(root), agentWrites(root)]) {
+    writes.push(...planned.writes);
+    byHand.push(...planned.byHand);
+  }
 
+  if (byHand.length > 0) {
+    deps.say(`Left as they are, not UTF-8 text; add this by hand:\n\n${byHand.map((b) => `${b.file}:\n${b.text}`).join("\n\n")}\n\n`);
+  }
   if (writes.length === 0 && !makeBraids) {
-    deps.say("nothing to write: this repository is already set up\n");
+    deps.say(`nothing to write in ${root}${byHand.length === 0 ? ": it is already set up" : ""}\n`);
   } else {
-    deps.say(`braid init will:\n\n${[...writes.map((w) => w.shown), ...(makeBraids ? ["make the folder braids/"] : [])].join("\n\n")}\n\n`);
+    deps.say(`braid init will, in ${root}:\n\n${[...writes.map((w) => w.shown), ...(makeBraids ? ["make the folder braids/"] : [])].join("\n\n")}\n\n`);
     if (!yes && deps.ask !== null && !/^y(es)?$/i.test((await deps.ask("Write this? [y/N] ")).trim())) {
       deps.say("nothing written\n");
       return 1;
@@ -300,7 +355,7 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
     for (const write of writes) {
       writeFileSync(join(root, write.file), write.content);
     }
-    deps.say(`written${writes.length > 0 ? `: ${writes.map((w) => w.file).join(", ")}` : ""}${makeBraids ? "; made braids/" : ""}; nothing committed\n`);
+    deps.say(`written in ${root}: ${[...writes.map((w) => w.file), ...(makeBraids ? ["braids/"] : [])].join(", ")}; nothing committed\n`);
   }
 
   const left = missing(braidMd);
@@ -308,6 +363,8 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
     deps.say(`\nStill to fill in, in BRAID.md:\n${left.map((key) => `  ${key}`).join("\n")}\n`);
   }
   const steps = [
+    ...(byHand.length > 0 ? [`Add by hand what is listed above (${byHand.map((b) => b.file).join(", ")}).`] : []),
+    ...(backlog ? ["Run braid import-backlog: this project has backlog/ and no braids/ yet."] : []),
     ...(left.length > 0 ? ["Fill in what is listed above in BRAID.md."] : []),
     "Commit and push to GitHub.",
     "Open this folder as a project in T3.",

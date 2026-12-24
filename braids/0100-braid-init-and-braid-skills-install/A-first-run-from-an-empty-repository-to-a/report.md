@@ -21,7 +21,18 @@ The first step of the public release: a stranger installs braid and plans a firs
 
 ## Validation
 
-CI only. On 0e0049aa: `verify` and all three `first run` jobs green. The one later code change is a wording fix in the help text of `skills install`.
+CI only. On 0e0049aa: `verify` and all three `first run` jobs green. The review fixes below came after it; their proof is CI on the PR's head.
+
+## Review fixes (review at e5dfa882)
+
+- `init` leaves a file that is not UTF-8 (or holds NUL bytes, as UTF-16 does) untouched, names it and prints the text to add by hand. Valid files keep their bytes, BOM and CRLF too.
+- A `.gemini` that holds only Antigravity's folders no longer counts as Gemini CLI.
+- `--target ""` is a usage error.
+- With `backlog/` and no `braids/`, `init` makes no `braids/` and says to run `braid import-backlog`.
+- `init` names the repository root in its preview and result.
+- `docs/cli.md` says an installed skill folder is replaced whole.
+- `first-run.yml` fails on "Still to fill in" and runs `braid.cmd` through cmd on Windows.
+- Suggestion 7 of the review (optional placeholders listed by `init`) is left to 0100/B.
 
 ## Docs
 
@@ -57,6 +68,7 @@ Needs the user: none
 - `skills install`, the brief's cases: `test/init-skills.test.ts`, "skills install: ..." tests, in the `verify` jobs of https://github.com/exones/braid/actions/runs/51474784988
 - `init`, the brief's cases: the "init: ..." tests of the same file and run.
 - Gate and suites: `verify (ubuntu-latest)` and `verify (windows-latest)` success in https://github.com/exones/braid/actions/runs/51474784988 (type check, build, Pester, node tests, package proof). The ubuntu job of the first push counted 2111 tests, 2107 pass, 0 fail.
+- Review fixes: the new tests in `test/init-skills.test.ts` (non-UTF-8 files, original bytes, Antigravity-only, `--target ""`, `backlog/`) and the `first run` jobs, on the PR's head; not yet observed when this was written.
 - Why the package entry ends in `/**`: log entry "Fixed:" (npm pack --dry-run, 0 files against 26).
 
 ## Assumed or not checked

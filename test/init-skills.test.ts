@@ -71,6 +71,19 @@ test("skills install: several agents, one found by its command on PATH", () => {
   assert.ok(!existsSync(join(home, ".gemini", "config")));
 });
 
+test("skills install: an Antigravity-only home gets no Gemini CLI folder, on a second run too", () => {
+  const home = folder("home");
+  mkdirSync(join(home, ".gemini", "antigravity"), { recursive: true });
+  for (let run = 0; run < 2; run++) {
+    skillsCommand(["install"], noAgents, home);
+    assert.ok(existsSync(stamp(home, ".gemini/antigravity/skills", "braid")));
+    assert.ok(!existsSync(join(home, ".gemini", "skills")));
+  }
+  put(home, ".gemini/settings.json", "{}");
+  skillsCommand(["install"], noAgents, home);
+  assert.ok(existsSync(stamp(home, ".gemini/skills", "braid")));
+});
+
 test("skills install: no agent says so, names --target and writes nothing", () => {
   const home = folder("home");
   assert.throws(() => skillsCommand(["install"], noAgents, home), /no agent found.*--target/);
@@ -112,7 +125,7 @@ test("skills install: the old script's stamped folders are updated, a stale stam
 });
 
 test("skills install: wrong arguments are refused", () => {
-  for (const args of [[], ["remove"], ["install", "--target"], ["install", "--nope"]]) {
+  for (const args of [[], ["remove"], ["install", "--target"], ["install", "--target", ""], ["install", "--nope"]]) {
     assert.throws(() => skillsCommand(args, noAgents, folder("home")), /usage: braid skills install/);
   }
 });
@@ -239,6 +252,54 @@ test("init: a filled BRAID.md stays byte for byte; a placeholder is filled only 
   const before = read(half, "BRAID.md");
   await init(half, ["--yes", "--gate", "make"]);
   assert.equal(read(half, "BRAID.md"), before.replace(/worker: <command [^\n]*>/, "worker: make"));
+});
+
+test("init: a file that isn't UTF-8 stays byte for byte, and the text to add is printed", async () => {
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("# Mine\r\n", "utf16le")]);
+  const bare16 = Buffer.from("node_modules/\r\n", "utf16le");
+  const cp1252 = Buffer.from([...Buffer.from("# Mine "), 0x93, 0x96, 0xe9, 0x0a]);
+  const root = repo();
+  writeFileSync(join(root, "AGENTS.md"), utf16);
+  writeFileSync(join(root, "CLAUDE.md"), cp1252);
+  writeFileSync(join(root, ".gitignore"), bare16);
+  const { code, out } = await init(root);
+  assert.equal(code, 0);
+  assert.deepEqual(readFileSync(join(root, "AGENTS.md")), utf16);
+  assert.deepEqual(readFileSync(join(root, "CLAUDE.md")), cp1252);
+  assert.deepEqual(readFileSync(join(root, ".gitignore")), bare16);
+  assert.match(out, /add this by hand:[\s\S]*braids\/\*\*\/temp\/[\s\S]*AGENTS\.md:\n## braid[\s\S]*CLAUDE\.md:\n## braid/);
+  assert.ok(existsSync(join(root, "BRAID.md")));
+});
+
+test("init: a valid file's original bytes are kept, BOM and CRLF too", async () => {
+  const root = repo();
+  const own = Buffer.from("\uFEFF# Mine é\r\n", "utf8");
+  for (const file of ["AGENTS.md", "CLAUDE.md", ".gitignore"]) {
+    writeFileSync(join(root, file), own);
+  }
+  await init(root);
+  for (const file of ["AGENTS.md", "CLAUDE.md", ".gitignore"]) {
+    const after = readFileSync(join(root, file));
+    assert.deepEqual(after.subarray(0, own.length), own, file);
+    assert.ok(after.length > own.length, file);
+  }
+  const first = snapshot(root);
+  await init(root);
+  assert.deepEqual(snapshot(root), first);
+
+  const headed = repo();
+  put(headed, "AGENTS.md", "\uFEFF## braid\n");
+  await init(headed);
+  assert.equal(read(headed, "AGENTS.md"), "\uFEFF## braid\n");
+});
+
+test("init: with backlog/ and no braids/ it says to import, and makes no braids/; the root is named", async () => {
+  const root = repo();
+  mkdirSync(join(root, "backlog"));
+  const { out } = await init(root);
+  assert.ok(!existsSync(join(root, "braids")));
+  assert.match(out, /braid import-backlog/);
+  assert.match(out, /braid init will, in .*repo[\s\S]*written in .*repo/);
 });
 
 test("init: asks once, and writes nothing on no", async () => {

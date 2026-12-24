@@ -18,12 +18,24 @@ const USAGE = "usage: braid skills install [--target <folder>] [--force]";
 /** The folder of the installed package: the one that holds package.json, dist/ and .agents/. */
 export const packageRoot = (): string => fileURLToPath(new URL("../../", import.meta.url));
 
+/** `.gemini` also holds Antigravity's folders; with nothing else in it, no Gemini CLI has used it. */
+function usedByGeminiCli(home: string): boolean {
+  try {
+    const entries = readdirSync(join(home, ".gemini"));
+    return entries.length === 0 || entries.some((e) => e !== "config" && !e.startsWith("antigravity"));
+  } catch {
+    return false;
+  }
+}
+
 interface Agent {
   /** The agent's settings folders in the home folder; one of them being there counts. */
   readonly settings: readonly string[];
   readonly commands: readonly string[];
   /** Its skills folders, in the home folder. */
   readonly skills: readonly string[];
+  /** Says whether the settings folder counts, instead of its being there. */
+  readonly used?: (home: string) => boolean;
 }
 
 const AGENTS: readonly Agent[] = [
@@ -31,7 +43,7 @@ const AGENTS: readonly Agent[] = [
   { settings: [".codex"], commands: ["codex"], skills: [".codex/skills"] },
   { settings: [".claude"], commands: ["claude"], skills: [".claude/skills"] },
   { settings: [".gemini/antigravity"], commands: ["antigravity"], skills: [".gemini/config/skills", ".gemini/antigravity/skills"] },
-  { settings: [".gemini"], commands: ["gemini"], skills: [".gemini/skills"] },
+  { settings: [".gemini"], commands: ["gemini"], skills: [".gemini/skills"], used: usedByGeminiCli },
 ];
 
 /** Whether `command` is a program on PATH. */
@@ -52,7 +64,7 @@ function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
 
 /** The skills folders of the agents found on this machine, without braid's own; empty when none is found. */
 export function agentTargets(home: string, env: NodeJS.ProcessEnv): string[] {
-  return AGENTS.filter((a) => a.settings.some((s) => existsSync(join(home, s))) || a.commands.some((c) => onPath(c, env))).flatMap((a) => a.skills.map((s) => join(home, s)));
+  return AGENTS.filter((a) => (a.used?.(home) ?? a.settings.some((s) => existsSync(join(home, s)))) || a.commands.some((c) => onPath(c, env))).flatMap((a) => a.skills.map((s) => join(home, s)));
 }
 
 function exists(path: string): boolean {
@@ -120,7 +132,7 @@ export function skillsCommand(args: readonly string[], env: NodeJS.ProcessEnv = 
     const value = rest[i + 1];
     if (arg === "--force") {
       force = true;
-    } else if (arg === "--target" && value !== undefined && !value.startsWith("--")) {
+    } else if (arg === "--target" && value !== undefined && !value.startsWith("--") && value.split(delimiter).some(Boolean)) {
       given.push(...value.split(delimiter).filter(Boolean));
       i++;
     } else {
