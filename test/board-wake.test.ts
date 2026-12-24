@@ -1,4 +1,4 @@
-// 0071/A: the running board closes an open request whose "done when" holds (`pr:`, `braid:`, `time:`) on `braid-requests`
+// 0071/A: the running board closes an open request whose "done when" holds (`pr:`, `braid:`, `time:`) on `braid-records`
 // and wakes its asking thread once: across refreshes and a restart, after a failed send, a failed push or a failed record
 // write; never for a held or paused braid; and a board write racing a CLI write loses neither.
 import "./support/git-pin.ts";
@@ -164,7 +164,7 @@ test("a failed push keeps the met on the local branch: no second wake, from this
   }
   // The next write pushes it.
   Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Anything", "--thread", ASKER]);
-  assert.equal(JSON.parse(git(w.remote, "show", `braid-requests:requests/${code}.json`)).events.at(-1).event, "met");
+  assert.equal(JSON.parse(git(w.remote, "show", `braid-records:requests/${code}.json`)).events.at(-1).event, "met");
 });
 
 test("a record write that fails after a delivered wake is retried without waking again", async () => {
@@ -172,7 +172,7 @@ test("a record write that fails after a delivered wake is retried without waking
   const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   // A worktree on the record's branch makes every write refuse.
   const wt = join(mkdtempSync(join(scratch, "wt-")), "requests");
-  git(w.root, "worktree", "add", "-q", wt, "braid-requests");
+  git(w.root, "worktree", "add", "-q", wt, "braid-records");
   const s = sender();
   const wake = waker(s.t3);
   warnings.length = 0;
@@ -211,7 +211,7 @@ test("a board write racing a CLI write from another clone: both land on origin",
     other = codeOf(Cmd.askCommand(w.worker, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER]));
   });
   await waker(s.t3)({ root: w.root, good: good() }, NOW, warn);
-  const onOrigin = (c: string) => JSON.parse(git(w.remote, "show", `braid-requests:requests/${c}.json`));
+  const onOrigin = (c: string) => JSON.parse(git(w.remote, "show", `braid-records:requests/${c}.json`));
   assert.equal(onOrigin(code).events.at(-1).event, "met");
   assert.equal(onOrigin(other).events.at(-1).event, "opened");
 });
@@ -326,7 +326,7 @@ test("a mark write that fails after a delivered answer wake is retried without w
   const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
   answered(w.root, code, "pm", "Half-up.", "2026-11-27T11:00:00.000Z", "the goal");
   const wt = join(mkdtempSync(join(scratch, "wt-")), "requests");
-  git(w.root, "worktree", "add", "-q", wt, "braid-requests");
+  git(w.root, "worktree", "add", "-q", wt, "braid-records");
   const s = sender();
   const wake = waker(s.t3);
   warnings.length = 0;

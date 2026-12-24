@@ -1,5 +1,5 @@
 // 0145, 0171: a braid waiting for its PM's go is not Working. Since 0171 `braid wait <n> --for pm` puts it in its programme's line
-// (test/line.test.ts); the queued records it wrote before (on braid-requests) still read: listed, replaced and lifted as before, an older
+// (test/line.test.ts); the queued records it wrote before (on braid-records) still read: listed, replaced and lifted as before, an older
 // reader takes one for a timed wait (no user need, no reminder), and the board puts its started braid with nothing running in the
 // Queued lane after the line, "not in the line" (the PM's eight cases), never stalls or nudges it, reminds the PM once past its until
 // time, and its programme counts it queued, apart from running and held.
@@ -25,7 +25,7 @@ const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
 const queue = (root: string, args: string[], now = T0): string => Wait.waitForCommand(root, args, { now: () => now, env: {} });
 const open = (root: string) => Rec.loadRequests(root).filter((r: any) => Rec.isQueued(r));
 
-/** A wait for the PM's go in the shape `braid wait --for pm` wrote before 0171: a queued record (`to: self`, a `queue` field) on braid-requests. */
+/** A wait for the PM's go in the shape `braid wait --for pm` wrote before 0171: a queued record (`to: self`, a `queue` field) on braid-records. */
 const oldWait = (root: string, id: string, text: string, until: string | null, now = T0): any =>
   Rec.openRequest(root, { id, kind: "question", text, at: now.toISOString(), thread: CO, to: "self", doneWhen: until === null ? Rec.QUEUE_OPEN : `time:${until}`, queue: { for: "pm", until } });
 
@@ -65,7 +65,7 @@ test("an older braid reads a queued record as a timed wait: no request to the us
   const oldIsWait = (x: any) => x.to !== undefined && (/^\d{4}$/.test(x.to) || x.to === "self");
   const oldIsTimedWait = (x: any) => x.to === "self";
   const oldRemindable = (x: any) => x.state === "open" && /^\d{4}/.test(x.id) && ((oldIsWait(x) && !oldIsTimedWait(x)) || (x.to === "pm" && x.forwarded === undefined));
-  const stored = JSON.parse(git(w.root, "show", `braid-requests:requests/${r.code}.json`));
+  const stored = JSON.parse(git(w.root, "show", `braid-records:requests/${r.code}.json`));
   const asOld = { id: stored.item, to: stored.to, state: "open" };
   assert.equal(oldIsWait(asOld), true, "a wait, so not the user's need");
   assert.equal(oldRemindable(asOld), false, "nobody reminded");

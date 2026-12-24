@@ -179,7 +179,7 @@ test("clean's output names a removed folder once, also when the record reaches i
   assert.match(out, /removed 0001\/B: worker thread worker-thread-1: checkout /);
   assert.doesNotMatch(out, /skip 0001\/B/);
   assert.match(out, /^removed 0001\/B: branch braid\/0001\/B-second-one/m, "the thread's line named the worktree, so the branch's line names none");
-  // Besides its Done recorded on braid-requests (0174/A).
+  // Besides its Done recorded on braid-records (0174/A).
   assert.equal(out.split("\n").filter((l) => l.includes("0001/B") && !l.startsWith("recorded ")).length, 2, `the thread's line, then the branch's:\n${out}`);
 });
 

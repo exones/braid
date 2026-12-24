@@ -161,31 +161,31 @@ test("every command that publishes a text refuses each kind, naming the field an
     ["note", "the note", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", t])],
     ["note --ref", "--ref", "braid-inbox", (t) => Inbox.noteCommand(w.root, w.root, ["--idea", "clean", "--ref", t])],
     ["inbox drop", "--why", "braid-inbox", (t) => Inbox.inboxCommand(w.root, ["drop", entry, "--why", t])],
-    ["new", "the title", "braid-requests", async (t) => Edit.newBraid(w.root, [t])],
-    ["drop", "--why", "braid-requests", (t) => Moves.dropCommand(w.root, ["0002", "--why", t], w.opts)],
+    ["new", "the title", "braid-records", async (t) => Edit.newBraid(w.root, [t])],
+    ["drop", "--why", "braid-records", (t) => Moves.dropCommand(w.root, ["0002", "--why", t], w.opts)],
     ["wait --for pm", "what the braid waits for", "pm/demo", (t) => Wait.waitForCommand(w.root, ["1", t, "--for", "pm"], { gh: w.opts.gh, env: {} })],
-    ["hold", "the hold's words", "braid-requests", (t) => Pauses.holdCommand(w.root, ["1", t, "--thread", THREAD], w.opts)],
-    ["hold --waits-for", "what the hold waits for", "braid-requests", (t) => Pauses.holdCommand(w.root, ["1", "fine", "--waits-for", t, "--thread", THREAD], w.opts)],
+    ["hold", "the hold's words", "braid-records", (t) => Pauses.holdCommand(w.root, ["1", t, "--thread", THREAD], w.opts)],
+    ["hold --waits-for", "what the hold waits for", "braid-records", (t) => Pauses.holdCommand(w.root, ["1", "fine", "--waits-for", t, "--thread", THREAD], w.opts)],
     ["hold --programme", "the hold's words", "pm/demo", (t) => Pauses.holdCommand(w.root, ["--programme", "demo", t, "--thread", THREAD], w.opts)],
-    ["wait --for <braid>", "the text", "braid-requests", (t) => Wait.waitForCommand(w.root, ["1", t, "--for", "2", "--thread", THREAD], cmd)],
-    ["wait --until", "the text", "braid-requests", (t) => Wait.waitForCommand(w.root, ["1", t, "--until", "2h", "--thread", THREAD], cmd)],
-    ["ask", "the text", "braid-requests", (t) => ask(t, "--context", "Why.")],
-    ["ask --file", "the text", "braid-requests", (t) => ask("--file", inFile(t), "--context", "Why.")],
-    ["ask --option", "option B", "braid-requests", (t) => ask("Which?", "--context", "Why.", "--option", "Now", "--option", t)],
-    ["ask --context", "the context", "braid-requests", (t) => ask("Which?", "--context", t)],
-    ["ask --context-file", "the context", "braid-requests", (t) => ask("Which?", "--context-file", inFile(t))],
-    ["ask --key", "--key", "braid-requests", (t) => ask("Which?", "--context", "Why.", "--key", t)],
-    ["ask pm/<slug>", "the text", "braid-requests", (t) => Cmd.askCommand(w.root, ["pm/demo", t, "--context", "Why."], cmd)],
-    ["handover", "the context", "braid-requests", (t) => Cmd.handoverCommand(w.root, ["0002", "--head", head, "--context", t, "--thread", THREAD], cmd)],
-    ["forward --note", "--note", "braid-requests", (t) => Cmd.forwardCommand(w.root, [toPm, "--note", t], cmd)],
-    ["answer", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [open, t], cmd)],
-    ["answer --file", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [open, "--file", inFile(t)], cmd)],
-    ["answer --reason", "--reason", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [toPm, "yes", "--from", "pm", "--reason", t], cmd)],
-    ["answer --change", "the answer", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [closed, t, "--change"], cmd)],
-    ["answer --change --reason", "--reason", "braid-requests", (t) => Cmd.answerOrChange(w.root, w.root, [closed, "yes", "--change", "--from", "pm", "--reason", t], cmd)],
-    ["withdraw", "--why", "braid-requests", (t) => Cmd.withdrawCommand(w.root, [open, "--why", t])],
-    ["eta", "the why", "braid-requests", (t) => Cmd.etaCommand(w.root, [open, "2h", t], cmd)],
-    ["accept --review", "--review", "braid-requests", (t) => acceptCommand(w.root, ["0002", "--head", head, "--review", t, "--thread", THREAD], w.opts)],
+    ["wait --for <braid>", "the text", "braid-records", (t) => Wait.waitForCommand(w.root, ["1", t, "--for", "2", "--thread", THREAD], cmd)],
+    ["wait --until", "the text", "braid-records", (t) => Wait.waitForCommand(w.root, ["1", t, "--until", "2h", "--thread", THREAD], cmd)],
+    ["ask", "the text", "braid-records", (t) => ask(t, "--context", "Why.")],
+    ["ask --file", "the text", "braid-records", (t) => ask("--file", inFile(t), "--context", "Why.")],
+    ["ask --option", "option B", "braid-records", (t) => ask("Which?", "--context", "Why.", "--option", "Now", "--option", t)],
+    ["ask --context", "the context", "braid-records", (t) => ask("Which?", "--context", t)],
+    ["ask --context-file", "the context", "braid-records", (t) => ask("Which?", "--context-file", inFile(t))],
+    ["ask --key", "--key", "braid-records", (t) => ask("Which?", "--context", "Why.", "--key", t)],
+    ["ask pm/<slug>", "the text", "braid-records", (t) => Cmd.askCommand(w.root, ["pm/demo", t, "--context", "Why."], cmd)],
+    ["handover", "the context", "braid-records", (t) => Cmd.handoverCommand(w.root, ["0002", "--head", head, "--context", t, "--thread", THREAD], cmd)],
+    ["forward --note", "--note", "braid-records", (t) => Cmd.forwardCommand(w.root, [toPm, "--note", t], cmd)],
+    ["answer", "the answer", "braid-records", (t) => Cmd.answerOrChange(w.root, w.root, [open, t], cmd)],
+    ["answer --file", "the answer", "braid-records", (t) => Cmd.answerOrChange(w.root, w.root, [open, "--file", inFile(t)], cmd)],
+    ["answer --reason", "--reason", "braid-records", (t) => Cmd.answerOrChange(w.root, w.root, [toPm, "yes", "--from", "pm", "--reason", t], cmd)],
+    ["answer --change", "the answer", "braid-records", (t) => Cmd.answerOrChange(w.root, w.root, [closed, t, "--change"], cmd)],
+    ["answer --change --reason", "--reason", "braid-records", (t) => Cmd.answerOrChange(w.root, w.root, [closed, "yes", "--change", "--from", "pm", "--reason", t], cmd)],
+    ["withdraw", "--why", "braid-records", (t) => Cmd.withdrawCommand(w.root, [open, "--why", t])],
+    ["eta", "the why", "braid-records", (t) => Cmd.etaCommand(w.root, [open, "2h", t], cmd)],
+    ["accept --review", "--review", "braid-records", (t) => acceptCommand(w.root, ["0002", "--head", head, "--review", t, "--thread", THREAD], w.opts)],
   ];
   const before = tips(w.remote);
   assert.match(before, /refs\/heads\/braid-inbox /);
@@ -285,7 +285,7 @@ const clean = (root: string): string => git(root, "status", "--porcelain");
 test("strand new and edit --title refuse a title or --slug that names a private detail, and write nothing", () => {
   const w = world();
   const refused = (run: () => unknown, field: string, nothing: string): void => {
-    assert.throws(run, (e: Error) => e.message.startsWith(`${field} would be published on braid-requests and name `) && e.message.endsWith(`; ${nothing}`), field);
+    assert.throws(run, (e: Error) => e.message.startsWith(`${field} would be published on braid-records and name `) && e.message.endsWith(`; ${nothing}`), field);
   };
   for (const title of ["Fix D:\\work\\secret", "Clean up for Robinvale", "Reach box.tail1234.ts.net", "Serve on 10.0.0.12"]) {
     refused(() => Edit.newStrand(w.root, ["0001", title, "--no-fetch"]), "the title", "nothing was created");
@@ -344,7 +344,7 @@ test("every command that stores a --thread refuses a private one, and handover a
   for (const args of [["handover", "0002", "--head", head, "--context", "in C:\\Users\\someone\\x"], ["accept", "0002", "--review", "in C:\\Users\\someone\\x"]]) {
     const r = run(args);
     assert.equal(r.status, 1, `${args.join(" ")}: ${r.stderr}`);
-    assert.match(r.stderr, /would be published on braid-requests and name a local path/, args.join(" "));
+    assert.match(r.stderr, /would be published on braid-records and name a local path/, args.join(" "));
   }
   assert.equal(tips(w.remote), before, "no record branch moved");
   assert.equal(clean(w.root), "");

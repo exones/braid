@@ -20,6 +20,7 @@ import { commitByFiles, refAbsentByFiles, refNamesByFiles } from "../braids/repo
 import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github, type PullRequest } from "../board/github.js";
 import { countedMerge, doneBlocked, doneOn, loadLifecycle, mergedRecently, recordDone } from "../braids/lifecycle.js";
+import { REQUESTS_BRANCH } from "../braids/requests.js";
 import { read, readItem, type Sources } from "./coordinate.js";
 import { normPath, reviewFolder } from "../braids/worktrees.js";
 import { readCacheMs } from "../board/ghcache.js";
@@ -738,7 +739,7 @@ function recordMergedDone(root: string, braid: Braid, id: string, pr: PullReques
     return [];
   }
   const r = recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
-  return r.commit === null ? [] : [`recorded ${id} Done on braid-requests (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
+  return r.commit === null ? [] : [`recorded ${id} Done on ${REQUESTS_BRANCH} (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
 }
 
 /**
@@ -1004,7 +1005,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         continue;
       }
       if (yes && end.kind === "merged") {
-        // 0174/A: a merge that makes the item Done is recorded as Done on braid-requests, if the record lacks it.
+        // 0174/A: a merge that makes the item Done is recorded as Done on braid-records, if the record lacks it.
         lines.push(...recordMergedDone(root, w.braid, item.id, end.pr, w.github.prs, only !== null, now()));
       }
       const mergedPr = end.kind === "merged" ? end.pr : null;

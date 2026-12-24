@@ -145,12 +145,12 @@ test("finished since: the record's newest event counts over an old folder commit
   assert.ok(since() >= before);
   // One lifecycle file that can't be read: its event may be the newest.
   const wt = mkdtempSync(join(scratch, "record-"));
-  git(r.root, "worktree", "add", "-q", "--detach", wt, "braid-requests");
+  git(r.root, "worktree", "add", "-q", "--detach", wt, "braid-records");
   writeFileSync(join(wt, "lifecycle", "0002.json"), "{");
   git(wt, "commit", "-q", "-am", "broken");
-  git(r.root, "update-ref", "refs/heads/braid-requests", git(wt, "rev-parse", "HEAD").trim());
-  git(r.root, "update-ref", "refs/remotes/origin/braid-requests", git(wt, "rev-parse", "HEAD").trim());
-  assert.match(since().why, /braid-requests can't be read/);
+  git(r.root, "update-ref", "refs/heads/braid-records", git(wt, "rev-parse", "HEAD").trim());
+  git(r.root, "update-ref", "refs/remotes/origin/braid-records", git(wt, "rev-parse", "HEAD").trim());
+  assert.match(since().why, /braid-records can't be read/);
 });
 
 test("BRAID.md artifacts-keep: absent is 14 days, a longer number keeps longer, never and an unreadable value prune nothing", () => {
@@ -266,20 +266,20 @@ test("a file cited on another branch stays: an open braid's branch, origin/main 
   git(root, "update-ref", "refs/remotes/origin/main", "ahead");
   git(root, "branch", "-q", "-D", "ahead");
   onBranch(root, "pm/goal", "braids/plan.md", "see artifacts/proj/0005/plan.png");
-  onBranch(root, "braid-requests", "requests/q-abcd.json", JSON.stringify({ context: "~\\.braid\\artifacts\\proj\\0005\\asked.png" }));
+  onBranch(root, "braid-records", "requests/q-abcd.json", JSON.stringify({ context: "~\\.braid\\artifacts\\proj\\0005\\asked.png" }));
   onBranch(root, "follow-up", "braids/0005-old/report.md", "the shot is own.png");
   run(root, h);
   assert.deepEqual(files.map((f) => existsSync(at(h, f))), [true, true, true, true, true, false]);
 });
 
-/** A hand-off or checkpoint of braid `number` on `braid-requests`, the only text there. */
+/** A hand-off or checkpoint of braid `number` on `braid-records`, the only text there. */
 function handoff(number: string, name: string, text: string): string {
   const root = project();
-  onBranch(root, "braid-requests", `handoffs/${number}/${name}.md`, text);
+  onBranch(root, "braid-records", `handoffs/${number}/${name}.md`, text);
   return root;
 }
 
-test("a finished braid's old file that only a hand-off on braid-requests cites by path stays", () => {
+test("a finished braid's old file that only a hand-off on braid-records cites by path stays", () => {
   const h = home("proj", ["0005/handed.png", "0005/none.png"]);
   run(handoff("0005", "2026-12-24T000000Z-limit", "see artifacts/proj/0005/handed.png"), h);
   assert.deepEqual(["handed.png", "none.png"].map((f) => existsSync(at(h, `0005/${f}`))), [true, false]);

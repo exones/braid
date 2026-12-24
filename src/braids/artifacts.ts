@@ -12,6 +12,7 @@ import { reasonLine, REMOTE } from "./gitbranch.js";
 import { gitSync, withGitLimit } from "./gitio.js";
 import { loadLifecycleWhole } from "./lifecycle.js";
 import { DamagedRecord, type Pruned } from "./pruned-record.js";
+import { REQUESTS_BRANCH } from "./requests.js";
 import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
@@ -191,7 +192,7 @@ export const finishedSince = (main: string): FinishedSince => {
 function finishedAt(root: string, main: string, braid: Braid, life: ReturnType<typeof loadLifecycleWhole>): ReturnType<FinishedSince> {
   const ref = `refs/remotes/origin/${main}`;
   if (life === null) {
-    return { why: "braid-requests can't be read, so when it finished isn't known" };
+    return { why: `${REQUESTS_BRANCH} can't be read, so when it finished isn't known` };
   }
   if (gitSync(root, ["diff", "--quiet", ref, "--", braid.folder]).status !== 0) {
     return { why: `its folder here differs from origin/${main}` };
