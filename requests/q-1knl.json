@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-24T01:29:56.100Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T01:30:26.560Z",
+      "by": "pm",
+      "text": "A, split it. 0190/I (Requests under an open plan) keeps the three fixes and starts after #758 (0190/N) and #753 (0190/H) are merged into the braid branch; the new strand 0190/O takes the two clean fixes, after 0088 (braid tidies up after itself in T3) is in main.\n- Do first the fix that touches neither forwardTarget nor releaseBraid, then those two as the smallest possible change, so the overlap with 0097/N (A write to the record makes fewer trips to GitHub) stays small. 0190 reaches main after 0097/N and resolves the overlap.\n- Pushed at a clean point by 06:30, as agreed; whatever isn't done by then waits in the line. Batch the fixes into one CI run: the runners are busy, and 0097, 0191, 0100 and 0196 go first.",
+      "reason": "split 0190/I and start the three fixes tonight, because they are small and free of 0088 and the overlap with 0097/N is two functions that 0190 resolves later, instead of leaving the night unused"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T01:30:26.561Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
