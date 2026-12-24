@@ -14,7 +14,7 @@ PR: https://github.com/exones/braid/pull/778
 - `d32137743` moves the random `Braid-Write:` line into one function (`ownMessage`, `src/braids/gitbranch.ts`), so 0191/B's merge commit can use it. No behaviour changes.
 - `0791312b7` merges `main` with 0191 (`ac17b37c2`, #785) and combines 0191/B's move with 0097/N's push-first writer (see below).
 - From the review at `24975787`: when `origin` answers but `braid new`'s `git fetch origin` keeps failing, it now fetches the record itself (`fetchForCertain`, the same steps a write takes) and stops with nothing created if that fails too. Before, a push-first write went past a stuck `braid-requests` tracking ref, and a number an older braid had reserved went unseen. When only something else is stuck, the number is reserved with a warning, as before.
-- Also from that review: `braid new` passes on its write's warning (late commits taken in from `braid-requests`), which was dropped; and the docs name what really fetches the record.
+- Also from that review: `braid new` passes on its write's warning (late commits taken in from `braid-requests`), which was dropped; and the docs no longer name a read or the board as such among what brings late commits.
 
 ## Why
 
@@ -93,7 +93,7 @@ How to join them: take `main`'s `handoff.ts` (0193/A's command; 0097/D's `newest
 `src/braids/gitbranch.ts`, in the merge of `main`:
 
 - A push-first write runs 0191/B's `baseG` on the refs this clone already has; only the fetch goes.
-- **A change to 0191/B's rule, decided by the PM (rainy-lion-aztx, option A; the user merges both PRs):** 0191/B fetched before every write. Now only a clone's first write to `braid-records`, the one that moves the record, fetches first (a clone with nothing under the new name has nothing to build on). Later writes push first and fetch when refused. A late commit on `braid-requests` comes in at the next fetch that happens anyway (`braid requests`, `braid inbox`, `braid new`, the board's Refresh, a refused push; `list`, `view` and `status` don't fetch), with 0191/B's one-time warning from the write that takes it in; nothing is lost. What the user feels: `ask`, `answer` and `handover` keep 0097/N's saving; a write right after another machine's old-branch commit doesn't see it yet, so it can answer a request that was answered there. Both events then stay, and the later one by time is the request's state.
+- **A change to 0191/B's rule, decided by the PM (rainy-lion-aztx, option A; the user merges both PRs):** 0191/B fetched before every write. Now only a clone's first write to `braid-records`, the one that moves the record, fetches first (a clone with nothing under the new name has nothing to build on). Later writes push first and fetch when refused. A late commit on `braid-requests` comes in at the next fetch of the record that happens anyway (every one brings it, for example `braid requests` or a refused write; `list` without `--open`, `view` and `status` don't fetch it), with 0191/B's one-time warning from the write that takes it in; nothing is lost. What the user feels: `ask`, `answer` and `handover` keep 0097/N's saving; a write right after another machine's old-branch commit doesn't see it yet, so it can answer a request that was answered there. Both events then stay, and the later one by time is the request's state.
 - Every record commit has its `Braid-Write:` line: the writes, the commit that moves the record, and the merge commit that takes in the old branch (`takeInG`). Replayed commits keep their message, line and all.
 - `takenIn` is added to every warning of a write, the ones after a failed or cut-off push too.
 - `loadLifecycle`'s and `loadRecord`'s cache keys are 0191's `tipsKey`.
@@ -110,6 +110,7 @@ Why the `Braid-Write:` line is needed, by reading (no run of this code without i
 ## For later items
 
 - The strands' own lists stand (their reports).
+- In a `--single-branch` clone that already has `braid-records`, `git fetch origin` doesn't bring `braid-requests`; only a braid from before 0191 writes there.
 - Not covered by the new fetch: a refusal that asks which hold to lift, when a programme hold or Hold all covers the braid, still comes from the clone's copy. A `release --programme` run next reads the same copy, so a braid's own hold that is only on `origin` could be missed there (by reading; the review found no check of it; the same on `main`).
 - The fetch before "not held" in `--programme` and `--all-holds` has no test; the two new cases cover `release <n>`.
 
