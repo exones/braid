@@ -83,7 +83,7 @@ Changed, none dropped or loosened:
 
 ## Validation
 
-`npm run typecheck` and `npm run build` pass. No test ran on this PC; CI's full suite on the PR is the proof, and it wasn't read as finished when this was written.
+`npm run typecheck` and `npm run build` pass. No test ran on this PC; CI's full suite is the proof, green at da37ee45 on [Ubuntu](https://github.com/exones/braid/actions/runs/51490570559/job/159125090554) and [Windows](https://github.com/exones/braid/actions/runs/51490570559/job/159125090939). Later commits change only this item's folder in `braids/`.
 
 ## Open
 
@@ -110,9 +110,10 @@ Needs the user: none
 - Both commits of `main` are in: `git merge-base --is-ancestor ed6c47266 HEAD` and the same for 428c2fc4, exit 0.
 - `npm run typecheck`: exit 0, on the code of this report.
 - `npm run build`: exit 0, on the same code.
+- CI's full suite at da37ee45, the new tests and both sides' tests named above included: green on [Ubuntu](https://github.com/exones/braid/actions/runs/51490570559/job/159125090554) and [Windows](https://github.com/exones/braid/actions/runs/51490570559/job/159125090939).
 
 ## Assumed or not checked
 
-- not checked: every test, the new ones included; CI's full suite on Windows and Ubuntu is the proof.
+- not checked: any test run on this PC (CI only).
 - not checked: that the new tests fail without the fixes.
 - inferred: 0196/A and B hold beside 0097's rules (read, not run).

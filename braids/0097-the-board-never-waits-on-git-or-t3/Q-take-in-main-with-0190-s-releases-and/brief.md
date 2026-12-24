@@ -50,11 +50,11 @@ Expected size: about 200 lines changed beyond what the two sides bring, in 11 fi
 
 - [x] `origin/main` at ed6c47266 and 428c2fc4 is in the branch, and report.md says for each conflicting place which side's text stands, or how both were joined, and why
   Proof: `git merge-base --is-ancestor ed6c47266 HEAD` and the same for 428c2fc4, and the list in report.md.
-- [ ] Every rule under Change holds, 0196/A and B's included
+- [x] Every rule under Change holds, 0196/A and B's included
   Proof: per rule, the tests of both sides that show it, named in report.md, green in CI. No test of either side is dropped or loosened; each changed one is named with why. A new test where the two sides meet: a release that GitHub doesn't answer for leaves no claimed or owed go behind, and an `accept --merge` stopped after the merge finishes on a rerun with one record write and the log entry.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
