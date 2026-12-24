@@ -1,0 +1,86 @@
+# Report: 0191/C
+
+## What changed
+
+- **The name.** Four skill files (`braid`: SKILL.md, `references/autonomy.md`, `references/workflow.md`; `braid-pm`: SKILL.md) and `AGENTS.md` say `braid-records`. Six words changed, nothing else. No skill has a sentence about picking numbers, so none was removed.
+- **Renumbering.** `docs/braids-format.md` has a new section, "Renumbering one of two braids with the same number": which braid keeps the number, then folder, ids, branches, requests, status, holds, and what stays under the old number. "Numbers and their reservation" and `braid check`'s row in `docs/cli.md` link to it.
+- **Decisions.** D0191.1 says what an offline number is; D0191.2 says why the branch moves by a merge and not a copy or a mirror, and that the old branch stays until the user says to delete it.
+- **README:** `braid new` reserves its number; an older CLI doesn't see what is written on `braid-records`.
+- **Roadmap:** a line for 0191 with what isn't built.
+
+## Why
+
+Two plans in another project got one number on 2026-12-23 and one was renumbered by hand, with no written steps. The skills still named the old branch.
+
+## Docs
+
+| Doc | Result | How it was checked |
+| --- | --- | --- |
+| `README.md` | updated | read in full |
+| `docs/getting-started.md` | unchanged (0191/B wrote the move) | read in full, a few long lines cut |
+| `docs/braids-format.md` | updated | read in full |
+| `docs/cli.md` | updated | the lines on records, fetches, numbers and older versions |
+| `docs/decisions.md` | updated | its rows that name the branch or 0191 |
+| `docs/roadmap.md` | updated | its rows on the record, and the list of built braids |
+| `docs/board.md` | unchanged | the lines on the record branch, fetches and `origin` |
+| `docs/development.md` | unchanged | the lines on the record, fetches, tests and CI |
+| `docs/autonomy.md`, `docs/agents-md.md` | unchanged | the lines on the record |
+| `docs/npm-distribution.md` | unchanged | the first 60 lines; it doesn't name the record or numbers |
+| Help text (`src/cli.ts`) | unchanged | `new`, `edit` and a search for the old name |
+
+Statements about the move in getting started, and the test in `test/record-move.test.ts` or `test/reserve.test.ts` that shows each:
+
+| Statement | Test |
+| --- | --- |
+| The first write moves the project; the new branch starts where the old one ends; the old one stays | "a project with braid-requests moves with its first write" |
+| Late commits on the old branch are read at once and taken in by the next write, with a warning | "a late commit on the old branch is read after a fetch" and "nothing is lost when an older braid writes the old branch" |
+| Going back is one push, refused while a late commit isn't taken in; updating again is the same move | "going back is one push" |
+| braid never deletes the old branch | "braid never writes or deletes the old branch" |
+| braid needs no change once it is deleted | "what an offline merge took in is kept when it is redone … after the old branch is gone everywhere" |
+| A server rule that refuses the new name keeps the writes local, with a warning | "a declined push and one refused five times create the braid and say so" |
+
+Decisions: a merged item of a renumbered braid keeps a `Done` written by hand in its brief, because no command can record it: `braid edit --status Done` wants a merged PR for the new id. The steps name it as the exception.
+
+For later items:
+
+- A command that renumbers a braid would replace six manual steps. Nobody asked for one; the roadmap lists it as not built.
+
+Needs the user: process: the new branch name in four skill files and `AGENTS.md`, covered by the plan the user approved; it reaches `main` only with the braid's final PR, which the user merges.
+
+## Impact
+
+- components: the `braid` and `braid-pm` skills, the branch name only.
+- install: the skills change, so `scripts/Install-Skills.ps1` runs again after the merge into `main`.
+- docs: the pages above.
+- client communication: running coordinators and PMs hear of the new branch name together with 0191/B's news.
+
+## Verified
+
+- No instruction names the old branch: `git grep -n braid-requests -- ':!braids' ':!epics'` leaves
+  - `docs/braids-format.md:216`, `docs/getting-started.md:42-46`, `docs/decisions.md` (D0191.2): the text about the move;
+  - `docs/decisions-history.md`, 10 lines: history, as decided then;
+  - `src/braids/requests.ts:68`: the constant with the old name, which the move reads;
+  - `scripts/make-braid-fixture.mjs`, 3 lines: the fixture's old branch;
+  - `test/record-move.test.ts` and `test/requests-record.test.ts`: the tests of the move; `test/requests.test.ts:11`: the name of a temp folder.
+- The renumbering steps work: `run/renumber.mjs`, output in `run/renumber-output.txt`, exit 0. Two clones of a local bare `origin`, both with a plan numbered 0001; the unreserved one had a started strand, a finished strand, a hold, an open request and another braid depending on it. Afterwards `braid check` is OK in both clones and with both plans merged into one tree; the open request of each shows under its own number; the started strand reads Working under the new id and Planned under the old one.
+- The steps also repair a tree in which both are merged: the second part of the same run, where `braid check` goes from exit 2 to OK.
+- The run used the installed `braid`, which still writes `braid-requests`; that changes nothing in the steps. A copy without its dependencies ran in a scratch home without `t3` and `gh`, so it reached no T3 data, sign-in or GitHub.
+- The skills are no longer: `wc -lw` before and after.
+
+  | File | Before (lines, words) | After |
+  | --- | --- | --- |
+  | `.agents/skills/braid/SKILL.md` | 237, 8376 | 237, 8376 |
+  | `.agents/skills/braid/references/autonomy.md` | 57, 904 | 57, 904 |
+  | `.agents/skills/braid/references/workflow.md` | 115, 2480 | 115, 2480 |
+  | `.agents/skills/braid-pm/SKILL.md` | 171, 5160 | 171, 5160 |
+  | `AGENTS.md` | 52, 769 | 52, 769 |
+
+- `braid check` on this branch: OK.
+
+## Assumed or not checked
+
+- not checked: CI. No test, gate or build ran locally, as ordered. This PR's run is also the first on the merge of `main` (7153ab87) into the braid branch; it hadn't ended when this was written.
+- not checked: `docs/board.md`, `docs/cli.md`, `docs/development.md` and the decisions weren't read word for word, only the lines named above.
+- not checked: the steps that need GitHub or a programme: opening a PR again from the renamed branch, a handover under the new number, and the PM's plan rows.
+- assumed: GitHub closes an open PR when its head branch is deleted.
+- inferred: a finished strand reads Done from its brief also when GitHub can be read. The scratch run had no GitHub; the status rule in `docs/braids-format.md` ("Lifecycle") says so for an item with no PR found.

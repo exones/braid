@@ -38,15 +38,15 @@ Expected size: about 60 lines in 12 files, mostly one word each.
 
 ## Completion
 
-- [ ] No doc, skill or instruction file tells anyone to use `braid-requests`; what remains is history or the text about the move
+- [x] No doc, skill or instruction file tells anyone to use `braid-requests`; what remains is history or the text about the move
   Proof: the output of the search above in report.md, each remaining hit with its reason.
-- [ ] The docs say how to renumber one of two braids that already share a number, its requests included
+- [x] The docs say how to renumber one of two braids that already share a number, its requests included
   Proof: the written steps followed once in scratch clones with two clashing plans, one with an open request; `braid check` is OK afterwards and each request shows under the right braid.
-- [ ] The skills are no longer than before
+- [x] The skills are no longer than before
   Proof: line and word counts of the changed skill files before and after, in report.md.
-- [ ] The docs from BRAID.md `docs` were read as a whole and are true for what 0191/A and 0191/B built, and `docs/decisions.md` holds both decisions
+- [x] The docs from BRAID.md `docs` were read as a whole and are true for what 0191/A and 0191/B built, and `docs/decisions.md` holds both decisions
   Proof: report.md lists each doc checked as updated or unchanged; each statement about the move is checked against 0191/B's tests or a run in scratch clones.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
