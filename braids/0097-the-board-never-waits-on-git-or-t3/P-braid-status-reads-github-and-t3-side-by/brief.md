@@ -58,15 +58,15 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 
 - [ ] In `status`, `next`, `launch` and `accept` the T3 read starts before GitHub has answered, and GitHub's answer isn't waited for before T3 is asked
   Proof: a test with a `gh` and a T3 that each answer only once the other was asked: every command finishes; red before the change (shown in CI on the old source, by a throwaway draft PR).
-- [ ] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache; only when GitHub fails (refused, cut off or signed out) may a command, `accept` too, make at most one more
+- [x] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache; only when GitHub fails (refused, cut off or signed out) may a command, `accept` too, make at most one more
   Proof: a test that counts them per command against the counts on the old source; for a failing GitHub, the test "a failing GitHub costs at most one gh call more than the lists in turn, refused, cut off or signed out" counts them against the lists asked in turn, as on the old source.
-- [ ] A refused, cut-off or signed-out GitHub gives the same refusals, notes and exit codes as before
+- [x] A refused, cut-off or signed-out GitHub gives the same refusals, notes and exit codes as before
   Proof: the refusal tests of 0097/M (`test/lookup-bound.test.ts`) pass unchanged in what they assert; report.md names each test that changed and why.
-- [ ] After a failed signed-in read, no command starts more than about 20 `t3` processes, and no thread left unasked is read as idle or gone
+- [x] After a failed signed-in read, no command starts more than about 20 `t3` processes, and no thread left unasked is read as idle or gone
   Proof: tests with 220 recorded threads and a sign-in that fails, for `status`, `accept`, `launch` and both forms of `clean`: they count the processes, and a working thread among those not asked keeps its folder, blocks the merge and shows as unread; the count is red before the change.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

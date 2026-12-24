@@ -31,11 +31,22 @@ No test ran on this computer (the PM's rule). Type check and build passed. CI is
 | clean --yes starts at most 20 t3 processes | `251 t3 processes` |
 | a listed thread that doesn't work needs no show under the limit | it asked `show own-…` for the idle listed threads |
 
-**Red on the code before the review fixes** (not yet read): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the present test file on the code of `75b87f3`. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner), so that test has its red too. Expected to fail: the two `clean` worktree tests and the two parent-checkout tests (both forms), the failing-GitHub count (`accept`, cut off: 4 calls), `drop`'s words, the unlisted project, and the side-by-side lists. Expected to pass: the rest, the two "parent recorded elsewhere" tests among them.
+**Red on the code of `75b87f3`** (before the review fixes, read on Ubuntu): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the test file of the first fix round. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner). 2655 tests, 8 failed, nothing else:
 
-**Red on the code before the second round's fix** (not yet read): a further commit on #790's branch puts the present test file on the code of `314175b5`. Expected to fail: the cleanup request test only; the test of a running thread nothing places passes there, as that code already shows `?`.
+| Failed test | Message |
+|---|---|
+| a failing GitHub costs at most one gh call more than the lists in turn | cut off, `accept`: 4 calls, 2 in turn |
+| on GitHub the list of open PRs and the list of all PRs are asked at the same time | 1, expected 2 |
+| a sign-in that answers without listing the project is no failed read | 20 processes, expected 221 |
+| `clean` keeps a merged item's worktree (both forms) | the folder is gone |
+| `clean` keeps the checkout of a parent thread it didn't ask about (both forms) | the folder is gone |
+| drop says how many threads it didn't ask about | proves nothing: see below |
 
-**Green on this code:** the CI runs of this PR's head. **Not yet read.**
+**Red on the code of `314175b5`** (before the cleanup request fix, read on Ubuntu): [run 51527415809](https://github.com/exones/braid/actions/runs/51527415809). 2657 tests, 2 failed, nothing else: "clean --yes leaves the open cleanup request as it is", as planned, and the `drop` test.
+
+**The `drop` test's setup was wrong.** Its item had an open PR, so `drop` took the "work under way" refusal and never reached the text the test looked for: it failed with the fix too, and its red in run 51526555428 proves nothing. It now drops the item with the PR closed, and checks the count in the "work under way" refusal as well. **Its red with the corrected test is not yet read:** [run 51529399440](https://github.com/exones/braid/actions/runs/51529399440), the code of that run with only this test changed.
+
+**Green:** read on Ubuntu only. `75b87f3` (before the fix rounds) was green ([run 51524693699](https://github.com/exones/braid/actions/runs/51524693699)). At `ff66f0c4` ([run 51527466548](https://github.com/exones/braid/actions/runs/51527466548)): 2652 of 2657 passed, 4 skipped, 1 failed (the `drop` test). The Windows jobs and the CI runs of this PR's final head are **not yet read**.
 
 No test that was on the braid branch changed; all are in the new `test/beside-reads.test.ts`.
 
@@ -97,9 +108,12 @@ Needs the user: none
 - The type check passes: `npm run typecheck`, exit 0, on this code.
 - The build passes: `npm run build`, exit 0, on this code.
 - The first tests fail on the old source as expected (Ubuntu): run 51524595937, the table above.
+- The review fixes' tests fail without them, the `drop` test apart (Ubuntu): runs 51526555428 and 51527415809, under Validation.
+- At `ff66f0c4` on Ubuntu every test but the `drop` test passed, among them the `gh` call counts, `test/lookup-bound.test.ts` (unchanged) and the process counts for `status`, `accept`, `launch` and both forms of `clean`: the #791 CI run of that head.
 
 ## Assumed or not checked
 
-- assumed: every test in `test/beside-reads.test.ts` passes on this code, and the added and changed ones fail on `75b87f3`: not read yet.
+- assumed: the corrected `drop` test passes on this code and fails on `75b87f3`: not read yet.
+- assumed: the suite is green on Windows: no Windows job of this PR was read.
 - assumed: `status` is 2 to 3 s faster (the brief's estimate); nothing was timed.
 - assumed: the fake `gh` on Windows (a copy of `node` as `gh.exe`) behaves in CI as written; the Windows run of the old source was not read.

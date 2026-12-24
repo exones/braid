@@ -325,12 +325,19 @@ test("launch starts at most 20 t3 processes and says how many threads it didn't 
 });
 
 test("drop says how many threads it didn't ask about, and what helps", async () => {
-  const p = crowded(30);
-  await assert.rejects(
-    Moves.dropCommand(p.w.root, ["0001/A", "--why", "not needed", "--thread", THREAD], p.src),
-    (e: Error) => NOT_ASKED.test(e.message) && /try again once the T3 sign-in answers again/.test(e.message),
-  );
-  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  const drop = async (pr: "OPEN" | "CLOSED", words: RegExp): Promise<void> => {
+    const p = crowded(30);
+    p.w.prs[0]!.state = pr;
+    await assert.rejects(Moves.dropCommand(p.w.root, ["0001/A", "--why", "not needed", "--thread", THREAD], p.src), (e: Error) => {
+      assert.match(e.message, words);
+      assert.match(e.message, NOT_ASKED);
+      return true;
+    });
+    assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  };
+  // With no open PR and nothing seen running, only the unasked threads hold the drop.
+  await drop("CLOSED", /can't be checked for work under way: .*try again once the T3 sign-in answers again/);
+  await drop("OPEN", /has work under way: PR #5 of 0001\/A is open; /);
 });
 
 test("a sign-in that answers without listing the project is no failed read: no limit", async () => {
