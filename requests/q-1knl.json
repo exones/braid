@@ -1,0 +1,25 @@
+{
+  "code": "q-1knl",
+  "item": "0190/I",
+  "kind": "decision",
+  "text": "Start three of the five fixes tonight, beside 0097/N?",
+  "context": "Project braid (the CLI and board for AI coding braids), programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers).\n\n0190/I (Clean says why it keeps things; requests under an open plan) holds five small bug fixes. Its brief lets it start only once 0088 (braid tidies up after itself in T3) and 0097/C (braid ask and the request writes start fewer git processes) are in main. 0097/C is; 0088 is not.\n\nWhat was checked in the open PRs:\n- Two of the five fixes change clean.ts and remove-worktree.ts, which 0088 still changes. They have to wait.\n- The other three are free of 0088: an agent can't ask its PM while its plan is open, a refused forward names only one request, and a release doesn't say that a usage-limit pause stays. About 3 hours by the triage's estimate.\n- Two of those three change functions that 0097/N (A write to the record makes fewer trips to GitHub, PR #760, in review) also changes: forwardTarget in requests.ts and releaseBraid in pauses.ts. The programme's rule says a fix in a held file waits until the holding strand is in main.\n\nUnder A, 0190/I keeps the three free fixes and starts after 0190/N and 0190/H are merged; a new strand 0190/O takes the two clean fixes and starts after 0088. 0190 reaches main after 0097/N, so 0190 resolves the small overlap. Under B nothing of 0190/I starts tonight.\n\nThe answer unblocks 0190/I.",
+  "options": [
+    "A. Split it, start three",
+    "B. Wait for 0097/N"
+  ],
+  "words": "bumpy kitten",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T01:29:56.100Z",
+      "by": "coordinator"
+    }
+  ]
+}
