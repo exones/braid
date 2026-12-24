@@ -36,13 +36,19 @@ Expected size: about 60 lines in 2 files.
 
 - The hand-off command itself, and any other change to the move.
 
+## Plan
+
+- Tests in `test/record-move.test.ts`: a hand-off in the moved record; a late one (printed, taken in, and lost with taking in off); one name on both branches, through the asynchronous writer; an offline replay.
+- From reading the code no fault is expected: `handoffs/` is in the spec's folders, and `lateChangesG` and `rebaseG` read with `cat-file`, not through the view. `src/` stays unless CI shows one.
+- `docs/braids-format.md`, Renumbering: `braid eta --by` in step 6, a step for the hand-offs.
+
 ## Completion
 
-- [ ] A hand-off reads the same before and after the move, and one written on the old branch after it is read after a fetch and taken in by the next write, with nothing lost
+- [x] A hand-off reads the same before and after the move, and one written on the old branch after it is read after a fetch and taken in by the next write, with nothing lost
   Proof: the new cases in `test/record-move.test.ts` pass in CI on both systems; the run with taking in switched off loses the late hand-off.
-- [ ] The renumbering steps cover the estimate's `--by` and the hand-offs
+- [x] The renumbering steps cover the estimate's `--by` and the hand-offs
   Proof: each statement is checked against the code it names, in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
