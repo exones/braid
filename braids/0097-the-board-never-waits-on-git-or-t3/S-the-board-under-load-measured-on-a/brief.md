@@ -54,3 +54,10 @@ Expected size: about 500 lines in 7 files, all under this item's `run/` folder a
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `run/data.mjs` (made-up data, fixed seed), `run/stub.cs` (stub `gh` and `t3` exe), `run/board.mjs`, `run/load.mjs` and `run/sum.mjs` adapted from 0097/D's, `run/load.yml` (the workflow; D's `probe.mjs`, `setup.mjs` side and gates, and gate list are used as they are).
+- The board runs the build's own `gh` and `t3` runners against the stubs, so their processes start as on a real board (0097/D starts them in a worker thread); no T3 sign-in.
+- Branch `tmp/0097-S-load`: push `MODE: trial`, then `bad`, then `full`. One run ends my turn; the coordinator wakes me.
+- Before `full`: the verdict rule and the readiness table in report.md.

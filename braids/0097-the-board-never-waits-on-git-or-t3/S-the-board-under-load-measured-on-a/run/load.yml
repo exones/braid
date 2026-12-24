@@ -1,0 +1,102 @@
+# The load run of 0097/S (report.md). Lives in `.github/workflows/` only on the throwaway branch `tmp/0097-S-load`, never merged; this
+# copy is kept to repeat it. MODE: trial (two short runs), bad (the known bad case), full (the bad case, then A, B, A, B).
+name: 0097-S load
+
+on:
+  push:
+    branches: [tmp/0097-S-load]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  load:
+    runs-on: windows-latest
+    timeout-minutes: 330
+    env:
+      MODE: trial
+      SIDE_A: 8c34ba2735dc6a703bb3694afd6e5cffadc75b8b
+      SIDE_B: 326a163cebe4b453ba38fd36dd80d8d92fdf2968
+      BRAID: braids/0097-the-board-never-waits-on-git-or-t3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          check-latest: true
+          cache: npm
+
+      - name: Work folder, temporary folder and the stubs
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'load'
+          New-Item -ItemType Directory -Force -Path "$work\bin", "$work\tmp", "$work\runs" | Out-Null
+          "WORK=$work" >> $env:GITHUB_ENV
+          "TEMP=$work\tmp" >> $env:GITHUB_ENV
+          "TMP=$work\tmp" >> $env:GITHUB_ENV
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\bin\gh.exe" "$env:BRAID\S-the-board-under-load-measured-on-a\run\stub.cs"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item "$work\bin\gh.exe" "$work\bin\stub.exe"
+
+      - name: The two sides and the gate checkouts
+        run: |
+          $setup = "$env:BRAID\D-the-board-s-event-loop-never-blocks\run\setup.mjs"
+          foreach ($side in 'A', 'B') {
+            $commit = [Environment]::GetEnvironmentVariable("SIDE_$side")
+            $checkout = "$env:WORK\co-$side"
+            git clone -q --no-checkout . $checkout; if ($LASTEXITCODE -ne 0) { exit 1 }
+            git -C $checkout checkout -q --detach $commit; if ($LASTEXITCODE -ne 0) { exit 1 }
+            Push-Location $checkout
+            npm ci; if ($LASTEXITCODE -ne 0) { exit 1 }
+            Pop-Location
+            node $setup $env:WORK side $side $checkout; if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          node $setup $env:WORK gates "$env:WORK\co-A" $env:SIDE_A; if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Output "A to B:"; git diff --stat $env:SIDE_A $env:SIDE_B -- src web test scripts docs package.json package-lock.json
+
+      - name: Made-up data
+        run: |
+          node "$env:BRAID\S-the-board-under-load-measured-on-a\run\data.mjs" $env:WORK --dist "$env:WORK\A\dist"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Runs
+        run: |
+          $run = "$env:BRAID\S-the-board-under-load-measured-on-a\run"
+          function Invoke-Load($side, $label, $settle, $measured, $block) {
+            $rest = @($env:WORK, $side, $label, $settle, $measured, 3)
+            if ($block) { $rest += $block }
+            node "$run\load.mjs" @rest
+            if ($LASTEXITCODE -ne 0) { throw "run $label failed" }
+          }
+          $labels = @()
+          if ($env:MODE -eq 'trial') {
+            Invoke-Load A trialA 1 4; Invoke-Load B trialB 1 4; $labels = 'trialA', 'trialB'
+          } elseif ($env:MODE -eq 'bad') {
+            Invoke-Load A bad 1 4 2000; $labels = @('bad')
+          } else {
+            Invoke-Load A bad 1 4 2000
+            foreach ($l in 'A1', 'B1', 'A2', 'B2') { Invoke-Load $l.Substring(0, 1) $l 4 15 }
+            $labels = 'bad', 'A1', 'B1', 'A2', 'B2'
+          }
+          node "$run\sum.mjs" $env:WORK @labels | Tee-Object -FilePath "$env:WORK\runs\summary.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "``````" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$env:WORK\runs\summary.txt" >> $env:GITHUB_STEP_SUMMARY
+          "``````" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Raw rows
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-runs
+          path: ${{ env.WORK }}/runs/
+          if-no-files-found: warn
