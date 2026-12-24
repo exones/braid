@@ -552,6 +552,9 @@ test("braid start refuses a held braid with --force too, and names the way past 
 test("a worker launch of a held, started braid in the line names the hold, not only the line (0187/C, ro45)", async () => {
   const d = demo(BRAIDS, planText(BRAIDS, ["0010", "0012"]));
   const launch = () => Launch.launchCommand(d.root, ["0010", "--role", "worker", "--thread", PM], { gh: d.gh });
+  // A story with no start on the record: unqueueing alone leaves the launch refused as not ready, so the start is named.
+  await assert.rejects(launch(), /0010 is marked Working .* as this checkout has it holds no start .* braid unqueue 0010 takes it out of the line, then braid start 0010 --no-worktree --force starts it, then launch it; nothing was started/);
+  Life.recordEvent(d.root, "0010", { kind: "started", at: DAY("09"), thread: null, branch: "braid/0010-b" });
   await assert.rejects(launch(), /0010 has started and stands in the line of pm\/demo/, "without a hold the line's refusal applies");
   holdDemo(d);
   assert.ok(d.queue().includes("0010"), "still in the line under the hold");

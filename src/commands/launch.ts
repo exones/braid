@@ -75,7 +75,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     child: { type: "string" },
   });
   const role = str(values, "role");
-  if (positionals.length !== 1 || role === undefined || !Object.hasOwn(ROLES, role)) {
+  if (role !== undefined && !Object.hasOwn(ROLES, role)) {
+    throw new UsageError(`unknown role ${role}: worker, review, research or sprinter\n${USAGE}`);
+  }
+  if (positionals.length !== 1 || role === undefined) {
     throw new UsageError(USAGE);
   }
   const r = ROLES[role as ChildRole];

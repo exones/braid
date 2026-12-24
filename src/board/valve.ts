@@ -296,11 +296,11 @@ const hhmm = (iso: string): string => new Date(iso).toISOString().slice(11, 16);
 export function markOf(w: Watched, rec: ValveRecord | undefined, lim: ValveLimits, now: Date): string | null {
   const parts: string[] = [];
   if (w.items !== null && (sizeOn(w.items, rec, lim) || (pending(rec) && rec.trigger === "size"))) {
-    parts.push(`Long thread: ${thousands(w.items)} items (limit ${thousands(lim.items)})`);
+    parts.push(`Long thread: ${thousands(w.items)} items (hand-off due past ${thousands(lim.items)})`);
   }
   const u = w.usage;
   if (u !== null && u.lastAt !== null && (cacheOn(u, rec, lim, now) || (pending(rec) && rec.trigger === "cache"))) {
-    parts.push(`Large context: ${tokens(u.context)} tokens (limit ${tokens(lim.context)}), idle ${minutes(now.getTime() - u.lastAt)} min, cache ${u.warm === true ? "warm" : u.warm === false ? "cold" : "unknown"}`);
+    parts.push(`Large context: ${tokens(u.context)} tokens (hand-off due past ${tokens(lim.context)}), idle ${minutes(now.getTime() - u.lastAt)} min, cache ${u.warm === true ? "warm" : u.warm === false ? "cold" : "unknown"}`);
   }
   if (pending(rec)) {
     if (parts.length === 0) {
