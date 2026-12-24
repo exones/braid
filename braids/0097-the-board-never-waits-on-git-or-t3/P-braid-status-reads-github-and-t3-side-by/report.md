@@ -17,14 +17,22 @@
 
 No test ran on this computer (the PM's rule). Type check and build passed there; CI is the proof. The coordinator read the Windows job logs and the runs of the final code and passed the results on; the Ubuntu log of the first red run I read myself.
 
-**Green on the final code, `3fb2be43`**: [run 51529512125](https://github.com/exones/braid/actions/runs/51529512125).
+**Green on the final code, `d11b12e3`** (the later commit changes only `braids/`): [run 51539442850](https://github.com/exones/braid/actions/runs/51539442850).
 
 | Job | Node tests | Pester |
 |---|---|---|
-| Windows | 2657: 2656 passed, 1 skipped, none failed | 195 passed |
-| Ubuntu (second try) | 2657: 2653 passed, 4 skipped, none failed | 193 passed, 2 skipped |
+| Windows (48 min 29 s) | 2657: 2656 passed, 1 skipped, none failed | 195 passed |
+| Ubuntu (9 min 29 s) | 2657: 2653 passed, 4 skipped, none failed | 193 passed, 2 skipped |
 
-"status, next, launch and accept ask T3 before GitHub has answered" ran and passed on Windows, so the stand-in `gh.exe` works. The first try of the Ubuntu job (159252213233) failed one test that isn't this strand's, "a T3 question that names a private detail …" in `test/board-t3-requests.test.ts`: a random request name held "zebra", a word it looks for. It is filed as a leftover.
+**The final tests on the old source, `e203ae95`**: [run 51539406154](https://github.com/exones/braid/actions/runs/51539406154), throwaway draft #795.
+
+- "the gh calls of each command are those of before, with a cold and a warm cache, on GitHub or not" passes on both systems, with `launch` (2 calls cold, 2 warm): this is the count on the old source.
+- "a failing GitHub costs at most one gh call more than the lists in turn" fails on both: it expects `accept` to make one call more than the old source does (refused: 1, expected 2).
+- Ubuntu: 2657 tests, 2635 passed, 18 failed, 4 skipped. Windows: 2657, 2637 passed, 19 failed, 1 skipped. The same 18 fail on both, all in `test/beside-reads.test.ts`; the 19th on Windows is the known chance failure "a T3 question that names a private detail …" (a random request name).
+- `accept`'s process count is now red by itself (`31 t3 processes`, read in the Ubuntu log), as are `status` (221), `launch` (31) and both forms of `clean` (251).
+- The test of the unasked running thread nothing places fails there on its process count, which says nothing about its own fix (below).
+
+The runs under here are the earlier rounds'.
 
 **Red on the old source** (read): [run 51524595937](https://github.com/exones/braid/actions/runs/51524595937), job `verify (ubuntu-latest)`, throwaway draft PR #790 with the first version of `test/beside-reads.test.ts` on `e203ae95`: 2645 tests, 2632 pass, 9 fail, 4 skipped. All 9 failures are in the new file, and they are the ones expected to be red; the two expected to pass (the `gh` call counts, and the single call without a GitHub remote) passed. Windows: 2645 tests, the same 9 failed.
 
@@ -116,13 +124,12 @@ Needs the user: none
 
 - The type check passes: `npm run typecheck`, exit 0, on this code.
 - The build passes: `npm run build`, exit 0, on this code.
-- CI is green on Windows and Ubuntu on the final code, `3fb2be43`: run 51529512125, under Validation. It includes the side-by-side test, the `gh` call counts, `test/lookup-bound.test.ts` (unchanged), the process counts for `status`, `accept`, `launch` and both forms of `clean`, and the tests of the review fixes.
+- CI is green on Windows and Ubuntu on the final code, `d11b12e3`: run 51539442850, under Validation. It includes the side-by-side test, the `gh` call counts, `test/lookup-bound.test.ts` (unchanged), the process counts for `status`, `accept`, `launch` and both forms of `clean`, and the tests of the review fixes.
+- The `gh` calls on success are those of the old source, `launch` included, and the process counts are red there, `accept`'s too: run 51539406154.
 - The first tests fail on the old source as expected, on Windows and Ubuntu: run 51524595937.
 - The review fixes' tests fail without them, on Windows and Ubuntu: runs 51526555428, 51527415809 and, for the `drop` test, 51529399440. The exception is the test of the unasked running thread nothing places (under "Assumed or not checked").
 
 ## Assumed or not checked
 
 - read from the code, never run: the test of the unasked running thread nothing places fails without its fix. No run had that test on code without the fix.
-- assumed: `launch` makes as many `gh` calls as before. The test counts it now; its run on the old source (and on this head) is not yet read.
-- assumed: `accept`'s process count is red on the old source: in run 51524595937 it failed on the refusal's words, before the count. The test now checks the count first; that run is not yet read.
 - assumed: `status` is 2 to 3 s faster (the brief's estimate); nothing was timed.
