@@ -12,12 +12,19 @@
   "doneWhen": "pr:706",
   "pr": 706,
   "head": "ac4742ea06c7030286f2a3f6c9361f68a5bf5665",
-  "eta": null,
+  "eta": "2026-12-24T07:19:08.232Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-24T05:48:15.312Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T05:49:08.232Z",
+      "by": "pm",
+      "text": "2026-12-24T07:19:08.232Z",
+      "reason": "the live check of #706 runs at ac4742ea"
     }
   ]
 }
