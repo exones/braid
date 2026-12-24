@@ -1,5 +1,5 @@
 // `braid programme close <slug>` (0086/G): records that the user closed a finished programme, as src/braids/close.ts describes. The board's
-// Close button records the same. The PM's own branch is never written: the record lives on `braid-requests`.
+// Close button records the same. The PM's own branch is never written: the record lives on `braid-records`.
 import { CLOSE_KEY, closeProgramme, closeProgrammeAsync } from "../braids/close.js";
 import type { BoardData } from "../board/model.js";
 import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";

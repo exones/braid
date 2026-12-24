@@ -209,7 +209,7 @@ test("braid wait --for pm puts the braid in the line (the end, or --at) with a c
   const said = W.waitForCommand(p.w.root, ["1", "the build slot", "--for", "pm"], p.opts);
   assert.match(said, /^0001 \(T 0001\) waits in the line of pm\/demo for the PM's go, at place 2 of 2 \(\w+\)/);
   assert.equal(p.subject(), "docs(pm): demo queue 0001 at 2: the build slot (by the coordinator)");
-  assert.equal(Rec.loadRequests(p.w.root).length, records, "no new request on braid-requests");
+  assert.equal(Rec.loadRequests(p.w.root).length, records, "no new request on braid-records");
   assert.match(W.waitForCommand(p.w.root, ["1", "--for", "pm"], p.opts), /already in the line of pm\/demo, at place 2 of 2: it waits there for the PM's continue; nothing changed/);
   Q.unqueueCommand(p.w.root, ["1"]);
   W.waitForCommand(p.w.root, ["1", "--for", "pm", "--at", "1"], p.opts);

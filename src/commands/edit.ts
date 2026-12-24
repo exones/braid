@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
-import { countedMerge, doneBlocked, doneOn, lastMove, loadLifecycle, recordDone, recordEvent, reserveNumber, statusOf, type Lifecycle } from "../braids/lifecycle.js";
+import { countedMerge, doneBlocked, doneOn, lastLifecycle, lastMove, loadLifecycle, recordDone, recordEvent, reserveNumber, statusOf, type Lifecycle } from "../braids/lifecycle.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { braidBranches, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, lockedBranch } from "../braids/gitbranch.js";
@@ -11,6 +11,7 @@ import { gitSync } from "../braids/gitio.js";
 import { threadShort } from "../braids/logs.js";
 import { checkPublicText, machineNames, type PublicField } from "../braids/private-text.js";
 import { mainCheckoutOf } from "../braids/repo.js";
+import { reservedElsewhere } from "../braids/check.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
@@ -106,7 +107,7 @@ function doneOverMove(id: string, life: Lifecycle | undefined): void {
   if (doneBlocked(life, null, true)) {
     const last = lastMove(life)?.kind;
     const how = last === "dropped" ? `braid drop ${id} --undo, then braid edit ${id} --status Planned first` : `braid edit ${id} --status Planned first`;
-    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (braid-requests), so --status Done wouldn't show: ${how}; nothing changed`);
+    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (${REQUESTS_BRANCH}), so --status Done wouldn't show: ${how}; nothing changed`);
   }
 }
 
@@ -140,7 +141,7 @@ function recordFor(root: string, id: string, to: Status, gh: GhRunner): (() => s
     };
   }
   const how = to === "Dropped" ? `drop it with braid drop ${id} --why "<reason>"` : reads === "Dropped" ? `braid drop ${id} --undo first` : `braid edit ${id} --status Planned first`;
-  throw new UsageError(`${id} reads ${reads} on the record (braid-requests), so --status ${to} wouldn't show: ${how}; nothing changed`);
+  throw new UsageError(`${id} reads ${reads} on the record (${REQUESTS_BRANCH}), so --status ${to} wouldn't show: ${how}; nothing changed`);
 }
 
 function delivery(text: string): Delivery {
@@ -331,6 +332,8 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   const offline = notFetched?.offline ?? null;
   const unreserved = !repository ? "not a Git repository" : values["no-fetch"] === true ? "--no-fetch" : offline !== null ? `can't reach origin (${offline})` : null;
   const open = openBraidsLine(root);
+  // A braid planned offline keeps its number; someone may have reserved it since. From the record the line above read.
+  const clashes = reservedElsewhere(lastLifecycle(root), braids.map((b) => b.folder.slice("braids/".length)));
   // The number is picked last, so the fields are checked without it.
   const base: BriefFields = { id: "", title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
   const warnings: string[] = [];
@@ -363,6 +366,7 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   } else if (notFetched !== null) {
     warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }
+  warnings.push(...clashes.map((clash) => `warning: ${clash}\n`));
   return { stdout: `Created ${made.number} ${made.folder}\n${open}`, stderr: warnings.join("") };
 }
 
@@ -456,7 +460,7 @@ function homeOf(root: string, id: string): { branches: string[]; own: boolean } 
 
 /**
  * `braid edit <id> --status <word>` from a checkout that isn't on the item's own branch (0174/A, o0s0): the move is
- * recorded on braid-requests and the working tree is left alone, as `braid drop` does; the brief catches up at its
+ * recorded on braid-records and the working tree is left alone, as `braid drop` does; the brief catches up at its
  * branch's next commit. Backlog and Planned are their events, Done a `done` event with its merged PR; Dropped is
  * `braid drop --why`, and Working is set on the item's branch.
  */
@@ -537,7 +541,7 @@ export function editItem(root: string, args: readonly string[], gh: GhRunner = r
   }
   writeBrief(join(root, item.folder, "brief.md"), `${item.folder}/brief.md`, fields, item.brief.body);
   const recorded = record === null ? "" : record();
-  return { stdout: `Updated ${item.brief.id}${record === null ? "" : `; recorded ${fields.status} on braid-requests`}\n`, stderr: warnings.join("") + recorded };
+  return { stdout: `Updated ${item.brief.id}${record === null ? "" : `; recorded ${fields.status} on ${REQUESTS_BRANCH}`}\n`, stderr: warnings.join("") + recorded };
 }
 
 export function readText(values: Parsed["values"]): string {

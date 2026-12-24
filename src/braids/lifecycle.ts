@@ -1,4 +1,4 @@
-// Lifecycle: when an item was started and accepted, on the record branch `braid-requests` beside the requests
+// Lifecycle: when an item was started and accepted, on the record branch `braid-records` beside the requests
 // (decided in 0075, q-5asx). One JSON file per item, `lifecycle/<item>.json` (`0075-A.json` for `0075/A`), whose
 // `events` list only grows; it is written through the record's one writer, lock and fetch (src/braids/gitbranch.ts),
 // so a code branch's head never moves for bookkeeping. 0174/A: Done is a `done` event too, recorded where a merge is seen
@@ -9,7 +9,7 @@
 import type { PullRequest } from "../board/github.js";
 import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, tipsKey, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
 import { nextNumber, type Taken } from "./numbers.js";
 import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
@@ -154,7 +154,7 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
     // Not a repository: no record.
     return new Map();
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = cache.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.map;
@@ -181,7 +181,7 @@ export async function loadLifecycleAsync(root: string): Promise<ReadonlyMap<stri
   } catch {
     return new Map();
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = cache.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.map;
@@ -200,6 +200,9 @@ export async function loadLifecycleAsync(root: string): Promise<ReadonlyMap<stri
 }
 
 const cache = new Map<string, { key: string; map: ReadonlyMap<string, Lifecycle> }>();
+
+/** The record as this process read it last, with no `git` process; none when it hasn't. */
+export const lastLifecycle = (root: string): ReadonlyMap<string, Lifecycle> => cache.get(root)?.map ?? new Map();
 
 /** Appends one event to the item's file on the record branch, pushed at once (offline: kept locally, as requests are). */
 export function recordEvent(root: string, id: string, event: LifeEvent): WriteResult {

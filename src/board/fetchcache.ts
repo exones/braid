@@ -2,8 +2,7 @@
 // together on this repository, 0152/J). A plain read may use an answer up to 30 s old, as it does for GitHub's (src/board/ghcache.ts):
 // the time of the last good fetch of a branch is kept in `.braid/fetch-cache.json`, and `--fresh` fetches now. Everything that
 // writes the record, or acts on what it says, still fetches.
-import { commitByFiles } from "../braids/repo.js";
-import { fetchBranch, REMOTE, type BranchSpec, type FetchResult } from "../braids/gitbranch.js";
+import { fetchBranch, trackedByFiles, type BranchSpec, type FetchResult } from "../braids/gitbranch.js";
 import { cacheFileOf, isJson, loadEntries, KEEP_ENTRIES_MS, readCacheTime, storeEntries } from "./ghcache.js";
 
 /** `fetchBranch` for a read: skipped when this branch was fetched (or found absent) less than `maxAgeMs` ago and its remote-tracking ref is still there. */
@@ -18,7 +17,7 @@ export function fetchBranchCached(root: string, b: BranchSpec, maxAgeMs: number)
   if (hit !== undefined && maxAgeMs > 0 && now - hit.at >= 0 && now - hit.at < maxAgeMs && isJson(hit.stdout)) {
     const state = (JSON.parse(hit.stdout) as { state?: unknown }).state;
     // "present" needs the tracking ref the fetch made; anything else (a deleted ref, an unusual layout) fetches.
-    if (state === "absent" || (state === "present" && commitByFiles(root, `refs/remotes/${REMOTE}/${b.branch}`) !== null)) {
+    if (state === "absent" || (state === "present" && trackedByFiles(root, b))) {
       return { state };
     }
   }

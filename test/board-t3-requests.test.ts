@@ -342,5 +342,5 @@ test("a T3 question that names a private detail is recorded with a neutral line 
   assert.equal(s.sent.filter((m) => m.text.includes(NEUTRAL)).length, questions.length);
   const words = /zebra|robinvale|marlow|ts\.net|10\.0\.0\.12/i;
   assert.doesNotMatch(s.sent.map((m) => m.text).join("\n"), words);
-  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-requests"), words, "nothing of them on the public branch, in a file or a commit message");
+  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-records"), words, "nothing of them on the public branch, in a file or a commit message");
 });

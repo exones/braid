@@ -668,7 +668,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
       }
-      return `${t.id} is already accepted at ${at}; Done recorded on braid-requests${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
+      return `${t.id} is already accepted at ${at}; Done recorded on ${REQUESTS_BRANCH}${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
     }
     if (log !== null) {
       onBraidBranch(root, t);
@@ -687,7 +687,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n${done.line}`;
       }
-      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
+      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on ${REQUESTS_BRANCH}\n${done.line}`;
     }
     throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }

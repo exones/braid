@@ -6,7 +6,7 @@
 //
 // The coordinator's wait for the PM's go (a slot) is a place in the line since 0171: `braid wait <n> --for pm` (and the old
 // `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
-// `braid-requests`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
+// `braid-records`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
 import { age, isQueued, isWait, liftQueue, loadRequests, type Request, type Who } from "../braids/requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";

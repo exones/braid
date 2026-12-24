@@ -2,7 +2,7 @@
 // (found from any worktree), one record per braid. `braid pause` and `braid resume` write it, and the running board
 // for provider limits (`by: board`, 0064 and 0074/C: `claimPauses`, `patchPauses`, `clearPause`); the board and `braid status` read it. A missing file is no pauses. A damaged or unreadable one reads as no pauses with a note, for display
 // only: what decides a go text or a release reads `knownPauses` (the answer is then "unknown"), and no write ever overwrites such a file.
-// Holds (0162/C) live on the record branch `braid-requests` (src/braids/holdrecord.ts), so every checkout and machine reads them;
+// Holds (0162/C) live on the record branch `braid-records` (src/braids/holdrecord.ts), so every checkout and machine reads them;
 // what the board did for a hold on this machine (`targets`, `replies`, `stop`, `live`) stays in `.braid/hold-delivery.json`, and a
 // limit pause under a hold stays the braid's record in `.braid/pauses.json`. Every reader and writer here works on one view of the
 // three, one record per braid as before, and each write splits it again. A hold in `.braid/pauses.json` from before the upgrade

@@ -1,4 +1,4 @@
-// The one check of text a person or an agent gives for a record branch (0162/C for holds, 0093/B for every command): `braid-requests`,
+// The one check of text a person or an agent gives for a record branch (0162/C for holds, 0093/B for every command): `braid-records`,
 // `braid-inbox` and `pm/<slug>` are public, so a text that names a local path, this machine's user or host name, a Tailscale name or an
 // IP address is refused before anything is written, naming the words found. It sits where the text enters, never in the record write:
 // what the board writes itself, and marks on records already there, are never refused. An agent's question in T3, which the board copies, can't be
