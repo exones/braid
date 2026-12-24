@@ -7,6 +7,7 @@
 - A programme hold with no start time: the banner reads "`old` is held (start time not recorded)", with no "by …".
 - The wake of a changed answer, and the go text, name the braid: "Braid 0101 is back in the queue of pm/demo at place 1." (or "could not be put back").
 - Releasing the own hold of a Done or Dropped braid sends no go text, from the command or the board's Go. One condition in `sendGo`. The command's output says why: "finished (Done or Dropped), so nobody is told to go on: 0011".
+- An existing expectation changed on purpose: `test/board-line.test.ts`, "a Go never queues a finished braid", expected a held Done or Dropped braid to get "Go on where you left off.". It now expects nothing sent and `finished: [0004]`, because that go is the fourth fault; what the test is about (the braid isn't queued) is unchanged. Its name followed. CI on b09b7703e found it (one failure of 2373 on Ubuntu); a search of `test/` for releases of a finished braid that expect a go found no other.
 
 ## The merge
 
