@@ -4,9 +4,9 @@ A coordinator is now told to write its hand-off with one call, `braid handoff <n
 
 ## What changed
 
-- `braid/references/handoff.md`: the table and one paragraph name the call. The file name, opening lines, commit, push and branch are gone for coordinators; those rules now stand in a paragraph about the PM's hand-off only, which works as before. The request's context and the report to the PM name the hand-off's file, not a commit and a branch, since the call prints a file name.
+- `braid/references/handoff.md`: the table and one paragraph name the call. The file name, opening lines, commit, push and branch are gone for coordinators; those rules now stand in a paragraph about the PM's hand-off only, which works as before ("never an overwrite" and "older ones stay for tracing" became "older ones stay": a new file alone does not say that the old ones are kept). What a refused text does is left to the command's own error. The request's context and the report to the PM name the hand-off's file, not a commit and a branch, since the call prints a file name.
 - `braid-pm/SKILL.md`: the report line a PM waits for matches: `hand-off written (<n> <title>): <file>`.
-- `braid/references/resuming.md`: no longer says the hand-off is in `braids/<number>/handoffs/`.
+- `braid/references/resuming.md`: no longer says the hand-off is in `braids/<number>/handoffs/`; says that the command also prints the newest checkpoint of each item whose PR waited.
 - `braid-worker/SKILL.md`: two checkpoint lines that 0193/A made untrue. A checkpoint is committed only if it was staged, and on `Go` or `Resume` the last one may be printed by `braid handoff <number>` instead of being in the log.
 - `braid/SKILL.md`: unchanged. Its lines link to the reference and none says where a hand-off is committed.
 - How the fresh session starts is unchanged (0194/D).
@@ -15,17 +15,15 @@ Words, counted by splitting on white space:
 
 | File | Before | After |
 | --- | --- | --- |
-| `braid/references/handoff.md` | 960 | 970 |
-| `braid/references/resuming.md` | 373 | 357 |
+| `braid/references/handoff.md` | 960 | 951 |
+| `braid/references/resuming.md` | 373 | 374 |
 | `braid-pm/SKILL.md` | 5171 | 5166 |
 | `braid-worker/SKILL.md` | 3228 | 3234 |
-| Together | 9732 | 9727 |
-
-`handoff.md` itself is 10 words longer: the PM's file rules had to stay beside the coordinator's call.
+| Together | 9732 | 9725 |
 
 ## Docs
 
-- Updated: `docs/decisions.md`, D0120.1 (the report line names the file, no branch).
+- Updated: `docs/decisions.md`, D0120.1 (the report line names the file, no branch; its reason tells the old place of a hand-off as history).
 - Checked, unchanged: `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, `braid help`. 0193/A already describes the call there.
 
 ## Validation
@@ -38,7 +36,7 @@ Needs the user: process: this changes skill text that every coordinator, PM and 
 
 ## Impact
 
-- components: the skills `braid`, `braid-pm` and `braid-worker`. The report line `hand-off written …` is written by coordinators and read by PMs; both places are changed, and no code in `src` parses it (searched `hand-off` in `src`).
+- components: the skills `braid`, `braid-pm` and `braid-worker`. The report line `hand-off written …` is written by coordinators and read by PMs; both places are changed. One more reader: `classify` in `src/trace/messages.ts:32` sorts a message as a hand-off by `/hand-?off|fresh (?:session|context)/i` in its first 400 characters, which the new line still matches (searched `hand-off` and `hand-?off` in `src`).
 - docs: D0120.1.
 - client communication: after the merge into `main` the PM tells the running coordinators to use the call.
 
@@ -48,7 +46,7 @@ Needs the user: process: this changes skill text that every coordinator, PM and 
   - `handoff.md`, the PM's table row and the PM's restart message (`pm/<slug>/handoffs/`): the PM's hand-offs, which stay.
   - `handoff.md` and `braid-pm/SKILL.md`, `hand-off written (<n> <title>): <file>`: the new report line.
   - `braid-worker/SKILL.md`, "Phases: commit and push your log and work": not about a hand-off.
-- The word counts: the table above, `git show HEAD:<file>` against the changed file.
+- The word counts: the table above, `git show ee5cf8f1:<file>` against the changed file.
 - The commands work as written, by 0193/A's code (`src/commands/handoff.ts`, `src/braids/handoffs.ts` and `src/commands/logs.ts`, unchanged since 8f252cb6) and its tests in `test/handoffs.test.ts`, green on both systems in [CI's run at 8f252cb6](https://github.com/exones/braid/actions/runs/51486339038):
   - writing, `--moment after-A`, the opening lines, the thread taken from T3: "a hand-off has its opening lines, names the previous one of either place, and its writer's thread can be read". `daily` is used in "each item's newest checkpoint is printed below the hand-off, …", `limit` in most.
   - it pushes, prints the file name and moves no PR's head: "after a hand-off and a pause checkpoint a story's PR / a goal's final PR that was handed over still merges at the reviewed head".
