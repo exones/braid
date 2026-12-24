@@ -106,16 +106,17 @@ export interface T3 {
   readonly unread?: ReadonlySet<string>;
   /**
    * Threads this read needed T3's word on and got none (`thread show` refused, killed or unreadable): whether an agent runs there, or where, isn't
-   * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
+   * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer, unless its own list
+   * says that the thread is live (`disputed`). Absent when none.
    */
   readonly unanswered?: readonly string[];
+  /** Those of `unanswered` whose list row says they work or are live, while T3's own read says it has no such thread: one of the two is wrong (0088/R). Absent when none. */
+  readonly disputed?: ReadonlySet<string>;
   /**
    * The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. For a listed thread that T3 didn't show
    * they are its list row's, and `titled` is the item its title names, in any role (absent: none), so `braid drop` can tell where it may belong.
    */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null; readonly titled?: string }[];
-  /** The checkout of every thread T3's list names, running or not (`worktreePath`), and of every running thread read: `braid clean` never removes a recorded folder that is another thread's (0159/A). */
-  readonly checkouts?: readonly { readonly id: string; readonly folder: string }[];
 }
 
 export const IDEA_BRANCH = "coordinator/idea-";
@@ -432,6 +433,13 @@ export function readT3(root: string, options: T3Options = {}): Promise<T3> {
   return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options);
 }
 
+/** T3's live statuses: a list filtered to these costs by the live threads only (0083). */
+export const LIVE_STATUSES = ["queued", "preparing", "starting", "running", "waiting"] as const;
+const LIVE: ReadonlySet<string> = new Set(LIVE_STATUSES);
+
+/** Whether a list row says that its thread works or is about to: then "no such thread" from T3's own read is no answer (0088/R). */
+export const listedLive = (t: Json): boolean => !archived(t) && (LIVE.has(str(t["status"])?.toLowerCase() ?? "") || working(t));
+
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
 const BUSY = new Set(["running", "waiting"]);
 
@@ -519,17 +527,25 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     tally.listed = true;
   }
   const unanswered = new Set<string>();
+  const live = new Set(named.filter(listedLive).map((t) => str(t["threadId"]) ?? str(t["id"])));
+  const disputed = new Set<string>();
   return snapshotOf({
     root,
     named,
     unanswered,
+    disputed,
     show: (id) =>
       showThread(
         async (...shown) => {
           const r = await call(...shown);
           if (!showAnswered(r)) {
             unanswered.add(id);
-          } else if (tally !== undefined) {
+            return r;
+          }
+          if (r.status !== 0 && live.has(id)) {
+            disputed.add(id);
+          }
+          if (tally !== undefined) {
             tally.answered += 1;
           }
           return r;
@@ -563,6 +579,8 @@ export interface SnapshotReads {
   show(id: string): Promise<Where | null>;
   /** The threads `show` got no answer for, filled as it goes (`T3.unanswered`); absent when the reader has none (it fails as a whole). */
   readonly unanswered?: ReadonlySet<string>;
+  /** The threads a list row says are live (`listedLive`) and `show` said T3 doesn't have, filled as it goes (`T3.disputed`). */
+  readonly disputed?: ReadonlySet<string>;
   /** The recorded reviewers to ask about now. */
   ask(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>): readonly ReviewRecord[];
   /** What was said of a record asked about. */
@@ -792,22 +810,9 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  // One folder per thread, sorted by id: the CLI read and the signed-in one (whose live list also holds other projects' threads) give the same list.
-  const folderOf = new Map<string, string>();
-  for (const t of named) {
-    const id = str(t["threadId"]) ?? str(t["id"]);
-    const folder = str(t["worktreePath"]);
-    if (id !== null && folder !== null) {
-      folderOf.set(id, folder);
-    }
-  }
-  for (const o of occupied) {
-    if (o.folder !== null) {
-      folderOf.set(o.id, o.folder);
-    }
-  }
-  const checkouts = [...folderOf].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, folder]) => ({ id, folder }));
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(reads.unanswered === undefined || reads.unanswered.size === 0 ? {} : { unanswered: [...reads.unanswered].sort() }) };
+  const disputed = reads.disputed ?? new Set<string>();
+  const unanswered = [...new Set([...(reads.unanswered ?? []), ...disputed])].sort();
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(unanswered.length === 0 ? {} : { unanswered }), ...(disputed.size === 0 ? {} : { disputed }) };
 }
 
 /** Threads in words: `thread a`, or `5 threads: a, b, c and 2 more`. */

@@ -163,7 +163,7 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
   const files = all.filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
   const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`) && !isHandoffPath(path)).map(([, blob]) => blob));
   const map = byId(files.map(([path]) => path), texts);
-  cache.set(root, { key, map });
+  cache.set(root, { key, map, whole: map.size === files.length });
   return map;
 }
 
@@ -183,6 +183,18 @@ function byId(paths: readonly string[], texts: readonly (string | null)[]): Read
 export function viewLifecycle(view: BranchView): ReadonlyMap<string, Lifecycle> {
   const paths = view.paths().filter((path) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
   return byId(paths, view.readMany(paths));
+}
+
+/** `loadLifecycle` for a reader that must not miss an event (the artifact prune, 0088/H): null when the record, or one file of it, can't be read. */
+export function loadLifecycleWhole(root: string): ReadonlyMap<string, Lifecycle> | null {
+  // A map cached by a reader that doesn't say whether it was whole, or before the record stopped being readable, is no answer here.
+  cache.delete(root);
+  try {
+    const map = loadLifecycle(root);
+    return cache.get(root)?.whole === true ? map : null;
+  } catch {
+    return null;
+  }
 }
 
 /** `loadLifecycle` for the board, read without blocking the process. */
@@ -205,7 +217,7 @@ export async function loadLifecycleAsync(root: string): Promise<ReadonlyMap<stri
   return map;
 }
 
-const cache = new Map<string, { key: string; map: ReadonlyMap<string, Lifecycle> }>();
+const cache = new Map<string, { key: string; map: ReadonlyMap<string, Lifecycle>; whole?: boolean }>();
 
 /** Appends one event to the item's file on the record branch, pushed at once (offline: kept locally, as requests are). */
 export function recordEvent(root: string, id: string, event: LifeEvent): WriteResult {

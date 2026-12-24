@@ -96,6 +96,18 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib has uncommitted changes or untracked files/,
   },
   {
+    name: "an untracked file in a submodule set not to show new files",
+    make: (a) => {
+      git(join(a, "lib"), "config", "status.showUntrackedFiles", "no");
+      writeFileSync(join(a, "lib", "new.txt"), "x");
+      return () => {
+        rmSync(join(a, "lib", "new.txt"));
+        git(join(a, "lib"), "config", "--unset", "status.showUntrackedFiles");
+      };
+    },
+    line: /submodule lib has uncommitted changes or untracked files/,
+  },
+  {
     name: "a commit in a submodule that is on no remote",
     make: (a) => {
       git(join(a, "lib"), "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "local only");

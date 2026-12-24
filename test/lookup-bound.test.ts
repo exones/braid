@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { acceptCommand, git, load, resetGithubMemory, scratch, statusCommand, world } from "./support/done-fixtures.ts";
 import { cleanCommand as cleanWith, repo, src as cleanSrc, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0097/L: what queue, release, hold, clean, launch and accept ask GitHub doesn't grow with the accepted items whose PRs
 // have left the list; lookups past a few are batched and report progress; accept repeats a timed-out read once.
@@ -416,13 +417,19 @@ for (const state of STATES) {
       mkdirSync(join(r.root, ".braid"), { recursive: true });
       writeFileSync(join(r.root, ".braid", "accepted-prs.json"), JSON.stringify({ 5: { number: 5, url: pr.url, state: "merged", checks: "passing", branch: pr.headRefName, mergedAt: pr.mergedAt } }));
     }
+    // T3's database has the recorded reviewer: one it lacks keeps the checkout, whatever GitHub says (0088/K).
+    useStore([{ id: "rev1", folder: checkout, parent: "coordinator" }]);
     resetGithubMemory();
     Accepted.resetAcceptedPrs();
     const t3 = async (_r: string, args: readonly string[]): Promise<Result> => ({ status: 0, stdout: JSON.stringify(args[1] === "list" ? [] : { thread: { status: "completed", worktreePath: checkout, branch: null, pendingRequestCount: 0 } }), stderr: "" });
     let out = "";
-    const refused = await refusal(async () => (out = await cleanWith(r.root, ["0001"], { gh, t3, live: () => Promise.resolve({ threads: [] }) }, r.env)));
+    const src = { gh, t3, live: () => Promise.resolve({ threads: [] }) };
+    const refused = await refusal(async () => (out = await cleanWith(r.root, ["0001"], src, r.env)));
     if (silent(state)) {
       assert.match(refused, REFUSED);
+      // The whole project's run, the one the board's hourly clean makes, removes nothing either: none of 0088's kinds of leftover goes without GitHub's answer.
+      assert.match(await refusal(() => cleanWith(r.root, ["--yes"], src, r.env)), REFUSED);
+      assert.ok(existsSync(checkout) && git(r.root, "branch", "--list", "braid/0001/A-first") !== "", "nothing was removed");
     } else {
       assert.equal(refused, "");
       assert.equal(/would remove 0001\/A/.test(out), done(state), out);

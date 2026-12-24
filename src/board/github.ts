@@ -2,7 +2,7 @@
 // A PR belongs to a braid or strand by its head branch (`braid/0006-<slug>`, `braid/0006/A-<slug>`).
 import { execFile, spawnSync } from "node:child_process";
 import { traceEnd, traceProcess } from "../braids/processtrace.js";
-import { gitSync } from "../braids/gitio.js";
+import { gitSync, noFsmonitorEnv } from "../braids/gitio.js";
 import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
 import { noGithub, RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
 import { BRAID_BRANCH, STRAND_BRANCH } from "../braids/branches.js";
@@ -64,7 +64,7 @@ export type GhRunner = (root: string, args: readonly string[], timeoutMs?: numbe
 
 export const runGh: GhRunner = (root, args, timeoutMs = CALL_TIMEOUT_MS) => {
   traceProcess("gh", args);
-  const r = spawnSync("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs });
+  const r = spawnSync("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, env: noFsmonitorEnv() });
   traceEnd("gh", args);
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error };
 };
@@ -75,7 +75,7 @@ export type GhRunnerAsync = (root: string, args: readonly string[]) => GhResult 
 export const runGhAsync: GhRunnerAsync = (root, args) =>
   new Promise((done) => {
     traceProcess("gh", args);
-    execFile("gh", [...args], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS, windowsHide: true }, (error, stdout, stderr) => {
+    execFile("gh", [...args], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS, windowsHide: true, env: noFsmonitorEnv() }, (error, stdout, stderr) => {
       const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
       done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
     });
