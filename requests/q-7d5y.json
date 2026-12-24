@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T20:57:10.431Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T20:57:41.233Z",
+      "by": "pm",
+      "text": "A. Measure now on 8cab5d2d once its CI is green; the retry key is a leftover.\nA repeated answer is rare, loses nothing, and two of the three cases are on main already. The one that is new (the board stops between T3 taking the message and the record, after the page showed the answer) is accepted.\nFile the leftover with the three cases, and as its first step: check against the real T3 whether a second send with the same clientRequestId is dropped, also after a T3 restart. Only then use it.\nThe strand's report and the final PR say plainly: an answer can arrive twice in these three cases, never get lost.\nThe pass rule stays as written; no third run.",
+      "reason": "chose A, because a double answer is rare and harmless and the key's effect is unchecked, instead of adding a fix nobody has tested"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T20:57:41.234Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
