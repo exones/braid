@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { cleanCommand, git, gone, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // `braid clean` without a number (0085/B): merged by origin, not this checkout's HEAD; squash merges by the PR's head (start-clean.test.ts);
 // unrecorded T3 subagent checkouts (`t3-*`) removed only when nothing holds them; every worktree kept named once.
@@ -95,7 +96,9 @@ async function sweep() {
   git(r.root, "fetch", "-q", "origin");
   t3s["past"] = past;
   const prs = [{ ...pr(5, "braid/0001/A-first"), headRefOid: aHead }, pr(7, "braid/0001/C-third", "OPEN")];
-  const running = { threadId: "coord-other", status: "running", title: "other coordinator", worktreePath: t3s["run"] };
+  // As T3 really lists it: no folder in the row.
+  const running = { threadId: "coord-other", status: "running", title: "other coordinator" };
+  useStore([{ id: "coord-other", folder: t3s["run"] as string, run: "running" }]);
   const shown = { "coord-other": { status: "running", worktreePath: t3s["run"], branch: null } };
   // T3's live list over the sign-in, every project, subagents included: a grandchild runs in t3-kid while its parent and grandparent are idle (not listed).
   const live = () => Promise.resolve({ threads: [{ id: "gc-1", folder: t3s["kid"] as string }, { id: "elsewhere-project", folder: join(base, "other-project") }] });
@@ -182,7 +185,8 @@ test("clean finds the folder T3 makes subagent checkouts in from a running threa
   for (const p of [busy, done]) {
     git(root, "worktree", "add", "-q", "--detach", p, "origin/main");
   }
-  const run = t3([{ threadId: "w", status: "running", worktreePath: busy }], { w: { status: "running", worktreePath: busy, branch: null } });
+  useStore([{ id: "w", folder: busy, run: "running" }]);
+  const run = t3([{ threadId: "w", status: "running" }], { w: { status: "running", worktreePath: busy, branch: null } });
   const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: run, live }, env);
   assert.match(out, /keep .*t3-busy: running thread w uses the checkout/);
   assert.match(out, /removed unrecorded T3 checkout .*t3home\/t3-done /);

@@ -9,10 +9,9 @@ import { agentsDir } from "../braids/worktree-folders.js";
 import { normPath } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { eventsReader, type EventsReader, type T3Event } from "../t3mcp/events.js";
-import { mainCheckout, pool, snapshotOf, statusOf, watchedPr, working, type Json, type PendingQuestion, type PrChecks, type T3, type Where, type WorkingContext } from "./t3.js";
+import { LIVE_STATUSES, mainCheckout, pool, snapshotOf, statusOf, watchedPr, working, type Json, type PendingQuestion, type PrChecks, type T3, type Where, type WorkingContext } from "./t3.js";
 
-/** T3's live statuses: a list filtered to these costs by the live threads only (0083). */
-export const LIVE_STATUSES = ["queued", "preparing", "starting", "running", "waiting"] as const;
+export { LIVE_STATUSES };
 /** The full list (idle threads, idle coordinators, titles) is read again after this, and after a `braids/` change. */
 export const FULL_EVERY_MS = 5 * 60_000;
 /** The longest wait between event polls; T3's `nextPollMs` when shorter. A poll reads memory only in T3. */

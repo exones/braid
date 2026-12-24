@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore, type StoredThread } from "./support/t3-store.ts";
 
 // 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
 // asks T3 about nothing else, keeps its folders when T3 can't be read, and says what it is waiting for. Temp repositories and faked GitHub and T3 only.
@@ -39,6 +40,8 @@ async function world() {
   recordReview(r.root, "0001/A", "rev1", undefined, { folder: one, branch: null }, "review");
   recordReview(r.root, "0001/A", "rev2", undefined, { folder: two, branch: null }, "review");
   recordReview(r.root, "0002", "other-thread", undefined, { folder: mine, branch: null }, "review");
+  const stored: StoredThread[] = [{ id: "coord", folder: r.root }, { id: "rev1", folder: one, parent: "coord" }, { id: "rev2", folder: two, parent: "coord" }, { id: "other-thread", folder: mine, parent: "coord" }];
+  useStore(stored);
   const asked: string[] = [];
   const t3 = (_r: string, args: readonly string[]) => {
     if (args[1] === "list") {
@@ -49,7 +52,7 @@ async function world() {
     const folder = id === "rev1" ? one : id === "rev2" ? two : id === "other-thread" ? mine : null;
     return Promise.resolve(id === "coord" ? ok({ thread: { status: "completed", worktreePath: r.root, branch: "main", pendingRequestCount: 0 } }) : ok({ thread: { status: "completed", worktreePath: folder, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
   };
-  return { ...r, t3, asked, prs: [merged(5, "braid/0001/A-first")], one, two };
+  return { ...r, t3, asked, stored, prs: [merged(5, "braid/0001/A-first")], one, two };
 }
 
 /** The lines of a run that name braid 0001's items. */
@@ -327,6 +330,8 @@ test("clean <number> signed in reads only the item's records and their parents, 
   for (let i = 0; i < 6; i++) {
     recordReview(w.root, "0002", `old-${i}`, undefined, null, "review");
   }
+  // T3's database has every thread its list names.
+  useStore([...w.stored, ...[0, 1, 2, 3, 4, 5].map((i) => ({ id: `old-${i}`, parent: "coord" }))]);
   const cli: string[] = [];
   const t3 = (r: string, args: readonly string[]) => {
     cli.push(args.join(" "));
@@ -425,6 +430,8 @@ test("the whole-project dry run, signed in, never starts the t3 command line; a 
   const w = await world();
   recordReview(w.root, "0001/A", "gone-1", undefined, null, "review");
   recordReview(w.root, "0002", "gone-2", undefined, null, "review");
+  // Both were deleted in T3: it says it has no such thread, and its database keeps the row, which shows that they stopped.
+  useStore([...w.stored, ...["gone-1", "gone-2"].map((id) => ({ id, parent: "coord", deleted: true }))]);
   // The production path: no `t3` runner and no `signIn` handed in. A `t3` in a home folder of the test's own says so when it is started, and stands before any real one.
   const home = join(dirname(w.wt), "fake-home");
   const started = join(home, "started");
