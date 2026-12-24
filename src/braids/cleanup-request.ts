@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fetchBranch } from "./gitbranch.js";
 import { fetchBranchCached } from "../board/fetchcache.js";
 import { CONTEXT_MAX, closeRequest, loadRequests, openRequest, REQUESTS, setContext, type Request } from "./requests.js";
-import { BUSY, STORE_SAYS } from "./remove-worktree.js";
+import { BUSY, IN_USE, STORE_SAYS } from "./remove-worktree.js";
 import { handleOf } from "./words.js";
 
 /** A folder clean kept for a reason only the user can settle. */
@@ -168,7 +168,7 @@ export const CLEANUP_KEY = "cleanup";
 const TEXT = "Clean up worktrees that `braid clean` can't remove";
 
 /** Reasons that are no user's to settle: the checkout clean runs in, the main checkout, a folder still held, and a T3 thread's folder (0088/K). */
-export const userCanAct = (why: string): boolean => why !== "it is this checkout" && why !== "it is the main checkout" && !why.startsWith(BUSY) && !why.startsWith(STORE_SAYS);
+export const userCanAct = (why: string): boolean => why !== "it is this checkout" && why !== "it is the main checkout" && !why.startsWith(BUSY) && !why.startsWith(IN_USE) && !why.startsWith(STORE_SAYS);
 
 /** The disk use of a folder in bytes, links not followed; an unreadable entry counts 0. */
 export function folderSize(dir: string): number {

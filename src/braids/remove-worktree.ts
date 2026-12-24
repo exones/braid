@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
@@ -59,6 +59,16 @@ function isFile(path: string): boolean {
     return !lstatSync(path).isDirectory();
   } catch (error) {
     // Only these two say that nothing is there.
+    return !["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
+  }
+}
+
+/** Whether anything is at `path`, a link to nothing included; also when it can't be looked at. */
+function present(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
     return !["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
   }
 }
@@ -278,6 +288,27 @@ function gitDirOf(dir: string): string | null {
 }
 
 /**
+ * What a checkout with this git dir "has" when git is in the middle of something there (0088/S), or null: an operation that isn't finished, or changes git
+ * holds aside for one (an autostash). `git status` may show neither, and only files in this git dir name them. ORIG_HEAD, FETCH_HEAD and AUTO_MERGE
+ * stay after a finished operation and mean nothing.
+ */
+function unfinished(gitDir: string | null): string | null {
+  if (gitDir === null || !existsSync(join(gitDir, "HEAD"))) {
+    return "a git folder that can't be read";
+  }
+  const at = (...names: string[]): boolean => names.some((n) => present(join(gitDir, n)));
+  const operation = at("rebase-apply/applying") ? "an am"
+    : at("rebase-merge", "rebase-apply") ? "a rebase"
+    : at("MERGE_HEAD") ? "a merge"
+    : at("CHERRY_PICK_HEAD") ? "a cherry-pick"
+    : at("REVERT_HEAD") ? "a revert"
+    : at("sequencer") ? "a cherry-pick or revert"
+    : at("BISECT_LOG", "BISECT_START") ? "a bisect" : null;
+  const aside = at("rebase-merge/autostash", "rebase-apply/autostash", "MERGE_AUTOSTASH") ? "changes git holds aside (an autostash)" : null;
+  return operation === null ? aside : `${operation} that isn't finished${aside === null ? "" : `, with ${aside}`}`;
+}
+
+/**
  * Whether the files of the submodule at `dir` show it has no stash, so no `git` process needs to be asked (0159/H): a plain git dir with refs in
  * files, no `refs/stash` in it or in `packed-refs`. Anything else (a reftable, a linked git dir, an unreadable file) is false: ask git.
  */
@@ -329,6 +360,10 @@ function submoduleUnsafe(dir: string, name: string, within: Within, kind: Kind =
   }
   /** The reason with the submodule's name (and more) for the terminal, and without any for the public request. */
   const kept = (rest: string, published = rest): string => notePublic(`${kind.named(name)} ${rest}`, `${kind.published} ${published}`);
+  const open = unfinished(gitDirOf(dir));
+  if (open !== null) {
+    return kept(`has ${open}`);
+  }
   // `--null` is `-z`.
   const status = git(dir, ["status", "--porcelain", "--null", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]);
   if (status.status !== 0) {
@@ -429,7 +464,7 @@ export const NO_BRANCH_NO_REMOTE = nameless("its worktree has commits on no bran
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
  * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
- * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work,
+ * one of `safe` (such as a merged PR's head), nothing `unfinished` in it or in a submodule, and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work,
  * but a repository in one that holds some keeps the worktree (`ignoredRepository`).
  * A submodule that can't be read counts as unsafe.
  */
@@ -446,6 +481,10 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     if (why !== null) {
       return why;
     }
+  }
+  const open = unfinished(gitDirOf(path));
+  if (open !== null) {
+    return nameless(`its worktree has ${open}`);
   }
   const status = git(path, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]);
   if (status.status !== 0) {
@@ -491,29 +530,200 @@ function halfDeleted(root: string, path: string): string | null {
   return lostDotGit(path) ? (worktreeRecords(commonDirOf(root)).find((r) => norm(r.folder) === norm(path))?.record ?? null) : null;
 }
 
-/** The commit a checkout is on now, by `git`, a half-deleted one's by its record; empty when it can't be read. */
+/** The records of this repository that name `path` as their folder. */
+const recordsOf = (root: string, path: string): string[] => worktreeRecords(commonDirOf(root)).filter((r) => norm(r.folder) === norm(path)).map((r) => r.record);
+
+/**
+ * By normalised folder: the branch a worktree is on that git lists as detached, because a rebase, or a bisect that moved HEAD, took it off the branch until it
+ * ends (0088/S). `git branch -D` refuses such a branch too. `unread`: a folder whose branch can't be told, because a file that would name it can't be read.
+ */
+export function branchesAside(root: string): { readonly branches: ReadonlyMap<string, string>; readonly unread: string | null } {
+  const branches = new Map<string, string>();
+  let unread: string | null = null;
+  for (const { record, folder } of worktreeRecords(commonDirOf(root))) {
+    for (const [file, name] of [["rebase-merge/head-name", /^refs\/heads\/(.+)$/m], ["rebase-apply/head-name", /^refs\/heads\/(.+)$/m], ["BISECT_START", /^(?:refs\/heads\/)?(.+)$/m]] as const) {
+      let text: string;
+      try {
+        text = readFileSync(join(record, file), "utf8");
+      } catch (error) {
+        // Not there, or gone just now: no such operation.
+        if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+          unread ??= folder;
+        }
+        continue;
+      }
+      const branch = name.exec(text)?.[1]?.trim();
+      // A bisect that began detached names its commit.
+      if (branch !== undefined && !/^[0-9a-f]{40,64}$/.test(branch)) {
+        branches.set(norm(folder), branch);
+        break;
+      }
+    }
+  }
+  return { branches, unread };
+}
+
+/** The commit a checkout is on now, by `git`; by its record for a half-deleted one and one whose folder is gone; empty when it can't be read. */
 export function headOf(root: string, path: string): string {
-  const half = halfDeleted(root, path);
-  const r = half === null ? git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]) : git(root, [`--git-dir=${half}`, "rev-parse", "--verify", "--quiet", "HEAD"]);
+  const record = present(path) ? halfDeleted(root, path) : (recordsOf(root, path)[0] ?? null);
+  const r = record === null ? git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]) : git(root, [`--git-dir=${record}`, "rev-parse", "--verify", "--quiet", "HEAD"]);
   return r.stdout.trim();
 }
 
 /** Whether the folder and the one above it are gone: a drive or share that isn't there looks so, and the folder may come back (0097/B). */
 export const folderAway = (path: string): boolean => !existsSync(path) && !existsSync(dirname(path));
 
-/**
- * Drops the record of the worktree at `path`, whose folder is gone, as `git worktree prune` would (not a locked one, and not one that is `folderAway`). Only
- * this record: a prune drops every folder's that lacks its `.git`, and a half-deleted one is finished by its record (0097/B).
- */
-export function dropGoneRecord(root: string, path: string): void {
-  if (existsSync(path) || folderAway(path)) {
-    return;
+/** The end of the name that clean's in-use check (`inUse`) gives a folder for a moment. */
+export const PROBE = ".braid-probe";
+
+/** What `inUse` says of a folder that can't be renamed. It passes by itself, so it is not for the user to settle. */
+export const IN_USE = "still in use, retry later";
+
+/** Whether `<path>.braid-probe` is the folder of the worktree at `path`, by its `.git` link: to git's record of it, or to one of this repository that is gone when it has none. */
+function isProbed(root: string, path: string): boolean {
+  const link = gitDirOf(`${path}${PROBE}`);
+  if (link === null) {
+    return false;
   }
-  for (const r of worktreeRecords(commonDirOf(root))) {
-    if (norm(r.folder) === norm(path) && !existsSync(join(r.record, "locked"))) {
-      rmSync(r.record, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  const records = recordsOf(root, path);
+  return records.length > 0 ? records.some((r) => norm(r) === norm(link)) : !present(link) && norm(dirname(link)) === norm(join(commonDirOf(root), "worktrees"));
+}
+
+/**
+ * Why a worktree stays while something is at `<path>.braid-probe`; null when nothing is (0088/S). Its folder, left there by an in-use check, asks nobody: a
+ * later run renames it back. When something else took its place, or the `.braid-probe` folder isn't known to be this worktree's, only the user can settle it.
+ */
+export function probedWhy(root: string, path: string): string | null {
+  const probe = `${path}${PROBE}`;
+  if (!present(probe)) {
+    return null;
+  }
+  const ours = isProbed(root, path);
+  const taken = present(path);
+  if (ours && !taken) {
+    return `${BUSY}: braid's check whether it is in use renamed its folder to ${probe} and didn't rename it back`;
+  }
+  if (!present(probe)) {
+    return `${BUSY}: its folder is back at its place`; // another run's check ended meanwhile
+  }
+  const text = (at: string, aside: string): string => ours
+    ? `braid's check whether it is in use renamed its folder to ${aside}, and something else is at ${at} now: move that away, and the next run renames the folder back`
+    : `${aside} is there, and it isn't known to be this worktree's folder: rename it or move it away`;
+  return notePublic(text(path, probe), text("its place", ours ? `its name with ${PROBE}` : `a folder of its name with ${PROBE}`));
+}
+
+/** Renames a probed folder back, trying again for a moment; whether something is at `path` then (another run may have renamed it back). */
+function renameBack(path: string): boolean {
+  for (let i = 0; ; i++) {
+    try {
+      renameSync(`${path}${PROBE}`, path);
+      return true;
+    } catch {
+      if (i === 5 || present(path)) {
+        return present(path);
+      }
+      pause(retryPause / 5);
     }
   }
+}
+
+/** Why the folder is in use, or null when it can be renamed and back: on Windows a process using it as working directory prevents that. */
+export function inUse(root: string, path: string): string | null {
+  const left = probedWhy(root, path);
+  if (left !== null) {
+    return left;
+  }
+  try {
+    renameSync(path, `${path}${PROBE}`);
+  } catch {
+    return IN_USE;
+  }
+  return renameBack(path) ? null : `${IN_USE}: its folder couldn't be renamed back and is now ${path}${PROBE}`;
+}
+
+/** Renames the folder of the worktree at `path` back when an earlier run's in-use check left it aside, never another folder (0088/S). The line that says so; null when none is there. */
+export function restoreProbed(root: string, path: string, yes: boolean): string | null {
+  if (present(path) || !present(`${path}${PROBE}`)) {
+    return null;
+  }
+  if (!isProbed(root, path)) {
+    return `keep ${path}${PROBE}: it isn't known to be the folder of the worktree at ${path}, so it isn't renamed to that`;
+  }
+  const what = `${path}${PROBE} back to ${path} (an earlier braid clean left it so while it checked whether it is in use)`;
+  return !yes ? `would rename ${what}` : renameBack(path) ? `renamed ${what}` : `keep ${path}${PROBE}: it can't be renamed back to ${path} now, so the folder and every record of it stay`;
+}
+
+/** Why a folder that isn't at `path` isn't gone; null when it is. Another run's in-use check may have it aside right now: looked for before and after its place. */
+const notGone = (root: string, path: string): string | null => probedWhy(root, path) ?? (present(path) ? `${BUSY}: its folder is back at its place` : probedWhy(root, path));
+
+/**
+ * Why git's record of the worktree at `path`, whose folder isn't there, must stay, or null when nothing depends on it (0088/S). The folder may have been
+ * moved, and then its commit, its index and what git holds aside are named by the record alone. It goes when its HEAD is safe as a folder's must be, its
+ * index is as HEAD, nothing is `unfinished` in it, it holds no submodule's git dir, and it is neither locked nor `folderAway`. T3's
+ * creation lock is the caller's to judge, as for a folder that is there.
+ */
+function goneKept(root: string, path: string, safe: readonly string[]): string | null {
+  const there = notGone(root, path);
+  if (there !== null) {
+    return there;
+  }
+  const kept = (rest: string): string => {
+    const text = (at: string): string => `its folder is not at ${at} (deleted, or moved by hand), and git's record of it ${rest}: run \`git worktree repair\` in the folder if it was moved, or \`git worktree prune\` if nothing of it is needed`;
+    return notePublic(text(path), text("its place"));
+  };
+  if (folderAway(path)) {
+    return kept("may be of a drive or share that isn't there");
+  }
+  const records = recordsOf(root, path);
+  if (records.length === 0) {
+    // None: another run dropped it, unless git still lists it.
+    const list = git(root, ["worktree", "list", "--porcelain"]);
+    return list.status !== 0 || [...list.stdout.matchAll(/^worktree (.+)$/gm)].some((m) => norm(m[1] ?? "") === norm(path)) ? kept("can't be read") : null;
+  }
+  for (const record of records) {
+    const locked = join(record, "locked");
+    if (existsSync(locked) && !/^t3-create-/.test(readFileSync(locked, "utf8"))) {
+      return kept("is locked (`git worktree unlock` first)");
+    }
+    const run = (args: readonly string[]): Out => git(root, [`--git-dir=${record}`, ...args]);
+    const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
+    if (head === "") {
+      return kept("names no commit that can be read");
+    }
+    if (headUnsafe(root, head, safe) !== null) {
+      return kept("has commits on no branch and no remote");
+    }
+    const open = unfinished(record);
+    if (open !== null) {
+      return kept(`has ${open}`);
+    }
+    // Exit 1: they differ. A worktree made with `--no-checkout` has no index.
+    const staged = existsSync(join(record, "index")) ? run(["diff-index", "--cached", "--quiet", "--ignore-submodules=none", "HEAD", "--"]).status : 0;
+    if (staged !== 0) {
+      return kept(staged === 1 ? "has staged changes that are not committed" : "has an index that can't be read");
+    }
+    if (present(join(record, "modules"))) {
+      return kept("holds the git folders of its submodules");
+    }
+  }
+  return null;
+}
+
+/**
+ * Drops git's record of the worktree at `path`, whose folder is gone, as `git worktree prune` would, once `goneKept` found nothing against it. Only
+ * this record: a prune drops every folder's that lacks its `.git`, and a half-deleted one is finished by its record (0097/B).
+ */
+function dropGoneRecord(root: string, path: string): Removal {
+  const there = notGone(root, path);
+  if (there !== null) {
+    return { removed: false, why: there };
+  }
+  try {
+    recordsOf(root, path).forEach((r) => rmSync(r, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }));
+  } catch (error) {
+    return { removed: false, why: `${BUSY} (git's record of it: ${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})` };
+  }
+  return { removed: true, gone: true };
 }
 
 /** How many file names a refusal of a half-deleted folder lists. */
@@ -533,6 +743,10 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
   const lock = existsSync(locked) ? readFileSync(locked, "utf8").trim() : null;
   if (lock !== null && !/^t3-create-/.test(lock)) {
     return notePublic(`its worktree is locked${lock === "" ? "" : ` (${lock})`}`, "its worktree is locked");
+  }
+  const open = unfinished(gitDir);
+  if (open !== null) {
+    return nameless(`its folder is half deleted and it has ${open}`);
   }
   const scratch = mkdtempSync(join(tmpdir(), "braid-half-"));
   try {
@@ -647,8 +861,15 @@ export function notLinkedWorktree(root: string, path: string): string | null {
   return null;
 }
 
-/** Why `removeWorktree` would keep the worktree at `path`, or null when it would remove it; read-only, for a dry run. */
+/** Why `removeWorktree` would keep the worktree at `path`, or git's record of one whose folder is gone; null when it would remove it. Read-only, for a dry run. */
 export function worktreeKept(root: string, path: string, safe: readonly string[] = []): string | null {
+  if (!present(path)) {
+    return goneKept(root, path, safe);
+  }
+  const probed = probedWhy(root, path);
+  if (probed !== null) {
+    return probed;
+  }
   const no = notLinkedWorktree(root, path);
   if (no !== null) {
     return no;
@@ -657,7 +878,8 @@ export function worktreeKept(root: string, path: string, safe: readonly string[]
   return half === null ? worktreeUnsafe(root, path, safe) : halfDeletedUnsafe(root, path, half, safe);
 }
 
-export type Removal = { readonly removed: true } | { readonly removed: false; readonly why: string };
+/** `gone`: the folder was gone before (moved or deleted), and only git's record of it was dropped. */
+export type Removal = { readonly removed: true; readonly gone?: true } | { readonly removed: false; readonly why: string };
 
 /** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
 export const BUSY = "busy, retry later";
@@ -673,9 +895,8 @@ export const STORE_DECIDED = "T3's database alone decided";
 const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
 
 /** The reason of the lock of the worktree at `path`, or null when it has none. */
-function lockReason(root: string, path: string): string | null {
+function lockReason(root: string, path: string, text = git(root, ["worktree", "list", "--porcelain"]).stdout): string | null {
   const p = norm(path);
-  const text = git(root, ["worktree", "list", "--porcelain"]).stdout;
   for (const block of text.split(/\r?\n\r?\n/)) {
     const m = /^worktree (.+)$/m.exec(block);
     if (m !== null && norm(m[1] ?? "") === p) {
@@ -772,9 +993,22 @@ export function setRetryPauseForTest(ms: number): void {
  * check, asked right before each attempt, after the slow checks here: a reason keeps the folder (0088/K).
  */
 export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false, held: () => string | null = () => null): Removal {
+  // Told before the checks: one that was there is never dropped as gone, and the other way round.
+  const gone = !present(path);
   const why = worktreeKept(root, path, safe) ?? held();
   if (why !== null) {
     return { removed: false, why };
+  }
+  if (gone) {
+    const list = git(root, ["worktree", "list", "--porcelain"]);
+    if (list.status !== 0) {
+      return { removed: false, why: `${BUSY}: git's list of worktrees can't be read (${first(list)}), so a lock on its record can't be ruled out` };
+    }
+    const left = lockReason(root, path, list.stdout);
+    return left !== null && /^t3-create-/.test(left) && !unlock ? { removed: false, why: lockedWhy(left) } : dropGoneRecord(root, path);
+  }
+  if (!present(path)) {
+    return { removed: false, why: `${BUSY}: its folder left its place while it was checked` };
   }
   // A creation lock is T3's; it is lifted only when the caller read T3 and found no live thread owning the folder (`unlock`), and put back if the removal then fails.
   const lock = t3CreateLock(root, path);
@@ -834,6 +1068,11 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   if (existsSync(path)) {
     relock();
     return { removed: false, why: `${BUSY} (its folder is still there)` };
+  }
+  // Another run's in-use check had it aside just then.
+  const aside = probedWhy(root, path);
+  if (aside !== null) {
+    return { removed: false, why: aside };
   }
   return { removed: true };
 }

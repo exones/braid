@@ -63,6 +63,7 @@ test("a T3 creation lock is lifted; another lock reason stays", async () => {
   const { root, env, prs, a, b } = await finished();
   git(root, "worktree", "lock", "--reason", "t3-create-abc123", a);
   git(root, "worktree", "lock", "--reason", "someone else", b);
+  assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/B: .*its worktree is locked \(someone else\)/, "the dry run says so too (0088/S)");
   const out = await cleanCommand(root, ["--yes"], src(prs), env);
   assert.match(out, /removed 0001\/A/);
   assert.equal(existsSync(a), false);

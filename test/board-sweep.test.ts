@@ -22,8 +22,8 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 function repo(): string {
   const root = mkdtempSync(join(scratch, "r-"));
   execFileSync("git", ["init", "-q", root]);
-  // Without a BRAID.md nothing is swept (0088/O).
-  writeFileSync(join(root, "BRAID.md"), "---\nmain: main\n---\n");
+  // Without a BRAID.md that turns it on nothing is swept (0088/O, 0088/S).
+  writeFileSync(join(root, "BRAID.md"), "---\nmain: main\nclean-sweep: on\n---\n");
   return root;
 }
 
@@ -132,6 +132,27 @@ function board() {
   return { due, roots: f.roots, warned };
 }
 
+test("the sweep is off by default, signed in and signed out, and that is no warning; clean-sweep: on in the checkout or on origin/main turns it on (0088/S)", async () => {
+  const unset = repo();
+  setting(unset, null);
+  const here = repo();
+  const there = repo();
+  originSetting(there, "on");
+  const b = board();
+  for (const root of [unset, here, there]) {
+    await b.due(root, 0);
+  }
+  assert.deepEqual(b.roots, [here, there]);
+  assert.equal(b.warned.length, 0);
+  assert.equal(S.readLastSweep(unset), null);
+  const warned: string[] = [];
+  const out = S.sweeper({ mcp: () => null, run: () => Promise.reject(new Error("no")), log: () => undefined });
+  await out(project(unset), at(0), (line: string) => warned.push(line));
+  assert.equal(warned.length, 0);
+  await out(project(here), at(0), (line: string) => warned.push(line));
+  assert.equal(warned.length, 1);
+});
+
 test("clean-sweep: off in the checkout or on origin/main starts no sweep for that project, and another one is still swept", async () => {
   const here = repo();
   setting(here, "off");
@@ -142,13 +163,11 @@ test("clean-sweep: off in the checkout or on origin/main starts no sweep for tha
   setting(both, "on");
   const on = repo();
   setting(on, "on");
-  const unset = repo();
-  setting(unset, null);
   const b = board();
-  for (const root of [here, there, both, on, unset]) {
+  for (const root of [here, there, both, on]) {
     await b.due(root, 0);
   }
-  assert.deepEqual(b.roots, [on, unset]);
+  assert.deepEqual(b.roots, [on]);
   assert.match(b.warned[0] ?? "", /no clean sweep: BRAID\.md has clean-sweep: off$/);
   assert.match(b.warned[1] ?? "", /no clean sweep: BRAID\.md on origin\/main has clean-sweep: off$/);
   assert.equal(S.readLastSweep(here), null, "no sweep started, so none is recorded");
@@ -167,7 +186,7 @@ test("an unknown value or an unreadable BRAID.md starts no sweep and says why; t
   await b.due(unreadable, 0);
   assert.equal(b.roots.length, 0);
   assert.match(b.warned[1] ?? "", /no clean sweep: BRAID\.md can't be read/);
-  setting(root, null);
+  setting(root, "on");
   await b.due(root, 30);
   assert.equal(b.roots.length, 0, "not due yet");
   await b.due(root, 60);
@@ -283,7 +302,7 @@ for (const [name, text, why] of BROKEN) {
     writeFileSync(join(here, "BRAID.md"), text);
     const there = repo();
     originText(there, text);
-    writeFileSync(join(there, "BRAID.md"), "---\nmain: main\n---\n");
+    writeFileSync(join(there, "BRAID.md"), "---\nmain: main\nclean-sweep: on\n---\n");
     const b = board();
     await b.due(here, 0);
     await b.due(there, 0);
@@ -300,7 +319,7 @@ test("no BRAID.md in the checkout nor on origin/main starts no sweep; one of the
   const none = repo();
   rmSync(join(none, "BRAID.md"));
   const there = repo();
-  originText(there, "---\nmain: main\n---\n");
+  originText(there, "---\nmain: main\nclean-sweep: on\n---\n");
   const b = board();
   await b.due(none, 0);
   assert.equal(b.roots.length, 0);
@@ -310,12 +329,12 @@ test("no BRAID.md in the checkout nor on origin/main starts no sweep; one of the
   assert.equal(b.roots.length, 2);
 });
 
-test("the BRAID.md braid writes, this repository's own and common YAML are swept, in LF and CRLF, with and without a byte order mark", async () => {
+test("the BRAID.md braid writes, this repository's own and common YAML are swept once they have clean-sweep: on, in LF and CRLF, with and without a byte order mark", async () => {
   const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const yaml = "---\n# a comment\nrun: |\n  any text\n  here\n'main': main # why\nci: [a, b] # both\ndocs:\n  - \"it's: quoted\"\n  - a long\n    one\ncleanup: later\n---\n\nClean sweep: prose about it.\n";
   const b = board();
   let n = 0;
-  for (const text of [file("BRAID.md"), file(".agents/skills/braid/assets/braid-md.md"), yaml]) {
+  for (const text of [file("BRAID.md"), file(".agents/skills/braid/assets/braid-md.md"), yaml].map((t) => t.replace("---\n", "---\nclean-sweep: on\n"))) {
     for (const t of [text, text.replaceAll("\n", "\r\n"), `\uFEFF${text}`, `\uFEFF${text.replaceAll("\n", "\r\n")}`]) {
       const root = repo();
       writeFileSync(join(root, "BRAID.md"), t);

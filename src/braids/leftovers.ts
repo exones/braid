@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
-import { BUSY, UNOPENED, ignoredRepository, nameless, newLink, notePublic, publicWhy } from "./remove-worktree.js";
+import { BUSY, PROBE, UNOPENED, ignoredRepository, nameless, newLink, notePublic, publicWhy } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -21,6 +21,8 @@ export type OrphanKind =
   | "empty"
   /** Its `.git` file links to this repository's admin folder, which is gone or now another checkout's. */
   | "linked"
+  /** A `<name>.braid-probe` that clean's in-use check couldn't rename back, of no worktree git lists (0088/S): never removed. */
+  | "probe"
   /** It holds a `.git` folder: a repository of its own. */
   | "repository"
   /** It has no `.git` link, or one that can't be read: braid can't tell whose it is. */
@@ -55,7 +57,7 @@ function linkOf(folder: string): string | null {
 /**
  * The orphan candidates of the repository whose common git dir is `common`: the subfolders of `homes` (only `t3-*` ones where `all` is false) that
  * aren't `listed` worktrees, hold none, and aren't a live checkout of this repository after all. A folder linked to another repository's admin
- * folder is not this project's and is left out; so is a `<name>.braid-probe` folder (clean's in-use probe).
+ * folder is not this project's and is left out; so is the `<name>.braid-probe` of a listed worktree (clean renames it back).
  */
 export function orphanCandidates(homes: readonly Home[], listed: readonly string[], common: string): Orphan[] {
   const known = new Set(listed.map(norm));
@@ -70,18 +72,22 @@ export function orphanCandidates(homes: readonly Home[], listed: readonly string
       continue;
     }
     for (const e of entries) {
-      if (!e.isDirectory() || e.name.endsWith(".braid-probe") || (!home.all && !e.name.startsWith("t3-"))) {
+      if (!e.isDirectory() || (!home.all && !e.name.startsWith("t3-"))) {
         continue;
       }
       const path = join(home.dir, e.name);
       const p = norm(path);
+      const probe = e.name.endsWith(PROBE);
+      if (probe && known.has(norm(path.slice(0, -PROBE.length)))) {
+        continue;
+      }
       if (seen.has(p) || known.has(p) || [...known].some((k) => k.startsWith(`${p}/`))) {
         continue;
       }
       seen.add(p);
       const kind = kindOf(path, admins);
       if (kind !== null) {
-        out.push({ path, kind });
+        out.push({ path, kind: probe ? "probe" : kind });
       }
     }
   }
@@ -262,6 +268,8 @@ export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<s
   switch (o.kind) {
     case "empty":
       return null;
+    case "probe":
+      return nameless("not a worktree git lists; braid clean renamed it while it checked whether it is in use, and couldn't rename it back");
     case "repository":
       return nameless("not a worktree git lists, and it holds a repository of its own (a .git folder)");
     case "unlinked":
