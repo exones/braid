@@ -8,7 +8,7 @@ state: running
 hold:
 
 next: "the user: merge #785, #706, #781, three choices; after #785 tell 0097, after #706 0100 and 0190; install"
-digest: "07:36 · 15 PRs merged overnight · 4 running, 1 waiting for the merge · 5 queued · 7 wait for the user"
+digest: "07:37 · 15 PRs merged overnight · 4 running, 1 waiting for the merge · 5 queued · 6 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1292,3 +1292,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:21: 0101 (Versions and updates) planned as A to E (data format and protection, braid update, from a Git ref, a machine that is behind, docs), after 0100 and #785; with the user as warm-cactus-xvni (PM: A, 1A 2A 3A 4A). It does item 3 of 0094 (the reread text by code) as 0101/D: 0094's planner drops it. It takes the inbox leftovers icb2, d6ea, 23nh and zm61. PM on bumpy-robot-irdx (0097/P, #791): A, at most one extra GitHub call, only when GitHub fails.
 - 2026-12-24 07:35: the user on clever-ladder-9b49 (Node versions, 0100): "What is your recommendation in terms of how inconvenient or convenient it will be for the end user?" Not a choice yet. The PM's recommendation changed to Node 24 and 26, for the end user's convenience; asked again as smooth-tiger-f3ac. With A: a small strand in 0100; 24 tested on Ubuntu per change, on Windows before a release.
 - 2026-12-24 07:36: the user on noisy-camel-i76n (0196/D, the message line on the programme card): "I would only show the cue information if it is alarming and not show it in normal case, not to crowd the card space. For example, if everything is normal and number of queued message is under threshold, then we show nothing. Only if there is Qed messages over the threshold we can start showing it as you propose". The PM reads: nothing at or under the worklist threshold (10), waiting and still to do counted together; above it form A, the sentence; no second warning. 0196 was the first in the line that can go on: taken, Go sent in a fresh session.
+- 2026-12-24 07:37: the user on smooth-tiger-f3ac: "A. Node 24 and 26 (recommended)". 0100 gets a small strand for it (before 0100/F); 24 on Ubuntu for every PR, Windows with 24 before a release (a step for P40 · 0102). Told the coordinator: brief now, no launch until the Go.
