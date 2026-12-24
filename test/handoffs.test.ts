@@ -3,7 +3,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -415,4 +415,168 @@ test("what braid handoff refuses: a strand, an unknown braid, a moment that is n
   refused(["0002", "--moment", "limit"], /--moment and --thread go with --file/);
   assert.equal(readFileSync(file, "utf8"), "x\n", "the given file is left alone");
   assert.equal(git(w.root, "ls-remote", w.remote, "refs/heads/braid-requests"), "");
+});
+
+/** The names in `.braid/unsent/`, where a text waits until it is sent. */
+const unsent = (root: string): string[] => {
+  const dir = join(root, ".braid", "unsent");
+  return existsSync(dir) ? readdirSync(dir).sort() : [];
+};
+/** The names of the hand-offs and checkpoints `braid handoff` printed, in their order. */
+const printed = (root: string, number: string): string[] => [...handoffCommand(root, [number]).matchAll(/^Read from: \S+ {2}\S*\/(\S+\.md)$/gm)].map((m) => m[1] ?? "");
+/** A checkpoint of `item` on the record, at this second of 2026-12-24 10:00 UTC. */
+const checkpointAt = (root: string, second: number, item: string, text: string): string =>
+  H.sendHandoff(root, { number: item.slice(0, 4), item, moment: "checkpoint", thread: WORKER, text, at: new Date(Date.UTC(2026, 11, 24, 10, 0, second)) });
+const checkpointName = (second: number): string => `2026-12-24T10000${second}Z-checkpoint.md`;
+
+test("a checkpoint that quotes another item's heading, as its own first line or with the opening lines, hides no item's newest checkpoint", () => {
+  const w = world();
+  checkpointAt(w.root, 0, "0001/A", "A's own.");
+  checkpointAt(w.root, 1, "0001/B", "B's own.");
+  checkpointAt(w.root, 2, "0001", "# Checkpoint 0001/B\n\nIt is done.");
+  assert.deepEqual(printed(w.root, "0001"), [0, 1, 2].map(checkpointName));
+  checkpointAt(w.root, 3, "0001", `As A wrote:\n\n${recordText(w, "0001", checkpointName(0))}\n\nIt is done.`);
+  assert.deepEqual(printed(w.root, "0001"), [0, 1, 3].map(checkpointName));
+});
+
+test("one file with the checkpoints of two offline machines counts for both items, and only until each has a newer one", () => {
+  const w = world();
+  git(w.worker, "remote", "set-url", "origin", join(w.root, "no-such-remote"));
+  assert.match(checkpointAt(w.worker, 0, "0001/B", "B's, offline."), /, not pushed\)/);
+  assert.match(checkpointAt(w.root, 0, "0001/A", "A's, online."), /, pushed\)/);
+  git(w.worker, "remote", "set-url", "origin", w.remote);
+  checkpointAt(w.worker, 5, "0001", "The goal's.");
+  assert.deepEqual(printed(w.root, "0001"), [0, 5].map(checkpointName));
+  const out = handoffCommand(w.root, ["0001"]);
+  assert.ok(out.includes("A's, online.") && out.includes("B's, offline."), out);
+  checkpointAt(w.root, 6, "0001/A", "A's later.");
+  assert.deepEqual(printed(w.root, "0001"), [0, 5, 6].map(checkpointName), "B's newest is still in the joined file");
+  checkpointAt(w.root, 7, "0001/B", "B's later.");
+  assert.deepEqual(printed(w.root, "0001"), [5, 6, 7].map(checkpointName));
+});
+
+test("braid handoff prints a hand-off another clone just pushed on the braid's branch, and says when that branch was read as last fetched", () => {
+  const w = world();
+  at("2026-12-04T10:00:00.000Z", () => write(w.root, "0002", "from the record\n"));
+  const elsewhere = (day: string, text: string) => w.workerCommit("braid/0002-story", `braids/0002-story/handoffs/2026-12-${day}T1630Z-daily.md`, text);
+  elsewhere("05", "pushed elsewhere\n");
+  assert.match(handoffCommand(w.root, ["0002"]), /^Read from: origin\/braid\/0002-story {2}\S+\/2026-12-05T1630Z-daily\.md\n\npushed elsewhere\n$/);
+  // The record is fetched, but this clone can't move its copy of the branch.
+  elsewhere("06", "pushed later\n");
+  const folder = join(w.root, ".git", "refs", "remotes", "origin", "braid");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "0002-story.lock"), "");
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: the branches of braid 0002 couldn't be fetched \(.+\); braids\/0002-story\/handoffs\/ on origin\/braid\/0002-story was read as last fetched, and a newer hand-off may exist\nRead from: [^]*pushed elsewhere\n$/);
+  rmSync(join(folder, "0002-story.lock"));
+  assert.match(handoffCommand(w.root, ["0002"]), /^Read from: [^]*pushed later\n$/);
+  elsewhere("07", "pushed last\n");
+  git(w.root, "remote", "set-url", "origin", join(w.root, "no-such-remote"));
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: \S+ couldn't be fetched \(.+\); read from its copy here and braids\/0002-story\/handoffs\/ on origin\/braid\/0002-story as last fetched, and a newer hand-off may exist\nRead from: [^]*pushed later\n$/);
+});
+
+test("a piped hand-off or checkpoint is kept when the process ends inside the write, or while a checkpoint fetches", async () => {
+  const child = join(scratch, "ends.mjs");
+  const dist = (path: string) => JSON.stringify(new URL(`../dist/${path}`, import.meta.url).href);
+  writeFileSync(
+    child,
+    `import { spyOnGit } from ${dist("braids/gitio.js")};
+import { handoffCommand } from ${dist("commands/handoff.js")};
+import { logEntry } from ${dist("commands/logs.js")};
+const [root, last, command, ...args] = process.argv.slice(2);
+spyOnGit((git) => {
+  if (git[0] === last) process.exit(7);
+});
+process.stdout.write(command === "handoff" ? handoffCommand(root, args, root, {}) : logEntry(root, root, args, {}));
+`,
+  );
+  /** Runs the command in a process that ends right before its first `git <last>`. */
+  const ends = (root: string, last: string, ...command: string[]): void => {
+    const r = spawnSync(process.execPath, [child, root, last, ...command], { cwd: root, encoding: "utf8", input: "piped text\n" });
+    assert.equal(r.status, 7, `${r.stdout}${r.stderr}`);
+  };
+  const kept = (root: string, count: number): void => {
+    assert.equal(unsent(root).length, count);
+    for (const name of unsent(root)) {
+      assert.equal(readFileSync(join(root, ".braid", "unsent", name), "utf8"), "piped text\n");
+    }
+  };
+  const w = world();
+  ends(w.root, "push", "handoff", "0002", "--file", "-");
+  kept(w.root, 1);
+  assert.equal(git(w.root, "ls-remote", w.remote, `refs/heads/${Rec.REQUESTS_BRANCH}`), "", "nothing was sent");
+  const { root } = (await handedOver("0002")).w;
+  ends(root, "fetch", "log", "0002", "--checkpoint", "--file", "-");
+  kept(root, 1);
+  ends(root, "push", "log", "0002", "-", "--checkpoint");
+  kept(root, 2);
+});
+
+test("a text is kept only until it is safe: sent, committed offline, or staged in the item's log", async () => {
+  const { root } = (await handedOver("0002")).w;
+  /** What the command said, and how many texts were kept while it ran. */
+  const during = (run: () => string): [string, number] => {
+    let most = 0;
+    Gitio.spyOnGit(() => void (most = Math.max(most, unsent(root).length)));
+    try {
+      return [run(), most];
+    } finally {
+      Gitio.spyOnGit(undefined);
+    }
+  };
+  const safe = (run: () => string, said: RegExp, count = 1): void => {
+    const [out, most] = during(run);
+    assert.match(out, said);
+    assert.equal(most, count);
+    assert.deepEqual(unsent(root), []);
+  };
+  safe(() => write(root, "0002", "text\n"), /^Hand-off of 0002: .*, pushed\)\n$/);
+  safe(() => logEntry(root, root, ["0002", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0002: .*, pushed\)\n/);
+  safe(() => logEntry(root, root, ["0001", "Done: x.", "--checkpoint"], {}), /^Logged 0001: .*\(staged, not committed\)\n$/);
+  safe(() => logEntry(root, root, ["0001", "Found: x"], {}), /^Logged 0001: /, 0);
+  git(root, "remote", "set-url", "origin", join(root, "no-such-remote"));
+  safe(() => write(root, "0002", "text\n"), /^Hand-off of 0002: .*, not pushed\)\nwarning: /);
+  // An entry that is in the log needs no copy, though the command fails after it.
+  assert.throws(() => logEntry(root, root, ["0001", "Done: y.", "--checkpoint", "--commit"], {}), (error: Error) => /^committed \S+ locally, but the push failed/.test(error.message) && !error.message.includes("kept"));
+  assert.deepEqual(unsent(root), []);
+  writeFileSync(join(root, "other.txt"), "x\n");
+  git(root, "add", "other.txt");
+  assert.throws(() => logEntry(root, root, ["0001", "Done: z.", "--checkpoint", "--commit"], {}), /other changes are staged [^]*The text is kept in /);
+  assert.equal(unsent(root).length, 1);
+});
+
+test("a kept file that can't be removed is only a warning, and a text that can't be kept is still sent", () => {
+  const a = world().root;
+  // The kept file becomes a folder during the write, so removing the file fails.
+  Gitio.spyOnGit((args: readonly string[]) => {
+    for (const name of args[0] === "push" ? unsent(a) : []) {
+      rmSync(join(a, ".braid", "unsent", name));
+      mkdirSync(join(a, ".braid", "unsent", name));
+    }
+  });
+  try {
+    assert.match(write(a, "0002", "text\n"), /^Hand-off of 0002: .*, pushed\)\nwarning: the text is saved, but its copy \S.* can't be removed \(.+\)\n$/);
+  } finally {
+    Gitio.spyOnGit(undefined);
+  }
+  const b = world().root;
+  mkdirSync(join(b, ".braid"), { recursive: true });
+  writeFileSync(join(b, ".braid", "unsent"), "a file where the folder goes\n");
+  assert.match(write(b, "0002", "text\n"), /^Hand-off of 0002: .*, pushed\)\n$/);
+  assert.throws(() => write(b, "0002", "Ask Robinvale\n"), /Robinvale[^]*The text could not be kept in a local file either \(.+\)$/);
+});
+
+test("braid log --checkpoint for an item that isn't here keeps the piped text and says where", () => {
+  const { root } = world();
+  const cli = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), ...args], { cwd: root, encoding: "utf8", input: "piped text\n" });
+  const r = cli("log", "0099", "--checkpoint", "--file", "-");
+  assert.equal(r.status, 1, r.stderr);
+  const [, kept = "", again = ""] = /^error: no braid 0099\. The text is kept in (.+?); fix it there and send it with: braid log <id> --checkpoint --file "(.+)"\s*$/.exec(r.stderr) ?? assert.fail(r.stderr);
+  assert.equal(again, kept);
+  assert.equal(readFileSync(kept, "utf8"), "piped text\n");
+  assert.throws(() => logEntry(root, root, ["0001/Z", "text", "--checkpoint"], {}), /^\S*Error: no strand 0001\/Z\. The text is kept in /);
+  assert.equal(unsent(root).length, 2);
+  // Nothing to keep: a plain entry, as before, and a checkpoint without a text.
+  assert.throws(() => logEntry(root, root, ["0099", "text"], {}), /no braid 0099$/);
+  assert.throws(() => logEntry(root, root, ["0099", "--checkpoint"], {}), /no braid 0099$/);
+  assert.equal(unsent(root).length, 2);
 });

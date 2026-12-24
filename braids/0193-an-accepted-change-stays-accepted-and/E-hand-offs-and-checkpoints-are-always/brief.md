@@ -68,3 +68,11 @@ Expected size: about 160 lines in 6 files, two thirds of them tests.
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Tests first, pushed alone to a draft PR, so CI shows which fail on the code before this strand; then the code in a second push.
+2. `src/braids/handoffs.ts`: `checkpointsIn` counts the file's first line, and a later heading only with its opening lines and the time in the file's own name: two machines share one file only when they took the same name, and a quoted checkpoint is always older. `fetchBraid`, taken out of `waits`, is the shared fetch. `orKeep` keeps the text before it calls `send`, and removes the copy when `send` returns or says the text is safe.
+3. `src/commands/handoff.ts`: `printNewest` fetches the braid's branches after the record and names a failed fetch in the note.
+4. `src/commands/logs.ts`: the text is read first; a checkpoint runs as a whole inside `orKeep`, so an unknown item, the fetch and the write all keep it, and an appended log entry lets it go.
+5. `docs/cli.md`, `docs/braids-format.md`, `docs/decisions.md` (D0193.1), `braid help`; `docs/board.md` checked.
