@@ -82,9 +82,9 @@ Expected size: about 350 lines in 9 files.
   Proof: a test that counts the writes and one that fails the write once after the merge.
 - [ ] Signed in, `launch --child` and `review` start no `t3` process, and record the same as over the command line
   Proof: tests of both ways, and of T3 unread against a thread T3 doesn't know.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
