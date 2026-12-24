@@ -1,0 +1,19 @@
+{
+  "code": "q-y660",
+  "item": "0097",
+  "kind": "question",
+  "text": "Windows CI of 0097/P (braid status reads GitHub and T3 side by side), #791; then its Ubuntu job, which failed by chance, is run again",
+  "words": "proud island",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T07:42:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T07:17:51.559Z",
+      "by": "coordinator"
+    }
+  ]
+}
