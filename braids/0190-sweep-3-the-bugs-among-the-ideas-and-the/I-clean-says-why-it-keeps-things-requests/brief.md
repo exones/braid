@@ -39,13 +39,20 @@ Expected size: 3 entries, about 3 h of work by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 3 ids to a commit, or to a reason and a new verdict.
 - [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, each with what the old code printed or did instead and the line that did it; CI runs them green.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. xvkk: in `pmOfBraid`, after the brief's line and the sprinter record, read the line from the briefs of unmerged `plan/` branches that change this braid's brief (`openPlanCopies`, src/braids/branches.ts). Last in the order, so no answer given today changes.
+2. meog(3): in `forwardCommand`'s "already the user's" answer, name them all when asked by id. `forwardTarget` stays as it is.
+3. kkky(6): print the release of everything's usage-limit line after a single release, from one helper.
+4. One commit each, a test each, docs, type check, one PR.
