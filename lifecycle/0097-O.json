@@ -6,6 +6,13 @@
       "at": "2026-12-23T22:39:27.166Z",
       "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
       "branch": "braid/0097/O-a-signed-in-t3-read-ends-in-seconds-in-a"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-24T00:55:57.986Z",
+      "pr": 750,
+      "merge": null,
+      "thread": null
     }
   ]
 }
