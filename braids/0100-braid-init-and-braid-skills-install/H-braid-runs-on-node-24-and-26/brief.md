@@ -47,7 +47,7 @@ Expected size: about 200 lines in 14 files, most of them ranges, tests and CI.
 
 ## Plan
 
-- Floor: **24.2.0**. `import.meta.main`, which starts the CLI (`src/cli.ts`), came in 24.2.0; on 24.0 and 24.1 braid would exit 0 and do nothing. The other recent features in use are older: `node:sqlite` without a flag (23.4), its `timeout` option and `location()` (24.0), type stripping by default for the tests (23.6). The packages need 22.13 at most. A full Ubuntu run on exactly 24.2.0 proves it; if it fails there, the floor moves up and this line says why.
+- Floor: **24.2.0**. `import.meta.main`, which starts the CLI (`src/cli.ts`), came in 24.2.0; on 24.0 and 24.1 braid would exit 0 and do nothing. The other recent features in use are older: `node:sqlite` without a flag (23.4), its `timeout` option and `location()` (24.0), type stripping by default for the tests (23.6). The packages need 22.13 at most. Full runs on exactly 24.2.0 proved it, after two fixes in the code (plain SQL parameters; a link removed with `unlinkSync`).
 - `engines`: `>=24.2.0 <25 || >=26.13.0 <27`, read by `src/node-check.ts`, `Install-Skills.ps1`, `Install-NodeToolchain.ps1` and npm. Both lines in words: "24 (24.2.0 or newer) or 26 (26.13.0 or newer)".
 - Verify on 24: the toolchain selection stays on 26 by default; `BRAID_NODE_LINE=24` takes a supported 24 from `PATH` or stops, so a job can't run on another Node.js unnoticed.
 - CI: the `verify` job gets a `node` dimension (26, 24); Windows on 24 only on `workflow_dispatch`.
@@ -55,21 +55,21 @@ Expected size: about 200 lines in 14 files, most of them ranges, tests and CI.
 
 ## Completion
 
-- [ ] On Node 24 the whole `verify:full` passes on Ubuntu and Windows: Node tests, Pester, the package check
+- [x] On Node 24 the whole `verify:full` passes on Ubuntu and Windows: Node tests, Pester, the package check
   Proof: the new Ubuntu job on the PR and one hand-started Windows run on the same code, both on 24, with their test counts next to those on 26; a skipped suite is named with why. It fails when a job runs on another Node.js: each log prints the version.
-- [ ] The floor is the lowest 24.x that works, with the reason in this brief
+- [x] The floor is the lowest 24.x that works, with the reason in this brief
   Proof: one full run on Ubuntu with exactly the floor version, and what rules out a lower one: the feature and the version it came in, or a failing run.
-- [ ] `braid` and `Install-Skills.ps1` accept and refuse the same versions, with a line that names both
+- [x] `braid` and `Install-Skills.ps1` accept and refuse the same versions, with a line that names both
   Proof: tests on both with 22, just under the floor, the floor, 25, 26.12.9, 26.13.0 and 27; the `node floor` jobs show the line on 18 and 22.
-- [ ] The packed braid goes from an empty folder to a planned braid on Node 24
+- [x] The packed braid goes from an empty folder to a planned braid on Node 24
   Proof: the first run on Ubuntu with 24, green on the PR; before the change it stops with 0100/C's line.
 - [ ] Today's checks on 26 are unchanged
   Proof: both `verify` jobs keep their names and steps, and pass on the PR.
-- [ ] report.md has the release step for 0102 (Release candidate): how to start the Windows run with 24, and what must be green
+- [x] report.md has the release step for 0102 (Release candidate): how to start the Windows run with 24, and what must be green
   Proof: the text in report.md, and the hand-started run it was tried with.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
