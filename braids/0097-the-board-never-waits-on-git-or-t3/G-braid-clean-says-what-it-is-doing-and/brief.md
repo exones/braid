@@ -3,8 +3,8 @@ id: '0097/G'
 title: "braid clean says what it is doing and stops a stuck step"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ["0097/B"]
-order: 45
+dependencies: ['0097/B']
+order: 54
 ---
 
 ## Goal
@@ -27,6 +27,8 @@ Expected size: about 200 lines in 5 files.
 - A folder delete has no total limit. After about 2 minutes in which nothing more was deleted it stops, keeps the git record, and prints that the same command finishes it.
 - For that to be true, braid deletes the checked folder itself in a fixed order: the checks as today, then the folder's `.git` file, then the rest, then the record. A stop at any point after the checks then leaves the state 0097/B finishes. A worktree with submodules can't be finished that way today: keep `git worktree remove` for it, or say in report.md what was chosen and why.
 - `src/commands/clean.ts`: `memoT3` and `noting` pass the runner's options (`signal`) on; today they drop them, so a `t3` process already running isn't stopped when the T3 read hits its limit (0097/I's review).
+- The T3 answers a dry run got over the sign-in are kept when the 20 s budget runs out, and no thread is asked twice; today they are thrown away and the `t3` command line starts over (`readSignedIn` in `src/t3/read.ts`; found by the worker of #732). The reads of recorded threads after it get a total limit too. Each checkout kept because its thread wasn't reached is named with that reason, never silently (the PM, 2026-12-23).
+- From the live check of #732 (the PM, 2026-12-23): `docs/cli.md` says a link counts "whatever it points at", which isn't true for a new folder that holds only a junction; correct the sentence to what the code does. T3 calls already running when clean's 60 s limit is reached add up to 28 s: they end at the limit too.
 - Shared: `src/braids/remove-worktree.ts` (clean, and every other caller of `removeWorktree`).
 
 ## Already decided
@@ -37,7 +39,7 @@ Expected size: about 200 lines in 5 files.
 
 ## Out of scope
 
-- m735 and cfys; the T3 read itself (0097/A, 0097/B), except that its running `t3` process is stopped at the limit.
+- m735 and cfys; the T3 read itself (0097/A, 0097/B), except its limits and what it keeps when one is hit, as above.
 
 ## Completion
 
@@ -47,13 +49,15 @@ Expected size: about 200 lines in 5 files.
   Proof: tests with a hanging git and a hanging push, limit shortened; the item's checkout, branch and record are still there after the hung read, and the next run finishes after the hung push.
 - [ ] A `t3` process still running when clean's T3 read hits its limit is stopped
   Proof: a test with a T3 runner double that never answers sees its `signal` aborted at the shortened limit; it fails with today's wrappers.
+- [ ] When T3's budget runs out, clean uses the answers it has, asks no thread twice, and names each checkout it keeps because its thread wasn't reached
+  Proof: a test with more recorded threads than the shortened budget covers: the answered ones are judged, the rest are named with that reason, and the calls are counted.
 - [ ] A folder delete that keeps deleting is never stopped; one without progress stops after the limit, and the same command finishes it
   Proof: tests on a temp repo: a slow delete that outlasts the limit completes; a stuck one stops with the message and the git record kept, and a second clean removes the folder, the record and the local branch. The stop is tried right after `.git` is deleted and in the middle of the folder.
 - [ ] No folder with work is deleted that clean keeps today
   Proof: the existing tests of `remove-worktree.ts` and clean pass unchanged, except those that name the old progress text; a test shows `.git` is deleted only after every check passed.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI runs of the PR's head, linked in report.md.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

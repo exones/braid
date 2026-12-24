@@ -103,11 +103,11 @@ test("plain braid list is unchanged and list --open refuses other arguments", ()
   assert.equal(braid(root, "list", "--open", "x").status, 1);
 });
 
-test("braid new ends with the count of open braids, itself excluded", () => {
+test("braid new prints the braid it made and no count of the open ones", () => {
   const root = fixture();
   const r = braid(root, "new", "Fresh", "--no-fetch");
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, "Created 0005 braids/0005-fresh\nOpen braids: 3 (braid list --open)\n");
+  assert.equal(r.stdout, "Created 0005 braids/0005-fresh\n");
 });
 
 test("a failed fetch warns and goes on with what is local", () => {
@@ -288,13 +288,4 @@ test("braid new and braid edit set related like --dep; none clears it; strands a
   r = braid(root, "new", "Linked", "--related", "2", "--no-fetch");
   assert.equal(r.status, 0, r.stderr);
   assert.match(readFileSync(join(root, "braids/0005-linked/brief.md"), "utf8"), /\nrelated: \['0002'\]\n/);
-});
-
-test("braid new's count reads each braid as list --open does: a story Done only from its merged PR isn't counted (0075/B)", async () => {
-  const root = fixture();
-  const { openBraidsLine } = (await import(new URL("../dist/commands/braids.js", import.meta.url).href)) as { openBraidsLine: (root: string, gh: (r: string, a: readonly string[]) => { status: number; stdout: string; stderr: string }) => string };
-  const prs = [{ number: 9, url: "u/9", state: "MERGED", headRefName: "braid/0003-b", headRefOid: "a".repeat(40), baseRefName: "main", mergedAt: "2026-11-24T10:00:00Z" }];
-  const gh = () => ({ status: 0, stdout: JSON.stringify(prs), stderr: "" });
-  assert.equal(openBraidsLine(root, gh), "Open braids: 2 (braid list --open)\n");
-  assert.equal(openBraidsLine(root, () => ({ status: 1, stdout: "", stderr: "no gh" })), "Open braids: 3 (braid list --open)\n", "without GitHub, stored statuses");
 });

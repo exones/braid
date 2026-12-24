@@ -81,7 +81,7 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
     setBusy(true);
     setError(null);
     try {
-      await postAction("hold", { project, ...body, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
+      await postHold({ project, ...body, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
       setOpen(false);
       setWords("");
       setWaits("");
@@ -110,6 +110,30 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
       </Shell>
     </Dialog.Root>
   );
+}
+
+/**
+ * Sends `hold` and shows what the server says of it: the braids GitHub didn't answer for, held as if open. `label` (the project)
+ * leads the toast where one button sends for several.
+ */
+export async function postHold(body: { readonly project: string } & Record<string, unknown>, label?: string): Promise<void> {
+  const out = await postAction<{ text?: string }>("hold", body);
+  if (out.text !== undefined && out.text !== "") {
+    toast(label === undefined ? out.text : `${label}: ${out.text}`);
+  }
+}
+
+/**
+ * Sends `go` and shows what the server says of it (a finished braid's hold cleared, places in the line), `otherwise` when it says
+ * nothing. Every button that releases a hold goes through here.
+ */
+export async function postGo(body: { readonly project: string } & Record<string, unknown>, { label, otherwise }: { readonly label?: string; readonly otherwise?: string } = {}): Promise<GoReply> {
+  const out = await postAction<GoReply>("go", body);
+  const said = out.text !== undefined && out.text !== "" ? out.text : otherwise;
+  if (said !== undefined) {
+    toast(label === undefined ? said : `${label}: ${said}`);
+  }
+  return out;
 }
 
 /** What the server's Go answered: who was told and whose send failed. */
@@ -165,10 +189,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, f
     setBusy(true);
     setError(null);
     try {
-      const out = await postAction<GoReply>("go", { project, ...b });
-      if (out.text !== undefined && out.text !== "") {
-        toast(out.text);
-      }
+      const out = await postGo({ project, ...b });
       goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [], stillHeld: out.stillHeld ?? [] });
       refresh();
       if ((out.failed ?? []).length > 0) {
@@ -422,8 +443,7 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
     setBusy(true);
     setError(null);
     try {
-      const out = await postAction<GoReply>("go", { project: braid.project, ...body });
-      toast(out.text !== undefined && out.text !== "" ? out.text : `${braid.id}: go sent`);
+      await postGo({ project: braid.project, ...body }, { otherwise: `${braid.id}: go sent` });
       setOpen(false);
       refresh();
     } catch (e) {

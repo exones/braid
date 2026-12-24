@@ -10,6 +10,7 @@
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
 // A folder that isn't at its place isn't removed: git's record of it goes only when nothing depends on it, and the line says it was gone (0088/S).
 // A folder a T3 thread has, idle or not, always stays (`heldByThread`, `heldNow`; src/t3/thread-folders.ts, 0088/K).
+import { requireAnswered } from "../board/ghfailure.js";
 import { finished } from "../braids/brief.js";
 import { GIT_MAX_BUFFER, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
@@ -993,6 +994,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
     if (w.github.status.state !== "ok") {
       throw new UsageError(`GitHub could not be read (${w.github.status.reason}); merged PRs can't be told, nothing was cleaned`);
     }
+    requireAnswered(w.github);
     const braidBranch = w.refs.find((r) => r.number === number && r.letter === null);
     const items = [
       { id: number, letter: null as string | null, card: w.card },

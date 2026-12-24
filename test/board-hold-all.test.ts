@@ -134,8 +134,9 @@ function board(projects: readonly { name: string; root: string; t3: () => any }[
 }
 
 const record = (root: string, braid: string) => loadPauses(root).pauses.find((p: any) => p.braid === braid);
-const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 1, stdout: "", stderr: "no gh" }))(body, () => boardOf(root, t3, at));
-const noGh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+const press = (root: string, t3: any, body: object, at: Date = NOW) => holdAction(root, () => at, () => ({ status: 0, stdout: "[]", stderr: "" }))(body, () => boardOf(root, t3, at));
+/** GitHub answers, with no PR. */
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 const go = (root: string, run: any, t3: any, body: object, at: Date = NOW) => goAction(root, run, () => t3, () => at, noGh)(body, () => boardOf(root, t3, at));
 const goAll_ = (root: string, run: any, t3: any) => go(root, run, t3, { all: true });
 /** The hold a braid has now, whatever it is read from: its own, its programme's or Hold all's. */
@@ -444,7 +445,7 @@ for (const how of ["the board", "braid pause --all"] as const) {
     if (how === "the board") {
       await press(root, t3, { all: true, words: "restart" });
     } else {
-      const out = await pauseAllCommand(root, ["--all", "--hold", "restart"], { gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), t3: run.run, now: NOW });
+      const out = await pauseAllCommand(root, ["--all", "--hold", "restart"], { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: run.run, now: NOW });
       assert.match(out, /held by their programme too: 0061: that hold stays after Go all/);
     }
     const answered = new Set<string>();
@@ -558,15 +559,20 @@ test("a braid under Hold all is never resumed, woken or nudged, and Start is off
   assert.match(todo.start.reason, /Hold all is on/);
   const src = { repo: "repo", braids: () => loadLiveBraids(root), github: () => GH, t3: () => Promise.resolve(quiet), signals: (g: any) => readSignals(root, g), plans: () => readPlans(root), start: () => readStartContext(root) };
   await assert.rejects(startAction(src, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
+  // A hold needs no PR: it is named before GitHub's silence (0097/M).
+  const silent = { ...src, github: () => ({ status: { state: "unavailable", reason: "gh failed: HTTP 502" }, prs: new Map() }) };
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: Hold all is on/);
   goAll(root);
   assert.equal((await boardOf(root, quiet)).braids.find((c: any) => c.id === "0064").start.reason, null);
+  holdBraid(root, "0064", { words: "stop", who: "user", waitsFor: null, thread: "", at: later(130) });
+  await assert.rejects(startAction(silent, root, t3.run)({ id: "0064" }), /Start: 0064 is held; Go releases it/);
 });
 
 test("braid pause --all holds what the board would and braid resume --all-holds releases only that", async () => {
   const root = project();
   holdBraid(root, "0062", { words: "older", who: "user", waitsFor: null, thread: "", at: later(-60) });
   const t3 = fakeT3();
-  const opts = { t3: t3.run, gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), now: NOW };
+  const opts = { t3: t3.run, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), now: NOW };
   const out = await pauseAllCommand(root, ["--all", "--hold", "restart", "--waits-for", "T3"], opts);
   assert.match(out, /Hold all: held 0061, 0064 \(“restart”; waits for T3\)/);
   assert.match(out, /already held, they keep their own hold and Hold all holds them too: 0062/);
@@ -819,7 +825,7 @@ function elsewhere(root: string, body: string): { thread: string; input: string 
       if (a[1] === "send") { sends.push({ thread: a[2], input: input ?? "" }); return { status: 0, stdout: "{}", stderr: "" }; }
       return a[1] === "list" ? { status: 0, stdout: "[]", stderr: "" } : { status: 1, stdout: "", stderr: "not here" };
     };
-    const gh = () => ({ status: 1, stdout: "", stderr: "no gh" });
+    const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
     ${body}
     writeFileSync(${JSON.stringify(out)}, JSON.stringify(sends));
   `;
