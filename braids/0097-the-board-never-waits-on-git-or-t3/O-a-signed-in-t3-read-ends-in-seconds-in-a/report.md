@@ -76,10 +76,20 @@ Needs the user: none
 
 - The type check passes: `npm run typecheck`, exit 0, on the final code.
 - T3's settle and paging rules: the files of `pingdotgg/t3code` at `c81ca3970` named above, read.
+- CI is green on the final code, head `34b9bb898` (run [51466345559](https://github.com/exones/braid/actions/runs/51466345559); the commit after it changes only this item's folder in `braids/`), each job's log read once:
+  - [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51466345559/job/159044124081): 2314 tests, 2310 passed, 0 failed, 4 skipped; Pester 193 passed, 0 failed, 2 skipped.
+  - [verify (windows-latest)](https://github.com/exones/braid/actions/runs/51466345559/job/159044123371): 2314 tests, 2313 passed, 0 failed, 1 skipped; Pester 195 passed, 0 failed.
+- At most 15 list pages per command with 2000 threads, and no old record of another braid read: the test "in a project of 2000 threads of which 20 work" passed in both jobs.
+- `list --open` signed in: "signed in, braid list --open starts no t3 process and marks the same braids stale as over the command line" passed in both jobs.
+- Same agents both ways: "the signed-in read finds what the command line finds" compares the agents (depth two, recorded and not, settled and not), and the agent-state tables of `test/support/agent-states.ts` passed by the command line and signed in. The tables compare each command's answer; one cell differs on purpose (a finished child whose read is refused).
+- A list that is cut short or doesn't add up: "a list with a page missing, or a total that is larger than its rows, is no answer" (with `accept` refusing) and "a thread list that doesn't end after 100 pages is no answer" passed in both jobs.
+- A read out of time: "a signed-in read that runs out of time says how many pages and rows it got" passed in both jobs.
 
 ## Assumed or not checked
 
-- not checked: any test. No test ran here; CI's full suite on PR #750 is the proof.
+- not checked: any test on this computer; CI's runs above are the proof.
+- not checked: that the 2000-thread test fails on `main`, which its Completion box's proof names; it was not run there, so the box stays open.
+- inferred: `launch` and `clean --yes` over a list that is cut short or doesn't add up do what they do today, since the signed read then gives no answer to every command alike; the tests with such lists run `accept`.
 - inferred, not run: the new tests of fix round 1 fail on b5910bf22 (read through: the recorded thread in another project was taken as idle, the archived sprinter as a coordinator, the changing settled `total` sent the board to the command line).
 - Changed test expectation, `test/clean-item.test.ts` (whole-project dry run): `gone-1` and `gone-2` are read by id once, not twice. The read that dropped out is the first one of the command's world read, for a record no list names; the lists of all projects now prove such a thread doesn't work, and `clean` still asks each by id before it drops the record.
 - assumed: the installed T3 settles and lists as that source does.
