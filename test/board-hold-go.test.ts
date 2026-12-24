@@ -265,6 +265,7 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   // reviewer go on, or they would wait for a resume message that never comes (review of 0086/E).
   const textOf = (thread: string) => x.t3.sends.find((s) => s.thread === thread)?.input ?? "";
   assert.match(textOf(WORK), /stays paused for claude until its resume message/);
+  // The old go text said "It is back in the queue of pm/p", naming no braid.
   assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. Braid 0061 is back in the queue of pm/p at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.equal(textOf(REV), "Go from the user: braid 0061's hold is released. Continue 0061/A from your checkpoint.");
   assert.match(textOf(PM), /0061 stays paused for claude until its resume\./);
