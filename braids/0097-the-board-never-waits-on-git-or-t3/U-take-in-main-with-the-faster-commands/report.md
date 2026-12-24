@@ -25,14 +25,14 @@ PR: https://github.com/exones/braid/pull/799. **Merge with a merge commit, never
 | `src/commands/clean.ts`, reset at the start | both. |
 | `src/commands/clean.ts`, end of the run | both: #706's `finish` as it is, then 0097/P's rule that the cleanup request is left as it is while a thread is unasked, with #706's arguments to `ask`. |
 | `src/commands/handoff.ts` | `main`'s (0193/A's command). 0097/D's asynchronous `newestHandoff` there is gone; see below. |
-| `src/board/valve.ts`, `repoHandoffs.coordinator` | a new `newestHandoffName` (`src/braids/handoffs.ts`): the record branch and the braid's own files as `readHandoffs` reads them, read without blocking. |
+| `src/board/valve.ts`, `repoHandoffs.coordinator` | a new `newestHandoffName` (`src/braids/handoffs.ts`): the record branch and the braid's own files, with `readHandoffs`'s names and order, read without blocking. It finds the braid with `loadLiveBraidsAsync`, which doesn't read `plan/` branches (under For later items). |
 | `docs/decisions.md`, D0097.2 | both sides' sentences; no text of either is left out. |
 
 ## Joins past the conflicts
 
 Both are places where keeping and a rule of the other side met; the side that keeps stands.
 
-- **`clean`'s second ask** (`src/commands/clean.ts`, `again`). #706 asks a thread T3 didn't answer for once more, past 0097/P's limit: after a failed sign-in the whole-project run could start a `t3` process for each. It now counts against the same limit. A thread it then doesn't ask stays unanswered and its checkout stays.
+- **`clean`'s second ask** (`src/commands/clean.ts`, `again`). #706 asks a thread T3 didn't answer for once more, past 0097/P's limit: after a failed sign-in the whole-project run could start a `t3` process for each. It now counts against the same limit. A thread it then doesn't ask stays unanswered and its checkout stays. The new test in `beside-reads` covers it: by reading, not run, it fails without the join (the child is shown twice and the checkout goes) and with the wrappers swapped to `budgetedT3(noting(…))` (the refused ask isn't marked unanswered, so the checkout goes).
 - **A queued or starting thread under the limit** (`src/board/t3.ts`, `readFresh`). 0097/P answered a listed thread that doesn't work by its row. #706 counts queued, preparing and starting as live, and T3 saying it has no such thread is then a contradiction, which the row can't show. Such a thread is now shown, as #706 did in the signed-in read; `docs/cli.md` says so.
 - **Kept though a second read succeeds:** `clean` reads T3 a second time when it didn't answer (#706). Threads the first read left unasked keep holding their folders after a good second read, so less is removed than the second read alone would allow.
 
@@ -67,7 +67,7 @@ Checked and unchanged: `src/braids/gitio.ts` has #706's settings on every `git` 
 | --- | --- |
 | A refresh starts no synchronous `git`, `gh` or `t3` (0097/D) | `board-loop`, its hand-off reads included |
 | `status` reads GitHub and T3 side by side (0097/P) | `beside-reads` |
-| `clean` removes nothing that could still be needed; a disputed thread stays unsure (#706) | `main`'s `clean-*` tests, `lookup-bound`, `t3-memory-clean`; under the limit: `beside-reads` (the `clean` tests and the new queued-thread one) |
+| `clean` removes nothing that could still be needed; a disputed thread stays unsure (#706) | `main`'s `clean-*` tests, `lookup-bound`, `t3-memory-clean`; under the limit: `beside-reads` (the `clean` tests, the second-ask one among them, and the queued-thread one) |
 | Push first, fetch when refused (0191, 0097/N) | `record-move`, `record-trips`, `requests-record` (`main`'s, unchanged) |
 | Hand-off command and valve as on `main`, valve without blocking (0193) | `handoffs`, `board-valve`, `board-loop` |
 
@@ -75,7 +75,7 @@ No test of either side is dropped, and no assertion is changed. Changed:
 
 - `beside-reads`, "removes a child's checkout when its unasked parent is recorded elsewhere" and its "keeps" twin: the child and the parent are now in the test's T3 database. #706 keeps a folder for a recorded child the database lacks; 0097/R did the same in `lookup-bound`.
 - `beside-reads`, "leaves the open cleanup request as it is": every recorded thread is in the database, and the thread `working` has stopped in this test. A running child keeps the item's branch without asking the user (#706), so the first run would open no request.
-- `beside-reads`, new: a queued listed thread is shown under the limit.
+- `beside-reads`, new: a queued listed thread is shown under the limit; `clean --yes` asks a thread a second time only within the limit.
 - `board-loop`, added to the refresh test: a hand-off on the record branch, read without blocking.
 
 ## Docs
@@ -88,6 +88,7 @@ No test of either side is dropped, and no assertion is changed. Changed:
 
 - The strands' own lists stand. 2026-12-24-gpmi is not touched.
 - `clean`'s reads that `main` added to a whole-project run (the second T3 read, the live list, T3's database) are not measured together with 0097/P's limit.
+- The board's size valve can miss a hand-off that `braid handoff` finds: `newestHandoffName` (`src/braids/handoffs.ts`) loads the braid with `loadLiveBraidsAsync`, while `readHandoffs` uses `loadKnownBraids`, which also reads `plan/` branches. For a braid that exists only on an unmerged `plan/` branch, the hand-off files in its own `handoffs/` folder are not seen; hand-offs on the record branch are. No asynchronous loader with that reach exists.
 
 Needs the user: none
 
@@ -103,9 +104,11 @@ Needs the user: none
 
 - Both are ancestors: `git merge-base --is-ancestor 8c34ba27 HEAD` and the same for f2293af10, exit 0.
 - The first merge has its first parent's tree: `git rev-parse 95bd7a3a5^{tree} 95bd7a3a5^1^{tree}` prints `d7d0013f86a5b23d585fa2fce936b6eb12e81d30` twice.
-- Type check and build: `npm run typecheck` exit 0 at `f45bccb80`'s code, `npm run build` exit 0 at `77dace8ba`'s source (`f45bccb80` adds only a test).
+- Type check and build: `npm run typecheck` exit 0 with the fix round's test added, `npm run build` exit 0 at `77dace8ba`'s source (only tests changed since).
 
 ## Assumed or not checked
 
-- not checked: any test. None ran on this computer; CI's run on the PR is the proof, and the two boxes that need it are open.
-- by reading: that a whole-project `clean` started more than 20 `t3` processes without the `again` join, and that the board's new wake steps block nothing.
+- not checked: any test. None ran on this computer.
+- not checked: CI was pending when the boxes "Every rule under Change holds" and "CI's full suite is green" were ticked, so that no commit follows a green run. Their proof is the PR's checks at its final head, and `braid accept` refuses the merge unless both are green.
+- by reading: that the second-ask test fails without the `again` join and with the wrappers swapped. No existing test reaches that line: in the "at most 20" test the read leaves threads unasked, and every record is skipped before the second ask.
+- by reading: that the board's new wake steps block nothing.

@@ -54,11 +54,11 @@ Expected size: about 200 lines changed beyond what the two sides bring, in 10 fi
   Proof: `git merge-base --is-ancestor 8c34ba27 HEAD` and the same for f2293af10, and the list in report.md. The first merge commit has the same tree as its first parent.
 - [x] Nothing of either side is lost
   Proof: report.md goes through 0097/T's table row by row and names where each kept part is at the head, and that `offthread` isn't there; the same for 0097/P's change; and `git diff f2293af10 HEAD` over `src`, `web` and `test` holds only 0097/D's kept parts, 0097/P's and this strand's own joins, listed by file.
-- [ ] Every rule under Change holds
+- [x] Every rule under Change holds
   Proof: per rule, the tests of both sides that show it, named in report.md, green in CI. No test of either side is dropped or loosened; each changed one is named with why.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes here, and CI's full suite is green on Windows and Ubuntu on the final code
+- [x] The type check passes here, and CI's full suite is green on Windows and Ubuntu on the final code
   Proof: `npm run typecheck`'s output, and the CI runs of the PR's head.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

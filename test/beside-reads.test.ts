@@ -512,3 +512,34 @@ test("under the limit a listed thread that is about to work is still shown: T3 m
   assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
   assert.ok(p.calls.includes(`show ${thread}`), p.calls.join(", "));
 });
+
+test("clean --yes asks a thread a second time only within the limit, and keeps its checkout when it can't (0088/G, 0097/P)", async () => {
+  const w = world();
+  merge(w);
+  const tag = projects++;
+  const shared = folder("child");
+  git(w.root, "worktree", "add", "-q", "--detach", shared, "origin/braid/0001/A-first");
+  const child = { id: "0001/A", thread: `again-${tag}`, at: "2026-12-01T00:00:00.000Z", folder: shared, branch: null };
+  const reviews = join(w.root, ".braid", "reviews.json");
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  writeFileSync(reviews, JSON.stringify([child]));
+  // T3's database has the child as a stopped subagent, so nothing but the unanswered second ask keeps the folder.
+  const parent = `parent-${tag}`;
+  useStore([{ id: parent, folder: join(scratch, `else-${tag}`) }, { id: child.thread, folder: shared, parent }]);
+  // The read's `show` of the child is the last process the limit allows.
+  const budget: { left: number | null } = { left: null };
+  let childShows = 0;
+  const t3 = async (_root: string, a: readonly string[]): Promise<Result> => {
+    if (a[1] === "list") {
+      return ok([]);
+    }
+    childShows += 1;
+    budget.left = 0;
+    return ok({ thread: { status: "completed", worktreePath: shared } });
+  };
+  const said = await Clean.cleanCommand(w.root, ["--yes"], { gh: w.opts.gh, t3, t3Budget: budget, signIn: () => Promise.resolve(null), live: () => Promise.resolve({ threads: [] }) });
+  assert.equal(childShows, 1, said);
+  assert.equal(existsSync(shared), true, said);
+  assert.ok(readFileSync(reviews, "utf8").includes(child.thread), said);
+  assert.match(said, /record is kept/);
+});
