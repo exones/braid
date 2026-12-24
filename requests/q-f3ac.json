@@ -1,0 +1,24 @@
+{
+  "code": "q-f3ac",
+  "item": "0100",
+  "kind": "decision",
+  "text": "Which Node versions should the first public release support? For end users, 24 and 26 is the more convenient answer",
+  "context": "Project braid (a CLI and board that run coding agents), programme autonomous-dev-machine, braid 0100 (braid init and braid skills install), a step of the first public release.\nYou asked what is more convenient for the end user. Answer: supporting Node 24 as well is clearly more convenient, so the PM's recommendation changed from \"only 26\" to \"24 too\".\nWhy: Node 26 is what nodejs.org offers today, but it became the long-term version only on 28 October 2026. Node 24 is supported until April 2028, so many developers and projects are likely still on it (an assumption, not measured). With \"only 26\" they must upgrade first. For people who switch Node per project, a globally installed tool belongs to one Node version, so braid would be missing or refuse to start inside a project pinned to 24, which is where their agents run it.\nKnown: braid's Node test suite passes on Node 24.24 on Windows and Ubuntu. Not tried there: the PowerShell tests, the package check, the installer.\nA. Support 24 and 26 in the first release. A small extra strand in 0100. Every change is also tested on 24 on Ubuntu; Windows with 24 is tested before a release, so changes don't wait for a second Windows run.\nB. Only 26 for now. No extra work; users on 24 upgrade first. Adding 24 later breaks nothing.\nThe answer unblocks the version line in 0100's docs and, with A, the small strand. Nothing stands still meanwhile.",
+  "options": [
+    "Node 24 and 26 (recommended)",
+    "Only Node 26 for now"
+  ],
+  "words": "smooth tiger",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:34:49.442Z",
+      "by": "pm"
+    }
+  ]
+}
