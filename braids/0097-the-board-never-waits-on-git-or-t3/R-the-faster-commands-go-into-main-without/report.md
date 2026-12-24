@@ -121,12 +121,13 @@ Needs the user: none
 
 - E0's parent is `428c2fc4c`, and 0097/D is in no pushed commit's code: `git cat-file -p 8c34ba27` and `git log --graph`, before the first push.
 - `npm run typecheck`: exit 0 on E0, on the merge, on `d32137743` and with the `release` change. `npm run build`: exit 0 on `d32137743` and with the `release` change.
-- CI at `894b06a1` (the head before this round): `verify (ubuntu-latest)` passed; `verify (windows-latest)` was still running when this was written.
+- CI's full suite on `10ab4251ee8af88458622e86464c68e4c229ac3f`, [run 51504883416](https://github.com/exones/braid/actions/runs/51504883416): `verify (ubuntu-latest)` and `verify (windows-latest)` passed (9m7s and 49m26s). Node tests: 2625 on each; Ubuntu 2621 passed, 4 skipped; Windows 2624 passed, 1 skipped; none failed. Pester: Ubuntu 193 passed, 2 skipped; Windows 195 passed. This covers the tests of 0097/L, H, M, N and Q without 0097/D.
+- The two new `record-trips` cases for `release`'s fetch ran and passed on both systems (the job logs name each with a pass mark, not a skip).
+- Commits after `10ab4251` change only files under `braids/`.
 - The diff comparison, the name search and the take-back trial: the sections above.
 
 ## Assumed or not checked
 
-- not checked: any test. None ran on this PC; CI on the PR is the proof, and it has not run for this round's head.
-- not checked: the two new `release` cases have never run.
-- not checked: every number in "What the user will feel" comes from reading the tests' assertions, not from a run here.
-- inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" and 0097/H's process counts (read, type-checked).
+- not checked: no test ran on this PC; the runs above are CI's.
+- not checked: the counts in "What the user will feel" are what the tests assert, and those tests passed in CI; nothing was measured separately, and no time.
+- inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" (read, type-checked); 0097/H's process counts are asserted by tests that passed.
