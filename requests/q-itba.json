@@ -1,0 +1,23 @@
+{
+  "code": "q-itba",
+  "item": "0196",
+  "kind": "review",
+  "text": "review PR #759 at 6afbb4e",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0196 (No PM or coordinator thread is swamped with messages).\n\nThis is the early PR into main with its first two parts, https://github.com/exones/braid/pull/759. It is not the braid's last PR: `braid news` (0196/C), the card (0196/D) and the docs (0196/E) follow, and 0196 stays Working.\n\n**What it does.** Every message waiting in a PM's or coordinator's T3 thread is a turn of its own; one PM had 58 waiting. With this PR a board signed in to T3 keeps one waiting message of its own instead of many, sends no reminder to a busy thread, and puts the user's messages first. When more than 10 agents' messages wait, it saves them to a local worklist file, cancels them in T3, and leaves one message that points to `braid worklist`.\n\n**What was checked.** Reviews of both parts and of the whole, with nothing blocking at this head. CI green on Windows and Ubuntu. The PM's live check passed at this head: in every failure tried, each message ended in exactly one place, and the user's messages never moved.\n\n**Known gaps, both fixed in 0196/C, which is reviewed and waits for CI:** the user's answer passed on by the board can wait behind agents' messages when a worklist message lies between; and a message with an unknown value in some fields isn't kept in the queue yet.\n\n**At the install:** a thread that is already swamped is cleared at once. To switch that off first, put {\"threshold\": \"off\"} in ~/.braid/worklist.json before the installer runs.\n\nThe merge brings this into main and lets 0196 give back its reserved slot.",
+  "words": "lazy blanket",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:759",
+  "pr": 759,
+  "head": "6afbb4e6823215344fa017120000598d26e238dd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T02:03:51.974Z",
+      "by": "coordinator"
+    }
+  ]
+}
