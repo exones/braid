@@ -30,7 +30,7 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 - An action first checks what the board's last snapshot already knows (the request is answered, the PR isn't open) and refuses at once; the full check still runs when the snapshot can't decide.
 - The `answer` action's wake goes over the sign-in when signed in (as 0097/A does for the CLI) and doesn't hold the reply once the answer is recorded, if the page doesn't need the wake's result to show (check what it shows from `woken` and `wake`).
 - The synchronous git calls left in the request writes that actions run become asynchronous (0097/D's report.md lists them; 0097/C held those files).
-- No action waits synchronously for the `braid-requests` lock, or a programme's plan lock, while an asynchronous write of the same process may hold it: both then hang for up to 60 s and the action fails with "is locked". On main that can happen to Hold, Go, Release, queue moves, Backlog and Drop against the Done recorder, wake marks, T3 requests, reminders, answer and close (0097/D's report.md lists every waiter and holder; its snooze worker is one way out).
+- No action waits synchronously for the lock of the record branch (`braid-records` since 0191), or a programme's plan lock, while an asynchronous write of the same process may hold it: both then hang for up to 60 s and the action fails with "is locked". On main that can happen to Hold, Go, Release, queue moves, Backlog and Drop against the Done recorder, wake marks, T3 requests, reminders, answer and close (0097/D's report.md lists every waiter and holder; its snooze worker is one way out).
 - The board's Hold, programme Hold and Hold all, and Go, Release, Start, Queue, Close, "Only <n>" and the lane moves, ask GitHub without blocking the event loop. Since 0097/M a hold waits up to 5 s for GitHub in one synchronous call, and the board stands still that long; the other actions refuse when GitHub didn't answer. Both rules stay, only the waiting changes (0097/M's report.md lists the functions).
 - `braid backlog` and the board's held moves (`src/board/held-moves.ts`) read T3 through `readSnapshot` with the default sign-in, like the other commands (leftover z7y0).
 - The board's first signed-in read after a start (the hub in `src/board/t3-mcp.ts`) finds a recorded child that is `completed` with a pending background task or blocked on a thread wait; today it can read as idle until a later read (0097/J's report, For later items).
@@ -66,6 +66,6 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+  Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
