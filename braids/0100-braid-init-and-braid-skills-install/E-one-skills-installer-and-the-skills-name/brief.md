@@ -47,15 +47,15 @@ Expected size: about 150 changed lines in 5 files, more removed than added.
 
 ## Completion
 
-- [ ] The script installs exactly the files, stamps and folders it did, through `braid skills install`
+- [x] The script installs exactly the files, stamps and folders it did, through `braid skills install`
   Proof: the Pester suite in CI; a comparison of both scripts' results on a scratch home for the same ref, equal except the time in the stamp.
-- [ ] Without node, npm or git it stops at once with one line naming what to install
+- [x] Without node, npm or git it stops at once with one line naming what to install
   Proof: a Pester test each; today it takes 68 s and talks about a board task (0188/A).
-- [ ] The setup text and the template hold nothing that init does by code, and the braid skill has fewer words
+- [x] The setup text and the template hold nothing that init does by code, and the braid skill has fewer words
   Proof: word counts before and after in report.md; the docs gate passes; the template still produces a BRAID.md that `braid check` accepts once filled (0100/A's job).
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

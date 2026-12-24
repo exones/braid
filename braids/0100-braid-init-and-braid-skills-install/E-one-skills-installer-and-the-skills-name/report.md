@@ -26,7 +26,7 @@ Two implementations of the same copying drift apart, and setup by hand is what `
 
 ## Validation
 
-CI on this PR; locally only the type check, by the PM's rule for this computer. The script was not run locally.
+CI on this PR, green at a9c37e62, the last code change (see Verified); locally only the type check, by the PM's rule for this computer. The script was not run locally.
 
 The comparison with the old script runs in CI, in both `verify` jobs: `leaves the same home as the script that copied the skills itself`, with the CLI step (npm stubbed) and with `-SkipCli`.
 
@@ -34,7 +34,7 @@ The comparison with the old script runs in CI, in both `verify` jobs: `leaves th
 - It compares the list of all files and folders with each file's SHA-256. In the stamps only the value of `installedAt` is left out.
 - It fails on a missing, extra or changed file or folder, on any other stamp field, when the old script did not install into all seven folders, and when the old commit is missing from a full clone. In a shallow clone (the release workflow's) it is skipped and says why.
 - Left out by exact name, only in PowerShell's own cache folder: `StartupProfileData-*`, `ModuleAnalysisCache*` and `telemetry.uuid`, which pwsh writes itself, different in each run. Any other file there or elsewhere in the home still counts, and a failure names every difference.
-- It also changes one skill file and one stamp field and expects the comparison to see each.
+- It also adds a file in PowerShell's cache folder, changes one skill file and changes one stamp field, and expects each to be seen.
 
 ## Open
 
@@ -51,7 +51,7 @@ The comparison with the old script runs in CI, in both `verify` jobs: `leaves th
 For later items:
 - `BRAID.md` says other projects get the skills through `scripts/Install-Skills.ps1`; `braid skills install` is the other way now. It needs the user's go.
 
-Needs the user: none
+Needs the user: `process: two Pester tests in test/pester/Install-Skills.Tests.ps1 are deleted with the behaviour they covered, installing a ref older than "board service stop" and "start", which is now refused; approve this, and the skill text changes, at the final PR.`
 
 ## Impact
 
@@ -63,13 +63,30 @@ Needs the user: none
 
 ## Verified
 
-- The worker gate passes: `npm run typecheck`, no errors.
+All from [CI](https://github.com/exones/braid/actions/runs/51510237222) at a9c37e62, the last code change, unless another source is named.
+
+- CI is green, all 8 checks: both `verify` jobs in that run, `first run` (Windows, Ubuntu, macOS) and `node floor` in [First run](https://github.com/exones/braid/actions/runs/51510237204).
+- The worker gate, `npm run typecheck`, passes: it runs inside both `verify` jobs; also locally, no errors, at 5603e85a (no TypeScript changed since).
+- Counts:
+
+  | | Node tests | passed | failed | skipped | Pester passed | failed | skipped |
+  |---|---|---|---|---|---|---|---|
+  | [`verify (windows-latest)`](https://github.com/exones/braid/actions/runs/51510237222/job/159189640513) | 2499 | 2498 | 0 | 1 | 208 | 0 | 0 |
+  | [`verify (ubuntu-latest)`](https://github.com/exones/braid/actions/runs/51510237222/job/159189640804) | 2499 | 2495 | 0 | 4 | 206 | 0 | 2 |
+
+  The two skipped Pester tests are not this strand's (the toolchain store and the docs gate across drives).
+- The script installs the same files, stamps and folders as before: the logs say "compared 379 files and folders of the script at 428c2fc with this one's … equal" on Windows and the same with 381 on Ubuntu, each once with the CLI and once with `-SkipCli`.
+- It installs the ref's skills, not older ones: the Pester test `installs the skills of the ref, not those of an earlier install or of the braid that copies them`, passed on both.
+- Without Node.js, npm or Git, or with a Node.js that is too old or too new, it stops with one line: the five `stops at once with one line when …` tests, passed on both, each about a second or less.
+- A failed skills step, a ref that is too old and an installed braid that is too old: the tests `says the new CLI is installed and the board task is disabled when the skills step fails`, `refuses a ref whose braid has no skills install --from …` (two) and `says to run without -SkipCli and changes nothing …` (two), passed on both.
+- The template still gives a BRAID.md that `braid check` accepts once filled: `init: --gate and --model fill every role, and braid check accepts the result`, passed on both; `first run` does the same with the packed braid.
+- The docs gate passes: "docs-gate: passed" in both logs.
+- Fewer words in the braid skill: `wc -w` over the tracked files of `.agents/skills/braid/`, at the base commit and on this branch.
 - `braid check`: "braids OK: 188 braids, 406 strands".
-- Word counts: `wc -w` over the tracked files of `.agents/skills/braid/`, at the base commit and on this branch.
-- On Windows the old and the new script leave the same home but for PowerShell's own startup profile, with the CLI and with `-SkipCli`: the full list of differences in [`verify (windows-latest)` at 5603e85a](https://github.com/exones/braid/actions/runs/51508986082/job/159185551322) holds only that file.
-- [`verify (ubuntu-latest)` at 5603e85a](https://github.com/exones/braid/actions/runs/51508986082/job/159185551681) is green: 2499 Node tests, 2495 passed, 0 failed, 4 skipped; Pester 206 passed, 0 failed, 2 skipped; docs gate passed. Its log says "compared 375 files and folders of the script at 428c2fc with this one's … equal", with the CLI and with `-SkipCli`; the missing-tool and refused-ref tests pass there and in the Windows run.
 
 ## Assumed or not checked
 
-- not checked yet: the comparison and the Node tests on Windows with the last test change; CI runs them on this PR.
 - not checked: the script with the real npm and npm's own `braid` launcher; the tests stub npm and call the built CLI through a wrapper. The PM's next install shows it.
+- not checked: the script against a real board task; the tests stub `schtasks` and the board service.
+- not checked: the skip of the comparison in a shallow clone; no release run has happened with it.
+- assumed: that the setup text and the template hold nothing `braid init` does by code, from reading both against `src/commands/init.ts`; no test checks it.
