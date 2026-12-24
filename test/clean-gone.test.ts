@@ -105,6 +105,7 @@ test("a checkout moved to beside with work of its own is named with the reason, 
     ["commit", "kid", (_w, dir) => void commit(dir), "has commits on no branch and no remote"],
     ["staged", "kid", (_w, dir) => stage(dir), "has staged changes that are not committed"],
     ["staged, on a branch", "item", (_w, dir) => stage(dir), "has staged changes that are not committed"],
+    ["unfinished", "kid", (_w, dir) => void git(dir, "bisect", "start"), "has a bisect that isn't finished"],
     ["locked by hand", "kid", (w, dir) => void git(w.root, "worktree", "lock", "--reason", "mine", dir), "is locked"],
   ];
   for (const [name, of, prepare, why] of cases) {
@@ -120,6 +121,12 @@ test("a checkout moved to beside with work of its own is named with the reason, 
     assert.ok(listed(w, of === "kid" ? "t3-kid" : "0001-A") && existsSync(moved), `${name}\n${out}`);
     if (of === "kid") {
       assert.deepEqual(records(w), ["kid"], `${name}\n${out}`);
+      // The cleanup request is public: it names the folder by no path.
+      const whole = await run(w, ["--yes"]);
+      const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
+      const entry = asked.split("\n").find((l: string) => l.startsWith("- t3-kid (0001/A): ")) ?? "";
+      assert.match(entry, /its folder is not at its place, and a folder beside it is linked to git's record of it/, `${name}\n${whole}\n${asked}`);
+      assert.doesNotMatch(entry, /[\\/]moved|proj[\\/]/, name);
     } else {
       assert.ok(!gone(w.root, "braid/0001/A-first"), `${name}\n${out}`);
     }
