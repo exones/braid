@@ -7,8 +7,8 @@ limit: 4
 state: running
 hold:
 
-next: "0100 takes the next free slot; the user: #706, the 0101 plan, the second machine"
-digest: "07:43 · 0191 done · 4 running · 5 queued · 0 held · 3 wait for the user"
+next: "#706 gets main and 0088/U, a new live check, then the user; 0190 waits for it; the second machine"
+digest: "07:45 · 0191 done · 4 running, 1 finishing a step · 5 queued · 0 held · 2 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -38,7 +38,7 @@ rows:
   - P14 | 0098 | Board and CLI polish | planned
   - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | done
   - P16 | 0010 | Runs, checkpoints, resuming | planned
-  - P18 | 0100 | braid init and braid skills install | queued
+  - P18 | 0100 | braid init and braid skills install | running
   - P19 | 0101 | The update story: braid skills update and updating braid as a whole | planned
   - P17 | - | Questions carry likely answers; the board offers them | dropped
   - P26 | 0099 | The machine stays healthy | planned
@@ -103,7 +103,7 @@ rows:
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | done
   - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
-  - P93 | 0196 | No PM or coordinator thread is swamped with messages | running
+  - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
 queue:
   - 0190 2026-12-24T03:17:41.373Z
   - 0089 2026-12-24T06:00:44.211Z
@@ -1294,3 +1294,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:37: the user on smooth-tiger-f3ac: "A. Node 24 and 26 (recommended)". 0100 gets a small strand for it (before 0100/F); 24 on Ubuntu for every PR, Windows with 24 before a release (a step for P40 · 0102). Told the coordinator: brief now, no launch until the Go.
 - 2026-12-24 07:39: the user on busy-anchor-mm7a (#706) asked for an explanation (does clean leave things behind?), no yes: explained in chat, 0088's coordinator opens the handover again. 0196 had put itself back in the line by mistake: taken out again. 0100 planned 0100/H (braid runs on Node 24 and 26, tier M): doesn't need #706, so 0100 can go on; it takes 0088's slot once 0088/U (#788) is merged and 0088 only waits for the user. For P40 · 0102 (Release candidate): run the hand-started Windows check with Node 24 before a release. 0100's final PR adds a third CI check to BRAID.md and the version range to AGENTS.md (the user's merge); an open PR with an older CI run may lack the new check then.
 - 2026-12-24 07:43: the user merged from the board #785 (0191 done, ac17b37c) and #781 (0193/C, fba8207d); released 0089 (noisy-donkey-rr2m A, stays at place 3); tiny-otter-i79b A: 0097's load measurement on a GitHub runner, planned as 0097/S. PM on quick-robot-cp2y: A, compare with and without 0097/D on one runner; the 200 ms and 1 s limits stay a later check. Installed main fba8207d here (way back: -Ref 428c2fc4; #785's merge has the same tree as the live-checked head); the record branch moved to braid-records. News sent to 0088, 0097, 0193, 0196 and the other project's two PMs; 0089, 0100, 0101, 0135, 0190, 0194 reread at their Go. Second machine: asked as happy-castle-fdje. #706 again with the user as grumpy-castle-gxit. main CI at 27bf1fbb failed twice on Windows, the second time on another test (the board serves the braid favicon files, 8.8 s, looks like timing); the runs on ac17b37c and fba8207d are going on.
+- 2026-12-24 07:45: the user approved 0101's plan (warm-cactus-xvni: A, 1A 2A 3A 4A); it gets merged into its braid branch and stays Planned until the user queues it. #706 conflicts with main since #785 and #781: 0088 takes main and 0088/U (#788) into it, re-review, CI, then a short clean live check of the change and the user. 0100 taken, Go sent for 0100/H (Node 24 and 26); 0196 back in the line at place 3 after it finishes 0196/D (in review). The line: 0190, 0089, 0196, 0194, 0135. 0194 can go on (needs 0193/A and C, both in main): first main into its branch (conflicts in wake.ts), then 0194/D; its workers run no type check here either.
