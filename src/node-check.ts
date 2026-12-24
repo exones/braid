@@ -6,7 +6,7 @@ import { readFileSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
- * Whether `version` (`v24.15.0`) satisfies `range`: alternatives separated by `||`, each of space-separated `>=x.y.z` and
+ * Whether `version` (`v24.18.0`) satisfies `range`: alternatives separated by `||`, each of space-separated `>=x.y.z` and
  * `<x.y.z` parts, missing numbers 0.
  */
 export function satisfies(version: string, range: string): boolean {
@@ -25,8 +25,8 @@ export function satisfies(version: string, range: string): boolean {
 }
 
 /**
- * The range in words, for someone who doesn't read ranges: `24 (24.15.0 or newer) or 26 (26.13.0 or newer)`. Each
- * alternative has to be one major line (`>=24.15.0 <25`); any other range is given as written.
+ * The range in words, for someone who doesn't read ranges: `24 (24.18.0 or newer) or 26 (26.13.0 or newer)`. Each
+ * alternative has to be one major line (`>=24.18.0 <25`); any other range is given as written.
  */
 export function inWords(range: string): string {
   const lines = range.split("||").map((alternative) => {

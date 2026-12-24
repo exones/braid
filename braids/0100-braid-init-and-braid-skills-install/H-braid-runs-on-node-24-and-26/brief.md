@@ -47,8 +47,8 @@ Expected size: about 200 lines in 14 files, most of them ranges, tests and CI.
 
 ## Plan
 
-- Floor: **24.15.0** (the coordinator's decision after the review). On Windows with a non-ASCII path a recursive `cpSync`, which `braid skills install` uses, copies nothing before 24.15.0 ([nodejs/node#61878](https://github.com/nodejs/node/issues/61878)), and `rmSync` ends the process before 24.13.1 ([nodejs/node#58759](https://github.com/nodejs/node/issues/58759)). `import.meta.main` (24.2.0), which starts the CLI, stays the older lower limit. `verify:full` on exactly 24.15.0 on Ubuntu and Windows proves it.
-- `engines`: `>=24.15.0 <25 || >=26.13.0 <27`, read by `src/node-check.ts`, `Install-Skills.ps1`, `Install-NodeToolchain.ps1` and npm. Both lines in words: "24 (24.15.0 or newer) or 26 (26.13.0 or newer)".
+- Floor: **24.18.0** (the PM's decision, crunchy-pillow-4i68). It ships npm 11.16.0, the lowest npm bundled with a Node.js 24 release that knows `strict-allow-scripts` and `allow-remote`; 24.15 to 24.17 ship 11.12.1 or 11.13.0, which don't. So no install rule is given up and no guard is built. Older lower limits: a recursive `cpSync` on Windows with a non-ASCII path copies nothing before 24.15.0 ([nodejs/node#61878](https://github.com/nodejs/node/issues/61878)), `rmSync` ends the process there before 24.13.1 ([nodejs/node#58759](https://github.com/nodejs/node/issues/58759)), and `import.meta.main` came in 24.2.0. `verify:full` on exactly 24.18.0 on Ubuntu and Windows proves it.
+- `engines`: `>=24.18.0 <25 || >=26.13.0 <27`, read by `src/node-check.ts`, `Install-Skills.ps1`, `Install-NodeToolchain.ps1` and npm. Both lines in words: "24 (24.18.0 or newer) or 26 (26.13.0 or newer)".
 - Verify on 24: the toolchain selection stays on 26 by default; `BRAID_NODE_LINE=24` takes a supported 24 from `PATH` or stops, so a job can't run on another Node.js unnoticed.
 - CI: the `verify` job gets a `node` dimension (26, 24); Windows on 24 only on `workflow_dispatch`.
 - Proofs before the merge from a throwaway branch `tmp/0100-H-…` with a temporary trigger and matrix.

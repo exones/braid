@@ -139,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["18", "22", "24.14.1", "24"]
+        node: ["18", "22", "24.17.0", "24"]
     defaults:
       run:
         shell: bash
@@ -189,7 +189,7 @@ jobs:
             head -n 5 "$RUNNER_TEMP/out"
             exit 0
           fi
-          expected="braid needs Node.js 24 (24.15.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download"
+          expected="braid needs Node.js 24 (24.18.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download"
           failed=0
           for command in --version list board; do
             code=0

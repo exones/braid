@@ -89,7 +89,7 @@ Describe 'Test-Node.ps1' {
   Context 'forcing a test file to end' {
     # On Node.js 24 --test-force-exit loses a file's last results (nodejs/node#64833, #67149).
     It 'passes --test-force-exit on <Version>: <Forced>' -ForEach @(
-      @{ Version = 'v24.15.0'; Forced = $false }
+      @{ Version = 'v24.18.0'; Forced = $false }
       @{ Version = 'v24.24.0'; Forced = $false }
       @{ Version = 'v26.13.0'; Forced = $true }
     ) {
