@@ -6,6 +6,9 @@
 - **Renumbering.** `docs/braids-format.md` has a new section, "Renumbering one of two braids with the same number": which braid keeps the number, then folder, ids, branches, requests, status, holds, and what stays under the old number. "Numbers and their reservation" and `braid check`'s row in `docs/cli.md` link to it.
 - **Decisions.** D0191.1 says what an offline number is; D0191.2 says why the branch moves by a merge and not a copy or a mirror, and that the old branch stays until the user says to delete it.
 - **README:** `braid new` reserves its number; an older CLI doesn't see what is written on `braid-records`.
+- **What an older `braid` sees.** Several pages promised that an older `braid` reads a new hold or request. Since 0191/B it doesn't: it reads only `braid-requests`. Corrected in `docs/cli.md` (Hold all, Pauses), `docs/board.md` (T3 approvals, Hold all), D0180.5, and by one general sentence in `docs/braids-format.md`, "The request record", for the other notes on older versions there and in `docs/board.md`.
+- **Who picks a number.** D34 had the coordinator check remote branches for taken numbers; it now says `braid new` picks and reserves it. The former rows of D34 and D0180.5 are in `docs/decisions-history.md`.
+- **A name.** `docs/development.md` said "both record branches"; it now names `braid-records` and `braid-inbox`, since the phrase could be read as the old and the new name.
 - **Roadmap:** a line for 0191 with what isn't built.
 
 ## Why
@@ -17,15 +20,15 @@ Two plans in another project got one number on 2026-12-23 and one was renumbered
 | Doc | Result | How it was checked |
 | --- | --- | --- |
 | `README.md` | updated | read in full |
-| `docs/getting-started.md` | unchanged (0191/B wrote the move) | read in full, a few long lines cut |
+| `docs/getting-started.md` | unchanged (0191/B wrote the move) | read in full |
 | `docs/braids-format.md` | updated | read in full |
-| `docs/cli.md` | updated | the lines on records, fetches, numbers and older versions |
-| `docs/decisions.md` | updated | its rows that name the branch or 0191 |
-| `docs/roadmap.md` | updated | its rows on the record, and the list of built braids |
-| `docs/board.md` | unchanged | the lines on the record branch, fetches and `origin` |
-| `docs/development.md` | unchanged | the lines on the record, fetches, tests and CI |
-| `docs/autonomy.md`, `docs/agents-md.md` | unchanged | the lines on the record |
-| `docs/npm-distribution.md` | unchanged | the first 60 lines; it doesn't name the record or numbers |
+| `docs/cli.md` | updated | read in full |
+| `docs/board.md` | updated | read in full |
+| `docs/development.md` | updated | read in full |
+| `docs/decisions.md` | updated | read in full |
+| `docs/decisions-history.md` | updated: two former rows, two log lines | its rules and the 0191 lines; the rest is history |
+| `docs/roadmap.md` | updated | read in full |
+| `docs/autonomy.md`, `docs/agents-md.md`, `docs/npm-distribution.md` | unchanged | read in full |
 | Help text (`src/cli.ts`) | unchanged | `new`, `edit` and a search for the old name |
 
 Statements about the move in getting started, and the test in `test/record-move.test.ts` or `test/reserve.test.ts` that shows each:
@@ -57,8 +60,8 @@ Needs the user: process: the new branch name in four skill files and `AGENTS.md`
 ## Verified
 
 - No instruction names the old branch: `git grep -n braid-requests -- ':!braids' ':!epics'` leaves
-  - `docs/braids-format.md:216`, `docs/getting-started.md:42-46`, `docs/decisions.md` (D0191.2): the text about the move;
-  - `docs/decisions-history.md`, 10 lines: history, as decided then;
+  - `docs/braids-format.md:216`, `docs/getting-started.md:42-46`, `docs/decisions.md` (D0191.2, D0180.5), `docs/cli.md:42`, `docs/board.md:273`: the text about the move and about going back;
+  - `docs/decisions-history.md`: history, as decided then;
   - `src/braids/requests.ts:68`: the constant with the old name, which the move reads;
   - `scripts/make-braid-fixture.mjs`, 3 lines: the fixture's old branch;
   - `test/record-move.test.ts` and `test/requests-record.test.ts`: the tests of the move; `test/requests.test.ts:11`: the name of a temp folder.
@@ -80,7 +83,7 @@ Needs the user: process: the new branch name in four skill files and `AGENTS.md`
 ## Assumed or not checked
 
 - not checked: CI. No test, gate or build ran locally, as ordered. This PR's run is also the first on the merge of `main` (7153ab87) into the braid branch; it hadn't ended when this was written.
-- not checked: `docs/board.md`, `docs/cli.md`, `docs/development.md` and the decisions weren't read word for word, only the lines named above.
 - not checked: the steps that need GitHub or a programme: opening a PR again from the renamed branch, a handover under the new number, and the PM's plan rows.
+- inferred: an older `braid` doesn't read `braid-records`: its code knows only the old name (0191/B's report and `src/braids/requests.ts` before it); no older version was run against a moved project here.
 - assumed: GitHub closes an open PR when its head branch is deleted.
 - inferred: a finished strand reads Done from its brief also when GitHub can be read. The scratch run had no GitHub; the status rule in `docs/braids-format.md` ("Lifecycle") says so for an item with no PR found.
