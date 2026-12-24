@@ -6,6 +6,13 @@
       "at": "2026-12-24T03:58:28.380Z",
       "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
       "branch": "braid/0088/T-the-artifact-prune-reads-hand-offs-too"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-24T04:56:31.819Z",
+      "head": "1ecbe53d6edf32c2f453891cb1dbaed7f185ee51",
+      "review": "https://github.com/exones/braid/pull/783#issuecomment-8021147606",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
     }
   ]
 }
