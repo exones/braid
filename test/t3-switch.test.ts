@@ -33,7 +33,7 @@ const { boardT3 }: any = await load("../../dist/board/t3-mcp.js");
 const { readT3, runT3, mainCheckout }: any = await load("../../dist/board/t3.js");
 const { signedInThreads, signedInLive, storedSignIn }: any = await load("../../dist/t3/live.js");
 const { signedInLookup }: any = await load("../../dist/commands/thread-check.js");
-const { nextCommand }: any = await load("../../dist/commands/coordinate.js");
+const { nextCommand, readThreads }: any = await load("../../dist/commands/coordinate.js");
 const { openWithOs }: any = await load("../../dist/commands/board.js");
 const { buttonTone }: any = await load("../../dist/t3/words.js");
 
@@ -52,6 +52,9 @@ if (process.platform === "win32") {
   chmodSync(join(bin, "t3"), 0o755);
 }
 const starts = (): number => (existsSync(ran) ? readFileSync(ran, "utf8").trim().split(/\r?\n/).length : 0);
+
+/** The T3 read of `braid list --open`: signed in first since 0097/O, then the `t3` command line. */
+const openRead = (root: string): Promise<any> => readThreads(root, { status: { state: "ok" }, prs: new Map() });
 
 /** Runs `what` with `BRAID_T3` set to `value` (null: unset), the store holding braid's entry and a scratch one, and nothing counted yet. */
 async function under<T>(value: string | null, mcpUrl: string, what: () => Promise<T>): Promise<T> {
@@ -94,6 +97,9 @@ test("unset or empty, braid opens its own entry, reads T3 over it and starts the
         assert.doesNotMatch(out, /T3 could not be read/);
         assert.deepEqual([...new Set(vault.opened)], [REAL]);
         assert.ok(t3.requests.length > before, "T3 is read over the sign-in");
+        const listed = t3.requests.length;
+        assert.equal((await openRead(w.root)).status.state, "ok");
+        assert.ok(t3.requests.length > listed, "list --open reads it that way too");
         assert.equal((await runT3(w.root, ["thread", "list", "--json"])).status, 0);
         assert.equal(starts(), 1, "the command line starts when asked");
         assert.equal(vault.entries.has(REAL), true);
@@ -117,7 +123,9 @@ for (const value of ["off", "of", "own:", "own:a/b", MOCK_TOKEN]) {
         assert.match(next, /note: T3 could not be read \(T3 is off here.*a running agent can't be ruled out/);
         const refused = await acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], opts).then(() => "accepted", (e: Error) => e.message);
         assert.match(refused, /T3 could not be read \(T3 is off here.*so a running worker can't be ruled out/);
-        said.push(next, refused);
+        const open = await openRead(w.root);
+        assert.match(open.status.reason, /T3 is off here/);
+        said.push(next, refused, open.status.reason);
         // braid t3: nothing is read, deleted or signed in.
         const status = await t3Command(["status"]);
         assert.match(status, /T3 sign-in: none, T3 is off here \(BRAID_T3\)\nT3 is off here/);
@@ -182,6 +190,7 @@ test("BRAID_T3 own:<name>: the setup reads, writes and deletes its own entry onl
       assert.match(await t3Command(["status"]), /signed out \(not signed in\).*\nThis setup has its own T3 sign-in \(BRAID_T3, secret store entry braid-scratch-check-1\)/);
       assert.match(await t3Command(["logout"]), /Not signed in to T3/);
       assert.match(await nextCommand(w.root, ["0001"], opts), /note: T3 could not be read \(the t3 command line is off here/);
+      assert.match((await openRead(w.root)).status.reason, /the t3 command line is off here/);
       assert.deepEqual(t3.requests, []);
       // A sign-in needs the T3 it means: this computer's isn't picked, by the command or the board's button.
       await assert.rejects(t3Command(["login"]), /BRAID_T3 is set, so braid doesn't pick this computer's T3/);
