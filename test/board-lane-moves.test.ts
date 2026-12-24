@@ -11,6 +11,7 @@ import { git, load, world } from "./support/done-fixtures.ts";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PlanX: any = await load("../../dist/braids/plan.js");
 const Moves: any = await load("../../dist/board/lane-moves.js");
+const Private: any = await load("../../dist/braids/private-text.js");
 const Pause: any = await load("../../dist/board/pause.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
@@ -136,6 +137,21 @@ test("backlog moves a Planned braid to Backlog, drop needs a why, undrop moves i
   assert.match(u.text, /^0004: Dropped → Backlog/);
   await assert.rejects(() => a["undrop"](body({ id: "0004" })), /not Dropped/);
   await assert.rejects(() => Promise.resolve(a["drop"](body({ id: "4", why: "x" }))), /needs \{ id \}/);
+});
+
+test("a Drop whose reason names a private detail is refused in the page's words, once, and nothing is recorded", async () => {
+  const p = programme();
+  Private.namesForTest(["robinvale"]);
+  try {
+    const before = git(p.w.root, "for-each-ref", "--format=%(refname) %(objectname)");
+    await assert.rejects(async () => act(p)["drop"](body({ id: "0004", why: "robinvale does it by hand", force: true })), (e: Error) => {
+      assert.equal(e.message, `the reason would be published on braid-requests and name this machine's user or host name (robinvale): write "the user" or "the PC" instead; nothing was recorded`);
+      return true;
+    });
+    assert.equal(git(p.w.root, "for-each-ref", "--format=%(refname) %(objectname)"), before);
+  } finally {
+    Private.namesForTest(undefined);
+  }
 });
 
 test("Hold is offered on a Queued card with no thread; a Working or Not started card without one has none", () => {

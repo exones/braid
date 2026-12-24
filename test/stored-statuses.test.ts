@@ -155,7 +155,7 @@ test("braid backlog and braid drop record their event, the item reads the new st
 test("the why of a drop is public: a local path, a user's home or a host is refused", async () => {
   const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Planned") });
   for (const why of [`see ${join(root, "notes.txt")}`, "see C:\\Users\\someone\\x.md", "on /home/someone/work", "copied from build-box:/home/x"]) {
-    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], D), /--why is published on braid-requests: leave out local paths, user and host names; nothing was recorded/, why);
+    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], D), /--why would be published on braid-requests and name a local path \(.+\): write a path relative to the repository .*; nothing was recorded/, why);
   }
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], D), /--why must be one line/);
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], D), /--why is 301 characters/);

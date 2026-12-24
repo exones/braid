@@ -8,8 +8,8 @@ import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { braidBranches, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, lockedBranch } from "../braids/gitbranch.js";
 import { gitSync } from "../braids/gitio.js";
-import { machineNames, privateIn } from "../braids/holds.js";
 import { threadShort } from "../braids/logs.js";
+import { checkPublicText, machineNames, type PublicField } from "../braids/private-text.js";
 import { mainCheckoutOf } from "../braids/repo.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
@@ -297,19 +297,18 @@ function slug(values: Parsed["values"], title: string, fallback: string): string
 }
 
 /**
- * Refuses a title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address: the folder's
- * name goes on the public record branch with the reservation (0191/A). The check is the hold's (`privateIn`), which doesn't match a name next
- * to a hyphen, so the slug, and the one made from the title, is checked with the hyphens (of the names too) read as spaces.
+ * Refuses a title or `--slug` that names a private detail (`checkPublicText`): the folder's name goes on the public record branch with the
+ * reservation (0191/A). A slug writes a name with hyphens (`my-pc` for `my.pc` or `my pc`), so each name counts in that form too, and the
+ * folder name made from a title is checked as well: it may join what the title writes apart.
  */
 function checkPublicName(root: string, title: string, folderSlug: string, slugGiven: boolean, names: readonly string[]): void {
-  const spaced = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const inTitle = privateIn(title, root, names);
-  const inSlug = privateIn(spaced(folderSlug), root, names.map(spaced).filter((n) => n !== ""));
-  const said = (what: string, hits: readonly { kind: string; words: string }[]): string[] =>
-    hits.length === 0 ? [] : [`${what} names ${[...new Set(hits.map((h) => `${h.kind} ("${h.words}")`))].join(", ")}`];
-  const found = [...said("the title", inTitle), ...(slugGiven ? said("--slug", inSlug) : inTitle.length === 0 ? said("the title", inSlug) : [])];
-  if (found.length > 0) {
-    throw new UsageError(`${found.join("; ")}, and the folder's name is published on ${REQUESTS_BRANCH}: reword the title${slugGiven ? " or --slug" : ""} without local paths, user and host names, Tailscale names and IP addresses; nothing was reserved or created`);
+  const known = [...new Set([...names, ...names.map((n) => slugify(n, "")).filter((n) => n.length >= 3)])];
+  const check = (...fields: PublicField[]): void => checkPublicText(root, REQUESTS_BRANCH, fields, "nothing was reserved or created", known);
+  if (slugGiven) {
+    check(["the title", title], ["--slug", folderSlug]);
+  } else {
+    check(["the title", title]);
+    check(["the folder name made from the title", folderSlug]);
   }
 }
 
