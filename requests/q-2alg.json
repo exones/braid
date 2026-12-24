@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-24T02:03:48.938Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-24T02:04:32.190Z",
+      "by": "coordinator",
+      "text": "The PM answered in its thread before this was recorded: A, the early PR right after 0097/Q, as a strand of its own with a review and full CI, built so that taking main back is easy, and its text says which speeds are not measured."
     }
   ]
 }
