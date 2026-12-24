@@ -11,6 +11,7 @@ import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
@@ -225,6 +226,8 @@ function withMerged(root: string, number: string, braids: Braid[], added: () => 
  * Otherwise it may be an older planning copy that doesn't list the strands of a braid branch never fetched here.
  */
 function mergedOnly(root: string, number: string, command: string, github: Github): void {
+  // No answer about its PR is said as that, not as a PR that isn't merged (0097/M).
+  requireAnswered(github);
   const open = [...github.prs].some(([key, pr]) => (key === number || key.startsWith(`${number}/`)) && pr.state === "open");
   const branch = gitSync(root, ["ls-remote", "--heads", "origin", `refs/heads/braid/${number}-*`]);
   if (github.status.state !== "ok" || github.prs.get(number)?.state !== "merged" || open || branch.status !== 0 || branch.stdout.trim() !== "") {
