@@ -15,6 +15,7 @@ const board: any = await load("../../dist/commands/board.js");
 const feedMod: any = await load("../../dist/board/feed.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Snoozes: any = await load("../../dist/braids/snoozes.js");
+const Handoffs: any = await load("../../dist/braids/handoffs.js");
 const { snoozeTeller }: any = await load("../../dist/board/snoozetell.js");
 const { repoHandoffs }: any = await load("../../dist/board/valve.js");
 const { failureReader }: any = await load("../../dist/board/failure.js");
@@ -33,6 +34,8 @@ test("a refresh with its steps and a page request start no synchronous git, gh o
   const now = new Date("2026-12-21T10:00:00.000Z");
   const { code } = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Ship it?", at: "2026-12-21T09:00:00.000Z", thread: ASKER });
   Snoozes.writeSnooze(w.root, code, "2026-12-22T10:00:00.000Z", now.toISOString(), "board");
+  // A hand-off on the record branch (0193/A), which the size valve reads too.
+  Handoffs.sendHandoff(w.root, { number: "0002", moment: "after-A", thread: null, text: "Next: B.", at: new Date("2026-12-21T09:00:00.000Z") });
   // A hand-off on the braid's own branch, which the size valve looks for.
   git(w.worker, "checkout", "-q", "-B", "braid/0001-alpha", "origin/braid/0001-alpha");
   mkdirSync(join(w.worker, "braids/0001-alpha/handoffs"), { recursive: true });
@@ -91,6 +94,7 @@ test("a refresh with its steps and a page request start no synchronous git, gh o
     await snoozeTeller(t3)({ root: w.root, good }, new Date("2026-12-21T11:00:00.000Z"), (l: string) => void warnings.push(l));
     assert.deepEqual([sent, warnings], [[ASKER], []], "the snooze message went out and was recorded");
     assert.equal(await repoHandoffs.coordinator(w.root, "0001"), "2026-12-20T10-00Z.md");
+    assert.equal(await repoHandoffs.coordinator(w.root, "0002"), "2026-12-21T090000Z-after-A.md");
     const page = await fetch(started.url);
     assert.deepEqual([page.status, await page.text()], [200, "<p>board</p>"]);
     assert.equal((await fetch(`${started.url}none.js`)).status, 404);

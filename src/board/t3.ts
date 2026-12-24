@@ -655,7 +655,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     tally.listed = true;
   }
   const rows = new Map(named.map((t) => [str(t["threadId"]) ?? str(t["id"]), t]));
-  // Under a limit (0097/P) a listed thread that doesn't work is answered by its row; a row that doesn't name its pending tasks can't say so.
+  // Under a limit (0097/P) a listed thread that neither works nor is about to is answered by its row; a row that doesn't name its pending tasks can't say so.
   const limited = budget !== undefined && budget.left !== null;
   const notAsked = new Set<string>();
   const later = new Map<string, string>();
@@ -674,7 +674,8 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     show: (id) => {
       const its = reviews.filter((r) => r.thread === id);
       const row = rows.get(id);
-      if (limited && row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row)) {
+      // A queued or starting one is asked too: T3 may say that it has no such thread (0088/R).
+      if (limited && row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row) && !listedLive(row)) {
         if (tally !== undefined) {
           tally.answered += 1;
         }

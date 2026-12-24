@@ -979,8 +979,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   // A dry run asks T3 about a recorded thread the way its read did (an answer up to `t3CacheMs` old, which that read has just stored): asking each again, one after
   // the other, took 40 s in a big project (0159/F). `--yes` and a caller's own runner ask every time.
   const t3Run: T3Runner = noting(src.t3CacheMs === undefined || callerT3 !== undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs));
-  /** The whole-project run's second question about a thread T3 didn't answer for: asked of T3 itself, past the memo and the cache (0088/G). */
-  const again: T3Runner = noting(callerT3 ?? runT3);
+  /** The whole-project run's second question about a thread T3 didn't answer for: asked of T3 itself, past the memo and the cache (0088/G); it counts against the limit on `t3` processes (0097/P). */
+  const again: T3Runner = noting(budgetedT3(callerT3 ?? runT3, src.t3Budget as T3Budget));
   for (const number of numbers) {
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
     // `braid clean <number>` reads only that braid (0159/F): its card, its PR states and its own recorded threads; the whole-project run keeps the one read of everything.

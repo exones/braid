@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { acceptCommand, git, load, ok, scratch, statusCommand, world } from "./support/done-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0097/P: the commands ask GitHub and T3 side by side, with no more `gh` calls than before, and after a failed signed-in read
 // start at most 20 `t3` processes, without reading a thread they didn't ask about as idle or gone.
@@ -408,6 +409,8 @@ for (const args of [["0001", "--yes"], ["--yes"]]) {
       const other = { id: "0002", thread: parent, at: "2026-12-01T00:00:00.000Z", folder: join(scratch, `else-${tag}`), branch: "other" };
       mkdirSync(join(w.root, ".braid"), { recursive: true });
       writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify(elsewhere ? [child, other] : [child]));
+      // T3's database knows both, the parent in another folder: `clean` keeps a folder for a recorded child it lacks (0088/K).
+      useStore([{ id: parent, folder: other.folder }, { id: child.thread, folder: shared, parent }]);
       // The read asks about the child, then `clean` asks again before it judges the checkout: the limit is used up right there.
       const budget: { left: number | null } = { left: null };
       let childShows = 0;
@@ -454,7 +457,11 @@ test("clean --yes leaves the open cleanup request as it is while a thread is una
   git(p.w.root, "worktree", "add", "-q", "-B", "braid/0001/A-first", tree, "origin/braid/0001/A-first");
   writeFileSync(join(tree, "scratch.txt"), "x");
   const open = (): string[] => Requests.loadRecord(p.w.root).requests.filter((r: any) => r.key === "cleanup" && r.state === "open").map((r: any) => `${r.code}\n${r.context}`);
-  const options = { ...p.src, live: () => Promise.resolve({ threads: [] }) };
+  // T3's database has every recorded thread, or `clean` keeps the folder for that alone (0088/K). "working" has stopped here: a running child keeps the
+  // item's branch without asking the user (0088/K), and the first run is to open the request.
+  useStore(p.records.map((r: any) => ({ id: r.thread, folder: r.folder ?? join(scratch, "elsewhere") })));
+  const t3 = (root: string, a: readonly string[]) => (a[2] === "working" ? Promise.resolve(ok({ thread: { status: "completed", worktreePath: p.work, pendingRequestCount: 0 } })) : p.t3(root, a));
+  const options = { ...p.src, t3, live: () => Promise.resolve({ threads: [] }) };
   await Clean.cleanCommand(p.w.root, ["--yes"], { ...options, signIn: () => Promise.resolve(null) });
   const before = open();
   assert.equal(before.length, 1);
