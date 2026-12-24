@@ -9,7 +9,7 @@ order: 17
 
 ## Goal
 
-Every checkpoint on the record is printed, a coordinator sees the newest hand-off or is told it may not be, and a text given to `braid handoff` or `braid log --checkpoint` is never lost. Gaps the PM's live check of #773 (0193/A in an early PR) found; no format changes.
+Each item's newest checkpoint on the record is always printed, a coordinator sees the newest hand-off or is told it may not be, and a text given to `braid handoff` or `braid log --checkpoint` is never lost. Gaps the PM's live check of #773 (0193/A in an early PR) found; no format changes.
 
 Expected size: about 160 lines in 6 files, two thirds of them tests.
 
@@ -23,7 +23,7 @@ Expected size: about 160 lines in 6 files, two thirds of them tests.
 
 1. **A quoted heading hides nothing.** `checkpointsIn` takes any line like `# Checkpoint 0001/A` for a heading, also inside a text, and then that strand's real checkpoint isn't printed. Only a heading the write itself put there counts: the file's first line, and in a file joined from two offline machines the second part's heading with its opening lines.
 2. **A newer hand-off on the braid's branch is seen.** `braid handoff <number>` fetches the record but not the braid's branches, so an old-style hand-off pushed from another clone stays unseen without a word. Fetch them too, sharing the fetch `waits` already does; when that fails, the `note:` line says the branch was read as last fetched.
-3. **A piped text outlives the process.** `orKeep` keeps the text only when the call fails, so a process that ends between commit and push loses it (the live check: no local record branch, one loose commit, nothing in `.braid/unsent/`). Keep the text in `.braid/unsent/` before the write starts and remove it once `sendHandoff` returns. The same for `braid log --checkpoint`. A text already in such a file isn't copied.
+3. **A piped text outlives the process.** `orKeep` keeps the text only when the call fails, so a process that ends between commit and push loses it (the live check: no local record branch, one loose commit, nothing in `.braid/unsent/`). Keep the text in `.braid/unsent/` as soon as it is read and remove it once `sendHandoff` returns. The same for `braid log --checkpoint`, where `waitsForMerge` fetches from origin before the write: a process that ends during that fetch must not lose the text either, and a checkpoint that is staged as usual leaves no kept file. A text already in such a file isn't copied.
 4. **An unknown braid keeps the text.** `braid log <id> --checkpoint` for a braid missing from the checkout says "no braid" before it reads the piped text. Read it first and keep it, as `braid handoff` does.
 
 - Shared: `sendHandoff`, `orKeep` and `readHandoffs`, used by `braid handoff`, `braid log --checkpoint` and the board's size valve (`src/board/valve.ts`).
