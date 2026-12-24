@@ -7,6 +7,7 @@
 - `docs/board.md`: the two places that told a user to run the installer script point at getting-started.
 - `docs/cli.md`: what puts `braid` on `PATH`.
 - `docs/roadmap.md`: 0100 as built.
+- `.github/workflows/first-run.yml`: Ubuntu on Node.js 26 is walked again. The `include` entry with `node: "24"` had joined the one Ubuntu job, so the workflow ran no `first run (ubuntu-latest)`, against its header; the matrix now has `node: [""]`, which makes the entry a fourth job. Taken into this item by the coordinator.
 - `docs/decisions.md`: D29 and a working default name `braid skills install`; four rows in the 0100 section (non-UTF-8 files and the new `BRAID.md`, the refused old ref, the one list of setup checks, the Node.js line).
 
 ## Why
@@ -14,6 +15,8 @@
 The new path was described in pieces; the first pages a stranger reads still asked for PowerShell and a hand-written `BRAID.md`.
 
 ## Quick start against `first-run.yml`
+
+The workflow walks these on Windows and macOS with Node.js 26, on Ubuntu with 24 and, with this PR's fix, on Ubuntu with 26.
 
 | Quick start | CI (`first run`) |
 | --- | --- |
@@ -48,18 +51,20 @@ Needs the user: none
 
 ## Impact
 
-- docs: the files under "Docs"; no behaviour changed.
+- docs: the files under "Docs"; no product behaviour changed.
+- components: the `First run` workflow has one more job, `first run (ubuntu-latest)`; the other job names stay. It is not in `ci.checks`.
 - client communication: the README's Quick start is new for users; no skill changed.
 
 ## Verified
 
-- The worker gate passes: `npm ci --ignore-scripts`, then `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0, no errors.
+- The worker gate passes: `npm ci --ignore-scripts`, then `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0, no errors, at 860f4297; no TypeScript has changed since.
 - The Quick start's commands against the workflow: the table above, read from `.github/workflows/first-run.yml`.
 - The `braid check` messages in getting-started: read from `braidMdProblems` and `braidMdErrors` in `src/braids/braid-md.ts`.
 - The setup checks, states, exit code, start lines and launch refusals in `docs/cli.md`: read against `src/braids/setup.ts`.
 
 ## Assumed or not checked
 
+- inferred: that the matrix now makes four `first run` jobs, from GitHub's documented `include` rules; the PR's run shows it.
 - not checked: CI on this PR, the docs gate's link check included, when this was written.
 - assumed: the Quick start and update commands work on a stranger's machine as `first run` walks them; none was run here.
 - inferred: on Windows a running board holds files that `npm install -g` replaces, from `docs/board.md` on the installer.

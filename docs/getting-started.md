@@ -16,7 +16,7 @@ The agent skills `braid`, `braid-pm`, `braid-worker`, `braid-reviewer`, `braid-r
 
 ## Install the skills and the CLI
 
-braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git and the GitHub CLI `gh`, signed in (`gh auth login`): `braid accept`, `handover` and `status`, and the skills, call it. Agents run as threads in T3 Code (0.1.2 or newer).
+braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git and the GitHub CLI `gh`, signed in (`gh auth login`): `braid accept`, `handover` and `status`, and the skills, call it. Agents run as threads in T3 Code (0.1.2 or newer), and braid needs its `t3` command on `PATH`.
 
 The current CLI isn't on npm yet (the published `0.1.0` is an older CLI, see [npm distribution](npm-distribution.md)), so build the package from a checkout of this repository, once per machine that runs agents, a board or a PM:
 
@@ -31,7 +31,7 @@ braid skills install
 braid t3 login                            # with T3 Code running
 ```
 
-`--ignore-scripts` skips a macOS install script that the repository's `.npmrc` refuses. `braid skills install` copies the skills into the skills folder of each agent it finds on the machine (Cursor, Codex, Claude, Antigravity, Gemini CLI) and into `~/.braid/skills`; a skill folder of the same name that braid didn't install is left alone unless you give `--force` ([the CLI](cli.md#commands)).
+`--ignore-scripts` skips a macOS install script that the repository's `.npmrc` refuses. `braid skills install` copies the skills into the skills folder of each agent it finds on the machine (Cursor, Codex, Claude, Antigravity, Gemini CLI) and into `~/.braid/skills`; where a skill folder of the same name is one braid didn't install, nothing is installed in any folder unless you give `--force` ([the CLI](cli.md#commands)).
 
 **Updating.** Do the same from an updated checkout, then install the skills again. On Windows stop a running board first (`braid board service stop --if-installed` for one installed with `braid board service install`; end one you started by hand) and start it after:
 
@@ -47,25 +47,6 @@ braid board service start --if-installed
 ```
 
 **Node.js versions switched per project.** With a version manager, a globally installed `braid` belongs to the Node.js version it was installed under. If `braid` is not found in a project, install the same tarball under that project's version too (`npm install -g <the .tgz>`), or run braid from a shell on the version that has it. If that version is one braid doesn't run on (it says which it needs), use a shell on Node.js 24 or 26. Volta's `braid` launcher also turns every non-zero exit code into 126, so `braid wait` and `braid limits` look failed: under Volta, install braid under a Node.js that Volta doesn't manage.
-
-### Working on braid itself
-
-In a checkout of this repository, `scripts/Install-Skills.ps1` (PowerShell 7.6+) builds and installs the CLI and the skills of a committed Git ref in one step (without `-Ref` it runs `git fetch origin main` and installs `origin/main`, never a possibly stale local `main`; `-Ref origin/<branch>` fetches that branch first, other refs are installed as they are):
-
-```powershell
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1               # from origin/main
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1 -Ref <branch>  # to try a branch
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1 -SkipCli       # skills only, copied by the braid already installed
-```
-
-It first checks for Node.js (the version), npm and Git, and stops with one line per missing one that says what to install. Without `-SkipCli`, a ref too old to have `braid skills install --from` (0100/E) is refused before anything changes; check that commit out and run its own script, or merge `main` into the branch. It runs `npm ci`, `npm run build` and `npm pack` of the ref, installs the tarball with `npm install -g`, and checks that `braid --version` prints that version (the install fetches braid's one runtime dependency, `@napi-rs/keyring`, from the npm registry), which it records as `cliVersion` in the stamp. It also checks that `braid wait 9999` exits 2: under Volta the launcher runs `volta run`, which turns every non-zero exit into 126, so on a Volta launcher the script replaces `bin/braid` and `bin/braid.cmd` with ones that run `node` on the installed `dist/cli.js`; any other launcher that loses the code fails the install. A later Volta reinstall brings the shim back, so run the script again. It needs Node.js and npm on `PATH` ([development](development.md#nodejs-toolchain)) and builds before any skill is copied, so a failed build or version check leaves the installed skills as they were. It publishes nothing to npm.
-
-The script then has the `braid` it installed copy the ref's `.agents/skills/braid` and `braid-*` ([`braid skills install`](cli.md#commands)) into the same folders, and writes `.braid-install.json` (ref and commit) into each installed skill. Uncommitted edits are never installed. A board installed with `braid board service install` (Windows) is stopped before the build and the install and started at the end on the new code, on the same port. Before the install it also stops a `board` you started by hand from the installed CLI (it isn't started again) and waits up to 2 minutes for other running `braid` commands. After a failed step it does not start the installed board service, and says whether it still runs or its task is disabled and how to start it ([updating](board.md#run-the-board-at-login)).
-
-- A folder of the same name that the script did not install is left alone unless `-Force` is given.
-- Every target is checked before anything is replaced.
-- An installed braid skill that is no longer in the ref (such as the old `braid-coordinate`) is removed.
-- `-Target` replaces the default folders.
 
 **Updating from a braid before the request record** (braid 0070). Requests opened with such an older `braid` sit in `.braid/requests.json` of the main checkout. `braid` no longer reads that file (0078/F): open what still matters again with `braid ask` or `braid handover`, then delete the file.
 
@@ -91,6 +72,25 @@ Also changed:
 - `ci: []` (or `checks: []`) in `BRAID.md` now reads as `all`: braid waits for and requires the PR's reported checks. Before, `braid accept` and `braid ci` waited on nothing with it, and every preset merge was refused.
 - A PM no longer sets `free` on the braids it launches. They run on the project default (`careful` when `BRAID.md` names none), and so does a programme with no `autonomy:` line. With no default named, the PM brings you nearly every decision and every merge into `main`, until you set the programme's autonomy (`braid programme autonomy <slug> free --until <time>`) or a project default; with a default whose preset has `merge: all` (`free`), it has stories and final PRs merged into `main` with no plan line; with `steady`, those merges stay yours. Braids already running keep the preset in their brief.
 - While a braid is a row of a programme that isn't stopped or done, `braid accept --merge --preset` refuses to merge it into `main`, also on its own `free`: that merge is `--merge --programme`.
+
+### Working on braid itself
+
+In a checkout of this repository, `scripts/Install-Skills.ps1` (PowerShell 7.6+) builds and installs the CLI and the skills of a committed Git ref in one step (without `-Ref` it runs `git fetch origin main` and installs `origin/main`, never a possibly stale local `main`; `-Ref origin/<branch>` fetches that branch first, other refs are installed as they are):
+
+```powershell
+pwsh -NoProfile -File .\scripts\Install-Skills.ps1               # from origin/main
+pwsh -NoProfile -File .\scripts\Install-Skills.ps1 -Ref <branch>  # to try a branch
+pwsh -NoProfile -File .\scripts\Install-Skills.ps1 -SkipCli       # skills only, copied by the braid already installed
+```
+
+It first checks for Node.js (the version), npm and Git, and stops with one line per missing one that says what to install. Without `-SkipCli`, a ref too old to have `braid skills install --from` (0100/E) is refused before anything changes; check that commit out and run its own script, or merge `main` into the branch. It runs `npm ci`, `npm run build` and `npm pack` of the ref, installs the tarball with `npm install -g`, and checks that `braid --version` prints that version (the install fetches braid's one runtime dependency, `@napi-rs/keyring`, from the npm registry), which it records as `cliVersion` in the stamp. It also checks that `braid wait 9999` exits 2: under Volta the launcher runs `volta run`, which turns every non-zero exit into 126, so on a Volta launcher the script replaces `bin/braid` and `bin/braid.cmd` with ones that run `node` on the installed `dist/cli.js`; any other launcher that loses the code fails the install. A later Volta reinstall brings the shim back, so run the script again. It needs Node.js and npm on `PATH` ([development](development.md#nodejs-toolchain)) and builds before any skill is copied, so a failed build or version check leaves the installed skills as they were. It publishes nothing to npm.
+
+The script then has the `braid` it installed (with `-SkipCli`, the one already installed) copy the ref's `.agents/skills/braid` and `braid-*` ([`braid skills install`](cli.md#commands)) into all of its default folders, whether or not the agent is there: `~/.cursor/skills`, `~/.codex/skills`, `~/.claude/skills`, Antigravity's `~/.gemini/config/skills` (and the older `~/.gemini/antigravity/skills`), Gemini CLI's `~/.gemini/skills` and `~/.braid/skills`. It writes `.braid-install.json` (ref and commit) into each installed skill. Uncommitted edits are never installed. A board installed with `braid board service install` (Windows) is stopped before the build and the install and started at the end on the new code, on the same port. Before the install it also stops a `board` you started by hand from the installed CLI (it isn't started again) and waits up to 2 minutes for other running `braid` commands. After a failed step it does not start the installed board service, and says whether it still runs or its task is disabled and how to start it ([updating](board.md#run-the-board-at-login)).
+
+- A folder of the same name that the script did not install is left alone unless `-Force` is given.
+- Every target is checked before anything is replaced.
+- An installed braid skill that is no longer in the ref (such as the old `braid-coordinate`) is removed.
+- `-Target` replaces the default folders.
 
 ## BRAID.md
 
@@ -176,10 +176,11 @@ braid doctor
 **A project set up before `braid init`.** `braid check` now refuses a `BRAID.md` that is missing or incomplete once the project has `braids/`, in its CI too, and so do the board's and `braid status`'s `not ready:` lines. It says which:
 
 - `BRAID.md: missing; run braid init, or add BRAID.md with front matter gate, main, ci, models`
+- `BRAID.md: unreadable: its front matter (the --- block at the top) is missing or not closed; fix the front matter of BRAID.md`
 - `BRAID.md: no <keys> in its front matter; add <keys> to BRAID.md`
 - `BRAID.md: placeholders left: <keys>; fill each one in, in BRAID.md`, and for a model ` (braid init fills the models from T3, or braid init --model)`; an optional key's line can be deleted instead.
 
-A placeholder is a value or list item that is nothing but one `<…>`, or a `<…>` text of the template; a `<…>` inside a command, such as `--filter <name>`, is fine. Fix it by filling the named keys in, or run `braid init` again: it fills the placeholders it knows a value for and names what is left, but adds no missing key. The same check refuses a file that isn't UTF-8.
+A placeholder is a value or list item that is nothing but one `<…>`, or a `<…>` text of the template; a `<…>` inside a command, such as `--filter <name>`, is fine. Fix it by filling the named keys in, or run `braid init` again: it fills the placeholders it knows a value for and names what is left, but adds no missing key. A `BRAID.md` saved as UTF-16 is refused too: `BRAID.md: not UTF-8 text; save BRAID.md as UTF-8`.
 
 Why braid keeps items in `braids/` is decision D33 in [decisions](decisions.md); the files are described in [the braids/ format](braids-format.md).
 

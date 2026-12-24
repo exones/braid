@@ -110,7 +110,7 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## Quick start
 
-braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git, the GitHub CLI (`gh`, signed in with `gh auth login`), [T3 Code](https://github.com/pingdotgg/t3code) running with an agent provider in it, and a GitHub repository to work on. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so build the package from a checkout once per machine:
+braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git, the GitHub CLI (`gh`, signed in with `gh auth login`), [T3 Code](https://github.com/pingdotgg/t3code) running with an agent provider in it and its `t3` command on `PATH`, and a GitHub repository to work on. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so build the package from a checkout once per machine:
 
 ```sh
 git clone https://github.com/exones/braid.git
@@ -130,7 +130,7 @@ braid init      # writes BRAID.md and braids/, asking which provider does the wo
 braid doctor    # names what is still missing on the computer and in the repository, and what to do
 ```
 
-Fill in what `braid init` lists, commit and push to GitHub, open the folder as a T3 project, run `braid board`, and tell an agent your first braid: "braid: add dark mode to the settings page".
+Fill in what `braid init` lists, commit and push to GitHub, open the folder as a T3 project, run `braid board`, then start a thread in that project and write your first braid: "braid: add dark mode to the settings page".
 
 The details, including updating, Backlog.md import and choosing a preset, are in [getting started](docs/getting-started.md).
 
