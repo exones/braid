@@ -64,13 +64,13 @@ It ran on 0097/O's code, which lacks this braid's strands. The right column is t
 
 ## Completion
 
-- [ ] None of the four cases loses its folder, by id or over the whole project, and each control goes
+- [x] None of the four cases loses its folder, by id or over the whole project, and each control goes
   Proof: a test per case that CI ran, named in report.md, which says for each whether it needed a code change.
-- [ ] `braid drop` refuses while T3 lists a running thread of the item that its own read calls unknown
+- [x] `braid drop` refuses while T3 lists a running thread of the item that its own read calls unknown
   Proof: a test that CI ran, red without the change (or the reading that shows it would be), named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
