@@ -1,0 +1,23 @@
+{
+  "code": "q-hili",
+  "item": "0191",
+  "kind": "review",
+  "text": "review PR #785 at b3ce94a",
+  "context": "**Project:** braid, programme \"Autonomous dev machine\". **Braid 0191:** Braid numbers never clash, and the record branch is braid-records.\n\n**What this is:** the final PR of braid 0191, to be merged into `main`. braid keeps its requests, answers, holds and hand-offs on a shared branch of each project. That branch gets its lasting name, `braid-records` instead of `braid-requests`, and every project moves to it by itself. The other half, two planners never getting the same braid number, is in `main` already.\n\n**What happens after the merge and an install:** each project moves at its first record write, the board's own writes included. Nothing is copied or deleted, and the old branch stays. One push goes back; the PR text has it.\n\n**What to know before merging:**\n- A machine with an older braid loses nothing, but doesn't see new holds, answers or requests until it is updated. Until then it can hand out a number already taken, or lift a newer hold. So update every machine soon after.\n- Scripts or links that name `braid-requests` keep showing the old copy.\n- Four skill files and `AGENTS.md` change: the branch's name only, no new rule.\n\n**What was checked:** independent reviews with no code finding open; all tests green on Windows and Ubuntu; a live check on a copy of this repository's real record (664 requests, 367 lifecycles, 4 holds), where nothing was lost and the way back worked. `braid ask` may be slightly slower in a fresh clone (1.2 to 1.5 s against 1.1 s, three runs, too few to tell).\n\n**What the merge unblocks:** the faster record commands of braid 0097 (PR 778), which build on this.",
+  "words": "little button",
+  "by": "coordinator",
+  "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:785",
+  "pr": 785,
+  "head": "b3ce94a955669c606c1ad56aa9a85dea07e68262",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T05:17:23.773Z",
+      "by": "coordinator"
+    }
+  ]
+}
