@@ -15,9 +15,18 @@
 
 ## Validation
 
-No test ran on this computer (the PM's rule). Type check and build passed. CI is the proof.
+No test ran on this computer (the PM's rule). Type check and build passed there; CI is the proof. The coordinator read the Windows job logs and the runs of the final code and passed the results on; the Ubuntu log of the first red run I read myself.
 
-**Red on the old source** (read): [run 51524595937](https://github.com/exones/braid/actions/runs/51524595937), job `verify (ubuntu-latest)`, throwaway draft PR #790 with the first version of `test/beside-reads.test.ts` on `e203ae95`: 2645 tests, 2632 pass, 9 fail, 4 skipped. All 9 failures are in the new file, and they are the ones expected to be red; the two expected to pass (the `gh` call counts, and the single call without a GitHub remote) passed. The Windows job was not read.
+**Green on the final code, `3fb2be43`**: [run 51529512125](https://github.com/exones/braid/actions/runs/51529512125).
+
+| Job | Node tests | Pester |
+|---|---|---|
+| Windows | 2657: 2656 passed, 1 skipped, none failed | 195 passed |
+| Ubuntu (second try) | 2657: 2653 passed, 4 skipped, none failed | 193 passed, 2 skipped |
+
+"status, next, launch and accept ask T3 before GitHub has answered" ran and passed on Windows, so the stand-in `gh.exe` works. The first try of the Ubuntu job (159252213233) failed one test that isn't this strand's, "a T3 question that names a private detail …" in `test/board-t3-requests.test.ts`: a random request name held "zebra", a word it looks for. It is filed as a leftover.
+
+**Red on the old source** (read): [run 51524595937](https://github.com/exones/braid/actions/runs/51524595937), job `verify (ubuntu-latest)`, throwaway draft PR #790 with the first version of `test/beside-reads.test.ts` on `e203ae95`: 2645 tests, 2632 pass, 9 fail, 4 skipped. All 9 failures are in the new file, and they are the ones expected to be red; the two expected to pass (the `gh` call counts, and the single call without a GitHub remote) passed. Windows: 2645 tests, the same 9 failed.
 
 | Failed test | Message |
 |---|---|
@@ -31,7 +40,7 @@ No test ran on this computer (the PM's rule). Type check and build passed. CI is
 | clean --yes starts at most 20 t3 processes | `251 t3 processes` |
 | a listed thread that doesn't work needs no show under the limit | it asked `show own-…` for the idle listed threads |
 
-**Red on the code of `75b87f3`** (before the review fixes, read on Ubuntu): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the test file of the first fix round. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner). 2655 tests, 8 failed, nothing else:
+**Red on the code of `75b87f3`** (before the review fixes): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the test file of the first fix round. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner). Ubuntu: 2655 tests, 8 failed, nothing else. Windows: 9 failed, the same 8 and the "zebra" test by chance.
 
 | Failed test | Message |
 |---|---|
@@ -42,11 +51,11 @@ No test ran on this computer (the PM's rule). Type check and build passed. CI is
 | `clean` keeps the checkout of a parent thread it didn't ask about (both forms) | the folder is gone |
 | drop says how many threads it didn't ask about | proves nothing: see below |
 
-**Red on the code of `314175b5`** (before the cleanup request fix, read on Ubuntu): [run 51527415809](https://github.com/exones/braid/actions/runs/51527415809). 2657 tests, 2 failed, nothing else: "clean --yes leaves the open cleanup request as it is", as planned, and the `drop` test.
+**Red on the code of `314175b5`** (before the cleanup request fix): [run 51527415809](https://github.com/exones/braid/actions/runs/51527415809). 2657 tests, 2 failed on each system, nothing else: "clean --yes leaves the open cleanup request as it is", as planned, and the `drop` test.
 
-**The `drop` test's setup was wrong.** Its item had an open PR, so `drop` took the "work under way" refusal and never reached the text the test looked for: it failed with the fix too, and its red in run 51526555428 proves nothing. It now drops the item with the PR closed, and checks the count in the "work under way" refusal as well. **Its red with the corrected test is not yet read:** [run 51529399440](https://github.com/exones/braid/actions/runs/51529399440), the code of that run with only this test changed.
+**The `drop` test's setup was wrong.** Its item had an open PR, so `drop` took the "work under way" refusal and never reached the text the test looked for: it failed with the fix too, and its red in run 51526555428 proves nothing. It now drops the item with the PR closed, and checks the count in the "work under way" refusal as well. **Its real red:** [run 51529399440](https://github.com/exones/braid/actions/runs/51529399440), the code of that run with only this test changed: 2655 tests, 8 failed on Ubuntu and on Windows, the `drop` test among them; on Ubuntu its message is that the refusal lacks "try again once the T3 sign-in answers again".
 
-**Green:** read on Ubuntu only. `75b87f3` (before the fix rounds) was green ([run 51524693699](https://github.com/exones/braid/actions/runs/51524693699)). At `ff66f0c4` ([run 51527466548](https://github.com/exones/braid/actions/runs/51527466548)): 2652 of 2657 passed, 4 skipped, 1 failed (the `drop` test). The Windows jobs and the CI runs of this PR's final head are **not yet read**.
+**Earlier heads:** `75b87f3` (before the fix rounds) was green on Ubuntu ([run 51524693699](https://github.com/exones/braid/actions/runs/51524693699)). At `ff66f0c4` ([run 51527466548](https://github.com/exones/braid/actions/runs/51527466548)) Ubuntu passed 2652 of 2657, skipped 4 and failed the `drop` test.
 
 No test that was on the braid branch changed; all are in the new `test/beside-reads.test.ts`.
 
@@ -107,13 +116,10 @@ Needs the user: none
 
 - The type check passes: `npm run typecheck`, exit 0, on this code.
 - The build passes: `npm run build`, exit 0, on this code.
-- The first tests fail on the old source as expected (Ubuntu): run 51524595937, the table above.
-- The review fixes' tests fail without them, the `drop` test apart (Ubuntu): runs 51526555428 and 51527415809, under Validation.
-- At `ff66f0c4` on Ubuntu every test but the `drop` test passed, among them the `gh` call counts, `test/lookup-bound.test.ts` (unchanged) and the process counts for `status`, `accept`, `launch` and both forms of `clean`: the #791 CI run of that head.
+- CI is green on Windows and Ubuntu on the final code, `3fb2be43`: run 51529512125, under Validation. It includes the side-by-side test, the `gh` call counts, `test/lookup-bound.test.ts` (unchanged), the process counts for `status`, `accept`, `launch` and both forms of `clean`, and the tests of the review fixes.
+- The first tests fail on the old source as expected, on Windows and Ubuntu: run 51524595937.
+- The review fixes' tests fail without them, on Windows and Ubuntu: runs 51526555428, 51527415809 and, for the `drop` test, 51529399440.
 
 ## Assumed or not checked
 
-- assumed: the corrected `drop` test passes on this code and fails on `75b87f3`: not read yet.
-- assumed: the suite is green on Windows: no Windows job of this PR was read.
 - assumed: `status` is 2 to 3 s faster (the brief's estimate); nothing was timed.
-- assumed: the fake `gh` on Windows (a copy of `node` as `gh.exe`) behaves in CI as written; the Windows run of the old source was not read.
