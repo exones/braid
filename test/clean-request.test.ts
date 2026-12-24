@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0085/C: what `braid clean --yes` can't remove (a finished item's worktree with work in it) is one request for the user per project,
 // key `cleanup`, kept up to date by each run. The temp repository has its own request record (a branch of its bare origin), never the real one.
@@ -172,12 +173,13 @@ test("clean's output names a removed folder once, also when the record reaches i
   symlinkSync(join(wt, "proj"), link, "junction");
   const via = join(link, "0001-B");
   recordReview(root, "0001/B", "worker-thread-1", undefined, { folder: via, branch: "braid/0001/B-second-one" }, "worker");
+  useStore([{ id: "worker-thread-1", folder: via, parent: "coord" }]);
   const t3 = (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : ok({ thread: { status: "completed", relationshipToParent: "subagent", worktreePath: via, branch: "braid/0001/B-second-one" } }));
   const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3 }, env);
   assert.match(out, /removed 0001\/B: worker thread worker-thread-1: checkout /);
   assert.doesNotMatch(out, /skip 0001\/B/);
   assert.match(out, /^removed 0001\/B: branch braid\/0001\/B-second-one/m, "the thread's line named the worktree, so the branch's line names none");
-  // Besides its Done recorded on braid-requests (0174/A).
+  // Besides its Done recorded on braid-records (0174/A).
   assert.equal(out.split("\n").filter((l) => l.includes("0001/B") && !l.startsWith("recorded ")).length, 2, `the thread's line, then the branch's:\n${out}`);
 });
 

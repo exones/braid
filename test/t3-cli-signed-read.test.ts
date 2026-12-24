@@ -398,6 +398,33 @@ test("drop refuses over a thread of the item that T3 gave no answer for and name
   assert.match(other.stderr, /note: T3 could not read thread refused; an agent running there can't be ruled out\n$/);
 });
 
+test("drop refuses over a thread that T3's list names as running or queued though its own read says there is none, by both ways; one that neither knows is gone (0088/R)", async () => {
+  const drop = (signed: boolean, rows: readonly Row[]) => {
+    const w = world();
+    for (const [path, id] of [["0005-next", "0005"], ["0005-next/A-one", "0005/A"]] as const) {
+      mkdirSync(join(w.root, "braids", path), { recursive: true });
+      writeFileSync(join(w.root, "braids", path, "brief.md"), `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+    }
+    recordReview(w.root, "0005/A", "refused", undefined, null, "worker");
+    const run = async (_root: string, args: readonly string[]) => (args[1] === "list" ? ok(rows) : { status: 1, stdout: "", stderr: `Thread ${args[2]} is no longer available.` });
+    const signIn = async () => {
+      const client = await fakeT3(w.root, rows).signIn();
+      return { ...client, callTool: async (tool: string, args: any) => (tool === "t3_thread_read" ? Promise.reject(new McpError("error", "no such thread", "thread_not_found")) : client.callTool(tool, args)) };
+    };
+    return (id: string) => dropCommand(w.root, [id, "--why", "x"], { ...w.opts, t3: signed ? () => assert.fail("no command line") : run, signIn: signed ? signIn : null });
+  };
+  for (const signed of [false, true]) {
+    for (const status of ["running", "queued"]) {
+      // The command line lists no subagent; the sign-in does.
+      const disputed = drop(signed, [row("refused", "x", status, signed ? { relationshipToParent: "subagent" } : {})]);
+      for (const id of ["0005/A", "0005"]) {
+        await assert.rejects(disputed(id), refusedOver(id), `${status}, signed in: ${signed}`);
+      }
+    }
+    assert.match((await drop(signed, [])("0005/A")).stdout, /^0005\/A: Planned → Dropped/, `signed in: ${signed}`);
+  }
+});
+
 test("a thread recorded for two strands holds the drop of each, whichever was recorded last", async () => {
   for (const items of [["0005/A", "0005/B"], ["0005/B", "0005/A"]]) {
     const drop = dropWithUnread(items);

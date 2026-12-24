@@ -230,7 +230,7 @@ test("a timed-out send, and one that fails with paths in its words, record only 
   }
   assert.match(logged.join(), /someone/, "the words are in the board's own log");
   await f.run(new Date(), good());
-  assert.doesNotMatch(git(f.w.root, "log", "-p", "braid-requests"), /someone|build-box/);
+  assert.doesNotMatch(git(f.w.root, "log", "-p", "braid-records"), /someone|build-box/);
 });
 
 test("the PM's own question about a braid with strands reaches its coordinator: by thread title, else by who started a strand, else recorded", async () => {

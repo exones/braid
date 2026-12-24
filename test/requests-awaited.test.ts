@@ -47,7 +47,7 @@ test("accept --merge refuses while a forwarded or PM-asked request is open, name
   const { forwarded, pms, own } = f.three();
   const head = f.w.headOf("braid/0001/A-first");
   const args = ["0001/A", "--head", head, "--merge"];
-  const before = git(f.w.root, "rev-parse", "refs/heads/braid-requests");
+  const before = git(f.w.root, "rev-parse", "refs/heads/braid-records");
   for (const given of [args, ["0001/A"]]) {
     await assert.rejects(acceptCommand(f.w.root, given, f.w.opts), (error: Error) => {
       assert.match(error.message, /0001\/A not accepted: 2 requests are still open for the user: /);
@@ -58,7 +58,7 @@ test("accept --merge refuses while a forwarded or PM-asked request is open, name
     });
   }
   assert.equal(f.w.merges.length, 0);
-  assert.equal(git(f.w.root, "rev-parse", "refs/heads/braid-requests"), before, "nothing recorded");
+  assert.equal(git(f.w.root, "rev-parse", "refs/heads/braid-records"), before, "nothing recorded");
   assert.deepEqual([forwarded, pms, own].map((c) => f.record(c).state), ["open", "open", "open"]);
   Cmd.answerCommand(f.w.root, f.w.root, [forwarded, "Yes"], f.opts);
   Cmd.withdrawCommand(f.w.root, [pms, "--why", "settled"]);

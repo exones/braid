@@ -24,7 +24,7 @@ const view = (await load("../../dist/board/record.js")) as { requestsOf: (match:
 
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const record = (root: string, code: string) => Rec.loadRecord(root).requests.find((r) => r.code === code) ?? assert.fail(`no ${code}`);
-const tip = (root: string) => git(root, "rev-parse", "refs/heads/braid-requests");
+const tip = (root: string) => git(root, "rev-parse", "refs/heads/braid-records");
 const file = (root: string, text: string): string => {
   const path = join(dirname(root), "answer.txt");
   writeFileSync(path, text);

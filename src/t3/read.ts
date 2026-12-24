@@ -8,7 +8,7 @@ import { listAsked, pendingQuestions, projectIdAt, type ListTally } from "../boa
 import { childRole, loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { CANCELLED, inScope, readT3, snapshotOf, statusOf, T3_PROCESSES, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
+import { CANCELLED, inScope, listedLive, readT3, snapshotOf, statusOf, T3_PROCESSES, tallied, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -63,9 +63,11 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
         tally.answered += 1;
       }
     };
+    const disputed = new Set<string>();
     return await snapshotOf({
       root,
       named,
+      disputed,
       ...(asked === undefined ? {} : { prs: () => Promise.race([asked().catch(() => null), cancelled]) }),
       ...(only === undefined ? {} : { only }),
       ...(tally === undefined ? {} : { planned: (shows: number) => void (tally.shows = shows) }),
@@ -76,7 +78,8 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
           return where({ status: "idle" }, null, null);
         }
         // A thread its row shows idle or finished needs no read (reading a child's result marks it delivered); a row that doesn't name its pending tasks can't say so.
-        if (row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row)) {
+        // One that is queued or starting is read: T3 may say that it has no such thread (0088/R).
+        if (row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !listedLive(row)) {
           answered();
           return where(row, null, null);
         }
@@ -86,7 +89,10 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
         } catch (error) {
           if (error instanceof McpError && error.code === "thread_not_found") {
             answered();
-            return null; // T3 has no such thread: an answer
+            if (row !== undefined && listedLive(row)) {
+              disputed.add(thread);
+            }
+            return null; // T3 has no such thread: an answer, unless its own list says the thread is live
           }
           throw error; // T3 has it but didn't give it: the command line is asked instead
         }

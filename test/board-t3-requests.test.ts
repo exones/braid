@@ -319,11 +319,11 @@ test("a T3 question that names a private detail is recorded with a neutral line 
   const long = `Which export format ${"should the nightly report keep ".repeat(12)}`;
   assert.ok(long.length > 300);
   const questions: [kind: string, text: string][] = [
-    ["path", "Delete D:\\Zebrafolder\\old now?"],
-    ["user", "Should Robinvale approve the zebra export?"],
-    ["host", "Restart the zebra service on\nmarlow-pc7?"],
-    ["tailscale", "Open zebra.tail1234.ts.net to the team?"],
-    ["address", "Bind the zebra port to 10.0.0.12?"],
+    ["path", "Delete D:\\Quillfenfolder\\old now?"],
+    ["user", "Should Robinvale approve the quillfen export?"],
+    ["host", "Restart the quillfen service on\nmarlow-pc7?"],
+    ["tailscale", "Open quillfen.tail1234.ts.net to the team?"],
+    ["address", "Bind the quillfen port to 10.0.0.12?"],
     ["after-the-cut", `${long}on robinvale?`],
   ];
   const w = world();
@@ -331,7 +331,7 @@ test("a T3 question that names a private detail is recorded with a neutral line 
   const plans = [planRead("shop", "0001")];
   const t3 = t3With(waiting("t-q", "0001/A", questions.length + 1, [...questions.map(([id, text]) => ({ id, text })), { id: "plain", text: long }]));
   // The braid's title is written by an agent too: with a private detail in it, the context goes without it.
-  await T3R.t3Requests(s.t3)({ root: w.root, good: good(t3, { plans, cards: [{ ...card("0001"), title: "Zebra on marlow-pc7" }] }) }, NOW, warn);
+  await T3R.t3Requests(s.t3)({ root: w.root, good: good(t3, { plans, cards: [{ ...card("0001"), title: "Quillfen on marlow-pc7" }] }) }, NOW, warn);
   const open = openT3(w.root);
   assert.deepEqual(
     open.map((r: any) => [r.doneWhen, r.text]).sort(),
@@ -340,7 +340,8 @@ test("a T3 question that names a private detail is recorded with a neutral line 
   assert.ok(open.every((r: any) => r.context.startsWith("**Who:** PM of shop · braid 0001 · worker of 0001/A\n")), open[0]?.context);
   assert.equal(s.sent.length, open.length, "the PM is told of each");
   assert.equal(s.sent.filter((m) => m.text.includes(NEUTRAL)).length, questions.length);
-  const words = /zebra|robinvale|marlow|ts\.net|10\.0\.0\.12/i;
+  // None of these is a word of src/braids/words.ts, so no request name can hold one.
+  const words = /quillfen|robinvale|marlow|ts\.net|10\.0\.0\.12/i;
   assert.doesNotMatch(s.sent.map((m) => m.text).join("\n"), words);
-  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-requests"), words, "nothing of them on the public branch, in a file or a commit message");
+  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-records"), words, "nothing of them on the public branch, in a file or a commit message");
 });

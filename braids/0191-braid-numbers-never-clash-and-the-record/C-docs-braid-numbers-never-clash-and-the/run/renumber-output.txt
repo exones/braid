@@ -1,0 +1,625 @@
+## Two plans on two branches, one started, each with an open request
+
+$ braid new Login
+Created 0001 braids/0001-login
+Open braids: 0 (braid list --open)
+[exit 0]
+$ braid strand new 0001 Form
+Created 0001/A braids/0001-login/A-form
+[exit 0]
+$ braid new Search --no-fetch
+Created 0001 braids/0001-search
+Open braids: 0 (braid list --open)
+warning: number 0001 isn't reserved on origin (--no-fetch): someone planning elsewhere could get the same one
+[exit 0]
+$ braid strand new 0001 Index --no-fetch
+Created 0001/A braids/0001-search/A-index
+[exit 0]
+$ braid strand new 0001 Page --dep 0001/A --no-fetch
+Created 0001/B braids/0001-search/B-page
+[exit 0]
+$ braid ask 0001 "Which login form?" --context "Two forms exist."
+rainy-robot-d68y 0001: question request opened: Which login form?
+context stored (16 characters)
+blocks 0001/A · decide
+WARNING: rainy-robot-d68y (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw rainy-robot-d68y --why "no thread", then braid ask 0001 … --thread <your thread id>.
+[exit 0]
+$ braid start 0001/A --no-worktree --force
+branch braid/0001/A-index
+commit 2decf62f4efcb64b73a97b1540d1a93892ee242b
+base braid/0001-search
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+[exit 0]
+$ braid log 0001/A "Found: the index has two forms." --thread c0002222-0000-4000-8000-000000000000
+Logged 0001/A: braids/0001-search/A-index/log-2026-12-24-c0002222.md (staged, not committed)
+[exit 0]
+$ braid new Report --dep 0001 --related 0001
+Created 0002 braids/0002-report
+Open braids: 1 (braid list --open)
+[exit 0]
+$ braid new Export --dep 0001
+Created 0003 braids/0003-export
+Open braids: 2 (braid list --open)
+[exit 0]
+$ braid ask 0001/A "Which search index?" --kind decision --key data --thread c0002222-0000-4000-8000-000000000000 --option "The small one" --option "The fast one" --context "Two indexes exist."
+noisy-parrot-ef2d 0001/A: decision request opened: Which search index?
+A. The small one
+B. The fast one
+context stored (18 characters)
+blocks 0001/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0001 "May Search start before Login?" --to pm --thread c0003333-0000-4000-8000-000000000000 --context "Both change the header."
+spicy-cactus-ht55 0001: question request to the PM opened: May Search start before Login?
+context stored (23 characters)
+blocks 0001/A, 0002, 0003 · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0001 "Please try the search page" --kind action --by pm --thread c0004444-0000-4000-8000-000000000000 --context "It needs your sign-in."
+brave-camel-x4nb 0001: action request from the PM opened: Please try the search page
+context stored (22 characters)
+blocks 0001/A, 0002, 0003 · do
+warning: --thread c0004444-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0004444-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0002 "needs the index" --to 0001 --done-when "braid:0001" --thread c0003333-0000-4000-8000-000000000000
+sleepy-lemon-9tyi 0002: question request to braid 0001 opened (done when braid:0001): needs the index
+blocks 0002 · waits for 0001
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+note: a wait on another braid is now braid wait 0002 --for 0001 --thread <id>
+[exit 0]
+$ braid ask 0001 "Which name for the page?" --before-start --thread c0002222-0000-4000-8000-000000000000 --context "It can't start without one."
+fuzzy-potato-nch2 0001: question request opened: Which name for the page?
+context stored (27 characters)
+before start: shown while its braid is queued, held or not started
+blocks 0001/A, 0002, 0003 · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0002 "Is the index PR good enough for the report?" --done-when "pr:7" --thread c0003333-0000-4000-8000-000000000000 --context "The report reads the index."
+noisy-zebra-ncmg 0002: question request opened (done when pr:7): Is the index PR good enough for the report?
+context stored (27 characters)
+blocks 0002 · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0001/A "May the index use more memory?" --to pm --thread c0002222-0000-4000-8000-000000000000 --context "About twice as much."
+spicy-dolphin-xbna 0001/A: question request to the PM opened: May the index use more memory?
+context stored (20 characters)
+blocks 0001/A, 0002 · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid snooze brave-camel-x4nb --until 2d
+brave-camel-x4nb snoozed until Sat 26 Dec, 09:00 (2026-12-26T08:00:00.000Z): it stays out of the board's list, counts and pushes; the board tells its asker once
+[exit 0]
+$ braid forward spicy-cactus-ht55 --note "Yours to say."
+0001: question request forwarded to the user: Yours to say.
+[exit 0]
+$ braid eta sleepy-lemon-9tyi 2h "the index is half done"
+sleepy-lemon-9tyi (0002, to braid 0001): expected by 05:43 (in 2h; local time, UTC+01:00)
+[exit 0]
+$ braid hold 0001 "wait for the index" --by user --waits-for "the index decision" --thread c0001111-0000-4000-8000-000000000000
+0001 held: Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:43)
+warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Held (question)  branch local+pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:43)
+    spicy-cactus-ht55  Forwarded by the PM: May Search start before Login? — Yours to say. (asked 0 min ago)
+    rainy-robot-d68y  Which login form? (asked 0 min ago)
+    brave-camel-x4nb  The PM asks you to: Please try the search page (asked 0 min ago)
+    fuzzy-potato-nch2  Which name for the page? (asked 0 min ago)
+  0001/A  Working  Held (decision)  branch local+pushed  PR -  ci -  thread ?  Index
+      noisy-parrot-ef2d  Which search index? (asked 0 min ago)
+      spicy-dolphin-xbna  to the PM: May the index use more memory? (asked 0 min ago)
+  0001/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:43 UTC (braid does not fetch)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+warning: braids/0001-search: braid number 0001 is reserved on braid-requests for 0001-login: one of the two needs another number before both merge
+[exit 0]
+
+### The steps
+
+#### Notes
+
+$ braid requests
+rainy-robot-d68y  0001  question  0m  blocks 0001/A, 0002, 0003 · decide  Which login form?
+    context stored: braid requests <name> prints it
+noisy-parrot-ef2d  0001/A  decision  0m  blocks 0001/A, 0002 · decide  Which search index?
+    A. The small one
+    B. The fast one
+    context stored: braid requests <name> prints it
+spicy-cactus-ht55  0001  question  0m  blocks 0001/A, 0002, 0003 · decide  forwarded by the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+brave-camel-x4nb  0001  action  0m  blocks 0001/A, 0002, 0003 · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+sleepy-lemon-9tyi  0002  question  0m  blocks 0002 · waits for 0001  to braid 0001  done when braid:0001  expected by 05:43  needs the index
+fuzzy-potato-nch2  0001  question  0m  blocks 0001/A, 0002, 0003 · decide  before start  Which name for the page?
+    context stored: braid requests <name> prints it
+noisy-zebra-ncmg  0002  question  0m  blocks 0002 · decide  done when pr:7  Is the index PR good enough for the report?
+    context stored: braid requests <name> prints it
+spicy-dolphin-xbna  0001/A  question  0m  blocks 0001/A, 0002 · decide  to the PM  May the index use more memory?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid requests noisy-parrot-ef2d
+noisy-parrot-ef2d  0001/A  decision  open  blocks 0001/A, 0002 · decide
+Which search index?
+A. The small one
+B. The fast one
+context:
+  Two indexes exist.
+asked by the coordinator; for the user; done when answered; stop case data; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+[exit 0]
+$ braid requests spicy-cactus-ht55
+spicy-cactus-ht55  0001  question  open  blocks 0001/A, 0002, 0003 · decide
+May Search start before Login?
+context:
+  Both change the header.
+asked by the coordinator; for the user; done when answered; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+2026-12-24 02:43Z  forwarded  the PM: Yours to say.
+[exit 0]
+$ braid requests brave-camel-x4nb
+brave-camel-x4nb  0001  action  open  blocks 0001/A, 0002, 0003 · do
+Please try the search page
+context:
+  It needs your sign-in.
+asked by the PM; for the user; done when answered; thread c0004444-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the PM
+[exit 0]
+$ braid requests sleepy-lemon-9tyi
+sleepy-lemon-9tyi  0002  question  open  blocks 0002 · waits for 0001
+needs the index
+asked by the coordinator; for braid 0001; done when braid:0001; thread c0003333-0000-4000-8000-000000000000; eta 2026-12-24T04:43:22.895Z
+2026-12-24 02:43Z  opened     the coordinator
+2026-12-24 02:43Z  eta        the 0001 coordinator: 2026-12-24T04:43:22.895Z (reason: the index is half done)
+[exit 0]
+$ braid requests fuzzy-potato-nch2
+fuzzy-potato-nch2  0001  question  open  blocks 0001/A, 0002, 0003 · decide
+Which name for the page?
+context:
+  It can't start without one.
+asked by the coordinator; for the user; done when answered; thread c0002222-0000-4000-8000-000000000000; before start
+2026-12-24 02:43Z  opened     the coordinator
+[exit 0]
+$ braid requests noisy-zebra-ncmg
+noisy-zebra-ncmg  0002  question  open  blocks 0002 · decide
+Is the index PR good enough for the report?
+context:
+  The report reads the index.
+asked by the coordinator; for the user; done when pr:7; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+[exit 0]
+$ braid requests spicy-dolphin-xbna
+spicy-dolphin-xbna  0001/A  question  open  blocks 0001/A, 0002 · decide
+May the index use more memory?
+context:
+  About twice as much.
+asked by the coordinator; for the PM; done when answered; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+[exit 0]
+hold of 0001: {"words":"wait for the index","who":"user","waitsFor":"the index decision","thread":"c0001111-0000-4000-8000-000000000000"}
+snooze of brave-camel-x4nb: 2026-12-26T08:00:00.000Z
+
+#### The folder, the ids and the branches
+
+$ braid new Search --slug search
+Created 0004 braids/0004-search
+Open braids: 3 (braid list --open)
+[exit 0]
+$ braid edit 0002 --dep 0004 --related 0004
+Updated 0002
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+[exit 0]
+$ git merge braid/0004-search
+CONFLICT (file location): braids/0001-search/A-index/log-2026-12-24-c0002222.md added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/log-2026-12-24-c0002222.md.
+CONFLICT (file location): braids/0001-search/A-index/report.md added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/report.md.
+CONFLICT (file location): braids/0001-search/A-index/run/measure.txt added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/run/measure.txt.
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git status --short
+D  braids/0001-search/A-index/log-2026-12-24-c0002222.md
+D  braids/0001-search/A-index/report.md
+D  braids/0001-search/A-index/run/measure.txt
+D  braids/0001-search/B-page/brief.md
+A  braids/0002-report/brief.md
+R  braids/0001-search/A-index/brief.md -> braids/0004-search/A-index/brief.md
+AU braids/0004-search/A-index/log-2026-12-24-c0002222.md
+AU braids/0004-search/A-index/report.md
+AU braids/0004-search/A-index/run/measure.txt
+A  braids/0004-search/B-page/brief.md
+R  braids/0001-search/brief.md -> braids/0004-search/brief.md
+$ braid check
+braids OK: 2 braids, 2 strands
+[exit 0]
+
+#### A braid on another branch: --dep is refused until the new folder is there
+
+$ braid edit 0003 --dep 0004
+error: dependency 0004 does not exist
+[exit 1]
+$ braid edit 0003 --dep 0004
+Updated 0003
+[exit 0]
+$ braid check
+braids OK: 3 braids, 2 strands
+[exit 0]
+
+#### The status, the requests and the hold
+
+$ braid start 0004/A --no-worktree
+branch braid/0004/A-index (existing)
+commit b62a2fb737d6088373c8adbd84b552b7d641b8e6
+base braid/0004-search
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+[exit 0]
+$ braid edit 0004/B --status Done
+error: 0004/B: --status Done needs its merged PR, and GitHub could not be read (gh is not installed or not on PATH); nothing changed
+[exit 1]
+$ braid edit 0001/A --status Planned
+0001/A: Working → Planned, recorded on braid-requests; this checkout is on braid/0001-login, not braid/0001/A-index, so its brief was left alone. It catches up at the next commit on braid/0001/A-index: braid edit 0001/A --status Planned
+[exit 0]
+$ braid ask 0004/A "Which search index?" --kind decision --key data --thread c0002222-0000-4000-8000-000000000000 --option "The small one" --option "The fast one" --context "Two indexes exist."
+yellow-pencil-l1ef 0004/A: decision request opened: Which search index?
+A. The small one
+B. The fast one
+context stored (18 characters)
+blocks 0004/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw noisy-parrot-ef2d --why "now yellow-pencil-l1ef on 0004/A"
+noisy-parrot-ef2d 0001/A: withdrawn: now yellow-pencil-l1ef on 0004/A
+[exit 0]
+$ braid requests yellow-pencil-l1ef
+yellow-pencil-l1ef  0004/A  decision  open  blocks 0004/A · decide
+Which search index?
+A. The small one
+B. The fast one
+context:
+  Two indexes exist.
+asked by the coordinator; for the user; done when answered; stop case data; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+[exit 0]
+$ braid ask 0004 "May Search start before Login?" --to pm --thread c0003333-0000-4000-8000-000000000000 --context "Both change the header."
+funny-table-qtj9 0004: question request to the PM opened: May Search start before Login?
+context stored (23 characters)
+blocks 0002, 0003, 0004/A · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid forward funny-table-qtj9 --note "Yours to say."
+0004: question request forwarded to the user: Yours to say.
+[exit 0]
+$ braid withdraw spicy-cactus-ht55 --why "now funny-table-qtj9 on 0004"
+spicy-cactus-ht55 0001: withdrawn: now funny-table-qtj9 on 0004
+[exit 0]
+$ braid requests funny-table-qtj9
+funny-table-qtj9  0004  question  open  blocks 0002, 0003, 0004/A · decide
+May Search start before Login?
+context:
+  Both change the header.
+asked by the coordinator; for the user; done when answered; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the coordinator
+2026-12-24 02:43Z  forwarded  the PM: Yours to say.
+[exit 0]
+$ braid ask 0004 "Please try the search page" --kind action --by pm --thread c0004444-0000-4000-8000-000000000000 --context "It needs your sign-in."
+silver-lemon-44sm 0004: action request from the PM opened: Please try the search page
+context stored (22 characters)
+blocks 0002, 0003, 0004/A · do
+warning: --thread c0004444-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0004444-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid snooze silver-lemon-44sm --until "2026-12-26T08:00:00.000Z"
+silver-lemon-44sm snoozed until Sat 26 Dec, 09:00 (2026-12-26T08:00:00.000Z): it stays out of the board's list, counts and pushes; the board tells its asker once
+[exit 0]
+$ braid withdraw brave-camel-x4nb --why "now silver-lemon-44sm on 0004"
+brave-camel-x4nb 0001: withdrawn: now silver-lemon-44sm on 0004
+[exit 0]
+$ braid requests silver-lemon-44sm
+silver-lemon-44sm  0004  action  open  blocks 0002, 0003, 0004/A · do
+Please try the search page
+context:
+  It needs your sign-in.
+asked by the PM; for the user; done when answered; thread c0004444-0000-4000-8000-000000000000
+2026-12-24 02:43Z  opened     the PM
+[exit 0]
+$ braid ask 0002 "needs the index" --to 0004 --done-when "braid:0004" --thread c0003333-0000-4000-8000-000000000000
+lucky-island-c051 0002: question request to braid 0004 opened (done when braid:0004): needs the index
+blocks 0002 · waits for 0004
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+note: a wait on another braid is now braid wait 0002 --for 0004 --thread <id>
+[exit 0]
+$ braid eta lucky-island-c051 "2026-12-24T04:43:22.895Z" "the index is half done"
+lucky-island-c051 (0002, to braid 0004): expected by 05:43 (in 1h 59m; local time, UTC+01:00)
+[exit 0]
+$ braid withdraw sleepy-lemon-9tyi --why "now lucky-island-c051 on 0002"
+sleepy-lemon-9tyi 0002: withdrawn: now lucky-island-c051 on 0002
+[exit 0]
+$ braid requests lucky-island-c051
+lucky-island-c051  0002  question  open  blocks 0002 · waits for 0004
+needs the index
+asked by the coordinator; for braid 0004; done when braid:0004; thread c0003333-0000-4000-8000-000000000000; eta 2026-12-24T04:43:22.895Z
+2026-12-24 02:43Z  opened     the coordinator
+2026-12-24 02:43Z  eta        the 0004 coordinator: 2026-12-24T04:43:22.895Z (reason: the index is half done)
+[exit 0]
+$ braid ask 0004 "Which name for the page?" --before-start --thread c0002222-0000-4000-8000-000000000000 --context "It can't start without one."
+golden-robot-mq6d 0004: question request opened: Which name for the page?
+context stored (27 characters)
+before start: shown while its braid is queued, held or not started
+blocks 0002, 0003, 0004/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw fuzzy-potato-nch2 --why "now golden-robot-mq6d on 0004"
+fuzzy-potato-nch2 0001: withdrawn: now golden-robot-mq6d on 0004
+[exit 0]
+$ braid requests golden-robot-mq6d
+golden-robot-mq6d  0004  question  open  blocks 0002, 0003, 0004/A · decide
+Which name for the page?
+context:
+  It can't start without one.
+asked by the coordinator; for the user; done when answered; thread c0002222-0000-4000-8000-000000000000; before start
+2026-12-24 02:44Z  opened     the coordinator
+[exit 0]
+$ braid ask 0002 "Is the index PR good enough for the report?" --done-when "pr:9" --thread c0003333-0000-4000-8000-000000000000 --context "The report reads the index."
+lazy-basket-jgxw 0002: question request opened (done when pr:9): Is the index PR good enough for the report?
+context stored (27 characters)
+blocks 0002 · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw noisy-zebra-ncmg --why "now lazy-basket-jgxw on 0002"
+noisy-zebra-ncmg 0002: withdrawn: now lazy-basket-jgxw on 0002
+[exit 0]
+$ braid requests lazy-basket-jgxw
+lazy-basket-jgxw  0002  question  open  blocks 0002 · decide
+Is the index PR good enough for the report?
+context:
+  The report reads the index.
+asked by the coordinator; for the user; done when pr:9; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:44Z  opened     the coordinator
+[exit 0]
+$ braid ask 0004/A "May the index use more memory?" --to pm --thread c0002222-0000-4000-8000-000000000000 --context "About twice as much."
+polite-muffin-14r9 0004/A: question request to the PM opened: May the index use more memory?
+context stored (20 characters)
+blocks 0002, 0004/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw spicy-dolphin-xbna --why "now polite-muffin-14r9 on 0004/A"
+spicy-dolphin-xbna 0001/A: withdrawn: now polite-muffin-14r9 on 0004/A
+[exit 0]
+$ braid requests polite-muffin-14r9
+polite-muffin-14r9  0004/A  question  open  blocks 0002, 0004/A · decide
+May the index use more memory?
+context:
+  About twice as much.
+asked by the coordinator; for the PM; done when answered; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:44Z  opened     the coordinator
+[exit 0]
+$ braid hold 0004 "wait for the index" --by user --waits-for "the index decision" --thread c0001111-0000-4000-8000-000000000000
+0004 held: Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:44)
+warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid release 0001
+0001 resumed: cleared Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:43)
+sent the go text to 0 threads
+[exit 0]
+
+### Afterwards
+
+$ braid check
+braids OK: 1 braids, 1 strands
+[exit 0]
+$ braid requests
+rainy-robot-d68y  0001  question  1m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+yellow-pencil-l1ef  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
+    context stored: braid requests <name> prints it
+funny-table-qtj9  0004  question  0m  blocks 0002, 0004/A · decide  forwarded by the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+silver-lemon-44sm  0004  action  0m  blocks 0002, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+lucky-island-c051  0002  question  0m  waits for 0004  to braid 0004  done when braid:0004  expected by 05:43  needs the index
+golden-robot-mq6d  0004  question  0m  blocks 0002, 0004/A · decide  before start  Which name for the page?
+    context stored: braid requests <name> prints it
+lazy-basket-jgxw  0002  question  0m  decide  done when pr:9  Is the index PR good enough for the report?
+    context stored: braid requests <name> prints it
+polite-muffin-14r9  0004/A  question  0m  blocks 0002, 0004/A · decide  to the PM  May the index use more memory?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid list --open
+0001  Planned  Login
+  read from: main
+
+  0001/A  Planned   -  Form
+
+0004  Planned  Search
+  read from: origin/braid/0004-search
+
+  0004/A  Working   -  Index
+  0004/B  Done      -  Page
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Needs You (question)  branch local+pushed  PR -  ci -  thread ?  Login
+    rainy-robot-d68y  Which login form? (asked 1 min ago)
+  0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:44 UTC (braid does not fetch)
+[exit 0]
+$ braid status 0004
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0004  Planned  Held (question)  branch +pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:44)
+    golden-robot-mq6d  Which name for the page? (asked 0 min ago)
+    funny-table-qtj9  forwarded by the PM: May Search start before Login? (asked 0 min ago)
+    silver-lemon-44sm  The PM asks you to: Please try the search page (asked 0 min ago)
+  0004/A  Working  Held (decision)  branch +pushed  PR -  ci -  thread ?  Index
+      yellow-pencil-l1ef  Which search index? (asked 0 min ago)
+      polite-muffin-14r9  to the PM: May the index use more memory? (asked 0 min ago)
+  0004/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:44 UTC (braid does not fetch)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 2 strands
+[exit 0]
+$ braid requests
+rainy-robot-d68y  0001  question  1m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+yellow-pencil-l1ef  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
+    context stored: braid requests <name> prints it
+funny-table-qtj9  0004  question  0m  blocks 0002, 0003, 0004/A · decide  forwarded by the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+silver-lemon-44sm  0004  action  0m  blocks 0002, 0003, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+lucky-island-c051  0002  question  0m  blocks 0002 · waits for 0004  to braid 0004  done when braid:0004  expected by 05:43  needs the index
+golden-robot-mq6d  0004  question  0m  blocks 0002, 0003, 0004/A · decide  before start  Which name for the page?
+    context stored: braid requests <name> prints it
+lazy-basket-jgxw  0002  question  0m  blocks 0002 · decide  done when pr:9  Is the index PR good enough for the report?
+    context stored: braid requests <name> prints it
+polite-muffin-14r9  0004/A  question  0m  blocks 0002, 0004/A · decide  to the PM  May the index use more memory?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid list --open
+0001  Planned  Login
+  read from: origin/braid/0001-login
+
+  0001/A  Planned   -  Form
+
+0002  Planned  Report
+  read from: main
+  related: 0004
+
+0003  Planned  Export
+  read from: braid/0003-export
+
+0004  Planned  Search
+  read from: main
+
+  0004/A  Working   -  Index
+  0004/B  Done      -  Page
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Needs You (question)  branch +pushed  PR -  ci -  thread ?  Login
+    rainy-robot-d68y  Which login form? (asked 1 min ago)
+  0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:44 UTC (braid does not fetch)
+[exit 0]
+$ braid status 0004
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0004  Planned  Held (question)  branch local+pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:44)
+    golden-robot-mq6d  Which name for the page? (asked 0 min ago)
+    funny-table-qtj9  forwarded by the PM: May Search start before Login? (asked 0 min ago)
+    silver-lemon-44sm  The PM asks you to: Please try the search page (asked 0 min ago)
+  0004/A  Working  Held (decision)  branch local+pushed  PR -  ci -  thread ?  Index
+      yellow-pencil-l1ef  Which search index? (asked 0 min ago)
+      polite-muffin-14r9  to the PM: May the index use more memory? (asked 0 min ago)
+  0004/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:44 UTC (braid does not fetch)
+[exit 0]
+hold of 0001: {"words":"wait for the index","who":"user","waitsFor":"the index decision","thread":"c0001111-0000-4000-8000-000000000000"}
+hold of 0004: {"words":"wait for the index","who":"user","waitsFor":"the index decision","thread":"c0001111-0000-4000-8000-000000000000"}
+$ braid requests --closed
+spicy-dolphin-xbna  0001/A  question  withdrawn  2026-12-24 02:44Z  by the coordinator  May the index use more memory? -> now polite-muffin-14r9 on 0004/A
+noisy-zebra-ncmg  0002  question  withdrawn  2026-12-24 02:44Z  by the coordinator  Is the index PR good enough for the report? -> now lazy-basket-jgxw on 0002
+fuzzy-potato-nch2  0001  question  withdrawn  2026-12-24 02:44Z  by the coordinator  Which name for the page? -> now golden-robot-mq6d on 0004
+sleepy-lemon-9tyi  0002  question  withdrawn  2026-12-24 02:43Z  by the coordinator  needs the index -> now lucky-island-c051 on 0002
+brave-camel-x4nb  0001  action  withdrawn  2026-12-24 02:43Z  by the PM  Please try the search page -> now silver-lemon-44sm on 0004
+spicy-cactus-ht55  0001  question  withdrawn  2026-12-24 02:43Z  by the coordinator  May Search start before Login? -> now funny-table-qtj9 on 0004
+noisy-parrot-ef2d  0001/A  decision  withdrawn  2026-12-24 02:43Z  by the coordinator  Which search index? -> now yellow-pencil-l1ef on 0004/A
+[exit 0]
+$ braid requests
+rainy-robot-d68y  0001  question  1m  blocks 0001/A · decide  Which login form?
+    context stored: braid requests <name> prints it
+yellow-pencil-l1ef  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
+    context stored: braid requests <name> prints it
+funny-table-qtj9  0004  question  0m  blocks 0002, 0004/A · decide  forwarded by the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+silver-lemon-44sm  0004  action  0m  blocks 0002, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+lucky-island-c051  0002  question  0m  waits for 0004  to braid 0004  done when braid:0004  expected by 05:43  needs the index
+golden-robot-mq6d  0004  question  0m  blocks 0002, 0004/A · decide  before start  Which name for the page?
+    context stored: braid requests <name> prints it
+lazy-basket-jgxw  0002  question  0m  decide  done when pr:9  Is the index PR good enough for the report?
+    context stored: braid requests <name> prints it
+polite-muffin-14r9  0004/A  question  0m  blocks 0002, 0004/A · decide  to the PM  May the index use more memory?
+    context stored: braid requests <name> prints it
+[exit 0]
+$ braid check
+braids OK: 3 braids, 3 strands
+[exit 0]
+
+## Both already merged into main
+
+$ braid new Login
+Created 0001 braids/0001-login
+Open braids: 0 (braid list --open)
+[exit 0]
+$ braid strand new 0001 Form
+Created 0001/A braids/0001-login/A-form
+[exit 0]
+$ braid new Search --no-fetch
+Created 0001 braids/0001-search
+Open braids: 0 (braid list --open)
+warning: number 0001 isn't reserved on origin (--no-fetch): someone planning elsewhere could get the same one
+[exit 0]
+$ braid strand new 0001 Index --no-fetch
+Created 0001/A braids/0001-search/A-index
+[exit 0]
+$ braid strand new 0001 Page --dep 0001/A --no-fetch
+Created 0001/B braids/0001-search/B-page
+[exit 0]
+$ braid check
+warning: braids/0001-search: braid number 0001 is reserved on braid-requests for 0001-login: one of the two needs another number before both merge
+braids/0001-search: braid number 0001 is also used by 0001-login
+1 error
+[exit 2]
+$ braid new Search --slug search
+Created 0002 braids/0002-search
+Open braids: 1 (braid list --open)
+[exit 0]
+$ braid check
+braids OK: 2 braids, 3 strands
+[exit 0]
+
+### Why the status comes before the requests: a start closes the item's questions to the PM
+
+$ braid ask 0002/A "May the index use more memory?" --to pm --thread c0002222-0000-4000-8000-000000000000 --context "About twice as much."
+hungry-table-nmuy 0002/A: question request to the PM opened: May the index use more memory?
+context stored (20 characters)
+blocks 0002/A, 0002/B · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid start 0002/A --no-worktree --force
+branch braid/0002/A-index
+commit 9255159860fd110ca0f49cb80784b9a91ec8b810
+base braid/0002-search
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+[exit 0]
+$ braid requests hungry-table-nmuy
+hungry-table-nmuy  0002/A  question  answered
+May the index use more memory?
+context:
+  About twice as much.
+asked by the coordinator; for the PM; done when answered; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:44Z  opened     the coordinator
+2026-12-24 02:44Z  answered   the coordinator: started
+[exit 0]
+
+all steps passed

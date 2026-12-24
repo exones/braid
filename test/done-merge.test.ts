@@ -26,7 +26,7 @@ test("a strand with an open PR: --merge merges the reviewed green head, records 
   const logName = git(w.root, "--git-dir", w.remote, "diff", "--name-only", "braid/0001-alpha~1", "braid/0001-alpha");
   assert.match(logName, /^braids\/0001-alpha\/log-\d{4}-\d{2}-\d{2}-abcdef01\.md$/);
   // The acceptance and the merge as Done (0174/A) in one write (0097/N), on the record branch only.
-  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0001/A accepted, done");
+  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-records"), "docs(record): 0001/A accepted, done");
   const logText = w.show("braid/0001-alpha", logName);
   assert.match(logText, /0001\/A merged: PR #5\./);
   const line = `Accepted: 0001/A at ${head.slice(0, 7)}; review: https://x/pr/5#c1; coordinator thread mcp:launch:abcdef01-2345-4678-9abc-def012345678.`;
@@ -239,6 +239,6 @@ test("an accept without --review records the PR's link in the accepted event", a
   const w = world();
   const head = w.headOf("braid/0002-story").slice(0, 7);
   await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], w.opts);
-  const events = JSON.parse(git(w.root, "--git-dir", w.remote, "show", "braid-requests:lifecycle/0002.json")).events as { kind: string; review?: string }[];
+  const events = JSON.parse(git(w.root, "--git-dir", w.remote, "show", "braid-records:lifecycle/0002.json")).events as { kind: string; review?: string }[];
   assert.match(events.find((e) => e.kind === "accepted")?.review ?? "", /^reviewed by the coordinator on u\/6$/);
 });

@@ -27,6 +27,9 @@ const G: any = await load("../dist/braids/gitio.js");
 const life: any = await load("../dist/braids/lifecycle.js");
 const Cmd: any = await load("../dist/commands/requests.js");
 const Queue: any = await load("../dist/commands/queue.js");
+const Holds: any = await load("../dist/braids/holds.js");
+const Pauses: any = await load("../dist/commands/pauses.js");
+const NoChange: any = await load("../dist/trace/nochange.js");
 
 const git = (cwd: string, ...args: string[]): string => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -57,9 +60,9 @@ function world(): { origin: string; a: string; b: string } {
 
 const q = (id: string, extra: object = {}) => ({ id, kind: "question", text: `about ${id}`, at: "2026-11-23T10:00:00.000Z", thread: null, ...extra });
 /** The request's file as origin has it. */
-const onOrigin = (origin: string, code: string): any => JSON.parse(git(origin, "show", `braid-requests:requests/${code}.json`));
+const onOrigin = (origin: string, code: string): any => JSON.parse(git(origin, "show", `braid-records:requests/${code}.json`));
 const eventsOf = (origin: string, code: string): string[] => onOrigin(origin, code).events.map((e: any) => e.event);
-const files = (origin: string): string[] => git(origin, "ls-tree", "-r", "--name-only", "braid-requests").split("\n").filter(Boolean);
+const files = (origin: string): string[] => git(origin, "ls-tree", "-r", "--name-only", "braid-records").split("\n").filter(Boolean);
 const catchUp = (root: string): unknown => B.fetchBranch(root, R.REQUESTS);
 const none = () => ({ status: 1, stdout: "", stderr: "" });
 
@@ -146,7 +149,7 @@ function alwaysBeaten(root: string, origin: string): string {
   const o = slashed(origin);
   script(file, [
     "unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX GIT_WORK_TREE",
-    `c=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir='${o}' commit-tree -p braid-requests -m "$(date +%s%N)-$$" 'braid-requests^{tree}') && git --git-dir='${o}' update-ref refs/heads/braid-requests "$c"`,
+    `c=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir='${o}' commit-tree -p braid-records -m "$(date +%s%N)-$$" 'braid-records^{tree}') && git --git-dir='${o}' update-ref refs/heads/braid-records "$c"`,
     "exit 0",
   ]);
   return file;
@@ -157,7 +160,7 @@ test("a push refused more often than it is tried again stays local, says so, and
   R.openRequest(w.a, q("0001"));
   const hook = alwaysBeaten(w.a, w.origin);
   const refused = R.openRequest(w.a, q("0001"));
-  assert.match(refused.warning ?? "", /the push was refused 5 times.*committed to the local braid-requests branch only/);
+  assert.match(refused.warning ?? "", /the push was refused 5 times.*committed to the local braid-records branch only/);
   rmSync(hook);
   const next = R.openRequest(w.a, q("0002"));
   assert.equal(next.warning, null);
@@ -169,7 +172,7 @@ test("with origin away the request stays local and says so, and the next write l
   R.openRequest(w.a, q("0001"));
   git(w.a, "remote", "set-url", "origin", join(scratch, "gone.git"));
   const offline = R.openRequest(w.a, q("0001"));
-  assert.match(offline.warning ?? "", /can't reach origin .*committed to the local braid-requests branch only/);
+  assert.match(offline.warning ?? "", /can't reach origin .*committed to the local braid-records branch only/);
   git(w.a, "remote", "set-url", "origin", w.origin);
   const next = R.openRequest(w.a, q("0002"));
   assert.ok(files(w.origin).includes(`requests/${offline.code}.json`) && files(w.origin).includes(`requests/${next.code}.json`));
@@ -190,7 +193,7 @@ test("a push that reached origin and lost its answer is found there: it is saved
   assert.equal(warning, null);
   assert.deepEqual(eventsOf(w.origin, code), ["opened"]);
   assert.equal(files(w.origin).length, 2, "one request, not two");
-  assert.equal(git(w.a, "rev-parse", "braid-requests"), git(w.origin, "rev-parse", "braid-requests"));
+  assert.equal(git(w.a, "rev-parse", "braid-records"), git(w.origin, "rev-parse", "braid-records"));
 });
 
 // ---- the time limits ----
@@ -221,7 +224,7 @@ test("a fetch that never answers ends at its limit, and the write says it stayed
   R.openRequest(w.a, q("0001"));
   uploadpack(w.b, "hang.sh", [HANG]); // b has never fetched the record: its write fetches first
   const { out, seconds } = limited(() => R.openRequest(w.b, q("0002")));
-  assert.match(out.warning ?? "", /git fetch didn't finish within 8 s.*committed to the local braid-requests branch only/);
+  assert.match(out.warning ?? "", /git fetch didn't finish within 8 s.*committed to the local braid-records branch only/);
   assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
 });
 
@@ -232,7 +235,7 @@ test("an ls-remote that never answers ends at its limit", () => {
   // The fetch fails at once; the `ls-remote` that asks whether origin answers never does.
   uploadpack(w.b, "second-hangs.sh", [`[ -f '${count}' ] || { : > '${count}'; exit 1; }`, HANG]);
   const { out, seconds } = limited(() => R.openRequest(w.b, q("0002")));
-  assert.match(out.warning ?? "", /can't reach origin .*committed to the local braid-requests branch only/);
+  assert.match(out.warning ?? "", /can't reach origin .*committed to the local braid-records branch only/);
   assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
 });
 
@@ -241,7 +244,7 @@ test("a push that never answers ends at its limit, origin is looked at, and the 
   R.openRequest(w.a, q("0001"));
   receivepack(w.a, "hang.sh", [HANG]);
   const { out, seconds } = limited(() => R.openRequest(w.a, q("0002")));
-  assert.match(out.warning ?? "", /the push didn't finish within 8 s.*committed to the local braid-requests branch only/);
+  assert.match(out.warning ?? "", /the push didn't finish within 8 s.*committed to the local braid-records branch only/);
   assert.equal(files(w.origin).length, 1);
   assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
 });
@@ -271,7 +274,7 @@ test("a number reservation whose push was cut off after it arrived reserves that
 // ---- GitHub's words for a refused push ----
 
 test("a push refused because the clone is behind is read as a moved tip, in Git's and GitHub's words", () => {
-  const ref = "refs/heads/braid-requests";
+  const ref = "refs/heads/braid-records";
   const line = (summary: string) => `To https://github.com/o/r.git\n!\tabc:${ref}\t${summary}\nDone\n`;
   for (const summary of [
     // GitHub Docs, "Dealing with non-fast-forward errors": `! [rejected] main -> main (non-fast-forward)`.
@@ -424,6 +427,32 @@ test("with the fetch failing, the command line ends a 'nothing to do' with the s
   assert.match(r.stderr, /note: origin couldn't be read, so what is said above is as of the last fetch: /);
 });
 
+const releaseWith = {
+  gh: () => ({ status: 0, stdout: "[]", stderr: "" }),
+  t3: async () => ({ status: 1, stdout: "", stderr: "no T3 here" }),
+  signIn: async () => null,
+};
+
+test("release fetches before it says there is nothing to lift: a hold only origin has is lifted", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0002"));
+  catchUp(w.b);
+  Holds.holdBraid(w.b, "0001", { words: "stop", who: "user", waitsFor: null, thread: "", at: new Date("2026-11-23T11:00:00.000Z") });
+  const said = await Pauses.releaseCommand(w.a, ["0001"], releaseWith);
+  assert.match(said, /^0001 resumed: cleared /);
+  assert.equal(JSON.parse(git(w.origin, "show", "braid-records:holds/0001.json")).events.at(-1).hold, null);
+});
+
+test("release with the fetch failing says its 'was not paused' is as of the last fetch", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "set-url", "origin", join(scratch, "gone.git"));
+  NoChange.forgetOldCopy(R.REQUESTS.branch);
+  assert.equal(await Pauses.releaseCommand(w.a, ["0001"], releaseWith), "0001 was not paused; nothing changed\n");
+  assert.match(NoChange.oldCopyNote() ?? "", /as of the last fetch: /);
+  NoChange.forgetOldCopy(R.REQUESTS.branch);
+});
+
 test("in a project with no origin, a refusal says nothing of a fetch", () => {
   const w = world();
   R.openRequest(w.a, q("0001"));
@@ -439,7 +468,7 @@ test("a fetch that fails before a write that then reaches origin leaves no closi
   const r = spawnSync(process.execPath, [cli, "answer", "0001", "Yes"], { cwd: w.a, encoding: "utf8" });
   assert.match(r.stdout, /answered by the user: Yes/);
   assert.doesNotMatch(r.stderr, /as of the last fetch/);
-  assert.match(git(w.origin, "log", "-1", "--format=%s", "braid-requests"), /^docs\(requests\): /);
+  assert.match(git(w.origin, "log", "-1", "--format=%s", "braid-records"), /^docs\(requests\): /);
 });
 
 // ---- the board's writer (no blocking calls) ----
@@ -463,10 +492,10 @@ test("the board's writer: a refused push is fetched and redone, and both writes 
   const hook = alwaysBeaten(w.a, w.origin);
   const once = slashed(join(w.a, ".git", "beaten"));
   writeFileSync(hook, readFileSync(hook, "utf8").replace("#!/bin/sh\n", `#!/bin/sh\n[ -f '${once}' ] && exit 0\n: > '${once}'\n`));
-  const before = Number(git(w.origin, "rev-list", "--count", "braid-requests"));
+  const before = Number(git(w.origin, "rev-list", "--count", "braid-records"));
   const out = await writeAsync(w.a);
   assert.equal(out.pushed, true);
-  assert.equal(Number(git(w.origin, "rev-list", "--count", "braid-requests")), before + 2);
+  assert.equal(Number(git(w.origin, "rev-list", "--count", "braid-records")), before + 2);
   assert.ok(files(w.origin).includes("requests/note.txt"));
 });
 
@@ -510,12 +539,12 @@ test("a lost answer with another writer's commit on top is found there: saved, n
   receivepack(w.a, "lost-under.sh", [
     'git-receive-pack "$@"',
     "unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX GIT_WORK_TREE",
-    `c=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir='${o}' commit-tree -p braid-requests -m other 'braid-requests^{tree}') && git --git-dir='${o}' update-ref refs/heads/braid-requests "$c"`,
+    `c=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir='${o}' commit-tree -p braid-records -m other 'braid-records^{tree}') && git --git-dir='${o}' update-ref refs/heads/braid-records "$c"`,
     "exit 1",
   ]);
   const { warning } = R.openRequest(w.a, q("0002"));
   assert.equal(warning, null);
-  const subjects = git(w.origin, "log", "--format=%s", "braid-requests").split("\n");
+  const subjects = git(w.origin, "log", "--format=%s", "braid-records").split("\n");
   assert.equal(subjects[0], "other");
   assert.equal(subjects.filter((s) => s.startsWith("docs(requests): 0002 ")).length, 1);
 });
@@ -535,7 +564,7 @@ test("a cut-off push that arrived, with origin away for the look: ask says it ma
 test("a branch deleted on origin after this clone fetched it is pushed again with what the clone had", () => {
   const w = world();
   const first = R.openRequest(w.a, q("0001")).code;
-  git(w.origin, "update-ref", "-d", "refs/heads/braid-requests");
+  git(w.origin, "update-ref", "-d", "refs/heads/braid-records");
   const second = R.openRequest(w.a, q("0002"));
   assert.equal(second.warning, null);
   assert.ok(files(w.origin).includes(`requests/${first}.json`) && files(w.origin).includes(`requests/${second.code}.json`));

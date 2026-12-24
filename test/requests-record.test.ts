@@ -1,4 +1,4 @@
-// The request record on `braid-requests`: one file per request with a code and events that only grow,
+// The request record on `braid-records`: one file per request with a code and events that only grow,
 // written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local).
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
@@ -47,8 +47,8 @@ function world(n = 2): { origin: string; clones: string[] } {
 }
 
 const q = (id: string, extra: object = {}) => ({ id, kind: "question", text: `about ${id}`, at: "2026-11-23T10:00:00.000Z", thread: null, ...extra });
-const onOrigin = (origin: string) => git(origin, "ls-tree", "-r", "--name-only", "braid-requests").split("\n").filter((p) => p !== "");
-const fileOn = (origin: string, code: string) => JSON.parse(git(origin, "show", `braid-requests:requests/${code}.json`));
+const onOrigin = (origin: string) => git(origin, "ls-tree", "-r", "--name-only", "braid-records").split("\n").filter((p) => p !== "");
+const fileOn = (origin: string, code: string) => JSON.parse(git(origin, "show", `braid-records:requests/${code}.json`));
 
 test("a request round-trips through its file: fields fixed at opening, every change an event, nothing deleted", () => {
   const { origin, clones } = world(1);
@@ -178,10 +178,10 @@ test("offline, a request opens on the local branch and the next braid write push
   const { origin, clones } = world(2);
   const [a, b] = clones as [string, string];
   const shared = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234" })).code;
-  git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
+  git(b, "fetch", "-q", "origin", "+refs/heads/braid-records:refs/remotes/origin/braid-records");
   git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
   const offline = R.openRequest(a, q("0002"));
-  assert.match(offline.warning, /the request is committed to the local braid-requests branch only, and the next braid write pushes it/);
+  assert.match(offline.warning, /the request is committed to the local braid-records branch only, and the next braid write pushes it/);
   assert.ok(R.loadRequests(a).some((r: any) => r.code === offline.code), "listed from the local branch");
   assert.ok(!onOrigin(origin).includes(`requests/${offline.code}.json`));
   // Offline, a answers the shared request; meanwhile b forwards it, online.
@@ -221,7 +221,7 @@ test("an old .braid/requests.json is not read: nothing is carried over, committe
   const old = JSON.stringify([{ id: "0001", kind: "question", text: "old", at: "2026-11-20T09:00:00.000Z", thread: null }]);
   writeFileSync(file, old);
   assert.deepEqual(R.loadRecord(root).requests, []);
-  assert.equal(git(root, "for-each-ref", "refs/heads/braid-requests"), "");
+  assert.equal(git(root, "for-each-ref", "refs/heads/braid-records"), "");
   R.openRequest(root, q("0002"));
   assert.deepEqual(R.loadRequests(root).map((r: any) => r.id), ["0002"]);
   assert.equal(readFileSync(file, "utf8"), old);
@@ -248,13 +248,25 @@ async function processes(fn: () => unknown): Promise<string[]> {
   return seen;
 }
 
+/** Leaves the record as a project that moved from `braid-requests` has it (0191/B): the old branch, here and on origin, one write behind. */
+function movedFrom(root: string): void {
+  git(root, "branch", "braid-requests", "braid-records");
+  git(root, "push", "-q", "origin", "braid-requests");
+  R.openRequest(root, q("0009"));
+  assert.equal(git(root, "rev-list", "--count", "braid-requests..braid-records"), "1");
+}
+
 // If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it; 0152/F: one `git var -l` for the identity and the encoding; 0097/N: no fetch).
 const ONE_WRITE = ["for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
 
-test("one write to the record starts seven git processes, no fetch among them, with either driver", async () => {
+for (const moved of [false, true]) test(`one write to the record starts seven git processes, no fetch among them, with either driver${moved ? ", also with the old branch still there" : ""}`, async () => {
   const root = world(1).clones[0] as string;
   R.openRequest(root, q("0001")); // the first write also finds the main checkout and has no branch yet
+  if (moved) {
+    movedFrom(root);
+  }
   assert.deepEqual(await processes(() => R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }))), ONE_WRITE);
+  assert.deepEqual(await processes(() => R.loadRecord(root)), ["for-each-ref", "ls-tree", "cat-file"], "a read");
   const [open] = R.loadRequests(root);
   const event = { event: "eta", at: "2026-11-23T12:00:00.000Z", by: "coordinator", text: "soon" };
   const seen = await processes(() => R.addEventAsync(root, open.code, event));
@@ -290,13 +302,13 @@ for (const encoding of [null, "ISO-8859-1"]) test(`the commits are those of comm
     git(b, "config", "i18n.commitEncoding", encoding);
   }
   const first = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234", text: "Which näme — «this»?" })).code;
-  git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
+  git(b, "fetch", "-q", "origin", "+refs/heads/braid-records:refs/remotes/origin/braid-records");
   git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
   R.closeRequest(a, "0001", "coordinator", { state: "answered", who: "coordinator", text: "A", at: "2026-11-23T10:20:00.000Z" });
   R.forwardRequest(b, "0001", "2026-11-23T10:10:00.000Z", "over to you");
   git(a, "remote", "set-url", "origin", origin);
   const last = R.openRequest(a, q("0002")).code;
-  const commits = git(a, "rev-list", "--reverse", "braid-requests").split("\n");
+  const commits = git(a, "rev-list", "--reverse", "braid-records").split("\n");
   assert.deepEqual(commits.map((c) => git(a, "log", "-1", "--format=%an %s", c)), [
     "c0 docs(requests): 0001 question " + first,
     "c1 docs(requests): 0001 " + first + " forwarded",
@@ -307,9 +319,9 @@ for (const encoding of [null, "ISO-8859-1"]) test(`the commits are those of comm
     assert.equal(rebuilt(a, commit), commit);
   }
   if (encoding !== null) {
-    assert.match(git(a, "cat-file", "commit", "braid-requests"), new RegExp(`^encoding ${encoding}$`, "m"));
+    assert.match(git(a, "cat-file", "commit", "braid-records"), new RegExp(`^encoding ${encoding}$`, "m"));
   }
-  assert.equal(git(a, "rev-parse", "braid-requests"), git(a, "rev-parse", "origin/braid-requests"));
+  assert.equal(git(a, "rev-parse", "braid-records"), git(a, "rev-parse", "origin/braid-records"));
   assert.equal(git(a, "for-each-ref", "refs/braid"), "", "no ref is left from building");
 });
 
@@ -317,7 +329,7 @@ test("with no Git identity the record is written as braid; a branch deleted on t
   const { origin, clones } = world(1);
   const root = clones[0] as string;
   R.openRequest(root, q("0001"));
-  git(origin, "update-ref", "-d", "refs/heads/braid-requests");
+  git(origin, "update-ref", "-d", "refs/heads/braid-records");
   git(root, "config", "--unset", "user.email");
   git(root, "config", "--unset", "user.name");
   git(root, "config", "user.useConfigOnly", "true");
@@ -334,16 +346,19 @@ test("with no Git identity the record is written as braid; a branch deleted on t
   } finally {
     process.env = saved;
   }
-  assert.equal(git(origin, "log", "-1", "--format=%an <%ae> %cn <%ce>", "braid-requests"), "braid <braid@localhost> braid <braid@localhost>");
+  assert.equal(git(origin, "log", "-1", "--format=%an <%ae> %cn <%ce>", "braid-records"), "braid <braid@localhost> braid <braid@localhost>");
   assert.equal(onOrigin(origin).length, 2);
 });
 
 // 0097/C: what a request command starts beyond its one write. Before, `ask` started 17 `git` processes here and `answer` 11.
-test("ask and answer start no git process they don't need", async (t) => {
+for (const moved of [false, true]) test(`ask and answer start no git process they don't need${moved ? ", also with the old branch still there" : ""}`, async (t) => {
   const root = world(1).clones[0] as string;
   mkdirSync(join(root, "braids", "0001-alpha"), { recursive: true });
   writeFileSync(join(root, "braids", "0001-alpha", "brief.md"), "---\nid: '0001'\ntitle: \"A\"\nstatus: Working\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
   R.openRequest(root, q("0001")); // the branch exists
+  if (moved) {
+    movedFrom(root);
+  }
   // Opened by the writer alone, so this process has read no record of it, as `braid answer` in its own process hasn't.
   const { handle } = R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }));
   G.setReadRun(); // as the CLI runs both: a ref read holds until a command that may write

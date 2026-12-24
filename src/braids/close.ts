@@ -1,5 +1,5 @@
 // Closing a programme (0086/G, brief 0086 "Closing a programme"): finishing a programme is the user's act. The close is a request on
-// `braid-requests` for `pm/<slug>` with the key `programme-close`, answered "Close": the answer event holds who and when, so there is no
+// `braid-records` for `pm/<slug>` with the key `programme-close`, answered "Close": the answer event holds who and when, so there is no
 // new store. The PM asks it once when every row is done (`braid ask pm/<slug> "<programme> is finished: close it?" --key programme-close
 // --option Close --option "Not yet"`); the card's Close button and `braid programme close <slug>` answer that question, or open and answer
 // one when none is open. An older plan's own `state: done` still reads as finished (src/board/programme.ts).

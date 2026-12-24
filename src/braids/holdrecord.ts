@@ -1,4 +1,4 @@
-// Hold records (0162/C): a deliberate hold lives on the record branch `braid-requests`, beside the requests and the lifecycle, so
+// Hold records (0162/C): a deliberate hold lives on the record branch `braid-records`, beside the requests and the lifecycle, so
 // every checkout and machine of the repository reads the same holds after a fetch, and a braid with no programme can be held too.
 // One JSON file per braid, `holds/<braid>.json`, whose `events` list only grows: each event is the braid's hold from then on
 // (`hold`, its public part), or its release (`hold: null`). The last event is the hold now. Written through the record's one writer,
@@ -9,7 +9,7 @@
 // braid skips it, so the write that turns it on also marks the braids it knows (`all` in their own files). A release may carry
 // `despite: <slug>` (the programme stays held, this braid runs) or `despiteAll`; an older braid reads a plain release.
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, type BranchView } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, tipsKey, type BranchView } from "./gitbranch.js";
 import { HOLDS_FOLDER, REQUESTS } from "./requests.js";
 import type { Pause } from "./pauses.js";
 
@@ -297,7 +297,7 @@ function failed(error: unknown): HoldsRead {
 const cache = new Map<string, { key: string; read: HoldsRead; primed: boolean }>();
 
 /**
- * Every braid's hold now, from the local refs of `braid-requests` (no fetch: `braid` commands and the board fetch the record as
+ * Every braid's hold now, from the local refs of `braid-records` (no fetch: `braid` commands and the board fetch the record as
  * they do for requests). Not a repository, or no record branch: none; a Git failure: a note (unknown, never "no hold"). In the
  * running board, the holds its refresh read (`primeHolds`), so a tick's many reads start no process.
  */
@@ -308,7 +308,7 @@ export function loadPublicHolds(root: string): HoldsRead {
   }
   try {
     const at = tips(root, REQUESTS);
-    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    const key = tipsKey(at);
     if (cached !== undefined && cached.key === key) {
       return cached.read;
     }
@@ -331,7 +331,7 @@ export function loadPublicHolds(root: string): HoldsRead {
 export async function primeHolds(root: string): Promise<void> {
   try {
     const at = await tipsAsync(root, REQUESTS);
-    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    const key = tipsKey(at);
     const cached = cache.get(root);
     if (cached !== undefined && cached.key === key && cached.read.note === null) {
       cache.set(root, { ...cached, primed: true });

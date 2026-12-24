@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// Record-branch pushes (braid-inbox, braid-requests) run with LFS lock verification off, and a failed push says the entry is local only.
+// Record-branch pushes (braid-inbox, braid-records) run with LFS lock verification off, and a failed push says the entry is local only.
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "braid-lfs-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -85,9 +85,9 @@ for (const perUrl of [false, true]) {
     const ask = braid(w.a, "ask", "0001", "what now?", "--context", "Project alpha, item 0001: asking what to do next because the plan is open; the answer unblocks the work.");
     assert.equal(ask.status, 0, ask.stderr);
     assert.doesNotMatch(ask.stderr, /push failed|committed to the local/); // a missing asking thread (CI has no T3 thread) warns, which is not what is tested here
-    const heads = git(w.base, "--git-dir", "remote.git", "branch", "--list", "braid-inbox", "braid-requests");
+    const heads = git(w.base, "--git-dir", "remote.git", "branch", "--list", "braid-inbox", "braid-records");
     assert.match(heads, /braid-inbox/);
-    assert.match(heads, /braid-requests/);
+    assert.match(heads, /braid-records/);
   });
 }
 
