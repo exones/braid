@@ -3,7 +3,7 @@
 // `braid doctor` and the board, and the whole-project `braid clean` prunes the entries of braids finished for `ARTIFACT_KEEP_DAYS`
 // (`pruneArtifacts`), but for cited files (`citations.ts`), and only in a folder that is this project's alone (`artifact-owner.ts`). NuGet caches
 // are only measured. Keep over remove, as everywhere in clean.
-import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync, type Dirent, type Stats } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, type Dirent, type Stats } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { OWNER_FILE, type Owner } from "./artifact-owner.js";
 import { finished } from "./brief.js";
@@ -427,18 +427,12 @@ function removeListed(base: string, unit: string, files: readonly Found[], keep:
   for (const f of files.filter((f) => !keep.has(f.rel))) {
     const path = join(base, ...f.rel.split("/"));
     try {
-      const now = lstatSync(path);
-      if (stamp(now) !== f.at) {
+      if (stamp(lstatSync(path)) !== f.at) {
         changed += 1;
         left += f.bytes;
         continue;
       }
-      // A link goes by unlinkSync: rmSync before Node.js 24.13.1 refuses one that points at a folder.
-      if (now.isSymbolicLink()) {
-        unlinkSync(path);
-      } else {
-        rmSync(path, { force: true, maxRetries: 2, retryDelay: 500 });
-      }
+      rmSync(path, { force: true, maxRetries: 2, retryDelay: 500 });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         failed += 1;

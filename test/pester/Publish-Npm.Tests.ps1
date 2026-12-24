@@ -34,14 +34,14 @@ exit 0
     $repo = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
     New-Item -ItemType Directory -Force -Path (Join-Path $repo 'scripts'), (Join-Path $repo 'artifacts/package') | Out-Null
     Copy-Item -LiteralPath $script:Source -Destination (Join-Path $repo 'scripts')
-    Set-Content -LiteralPath (Join-Path $repo 'scripts/Install-NodeToolchain.ps1') -Value "function Resolve-BraidNodeToolchain { '$($script:Bin)' }"
+    Set-Content -LiteralPath (Join-Path $repo 'scripts/Install-NodeToolchain.ps1') -Value "function Resolve-BraidNodeToolchain { if (`$env:BRAID_NODE_LINE) { throw 'BRAID_NODE_LINE reached the toolchain' }; '$($script:Bin)' }"
     Set-Content -LiteralPath (Join-Path $repo 'package.json') -Value (@{ name = '@exones/braid'; version = $Version; private = $Private } | ConvertTo-Json)
     foreach ($name in $Tarballs) { Set-Content -LiteralPath (Join-Path $repo "artifacts/package/$name") -Value 'tgz' }
     return $repo
   }
 
   function Invoke-Publish {
-    param([Parameter(Mandatory)][string]$Repo, [int]$Secrets = 1, [int]$NpmExit = 0)
+    param([Parameter(Mandatory)][string]$Repo, [int]$Secrets = 1, [int]$NpmExit = 0, [string]$Line)
     $record = Join-Path $Repo 'npm-record.json'
     $answer = ConvertTo-Json -AsArray -InputObject @(for ($i = 0; $i -lt $Secrets; $i++) { @{ secretKey = 'npm_braid_access_token'; secretValue = $script:Token } })
     $saved = @{}
@@ -49,6 +49,7 @@ exit 0
       PATH = "$($script:Path)$([System.IO.Path]::PathSeparator)$env:PATH"
       BRAID_INFISICAL_PROJECT_ID = 'test-project'; BRAID_INFISICAL_ENV = $null; BRAID_INFISICAL_SECRET = $null
       INFISICAL_ANSWER = $answer; NPM_RECORD = $record; NPM_EXIT = "$NpmExit"
+      BRAID_NODE_LINE = $(if ($Line) { $Line } else { $null })
     }
     foreach ($name in $set.Keys) {
       $saved[$name] = [Environment]::GetEnvironmentVariable($name)
@@ -78,6 +79,12 @@ Describe 'Publish-Npm.ps1' {
     $run.Npm.npmrc | Should -Be "//registry.npmjs.org/:_authToken=$($script:Token)`n"
     Test-Path -LiteralPath $arguments[5] | Should -BeFalse
     $run.Text | Should -Not -Match $script:Token
+  }
+
+  It 'takes the 26 line when the shell still names another in BRAID_NODE_LINE' {
+    $run = Invoke-Publish (New-Package) -Line '24'
+    $run.Code | Should -Be 0 -Because $run.Text
+    $run.Npm | Should -Not -BeNullOrEmpty
   }
 
   It 'gives npm''s exit code and still removes the token file when the publish fails' {

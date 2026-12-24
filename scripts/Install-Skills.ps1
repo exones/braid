@@ -142,7 +142,7 @@ function Test-BoardTask {
 # One line per tool the install lacks, with what to install.
 function Get-MissingTool {
   $range = [string](Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).engines.node
-  # Alternatives separated by `||`, each one major line (`>=24.2.0 <25`), as src/node-check.ts reads them.
+  # Alternatives separated by `||`, each one major line (`>=24.15.0 <25`), as src/node-check.ts reads them.
   $lines = @($range -split '\|\|' | ForEach-Object { [regex]::Match($_.Trim(), '^>=((\d+)\.\d+\.\d+) <(\d+)$') })
   $readable = @($lines | Where-Object { -not $_.Success }).Count -eq 0
   $needs = $range
@@ -160,6 +160,9 @@ function Get-MissingTool {
     $inRange = $version -match '^\d+\.\d+\.\d+$' -and @($lines | Where-Object {
         $_.Success -and [version]$version -ge [version]$_.Groups[1].Value -and [version]$version -lt [version]"$($_.Groups[3].Value).0.0"
       }).Count -gt 0
+    if (-not $readable) {
+      [Console]::Error.WriteLine("install-skills: cannot read the Node.js range '$range' in package.json, so the Node.js version is not checked")
+    }
     if ($readable -and -not $inRange) {
       "node is '$found'; braid needs Node.js ${needs}: $getNode"
     }
