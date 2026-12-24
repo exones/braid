@@ -31,6 +31,25 @@
       "at": "2026-12-24T06:00:54.650Z",
       "by": "pm",
       "text": "live check passed · merge PR #785 at b3ce94a955669c606c1ad56aa9a85dea07e68262 · update both machines soon after each other: an older braid doesn't see new holds or answers and can hand out a number already taken"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:37:24.174Z",
+      "by": "user",
+      "text": "Merge #785 at b3ce94a955669c606c1ad56aa9a85dea07e68262, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:37:24.175Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:37:24.175Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
