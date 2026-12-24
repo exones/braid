@@ -3,7 +3,7 @@ import "./support/git-pin.ts";
 // answer once: a refresh during the send adds none, and a board stopped before the send ended leaves it to the next one.
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,16 +22,25 @@ const reads = () => new Map([[ASKER, "completed"]]);
 const good = (): any => ({ sig: { pauses: new Map() }, start: { main: "main", expected: null }, github: { status: { state: "ok" }, prs: new Map() }, t3: { states: new Map() } });
 const warn = (): void => {};
 
+/** Ends the sends a test left open, so that one failed test doesn't hang the ones after it (`pageWakes` waits for them). */
+const ends: (() => void)[] = [];
+afterEach(() => ends.splice(0).forEach((end) => end()));
+
 /** A `t3` whose sends stay open until `release` ends the oldest one. */
 function slow() {
   const sent: string[] = [];
   const open: ((result: any) => void)[] = [];
+  let over = false;
+  ends.push(() => {
+    over = true;
+    open.splice(0).forEach((done) => done(OK));
+  });
   const t3 = (_root: string, args: readonly string[]) => {
     if (args[1] !== "send") {
       return Promise.resolve({ ...OK, stdout: "{}" });
     }
     sent.push(args[3] as string);
-    return new Promise<any>((done) => open.push(done));
+    return over ? Promise.resolve(OK) : new Promise<any>((done) => open.push(done));
   };
   return { t3, sent, release: (result: any = OK) => (open.shift() ?? assert.fail("no send is open"))(result) };
 }
@@ -75,7 +84,8 @@ test("a board stopped between recording and sending: its next start sends the an
   const stopped = slow();
   await soon(Board.answerAction(reads, f.w.root, stopped.t3, () => NOW)({ handle: f.code, text: "Half-up" }));
   // The next board is a fresh copy of the wake: no memory of the send the stopped one never finished.
-  const after: any = await load("../../dist/board/wake.js?after-stop");
+  // Not through `load`, which drops the query and so would give the same copy.
+  const after: any = await import(new URL("../dist/board/wake.js?after-stop", import.meta.url).href);
   const sent: string[] = [];
   const t3 = (_root: string, args: readonly string[]) => {
     if (args[1] === "send") {
