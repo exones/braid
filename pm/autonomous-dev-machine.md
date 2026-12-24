@@ -3,7 +3,7 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 9
+limit: 4
 state: running
 hold:
 
@@ -1272,3 +1272,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 03:45: 0196/C (braid news) merged into its braid branch, with the two gaps of #759's live check closed. For the 07:00 recap: noisy-camel-i76n (0196/D, the line on the programme card: A a sentence, recommended by the coordinator and the PM; B pills; the PM looked at the rendered mockups, both draw well; file ~/.braid/artifacts/agento/0196/D-mockup.html), forward it then; 0196's skill lines for `braid news` (the user's go, after 0196's final PR is installed).
 - 2026-12-24 04:01: live check of #773 (0193/A, early) passed at ee5cf8f1; merge when Windows CI is green. Its findings are 0193/E (Hand-offs and checkpoints are always found and never lost); leftover xcky (an email address isn't refused in public text). 0100/C (The CLI says at start which Node it needs) merged into its braid branch; 0100 continues in a fresh session (hand-off 2026-12-24T0300Z-after-C.md), 0100/B next. For the recap: may braid also support Node 24 (the Node tests pass there on both systems; Pester, the package check and the installer not tried)? Until decided 26.13 or newer within 26.
 - 2026-12-24 04:01: #773 (0193/A, Hand-offs and pause checkpoints leave the PR alone, early) merged into main by the PM at ee5cf8f1 (tidy-garden-u6fc A). Not installed yet: with the next install.
+- 2026-12-24 04:18: 0190 (Sweep #3) at its clean point and back in the line: 0190/H and I merged into its braid branch, 0190/O and J wait for 0088 in main. Its Go comes then, as a fresh session (hand-off at ef6e7382); if 0088 takes long, 0190/H and I go to main first as an early PR after 0097/R. `limit: 4` set now instead of at 07:00: nothing new starts in the meantime, running braids go on to their clean points. 0097/Q (Take in main) merged into its braid branch; 0097/R (The faster commands go into main without the board's part) runs in a fresh session: its PR needs a merge commit, no squash; tell 0097 when 0191 is in main. Three leftovers where a braid is told to go on when it shouldn't (9eko, snt0, 01eh): early in the next sweep.
