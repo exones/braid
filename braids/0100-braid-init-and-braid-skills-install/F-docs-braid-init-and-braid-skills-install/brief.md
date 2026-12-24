@@ -29,13 +29,19 @@ Expected size: about 200 lines in 7 files, more removed than added.
 
 - The requirements table, known limits and the README for outsiders are 0102's; npm isn't named as a source before the user has published.
 
+## Plan
+
+- README Quick start and getting-started: the path by command (pack from a checkout, `npm install -g`, `braid skills install`, `braid init`, `braid doctor`, a first braid), without PowerShell; updating, and Node.js versions switched per project; `Install-Skills.ps1` under working on braid.
+- getting-started: what an existing project does when `braid check` refuses its `BRAID.md`, with the messages from `src/braids/braid-md.ts`.
+- `board.md`, `cli.md`, `roadmap.md`: only what that path makes untrue or leaves out. `decisions.md`: rows for the 0100 decisions that have none. Check the help text against the code.
+
 ## Completion
 
-- [ ] Each doc in BRAID.md `docs` is true after this braid, and the Quick start's commands are the ones CI walks
+- [x] Each doc in BRAID.md `docs` is true after this braid, and the Quick start's commands are the ones CI walks
   Proof: report.md lists each doc as updated or unchanged; the Quick start's commands compared line by line with `first-run.yml`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
