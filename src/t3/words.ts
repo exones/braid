@@ -5,8 +5,8 @@ import { clock } from "../board/pause.js";
 /** How long before the end the button turns amber and the one warning push goes. */
 export const SOON_MS = 5 * 86_400_000;
 
-/** Why the board is signed out. */
-export type OutReason = "not signed in" | "refused" | "ended" | "no secret store";
+/** Why the board is signed out; `turned off`: `BRAID_T3` keeps this setup away from T3 (src/t3/switch.ts). */
+export type OutReason = "not signed in" | "refused" | "ended" | "no secret store" | "turned off";
 
 /** The sign-in as the board's page and API see it: never the token. */
 export interface SignInView {
@@ -38,7 +38,7 @@ export function fullDate(iso: string): string {
   return `${DAYS[new Date(iso).getDay()] ?? ""} ${clock(iso, new Date(0))}`;
 }
 
-/** The look the button takes: one of the four states, `none` (no secret store: faint, not clickable) or `wait`. */
+/** The look the button takes: one of the four states, `none` (no secret store, or T3 turned off: faint, not clickable) or `wait`. */
 export function buttonTone(v: SignInView): "in" | "soon" | "out" | "bad" | "none" | "wait" {
   if (v.waitingUntil !== null) {
     return "wait";
@@ -46,7 +46,7 @@ export function buttonTone(v: SignInView): "in" | "soon" | "out" | "bad" | "none
   if (v.state !== "out") {
     return v.state;
   }
-  return v.reason === "no secret store" ? "none" : v.reason === "not signed in" ? "out" : "bad";
+  return v.reason === "no secret store" || v.reason === "turned off" ? "none" : v.reason === "not signed in" ? "out" : "bad";
 }
 
 /** The tooltip: the state on the first line, what to do on the second (the mockups, 0080/D). */
@@ -70,6 +70,8 @@ export function tooltip(v: SignInView, now: Date, remote: boolean): { readonly h
       return { head: `Signed out: the T3 sign-in ended on ${day(v.expiresAt ?? "")}`, hint: `The board uses the t3 command line. ${signIn}` };
     case "no secret store":
       return { head: "Signed out: no secret store on this host", hint: "The board uses the t3 command line. A T3 sign-in needs the OS secret store." };
+    case "turned off":
+      return { head: "T3 is off for this board", hint: "BRAID_T3 keeps it away from T3: no sign-in and no t3 command line." };
     default:
       return { head: "Sign in to T3", hint: remote ? "Not signed in: sign in from the board on the PC, or run braid t3 login." : `Not signed in: the board uses the t3 command line. Click to sign in at ${LEVEL}, or run braid t3 login.` };
   }
@@ -77,6 +79,9 @@ export function tooltip(v: SignInView, now: Date, remote: boolean): { readonly h
 
 /** `T3 sign-in: signed in at <origin> · Full access · until <date> (in 30 d)`: the line of `braid t3 status`. */
 export function statusLine(v: SignInView, now: Date): string {
+  if (v.reason === "turned off") {
+    return "T3 sign-in: none, T3 is off here (BRAID_T3)";
+  }
   if (v.state === "out") {
     const why = v.reason === "ended" ? `ended on ${fullDate(v.expiresAt ?? "")}` : v.reason === "refused" ? "T3 refused it" : (v.reason ?? "not signed in");
     return `T3 sign-in: signed out (${why})${v.reason === "no secret store" ? "" : "; run braid t3 login"}`;

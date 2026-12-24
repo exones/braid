@@ -3,7 +3,7 @@
 // worktree from the row or from `t3_thread_read`. The `t3` command line lists no subagents, so without the sign-in there is no answer.
 import { LIST_CUT_OFF, LIST_UNEVEN, LIVE_STATUSES, listLive, listUnsettled } from "../board/t3-mcp.js";
 import { McpError, mcpClient, type McpClient } from "../t3mcp/client.js";
-import { keyringStore, type SecretStore } from "./secret.js";
+import { keyringStore, T3Off, type SecretStore } from "./secret.js";
 import { readSettings, type T3Settings } from "./settings.js";
 
 /** Each live thread with its checkout (null: none of its own), or why the list can't be trusted. */
@@ -59,6 +59,9 @@ export type ListThreads = (signal?: AbortSignal) => Promise<readonly Json[] | { 
 
 /** Why the list failed, in braid's own words: T3's text could name a path or an address, so of a refusal only its code is said. */
 function listWhy(error: unknown): string {
+  if (error instanceof T3Off) {
+    return error.message;
+  }
   if (!(error instanceof McpError)) {
     return "braid's T3 sign-in couldn't be read";
   }

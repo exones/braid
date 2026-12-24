@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { acceptCommand, brief, git, ok, world } from "./support/done-fixtures.ts";
-import { detailOf, listItem, MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
+import { detailOf, listItem, MOCK_TOKEN, startT3Mock, type MockThread } from "./fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
@@ -256,6 +256,166 @@ test("a command with the real runner and no sign-in given reads T3 over the stor
     assert.deepEqual([...reads].sort(), ["mine", "other"], "each running thread is read once");
   } finally {
     await t3.close();
+  }
+});
+
+test("accept with no runner and no sign-in given reads T3 over the stored sign-in (the production path)", async () => {
+  const w = world();
+  const t3 = await startT3Mock();
+  const store = { read: async () => ({ token: MOCK_TOKEN, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), issuer: "x", mcpUrl: t3.url, clientId: "c" }) };
+  const thread = (status: string): MockThread => ({ threadId: "mine", projectId: "p1", title: "🔨 proj 0002 worker: story", status, updatedAt: "2026-12-22T10:00:00.000Z", settled: false, relationshipToParent: null, pendingBackgroundTasks: [] });
+  // `slowT3` stands for the real `t3` that accept would start: no `t3` is given, so accept picks its sign-in as it does for the user.
+  const used = cli();
+  const { t3: _runner, ...opts } = w.opts as any;
+  const accept = () => acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], { ...opts, slowT3: { run: used.run, limit: 20_000 }, signInStore: { store, settings: () => ({ access: "auto", localOnly: true }) } });
+  const project = { id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) };
+  try {
+    t3.switches.world = { projects: [project], threads: [thread("running")] };
+    await assert.rejects(accept(), /a worker thread for 0002 is still running \(mine, /);
+    t3.switches.world = { projects: [project], threads: [thread("completed")] };
+    assert.match(await accept(), /^0002 accepted at /);
+    assert.deepEqual(used.calls, [], "the t3 command line is never asked");
+  } finally {
+    await t3.close();
+  }
+});
+
+/** The threads of one project as T3 has them, of every kind a command tells apart, and the records braid keeps of the children. */
+function everyKind(root: string) {
+  let age = 0;
+  const thread = (threadId: string, title: string, status: string, extra: Record<string, unknown> = {}): MockThread => ({
+    threadId, projectId: "p1", title, status,
+    link: `http://127.0.0.1:3773/env/${threadId}`, providerInstanceId: "claude", model: "m", itemCount: 10 + age,
+    settled: false, relationshipToParent: null, pendingBackgroundTasks: [], blockedOnThreadWait: false,
+    updatedAt: new Date(Date.parse("2026-12-22T10:00:00.000Z") - age++ * 1000).toISOString(), ...extra,
+  });
+  const at = (folder: string) => join(process.env.BRAID_WORKTREES_DIR as string, "proj", folder);
+  const child = { relationshipToParent: "subagent" };
+  const threads = [
+    thread("placed", "x", "running", { detail: { worktreePath: at("0001-A"), branch: "braid/0001/A-first", pendingRequestCount: 0, activeRunId: "r1" }, runs: [{ runId: "r1", startedAt: "2026-12-22T09:00:00.000Z" }] }),
+    thread("asks", "🔨 proj 0001/A worker: a", "running", { detail: { pendingRequestCount: 2 }, questions: [{ id: "q1", text: "Which?" }] }),
+    thread("listed-folder", "🔨 proj 0002 worker: story", "running", { worktreePath: at("0002"), detail: { worktreePath: at("0002"), branch: "braid/0002-story" } }),
+    thread("waits-thread", "🔨 proj 0002 worker: story", "completed", { blockedOnThreadWait: true }),
+    thread("watches-done", "🔨 proj 0002 worker: story", "waiting", { pendingBackgroundTasks: [{ kind: "monitor", description: "Watching pull request #6" }] }),
+    thread("watches-idle", "🔨 proj 0002 worker: story", "completed", { pendingBackgroundTasks: [{ kind: "monitor", description: "Watching pull request #6" }] }),
+    thread("watches-pending", "🔨 proj 0002 worker: story", "completed", { pendingBackgroundTasks: [{ kind: "monitor", description: "Watching pull request #5" }] }),
+    thread("has-child", "🔨 proj 0001/A worker: a", "completed", { pendingBackgroundTasks: [{ kind: "subagent", childThreadId: "review-done" }] }),
+    thread("idle", "🔨 proj 0001/A worker: a", "completed"),
+    thread("failed", "🔨 proj 0001/A worker: a", "failed"),
+    thread("coord", "🧵 proj 0001 coordinator: x", "running", { detail: { pendingRequestCount: 1 }, questions: [] }),
+    thread("coord-old", "🧵 proj 0001 coordinator: x", "completed", { settled: true }),
+    thread("coord-2", "🧵 proj 0002 coordinator: x", "completed"),
+    thread("coord-2-old", "🧵 proj 0002 coordinator: x", "completed"),
+    thread("idea", "x", "running", { detail: { branch: "coordinator/idea-2026-12-22-abcd" } }),
+    thread("check-listed", "🧭 proj pm check: 0001", "running"),
+    thread("steers", "🚦 proj steering: claude", "running", { detail: { worktreePath: at("0001-A") } }),
+    thread("other-repo", "🔨 elsewhere 0001/A worker: a", "running"),
+    thread("users", "Plan my holiday", "completed", { providerInstanceId: null, link: null, model: null, itemCount: null }),
+    thread("archived", "🔨 proj 0001/A worker: a", "completed", { archived: true }),
+    thread("other-project", "🔨 proj 0001/A worker: a", "running", { projectId: "p2" }),
+    thread("review-runs", "👀 proj 0001/A review: a", "running", { ...child, detail: { worktreePath: at("rev"), branch: "t3/ab", parentThreadId: "coord", pendingRequestCount: 1 } }),
+    thread("review-done", "👀 proj 0001/A review: a", "completed", child),
+    thread("review-tasks", "👀 proj 0002 review: x", "completed", { ...child, pendingBackgroundTasks: [{ kind: "command" }] }),
+    thread("research", "🔎 proj 0001 research: x", "running", child),
+    thread("sprinter", "🧠 proj 0003 sprinter: x", "running", child),
+    thread("sprinter-idle", "🧠 proj 0004 sprinter: x", "completed", child),
+    thread("sprinter-gone", "🧠 proj 0005 sprinter: x", "completed", { ...child, archived: true }),
+    thread("check-child", "x", "running", child),
+    thread("check-idle", "x", "completed", child),
+  ];
+  const now = new Date().toISOString();
+  const record = (id: string, name: string, role?: string) => ({ id, thread: name, at: now, ...(role === undefined ? {} : { role }) });
+  const records = [
+    record("0001/A", "review-runs"), record("0001/A", "review-done"), record("0002", "review-tasks"), record("0001", "research", "research"), record("0001/A", "nowhere", "worker"),
+    record("0003", "sprinter", "sprinter"), record("0004", "sprinter-idle", "sprinter"), record("0005", "sprinter-gone", "sprinter"), record("pm/one", "check-child"), record("pm/two", "check-idle"),
+  ];
+  mkdirSync(join(root, ".braid"), { recursive: true });
+  writeFileSync(join(root, ".braid", "reviews.json"), JSON.stringify(records));
+  return { threads, records };
+}
+
+/** The `t3` command line over the same threads: its list has the project's top-level threads, newest first; `show` has any thread. */
+const cliOver = (threads: readonly MockThread[]) => async (_root: string, args: readonly string[]) => {
+  if (args[1] === "list") {
+    return ok(threads.filter((t) => t.projectId === "p1" && t.archived !== true && t.relationshipToParent !== "subagent").map(listItem));
+  }
+  const t = threads.find((x) => x.threadId === args[2]);
+  return t === undefined ? { status: 1, stdout: "", stderr: `Thread ${args[2]} was not found.` } : ok({ thread: detailOf(t) });
+};
+
+/**
+ * A snapshot without what only the sign-in tells (a turn's start, the text of the questions) and with the running checkouts in one order (each
+ * is noted when its read ends).
+ */
+const comparable = (t3: any): any => ({
+  ...t3,
+  occupied: [...t3.occupied].sort((a: any, b: any) => (a.id < b.id ? -1 : 1)),
+  turns: new Map([...t3.turns].map(([id, t]: [string, any]) => [id, { ...t, startedAt: null }])),
+  waiting: new Map([...t3.waiting].map(([id, x]: [string, any]) => [id, { ...x, questions: null }])),
+});
+
+test("the sign-in and the t3 command line give the same snapshot of the same threads, whole and for one item or braid", async () => {
+  const w = world();
+  const { threads, records } = everyKind(w.root);
+  const mock = await startT3Mock();
+  try {
+    mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads };
+    const signIn = async () => mcpClient(mock.url, () => MOCK_TOKEN);
+    const prs = async () => new Map([[5, true], [6, false]]);
+    let whole: any;
+    for (const only of [undefined, "0001/A", "0002", { braid: "0001" }, { braid: "0002" }, { braid: "0003" }]) {
+      // The whole read says which braid it is for, as `braid status` does: over the sign-in a recorded thread no list names is asked about only
+      // when it is the command's own (0097/O), and the command line asks about every one.
+      const scope = { reviews: records, prs, ...(only === undefined ? { own: { braid: "0001" } } : { only }) };
+      const byCli = await readSnapshot(w.root, { ...scope, run: cliOver(threads), signIn: null });
+      const signed = await readSnapshot(w.root, { ...scope, run: () => assert.fail("the sign-in answers"), signIn });
+      assert.equal(signed.status.state, "ok");
+      assert.deepEqual(comparable(signed), comparable(byCli), `scope ${JSON.stringify(only ?? "whole")}`);
+      whole ??= signed;
+    }
+    // The threads did reach every part a command decides on: two empty snapshots would agree too.
+    const ids = (key: string) => (whole.threads.get(key) ?? []).map((t: any) => t.id).sort();
+    assert.deepEqual(ids("0001/A"), ["asks", "has-child", "placed", "review-runs"]);
+    assert.deepEqual(ids("0002"), ["listed-folder", "review-tasks", "waits-thread", "watches-done", "watches-pending"]);
+    assert.deepEqual(ids("0001"), ["research"]);
+    assert.deepEqual([...whole.coordinators.keys()].sort(), ["0001", "0003"]);
+    assert.deepEqual([whole.idleCoordinators.get("0002").id, whole.idleCoordinators.get("0004").id, whole.idleCoordinators.has("0005")], ["coord-2", "sprinter-idle", false]);
+    assert.deepEqual([...whole.waiting.keys()].sort(), ["asks", "coord", "review-runs"]);
+    assert.deepEqual([whole.idle.size, whole.ideaThreads.size, whole.pmChecks.length, whole.turns.size, whole.unread.has("nowhere")], [2, 1, 2, 1, true]);
+  } finally {
+    await mock.close();
+  }
+});
+
+test("status, next, accept and drop say the same over the sign-in and the t3 command line", async () => {
+  const w = world();
+  const { threads } = everyKind(w.root);
+  mkdirSync(join(w.root, "braids", "0003-next"), { recursive: true });
+  writeFileSync(join(w.root, "braids", "0003-next", "brief.md"), `---\nid: '0003'\ntitle: "T 0003"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  const mock = await startT3Mock();
+  try {
+    mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads };
+    const said = async (way: object): Promise<string[]> => {
+      const src = { ...w.opts, ...way };
+      const refused = (run: Promise<unknown>) => run.then(() => assert.fail("it went on"), (e: Error) => e.message);
+      return [
+        await statusCommand(w.root, ["0001"], src),
+        await statusCommand(w.root, ["0002"], src),
+        await nextCommand(w.root, ["0001"], src),
+        await refused(acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first"), "--merge"], src)),
+        await refused(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], src)),
+        await refused(dropCommand(w.root, ["0001/A", "--why", "x"], src)),
+        await refused(dropCommand(w.root, ["0003", "--why", "x"], src)),
+      ];
+    };
+    const byCli = await said({ t3: cliOver(threads), signIn: null });
+    const signed = await said({ t3: () => assert.fail("the sign-in answers"), signIn: async () => mcpClient(mock.url, () => MOCK_TOKEN) });
+    assert.deepEqual(signed, byCli);
+    assert.match(byCli[3] ?? "", /thread for 0001\/A is still running/);
+    assert.match(byCli[4] ?? "", /thread for 0002 is still running/);
+    assert.match(byCli[6] ?? "", /the coordinator of 0003 is running/);
+  } finally {
+    await mock.close();
   }
 });
 

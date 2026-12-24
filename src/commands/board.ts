@@ -73,6 +73,7 @@ import { callbackPage, SignInError } from "../t3/oauth.js";
 import { keyringStore, NoSecretStore } from "../t3/secret.js";
 import { readSettings } from "../t3/settings.js";
 import { boardSignIn, demoSignIn, type BoardSignIn } from "../t3/signin.js";
+import { switchLine, t3CommandOff } from "../t3/switch.js";
 import { statusLine, type T3Push } from "../t3/words.js";
 import { readProjects, type Project } from "../projects/list.js";
 import { notifier } from "../notify/notifier.js";
@@ -421,9 +422,14 @@ export function promoteAction(src: Sources, root: string, t3: T3Runner, git: Git
 
 export type Opener = (url: string) => Promise<void>;
 
-/** Opens a URL with the OS (the T3 desktop app registers `t3code:`): no shell string is built, the URL is one argument. */
+/** Opens a URL with the OS (the T3 desktop app registers `t3code:`, which `BRAID_T3` keeps closed): no shell string is built, the URL is one argument. */
 export const openWithOs: Opener = (url) =>
   new Promise((done, fail) => {
+    const off = url.startsWith("t3code:") ? t3CommandOff() : null;
+    if (off !== null) {
+      fail(new Error(off));
+      return;
+    }
     const [cmd, args] = process.platform === "win32" ? (["cmd", ["/c", "start", "", url]] as const) : process.platform === "darwin" ? (["open", [url]] as const) : (["xdg-open", [url]] as const);
     const child = spawn(cmd, args, { stdio: "ignore", detached: true, windowsHide: true });
     child.once("error", fail);
@@ -1836,6 +1842,10 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   if (signin !== undefined) {
     await signin.read(true).catch(() => {});
     process.stdout.write(`${statusLine(signin.view(), new Date())}${demo ? " (demo)" : ""}\n`);
+    const own = demo ? null : switchLine();
+    if (own !== null) {
+      process.stdout.write(`${own}\n`);
+    }
   }
   process.stdout.write("Press Ctrl+C to stop.\n");
   if (!args.includes("--no-open")) {

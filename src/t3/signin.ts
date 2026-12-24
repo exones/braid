@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { McpError, mcpClient, type McpClient } from "../t3mcp/client.js";
 import { checkOrigin, defaultOrigin, discover, finish, matches, newPending, register, revokeEntry, SignInError, type Pending } from "./oauth.js";
-import { NoSecretStore, type SecretStore, type SignInEntry } from "./secret.js";
+import { NoSecretStore, T3Off, type SecretStore, type SignInEntry } from "./secret.js";
 import { DEFAULT_SETTINGS, type T3Settings } from "./settings.js";
 import { fullDate, refusedPush, SOON_MS, soonPush, type SignInView, type T3Push } from "./words.js";
 
@@ -105,7 +105,7 @@ export function boardSignIn(options: SignInOptions): BoardSignIn {
   const fetcher = options.fetch ?? fetch;
   const sentFile = options.sentFile ?? join(braidHome(), "t3-notified.json");
   let entry: SignInEntry | null = null;
-  let noStore = false;
+  let noStore: NoSecretStore | null = null;
   let readAt = -Infinity;
   /** The hash of a token T3 refused, and when. */
   let refused: { readonly hash: string; readonly at: string; readonly expiresAt: string } | null = null;
@@ -143,13 +143,13 @@ export function boardSignIn(options: SignInOptions): BoardSignIn {
   const readNow = async (): Promise<void> => {
     try {
       entry = await options.store.read();
-      noStore = false;
+      noStore = null;
     } catch (e) {
       if (!(e instanceof NoSecretStore)) {
         throw e;
       }
       entry = null;
-      noStore = true;
+      noStore = e;
     }
     readAt = now();
     if (refused !== null && (entry === null || refused.hash !== hash(entry.token))) {
@@ -188,8 +188,8 @@ export function boardSignIn(options: SignInOptions): BoardSignIn {
       const s = settings();
       const waitingUntil = pending !== null && pending.expiresAt > now() ? new Date(pending.expiresAt).toISOString() : null;
       const base = { access: s.access, waitingUntil };
-      if (noStore) {
-        return { ...base, state: "out", reason: "no secret store", origin: null, expiresAt: null, refusedAt: null };
+      if (noStore !== null) {
+        return { ...base, state: "out", reason: noStore instanceof T3Off ? "turned off" : "no secret store", origin: null, expiresAt: null, refusedAt: null };
       }
       if (entry === null) {
         return { ...base, state: "out", reason: "not signed in", origin: null, expiresAt: null, refusedAt: null };
@@ -224,8 +224,8 @@ export function boardSignIn(options: SignInOptions): BoardSignIn {
     },
     async start(redirectUri) {
       await read(true);
-      if (noStore) {
-        throw new SignInError("no secret store on this host, so the board can't keep a T3 sign-in; it keeps using the t3 command line");
+      if (noStore !== null) {
+        throw new SignInError(noStore instanceof T3Off ? noStore.message : "no secret store on this host, so the board can't keep a T3 sign-in; it keeps using the t3 command line");
       }
       const origin = checkOrigin((options.origin ?? (() => defaultOrigin()))(), settings().localOnly);
       const d = await discover(origin, fetcher);

@@ -36,19 +36,27 @@ Expected size: 4 entries, about 9 h of work by triage.md's estimates.
 - The token still lives only in the OS secret store, with no file or environment fallback (D123): the environment names the entry or turns T3 off, and never carries a token.
 - All tests use a fake keyring module and a fake `t3`. Never touch this machine's real entry, also not to prove the fault.
 
+## Plan
+
+1. `src/t3/switch.ts`: `BRAID_T3`, read in one place. Unset or empty: as today. `off`: no store, no MCP, no `t3`. `own:<name>`: the entry `braid-scratch-<name>`, no `t3`. Anything else counts as `off` and its value is never printed.
+2. Each way to T3 asks it: `keyringStore` (every sign-in and MCP client starts there), the `t3` runner, opening `t3code:` links, and the T3 address a sign-in picks by itself. `braid t3 status` and the board say so.
+3. `test/t3-switch.test.ts`: a stand-in keyring library for the whole process, a stand-in `t3` and a mock T3; unset, off, mistyped, own entry, and logout under each.
+4. `test/t3-cli-signed-read.test.ts`: accept with neither runner nor sign-in given; the same threads over both reads, as snapshots per scope and as what status, next, accept and drop say.
+5. Docs: development.md (the recipe), cli.md, board.md, decisions.md. A probe branch on the old code for the red run.
+
 ## Out of scope
 
 - Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
 
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 4 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

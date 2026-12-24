@@ -833,6 +833,8 @@ The board can sign in to T3's MCP once, so it [reads T3](#the-read-over-mcp), [h
 
 A missing or unreadable file means the defaults.
 
+A scratch board (a live check, a test setup) is kept away from T3 and this sign-in with the environment variable `BRAID_T3`: [Keep a scratch run away from T3](development.md#keep-a-scratch-run-away-from-t3).
+
 **Refused and ended.** When T3 answers 401 (revoked in T3's Settings → Sharing & access, or ended), the board is signed out, stops using that token and doesn't retry it; it is signed in again only once the store holds a different token (a new sign-in). A connection error is T3 down, not signed out: the button keeps its state, and the header's "T3 unavailable" note says so. At the end date the board stops using the sign-in too.
 
 **Pushes.** Two, each once per sign-in (their keys in `~/.braid/t3-notified.json`), through [Notifications](#notifications) when they are set up: 5 days before the end, `braid: T3 sign-in ends on <date>`, and on a 401, `braid: T3 refused the board's sign-in`. Signing out yourself sends none.
@@ -900,11 +902,11 @@ Top right, after the provider chips, behind a thin divider (on the phone, first 
 
 | Look | Tooltip |
 | --- | --- |
-| Dashed grey, hollow dot | `Sign in to T3`: not signed in; the board uses the t3 command line. |
+| Dashed grey, hollow dot | `Sign in to T3`: not signed in; the board uses the t3 command line. A scratch board with a sign-in entry of its own ([`BRAID_T3=own:<name>`](development.md#keep-a-scratch-run-away-from-t3)) shows the same words, but starts no `t3` there: it reads nothing from T3 until `braid t3 login --url <that T3>` under the same name, and Sign in to T3 in the panel is refused. |
 | Green | `T3 sign-in: signed in · Full access · until <date>` |
 | Amber, from 5 days before the end | `T3 sign-in ends on <date>; run braid t3 login` |
 | Red | `Signed out: T3 refused the sign-in (revoked in T3)`, or `Signed out: the T3 sign-in ended on <date>` |
-| Faint dashed, no dot, not clickable | `Signed out: no secret store on this host` |
+| Faint dashed, no dot, not clickable | `Signed out: no secret store on this host`, or `T3 is off for this board` ([`BRAID_T3`](development.md#keep-a-scratch-run-away-from-t3)) |
 | Blue | Waiting for T3's approval, at most 5 minutes |
 
 A click opens a small panel (a sheet at the bottom on the phone). Signed in, it shows T3's address, the level, the end, which way the board talks to T3 (`access`) and Sign out of T3, which asks first. Ending soon it adds Sign in again; signed out, Sign in to T3. A sign-in from the button is a board action, token-checked like every other ([Actions](#actions-and-the-session-token)): `POST /api/t3/login` starts the same steps as `braid t3 login` in the board process, the page opens T3's approval page in a new tab, and T3 sends the browser back to the board's own `GET /t3/callback`; the panel shows the wait with Open the approval page again and Cancel (`POST /api/t3/cancel`). Sign out is `POST /api/t3/logout`.

@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { t3Home } from "../braids/limits.js";
 import type { SignInEntry } from "./secret.js";
+import { t3Switch } from "./switch.js";
 
 export const CLIENT_NAME = "braid board";
 /** How long a sign-in waits for T3's answer. */
@@ -52,8 +53,11 @@ export function checkOrigin(raw: string, localOnly: boolean): string {
   return url.origin;
 }
 
-/** T3's local address: the origin its running server wrote to `<T3 home>/userdata/server-runtime.json`, else 127.0.0.1:3773. */
+/** T3's local address: the origin its running server wrote to `<T3 home>/userdata/server-runtime.json`, else 127.0.0.1:3773. With `BRAID_T3` set there is none: a scratch setup names the T3 it means. */
 export function defaultOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  if (t3Switch(env).mode !== "real") {
+    throw new SignInError("BRAID_T3 is set, so braid doesn't pick this computer's T3: name the one to sign in to with braid t3 login --url <origin>");
+  }
   try {
     const parsed: unknown = JSON.parse(readFileSync(join(t3Home(env), "userdata", "server-runtime.json"), "utf8"));
     const origin = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>)["origin"] : undefined;
