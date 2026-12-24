@@ -49,6 +49,10 @@ const commit = (dir: string): string => {
   return git(dir, "rev-parse", "HEAD");
 };
 const KID = "0001/A: review thread kid: checkout ";
+const stage = (dir: string): void => {
+  writeFileSync(join(dir, "new.txt"), "only in the index");
+  git(dir, "add", "new.txt");
+};
 
 test("a recorded checkout moved by hand keeps git's record, braid's record and its commit; `git worktree repair` ties it again", async () => {
   for (const args of [BY_ID, WHOLE]) {
@@ -61,13 +65,73 @@ test("a recorded checkout moved by hand keeps git's record, braid's record and i
       assert.deepEqual(records(w), ["kid"], out);
       assert.ok(listed(w, "t3-kid"), out);
       assert.match(lineOf(out, `skip ${KID}`), /: its folder is not at \S*t3-kid \(deleted, or moved by hand\), and git's record of it has commits on no branch and no remote: run `git worktree repair` in the folder/, out);
+      assert.ok(lineOf(out, `skip ${KID}`).includes(`\`git worktree prune\` if nothing of it is needed; pruning leaves commit ${head.slice(0, 9)} on no branch`), out);
     }
     if (args === WHOLE) {
       const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
       assert.match(asked, /^- t3-kid \(0001\/A\): its folder is not at its place \(deleted, or moved by hand\), and git's record of it has commits on no branch and no remote/m);
+      assert.ok(asked.includes(`pruning leaves commit ${head.slice(0, 9)} on no branch`), asked);
     }
     git(moved, "worktree", "repair");
     assert.equal(git(moved, "rev-parse", "HEAD"), head);
+  }
+});
+
+test("a checkout moved by hand to beside its old place with only an unstaged change keeps git's record and braid's, and names the folder", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    const w = scene();
+    writeFileSync(join(w.kid, "BRAID.md"), "work only here");
+    const moved = join(w.home, "moved");
+    renameSync(w.kid, moved);
+    for (const a of [args, [...args, "--yes"]]) {
+      const out = await run(w, a);
+      assert.deepEqual(records(w), ["kid"], out);
+      assert.ok(listed(w, "t3-kid"), out);
+      assert.doesNotMatch(out, /orphan folder \S*moved/, "it is that worktree, not an orphan");
+      assert.match(lineOf(out, `skip ${KID}`), /: its folder is not at \S*t3-kid, and the folder \S*\/moved beside it is linked to git's record of it, so it may have been moved or copied there: run `git worktree repair` in it/, out);
+    }
+    if (args === WHOLE) {
+      const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
+      assert.match(asked, /^- t3-kid \(0001\/A\): its folder is not at its place, and a folder beside it is linked to git's record of it/m);
+    }
+    git(moved, "worktree", "repair");
+    assert.equal(readFileSync(join(moved, "BRAID.md"), "utf8"), "work only here");
+    assert.match(git(moved, "status", "--porcelain"), /BRAID\.md/);
+  }
+});
+
+test("a checkout moved to beside with work of its own is named with the reason, and prune isn't offered", async () => {
+  const cases: [name: string, of: "kid" | "item", prepare: (w: Scene, dir: string) => void, why: string][] = [
+    ["commit", "kid", (_w, dir) => void commit(dir), "has commits on no branch and no remote"],
+    ["staged", "kid", (_w, dir) => stage(dir), "has staged changes that are not committed"],
+    ["staged, on a branch", "item", (_w, dir) => stage(dir), "has staged changes that are not committed"],
+    ["unfinished", "kid", (_w, dir) => void git(dir, "bisect", "start"), "has a bisect that isn't finished"],
+    ["locked by hand", "kid", (w, dir) => void git(w.root, "worktree", "lock", "--reason", "mine", dir), "is locked"],
+  ];
+  for (const [name, of, prepare, why] of cases) {
+    const w = scene();
+    const dir = of === "kid" ? w.kid : w.item;
+    prepare(w, dir);
+    const moved = join(w.home, "moved");
+    renameSync(dir, moved);
+    const out = await run(w, [...BY_ID, "--yes"]);
+    const line = lineOf(out, of === "kid" ? `skip ${KID}` : "skip 0001/A: worktree ");
+    assert.match(line, new RegExp(`the folder \\S*/moved beside it is linked to git's record of it, so it may have been moved or copied there, and git's record of it ${why}: run \`git worktree repair\` in it`), `${name}\n${out}`);
+    assert.doesNotMatch(line, /worktree prune/, name);
+    assert.ok(listed(w, of === "kid" ? "t3-kid" : "0001-A") && existsSync(moved), `${name}\n${out}`);
+    if (of === "kid") {
+      assert.deepEqual(records(w), ["kid"], `${name}\n${out}`);
+      // The cleanup request is public: it names the folder by no path.
+      const whole = await run(w, ["--yes"]);
+      const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
+      const entry = asked.split("\n").find((l: string) => l.startsWith("- t3-kid (0001/A): ")) ?? "";
+      assert.match(entry, /its folder is not at its place, and a folder beside it is linked to git's record of it/, `${name}\n${whole}\n${asked}`);
+      assert.doesNotMatch(entry, /[\\/]moved|proj[\\/]/, name);
+    } else {
+      assert.ok(!gone(w.root, "braid/0001/A-first"), `${name}\n${out}`);
+    }
+    git(moved, "worktree", "repair");
+    assert.equal(git(moved, "rev-parse", "--is-inside-work-tree"), "true", name);
   }
 });
 

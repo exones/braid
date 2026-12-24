@@ -24,12 +24,12 @@ export const SWEEP_LIMIT_MS = 30 * 60_000;
 /** Whether the board sweeps a project whose BRAID.md says nothing about it: off loses nothing (D0088.3). `true` would make it on unless `clean-sweep: off`. */
 const SWEEP_BY_DEFAULT: boolean = false;
 /** What `sweepOff` says of a project that didn't turn it on. That is no fault, so the board doesn't warn. */
-export const SWEEP_NOT_ON = "the default; clean-sweep: on in BRAID.md turns it on";
+export const SWEEP_NOT_ON = "the default; clean-sweep: on in BRAID.md's front matter turns it on";
 
 /**
  * What a BRAID.md's `clean-sweep:` lines say, the key in any case, quoted or not: on, off, nothing (null), or the value braid doesn't know.
- * Every line of the file counts, the body's too (no front matter parsing), and an unknown value or `off` wins, so a key given twice or a
- * merge conflict never sweeps what a line says not to.
+ * `off` and an unknown value count on every line of the file, and win, so a key given twice or a merge conflict never sweeps what a line says
+ * not to. `on` counts only as a top-level key of the front matter (0088/U), so an example, a comment or a nested or block line turns nothing on.
  */
 function sweepSetting(braidMd: string): boolean | null | { readonly unknown: string } {
   let says: boolean | null = null;
@@ -39,7 +39,14 @@ function sweepSetting(braidMd: string): boolean | null | { readonly unknown: str
     if (value !== "on" && value !== "off") {
       return { unknown: raw };
     }
-    says = value === "on" && says !== false;
+    if (value === "off") {
+      says = false;
+    }
+  }
+  if (says === null) {
+    // An unindented line between the `---` lines is a top-level key: deeper lines are a nested map's or a block text's.
+    const lines = linesOf(braidMd);
+    says = lines.slice(1, Math.max(closing(lines), 0)).some((l) => /^(["']?)clean-sweep\1[ \t]*:/i.test(l)) || null;
   }
   return says;
 }

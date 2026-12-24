@@ -667,8 +667,8 @@ function goneKept(root: string, path: string, safe: readonly string[]): string |
   if (there !== null) {
     return there;
   }
-  const kept = (rest: string): string => {
-    const text = (at: string): string => `its folder is not at ${at} (deleted, or moved by hand), and git's record of it ${rest}: run \`git worktree repair\` in the folder if it was moved, or \`git worktree prune\` if nothing of it is needed`;
+  const kept = (rest: string, pruning = ""): string => {
+    const text = (at: string): string => `its folder is not at ${at} (deleted, or moved by hand), and git's record of it ${rest}: run \`git worktree repair\` in the folder if it was moved, or \`git worktree prune\` if nothing of it is needed${pruning}`;
     return notePublic(text(path), text("its place"));
   };
   if (folderAway(path)) {
@@ -680,33 +680,64 @@ function goneKept(root: string, path: string, safe: readonly string[]): string |
     const list = git(root, ["worktree", "list", "--porcelain"]);
     return list.status !== 0 || [...list.stdout.matchAll(/^worktree (.+)$/gm)].some((m) => norm(m[1] ?? "") === norm(path)) ? kept("can't be read") : null;
   }
+  const needed = recordNeeded(root, records, safe);
+  // Looked for whatever else keeps the record: the line must name where the folder went, and a prune would untie it (0088/U).
+  const moved = movedBeside(path, records);
+  if (moved !== null) {
+    const also = needed === null ? "" : `, and git's record of it ${needed.rest}`;
+    const text = (at: string, folder: string): string => `its folder is not at ${at}, and ${folder} is linked to git's record of it, so it may have been moved or copied there${also}: run \`git worktree repair\` in it`;
+    return notePublic(text(path, `the folder ${moved} beside it`), text("its place", "a folder beside it"));
+  }
+  return needed === null ? null : kept(needed.locked ? `${needed.rest} (\`git worktree unlock\` first)` : needed.rest, needed.pruning);
+}
+
+/** What in git's records of a gone worktree depends on them, or null: the first of what `goneKept` names. */
+function recordNeeded(root: string, records: readonly string[], safe: readonly string[]): { readonly rest: string; readonly pruning?: string; readonly locked?: boolean } | null {
   for (const record of records) {
     const locked = join(record, "locked");
     if (existsSync(locked) && !/^t3-create-/.test(readFileSync(locked, "utf8"))) {
-      return kept("is locked (`git worktree unlock` first)");
+      return { rest: "is locked", locked: true };
     }
     const run = (args: readonly string[]): Out => git(root, [`--git-dir=${record}`, ...args]);
     const head = run(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
     if (head === "") {
-      return kept("names no commit that can be read");
+      return { rest: "names no commit that can be read" };
     }
     if (headUnsafe(root, head, safe) !== null) {
-      return kept("has commits on no branch and no remote");
+      return { rest: "has commits on no branch and no remote", pruning: `; pruning leaves commit ${head.slice(0, 9)} on no branch` };
     }
     const open = unfinished(record);
     if (open !== null) {
-      return kept(`has ${open}`);
+      return { rest: `has ${open}` };
     }
     // Exit 1: they differ. A worktree made with `--no-checkout` has no index.
     const staged = existsSync(join(record, "index")) ? run(["diff-index", "--cached", "--quiet", "--ignore-submodules=none", "HEAD", "--"]).status : 0;
     if (staged !== 0) {
-      return kept(staged === 1 ? "has staged changes that are not committed" : "has an index that can't be read");
+      return { rest: staged === 1 ? "has staged changes that are not committed" : "has an index that can't be read" };
     }
     if (present(join(record, "modules"))) {
-      return kept("holds the git folders of its submodules");
+      return { rest: "holds the git folders of its submodules" };
     }
   }
   return null;
+}
+
+/**
+ * The folder directly beside `path` whose `.git` names one of `records`: the worktree, moved by hand (0088/U). Null when none does; a folder that
+ * can't be read proves nothing either way, and one moved further off isn't seen.
+ */
+function movedBeside(path: string, records: readonly string[]): string | null {
+  const names = new Set(records.map(norm));
+  let beside: string[];
+  try {
+    beside = readdirSync(dirname(path), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(dirname(path), e.name));
+  } catch {
+    return null;
+  }
+  return beside.find((folder) => {
+    const link = gitDirOf(folder);
+    return link !== null && names.has(norm(link));
+  }) ?? null;
 }
 
 /**

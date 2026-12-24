@@ -46,19 +46,22 @@ Regression tests: an example in a code block and a plain line below the front ma
 
 ## Plan
 
-(the worker writes it here before coding)
+1. `sweepSetting`: `off` and unknown values are read over the whole file as today; `on` counts only from an unindented key line between the front matter's `---` lines. `SWEEP_NOT_ON` says "front matter".
+2. `goneKept`: the commit case of the line ends with the short commit id that pruning would leave on no branch.
+3. `goneKept`: a record that would go stays when a folder directly beside the recorded place has a `.git` file naming it; about 15 lines, so it is done here.
+4. Tests first (`board-sweep`, `clean-gone`, `doctor`), pushed alone to a draft PR on the old code for the red proof; then code and docs. No test runs here; CI runs them.
 
 ## Completion
 
-- [ ] Only a top-level `clean-sweep: on` in the front matter of `BRAID.md` turns the hourly clean on; `off` counts anywhere, as before
+- [x] Only a top-level `clean-sweep: on` in the front matter of `BRAID.md` turns the hourly clean on; `off` counts anywhere, as before
   Proof: tests that CI ran, named in report.md; the example below the front matter red on the code before.
-- [ ] A line that offers `git worktree prune` for a record a commit depends on names the commit
+- [x] A line that offers `git worktree prune` for a record a commit depends on names the commit
   Proof: a test that CI ran, named in report.md, red on the code before.
-- [ ] A checkout moved by hand to beside its old place keeps git's record, or report.md says why this was left for later
+- [x] A checkout moved by hand to beside its old place keeps git's record, or report.md says why this was left for later
   Proof: a test that CI ran, named in report.md, or the entry under "For later items".
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

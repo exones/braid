@@ -121,9 +121,11 @@ function kindOf(path: string, admins: string): OrphanKind | null {
     return null;
   }
   // The admin folder is still there and links back here: a live worktree of this repository (git lists it, by another spelling of the path).
+  // Or to a folder beside this one that isn't there: this is that worktree, moved by hand, and the run says `git worktree repair` (0088/U).
   try {
     const back = readFileSync(join(link, "gitdir"), "utf8").trim();
-    if (norm(dirname(isAbsolute(back) ? back : resolve(link, back))) === norm(path)) {
+    const named = dirname(isAbsolute(back) ? back : resolve(link, back));
+    if (norm(named) === norm(path) || (!existsSync(named) && norm(dirname(named)) === norm(dirname(path)))) {
       return null;
     }
   } catch {
