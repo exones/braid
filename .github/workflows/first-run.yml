@@ -41,7 +41,8 @@ jobs:
       - name: Pack braid
         run: |
           set -euxo pipefail
-          npm ci
+          # --ignore-scripts: .npmrc refuses the macOS-only fsevents install script, and the build doesn't need it.
+          npm ci --ignore-scripts
           npm run build
           mkdir -p "$RUNNER_TEMP/pack"
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
