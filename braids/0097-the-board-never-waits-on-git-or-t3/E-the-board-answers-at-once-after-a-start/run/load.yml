@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 180
     env:
       SIDE_A: fe591352f0d966cda7b947d18d6b8d1aa5ce2c88
-      SIDE_B: FILL-IN-THE-FINAL-HEAD
+      SIDE_B: 2190c94a5055a34bedbb3b1d7b3288950b4eeabe
       BRAID: braids/0097-the-board-never-waits-on-git-or-t3
     steps:
       - name: Checkout
