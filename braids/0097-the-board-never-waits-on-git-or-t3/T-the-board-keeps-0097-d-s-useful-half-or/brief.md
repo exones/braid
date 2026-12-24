@@ -50,17 +50,17 @@ Expected size: about 350 lines, nearly all removed, in 15 files; if 0097/D goes 
 
 ## Completion
 
-- [ ] R holds 0097/D without the three parts under "Out", and nothing else changed
+- [x] R holds 0097/D without the three parts under "Out", and nothing else changed
   Proof: report.md lists each part of 0097/D as out or kept with its files; `git diff 8c34ba27 R` shows no `offthread`, no capped `cat-file` and no asynchronous static read; the tests of the kept parts pass in CI, and each test removed or changed is named with its reason.
-- [ ] The comparison ran on one runner in one job, on the same made-up data as 0097/S, and the readiness tables of both sides match
+- [x] The comparison ran on one runner in one job, on the same made-up data as 0097/S, and the readiness tables of both sides match
   Proof: the run's link and the tables in report.md: commits, data and seed, cores and memory, gates, refreshes, delays. A side whose row differs gives no verdict. The known bad case shows in the loop's maximum and the pages' p99.
-- [ ] report.md says whether 0097's load box holds, by the rule fixed in 0097/S, with both runs of each side for all five values
+- [x] report.md says whether 0097's load box holds, by the rule fixed in 0097/S, with both runs of each side for all five values
   Proof: `sum.mjs`'s output under `run/`; the rule's text is unchanged from 0097/S.
-- [ ] The branch holds what the result asks for: 0097/D's kept parts if the box holds, nothing of 0097/D if it doesn't; 0097/P's work is whole in both cases
+- [x] The branch holds what the result asks for: 0097/D's kept parts if the box holds, nothing of 0097/D if it doesn't; 0097/P's work is whole in both cases
   Proof: `git diff` of `src`, `test`, `web` and `docs` against R merged with the braid branch, or against the braid branch with 0097/D's merge taken out; the tests of 0097/P pass in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI's test counts on both systems.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
