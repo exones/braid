@@ -118,8 +118,11 @@ Needs the user: none
 - The build passes: `npm run build`, exit 0, on this code.
 - CI is green on Windows and Ubuntu on the final code, `3fb2be43`: run 51529512125, under Validation. It includes the side-by-side test, the `gh` call counts, `test/lookup-bound.test.ts` (unchanged), the process counts for `status`, `accept`, `launch` and both forms of `clean`, and the tests of the review fixes.
 - The first tests fail on the old source as expected, on Windows and Ubuntu: run 51524595937.
-- The review fixes' tests fail without them, on Windows and Ubuntu: runs 51526555428, 51527415809 and, for the `drop` test, 51529399440.
+- The review fixes' tests fail without them, on Windows and Ubuntu: runs 51526555428, 51527415809 and, for the `drop` test, 51529399440. The exception is the test of the unasked running thread nothing places (under "Assumed or not checked").
 
 ## Assumed or not checked
 
+- read from the code, never run: the test of the unasked running thread nothing places fails without its fix. No run had that test on code without the fix.
+- assumed: `launch` makes as many `gh` calls as before. The test counts it now; its run on the old source (and on this head) is not yet read.
+- assumed: `accept`'s process count is red on the old source: in run 51524595937 it failed on the refusal's words, before the count. The test now checks the count first; that run is not yet read.
 - assumed: `status` is 2 to 3 s faster (the brief's estimate); nothing was timed.

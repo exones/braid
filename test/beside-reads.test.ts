@@ -126,10 +126,11 @@ async function ghCalls(mirror: boolean, failure?: Result): Promise<Record<string
     onGithub(w);
   }
   const calls: string[] = [];
-  const gh = (root: string, args: readonly string[]) => {
+  const counted = (of: World) => (root: string, args: readonly string[]) => {
     calls.push(`${args[0]} ${args[1]}`);
-    return failure ?? w.opts.gh(root, args);
+    return failure ?? of.opts.gh(root, args);
   };
+  const gh = counted(w);
   const out: Record<string, string[]> = {};
   // The short cache is kept only where `.braid` is.
   mkdirSync(join(w.root, ".braid"), { recursive: true });
@@ -149,12 +150,25 @@ async function ghCalls(mirror: boolean, failure?: Result): Promise<Record<string
   await run("next", () => Coordinate.nextCommand(w.root, ["0001"], src));
   await run("accept", () => acceptCommand(w.root, ["0001/A", "--thread", THREAD], { ...w.opts, gh }));
   await run("clean", () => Clean.cleanCommand(w.root, ["0001"], { ...src, live: () => Promise.resolve({ threads: [] }) }));
+  // `launch` in a project of its own: 0001/A not yet accepted, with a model for its worker.
+  const l = world();
+  if (mirror) {
+    onGithub(l);
+  }
+  mkdirSync(join(l.root, ".braid"), { recursive: true });
+  writeFileSync(join(l.root, "BRAID.md"), ["---", "main: main", "ci: [verify]", "models:", "  worker: claude_ok / grok-4.6 / effort=high; skill braid-worker", "---", ""].join("\n"));
+  const counting = counted(l);
+  const launch = () => Launch.launchCommand(l.root, ["0001/A", "--role", "worker", "--thread", THREAD], { caches, now: () => new Date("2026-11-21T18:05:00.000Z"), gh: counting, src: { gh: counting, t3: l.opts.t3 } });
+  await run("launch, cold", launch);
+  Github.resetGithubMemory();
+  await statusCommand(l.root, ["0001"], { gh: counting, t3: l.opts.t3, githubCacheMs: 30_000 });
+  await run("launch, warm", launch);
   return out;
 }
 
 test("the gh calls of each command are those of before, with a cold and a warm cache, on GitHub or not", async () => {
   // Counted on the source before 0097/P; `clean <id>` reads one list, the others the open PRs and all of them.
-  const before = { "status, cold": ["pr list", "pr list"], "status, warm": [], next: ["pr list", "pr list"], accept: ["pr list", "pr list", "pr view"], clean: ["pr list"] };
+  const before = { "status, cold": ["pr list", "pr list"], "status, warm": [], next: ["pr list", "pr list"], accept: ["pr list", "pr list", "pr view"], clean: ["pr list"], "launch, cold": ["pr list", "pr list"], "launch, warm": ["pr list", "pr list"] };
   assert.deepEqual(await ghCalls(false), before);
   assert.deepEqual(await ghCalls(true), before);
 });
@@ -302,11 +316,14 @@ test("a working thread status didn't ask about shows as ?, never as -", async ()
 test("accept doesn't merge past a working thread it didn't ask about, both its tries in one limit", async () => {
   const p = crowded(30);
   const head = p.w.headOf("braid/0001/A-first");
-  await assert.rejects(
-    acceptCommand(p.w.root, ["0001/A", "--head", head, "--merge", "--review", LINK, "--thread", THREAD], { ...p.w.opts, ...p.src }),
-    (e: Error) => /0001\/A not accepted|T3 could not be read/.test(e.message) && NOT_ASKED.test(e.message),
+  const refused: Error | null = await acceptCommand(p.w.root, ["0001/A", "--head", head, "--merge", "--review", LINK, "--thread", THREAD], { ...p.w.opts, ...p.src }).then(
+    () => null,
+    (e: Error) => e,
   );
+  // The count first: on code with no limit it is what fails, whatever the refusal says.
   assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  assert.match(refused?.message ?? "", /0001\/A not accepted|T3 could not be read/);
+  assert.match(refused?.message ?? "", NOT_ASKED);
   assert.deepEqual(p.w.merges, []);
 });
 

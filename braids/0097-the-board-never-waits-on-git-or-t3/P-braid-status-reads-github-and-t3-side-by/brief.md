@@ -58,7 +58,7 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 
 - [x] In `status`, `next`, `launch` and `accept` the T3 read starts before GitHub has answered, and GitHub's answer isn't waited for before T3 is asked
   Proof: a test with a `gh` and a T3 that each answer only once the other was asked: every command finishes; red before the change (shown in CI on the old source, by a throwaway draft PR).
-- [x] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache; only when GitHub fails (refused, cut off or signed out) may a command, `accept` too, make at most one more
+- [ ] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache; only when GitHub fails (refused, cut off or signed out) may a command, `accept` too, make at most one more
   Proof: a test that counts them per command against the counts on the old source; for a failing GitHub, the test "a failing GitHub costs at most one gh call more than the lists in turn, refused, cut off or signed out" counts them against the lists asked in turn, as on the old source.
 - [x] A refused, cut-off or signed-out GitHub gives the same refusals, notes and exit codes as before
   Proof: the refusal tests of 0097/M (`test/lookup-bound.test.ts`) pass unchanged in what they assert; report.md names each test that changed and why.
