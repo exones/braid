@@ -1,0 +1,27 @@
+{
+  "code": "q-0dmz",
+  "item": "0097",
+  "kind": "decision",
+  "text": "What happens to 0097/D (The board's event loop never blocks), now that the load run shows the board slower with it?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3).\n\nWhat this is about: strand 0097/D (The board's event loop never blocks) was built to keep the board quick while the computer is busy. It is finished on 0097's own branch, but may go into main only if a load measurement shows it doesn't make the board slower. That measurement (0097/S) ran on a GitHub runner with made-up data, with three gates running beside the board.\n\nResult: the board is slower with 0097/D. Slowest 1 % of answers, two runs each, without and with it: event loop delay 41 and 45 ms against 77 and 77; start page 123 and 127 against 241 and 237; project list 124 and 134 against 182 and 165; all data 135 and 141 against 201 and 207. The Metrics page can't be decided. Nothing got better. An independent review confirmed it from the raw data.\n\nWhat it doesn't show: the user's computer, where starting a process costs about eight times as much, and a board signed in to T3. Why the event loop is slower isn't known.\n\n0097/D holds two kinds of work. One starts all git, GitHub and T3 processes in a separate thread and puts the git reads in one shared queue; that is the likeliest cause. The other avoids repeated work: page data is prepared once instead of for every request, and fewer T3 threads are asked about at once. In early runs on the user's computer the first kind alone hardly changed the answer times (2.4 to 3.1 s against 2.7 to 3.2 s); with the second kind added they were 0.8 to 1.1 s. One run each, on unfinished code, so a hint, not a proof.\n\nWhat the answer unblocks: 0097/E (The board answers at once after a start and on a refused action), which builds on 0097/D, and the end of the braid. PR #778 doesn't contain 0097/D and isn't affected.",
+  "options": [
+    "A: keep the useful half, measure again",
+    "B: find the cause first",
+    "C: drop 0097/D"
+  ],
+  "words": "fuzzy monkey",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T09:08:15.396Z",
+      "by": "coordinator"
+    }
+  ]
+}
