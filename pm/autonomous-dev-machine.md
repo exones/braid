@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold:
 
-next: "0100 (braid init): final PR #802 passed its live check, waits for CI and review; 0097/E load run"
-digest: "16:20 · #706 and #778 in main and installed · 2 running (0097, 0100) · 7 queued"
+next: "install 4bdd2fbe once main is green; 0097/E second load run; nothing new until the pacing allows it"
+digest: "21:30 · 0100 (#802) in main · 1 running (0097) · 8 queued · paced by hand, 1 place, sfil-v5 first"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -38,7 +38,7 @@ rows:
   - P14 | 0098 | Board and CLI polish | planned
   - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | done
   - P16 | 0010 | Runs, checkpoints, resuming | planned
-  - P18 | 0100 | braid init and braid skills install | queued
+  - P18 | 0100 | braid init and braid skills install | done
   - P19 | 0101 | The update story: braid skills update and updating braid as a whole | planned
   - P17 | - | Questions carry likely answers; the board offers them | dropped
   - P26 | 0099 | The machine stays healthy | planned
@@ -1343,3 +1343,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 20:40: the user on the stale reading: "So then this is the main problem to fix now". Fixed for the hand pacing: before each check its script asks T3 for a fresh reading of the Claude limits, with a read-only sign-in of 5 minutes that is stored nowhere; tried live, a new reading in about 2.5 s. Not yet seen: the same with T3 unused for hours or the PC locked. For 0135: qg0d (T3's call works at 0.1.17).
 - 2026-12-24 20:46: the user wants the pacing run as a lasting experiment: "I need you to have current working method, use it for sufficiently long time, estimate if it works, if not try changing etc. until you find something that works", and "it's better we finish close to 95%". Method 2 in use: forecast over 95% one place fewer, under 90% one more. The script saves each 30 minutes with what other rules would allow; the PM judges daily at 09:00, keeps a method at least 2 days and logs each change. No braid of its own; the results go to 0135. First full test week 2026-12-31 to 2027-01-07.
 - 2026-12-24 20:47: the user on the pacing experiment: "the goal is to finish week at 95% otherwise choose any method that works (first the simplest ones)". The PM picks and changes the method; only the end of the week judges it.
+- 2026-12-24 21:29: 0100 (braid init and braid skills install) is Done: the user said "A" (merge) to polite-mango-3u7g; #802 merged at d8b92fb6 as 4bdd2fbe by its coordinator. The Node 24 check stays information. Install here after main's CI. 0101 is unblocked, in the line behind 0135; no go while over pace. Leftovers u5wn, 5z2f, 4wua from the live check; a sweep of the 208 open leftovers is due.
