@@ -501,7 +501,6 @@ function sentLines(sent: GoReply): string {
   const lines = [
     ...(sent.text === undefined ? [] : [sent.text]),
     `sent the go text to ${sent.told.length} thread${sent.told.length === 1 ? "" : "s"}`,
-    ...(sent.finished === undefined ? [] : [`finished (Done or Dropped), so nobody is told to go on: ${sent.finished.join(", ")}`]),
     ...(sent.stillHeld.length === 0 ? [] : [`still held, nothing sent for: ${sent.stillHeld.join(", ")}`]),
     ...unreachedLines(sent),
   ];

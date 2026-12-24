@@ -56,7 +56,7 @@ export interface GoReply {
   readonly limits: readonly string[];
   /** Braids another hold keeps held: no go text went for them (0086/F). */
   readonly stillHeld: readonly string[];
-  /** Released braids that are Done or Dropped: no go text went for them (0190/N); absent when none is. */
+  /** Released braids that are Done or Dropped: no go text and no place in the line, as `text` says (0097/M, 0190/N); absent when none is. */
   readonly finished?: readonly string[];
   /** Where each released braid of a programme stands in its line (0171); absent when none is. */
   readonly line?: readonly GoPlace[];
