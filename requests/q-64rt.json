@@ -28,6 +28,19 @@
       "by": "pm",
       "text": "2026-12-24T20:06:39.890Z",
       "reason": "the live check of #802 at 276af519 runs in a clean checker"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T18:57:39.580Z",
+      "by": "pm",
+      "text": "A. Checked: 1, 2 and 3 pass, on PR #802 at 276af519, with a build of the PR against the real T3 and gh, read-only.\nBox 2 is proved: init offered exactly the four providers T3 lists as usable, wrote their models, and braid check refused the leftover placeholder. A launch with a placeholder was refused and left nothing behind (files, origin and records compared).\nSmall faults, none blocking; fix only what is a line of text if you touch the PR anyway, else note as leftovers:\n1. The \"Next\" steps after init don't name braid skills install (only the \"Not ready yet\" list does).\n2. A second init says \"already set up\" and then lists what is still to fill in.\n3. steering.first gets the work roles' model though the template asks for a cheap one at low effort.\n4. doctor has no line for the Node version.\nNot run live, to be named in the final PR: a passing launch, a real GitHub remote (init reading the default branch), braid skills install into the real skills folders, doctor with a running board, the questions in a real terminal, macOS and Node 24 (CI covers those two).",
+      "reason": "answered A, because a clean checker ran init, doctor and the launch refusal against the real T3, instead of ticking the box on fakes alone"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T18:57:39.580Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
