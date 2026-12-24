@@ -14,9 +14,9 @@
 # folders with the path separator (';' on Windows, ':' elsewhere).
 # It also builds the braid CLI from the same ref (npm ci, npm run build, npm
 # pack) and installs the tarball globally (npm install -g), then checks that
-# `braid --version` prints that version and that `braid wait 9999` exits 2 (a
-# Volta shim loses exit codes; its launcher is then replaced, see docs); the
-# version goes into the stamp.
+# `braid --version` prints that version and that `braid wait 9999` exits 2. A
+# Volta launcher is replaced with one that runs the Node.js selected here, by its
+# full path (see docs). The version goes into the stamp.
 # A board task installed with `braid board service install` holds files of the
 # install it runs, so the update runs `braid board service stop --if-installed`
 # first (it disables the task, so it cannot come back midway) and
@@ -439,36 +439,70 @@ try {
       Start-Sleep -Seconds $RetrySeconds
       Stop-LeftBoard -Cli $installed
     }
+    # Volta's launcher runs `volta run`, which turns every non-zero exit into 126, and a launcher that runs plain
+    # `node` gets the version the current project pins, which braid may refuse. So a Volta launcher (Volta's shim, or
+    # this script's from an earlier install) always becomes one that runs the Node.js selected here, by its full path.
+    $replaced = $false
+    $found = Get-Command $BraidCommand -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+    $binDir = if ($found) { Split-Path -Parent $found.Source } else { $null }
+    $shim = if ($binDir) { Join-Path $binDir 'braid' } else { $null }
+    $cliJs = if ($binDir) {
+      @('', 'lib/') | ForEach-Object { Join-Path (Split-Path -Parent $binDir) "tools/image/packages/@exones/braid/$($_)node_modules/@exones/braid/dist/cli.js" } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    }
+    if ($cliJs -and (Test-Path -LiteralPath $shim -PathType Leaf)) {
+      # Off Windows Volta's launcher is a link to its own program: the link is removed, never written through.
+      $linked = [string](Get-Item -LiteralPath $shim -Force).LinkTarget -match 'volta-shim'
+      if ($linked -or (Get-Content -LiteralPath $shim -Raw) -match 'volta run|tools/image/packages/@exones/braid/') {
+        $nodePath = [System.IO.Path]::GetFullPath("$(& node -p 'process.execPath')".Trim())
+        $cliPath = [System.IO.Path]::GetFullPath($cliJs)
+        $utf8 = [System.Text.UTF8Encoding]::new($false)
+        if ($linked) { Remove-Item -LiteralPath $shim }
+        [System.IO.File]::WriteAllText($shim, "#!/bin/sh`nexec `"$($nodePath.Replace('\', '/'))`" `"$($cliPath.Replace('\', '/'))`" `"`$@`"`n", $utf8)
+        if (-not $IsWindows) { & chmod +x $shim }
+        if (Test-Path -LiteralPath "$shim.cmd") {
+          [System.IO.File]::WriteAllText("$shim.cmd", "@echo off`r`n`"$nodePath`" `"$cliPath`" %*`r`n", $utf8)
+        }
+        $replaced = $true
+        Write-Output "replaced the Volta launcher $shim with one that runs $nodePath, whatever Node.js a project pins"
+      }
+    }
     $printed = (@(& $BraidCommand --version 2>&1) | ForEach-Object { "$_" }) -join "`n"
     if ($LASTEXITCODE -ne 0 -or $printed.Trim() -ne "braid $cliVersion") {
       Fail "braid --version printed '$($printed.Trim())' after install, expected 'braid $cliVersion'"
     }
-    # `volta run` turns every non-zero exit into 126, so a Volta shim hides braid's
-    # real exit codes (braid wait and braid limits answer through them). Check one
-    # known code (braid wait 9999 exits 2, no such braid); on a Volta shim,
-    # replace the launcher with one that runs node on the installed cli.js.
+    # Proof of the new launcher: it answers with a `node` that braid can't run on first on PATH.
+    if ($replaced) {
+      $standIn = Join-Path $work 'old-node'
+      New-Item -ItemType Directory -Path $standIn | Out-Null
+      if ($IsWindows) {
+        [System.IO.File]::WriteAllText((Join-Path $standIn 'node.cmd'), "@exit /b 1`r`n")
+      } else {
+        [System.IO.File]::WriteAllText((Join-Path $standIn 'node'), "#!/bin/sh`nexit 1`n")
+        & chmod +x (Join-Path $standIn 'node')
+      }
+      $oldPath = $env:PATH
+      Push-Location -LiteralPath $work
+      try {
+        $env:PATH = "$standIn$([System.IO.Path]::PathSeparator)$oldPath"
+        $printed = (@(& $BraidCommand --version 2>&1) | ForEach-Object { "$_" }) -join "`n"
+        $code = $LASTEXITCODE
+      } finally {
+        $env:PATH = $oldPath
+        Pop-Location
+      }
+      if ($code -ne 0 -or $printed.Trim() -ne "braid $cliVersion") {
+        Fail "with an unsupported node first on PATH, braid --version exited $code and printed '$($printed.Trim())', expected 'braid $cliVersion'"
+      }
+    }
+    # braid wait and braid limits answer through exit codes: check one known code (braid wait 9999 exits 2, no such braid).
     function Get-NoSuchBraidCode {
       Push-Location -LiteralPath $work
       try { & $BraidCommand wait 9999 *> $null; return $LASTEXITCODE } finally { Pop-Location }
     }
-    if ((Get-NoSuchBraidCode) -ne 2) {
-      $found = Get-Command $BraidCommand -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
-      $binDir = if ($found) { Split-Path -Parent $found.Source } else { $null }
-      $shim = if ($binDir) { Join-Path $binDir 'braid' } else { $null }
-      $cliJs = if ($binDir) { Join-Path (Split-Path -Parent $binDir) 'tools/image/packages/@exones/braid/node_modules/@exones/braid/dist/cli.js' } else { $null }
-      if ($shim -and (Test-Path -LiteralPath $shim -PathType Leaf) -and ((Get-Content -LiteralPath $shim -Raw) -match 'volta run') -and (Test-Path -LiteralPath $cliJs -PathType Leaf)) {
-        $posix = ([System.IO.Path]::GetFullPath($cliJs)).Replace('\', '/')
-        $utf8 = [System.Text.UTF8Encoding]::new($false)
-        [System.IO.File]::WriteAllText($shim, "#!/bin/sh`nexec node `"$posix`" `"`$@`"`n", $utf8)
-        if (Test-Path -LiteralPath "$shim.cmd") {
-          [System.IO.File]::WriteAllText("$shim.cmd", "@echo off`r`nnode `"$([System.IO.Path]::GetFullPath($cliJs))`" %*`r`n", $utf8)
-        }
-        Write-Output "replaced the Volta launcher $shim, which hides braid's exit codes (volta run returns 126), with one that runs node directly"
-      }
-      $code = Get-NoSuchBraidCode
-      if ($code -ne 2) {
-        Fail "braid wait 9999 exited $code after install, expected 2: the installed braid loses its exit codes (a Volta shim returns 126); put a launcher that runs node on the installed dist/cli.js first on PATH"
-      }
+    $code = Get-NoSuchBraidCode
+    if ($code -ne 2) {
+      Fail "braid wait 9999 exited $code after install, expected 2: the installed braid loses its exit codes (a Volta shim returns 126); put a launcher that runs node on the installed dist/cli.js first on PATH"
     }
     $script:Stage = 'new'
     Write-Output "installed braid CLI $cliVersion from $($commit.Substring(0, 7)) ($Ref)"
