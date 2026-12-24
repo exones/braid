@@ -306,3 +306,6 @@ The user confirmed using npm directly. Public packages can use npm's free tier; 
 ## braid init and braid skills install (0100)
 
 Approved by the user with the 0100 plan (2026-12-23): the two command names, what `braid init` asks and writes, and the CI workflow that walks the first run on GitHub's hosted Windows, macOS and Linux machines, which are the clean machines. `braid init` writes only values it can find; the rest stay placeholders.
+
+- The models come from T3's own providers, one read-only `orchestrator_capabilities` call over braid's sign-in; braid holds no list of recommended models (names age, T3's list doesn't) and reads none of T3's private files (0100, 2026-12-23). The model is the user's favourite in T3, else the first listed, with T3's default options written out; the reviewer and `steering.fallback` get a second provider when there is one, another kind of agent first.
+- `braid check` refuses a `<…>` left in `BRAID.md`'s front matter, and, with `braids/`, a missing `BRAID.md` or required key, so no agent runs a placeholder as the gate (0100).

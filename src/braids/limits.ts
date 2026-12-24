@@ -167,8 +167,10 @@ export function readLimits(root: string): Limits {
   return result;
 }
 
-function parseModelLine(role: string, value: string): ModelLine | null {
-  const parts = unquote(value.trim()).split("/").map((p) => p.trim());
+export function parseModelLine(role: string, value: string): ModelLine | null {
+  // In the spaced form (`p / m / k=v`) a model id may hold a `/` (`vendor/model`); the compact form splits at every `/`.
+  const text = unquote(value.trim());
+  const parts = text.split(/^[^/]*(\s\/|\/\s)/.test(text) ? /\s+\/\s*|\/\s+/ : "/").map((p) => p.trim());
   const instanceId = parts[0] ?? "";
   if (!/^[A-Za-z0-9_.-]+$/.test(instanceId)) {
     return null;

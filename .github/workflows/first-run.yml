@@ -112,7 +112,7 @@ jobs:
           # npm's other Windows launcher, the one cmd and PowerShell users get.
           if command -v cygpath >/dev/null; then cmd //c braid.cmd status 0001; fi
           set +x
-          # `braid check` passes without BRAID.md, so a project that isn't set up shows here. GitHub is expected: no remote yet.
+          # The board's and status's own word on whether the project is set up. GitHub is expected: no remote yet.
           if grep '^not ready:' "$work/status.txt" | grep -v '^not ready: GitHub'; then
             echo "the project is not ready" >&2
             exit 1
