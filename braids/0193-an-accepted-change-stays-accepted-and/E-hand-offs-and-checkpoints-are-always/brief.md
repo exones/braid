@@ -54,19 +54,19 @@ Expected size: about 160 lines in 6 files, two thirds of them tests.
 
 ## Completion
 
-- [ ] A checkpoint that quotes another item's heading hides no checkpoint, and a joined file still shows both
+- [x] A checkpoint that quotes another item's heading hides no checkpoint, and a joined file still shows both
   Proof: a test per case in `test/handoffs.test.ts`; the quoting one fails on the code before this strand.
-- [ ] `braid handoff <number>` prints an old-style hand-off just pushed from another clone, and says "as last fetched" when the branch can't be fetched
+- [x] `braid handoff <number>` prints an old-style hand-off just pushed from another clone, and says "as last fetched" when the branch can't be fetched
   Proof: a test with two clones, and one with an origin that can't be reached.
-- [ ] A piped hand-off or checkpoint is in `.braid/unsent/` when the process ends before the push, and the folder holds nothing of it after a send that worked
+- [x] A piped hand-off or checkpoint is in `.braid/unsent/` when the process ends before the push, and the folder holds nothing of it after a send that worked
   Proof: a test that ends a child process inside the write, for both commands; it fails on the code before this strand.
-- [ ] `braid log <unknown id> --checkpoint --file -` keeps the text and says where
+- [x] `braid log <unknown id> --checkpoint --file -` keeps the text and says where
   Proof: a test.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, on CI
+- [x] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
