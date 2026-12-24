@@ -41,6 +41,10 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
 - Going back: fast-forward the old branch, `git push origin braid-records:braid-requests`, and install the earlier version. It works because the new branch contains the old one; if the push is refused, a late write isn't taken in yet: run any braid write and push again. The way forward again is the same move.
 - When the old branch is deleted, on the user's word and after every machine is updated, nothing needs changing: a missing old branch is the normal state of a new project.
 - Checked with plain Git on 2026-12-23 in scratch clones (Git 2.55): the second of two creating pushes gets `[remote rejected] (reference already exists)`; after merging the old tip, `git rev-list old ^new` is empty; the go-back push is a fast-forward; one `git fetch` that names a missing branch fails as a whole, while a pattern (`refs/heads/<prefix>*`) doesn't.
+- **The real record branch of this repository stays where it is** (the PM, 2026-12-24) until the PM has checked the move live and the merge into `main` is agreed. A build of this branch run in any checkout of this repository would move it with its first record write. So the worker's and reviewer's own braid commands use only the installed `braid`; `dist/cli.js` of this branch runs only in scratch clones whose `origin` is a local bare repository.
+- No local tests, gates or builds (the PM, 2026-12-24): CI's full suite is the proof. A proof that asks for a red run before the change, or with taking in switched off, comes from CI on the draft PR (the tests pushed first), or from a test that itself runs the bad case.
+- Related to 0097/N (A write to the record makes fewer trips to GitHub, Planned): it changes `writeBranchG` too, so that a write pushes first and fetches only after a refusal. It isn't in `main`; whichever merges second takes the other in. Keep the look at the old branch in one place, so that 0097/N can find it, and name it in report.md under "For later items".
+- `braid new` already uses `checkPublicText` (0093/D, in `main` since #736): nothing to swap.
 
 ## Out of scope
 
@@ -73,7 +77,7 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
   Proof: a test with two clones and a bare origin, which fails before the change; and one without a clash.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; a search for `braid-requests` outside `braids/`, `epics/` and the history finds only the old-name constant, its tests and the text about the move.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (no local gate: the PM, 2026-12-24)
+  Proof: the CI runs of the PR's head, linked in report.md, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
