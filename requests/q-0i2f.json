@@ -1,0 +1,19 @@
+{
+  "code": "q-0i2f",
+  "item": "0097",
+  "kind": "question",
+  "text": "0097/E's load run on a GitHub runner: first look that the measured runs go",
+  "words": "polite tractor",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T18:25:48.653Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T17:55:48.685Z",
+      "by": "coordinator"
+    }
+  ]
+}
