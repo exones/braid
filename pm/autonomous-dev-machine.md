@@ -7,8 +7,8 @@ limit: 9
 state: running
 hold:
 
-next: "merge #749 (0190), install, skill news; early PRs 0196 and #706; 07:00 four slots"
-digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
+next: "main CI on ed6c4726, install, skill news; early PRs 0196 and #706; 07:00 four slots"
+digest: "02:35 · 7 PRs merged tonight · 8 running · 0 queued · 0 held · 0 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1260,3 +1260,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 00:55: the user: "Brown camel a" (brown-camel-rgqx): 0135/C (The gate) builds one priority order over Working and Queued, and starts nothing new when over pace; running braids finish; no automatic move back to the queue unless the measurements show the need. Live check of #736 (0093) passed at 2de2f641; gaps noted as leftover px90 for a small fix after its merge, which is the user's. 0190/M merged; its early PR #749 in review; 0190/H may run until 06:30.
 - 2026-12-24 01:35: the user merged #736 (round-violin-i5ms, on the board): 0093 (Nothing personal in what agents publish) Done, main 704b19bf. 0191 taken (its wait on 0093 is over) and continued with a fresh session (0191/B); it takes 0093's place among the four from 07:00: 0097, 0191, 0100, 0196. Fast lane 0197 (The private-details check covers every public write and lets ordinary text pass) for the gaps of px90. PM decisions: bright-monkey-kbn5 A (0135: launches of a started braid never wait, no launch queue), fancy-panda-cend A (0196/B's size accepted: it is the recovery of lost messages). 0135's briefs rewritten at a72ff3838, accepted. Live check of #749 (0190/E, F, G, L, M) running. One install follows #749 and #750, then the skill news of 0093.
 - 2026-12-24 02:30: merged into main in free mode: #756 (0197, Done; accepted trade-off: a bare `/home/<name>` passes unless it is this machine's) and #750 (0097/O; large project: status 13.6 s from 83, clean dry run 8.1 s from 68). #749 (0190) waits for its Windows run. 0193 taken and started (0194/D waits for it, and tonight's usage is free). 0194/C done. Hand-off 2026-12-24T0125Z-limit.md written on the board's request.
+- 2026-12-24 02:35: resumed in a fresh session (same thread) from 2026-12-24T0125Z-limit.md. #749 (0190 early: E, F, G, L, M, N) merged as ed6c4726 at 5bf7646e: live check passed at e0709c6e, delta read by the PM, its own CI run green on both; the red run on the same commit failed only in the random "zebra" test (fixed by 0088/R). PM decision: 0193/C (Skills: one call for a hand-off) is merged into its braid branch by its coordinator, because the user merges the same text once with the early PR into main, instead of twice (as 0171/C and 0124/B). Next: CI of main on ed6c4726, one install, skill news.
