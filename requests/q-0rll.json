@@ -1,0 +1,23 @@
+{
+  "code": "q-0rll",
+  "item": "0097/O",
+  "kind": "review",
+  "text": "review PR #750 at 5c51786",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0097 (The board never waits on git or t3). This is strand 0097/O (A signed-in T3 read ends in seconds in a large project), an early PR into `main`.\n\nWhy: `status`, `next`, `start`, `launch`, `drop`, `accept`, the pause commands, `list --open` and `clean` read every thread a project ever had. In a project of about 2000 threads that ran past its time limits, so every thread showed as \"?\".\nWhat it does: the commands ask T3 only for the threads that can be at work (about 12 to 16 list calls instead of about 90, estimated), read a list that doesn't add up again, and never take a cut list as an answer.\nChecked: three reviews, the last with nothing blocking; the first found that an agent recorded from another project could be missed before `clean --yes` deletes its folder, which is fixed and tested. The full test run is green on Windows and Ubuntu on the final code; after it only the brief and the report changed.\nNot checked: the real time in a large project. That is the live check.\nThe merge gives faster commands in every project after the next install, and lets 0097 go on with `status`.",
+  "words": "ancient ribbon",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:750",
+  "pr": 750,
+  "head": "5c51786f52889f245d9d763d25cc9071a38664d7",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T00:44:06.548Z",
+      "by": "coordinator"
+    }
+  ]
+}
