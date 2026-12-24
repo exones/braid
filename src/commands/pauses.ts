@@ -454,7 +454,7 @@ async function releaseClaimed(root: string, braid: string, only: boolean, option
     placed = held && switchesOver(root, braid, readPlansSync(root), now) === null ? lineFirst(root, [braid], options.gh) : [];
     const cleared = goBraid(root, braid, readPlansSync(root));
     if (cleared !== null && !held) {
-      return `${braid} was not held: an old record that held nothing is cleared; nothing was sent\n`;
+      return `${braid} was not held: an old record that held nothing is cleared; nothing was sent\n${limitStays(cleared).map((l) => `${l}\n`).join("")}`;
     }
     const over = switchesOver(root, braid, readPlansSync(root), now);
     if (cleared === null) {
