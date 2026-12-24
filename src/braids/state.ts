@@ -135,7 +135,8 @@ for (;;) {
 /** Starts touching `lock` every `everyMs` while it holds `token`; the returned function stops it, and no touch happens after it returns. */
 function refresh(lock: string, token: string, everyMs: number): () => void {
   const state = new Int32Array(new SharedArrayBuffer(4));
-  const worker = new Worker(REFRESHER, { eval: true, workerData: { lock, token, everyMs, state: state.buffer } });
+  // Without `execArgv` it takes the process's Node options, and with `--input-type=module` it can't load this CommonJS text.
+  const worker = new Worker(REFRESHER, { eval: true, execArgv: [], workerData: { lock, token, everyMs, state: state.buffer } });
   worker.unref();
   return () => {
     // Waits out a touch under way, then tells the worker to stop.
