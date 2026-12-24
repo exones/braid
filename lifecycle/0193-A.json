@@ -6,6 +6,13 @@
       "at": "2026-12-24T01:25:12.281Z",
       "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
       "branch": "braid/0193/A-hand-offs-and-pause-checkpoints-leave"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-24T02:30:40.802Z",
+      "head": "9e23c9d20ed79a2d537ec65920bbccefdbf5f93a",
+      "review": "https://github.com/exones/braid/pull/767#issuecomment-8017634712",
+      "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af"
     }
   ]
 }
