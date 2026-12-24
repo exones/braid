@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 type Parse = typeof import("../src/backlog/parse.ts");

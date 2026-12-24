@@ -1,6 +1,7 @@
 // 0162/B: the queue is one ordered list, `queue:` in a programme's plan file on `pm/<slug>`. Each change (`braid queue`,
 // `unqueue`, `--order`, `--take`, a start) is one pushed commit that changes only the queue lines, made on origin/pm/<slug> while the
 // PM's worktree has the branch checked out; a concurrent push is redone on top, never lost; refusals change nothing.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -232,7 +233,7 @@ test("the remote-only write's failures change nothing: offline, origin without t
     "exit 0",
   ]);
   const busyBefore = busy.tip();
-  assert.throws(() => Q.queueCommand(busy.w.root, ["3"], busy.opts), new RegExp(`${checkedOut.source}the push was refused 5 times\\. Nothing was changed\\.`));
+  assert.throws(() => Q.queueCommand(busy.w.root, ["3"], busy.opts), new RegExp(`${checkedOut.source}the push was refused 5 times(: [^\\n]*)?\\. Nothing was changed\\.`));
   assert.equal(git(busy.w.root, "--git-dir", busy.w.remote, "rev-list", "--count", `${busyBefore}..pm/demo`).trim(), "5", "the PM's five commits, none of the queue's");
   assert.deepEqual(busy.queueOf(), []);
 

@@ -76,7 +76,7 @@ const board = (await load("../dist/commands/board.js")) as {
   startBoardWith(served: Sources | (() => readonly Member[]), web: string, refreshMs?: number, token?: string, tailnet?: undefined, port?: number, timeoutMs?: number): Promise<Started>;
   runBoard(root: string, args: readonly string[], tailscale: undefined, run: { gh?: unknown; t3?: unknown; projects?: () => { name: string; path: string }[]; notifier?: (root: string) => (b: Board) => void }): Promise<Started>;
 };
-const model = (await load("../dist/board/model.js")) as { toBoard(repo: string, braids: unknown, gh: unknown, t3: unknown, sig: unknown, start: unknown): Board };
+const model = (await load("../dist/board/model.js")) as { toBoard(repo: string, braids: unknown, gh: unknown, t3: unknown, sig: unknown, start: unknown, inbox?: unknown, problems?: readonly unknown[], limits?: unknown): Board };
 const notifierMod = (await load("../dist/notify/notifier.js")) as {
   notifier(opts: { file: string; config: () => unknown; send: Sender; token: () => string | null; warn: (line: string) => void }): ((b: Board) => void) & { idle(): Promise<void> };
 };
@@ -354,7 +354,8 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   // The folder's own board, read as every reader reads it: the holds of its programmes are put over their braids there (0180).
   const { readInputs } = (await load("../dist/board/inputs.js")) as { readInputs(s: unknown): Promise<{ braids: never; github: never; t3: never; sig: never; start: never }> };
   const good = await readInputs(src);
-  const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start);
+  // With the limits, as the board reads it: a launch waiting for a slot puts its braid in Queued (0135).
+  const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start, undefined, [], (src as unknown as { limits(t3: unknown, pauses: unknown): unknown }).limits(good.t3, (good.sig as { pauses: never }).pauses));
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
   assert.equal(served.body.project, "demo");

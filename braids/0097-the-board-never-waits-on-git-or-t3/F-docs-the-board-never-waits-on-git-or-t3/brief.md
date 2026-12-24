@@ -1,0 +1,41 @@
+---
+id: '0097/F'
+title: "Docs: The board never waits on git or t3"
+status: Planned
+labels: ["kind:task", "tier:S"]
+dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L']
+order: 60
+---
+
+## Goal
+
+The docs in `BRAID.md` `docs` describe braid as 0097 left it: how the CLI and the board read T3 (signed in first, the CLI as fallback, limits and cancelling), what `braid clean <n>` asks, what the board logs about its event loop, and how the board answers while it starts.
+
+Expected size: about 80 lines in 5 files.
+
+## Start here
+
+- Every strand's report.md and PR in this braid, from 0097/A.
+- `docs/board.md` ("Signed in: the read over MCP", the service log), `docs/cli.md` (accept, next, start, launch, drop, status, clean), `docs/decisions.md`, `docs/roadmap.md`, README.md.
+
+## Change
+
+- Bring the docs from `BRAID.md` `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (why the CLI reads T3 over the sign-in, why the board doesn't await a first read), help text.
+- List in report.md each doc checked as updated or unchanged.
+
+## Already decided
+
+- Docs only; no code change.
+
+## Out of scope
+
+- Anything a strand left open: it goes to the inbox, not into docs.
+
+## Completion
+
+- [ ] Docs from BRAID.md `docs` that the braid made untrue are updated, and report.md lists each doc checked as updated or unchanged
+  Proof: report.md's list, one line per doc in `docs.public` and `docs.internal`.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

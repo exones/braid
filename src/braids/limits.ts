@@ -249,6 +249,7 @@ interface RawWindow {
   /** `null` when T3 shows no valid reset (it leaves it off a window at 0%). */
   readonly resetsAt: string | null;
   readonly windowDurationMins: number | null;
+  readonly monthly: boolean;
 }
 
 export interface WindowReading {
@@ -266,6 +267,10 @@ export interface WindowReading {
   readonly resetsAt: string | null;
   /** True when `resetsAt` is past, so the cached usage was replaced by 0. */
   readonly reset: boolean;
+  /** The window's length in minutes as T3 gives it (`windowDurationMins`); null when it gives none. The pace reads it (0135). */
+  readonly windowMins: number | null;
+  /** A month's window: its thresholds are the session's, only its words differ. */
+  readonly monthly?: boolean;
   /** The percent left is at or below the threshold. */
   readonly over: boolean;
 }
@@ -300,6 +305,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/** A window at least this long is a month's. */
+const MONTH_MINS = 28 * 24 * 60;
+
 function parseWindows(raw: unknown): RawWindow[] | null {
   // T3 once wrote `windows` as an object keyed "0", "1", ...; read it as the list it stands for.
   const list = Array.isArray(raw) ? raw : isRecord(raw) && Object.keys(raw).length > 0 && Object.keys(raw).every((k) => /^\d+$/.test(k)) ? Object.keys(raw).sort((x, y) => Number(x) - Number(y)).map((k) => raw[k]) : null;
@@ -313,7 +321,8 @@ function parseWindows(raw: unknown): RawWindow[] | null {
     }
     const resetsAt = typeof w.resetsAt === "string" && !Number.isNaN(Date.parse(w.resetsAt)) ? w.resetsAt : null;
     const mins = typeof w.windowDurationMins === "number" && w.windowDurationMins > 0 ? w.windowDurationMins : null;
-    out.push({ id: w.id, kind: w.kind === "weekly" ? "weekly" : "session", label: typeof w.label === "string" ? w.label : w.id, usedPercent: w.usedPercent, resetsAt, windowDurationMins: mins });
+    const monthly = w.kind === "monthly" || (mins !== null && mins >= MONTH_MINS);
+    out.push({ monthly, id: w.id, kind: w.kind === "weekly" ? "weekly" : "session", label: typeof w.label === "string" ? w.label : w.id, usedPercent: w.usedPercent, resetsAt, windowDurationMins: mins });
   }
   return out;
 }
@@ -397,7 +406,7 @@ function readUsage(caches: string, instanceId: string, lines: readonly ModelLine
       const threshold = limits[kind];
       const leftPercent = leftOf(usedPercent);
       const thresholdLeft = limits[`${kind}Left`];
-      return { id: w.id, kind, label: w.label, usedPercent, threshold, leftPercent, thresholdLeft, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, over: leftPercent <= thresholdLeft };
+      return { id: w.id, kind, label: w.label, usedPercent, threshold, leftPercent, thresholdLeft, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, windowMins: w.windowDurationMins, ...(w.monthly ? { monthly: true } : {}), over: leftPercent <= thresholdLeft };
     });
   const over = windows.filter((w) => w.over);
   if (over.length === 0) {

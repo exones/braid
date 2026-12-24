@@ -9,13 +9,11 @@
 // programme: those still read as that programme's one hold, and its release clears them.
 import type { Hold, Plan } from "./plan.js";
 import { rowOf, type PlanSource, type SprinterLink } from "./sprinters.js";
-import { editPauses, editResumed, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
+import { editPauses, editResumed, knownPauses, loadPauses, NO_TIME, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
 import { loadLifecycle } from "./lifecycle.js";
 import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type PublicHold } from "./holdrecord.js";
-import { localPrefixes, scrub } from "./cleanup-request.js";
+import { checkPublicText } from "./private-text.js";
 import { REQUESTS_BRANCH } from "./requests.js";
-import { LockError } from "./state.js";
-import { hostname, userInfo } from "node:os";
 
 /** A time (ms) kept on this machine per programme, or 0. */
 export type Released = (slug: string) => number;
@@ -110,7 +108,7 @@ export function factsIn(root: string, open: readonly string[], lifecycle: typeof
       last = new Map();
       for (const [id, l] of lifecycle(root)) {
         const n = id.split("/")[0] ?? id;
-        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => Date.parse(e.at) || 0)));
+        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => (e.kind === "reserved" ? 0 : Date.parse(e.at) || 0))));
       }
     }
     return last.get(braid) ?? 0;
@@ -183,8 +181,7 @@ export interface SwitchHold {
   readonly braids: readonly string[];
 }
 
-/** The run of a hold that says no time: `since` is then when it is read, so it can't name the run. */
-export const NO_TIME = "no time";
+export { NO_TIME };
 
 const holdsIt = (p: Pause): boolean => reasonOf(p) === "hold";
 /** A hold of the braid's own: no programme's and not Hold all's. */
@@ -443,61 +440,9 @@ export interface HoldInput {
   readonly at: Date;
 }
 
-/** A hold's words or what it waits for name a local path, user or host: refused, as the hold record is public (0162/C). A `LockError`, so every command and action says it. */
-export class HoldTextError extends LockError {}
-
-/** This machine's user and host names, as a hold's text may not name them: each at least 3 characters (a host's first label too). */
-export function machineNames(): string[] {
-  const names: string[] = [];
-  try {
-    names.push(userInfo().username);
-  } catch {
-    // no user name to read
-  }
-  const host = hostname();
-  names.push(host, host.split(".")[0] ?? "");
-  return [...new Set(names.filter((n) => n.length >= 3))];
-}
-
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** A Tailscale machine name (`box.tail1234.ts.net`). */
-const TAILSCALE = /(?<![\w-])[\w-]+(?:\.[\w-]+)*\.ts\.net(?![\w-])/i;
-/** An IPv4 address. */
-const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/;
-/** An IPv6 address: eight groups, or a shortened one with `::`. */
-const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+)(?![\w:])/i;
-
-/** What in a hold's text names this machine or the network: a local path (as `scrub` finds them), a user or host name, a Tailscale name, an IP address; null when none. */
-export function privateIn(text: string, root: string, names: readonly string[] = machineNames()): string | null {
-  if (scrub(text, localPrefixes(root, [])) !== text) {
-    return "a local path, user or host name";
-  }
-  for (const name of names) {
-    if (new RegExp(`(?<![\\w-])${escape(name)}(?![\\w-])`, "i").test(text)) {
-      return "this machine's user or host name";
-    }
-  }
-  if (TAILSCALE.test(text)) {
-    return "a Tailscale name";
-  }
-  if (IPV4.test(text) || IPV6.test(text)) {
-    return "an IP address";
-  }
-  return null;
-}
-
-/**
- * Refuses a hold whose words or waits-for would publish on the record branch what `privateIn` finds: a local path, this machine's
- * user or host name, a Tailscale name or an IP address, before anything is written. Anything else that is private (another
- * person's name, a host this machine doesn't know) is the writer's care.
- */
-export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor">, names: readonly string[] = machineNames()): void {
-  for (const [what, text] of [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]] as const) {
-    const found = text === null ? null : privateIn(text, root, names);
-    if (found !== null) {
-      throw new HoldTextError(`${what} would be published on ${REQUESTS_BRANCH} and name ${found}: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held`);
-    }
-  }
+/** Refuses a hold whose words or waits-for would publish a private detail (`checkPublicText`: this machine's names only), before anything is written. */
+export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor">, names?: readonly string[], branch: string = REQUESTS_BRANCH): void {
+  checkPublicText(root, branch, [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]], "nothing was held", names);
 }
 
 /** The record of a hold. `by` stays in today's `PAUSERS` (the recording thread's kind), so an older `braid` still reads it as a hold. */

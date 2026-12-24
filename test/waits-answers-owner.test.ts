@@ -1,4 +1,5 @@
 // 0161: a timed wait replaces only its own thread's wait; an answer records who gave it.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load, world } from "./support/done-fixtures.ts";

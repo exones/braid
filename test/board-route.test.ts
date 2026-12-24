@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closeMode, hashFor, openMode, parseHash, pushedAfter } from "../src/board/route.ts";

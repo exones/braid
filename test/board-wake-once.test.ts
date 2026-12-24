@@ -229,13 +229,16 @@ test("Retry on the second answer of a message whose first mark is still being wr
   let release = (): void => {};
   const wait = new Promise<void>((done) => (release = done));
   let marks = 0;
-  const run = (root: string, args: string[], input?: string, sent?: () => Promise<void>, check?: unknown) =>
-    gate.run(root, args, input, async () => {
-      if (++marks === 1) {
-        await wait;
-      }
-      await sent?.();
-    }, check);
+  const run = (root: string, args: string[], input?: string, options?: { sent?: () => Promise<void>; check?: unknown }) =>
+    gate.run(root, args, input, {
+      ...options,
+      sent: async () => {
+        if (++marks === 1) {
+          await wait;
+        }
+        await options?.sent?.();
+      },
+    });
   await waker(run)({ root: f.w.root, good: good() }, new Date(), () => {});
   const flush = gate.flush(new Date());
   await until(() => marks === 1);

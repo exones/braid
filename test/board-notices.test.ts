@@ -1,5 +1,6 @@
 // 0108: the board's notices to one thread go out as one message per window (src/board/notices.ts), and a held braid's wait for its
 // resume, with a fake T3 runner and an explicit clock (no timer: `flushAfterMs: 0`).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,6 +62,29 @@ test("a notice with no board message in the window goes at once; followers withi
   await send(5, "late");
   await gate.flush(at(5));
   assert.equal(t3.sent.at(-1), "th-1: late");
+});
+
+test("a queued notice's `sent` runs once after its send and is never the runner's signal; another call's signal reaches the runner", async () => {
+  const calls: { args: readonly string[]; options: any }[] = [];
+  const gate = noticeGate(
+    async (_root: string, args: readonly string[], _input?: string, options?: unknown) => {
+      calls.push({ args, options });
+      return { status: 0, stdout: "", stderr: "" };
+    },
+    { flushAfterMs: 0 },
+  );
+  let marks = 0;
+  await gate.run("r", ["thread", "send", "th-1", "wake"], undefined, { sent: async () => void marks++ });
+  assert.equal(marks, 0, "queued: not sent yet");
+  await gate.flush(at(0));
+  await gate.flush(at(5));
+  assert.equal(marks, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.options?.signal, undefined);
+  assert.notEqual(typeof calls[0]?.options, "function");
+  const { signal } = new AbortController();
+  await gate.run("r", ["thread", "show", "th-1"], undefined, { signal });
+  assert.equal(calls[1]?.options?.signal, signal);
 });
 
 test("a combined send that fails records nothing and is sent, once, at the next refresh", async () => {

@@ -108,7 +108,7 @@ test("an answer replayed with a later withdrawal from another machine still reac
 test("the gate never takes one answer for another: a changed percentage, or the same message for a later answer", async () => {
   const f = setup();
   const gate = noticeGate(f.t3.run, { flushAfterMs: 0 });
-  const send = (text: string, key: string): Promise<any> => gate.run(f.w.root, ["thread", "send", ASKER, text], undefined, undefined, { key, due: async () => true, lost: () => {} });
+  const send = (text: string, key: string): Promise<any> => gate.run(f.w.root, ["thread", "send", ASKER, text], undefined, { check: { key, due: async () => true, lost: () => {} } });
   let ms = 0;
   for (const [text, key] of [["now 10%", "a"], ["now 20%", "b"], ["now 20%", "c"]] as const) {
     assert.equal((await send(text, key)).queued, true, `${key} isn't taken as sent`);

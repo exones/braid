@@ -99,17 +99,17 @@ test("unequal periods are named and give no verdict: 7 days against 3, and anoth
   assert.deepEqual(other.unlike, ["programme all against elsewhere"]);
 });
 
-test("a baseline is stored without touching the trace database: schema version 1, same bytes", () => {
+test("a baseline is stored without touching the trace database: schema version 3, same bytes", () => {
   const { home, dbPath } = fixture(CHANGE);
   const before = readFileSync(dbPath);
   const stamp = statSync(dbPath).mtimeMs;
-  assert.equal(SCHEMA_VERSION, 1);
+  assert.equal(SCHEMA_VERSION, 3);
   assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26", "--programme", "prog"]).code, 0);
   json(home, ["compare", "before"]);
   assert.equal(statSync(dbPath).mtimeMs, stamp);
   assert.ok(readFileSync(dbPath).equals(before));
   const db = new DatabaseSync(dbPath, { readOnly: true });
-  assert.equal((db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "1");
+  assert.equal((db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "3");
   assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%baseline%'").all().length, 0);
   db.close();
   assert.ok(existsSync(join(home, "baselines.json")));
@@ -177,4 +177,10 @@ test("the default period ends with yesterday: today's partial day is not a whole
   const later = JSON.parse(stats(home, ["compare", "before", "--json"]).stdout) as { after: { since: string; until: string; days: number } };
   assert.equal(new Date(later.after.until).getTime(), new Date(2026, 11, 4).getTime(), "ends at today's midnight");
   assert.equal(later.after.days, 7);
+});
+
+test("a baseline from today is refused for want of a whole past day, and one day is said in the singular", () => {
+  const { home } = fixture(CHANGE);
+  assert.throws(() => stats(home, ["baseline", "save", "now", "--since", "2026-12-04"]), /at least one whole past day/);
+  assert.match(stats(home, ["baseline", "save", "one", "--since", "2026-12-03"]).stdout, /\(1 day, /);
 });

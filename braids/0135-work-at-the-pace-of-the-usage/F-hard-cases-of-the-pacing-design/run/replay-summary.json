@@ -1,0 +1,798 @@
+{
+ "from": "2026-12-05T23:00Z",
+ "to": "2026-12-22T13:20Z",
+ "providers": {
+  "Claude_Everix": {
+   "snapshots": {
+    "seven_day": 1097
+   },
+   "slottedThreads": 1052,
+   "variants": {
+    "asWritten": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.103,
+      "over": 0.242,
+      "wildly-under": 0.007,
+      "considerably-over": 0.008
+     },
+     "moves": 9,
+     "movesPerDay": 0.5,
+     "meanAbsMove": 1.56,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 2,
+      "max": 11
+     },
+     "minutesInUseAboveSlots": 9862,
+     "launches": 1052,
+     "wouldQueue": 990,
+     "wouldQueueShare": 0.941
+    },
+    "threshold97": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.251,
+      "over": 0.101,
+      "wildly-under": 0.007,
+      "under": 0
+     },
+     "moves": 11,
+     "movesPerDay": 0.7,
+     "meanAbsMove": 1.45,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 3,
+      "max": 11
+     },
+     "minutesInUseAboveSlots": 8145,
+     "launches": 1052,
+     "wouldQueue": 945,
+     "wouldQueueShare": 0.898
+    },
+    "resetFix": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.103,
+      "over": 0.242,
+      "considerably-over": 0.008,
+      "wildly-under": 0.007
+     },
+     "moves": 7,
+     "movesPerDay": 0.4,
+     "meanAbsMove": 1.71,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 11
+     },
+     "minutesInUseAboveSlots": 10282,
+     "launches": 1052,
+     "wouldQueue": 993,
+     "wouldQueueShare": 0.944
+    },
+    "decay": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.103,
+      "over": 0.242,
+      "wildly-under": 0.007,
+      "considerably-over": 0.008
+     },
+     "moves": 17,
+     "movesPerDay": 1,
+     "meanAbsMove": 1.71,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 10
+     },
+     "minutesInUseAboveSlots": 10272,
+     "launches": 1052,
+     "wouldQueue": 1006,
+     "wouldQueueShare": 0.956
+    },
+    "stale30": {
+     "days": 16.6,
+     "unknownShare": 0.442,
+     "bandShare": {
+      "unknown": 0.442,
+      "on": 0.155,
+      "over": 0.38,
+      "wildly-under": 0.012,
+      "considerably-over": 0.011
+     },
+     "moves": 12,
+     "movesPerDay": 0.7,
+     "meanAbsMove": 1.5,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 2,
+      "max": 15
+     },
+     "minutesInUseAboveSlots": 9747,
+     "launches": 1052,
+     "wouldQueue": 968,
+     "wouldQueueShare": 0.92
+    },
+    "stale60": {
+     "days": 16.6,
+     "unknownShare": 0.316,
+     "bandShare": {
+      "unknown": 0.316,
+      "on": 0.188,
+      "over": 0.467,
+      "wildly-under": 0.016,
+      "considerably-over": 0.013
+     },
+     "moves": 12,
+     "movesPerDay": 0.7,
+     "meanAbsMove": 1.5,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 2,
+      "max": 15
+     },
+     "minutesInUseAboveSlots": 9720,
+     "launches": 1052,
+     "wouldQueue": 965,
+     "wouldQueueShare": 0.917
+    },
+    "delay10": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 3,
+      "p90": 3,
+      "max": 3
+     },
+     "minutesInUseAboveSlots": 3841,
+     "launches": 1052,
+     "wouldQueue": 753,
+     "wouldQueueShare": 0.716
+    },
+    "delay30": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 3,
+      "p90": 3,
+      "max": 3
+     },
+     "minutesInUseAboveSlots": 3841,
+     "launches": 1052,
+     "wouldQueue": 753,
+     "wouldQueueShare": 0.716
+    },
+    "drop30": {
+     "days": 16.6,
+     "unknownShare": 0.721,
+     "bandShare": {
+      "unknown": 0.721,
+      "on": 0.078,
+      "over": 0.189,
+      "wildly-under": 0.006,
+      "considerably-over": 0.007
+     },
+     "moves": 9,
+     "movesPerDay": 0.5,
+     "meanAbsMove": 1.56,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 2,
+      "max": 11
+     },
+     "minutesInUseAboveSlots": 9599,
+     "launches": 1052,
+     "wouldQueue": 984,
+     "wouldQueueShare": 0.935
+    },
+    "drop60": {
+     "days": 16.6,
+     "unknownShare": 0.828,
+     "bandShare": {
+      "unknown": 0.828,
+      "on": 0.047,
+      "over": 0.117,
+      "wildly-under": 0.003,
+      "considerably-over": 0.005
+     },
+     "moves": 8,
+     "movesPerDay": 0.5,
+     "meanAbsMove": 1.5,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 2,
+      "max": 9
+     },
+     "minutesInUseAboveSlots": 9691,
+     "launches": 1052,
+     "wouldQueue": 1001,
+     "wouldQueueShare": 0.952
+    },
+    "twoMachines": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.103,
+      "over": 0.242,
+      "wildly-under": 0.007,
+      "considerably-over": 0.008
+     },
+     "moves": 12,
+     "movesPerDay": 0.7,
+     "meanAbsMove": 1.42,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 3,
+      "max": 15
+     },
+     "minutesInUseAboveSlots": 10185,
+     "launches": 1052,
+     "wouldQueue": 950,
+     "wouldQueueShare": 0.903
+    },
+    "twoMachinesDecay": {
+     "days": 16.6,
+     "unknownShare": 0.641,
+     "bandShare": {
+      "unknown": 0.641,
+      "on": 0.103,
+      "over": 0.242,
+      "wildly-under": 0.007,
+      "considerably-over": 0.008
+     },
+     "moves": 26,
+     "movesPerDay": 1.6,
+     "meanAbsMove": 1.62,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 2,
+      "max": 14
+     },
+     "minutesInUseAboveSlots": 10599,
+     "launches": 1052,
+     "wouldQueue": 959,
+     "wouldQueueShare": 0.912
+    }
+   }
+  },
+  "codex": {
+   "snapshots": {
+    "primary": 1049,
+    "secondary": 1063
+   },
+   "slottedThreads": 0,
+   "variants": {
+    "asWritten": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.156,
+      "on": 0.177,
+      "over": 0.015
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "threshold97": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.161,
+      "on": 0.157,
+      "wildly-under": 0.016,
+      "over": 0.012
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "resetFix": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.154,
+      "on": 0.179,
+      "over": 0.015
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "decay": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.156,
+      "on": 0.177,
+      "over": 0.015
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "stale30": {
+     "days": 16.6,
+     "unknownShare": 0.432,
+     "bandShare": {
+      "unknown": 0.432,
+      "under": 0.248,
+      "on": 0.281,
+      "over": 0.039
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "stale60": {
+     "days": 16.6,
+     "unknownShare": 0.257,
+     "bandShare": {
+      "unknown": 0.257,
+      "under": 0.313,
+      "on": 0.363,
+      "wildly-under": 0.001,
+      "over": 0.066
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "delay10": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "delay30": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "drop30": {
+     "days": 16.6,
+     "unknownShare": 0.733,
+     "bandShare": {
+      "unknown": 0.733,
+      "under": 0.117,
+      "on": 0.142,
+      "over": 0.009
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "drop60": {
+     "days": 16.6,
+     "unknownShare": 0.835,
+     "bandShare": {
+      "unknown": 0.835,
+      "under": 0.073,
+      "on": 0.088,
+      "over": 0.005
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "twoMachines": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.156,
+      "on": 0.177,
+      "over": 0.015
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 2,
+      "max": 2
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    },
+    "twoMachinesDecay": {
+     "days": 16.6,
+     "unknownShare": 0.653,
+     "bandShare": {
+      "unknown": 0.653,
+      "under": 0.156,
+      "on": 0.177,
+      "over": 0.015
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 2,
+      "max": 2
+     },
+     "minutesInUseAboveSlots": 0,
+     "launches": 0,
+     "wouldQueue": 0,
+     "wouldQueueShare": 0
+    }
+   }
+  },
+  "cursor": {
+   "snapshots": {
+    "autoPercentUsed": 1060,
+    "totalPercentUsed": 1060
+   },
+   "slottedThreads": 433,
+   "variants": {
+    "asWritten": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "threshold97": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "resetFix": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "decay": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "stale30": {
+     "days": 16.6,
+     "unknownShare": 0.474,
+     "bandShare": {
+      "unknown": 0.474,
+      "considerably-over": 0.526
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "stale60": {
+     "days": 16.6,
+     "unknownShare": 0.341,
+     "bandShare": {
+      "unknown": 0.341,
+      "considerably-over": 0.659
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "delay10": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "delay30": {
+     "days": 16.6,
+     "unknownShare": 1,
+     "bandShare": {
+      "unknown": 1
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "drop30": {
+     "days": 16.6,
+     "unknownShare": 0.734,
+     "bandShare": {
+      "unknown": 0.734,
+      "considerably-over": 0.266
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "drop60": {
+     "days": 16.6,
+     "unknownShare": 0.834,
+     "bandShare": {
+      "unknown": 0.834,
+      "considerably-over": 0.166
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 1,
+      "p90": 1,
+      "max": 1
+     },
+     "minutesInUseAboveSlots": 9411,
+     "launches": 433,
+     "wouldQueue": 423,
+     "wouldQueueShare": 0.977
+    },
+    "twoMachines": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 2,
+      "max": 2
+     },
+     "minutesInUseAboveSlots": 9770,
+     "launches": 433,
+     "wouldQueue": 416,
+     "wouldQueueShare": 0.961
+    },
+    "twoMachinesDecay": {
+     "days": 16.6,
+     "unknownShare": 0.659,
+     "bandShare": {
+      "unknown": 0.659,
+      "considerably-over": 0.341
+     },
+     "moves": 0,
+     "movesPerDay": 0,
+     "meanAbsMove": 0,
+     "slotsTotal": {
+      "p50": 2,
+      "p90": 2,
+      "max": 2
+     },
+     "minutesInUseAboveSlots": 9770,
+     "launches": 433,
+     "wouldQueue": 416,
+     "wouldQueueShare": 0.961
+    }
+   }
+  }
+ }
+}

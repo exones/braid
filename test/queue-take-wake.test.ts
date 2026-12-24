@@ -1,4 +1,5 @@
 // 0162/H: `braid queue --take` skips held and blocked braids, and the board's queue wake tells the PM when the line changes while a slot is free.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";

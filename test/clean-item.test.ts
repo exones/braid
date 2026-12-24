@@ -1,9 +1,11 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createServer } from "node:http";
 import { test } from "node:test";
+import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
 
 // 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
@@ -124,19 +126,89 @@ test("clean <number> asks T3 about another braid's old record only when the thre
   // No list over the sign-in: every old record is asked, as before.
   w.asked.length = 0;
   const told: string[] = [];
-  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve(null), progress: (l: string) => told.push(l) }, w.env);
+  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve({ why: "T3 access is `cli`" }), progress: (l: string) => told.push(l) }, w.env);
   assert.ok(w.asked.includes("idle-old"), w.asked.join());
-  assert.ok(told.some((l) => /5 old records of other braids, one by one/.test(l)), told.join(" | "));
+  assert.ok(told.some((l) => /5 old records of other braids, one by one \(no thread list over the sign-in: T3 access is `cli`\)/.test(l)), told.join(" | "));
 });
 
-test("the signed-in thread list gives no answer without a usable sign-in, so every record is asked", async () => {
+test("the signed-in thread list says why it gives no answer, with no token, address or path in it", async () => {
   const { signedInThreads }: any = await load("../../dist/t3/live.js");
   const store = (entry: unknown) => ({ read: () => Promise.resolve(entry), write: () => Promise.resolve(), remove: () => Promise.resolve() });
   const auto = () => ({ access: "auto" });
-  assert.equal(await signedInThreads({ store: store(null), settings: auto })(), null);
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2000-01-01T00:00:00Z" }), settings: auto })(), null);
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z", mcpUrl: "http://127.0.0.1:1/mcp", token: "x" }), settings: auto })(), null, "unreachable");
-  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z" }), settings: () => ({ access: "cli" }) })(), null);
+  let mode = "";
+  const server = createServer((req, res) => {
+    const reply = (status: number, result: object) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+    req.resume();
+    if (mode === "silent") {
+      return;
+    }
+    if (mode === "refused") {
+      reply(401, {});
+    } else if (mode === "error") {
+      reply(200, { isError: true, structuredContent: { code: "list_failed", message: "secret-token at C:\\Users\\someone on http://127.0.0.1" } });
+    } else {
+      reply(200, { structuredContent: { threads: mode === "full" ? [{ threadId: "a" }] : [], ...(mode === "endless" ? { nextCursor: "more" } : {}) } });
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const entry = { expiresAt: "2999-01-01T00:00:00Z", mcpUrl: `http://127.0.0.1:${port}/mcp`, token: "secret-token" };
+  const why = async (options: object): Promise<unknown> => ((await signedInThreads({ store: store(entry), settings: auto, ...options })()) as { why?: string }).why;
+  const at = async (m: string, options: object = {}): Promise<unknown> => ((mode = m), why(options));
+  try {
+    assert.equal(await why({ settings: () => ({ access: "cli" }) }), "T3 access is `cli`");
+    assert.equal(await why({ store: store(null) }), "braid isn't signed in to T3: `braid t3 login`");
+    assert.equal(await why({ store: store({ ...entry, expiresAt: "2000-01-01T00:00:00Z" }) }), "braid's T3 sign-in has expired: `braid t3 login`");
+    assert.equal(await why({ store: { read: () => Promise.reject(new Error("C:\\Users\\someone")) } }), "braid's T3 sign-in couldn't be read");
+    assert.match(String(await why({ store: store({ ...entry, mcpUrl: "http://127.0.0.1:1/mcp" }) })), /^T3 is unreachable( \([A-Z0-9_]+\))?$/);
+    assert.equal(await at("silent", { timeoutMs: 200 }), "T3 gave no answer within 200 ms");
+    assert.equal(await at("refused"), "T3 refused the sign-in: `braid t3 login`");
+    assert.equal(await at("error"), "T3 answered with an error (list_failed)");
+    assert.equal(await at("empty"), "T3's thread list is empty");
+    assert.equal(await at("endless"), "T3's thread list was cut off: too many pages");
+    assert.equal(await at("full"), undefined, "a list is no reason");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("a page of the thread list that gets no answer is asked once more: a dropped connection or a slow page doesn't lose the list", async () => {
+  const { signedInThreads }: any = await load("../../dist/t3/live.js");
+  const entry = { expiresAt: "2999-01-01T00:00:00Z", token: "t" };
+  let requests = 0;
+  let first: "drop" | "silent" = "drop";
+  const server = createServer((req, res) => {
+    req.resume();
+    if (++requests % 2 === 1) {
+      return void (first === "drop" ? req.socket.destroy() : undefined);
+    }
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { structuredContent: { threads: [{ threadId: "a" }] } } }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const store = { read: () => Promise.resolve({ ...entry, mcpUrl: `http://127.0.0.1:${port}/mcp` }) };
+  const list = signedInThreads({ store, settings: () => ({ access: "auto" }), timeoutMs: 1000 });
+  try {
+    assert.deepEqual(await list(), [{ threadId: "a" }], "after a dropped connection");
+    first = "silent";
+    assert.deepEqual(await list(), [{ threadId: "a" }], "after a page that gave no answer in time");
+    assert.equal(requests, 8, "each of the two lists, twice");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("clean says a thread's record is kept, not its checkout, when T3 gives no answer and the folder is gone", async () => {
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const w = await world();
+  recordReview(w.root, "0001/A", "away", undefined, { folder: join(w.root, "no-such-folder"), branch: null }, "review");
+  const t = signedT3(w);
+  const client = await t.signIn();
+  const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "away" ? Promise.reject(new McpError("error", "T3 MCP tool t3_thread_read: overloaded", "overloaded")) : client.callTool(tool, args)) });
+  const out = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn }, w.env);
+  assert.match(out, /skip 0001\/A: review thread away: T3 didn't answer for the thread, so the record is kept/);
 });
 
 test("clean <number> keeps its checkouts when T3 can't be read", async () => {
@@ -214,4 +286,238 @@ test("irv3: clean <number> keeps this braid's item worktree that another braid's
   const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread child-of-two uses the checkout/;
   assert.match(await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env), held);
   assert.match(await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env), held);
+});
+
+// 0097/B: signed in, clean reads T3 over the sign-in (one list, then `t3_thread_read` for the item's records and their parents only), and a read
+// that hit its limit starts no further call. The sign-in is a fake MCP client that counts its calls; the `t3` command line a counting runner.
+const { mainCheckout }: any = await load("../../dist/board/t3.js");
+
+function signedT3(w: Awaited<ReturnType<typeof world>>, options: { hang?: boolean; idle?: readonly string[] } = {}) {
+  const calls: { tool: string; args: any }[] = [];
+  const client = {
+    call: async () => ({}),
+    callTool: async (tool: string, args: any) => {
+      calls.push({ tool, args });
+      if (options.hang === true) {
+        return new Promise(() => {});
+      }
+      if (tool === "t3_project_list") {
+        return { projects: [{ id: "p1", workspaceRoot: mainCheckout(w.root) }] };
+      }
+      if (tool === "t3_thread_list") {
+        // The project's list: a thread it shows finished needs no read of its own (0097/J).
+        return { threads: (options.idle ?? []).map((threadId) => ({ threadId, status: "completed", pendingBackgroundTasks: [] })) };
+      }
+      if (tool === "t3_thread_read") {
+        const id: string = args.threadId;
+        const folder = id === "rev1" ? w.one : id === "rev2" ? w.two : null;
+        return id === "coord"
+          ? { thread: { status: "completed", worktreePath: w.root, branch: "main", pendingRequestCount: 0 } }
+          : { thread: { status: "completed", worktreePath: folder, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } };
+      }
+      throw new Error(`unexpected tool ${tool}`);
+    },
+  };
+  return { calls, signIn: async () => client, reads: () => calls.filter((c) => c.tool === "t3_thread_read").map((c) => c.args.threadId as string).sort() };
+}
+
+test("clean <number> signed in reads only the item's records and their parents, over the sign-in, with other braids' old records left alone", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  for (let i = 0; i < 6; i++) {
+    recordReview(w.root, "0002", `old-${i}`, undefined, null, "review");
+  }
+  const cli: string[] = [];
+  const t3 = (r: string, args: readonly string[]) => {
+    cli.push(args.join(" "));
+    return w.t3(r, args);
+  };
+  const plain = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
+  assert.ok(cli.filter((c) => c.startsWith("thread show old-")).length === 6, "the control: the command line asks about every old record of braid 0002");
+  cli.length = 0;
+  const t = signedT3(w, { idle: ["coord", "rev1", "rev2", ...[0, 1, 2, 3, 4, 5].map((i) => `old-${i}`)] });
+  const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn }, w.env);
+  assert.deepEqual(cli, [], "no t3 command line call");
+  assert.deepEqual(t.reads(), ["coord", "rev1", "rev2"]);
+  assert.deepEqual(ofItem(item), ofItem(plain));
+});
+
+test("clean <number> after the T3 limit starts no T3 call, keeps the checkouts and ends", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  const cli: string[] = [];
+  const t3 = () => {
+    cli.push("call");
+    return new Promise<never>(() => {});
+  };
+  const t = signedT3(w, { hang: true });
+  const began = Date.now();
+  const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn, t3Limit: 100 }, w.env);
+  assert.ok(Date.now() - began < 120_000, "the run ends"); // the rest is git, slow on a busy machine
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(cli.length, 0, "no t3 command line call after the limit");
+  const after = t.calls.length;
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(t.calls.length, after, "no MCP call after the limit");
+  assert.match(out, /T3 could not be read/);
+  assert.doesNotMatch(out, /removed 0001\/A: review thread/);
+});
+
+test("clean --yes over the sign-in drops a no-folder record only when T3 says the thread is gone, keeps it when T3 fails to answer", async () => {
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const live = () => Promise.resolve({ threads: [] });
+  const run = async (code: string) => {
+    const w = await world();
+    recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+    const t = signedT3(w);
+    const client = await t.signIn();
+    const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "nofolder" ? Promise.reject(new McpError("error", `T3 MCP tool t3_thread_read: ${code}`, code)) : client.callTool(tool, args)) });
+    return cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live, signIn }, w.env);
+  };
+  assert.match(await run("thread_not_found"), /dropped the record of 0001\/A: review thread nofolder: T3 doesn't know the thread/);
+  const busy = await run("overloaded");
+  assert.match(busy, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
+  assert.doesNotMatch(busy, /dropped the record of 0001\/A: review thread nofolder/);
+});
+
+test("after the T3 limit the thread list over the sign-in asks for no further page", async () => {
+  const { signedInThreads }: any = await load("../../dist/t3/live.js");
+  const { McpError }: any = await load("../../dist/t3mcp/client.js");
+  const w = await world();
+  recordReview(w.root, "0002", "old", undefined, null, "review");
+  // A list that never ends, a page a second: cut off only after 100 pages, unless the caller's limit cancels it.
+  let requests = 0;
+  const server = createServer((req, res) => {
+    req.resume();
+    requests++;
+    setTimeout(() => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { structuredContent: { threads: [{ threadId: "a" }], nextCursor: "more" } } })), 1000);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  const store = { read: () => Promise.resolve({ expiresAt: "2999-01-01T00:00:00Z", token: "t", mcpUrl: `http://127.0.0.1:${port}/mcp` }) };
+  // Signed in, but the signed read of the project fails, so the read goes on to the thread list.
+  const signIn = async () => ({ call: async () => ({}), callTool: async () => Promise.reject(new McpError("unreachable", "T3 is unreachable")) });
+  const threads = signedInThreads({ store, settings: () => ({ access: "auto" }) });
+  try {
+    await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn, threads, t3Limit: 10_000 }, w.env);
+    const atEnd = requests;
+    assert.ok(atEnd > 0, "the control: the list was asked for");
+    await new Promise((done) => setTimeout(done, 2500));
+    assert.equal(requests, atEnd, "no request after the limit");
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test("clean --yes keeps a no-folder record when T3 answers without a thread", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+  const t = signedT3(w);
+  const client = await t.signIn();
+  const signIn = async () => ({ ...client, callTool: (tool: string, args: any) => (tool === "t3_thread_read" && args.threadId === "nofolder" ? Promise.resolve({}) : client.callTool(tool, args)) });
+  const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn }, w.env);
+  assert.match(out, /skip 0001\/A: review thread nofolder: T3 didn't answer for the thread, so the record is kept/);
+  assert.doesNotMatch(out, /dropped the record of 0001\/A: review thread nofolder/);
+});
+
+test("the whole-project dry run, signed in, never starts the t3 command line; a thread T3 no longer lists is asked by its id, and not found is an answer", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "gone-1", undefined, null, "review");
+  recordReview(w.root, "0002", "gone-2", undefined, null, "review");
+  // The production path: no `t3` runner and no `signIn` handed in. A `t3` in a home folder of the test's own says so when it is started, and stands before any real one.
+  const home = join(dirname(w.wt), "fake-home");
+  const started = join(home, "started");
+  mkdirSync(join(home, ".t3", "bin"), { recursive: true });
+  writeFileSync(join(home, ".t3", "bin", "t3.cmd"), `@echo started>>"${started}"\r\n@exit /b 1\r\n`);
+  writeFileSync(join(home, ".t3", "bin", "t3"), `#!/bin/sh\necho started >> '${started}'\nexit 1\n`, { mode: 0o755 });
+  const t3 = await startT3Mock();
+  const row = (threadId: string, worktreePath: string | null, parent: string | null) => ({ threadId, projectId: "p1", title: threadId, status: "completed", updatedAt: "2026-12-22T10:00:00.000Z", settled: false, relationshipToParent: parent === null ? null : "subagent", pendingBackgroundTasks: [], detail: { worktreePath, branch: null, parentThreadId: parent } });
+  t3.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(w.root) }], threads: [row("coord", w.root, null), row("rev1", w.one, "coord"), row("rev2", w.two, "coord"), row("other-thread", null, "coord")] };
+  const store = { read: async () => ({ token: MOCK_TOKEN, expiresAt: new Date(Date.now() + 3_600_000).toISOString(), issuer: "x", mcpUrl: t3.url, clientId: "c" }) };
+  const saved = { HOME: process.env["HOME"], USERPROFILE: process.env["USERPROFILE"] };
+  try {
+    Object.assign(process.env, { HOME: home, USERPROFILE: home });
+    const live = () => Promise.resolve({ threads: [] });
+    const out = await cleanCommand(w.root, [], { gh: src(w.prs).gh, live, threads: async () => ({ why: "not in this test" }), signInStore: { store, settings: () => ({ access: "auto", localOnly: true }) } }, w.env);
+    assert.equal(existsSync(started), false, "the t3 command line was started");
+    assert.doesNotMatch(out, /T3 could not be read|T3 didn't answer/);
+    assert.match(out, /would remove 0001\/A: review thread rev1: checkout .*t3-one/);
+    assert.match(out, /would drop the record of 0001\/A: review thread gone-1: T3 doesn't know the thread/);
+    // The lists cover every record that may work, so the read asks none by id here; clean asks each record and each parent once before it decides.
+    const reads = t3.requests.filter((r) => r.params?.["name"] === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId as string);
+    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-2", "other-thread", "rev1", "rev2"]);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+    await t3.close();
+  }
+});
+
+test("clean never keeps a checkout silently: with T3 unread, whole or for one thread, a line names each folder and why", async () => {
+  const w = await world();
+  recordReview(w.root, "0001/A", "nofolder", undefined, null, "review");
+  const live = () => Promise.resolve({ threads: [] });
+  const none = { status: 1, stdout: "", stderr: "T3 is not running" };
+  const down = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: () => Promise.resolve(none), live }, w.env);
+  const lines = down.split("\n");
+  for (const folder of [w.one, w.two]) {
+    assert.ok(lines.some((l) => l.startsWith("skip 0001/A: review thread rev") && l.endsWith(`: T3 could not be read, so its checkout is kept: ${folder}`)), down);
+  }
+  assert.match(down, /skip 0001\/A: review thread nofolder: T3 could not be read, so the record is kept$/m);
+  assert.match(down, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
+  // One thread gets no answer: its own line says so, the others' say that T3's read isn't whole.
+  const one = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: (r: string, args: readonly string[]) => (args[2] === "rev1" ? Promise.resolve(none) : w.t3(r, args)), live }, w.env);
+  assert.ok(one.split("\n").includes(`skip 0001/A: review thread rev1: T3 didn't answer for the thread, so the record is kept, with its checkout ${w.one}`), one);
+  assert.ok(one.split("\n").includes(`skip 0001/A: review thread rev2: T3 could not be read, so its checkout is kept: ${w.two}`), one);
+  assert.match(one, /note: T3 could not be read \(it gave no answer for thread rev1\)/);
+});
+
+test("a kept checkout is not said to wait for a merge when its item's PR is merged or its record is a programme's", async () => {
+  const w = await world();
+  const add = (name: string) => {
+    const path = join(dirname(w.one), name);
+    git(w.root, "worktree", "add", "-q", "--detach", path, "origin/main");
+    return path;
+  };
+  recordReview(w.root, "0001/A", "spr", undefined, { folder: add("t3-spr"), branch: null }, "sprinter");
+  recordReview(w.root, "pm/plan", "check", undefined, { folder: add("t3-check"), branch: null }, "review");
+  const prs = w.prs.map((p) => ({ ...p, mergedAt: new Date().toISOString() }));
+  const out = await cleanCommand(w.root, [], { gh: src(prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }) }, w.env);
+  assert.match(out, /keep .*t3-spr: the checkout of sprinter thread spr of 0001\/A, whose record is kept/);
+  assert.match(out, /keep .*t3-check: the checkout of review thread check of pm\/plan, whose record is kept/);
+  assert.match(out, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
+});
+
+test("signed in, both forms of clean keep this braid's item worktree that another braid's child works in, running in another T3 project, its folder recorded or not", async () => {
+  for (const folder of ["recorded", "not recorded"] as const) {
+    const w = await world();
+    const tree = join(w.wt, "proj", "0001-A");
+    git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+    recordReview(w.root, "0002", "elsewhere", undefined, folder === "recorded" ? { folder: tree, branch: null } : null, "review");
+    const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
+    const base = await signedT3(w).signIn();
+    const client = {
+      ...base,
+      callTool: async (tool: string, args: any) => {
+        if (tool === "t3_thread_list") {
+          return { threads: rows.filter((t) => (args.allProjects === true || t.projectId === args.projectId) && (args.includeSubagents === true || t.relationshipToParent !== "subagent") && (args.statuses === undefined || args.statuses.includes(t.status))) };
+        }
+        if (tool === "t3_thread_read" && args.threadId === "elsewhere") {
+          return { thread: { ...rows[0], worktreePath: tree, branch: null, parentThreadId: "coord", pendingRequestCount: 0 } };
+        }
+        return base.callTool(tool, args);
+      },
+    };
+    const run = (args: string[]) => cleanCommand(w.root, args, { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn: async () => client }, w.env);
+    const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread elsewhere uses the checkout/;
+    assert.match(await run(["0001", "--yes"]), held, folder);
+    assert.match(await run(["--yes"]), held, folder);
+    assert.ok(existsSync(tree), folder);
+  }
 });

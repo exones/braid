@@ -14,7 +14,7 @@ import { readablePauses } from "../braids/pauses.js";
 import { readPlansSync } from "../board/plans.js";
 import { awaitedOn, closeRequest, heldLine, REQUESTS, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import type { T3 } from "../board/t3.js";
+import { t3Note, type T3 } from "../board/t3.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { UsageError } from "./usage-error.js";
@@ -123,7 +123,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
 
 export async function startCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const { number, letter, force, thread, branchOnly } = parse(args);
-  const w = await read(root, number, "start", src);
+  const w = await read(root, number, "start", { ...src, braidOf: number });
   const t = target(w, letter);
   const id = letter === null ? number : `${number}/${letter}`;
   if (branchOnly) {
@@ -131,7 +131,7 @@ export async function startCommand(root: string, args: readonly string[], src: S
     return `branch ${b.branch}${b.note}
 commit ${b.commit}
 base ${b.base}
-${b.warnings}`;
+${b.warnings}${t3Note(w.t3)}`;
   }
   repoName(root);
   const folder = join(agentsDir(root, env), t.folder);
@@ -153,7 +153,7 @@ ${b.warnings}`;
   }
   if (own1 !== undefined) {
     const out = startOnExisting(root, id, own1, folder, w.t3);
-    return `${out}${started(root, id, thread, own1.local ? own1.branch : own1.branch.slice(own1.branch.indexOf("/") + 1))}`;
+    return `${out}${started(root, id, thread, own1.local ? own1.branch : own1.branch.slice(own1.branch.indexOf("/") + 1))}${t3Note(w.t3)}`;
   }
 
   // The base: a strand starts from its braid's branch tip, a story from main.
@@ -177,7 +177,7 @@ ${b.warnings}`;
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
   must(root, ["worktree", "add", "--track", "-b", t.branch, folder, `${REMOTE}/${t.branch}`], `${t.branch} is pushed but the worktree failed`);
   const closed = closeStarted(root, id, w.t3);
-  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}`;
+  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}${t3Note(w.t3)}`;
 }
 
 /** The base an item's branch is cut from: a strand starts from its braid's branch tip, a story from main. */

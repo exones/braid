@@ -20,9 +20,10 @@ import { itemBranch, parsePrRef, requireItemPr } from "./pr-ref.js";
 import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
-import type { T3Runner } from "../board/t3.js";
+import { t3Note, type T3Runner } from "../board/t3.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
+import { askPace, recordPaceChild } from "../pace/launch.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
 const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] [--decision <text>] [--time-box <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
@@ -50,6 +51,10 @@ export interface LaunchOptions {
   readonly t3?: T3Runner;
   /** Where `trace.json` is read (default `~/.braid`). */
   readonly traceHome?: string;
+  /** Where the machine thresholds, `pace.json` and the acting leases are read (default `~/.braid`). */
+  readonly home?: string;
+  /** Whether a lease holder's pid runs (tests). */
+  readonly alive?: (pid: number) => boolean;
 }
 
 export interface LaunchResult {
@@ -70,7 +75,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     child: { type: "string" },
   });
   const role = str(values, "role");
-  if (positionals.length !== 1 || role === undefined || !Object.hasOwn(ROLES, role)) {
+  if (role !== undefined && !Object.hasOwn(ROLES, role)) {
+    throw new UsageError(`unknown role ${role}: worker, review, research or sprinter\n${USAGE}`);
+  }
+  if (positionals.length !== 1 || role === undefined) {
     throw new UsageError(USAGE);
   }
   const r = ROLES[role as ChildRole];
@@ -83,6 +91,9 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     const childId = itemId(root, positionals[0], "braid launch");
     const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) });
     recordThread(() => launchedRow(root, childId, child, role as ChildRole, (opts.now ?? (() => new Date()))()), opts.traceHome);
+    if (role === "worker" || role === "review") {
+      recordPaceChild(childId, role === "worker" ? "worker" : "reviewer", child, (opts.now ?? (() => new Date()))(), opts.home ?? opts.traceHome);
+    }
     return { stdout, stderr: "", code: 0 };
   }
 
@@ -110,7 +121,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
 
   // 1. The limits check for the role's model.
-  const checked = limitsCommand(root, ["--role", modelsKey, ...(label("tier") === null ? [] : ["--tier", label("tier") ?? ""]), ...(label("kind") === null ? [] : ["--kind", label("kind") ?? ""])], { ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.now === undefined ? {} : { now: opts.now() }) });
+  const checked = limitsCommand(root, ["--role", modelsKey, ...(label("tier") === null ? [] : ["--tier", label("tier") ?? ""]), ...(label("kind") === null ? [] : ["--kind", label("kind") ?? ""])], { ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.now === undefined ? {} : { now: opts.now() }), ...(opts.home === undefined ? {} : { home: opts.home }) });
   if (checked.code === PAUSE_EXIT) {
     return { stdout: "", stderr: `${checked.stdout}nothing was started: the provider is paused\n`, code: PAUSE_EXIT };
   }
@@ -136,9 +147,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   let task: string;
   if (role === "worker") {
     // When each Done item was done is a history walk that nothing here shows (0152/F).
-    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true });
+    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
+    warning += t3Note(w.t3);
     const sha = b.commit.slice(0, 8);
     task = [
       `You are the braid worker for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
@@ -189,7 +201,9 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // A start of a braid still in its programme's line takes it out (0162/B, decision 17): a worker's or sprinter's launch; a reviewer's or
   // researcher's leaves the line alone, so the current step's review runs while the braid keeps its place (0171, decision 4).
   const unqueued = role === "worker" || role === "sprinter" ? unqueueOnStart(root, number) : "";
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueued}`, code: 0 };
+  // The pace (0135): a worker or reviewer asks for a slot last, once nothing can refuse the launch; in shadow it only says what it would do.
+  const pace = role === "worker" || role === "review" ? askPace({ provider: model.instanceId, role: role === "worker" ? "worker" : "reviewer", item: id, thread, project: titleRepoName(root), now: (opts.now ?? (() => new Date()))(), ...((opts.home ?? opts.traceHome) === undefined ? {} : { home: opts.home ?? opts.traceHome }), ...(opts.alive === undefined ? {} : { alive: opts.alive }) }) : "";
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueued}${pace}`, code: 0 };
 }
 
 /** Lifts braid `number`'s open queue for a launch; what it lifted, or why it couldn't, as a line for standard error. */

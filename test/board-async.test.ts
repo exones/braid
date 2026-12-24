@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0077/B: nothing in the board process blocks the event loop on git or gh: a read, the wake, the reminders, the nudges and the actions
 // run every process asynchronously, so the server answers while a read is slow; a `t3` or `gh` that times out reads as not answering.
 import assert from "node:assert/strict";

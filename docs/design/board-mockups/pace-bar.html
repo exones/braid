@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · the pace bar</title><link rel="stylesheet" href="pace.css"><script src="pace.js"></script></head><body>
+<h1>The pace bar per provider: header chips and the limits panel</h1>
+<p>Four demo providers in the four paces, then the other states. The number on a chip is “% left” of the window, as T3 shows it; the bar is what is left to spend before the aim (93% used).</p>
+<h2>Header chips: under, on, over and far over pace</h2><div class="chips" id="chips"></div>
+<h2>Paused, frozen (reading older than 60 minutes), not measured</h2><div class="chips" id="more"></div>
+<h2>The limits panel</h2><div style="width:940px" id="panel"></div>
+<script>
+chips.innerHTML =
+  chip("Claude_Side", [{ k: "Session", used: 22, elapsed: 55 }, { k: "Week", used: 18, elapsed: 34 }], { slots: "2 of 3 slots" }) +
+  chip("codex", [{ k: "Session", used: 25, elapsed: 30 }, { k: "Week", used: 38, elapsed: 42 }], { slots: "2 of 2 slots" }) +
+  chip("Claude_Everix", [{ k: "Session", used: 30, elapsed: 40 }, { k: "Week", used: 54, elapsed: 48 }], { slots: "4 running · 3 slots" }) +
+  chip("Claude_Backup", [{ k: "Session", used: 60, elapsed: 55 }, { k: "Week", used: 65, elapsed: 50 }], { slots: "1 of 1 slot · 3 waiting" });
+more.innerHTML =
+  chip("Claude_Everix", [{ k: "Week", used: 98, elapsed: 79 }], { tone: "pause", note: "paused · resumes Thu 07:05" }) +
+  chip("codex", [{ k: "Week", used: 38, elapsed: 42 }], { cls: "frozen", slots: "2 slots", note: "frozen · reading 74 min old" }) +
+  '<span class="chip none"><b>cursor</b><span class="pill">not measured · no pace, never waits</span></span>';
+panel.innerHTML = `<div class="panel"><div class="top"><b>Claude_Everix</b><span class="pill over">over pace</span><span class="pill">shadow</span><span class="sp"></span><span class="mut">coordinator, worker.story · reading 3 min old</span></div>
+${windowRow("Session", 30, 40, "resets 17:10 · a short window only slows, never adds slots")}
+${windowRow("Weekly", 54, 48, "resets Thu 07:00", { sets: true })}
+${windowRow("Weekly · Fable", 8, 48, "resets Thu 07:00")}
+<p class="mut">The bar ends at the aim: 93% used. Agents are paused at 98% used (2% left), the machine's threshold for session and weekly (<code>braid limits set</code>).</p>
+${slots(3, 4, { text: "3 slots · 4 in use · 0 reserved · 0 free" })}
+<p style="margin-top:10px"><b>Would wait for a slot: 2</b> · oldest 2 h · only workers and reviewers ever wait</p>
+<table><tr><td>1st</td><td><b>0002/B</b> Sample search · reviewer</td><td>demo · working-product</td><td>finishing</td><td><span class="pill over">over pace</span></td><td>2 h</td></tr>
+<tr><td>2nd</td><td><b>0013/A</b> Sample webhooks · worker</td><td>api · working-product</td><td>continuing</td><td><span class="pill over">over pace</span></td><td>20 min</td></tr></table>
+<p class="mut">Roles without a slot (coordinators, PMs, checkers, …) spent 48% of this provider's tokens in the last 24 h (shown with tracing on).</p></div>
+<div class="panel"><div class="top"><b>codex</b><span class="pill">on pace</span><span class="sp"></span><span class="mut">worker.task · reading 6 min old</span></div>
+${windowRow("Session", 25, 30, "resets 18:30 · short window: counts only when over pace")}
+${windowRow("Weekly", 38, 42, "resets Mon 09:00", { sets: true })}${slots(2, 2)}</div>`;
+</script></body></html>

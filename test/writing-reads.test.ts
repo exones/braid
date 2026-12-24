@@ -6,7 +6,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -23,6 +23,7 @@ process.env["GIT_CONFIG_NOSYSTEM"] = "1";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const gitbranch: any = await load("../dist/braids/gitbranch.js");
+const numbers: any = await load("../dist/braids/numbers.js");
 const repo: any = await load("../dist/braids/repo.js");
 const branches: any = await load("../dist/braids/branches.js");
 
@@ -85,6 +86,28 @@ test("fetchBranch starts one git process for a present branch and for an absent 
   const lines = spawnSync(process.execPath, ["-e", `process.stdout.write(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'))`], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
   seen.push(...lines);
   assert.deepEqual(seen.map((l) => l.split(" ").slice(0, 2).join(" ")), ["git fetch", "git fetch"], `one process each, no ls-remote: ${seen.join(" | ")}`);
+});
+
+test("with origin away a read, and the fetch of a command that stops on a failed one, make one connection and don't ask why", async () => {
+  const { root } = project("away-count");
+  git(root, "remote", "set-url", "origin", join(scratch, "no-such-remote.git"));
+  const file = join(scratch, "away-count-trace.txt");
+  /** The processes `run` starts that connect to the remote. */
+  const connections = async (run: () => unknown): Promise<string[]> => {
+    writeFileSync(file, "");
+    process.env["BRAID_TRACE_PROCESSES"] = file;
+    try {
+      await run();
+    } finally {
+      delete process.env["BRAID_TRACE_PROCESSES"];
+    }
+    return readFileSync(file, "utf8").split("\n").filter((l) => /^git (?:fetch|ls-remote|push)\b/.test(l)).map((l) => l.split(" ").slice(0, 2).join(" "));
+  };
+  const spec = gitbranch.REQUESTS ?? SPEC;
+  assert.deepEqual(await connections(() => assert.equal(gitbranch.fetchBranch(root, spec).state, "offline")), ["git fetch"], "fetchBranch");
+  assert.deepEqual(await connections(async () => assert.equal((await gitbranch.fetchBranchAsync(root, spec)).state, "offline")), ["git fetch"], "fetchBranchAsync");
+  assert.deepEqual(await connections(() => assert.throws(() => numbers.fetchRemotes(root), /git fetch failed: .*--no-fetch/)), ["git fetch"], "fetchRemotes: strand new, list --open");
+  assert.deepEqual(await connections(() => assert.notEqual(numbers.fetchProblem(root).offline, null)), ["git fetch", "git ls-remote"], "braid new asks once");
 });
 
 test("refAbsentByFiles and commitByFiles agree with git rev-parse: loose, packed, missing, symbolic", () => {

@@ -58,7 +58,7 @@ export interface HeldProgramme {
  * `refuseHeld` (the board) leaves it as it is (`already`).
  */
 export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[] } = {}): HeldProgramme {
-  checkHoldText(root, h);
+  checkHoldText(root, h, undefined, `pm/${slug}`);
   const read = planFor(o.plans ?? readPlansSync(root), slug);
   const open = openBraids(read.plan, read.sprinters);
   const records = readablePauses(root);
@@ -272,8 +272,13 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     }
   }
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
-  letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+  // Out of the line while it is still held, so nobody who sees it free reads it as queued (0190/L).
   dropFromLine(root, braid);
+  try {
+    letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+  } catch (error) {
+    throw new UsageError(`${braid}: it was not let run and is still held, though it may be out of its programme's line by now: ${firstLine(error)}. Run braid release ${braid} --only again (braid queue ${braid} puts it back in the line instead)`);
+  }
   const known = live(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
   return { gone: before, programme: hold?.slug ?? null, all: all !== null, next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
 }

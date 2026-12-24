@@ -13,6 +13,7 @@ import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer, COUNT_MS } = await load("../dist/board/steerer.js");
+const { actingBoard } = await load("../dist/board/acting.js");
 const steer = await load("../dist/board/steer.js");
 const { readLimitsView } = await load("../dist/board/limits.js");
 const { repliesLine } = await load("../dist/board/limits-view.js");
@@ -26,6 +27,8 @@ const { toCard } = await load("../dist/board/model.js");
 const { planOf } = await load("../dist/board/plans.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-board-steer-"));
+// An empty braid home (no projects list): the machine thresholds are seeded from the project read, as its own were before 0135.
+const HOME = mkdtempSync(join(scratch, "home-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
 const MIN = 60_000;
@@ -91,7 +94,7 @@ const braidsOf = () =>
 
 function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads> = threads(), pm = true, plans: unknown[] = []) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
-  const limits = readLimitsView(root, t3, pauses, at, caches);
+  const limits = readLimitsView(root, t3, pauses, at, caches, HOME);
   return { braids: braidsOf(), t3, sig: { plans }, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
 }
 
@@ -138,7 +141,7 @@ function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, cloc
   // Blind pushes (0074/E) are collected apart: a test's clock runs past its caches' freshness, which is not what those tests are about.
   const blinds: typeof pushes = [];
   const warnings: string[] = [];
-  const s = steerer({ t3: t3.run, ...(gate === undefined ? {} : { notices: gate.run, flush: gate.flush }), now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
+  const s = steerer({ home: HOME, t3: t3.run, ...(gate === undefined ? {} : { notices: gate.run, flush: gate.flush }), now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
   const tick = async () => {
     s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm, plans));
     await s.idle();
@@ -355,7 +358,7 @@ test("BRAID.md with or without models.steering pauses the same; braid limits say
   assert.equal(t3.texts().length, 3);
   const withRole = project();
   cache(withRole.caches, "codex", 20, NOW);
-  const out = limitsCommand(withRole.root, [], { caches: withRole.caches, now: NOW });
+  const out = limitsCommand(withRole.root, [], { caches: withRole.caches, now: NOW, home: HOME });
   assert.match(out.stdout, /codex {2}roles: worker, steering\.fallback \(unused\)/);
   assert.match(limitsLine("on"), /^Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies/);
   assert.doesNotMatch(limitsLine("on"), /steering/);
@@ -447,7 +450,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   const view = pause.pauseView(r, clock.now);
   assert.equal(view.state, "due");
   assert.equal(view.text, `Paused: claude Session 2% left; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
-  assert.match(view.note, /^retried at each refresh · last try \d\d:\d\d · 1 of 2 agents reached$/);
+  assert.match(view.note, /^tried again at each refresh · last try \d\d:\d\d · 1 of 2 agents reached · a thread T3 says it can't find is given up after three tries, until the board restarts$/);
   failSend.clear();
   await b.tick();
   assert.deepEqual(t3b.resumes().filter((c) => c.args[2] === COORD).length, 1, "the coordinator is sent once");
@@ -734,7 +737,7 @@ test("a pause whose window no longer applies resumes at the next refresh, and it
   await b.tick();
   assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK]);
   assert.deepEqual(records(root), [], "the record, and the banner read from it, are gone");
-  const view = readLimitsView(root, threads(), new Map(), NOW, caches);
+  const view = readLimitsView(root, threads(), new Map(), NOW, caches, HOME);
   assert.ok(!JSON.stringify(view).includes("0 of 2"), "no old banner");
 });
 
@@ -822,7 +825,7 @@ test("everix4's cursor pause on Other Models (scoped out of its Cursor Models po
     targets: [{ thread: "cur-coord", kind: "coordinator", item: "0070", project: root }, { thread: "cur-work", kind: "worker", item: "0070", project: root }],
     steering: { thread: "steer-0", link: null, provider: "claude", model: "m", started: iso(-3 * 24 * 60), outcome: "partial", answered: 0, total: 2, children: [], noAnswer: ["0070"], reason: null, self: false },
   });
-  const chip = () => readLimitsView(root, threads(), new Map(records(root).map((p: { braid: string }) => [p.braid, p])), NOW, caches).providers.find((p: { instanceId: string }) => p.instanceId === "cursor")?.state;
+  const chip = () => readLimitsView(root, threads(), new Map(records(root).map((p: { braid: string }) => [p.braid, p])), NOW, caches, HOME).providers.find((p: { instanceId: string }) => p.instanceId === "cursor")?.state;
   assert.equal(chip(), "paused", "before: the chip reads paused from the record");
   const t3 = fakeT3();
   const b = board(root, caches, t3, { now: NOW }, threads, false);
@@ -836,7 +839,7 @@ test("everix4's cursor pause on Other Models (scoped out of its Cursor Models po
 // 0074/E: blind limits warn loudly.
 const { percent } = await load("../dist/braids/percent.js");
 const { chipNote: noteOf, chipTitle, blindReason } = await load("../dist/board/limits-view.js");
-const stateOfProvider = (root: string, caches: string, at: Date, id: string) => readLimitsView(root, threads(), new Map(), at, caches).providers.find((p: { instanceId: string }) => p.instanceId === id);
+const stateOfProvider = (root: string, caches: string, at: Date, id: string) => readLimitsView(root, threads(), new Map(), at, caches, HOME).providers.find((p: { instanceId: string }) => p.instanceId === id);
 
 test("a cache 31 minutes stale on a provider in use reads blind and pushes once per spell; 9 minutes stale doesn't", async () => {
   const { root, caches } = project();
@@ -873,10 +876,10 @@ test("a provider no thread uses, and an unsupported one, never read blind", asyn
   cache(caches, "claude", 40, NOW);
   cache(caches, "codex", 20, later(-120)); // stale for two hours, but no thread runs on codex here
   const idle = { ...threads(), threads: new Map([["0070", [{ id: WORK, role: "worker", pending: 0, link: null, provider: "claude" }]]]) };
-  const view = readLimitsView(root, idle, new Map(), NOW, caches);
+  const view = readLimitsView(root, idle, new Map(), NOW, caches, HOME);
   assert.equal(view.providers.find((p: { instanceId: string }) => p.instanceId === "codex")?.state, "unknown");
   writeFileSync(join(caches, "codex.json"), JSON.stringify({ instanceId: "codex", usageLimits: { checkedAt: iso(-300), unavailable: { reason: "unsupported" } } }));
-  const cursor = readLimitsView(root, threads(), new Map(), NOW, caches).providers.find((p: { instanceId: string }) => p.instanceId === "codex");
+  const cursor = readLimitsView(root, threads(), new Map(), NOW, caches, HOME).providers.find((p: { instanceId: string }) => p.instanceId === "codex");
   assert.equal(cursor.state, "unmeasured");
   assert.equal(cursor.blindSince, null);
 });
@@ -921,11 +924,11 @@ test("braid limits prints the blind line for a cache stale over 30 minutes and s
   const { root, caches } = project();
   cache(caches, "codex", 20, NOW);
   cache(caches, "claude", 40, later(-30));
-  const r = limitsCommand(root, [], { caches, now: NOW });
+  const r = limitsCommand(root, [], { caches, now: NOW, home: HOME });
   assert.equal(r.code, 0);
   assert.match(r.stdout, /verdict: unknown \(launch as usual\)[^\n]*\n  blind since \d{4}-\d\d-\d\d \d\d:\d\d: cache not updated since .*; restart T3/);
   cache(caches, "claude", 40, later(-19));
-  assert.doesNotMatch(limitsCommand(root, [], { caches, now: NOW }).stdout, /blind since/);
+  assert.doesNotMatch(limitsCommand(root, [], { caches, now: NOW, home: HOME }).stdout, /blind since/);
 });
 
 test("every percent shown is a whole number, also for cursor's unrounded values", () => {
@@ -938,7 +941,7 @@ test("every percent shown is a whole number, also for cursor's unrounded values"
   cache(caches, "claude", 70.4969465, NOW, 67.560833);
   const p = stateOfProvider(root, caches, NOW, "claude");
   assert.match(chipTitle(p, NOW), /30% left of the session, holds at 10% left[^]*32% left of the week, holds at 10% left/);
-  const cli = limitsCommand(root, ["claude"], { caches, now: NOW }).stdout;
+  const cli = limitsCommand(root, ["claude"], { caches, now: NOW, home: HOME }).stdout;
   assert.match(cli, /\b30% left/);
   assert.doesNotMatch(cli, /70\.4969/);
   const record = { braid: "0070", provider: "claude", window: "five_hour", label: "Session", usedPercent: 73.21908396946564, resetsAt: null, resumeAt: iso(30), task: null, thread: "", by: "board", at: iso(0) };
@@ -972,7 +975,7 @@ test("a braid that turns Done during a pause loses its board record with no send
   boardRecord(root, "0071", later(-5), [{ thread: "work-71", kind: "worker", item: "0071" }, pm]);
   const t3 = fakeT3();
   const clock = { now: NOW };
-  const s = steerer({ t3: t3.run, now: () => clock.now, caches, warn: () => {} });
+  const s = steerer({ home: HOME, t3: t3.run, now: () => clock.now, caches, warn: () => {} });
   // 0070 reads Done on the board (its PR merged); its brief doesn't say so yet.
   const tick = async () => {
     const seen = good(root, caches, clock.now);
@@ -1161,3 +1164,111 @@ test("through the gate: a failed resume send is delivered once when T3 is back, 
   assert.equal(toThread(t3, a as string).length, sent.length, "not sent again once delivered");
   assert.ok(okAfter > 0);
 });
+
+// 0135/H: a listed project that can't be read doesn't stop the pause of the others.
+for (const [how, broken] of [
+  ["whose BRAID.md can't be opened", () => {
+    const root = mkdtempSync(join(scratch, "broken-"));
+    mkdirSync(join(root, "BRAID.md"));
+    return root;
+  }],
+  ["whose folder is missing", () => join(scratch, "gone")],
+] as const) {
+  for (const saved of [false, true]) {
+    test(`at 99% the healthy project pauses with a second listed project ${how}, ${saved ? "with" : "without"} limits.json`, async () => {
+      const { root, caches } = project();
+      cache(caches, "claude", 99, NOW);
+      cache(caches, "codex", 20, NOW);
+      writeFileSync(join(HOME, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "healthy", path: root }, { name: "broken", path: broken() }] }));
+      if (saved) {
+        writeFileSync(join(HOME, "limits.json"), JSON.stringify({ version: 1, sessionLeft: 10, weeklyLeft: 10 }));
+      }
+      try {
+        await board(root, caches, fakeT3(), { now: NOW }).tick();
+        assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0070"]);
+      } finally {
+        rmSync(join(HOME, "projects.json"), { force: true });
+        rmSync(join(HOME, "limits.json"), { force: true });
+      }
+    });
+  }
+}
+
+test("a project the pause step can't read is skipped with one warning over several refreshes", async () => {
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const stale = good(root, caches, NOW);
+  rmSync(join(root, "BRAID.md"));
+  mkdirSync(join(root, "BRAID.md"));
+  const warnings: string[] = [];
+  const s = steerer({ home: HOME, t3: fakeT3().run, now: () => NOW, caches, warn: (l: string) => warnings.push(l) });
+  for (let i = 0; i < 3; i++) {
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, stale);
+    await s.idle();
+  }
+  assert.equal(warnings.filter((w) => w.includes("the limits pause skips")).length, 1, warnings.join("\n"));
+});
+
+// 0135/I: a listed project whose folder is missing from the start is left out of the step, and every other project's step goes on.
+for (const order of ["first", "last"] as const) {
+  test(`a missing project handed to the pause step ${order} stops nobody: the healthy one is paused, counted, held and resumed, with one warning`, async () => {
+    const { root, caches } = project();
+    cache(caches, "claude", 99, NOW);
+    cache(caches, "codex", 20, NOW);
+    setPause(root, { braid: "0071", reason: "hold", words: "freeze", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", by: "pm", at: NOW.toISOString() });
+    const shown = new Map<string, unknown>();
+    const t3 = fakeT3({ shown: (id) => shown.get(id) });
+    const clock = { now: NOW };
+    const warnings: string[] = [];
+    const s = steerer({ home: HOME, t3: t3.run, now: () => clock.now, caches, warn: (l: string) => warnings.push(l) });
+    const gone = join(scratch, "gone-project");
+    const missing = () => s.observe({ name: "gone-project", root: gone, repo: "gone", folder: () => gone }, { braids: [], t3: threads(), sig: { plans: [] }, board: { braids: [], limits: null, programmes: [] } });
+    const healthy = () => s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, threads(), false));
+    const tick = async () => {
+      for (const observe of order === "first" ? [missing, healthy] : [healthy, missing]) {
+        observe();
+      }
+      await s.idle();
+    };
+    const limitPause = () => records(root).find((r: { braid: string }) => r.braid === "0070");
+    await tick();
+    assert.equal(limitPause()?.reason, "limit", warnings.join("\n"));
+    assert.ok(t3.texts().some((c) => c.args[2] === "work-71" && /^Hold from the PM: /.test(c.input ?? "")), "the held braid's worker got the hold text");
+    shown.set(COORD, ANSWERED());
+    shown.set(WORK, ANSWERED());
+    clock.now = later(3);
+    await tick();
+    assert.equal(limitPause()?.replies.outcome, "paused", "the replies are counted");
+    clock.now = later(60);
+    cache(caches, "claude", 2, clock.now);
+    await tick();
+    assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
+    assert.equal(warnings.filter((w) => w.includes("gone-project")).length, 1, warnings.join("\n"));
+    assert.match(warnings.find((w) => w.includes("gone-project")) ?? "", /the project gone-project can't be read; it is left alone until it reads \(its folder is missing\)/);
+    assert.equal(warnings.filter((w) => w.includes("the limits pause failed")).length, 0, warnings.join("\n"));
+  });
+}
+
+// 0135/I: the leases read the records project by project, so a missing project doesn't hide a provider only a record names.
+for (const order of ["first", "last"] as const) {
+  test(`an acting board with a missing project listed ${order} still takes a provider known only from a board record and resumes it`, async () => {
+    const { root, caches } = project();
+    cache(caches, "claude", 2, NOW);
+    boardRecord(root, "0070", later(-60), AGENTS);
+    const t3 = fakeT3();
+    const acting = actingBoard({ home: mkdtempSync(join(scratch, "home-")), staleMs: 90_000, now: () => NOW });
+    const s = steerer({ home: HOME, t3: t3.run, now: () => NOW, caches, acting, warn: () => {} });
+    const gone = join(scratch, "gone-project");
+    const missing = () => s.observe({ name: "gone-project", root: gone, repo: "gone", folder: () => gone }, { braids: [], t3: threads(), sig: { plans: [] }, board: { braids: [], limits: null, programmes: [] } });
+    const healthy = () => {
+      const g = good(root, caches, NOW, threads(), false);
+      s.observe({ name: "p", root, repo: "repo", folder: () => root }, { ...g, board: { ...g.board, limits: null } });
+    };
+    for (const observe of order === "first" ? [missing, healthy] : [healthy, missing]) {
+      observe();
+    }
+    await s.idle();
+    assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK], "resumed");
+  });
+}

@@ -238,3 +238,33 @@ test("a programme closed by the request record isn't live: the unnamed PM checke
   assert.equal(pm.runByProgramme([first], "0001"), true);
   assert.equal(pm.runByProgramme([first], "0001", [closeRequest("user")]), false, "a closed programme doesn't run its braids' forwards");
 });
+
+test("closing a programme with rows that aren't done closes it and names them", () => {
+  const root = project(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | running", "  - P3 | 0003 | Three | dropped"]));
+  const out = programmeCommand(root, ["close", "working-product"], NOW);
+  assert.match(out, /^working-product closed by user/);
+  assert.match(out, /warning: 1 row isn't recorded done: P2 0002 Two\n/);
+});
+
+/** A project whose plan marks every row done, while braid 0002 is recorded `status`. */
+function markedDone(status: string): string {
+  const root = project();
+  mkdirSync(join(root, "braids/0002-two"), { recursive: true });
+  writeFileSync(join(root, "braids/0002-two/brief.md"), `---\nid: '0002'\ntitle: "Two"\nstatus: ${status}\nlabels: ["kind:task", "tier:S"]\ndependencies: []\n---\n\n## Goal\n\nG\n`);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "braid");
+  return root;
+}
+
+test("a row the plan marks done is named when its braid still runs", () => {
+  const out = programmeCommand(markedDone("Working"), ["close", "working-product"], NOW);
+  assert.match(out, /warning: P2 0002 Two: the plan marks it done, but the record says Working\n/);
+  assert.doesNotMatch(out, /recorded done/);
+});
+
+// The record lacks the merged PR, so the braid reads what it read before it; no GitHub read, so the line says what the record says.
+test("a row the plan marks done is named with the record's status when the record lacks its merged PR", () => {
+  const out = programmeCommand(markedDone("Planned"), ["close", "working-product"], NOW);
+  assert.match(out, /warning: P2 0002 Two: the plan marks it done, but the record says Planned\n/);
+  assert.doesNotMatch(out, /recorded done/);
+});

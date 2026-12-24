@@ -1,10 +1,10 @@
 // What a read-only run learned about Git objects and commits, kept between runs in `.braid/` of the main checkout (0152/J).
 // All of it is a pure function of an object id, so it can never be stale: whether one commit is in another (a pair of commit
 // ids), a commit's `braids/` listing, and a blob's text. A run that isn't read-only (`setReadRun`: tests, the board, every command
-// that writes) never loads or saves. A missing, damaged or unreadable file is read as empty, and an entry that doesn't have the
+// that writes) never loads or saves, except a cache made with `everyRun` (the merged PRs of src/board/accepted-prs.ts). A missing, damaged or unreadable file is read as empty, and an entry that doesn't have the
 // expected shape is dropped. A cache that can't be written is only a missed speed-up. The only way one is wrong is a repository
 // that rewrites its objects in place (`git replace`, grafts); each file can simply be deleted.
-import { renameRetry } from "./state.js";
+import { locked, renameRetry } from "./state.js";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isReadRun } from "./gitio.js";
@@ -29,20 +29,25 @@ export interface KeptOptions<V> {
   readonly entries: number;
   /** The most bytes of the file; the oldest entries go first. */
   readonly bytes: number;
+  /** Also loaded and written by a run that isn't read-only. Nothing is saved at exit: the owner calls `flush`. */
+  readonly everyRun?: boolean;
+  /** A value that is true for good: a save never replaces one in the file with one that isn't. */
+  readonly final?: (value: V) => boolean;
 }
 
 /** A `Map` that a read-only run fills from, and adds to, its file in `.braid/`. */
 export class KeptMap<V> {
   private readonly map = new Map<string, V>();
   private readonly fresh = new Set<string>();
+  private readonly disk = new Set<string>();
   private path: string | null = null;
   private attached = false;
 
   constructor(private readonly o: KeptOptions<V>) {}
 
-  /** Starts using the file of `root`'s project, once and only in a read-only run. */
+  /** Starts using the file of `root`'s project, once, and only in a read-only run unless the cache is `everyRun`. */
   attach(root: string): void {
-    if (this.attached || !isReadRun()) {
+    if (this.attached || (!isReadRun() && this.o.everyRun !== true)) {
       return;
     }
     this.attached = true;
@@ -52,8 +57,11 @@ export class KeptMap<V> {
       if (this.path !== null) {
         for (const [k, v] of this.read()) {
           this.map.set(k, v);
+          this.disk.add(k);
         }
-        process.once("exit", () => this.save());
+        if (this.o.everyRun !== true) {
+          process.once("exit", () => this.save());
+        }
       }
     } catch {
       this.path = null;
@@ -62,6 +70,10 @@ export class KeptMap<V> {
 
   get(key: string): V | undefined {
     return this.map.get(key);
+  }
+  /** Whether the value of `key` is the one the file had, not one this process set. */
+  fromDisk(key: string): boolean {
+    return this.disk.has(key);
   }
   has(key: string): boolean {
     return this.map.has(key);
@@ -72,6 +84,7 @@ export class KeptMap<V> {
   /** `keep` false: this process remembers it, the file does not. */
   set(key: string, value: V, keep = true): void {
     this.map.set(key, value);
+    this.disk.delete(key);
     if (keep && this.path !== null && this.o.key.test(key) && this.o.store(value) !== null) {
       this.fresh.add(key);
     }
@@ -79,6 +92,22 @@ export class KeptMap<V> {
   /** Empties what this process holds; the file is not touched. */
   clear(): void {
     this.map.clear();
+    this.disk.clear();
+  }
+  /**
+   * Writes what was added since the last write now, so a command cut off later has kept it. One writer at a time, under the
+   * file's lock; a lock that can't be had or a write that fails changes nothing, and the next flush tries again.
+   */
+  flush(): void {
+    const file = this.path;
+    if (file === null || this.fresh.size === 0 || !existsSync(join(file, ".."))) {
+      return;
+    }
+    try {
+      locked(file, () => this.save(), "a cache", () => {}, 1_000);
+    } catch {
+      // only a missed speed-up
+    }
   }
 
   private read(): [string, V][] {
@@ -104,7 +133,12 @@ export class KeptMap<V> {
     try {
       const all = new Map<string, unknown>(this.read().map(([k, v]) => [k, this.o.store(v)]));
       for (const key of this.fresh) {
-        const stored = this.o.store(this.map.get(key) as V);
+        const value = this.map.get(key) as V;
+        const stored = this.o.store(value);
+        const there = all.get(key);
+        if (this.o.final !== undefined && !this.o.final(value) && there !== undefined && this.o.final(there as V)) {
+          continue;
+        }
         if (stored !== null) {
           all.delete(key);
           all.set(key, stored);
@@ -128,6 +162,7 @@ export class KeptMap<V> {
       writeFileSync(tmp, text, "utf8");
       try {
         renameRetry(tmp, file);
+        this.fresh.clear();
       } catch (error) {
         rmSync(tmp, { force: true });
         throw error;

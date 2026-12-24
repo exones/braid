@@ -1,5 +1,6 @@
 // 0084/G: every answer's wake ends as sent, or recorded as not delivered with its reason, and later board runs try it again
 // while it can still go. A request the PM forwarded also wakes the PM's thread, once.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

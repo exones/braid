@@ -1,8 +1,10 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git, load, ok, repo, src } from "./support/start-fixtures.ts";
 
@@ -18,6 +20,14 @@ const { loadReviews, childRole, reviewsFile } = (await load("../../dist/braids/r
 };
 
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
+// A braid home of the tests' own (never the real ~/.braid): the pace is off there, so these launches print what they did before 0135.
+const homes = mkdtempSync(join(tmpdir(), "braid-launch-homes-"));
+after(() => rmSync(homes, { recursive: true, force: true }));
+function home(mode: "off" | "shadow" = "off"): string {
+  const h = mkdtempSync(join(homes, "h-"));
+  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode, settings: {}, providers: {} }));
+  return h;
+}
 const NOW = new Date("2026-11-21T18:05:00.000Z");
 const MODELS = [
   "---",
@@ -44,7 +54,7 @@ function project(tier = "M", extra = "") {
   git(r.root, "push", "-q", "origin", "braid/0001-alpha");
   git(r.root, "checkout", "-q", "main");
   writeFileSync(join(r.root, "BRAID.md"), MODELS);
-  const opts = { caches, now: () => NOW, src: src(), env: r.env };
+  const opts = { caches, now: () => NOW, src: src(), env: r.env, home: home() };
   return { ...r, opts };
 }
 
@@ -112,6 +122,10 @@ test("a worker launch on a started braid in its programme's line is refused; a r
   git(root, "switch", "-q", "main");
   const commits = () => git(root, "rev-list", "--count", "origin/pm/demo").trim();
   const before = commits();
+  // Marked Working but never launched: the refusal says so and names the way out (xzc8).
+  await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 is marked Working and stands in the line of pm\/demo, at place 1 of 1, but the record as this checkout has it holds no start for it \(a start made on another machine and not fetched doesn't show\): if it was never launched, braid unqueue 0001 takes it out of the line, then launch a Planned strand; nothing was started/);
+  const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, event: object) => unknown };
+  recordEvent(root, "0001/A", { kind: "started", at: NOW.toISOString(), thread: null, branch: "braid/0001/A-first-one" });
   await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 has started and stands in the line of pm\/demo, at place 1 of 1: wait for the PM's continue \(braid queue --take takes it out\); a reviewer or researcher may still launch; nothing was started/);
   assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "", "no branch was made");
   const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
@@ -241,7 +255,7 @@ test("--child for a research child records its role; it works in its parent's ch
 test("bad arguments are usage errors that start nothing", async () => {
   const { root, opts } = project();
   await assert.rejects(run(root, ["0001/B"], opts), /usage: braid launch/);
-  await assert.rejects(run(root, ["0001/B", "--role", "boss"], opts), /usage: braid launch/);
+  await assert.rejects(run(root, ["0001/B", "--role", "boss"], opts), /^UsageError: unknown role boss: worker, review, research or sprinter\nusage: braid launch/);
   assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "");
 });
 
@@ -283,7 +297,7 @@ test("a sprinter launch prints a coordinator subagent on the coordinator model, 
 
 test("the role `fix` is unknown: it was never released, so there is no alias", async () => {
   const { root, opts } = fastProject();
-  await assert.rejects(run(root, ["0002", "--role", "fix", "--thread", PM], opts), /usage: braid launch/);
+  await assert.rejects(run(root, ["0002", "--role", "fix", "--thread", PM], opts), /unknown role fix: worker, review, research or sprinter/);
 });
 
 test("a sprinter launch reads models.sprinter when BRAID.md has one", async () => {
@@ -435,4 +449,31 @@ test("braid launch --help prints its help line, and an unreadable brief names it
   assert.equal(bad.status, 2, bad.stderr);
   assert.match(bad.stderr, /^error: braids\/0001-alpha\/brief\.md: /m);
   assert.doesNotMatch(bad.stderr, /unexpected failure/);
+});
+
+test("in shadow (0135) a worker or reviewer launch adds one line on standard error and prints the same JSON; with a board acting it reserves a slot, and --child ties it", async () => {
+  const off = project();
+  const before = await run(off.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], off.opts);
+  const shadowed = project();
+  const h = home("shadow");
+  const opts = { ...shadowed.opts, home: h, alive: () => true };
+  const out = await run(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(out.code, 0);
+  assert.equal(out.stderr, `${before.stderr}pace: grants: no board acts for claude_ok, so nothing paces it (the launch goes ahead)\n`);
+  // The same input, but for the branch's commit, which each repository has its own of.
+  const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
+  assert.deepEqual(strip(out.json), strip(before.json));
+  // A board acts for claude_ok and counted 0 of 1 slot in use: the launch reserves the slot; --child ties it to its thread.
+  mkdirSync(join(h, "acting"), { recursive: true });
+  writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: 1, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
+  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode: "shadow", settings: {}, providers: { claude_ok: { slots: 1, inUse: 0, inUseAt: NOW.toISOString(), reservations: [] } } }));
+  const again = await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.match(again.stderr, /pace: would grant: 1 of 1 slots in use on claude_ok\n$/);
+  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/pace", worktreePath: "C:/t3/wt-pace", pendingRequestCount: 0 } }));
+  await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
+  const pace = JSON.parse(readFileSync(join(h, "pace.json"), "utf8"));
+  assert.deepEqual(pace.providers.claude_ok.reservations.map((r: { item: string; child: string | null }) => [r.item, r.child]), [["0001/B", "mcp:child:worker0042"]]);
+  // A researcher takes no slot: no line.
+  const research = await launchCommand(shadowed.root, ["0001/B", "--role", "research", "--question", "q"], opts);
+  assert.doesNotMatch(research.stderr, /pace:/);
 });

@@ -2,6 +2,7 @@
 // wait's addressee at most hourly and not before its estimate, escalates a missed estimate to the PM once per estimate, and
 // skips the user and held or paused braids; a card with an open wait never reads stalled, a missed estimate or a gone
 // addressee does.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";

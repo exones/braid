@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { copyText, type CopyEnv, type CopyTextarea } from "../src/board/copy.ts";

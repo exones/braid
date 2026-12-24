@@ -36,6 +36,10 @@ export interface MockThread {
   readonly archived?: boolean;
   readonly detail?: Readonly<Record<string, unknown>>;
   readonly activity?: readonly Readonly<Record<string, unknown>>[];
+  /** T3 refuses the read of this thread (not "no such thread"). */
+  readonly readFails?: boolean;
+  /** No list names it. */
+  readonly unlisted?: boolean;
   /** What a read gives as `recentRuns`, newest first. */
   readonly runs?: readonly Readonly<Record<string, unknown>>[];
   readonly [field: string]: unknown;
@@ -48,7 +52,7 @@ export interface MockWorld {
 
 /** What `thread list` and `t3_thread_list` give of a thread. */
 export function listItem(t: MockThread): Record<string, unknown> {
-  const { detail: _detail, activity: _activity, runs: _runs, archived: _archived, ...item } = t;
+  const { detail: _detail, activity: _activity, runs: _runs, archived: _archived, readFails: _readFails, unlisted: _unlisted, ...item } = t;
   return item;
 }
 
@@ -115,6 +119,8 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
     threads: null as { threadId: string; status: string; parentThreadId?: string | null }[] | null,
     /** The projects and threads the list, read and project tools answer from; null: the stubs. */
     world: null as MockWorld | null,
+    /** How many rows a page of the world's thread list holds from this offset (T3 cuts a page by its size); null: the asked limit. */
+    pageRows: null as ((from: number) => number) | null,
     /** `t3_thread_interrupt` on these answers 401, as T3 does to a revoked sign-in. */
     revokeOn: new Set<string>(),
   };
@@ -175,15 +181,15 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
       if (world !== null && p["name"] === "t3_thread_list") {
         const a = args as { allProjects?: boolean; projectId?: string; includeSubagents?: boolean; statuses?: string[]; settled?: boolean; limit?: number; cursor?: number };
         const matching = world.threads
-          .filter((t) => t.archived !== true)
+          .filter((t) => t.archived !== true && t.unlisted !== true)
           .filter((t) => a.allProjects === true || t.projectId === a.projectId)
           .filter((t) => a.includeSubagents !== false || t.relationshipToParent !== "subagent")
           .filter((t) => a.statuses === undefined || a.statuses.includes(t.status))
           .filter((t) => a.settled === undefined || (t.settled === true) === a.settled)
           .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt) || y.threadId.localeCompare(x.threadId));
         const from = a.cursor ?? 0;
-        const limit = a.limit ?? 50;
-        return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null });
+        const limit = Math.min(a.limit ?? 50, switches.pageRows?.(from) ?? Infinity);
+        return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null, total: matching.length });
       }
       if (world !== null && p["name"] === "t3_pending_request") {
         // Questions only (0086/K): T3 lists no approvals. A thread's `questions` are `{ id, text }`.
@@ -204,6 +210,10 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
         const t = world.threads.find((x) => x.threadId === args.threadId);
         if (t === undefined) {
           const failure = { _tag: "OrchestratorMcpFailure", code: "thread_not_found", message: `Thread ${args.threadId} was not found.` };
+          return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
+        }
+        if (t.readFails === true) {
+          const failure = { _tag: "OrchestratorMcpFailure", code: "internal_error", message: "The thread could not be read." };
           return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
         }
         const view = (args as { view?: string }).view;
@@ -229,6 +239,8 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
   }
 
   const server = createServer((req, res) => void handle(req, res));
+  // Tests block the process in git calls for seconds: an idle connection the server closed meanwhile would read as T3 unreachable.
+  server.keepAliveTimeout = 0;
   const listen = (port: number) => new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
   await listen(0);
   const { port } = server.address() as AddressInfo;

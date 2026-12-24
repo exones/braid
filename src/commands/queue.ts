@@ -8,10 +8,11 @@
 // `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
 // `braid-requests`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
 import { age, isQueued, isWait, liftQueue, loadRequests, type Request, type Who } from "../braids/requests.js";
+import { loadLifecycle } from "../braids/lifecycle.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
 import { hostThread, itemId, type RequestOptions } from "./requests.js";
-import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
@@ -133,8 +134,9 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
     );
   }
   const prog = p[0] as PlanRead & { readonly plan: Plan };
+  checkPublicText(root, `pm/${prog.slug}`, [["what the braid waits for", text]], "nothing changed");
   const { title } = queueableCheck(root, number, opts.gh ?? runGh);
-  const said = text === "" ? "" : `: ${scrub(text, localPrefixes(root, [])).slice(0, 80)}`;
+  const said = text === "" ? "" : `: ${text.slice(0, 80)}`;
   let was = 0;
   const w = edit(root, prog.slug, (plan) => {
     was = placeOf(plan.queue, number);
@@ -703,7 +705,17 @@ export function lineRefusal(root: string, number: string, gh: GhRunner): string 
   }
   const b = live(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
   const s = b === undefined ? undefined : (statusWord(b.brief.status) ?? b.brief.status);
-  return s !== "Working" ? null : `${number} has started and stands in the line of pm/${at.slug}, at place ${at.place} of ${at.of}: wait for the PM's continue (braid queue --take takes it out); a reviewer or researcher may still launch; nothing was started`;
+  if (s !== "Working") {
+    return null;
+  }
+  // Marked Working but never launched (a go sent without `braid queue --take`): the way out is another than the PM's continue.
+  const launched = [...loadLifecycle(root)].some(([id, l]) => (id === number || id.startsWith(`${number}/`)) && l.events.some((e) => e.kind === "started" || e.kind === "accepted" || e.kind === "done"));
+  if (!launched) {
+    // Out of the line, a story marked Working with no branch is still "not ready" to `braid launch` (start.ts `startBranch`), so its way out starts it first.
+    const then = (b?.strands.length ?? 0) > 0 ? "launch a Planned strand" : `braid start ${number} --no-worktree --force starts it, then launch it${(b?.brief.dependencies.length ?? 0) > 0 ? " (--force also skips the dependency check)" : ""}`;
+    return `${number} is marked Working and stands in the line of pm/${at.slug}, at place ${at.place} of ${at.of}, but the record as this checkout has it holds no start for it (a start made on another machine and not fetched doesn't show): if it was never launched, braid unqueue ${number} takes it out of the line, then ${then}; nothing was started`;
+  }
+  return `${number} has started and stands in the line of pm/${at.slug}, at place ${at.place} of ${at.of}: wait for the PM's continue (braid queue --take takes it out); a reviewer or researcher may still launch; nothing was started`;
 }
 
 /**

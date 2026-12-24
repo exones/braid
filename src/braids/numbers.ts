@@ -29,21 +29,71 @@ function isRepository(root: string): boolean {
   return r.status === 0 && r.stdout.trim() === "true";
 }
 
-/** Brings remote-tracking branches up to date when the repository has a remote. */
-export function fetchRemotes(root: string): void {
-  if (!isRepository(root)) {
-    return;
-  }
-  const remotes = git(root, ["remote"]);
-  if (remotes.status !== 0 || remotes.stdout.trim() === "") {
-    return;
-  }
+/** How many times a failed fetch is run while the remote answers. */
+export const FETCH_TRIES = 5;
+
+/** The wait in ms before try `tries + 1` of a fetch: short, longer each time, and random, so processes that got in each other's way don't meet again. */
+export const fetchPause = (tries: number): number => Math.round(tries * (50 + Math.random() * 150));
+
+/** The repository's remotes; none outside a repository. */
+function remotesOf(root: string): string[] {
+  const listed = isRepository(root) ? git(root, ["remote"]) : null;
+  return listed?.status === 0 ? listed.stdout.split(/\r?\n/).filter((r) => r !== "") : [];
+}
+
+const reasonOf = (r: { readonly stderr: string; readonly error?: Error | undefined }): string => (r.stderr || r.error?.message || "").trim().split("\n")[0]?.trim() ?? "";
+
+/** One `git fetch --all`; what went wrong, or null. */
+function fetchAll(root: string): string | null {
   const r = git(root, ["fetch", "--all", "--quiet"]);
-  if (r.status !== 0) {
-    const reason = (r.stderr || r.error?.message || "").trim().split("\n")[0] ?? "";
-    throw new GitError(
-      `git fetch failed${reason === "" ? "" : `: ${reason}`}; run with --no-fetch to check only the branches this clone knows`,
-    );
+  if (r.status === 0) {
+    return null;
+  }
+  const said = reasonOf(r);
+  return `git fetch failed${said === "" ? "" : `: ${said}`}`;
+}
+
+/** Why `git fetch` failed; `offline`: `origin` doesn't answer, with its own reason. */
+export interface FetchProblem {
+  readonly why: string;
+  readonly offline: string | null;
+}
+
+/**
+ * Brings remote-tracking branches up to date for `braid new`, which must know whether `origin` is away; what went wrong, or null. A fetch can
+ * fail in this clone with every remote there (another Git process moves a ref or writes the same object), and Git's words don't tell which it
+ * was. So the remotes are asked after the first failure, and the fetch is run again only when all answer: none is waited for more than twice (0191/A).
+ */
+export function fetchProblem(root: string): FetchProblem | null {
+  const remotes = remotesOf(root);
+  if (remotes.length === 0) {
+    return null;
+  }
+  for (let tries = 1; ; tries++) {
+    const why = fetchAll(root);
+    if (why === null) {
+      return null;
+    }
+    if (tries === 1) {
+      for (const remote of remotes.sort((a, b) => Number(b === "origin") - Number(a === "origin"))) {
+        const asked = git(root, ["ls-remote", remote, "HEAD"]);
+        if (asked.status !== 0) {
+          return { why, offline: remote === "origin" ? reasonOf(asked) : null };
+        }
+      }
+    }
+    if (tries >= FETCH_TRIES) {
+      return { why, offline: null };
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, fetchPause(tries));
+  }
+}
+
+/** Brings remote-tracking branches up to date when there is a remote, for a command that stops on a failed fetch whatever its cause: one fetch, and no remote is asked why. */
+export function fetchRemotes(root: string): void {
+  const why = remotesOf(root).length === 0 ? null : fetchAll(root);
+  if (why !== null) {
+    throw new GitError(`${why}; run with --no-fetch to check only the branches this clone knows`);
   }
 }
 

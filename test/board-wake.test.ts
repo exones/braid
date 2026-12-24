@@ -218,10 +218,11 @@ test("a board write racing a CLI write from another clone: both land on origin",
 
 test("the steerer runs the wake for each project after its pause steps", async () => {
   const seen: string[] = [];
+  const { root } = world();
   const st = steerer({ t3: () => Promise.resolve({ status: 0, stdout: "", stderr: "" }), wake: async (p: any) => void seen.push(p.root), warn: () => {} });
-  st.observe({ name: "a", root: "/nowhere/a", repo: "a", folder: () => "/nowhere/a" }, { braids: [], t3: { states: new Map() }, sig: {}, board: { limits: null, programmes: [] } });
+  st.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: [], t3: { states: new Map() }, sig: {}, board: { limits: null, programmes: [] } });
   await st.idle();
-  assert.deepEqual(seen, ["/nowhere/a"]);
+  assert.deepEqual(seen, [root]);
 });
 
 test("the wake message keeps shell characters out", () => {

@@ -34,30 +34,96 @@ const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null &&
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const idOf = (t: Json): string | null => str(t["threadId"]);
 
-/** Every page of a list tool; `field` names the array. */
-async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>): Promise<Json[]> {
-  const out: Json[] = [];
-  let cursor: unknown;
-  for (let n = 0; n < MAX_PAGES; n++) {
-    const page = obj(await client.callTool(tool, { ...args, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) }));
-    const rows = page?.[field];
+/** The code of the error for a list that doesn't end. */
+export const LIST_CUT_OFF = "list_cut_off";
+/** The code of the error for a list whose rows don't add up to its `total`. */
+export const LIST_UNEVEN = "list_rows_differ";
+
+/** How far the lists of one read came, filled page by page: the pages answered, and each list's rows and `total`. */
+export interface ListTally {
+  pages: number;
+  readonly lists: { rows: number; total: number }[];
+}
+
+/**
+ * Every row of a list tool; `field` names the array. Pages follow `nextCursor`: T3 cuts a page by its size, so a page holds any number
+ * of rows. Where T3 says `total`, the rows must add up to it. The lists are newest first and paged by offset, so while a list of several
+ * pages is read a thread can move to the front, unseen: the first page is read again. One that leaves shifts the rest, which a changed
+ * `total` shows: the list is read once more. A list that is cut short or doesn't add up throws: a part of it is no answer (0097/J).
+ * Without a `total` a list that doesn't end in `MAX_PAGES` is cut off.
+ *
+ * `strict` is this check against `total`. The board's settled threads go without it, as on `main`: in a large project that list changes
+ * while its many pages (about 90) are read, and the check would send the board to the slow command line. The price: a thread that leaves
+ * the list between two pages can shift an idle coordinator past the read, unseen until the settled list is read again or an event names
+ * that thread.
+ */
+async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>, tally?: ListTally, strict = true): Promise<Json[]> {
+  const far = { rows: 0, total: 0 };
+  tally?.lists.push(far);
+  const fail = (why: string, code: string): McpError => new McpError("error", `T3 MCP tool ${tool}: ${why}`, code);
+  const page = async (cursor: unknown): Promise<{ rows: Json[]; total: number | null; next: unknown }> => {
+    const out = obj(await client.callTool(tool, { ...args, limit: PAGE, ...(cursor === undefined ? {} : { cursor }) }));
+    const rows = out?.[field];
     if (!Array.isArray(rows)) {
       throw new McpError("error", `T3 MCP tool ${tool}: no ${field}`);
     }
-    out.push(...(rows as unknown[]).map(obj).filter((r): r is Json => r !== null));
-    cursor = page?.["nextCursor"];
-    if (cursor === null || cursor === undefined) {
-      break;
+    if (tally !== undefined) {
+      tally.pages++;
+    }
+    const total = out?.["total"];
+    return { rows: (rows as unknown[]).map(obj).filter((r): r is Json => r !== null), total: typeof total === "number" ? total : null, next: out?.["nextCursor"] ?? undefined };
+  };
+  const key = (r: Json): unknown => idOf(r) ?? str(r["id"]) ?? r;
+  for (let attempt = 1; ; attempt++) {
+    const seen = new Map<unknown, Json>();
+    const totals = new Set<number>();
+    let cursor: unknown;
+    let read = 0;
+    do {
+      const p = await page(cursor);
+      read++;
+      for (const r of p.rows) {
+        seen.set(key(r), r);
+      }
+      far.rows = seen.size;
+      if (p.total !== null) {
+        totals.add(p.total);
+        far.total = p.total;
+      }
+      cursor = p.next;
+      if (cursor !== undefined && (p.total === null ? read >= MAX_PAGES : read > p.total)) {
+        throw fail(`the list didn't end after ${read} pages`, LIST_CUT_OFF);
+      }
+    } while (cursor !== undefined);
+    if (!strict || totals.size === 0) {
+      return [...seen.values()];
+    }
+    let all = seen;
+    let total = far.total;
+    if (read > 1) {
+      const first = await page(undefined);
+      all = new Map(first.rows.map((r) => [key(r), r]));
+      for (const [k, r] of seen) {
+        if (!all.has(k)) {
+          all.set(k, r);
+        }
+      }
+      total = first.total ?? total;
+    }
+    if (totals.size === 1 && all.size >= total) {
+      return [...all.values()];
+    }
+    if (attempt === 2) {
+      throw fail(`the list's rows don't add up: ${all.size} of ${total}`, LIST_UNEVEN);
     }
   }
-  return out;
 }
 
 /** The live threads of every project, subagents included. */
-export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
+export const listLive = (client: McpClient, tally?: ListTally): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] }, tally);
 
 /** The unsettled threads of every project, subagents included: the tidy step's list (src/board/tidy.ts). */
-export const listUnsettled = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false });
+export const listUnsettled = (client: McpClient, tally?: ListTally): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false }, tally);
 
 /** T3's project id of a repository's main checkout; null when T3 has no project there. */
 export async function projectIdAt(client: McpClient, root: string): Promise<string | null> {
@@ -65,8 +131,19 @@ export async function projectIdAt(client: McpClient, root: string): Promise<stri
   return str((await pages(client, "t3_project_list", "projects", {})).find((p) => normPath(str(p["workspaceRoot"]) ?? "") === folder)?.["id"]);
 }
 
-/** Every thread of every project, subagents included, in any status. */
-export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
+/**
+ * The threads a command's signed-in read asks for, not every thread a project ever had (0097/O): the project's that are no subagent
+ * (titles, idle coordinators), then the unsettled and the live ones of every project, subagents included, because an agent braid
+ * recorded may run in another one. Every thread that works is among them: T3 settles none with a run, a request or awaited
+ * background work, settling ends what else it had, and a new message unsettles it. (No list names a side chat or a workflow step;
+ * braid launches neither.) The live list is read last, so it has a thread that started while the others were read; where rows
+ * repeat, its row counts.
+ */
+export async function listAsked(client: McpClient, projectId: string, tally?: ListTally): Promise<Json[]> {
+  const [top, unsettled] = await Promise.all([pages(client, "t3_thread_list", "threads", { projectId, includeSubagents: false }, tally), listUnsettled(client, tally)]);
+  const live = await listLive(client, tally);
+  return [...new Map([...top, ...unsettled, ...live].map((r) => [idOf(r) ?? r, r])).values()];
+}
 
 /** What a question's text is read from, first found first: T3 doesn't document the shape of `t3_pending_request` `read`. */
 const QUESTION_FIELDS = ["question", "text", "prompt", "header", "title"] as const;
@@ -279,7 +356,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
       }
       const began = now();
       fullAt = began; // a `braids/` change while it is read asks for another one
-      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled });
+      // The settled list isn't checked against its `total`, as on `main`: its rows do count (idle coordinators, which holds and messages
+      // go to), but it changes while it is paged, and one row missed is cheaper than the whole read by the command line (0097/O, `pages`).
+      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled }, undefined, !settled);
       const unsettled = await list(false);
       const settled = settledListed ? null : await list(true);
       if (settled !== null) {

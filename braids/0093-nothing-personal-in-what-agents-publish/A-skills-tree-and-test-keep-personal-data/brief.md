@@ -43,7 +43,7 @@ Expected size: about 15 lines in 3 skill files, about 30 lines in one test, and 
 - The GitHub owner name in repository URLs and the npm scope is public and stays, even where it contains the OS user name.
 - Already neutral, no change: documentation and test examples such as `pc.tail1234.ts.net`, `t3.example.ts.net`, `100.64.0.x`, and made-up user names in example paths.
 - Identifiers are described generically in the brief, log, report, PR text and board asks, which are public too. The search proof records counts per kind ("hostname: 0 hits"), never the identifier itself.
-- Git history isn't rewritten.
+- Git history isn't rewritten here; whether to rewrite it is the user's separate, open decision.
 - Related to 0092 (Shorter skills: a small core, rules in code, a light path, Backlog on `main`): it later shrinks the same three skills. This strand merges first; 0092 keeps the rule.
 - The counting script for this item: `node ~/.braid/artifacts/braid/0093/count.mjs <ref>`, run in the checkout, prints hits per kind and no identifier. On `main` at `fac07e8ce`: hostname 2 files, home folder path 77 files and 160 lines, tailnet addresses 3 files, real name 1 file, git email 0.
 - This strand reaches `main` through its own early PR from the braid branch, so the cleanup doesn't wait for 0093/B.

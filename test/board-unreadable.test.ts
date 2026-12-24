@@ -1,5 +1,6 @@
 // 0150: one brief the board can't read doesn't blank the project: every other braid and strand keeps its lane, and each unreadable one is a
 // Needs You card with its reason. The "not ready" banner still lists the errors. Fixture repositories only.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

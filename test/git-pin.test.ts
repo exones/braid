@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import "./support/git-pin.ts";
@@ -54,15 +54,27 @@ test("every temp folder a test makes has the braid- prefix the runner's leak che
   assert.deepEqual(other, []);
 });
 
-test("every test file that makes temp dirs or runs git imports the pin first", () => {
+test("the home folder is a scratch folder here and in what a test spawns, and it is removed at exit, under the leak check too", () => {
+  const under = (dir: string) => dir.startsWith(join(tmpdir(), "braid-home-"));
+  assert.ok(under(homedir()), homedir());
+  const print = 'process.stdout.write(require("node:os").homedir())';
+  assert.equal(spawnSync(process.execPath, ["-e", print], { encoding: "utf8" }).stdout, homedir(), "a child has the same home");
+  const pin = new URL("./support/git-pin.ts", import.meta.url).href;
+  const child = `await import(${JSON.stringify(pin)}); process.stdout.write((await import("node:os")).homedir());`;
+  for (const leakCheck of ["", "1"]) {
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", child], { encoding: "utf8", env: { ...process.env, BRAID_TEST_LEAK_CHECK: leakCheck } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(under(r.stdout) && r.stdout !== homedir(), r.stdout);
+    assert.equal(existsSync(r.stdout), false, "removed at exit");
+  }
+});
+
+test("every test file imports the pin first", () => {
+  // Every one, not only those that make temp dirs: what a test reaches through the board or the CLI can read ~/.braid.
   const dir = new URL(".", import.meta.url);
   const missing = readdirSync(dir)
     .filter((f) => f.endsWith(".test.ts") && f !== "git-pin.test.ts")
-    .filter((f) => {
-      const text = readFileSync(new URL(f, dir), "utf8");
-      // First, so the pin is in place before another module's top level makes a folder or runs git.
-      const first = /^import\b[^;]*;/m.exec(text)?.[0] ?? "";
-      return /mkdtemp|(?:spawn|spawnSync|exec|execSync|execFile|execFileSync)\(\s*["'`]git\b/.test(text) && !first.includes("git-pin.ts");
-    });
+    // First, so the pin is in place before another module's top level makes a folder, runs git or reads the home folder.
+    .filter((f) => !(/^import\b[^;]*;/m.exec(readFileSync(new URL(f, dir), "utf8"))?.[0] ?? "").includes("git-pin.ts"));
   assert.deepEqual(missing, []);
 });

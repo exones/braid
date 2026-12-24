@@ -120,11 +120,11 @@ test("--kind action reads 'The PM asks you to: …' on the card, the push and th
   assert.match(push.body, /The PM asks you to: install the runner$/);
   assert.equal(push.title, "agento 0001: the PM asks");
   const root = project();
-  askCommand(root, ["--context", "Why.", "0001", "install the runner", "--by", "pm", "--kind", "action", "--thread", PM], opts);
+  askCommand(root, ["--context", "Why.", "0001", "install the build agent", "--by", "pm", "--kind", "action", "--thread", PM], opts);
   askCommand(root, ["--context", "Why.", "0001", "which?"], opts);
   const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
   const status = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
-  assert.match(status, /The PM asks you to: install the runner/);
+  assert.match(status, /The PM asks you to: install the build agent/);
 });
 
 test("a PM request is pushed under its braid at high priority with the compass tag and the PM thread, apart from the coordinator's push", () => {

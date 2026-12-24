@@ -186,3 +186,29 @@ test("5y6e: a research record with no folder says why nothing is removed", async
   const out = await cleanCommand(root, [], { ...src(prs), t3 }, env);
   assert.match(out, /would remove 0001\/A: research thread w3: record only, no checkout: a research child shares its parent's checkout, and T3 names no folder for it/, out);
 });
+
+// 0097/J: a read that is missing one thread's answer reaches clean as "T3 could not be read", never as a whole list in which nothing else runs.
+test("one thread T3 gives no answer for keeps every folder that rests on no thread being there, and says why; with its answer they go", async () => {
+  const { root, env, wt, prs } = await started();
+  const loose = join(wt, "proj", "t3-loose");
+  const two = join(wt, "proj", "t3-two");
+  for (const folder of [loose, two]) {
+    git(root, "worktree", "add", "-q", "--detach", folder, "origin/main");
+  }
+  recordReview(root, "0001/A", "w1", undefined, null, "review");
+  recordReview(root, "0001/A", "w2", undefined, { folder: two, branch: null }, "worker");
+  const live = () => Promise.resolve({ threads: [] });
+  const t3 = (w1: object) => (_r: string, args: readonly string[]) =>
+    Promise.resolve(args[1] === "list" ? ok([]) : args[2] === "w1" ? w1 : args[2] === "w2" ? ok({ thread: { status: "completed", worktreePath: two, branch: null, relationshipToParent: "subagent", pendingRequestCount: 0 } }) : noThread);
+  for (const args of [[], ["--yes"]]) {
+    const out = await cleanCommand(root, args, { ...src(prs), live, t3: t3(silent) }, env);
+    assert.match(out, /skip 0001\/A: worker thread w2: T3 could not be read, so its checkout is kept/, out);
+    assert.match(out, /keep unrecorded T3 checkout .*t3-loose: T3 could not be read/, out);
+    assert.match(out, /note: T3 could not be read \(it gave no answer for thread w1\)/, out);
+    assert.ok(existsSync(loose) && existsSync(two), "both checkouts stay");
+    assert.deepEqual(reviewsOf(root), ["w1", "w2"]);
+  }
+  const out = await cleanCommand(root, ["--yes"], { ...src(prs), live, t3: t3(noThread) }, env);
+  assert.equal(existsSync(loose) || existsSync(two), false, out);
+  assert.doesNotMatch(out, /could not be read/, out);
+});
