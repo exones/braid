@@ -1,0 +1,19 @@
+{
+  "code": "q-f8pe",
+  "item": "0100",
+  "kind": "question",
+  "text": "CI re-run on #751 (0100/A First run); a second wake in case the PR watch misses it",
+  "words": "happy magnet",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T02:30:02.257Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T01:45:02.283Z",
+      "by": "coordinator"
+    }
+  ]
+}
