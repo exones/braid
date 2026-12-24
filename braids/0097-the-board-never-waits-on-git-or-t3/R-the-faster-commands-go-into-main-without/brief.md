@@ -65,9 +65,9 @@ Expected size: about 4000 lines in 80 files against `main`, nearly all of it rev
 
 - [x] The PR holds the four strands and 0097/Q whole, and nothing of 0097/D
   Proof: report.md lists every file where `git diff T E0` is more or less than 0097/D's own diff turned around, with the reason; none of 0097/D's added files or names (`offthread`, `snooze-worker`, `loop-delay`) is left in `src`, `test` or the docs.
-- [ ] The tests of the four strands and of 0097/Q pass without 0097/D
+- [x] The tests of the four strands and of 0097/Q pass without 0097/D
   Proof: CI's full suite on the PR; report.md names every test that differs from the braid branch, and why. No test of these strands is missing or weaker.
-- [ ] With 0191 in `main`, a record write moves the old branch's commits over and loses nothing when two clones write at once; if 0191 isn't in `main` when this PR is ready, report.md says what is left to combine and where
+- [x] With 0191 in `main`, a record write moves the old branch's commits over and loses nothing when two clones write at once; if 0191 isn't in `main` when this PR is ready, report.md says what is left to combine and where
   Proof: tests on local bare remotes: two clones make the same change in the same second, with and without commits left on the old branch; both writes are there afterwards. Red without the `Braid-Write:` line on either kind of commit (a throwaway draft PR, or the reason from reading the code).
 - [x] After E0 is recorded as merged, `main` comes back into the braid branch without a conflict from this PR, and 0097/D stays whole there
   Proof: a trial with `git merge-tree` and `git commit-tree` on objects only: the tree after merging E0 is the same as T's, and the conflicts that are left come only from newer commits of `main` against 0097/D, listed by file; both in report.md.
@@ -75,7 +75,7 @@ Expected size: about 4000 lines in 80 files against `main`, nearly all of it rev
   Proof: both texts; each count names the test it comes from.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; none describes 0097/D's work as present.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -27,7 +27,7 @@ Counts are from tests, on small generated projects; none is a time.
 | Command | What is different | Test |
 | --- | --- | --- |
 | `ask` | pushes without fetching first; prints the request's name and `saved on origin` before it reads GitHub | `ask-handover-processes`: 9 `git` processes started by braid in a used clone |
-| `answer`, other record writes | push first, fetch only when the push didn't succeed or before a refusal; a clone that doesn't know `braid-records` on `origin` yet, or has it checked out in a worktree, fetches first | `requests-record`: one write starts 7 `git` processes, no fetch |
+| `answer`, other record writes | push first, fetch only when the push didn't succeed or before a refusal; a clone that doesn't know `braid-records` on `origin` yet fetches first. One that has the branch checked out in a worktree can't write it (the write is refused and nothing changes), except `braid new`, which fetches first. | `requests-record`: one write starts 7 `git` processes, no fetch |
 | `handover` | the same write; the recap takes the record the write saw | `ask-handover-processes`: 19 `git` processes started by braid |
 | `queue`, `release` | ask GitHub only about the braid's own items and what it depends on | `lookup-bound`: the same `gh` calls with 20 and with 2000 accepted items |
 | `hold` | never refuses because of GitHub; `hold <n>` asks GitHub nothing, other holds wait at most 5 s for `gh` | `lookup-bound`: `hold <n> asks GitHub nothing` |
@@ -94,7 +94,7 @@ How to join them: take `main`'s `handoff.ts` (0193/A's command; 0097/D's `newest
 `src/braids/gitbranch.ts`, in the merge of `main`:
 
 - A push-first write runs 0191/B's `baseG` on the refs this clone already has; only the fetch goes.
-- **A change to 0191/B's rule, decided by the PM (rainy-lion-aztx, option A; the user merges both PRs):** 0191/B fetched before every write. Now what decides is whether the clone already knows `braid-records` on `origin`. A clone that doesn't fetches before its write, even when another clone has moved the record already (it has nothing under the new name to build on). One that has fetched the branch doesn't: it pushes first and fetches when refused. One that has the branch checked out in a worktree always fetches first. A late commit on `braid-requests` comes in at the next fetch of the record that happens anyway (every one brings it, for example `braid requests` or a refused write; `list` without `--open`, `view` and `status` don't fetch it), with 0191/B's one-time warning from the write that takes it in; nothing is lost. What the user feels: `ask`, `answer` and `handover` keep 0097/N's saving; a write right after another machine's old-branch commit doesn't see it yet, so it can answer a request that was answered there. Both events then stay, and the later one by time is the request's state.
+- **A change to 0191/B's rule, decided by the PM (rainy-lion-aztx, option A; the user merges both PRs):** 0191/B fetched before every write. Now what decides is whether the clone already knows `braid-records` on `origin`. A clone that doesn't fetches before its write, even when another clone has moved the record already (it has nothing under the new name to build on). One that has fetched the branch doesn't: it pushes first and fetches when refused. One that has the branch checked out in a worktree can't write it (the write is refused and nothing changes), except `braid new`, which fetches first. A late commit on `braid-requests` comes in at the next fetch of the record that happens anyway (every one brings it, for example `braid requests` or a refused write; `list` without `--open`, `view` and `status` don't fetch it), with 0191/B's one-time warning from the write that takes it in; nothing is lost. What the user feels: `ask`, `answer` and `handover` keep 0097/N's saving; a write right after another machine's old-branch commit doesn't see it yet, so it can answer a request that was answered there. Both events then stay, and the later one by time is the request's state.
 - Every record commit has its `Braid-Write:` line: the writes, the commit that moves the record, and the merge commit that takes in the old branch (`takeInG`). Replayed commits keep their message, line and all.
 - `takenIn` is added to every warning of a write, the ones after a failed or cut-off push too.
 - `loadLifecycle`'s and `loadRecord`'s cache keys are 0191's `tipsKey`.
@@ -112,6 +112,7 @@ Why the `Braid-Write:` line is needed, by reading (no run of this code without i
 
 - The strands' own lists stand (their reports).
 - The comment on `baseG` (`src/braids/gitbranch.ts`) says a step back and forward again warns of nothing. That holds when the clone has fetched the record first; this round changes no product code.
+- The comment in `test/record-move.test.ts` above the 0097/R cases says that only a clone's first write under the new name fetches first; what decides is whether the clone knows `braid-records` on `origin`.
 - In a `--single-branch` clone that already has `braid-records`, `git fetch origin` doesn't bring `braid-requests`; only a braid from before 0191 writes there.
 - Not covered by the new fetch: a refusal that asks which hold to lift, when a programme hold or Hold all covers the braid, still comes from the clone's copy. A `release --programme` run next reads the same copy, so a braid's own hold that is only on `origin` could be missed there (by reading; the review found no check of it; the same on `main`).
 - The fetch before "not held" in `--programme` and `--all-holds` has no test; the two new cases cover `release <n>`.
@@ -128,18 +129,17 @@ Needs the user: none
 
 ## Verified
 
+- CI's full suite on `42bfe32a0a74825c6caaa47e53b3096014648829`, the final code (the commit after it changes only files under `braids/`), [run 51534293066](https://github.com/exones/braid/actions/runs/51534293066), as the coordinator read it from the job logs. Windows (38 min): 2654 Node tests, 2653 passed, 1 skipped, none failed; Pester 195 passed. Ubuntu (8 min): 2654 Node tests, 2650 passed, 4 skipped, none failed; Pester 193 passed, 2 skipped.
+- Every new case of the join ran and passed on both systems (same run): the three "same second" cases (nothing left on the old branch, commits left there, both clones make the move), "going back …" with the fetch and "forward again without a fetch …", both "a late answer …" cases, "an older braid reserves a number after the move …", "braid new stops, with nothing created …" and "a later write talks to origin once …". The counts in "What the user will feel" are asserted by tests of that run.
 - The PM's live check of this PR at `01ed269b` passed (the PM's report). Trips to `origin`: `ask`, `hold`, `release` and `queue` 1, `new` 2, a strand's `accept --merge` 4. Not run: `start`, `handover`, an ordinary online `answer` and `new` on their own, a full `list --open`, `new` with `origin` unreachable, a real lock file.
 - E0's parent is `428c2fc4c`, and 0097/D is in no pushed commit's code: `git cat-file -p 8c34ba27` and `git log --graph`, before the first push.
 - `npm run typecheck` and `npm run build`: exit 0 on E0, on the first merge and with the `release` change; again on the merge of `main` with 0191 and on the review's three points.
-- CI's full suite on `10ab4251ee8af88458622e86464c68e4c229ac3f` (before 0191 was taken in), [run 51504883416](https://github.com/exones/braid/actions/runs/51504883416): both systems passed (Node: 2625 tests each, none failed; Ubuntu 4 skipped, Windows 1). It says nothing of the code after the merge of `main`.
 - `git grep braid-requests` outside `braids/` and the decisions history finds the constant `OLD_REQUESTS_BRANCH`, the docs about the move, and tests of it.
 - 0097/D's names (`offthread`, `snooze-worker`, `loop-delay`, `sureOf`, `knowsHeads`, `askAgain(`, `firstShows`) are in no file of `src`, `test`, `web/src` or `docs`; `unasked` is in one comment of `src/board/t3.ts` that `main` has.
 - The diff comparison, the name search and the take-back trial: the sections above.
 
 ## Assumed or not checked
 
-- not checked: the changed and new `record-move` cases for going back and for the late answer. CI at `01ed269b` had three failures on Ubuntu there ([job](https://github.com/exones/braid/actions/runs/51531043912/job/159257205526): 2653 tests, 2646 passed, 4 skipped, as the coordinator read it); the fixes are read from the code and have not run.
-- not checked: any test of the code after the merge of `main`, the new `record-move` cases included. None ran on this PC, and CI had not finished for this code when this was written.
-- inferred: `test/reserve.test.ts`'s busy-clone cases hold with the record's own fetch moved before the push (read: the same connections in the same order).
-- not checked: the counts in "What the user will feel" are what the tests assert; with 0191 in, they are not yet run again. No time was measured.
+- not checked: any time, and anything against a real GitHub remote beyond what the PM's live check names.
+- not checked: the PM's live check was at `01ed269b` and did not run `start`, `handover`, an ordinary online `answer` and `new` on their own, a full `list --open`, `new` with `origin` unreachable, or a real lock file.
 - inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" (read, type-checked); 0097/H's process counts are asserted by tests that passed.
