@@ -36,6 +36,16 @@ Expected size: about 120 lines in 5 files, and one mockup page.
 
 - A list of the waiting messages, or buttons that move or cancel them.
 
+## Plan
+
+Step 1 (this run): the mockup page only, `mockup.html` in this folder, static HTML on made-up data. Then stop for the user's choice.
+
+Step 2, after the choice:
+
+- `src/board/model.ts` and `src/commands/board.ts`: each live programme (and coordinator card) gets `{waiting, todo, oldest}`, from the refresh's queue read (without the board's own worklist message) and one read of the worklist file; news entries (0196/C) are not counted; absent when either read is unknown.
+- `web/src/App.tsx`: the line in the chosen form on the programme card, and on the phone's card and row, which show no swamped mark today.
+- The demo data, and model and web tests: nothing, 4 waiting, 2 waiting and 23 still to do, unknown.
+
 ## Completion
 
 - [ ] A mockup page with the states above, and the user's choice in the log
