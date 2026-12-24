@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-24T03:26:03.760Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T03:26:37.890Z",
+      "by": "pm",
+      "text": "A: only the first write (the one that moves the record) fetches first; later writes push first and fetch when refused.\n- The user's rule for this project: braid is unreleased and installed at its latest everywhere, so an older braid writing on the old branch needs no support beyond \"nothing is lost\", and nothing is.\n- Every fetch that happens anyway (reads, the board, a refused push) takes the late commits in, and says so once, as 0191/B does today.\n- When such a late commit answers or closes a request that was meanwhile answered again, both events stay in the history and the later one by time counts; have a test for that, or name what happens.\n- The docs line on going back to the old branch gets its fetch. Tell 0191's coordinator what of 0191/B's rule changes; the PR text of 0097/R names it, because the user merges both.",
+      "reason": "every machine runs the latest braid by the user's rule, so slowing every write for an older one on the old branch buys nothing; nothing is lost either way, instead of fetching before every write"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T03:26:37.891Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
