@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "early PRs #749 (0190), #750 (0097/O), 0196; then install; 07:00 four slots"
+next: "merge #749 (0190), install, skill news; early PRs 0196 and #706; 07:00 four slots"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -97,13 +97,13 @@ rows:
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
-  - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
+  - P87 | 0193 | An accepted change stays accepted, and squash merges work | running
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | running
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | done
   - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
-  - P93 | 0196 | No PM or coordinator thread is swamped with messages | planned
+  - P93 | 0196 | No PM or coordinator thread is swamped with messages | running
 queue:
 autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
@@ -115,7 +115,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-22T1550Z-limit.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -914,7 +914,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:45Z: P0 is 0068; the PM approved its plan.
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
-Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that hand-off) and continue from its Next.
 - 2026-12-16: PM resumed in its own thread (9b3a8157) from hand-off 2026-12-16T1030Z-after-0162 after a context reset; board matches it: 0168/B waits on muddy-robot-o1i4 (keys), 0169 plan lucky-candle-1rck with the user, queue empty. Row P71 set to running (0168 Working on the board).
 - 2026-12-16: the user: lucky-candle-1rck C (brief shown in chat), then friendly-lantern-xakl A: 0169's plan approved; it waits for the user's queue. On muddy-robot-o1i4 the user asked what to do (has a consumer Google AI subscription); PM explained the keys in chat.
 - 2026-12-16: the user: "Queue one sixty nine": 0169 queued, taken (slot free, limits ok: Claude weekly 12% left, holds at 10%) and started; its coordinator launches the Sonnet worker.
@@ -1259,3 +1259,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-24 00:25: 0100 (braid init and braid skills install) planned (#735 merged into its branch) and started. 0196/A (one message per thread, no reminders while unread) merged into its braid branch; B (the automatic clean-up) running, then an early PR. Disk: 63 GB free after removing 12 finished review checkouts in everix. #736 (0093, final PR) in live check; its merge is the user's (skills change). #706 (0088) needs 0088/Q first (a nested repository in an ignored folder). The user on pacing (0135): few braids that finish beat many that share slots; noted for 0135/C: limit started braids first, hand out worker slots by braid order.
 - 2026-12-24 00:55: the user: "Brown camel a" (brown-camel-rgqx): 0135/C (The gate) builds one priority order over Working and Queued, and starts nothing new when over pace; running braids finish; no automatic move back to the queue unless the measurements show the need. Live check of #736 (0093) passed at 2de2f641; gaps noted as leftover px90 for a small fix after its merge, which is the user's. 0190/M merged; its early PR #749 in review; 0190/H may run until 06:30.
 - 2026-12-24 01:35: the user merged #736 (round-violin-i5ms, on the board): 0093 (Nothing personal in what agents publish) Done, main 704b19bf. 0191 taken (its wait on 0093 is over) and continued with a fresh session (0191/B); it takes 0093's place among the four from 07:00: 0097, 0191, 0100, 0196. Fast lane 0197 (The private-details check covers every public write and lets ordinary text pass) for the gaps of px90. PM decisions: bright-monkey-kbn5 A (0135: launches of a started braid never wait, no launch queue), fancy-panda-cend A (0196/B's size accepted: it is the recovery of lost messages). 0135's briefs rewritten at a72ff3838, accepted. Live check of #749 (0190/E, F, G, L, M) running. One install follows #749 and #750, then the skill news of 0093.
+- 2026-12-24 02:30: merged into main in free mode: #756 (0197, Done; accepted trade-off: a bare `/home/<name>` passes unless it is this machine's) and #750 (0097/O; large project: status 13.6 s from 83, clean dry run 8.1 s from 68). #749 (0190) waits for its Windows run. 0193 taken and started (0194/D waits for it, and tonight's usage is free). 0194/C done. Hand-off 2026-12-24T0125Z-limit.md written on the board's request.
