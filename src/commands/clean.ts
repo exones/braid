@@ -29,7 +29,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, restoreProbed, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, branchesAside, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, restoreProbed, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
@@ -188,7 +188,13 @@ function git(root: string, args: readonly string[]) {
 }
 
 function worktrees(root: string): Worktree[] {
-  return parseWorktrees(git(root, ["worktree", "list", "--porcelain"]).stdout);
+  return onBranches(root, parseWorktrees(git(root, ["worktree", "list", "--porcelain"]).stdout));
+}
+
+/** The worktrees with the branch of one git lists as detached while a rebase or bisect of the branch isn't finished in it (0088/S): the branch is the worktree's, and stays with it. */
+function onBranches(root: string, trees: Worktree[]): Worktree[] {
+  const aside = trees.some((t) => t.branch === null) ? branchesAside(root) : new Map<string, string>();
+  return aside.size === 0 ? trees : trees.map((t) => (t.branch === null ? { ...t, branch: aside.get(normPath(t.path)) ?? null } : t));
 }
 
 function parseWorktrees(text: string): Worktree[] {
@@ -271,7 +277,7 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
   if (list.status !== 0) {
     return { status: 1, stdout: "", stderr: `the worktree list can't be read (${failureReason({ stderr: list.stderr ?? "", ...(list.error === undefined ? {} : { error: list.error.message }), status: list.status })}), so a checkout of it can't be ruled out; kept` };
   }
-  const where = parseWorktrees(list.stdout).find((t) => t.branch === branch);
+  const where = onBranches(root, parseWorktrees(list.stdout)).find((t) => t.branch === branch);
   if (where !== undefined) {
     return { status: 1, stdout: "", stderr: `checked out in worktree ${where.path}, kept` };
   }
@@ -466,7 +472,8 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
     } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
       fromGit = true;
     } else if (tree !== undefined && existsSync(tree.path) && yes) {
-      skip = inUse(tree.path);
+      skip = inUse(root, tree.path);
+      fromGit = skip !== null;
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
@@ -628,7 +635,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     } else if (folder !== null && tree === undefined && existsSync(folder)) {
       skip = nameless("the folder is not a worktree of this repository");
       fromGit = true;
-    } else if (folder !== null && tree === undefined && (skip = probedWhy(folder)) !== null) {
+    } else if (folder !== null && tree === undefined && (skip = probedWhy(root, folder)) !== null) {
       // set above: an in-use check left the folder aside, so it isn't gone (0088/S)
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
@@ -643,7 +650,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path, safeHeads)) !== null) {
       fromGit = true;
     } else if (tree !== undefined && yes && existsSync(tree.path)) {
-      skip = inUse(tree.path);
+      skip = inUse(root, tree.path);
+      fromGit = skip !== null;
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
@@ -915,7 +923,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
     lines.push(`skip ${e.file.replace(/\/brief\.md$/, "")}: can't read ${e.file}: ${e.message}; its worktrees and branches are kept`);
   }
   // A folder an earlier run's in-use check couldn't rename back isn't gone: back to its place before anything is judged (0088/S).
-  lines.push(...listed.slice(1).flatMap((t) => restoreProbed(t.path, yes) ?? []));
+  lines.push(...listed.slice(1).flatMap((t) => restoreProbed(root, t.path, yes) ?? []));
   /** Why T3 could not be read, for the note at the end. */
   let t3Down: string | null = null;
   // The second pass of a dry run goes on with the read the first pass made (seconds old), not a new one.
@@ -1015,10 +1023,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         const heldBy = held(rev.path, null) ?? heldByThread(rev.path, own);
         let gone = !existsSync(rev.path);
         const goneLine = `${yes ? "dropped" : "would drop"} git's record of ${what}: its folder was already gone (moved or deleted)`;
-        const why = heldBy ?? (!yes ? (worktreeKept(root, rev.path, safeHeads) ?? unmergedHead(root, rev.path, bases, mergedPr.head)) : gone ? null : inUse(rev.path));
+        const why = heldBy ?? (!yes ? (worktreeKept(root, rev.path, safeHeads) ?? unmergedHead(root, rev.path, bases, mergedPr.head)) : gone ? null : inUse(root, rev.path));
         if (why !== null) {
           lines.push(`skip ${what}: ${why}`);
-          need(out, rev.path, heldBy === null && !yes ? why : null, item.id);
+          need(out, rev.path, heldBy === null ? why : null, item.id);
         } else if (!yes) {
           lines.push(gone ? goneLine : `would remove ${what}`);
         } else {
@@ -1070,7 +1078,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
           fromGit = true;
         } else if (tree !== undefined && yes && existsSync(tree.path)) {
-          skip = inUse(tree.path);
+          skip = inUse(root, tree.path);
+          fromGit = skip !== null;
         }
         const what = `${item.id}: ${tree === undefined ? "" : `worktree ${tree.path} and `}branch ${ref.branch} (${end.label})`;
         let gone = tree !== undefined && !existsSync(tree.path);
@@ -1311,7 +1320,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       // Clean leaves such an entry to git, but a prune would lose what only the record holds (0088/S).
       why = worktreeKept(root, t.path);
       asks = t3 && why !== null;
-      why ??= "its folder is gone (git worktree prune drops the entry)";
+      why ??= `its folder is gone (${t.lock === null ? "" : "git worktree unlock, then "}git worktree prune drops the entry)`;
     } else if (t3) {
       live ??= await c.live();
       // A folder any T3 thread has, running or not (an idle coordinator's), is that thread's whatever its work says (0159/B, 0088/K).
@@ -1321,9 +1330,12 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
         asks = why !== null;
-      } else if (why === null && (why = inUse(t.path)) === null) {
-        const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
-        why = r.removed ? null : r.why;
+      } else if (why === null) {
+        why = inUse(root, t.path);
+        if (why === null) {
+          const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
+          why = r.removed ? null : r.why;
+        }
         asks = why !== null;
       }
     } else if (why === null && finishedKind(t, c.worktreesRoot) !== null) {
@@ -1332,9 +1344,12 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
         asks = why !== null;
-      } else if (why === null && (why = inUse(t.path)) === null) {
-        const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
-        why = r.removed ? null : r.why;
+      } else if (why === null) {
+        why = inUse(root, t.path);
+        if (why === null) {
+          const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
+          why = r.removed ? null : r.why;
+        }
         asks = why !== null;
       }
     } else if (why === null) {
@@ -1388,7 +1403,7 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
         why = user === undefined ? null : `live thread ${user.id} uses the folder`;
       }
       if (why === null && yes) {
-        why = inUse(o.path) ?? heldNow(o.path) ?? removeOrphan(o.path);
+        why = inUse(root, o.path) ?? heldNow(o.path) ?? removeOrphan(o.path);
       }
     }
     const what = `orphan folder ${o.path}`;

@@ -127,6 +127,56 @@ test("git's record of an item's gone worktree stays with its branch while its in
   }
 });
 
+test("a gone checkout under T3's creation lock goes once a live check ruled out a thread, and stays without one, with work in its record or under another lock", async () => {
+  const cases: [name: string, lock: string, live: object, work: boolean, why: RegExp | null][] = [
+    ["ruled out", "t3-create-x", { threads: [] }, false, null],
+    ["not ruled out", "t3-create-x", { why: "braid isn't signed in to T3" }, false, /: busy, retry later: locked by T3's creation \(t3-create-x\), and no live check ruled out a thread in it/],
+    ["work", "t3-create-x", { threads: [] }, true, /git's record of it has commits on no branch and no remote/],
+    ["another lock", "on a USB disk", { threads: [] }, false, /git's record of it is locked \(`git worktree unlock` first\)/],
+  ];
+  for (const args of [BY_ID, WHOLE]) {
+    for (const [name, lock, live, work, why] of cases) {
+      const w = scene();
+      if (work) {
+        commit(w.kid);
+      }
+      git(w.root, "worktree", "lock", "--reason", lock, w.kid);
+      rmSync(w.kid, { recursive: true, force: true });
+      for (const a of [args, [...args, "--yes"]]) {
+        const out = await run(w, a, { live: () => Promise.resolve(live) });
+        if (why === null) {
+          assert.match(out, a === args ? /^would drop the record of 0001\/A: review thread kid: /m : /^dropped the record of 0001\/A: review thread kid: /m, `${name}\n${out}`);
+        } else {
+          assert.match(lineOf(out, `skip ${KID}`), why, `${name}\n${out}`);
+        }
+      }
+      assert.deepEqual(records(w), why === null ? [] : ["kid"], name);
+      assert.equal(listed(w, "t3-kid"), why !== null, name);
+    }
+  }
+});
+
+test("a gone worktree in a rebase, or a bisect that moved HEAD, keeps its branch with git's record", async () => {
+  const { spawnSync } = await import("node:child_process");
+  for (const [name, stop] of [
+    ["a rebase", (dir: string) => void spawnSync("git", [...who, "rebase", "--exec", "false", "HEAD~1"], { cwd: dir })],
+    ["a bisect", (dir: string) => {
+      git(dir, "bisect", "start");
+      git(dir, "checkout", "-q", "--detach", "HEAD~1");
+    }],
+  ] as const) {
+    const w = scene([]);
+    stop(w.item);
+    assert.equal(git(w.item, "branch", "--show-current"), "", `${name}: git lists it as detached`);
+    rmSync(w.item, { recursive: true, force: true });
+    for (const args of [BY_ID, [...BY_ID, "--yes"]]) {
+      const out = await run(w, args);
+      assert.match(lineOf(out, "skip 0001/A: worktree "), new RegExp(`git's record of it has ${name} that isn't finished`), out);
+      assert.ok(listed(w, "0001-A") && !gone(w.root, "braid/0001/A-first"), out);
+    }
+  }
+});
+
 test("every other path drops the record of a gone, safe worktree too, and says that it was already gone", async () => {
   const w = scene([]);
   const review = join(w.home, "0001-A-review");
@@ -217,6 +267,33 @@ test("a folder another run is checking right now isn't taken as gone", async () 
   assert.match(lineOf(out, `skip ${KID}`), /busy, retry later/, out);
   renameSync(`${w.kid}.braid-probe`, w.kid);
   assert.match(await run(w, [...BY_ID, "--yes"]), /^removed 0001\/A: review thread kid: /m, "the control");
+});
+
+test("a .braid-probe folder that isn't the worktree's is left where it is, and keeps the records", async () => {
+  const w = scene();
+  rmSync(w.kid, { recursive: true, force: true });
+  const other = `${w.kid}.braid-probe`;
+  mkdirSync(other);
+  writeFileSync(join(other, "mine.txt"), "someone's own");
+  for (const args of [WHOLE, ["--yes"]]) {
+    const out = await run(w, args);
+    assert.match(lineOf(out, "keep "), /t3-kid\.braid-probe: it isn't known to be the folder of the worktree at \S*t3-kid, so it isn't renamed to that$/, out);
+    assert.match(lineOf(out, `skip ${KID}`), /t3-kid\.braid-probe is there, and it isn't known to be this worktree's folder/, out);
+    assert.ok(existsSync(join(other, "mine.txt")) && !existsSync(w.kid), out);
+    assert.deepEqual(records(w), ["kid"], out);
+  }
+});
+
+test("something else at the place of a folder left at .braid-probe goes in the cleanup request", async () => {
+  const w = scene();
+  renameSync(w.kid, `${w.kid}.braid-probe`);
+  mkdirSync(w.kid);
+  const out = await run(w, ["--yes"]);
+  assert.match(lineOf(out, `skip ${KID}`), /renamed its folder to \S*t3-kid\.braid-probe, and something else is at \S*t3-kid now: move that away/, out);
+  assert.ok(existsSync(`${w.kid}.braid-probe`) && existsSync(w.kid), out);
+  assert.deepEqual(records(w), ["kid"], out);
+  const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
+  assert.match(asked, /^- t3-kid \(0001\/A\): braid's check whether it is in use renamed its folder to its name with \.braid-probe, and something else is at its place now/m, out);
 });
 
 test("a .braid-probe folder of no listed worktree is reported and never removed", async () => {
