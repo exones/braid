@@ -419,7 +419,9 @@ function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread
   } catch (error) {
     // The writer's own "Nothing was changed." would read as if the merge hadn't happened.
     const reason = (error instanceof Error ? error.message : String(error)).replace(/\s*Nothing was changed\.$/, "");
-    throw new UsageError(`PR #${pr} is merged, but the record wasn't changed: ${t.id}'s acceptance couldn't be recorded. ${reason} Run this again to record it (without --head and --merge): ${again}`);
+    // With the acceptance recorded already (a rerun), only Done is missing (0190/E names the step).
+    const failed = a === null ? "recording Done on braid-requests failed" : `the record wasn't changed: ${t.id}'s acceptance couldn't be recorded`;
+    throw new UsageError(`PR #${pr} is merged, but ${failed}. ${reason} Run this again to record it (without --head and --merge): ${again}`);
   }
 }
 
