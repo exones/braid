@@ -69,6 +69,16 @@ test("the home folder is a scratch folder here and in what a test spawns, and it
   }
 });
 
+test("BRAID_T3 of the shell reaches neither a test nor what it spawns", () => {
+  const pin = new URL("./support/git-pin.ts", import.meta.url).href;
+  const print = 'process.stdout.write(String(process.env["BRAID_T3"]))';
+  const child = `await import(${JSON.stringify(pin)}); const { spawnSync } = await import("node:child_process");
+${print}; process.stdout.write(" " + spawnSync(process.execPath, ["-e", ${JSON.stringify(print)}], { encoding: "utf8" }).stdout);`;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", child], { encoding: "utf8", env: { ...process.env, BRAID_T3: "off" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "undefined undefined");
+});
+
 test("every test file imports the pin first", () => {
   // Every one, not only those that make temp dirs: what a test reaches through the board or the CLI can read ~/.braid.
   const dir = new URL(".", import.meta.url);

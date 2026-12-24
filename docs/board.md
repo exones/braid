@@ -902,7 +902,7 @@ Top right, after the provider chips, behind a thin divider (on the phone, first 
 
 | Look | Tooltip |
 | --- | --- |
-| Dashed grey, hollow dot | `Sign in to T3`: not signed in; the board uses the t3 command line. |
+| Dashed grey, hollow dot | `Sign in to T3`: not signed in; the board uses the t3 command line. A scratch board with a sign-in entry of its own ([`BRAID_T3=own:<name>`](development.md#keep-a-scratch-run-away-from-t3)) shows the same words, but starts no `t3` there: it reads nothing from T3 until `braid t3 login --url <that T3>` under the same name, and Sign in to T3 in the panel is refused. |
 | Green | `T3 sign-in: signed in · Full access · until <date>` |
 | Amber, from 5 days before the end | `T3 sign-in ends on <date>; run braid t3 login` |
 | Red | `Signed out: T3 refused the sign-in (revoked in T3)`, or `Signed out: the T3 sign-in ended on <date>` |
