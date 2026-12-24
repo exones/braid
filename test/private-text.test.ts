@@ -238,6 +238,27 @@ test("a bare /home, /media or /private folder reads as a route; with a further f
   assert.deepEqual(words("copied from build-box:/home/x"), ["a local path: build-box:/home/x"]);
 });
 
+test("a folder name the path reading stops in is a path when folders follow it; a route in prose still passes", () => {
+  for (const [text, path] of [
+    ["/home/John Smith/notes.txt", "/home/John"],
+    ["/media/My Disk/x", "/media/My"],
+    ["/private/My Stuff/x", "/private/My"],
+    ["/home/John\tSmith/notes.txt", "/home/John"],
+    ["/media/My\tDisk/x", "/media/My"],
+    ["/private/My\tStuff/x", "/private/My"],
+    ["/home/o'brien/x", "/home/o"],
+    ["/media/usb (old)/x", "/media/usb"],
+    ["/media/My Disk\\x", "/media/My"],
+  ] as const) {
+    assert.deepEqual(words(`in ${text}`), [`a local path: ${path}`], text);
+  }
+  for (const text of [
+    "open /home/dashboard and see the list", "GET /media/uploads and /api/v1", "the /private/members page, see https://example.com/a/b", "go to /home/settings (or /help)", "the /home/dashboard route\nand src/a.ts",
+  ]) {
+    assert.deepEqual(words(text), [], text);
+  }
+});
+
 test("a shortened IPv6 address needs a digit", () => {
   assert.deepEqual(words("db::add, a::b and Vec::default"), []);
   for (const address of ["fe80::1", "2001:db8::a", "a::b1"]) {

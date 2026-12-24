@@ -25,13 +25,14 @@ export { readVersion };
 
 /** The error classes the commands throw, loaded when an error is caught (the command that threw it has loaded them already). */
 async function errorClasses() {
-  const [numbers, requests, frontmatter, backlog, projects, threadCheck] = await Promise.all([
+  const [numbers, requests, frontmatter, backlog, projects, threadCheck, privateText] = await Promise.all([
     import("./braids/numbers.js"),
     import("./braids/requests.js"),
     import("./braids/frontmatter.js"),
     import("./backlog/import.js"),
     import("./projects/list.js"),
     import("./commands/thread-check.js"),
+    import("./braids/private-text.js"),
   ]);
   return {
     UsageError,
@@ -41,6 +42,7 @@ async function errorClasses() {
     ImportRefusal: backlog.ImportRefusal,
     ProjectsFileError: projects.ProjectsFileError,
     ThreadRefusal: threadCheck.ThreadRefusal,
+    PublicTextError: privateText.PublicTextError,
   };
 }
 
@@ -508,7 +510,7 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
     }
   } catch (error) {
     const E = await errorClasses();
-    if (error instanceof E.ThreadRefusal || error instanceof E.LockError) {
+    if (error instanceof E.ThreadRefusal || error instanceof E.PublicTextError) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -739,8 +741,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
       process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
       const E = await errorClasses();
-      // LockError: a private detail in a `handover` or `accept` text (0197) exits 1, as everywhere.
-      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
+      // A private detail in a `handover` or `accept` text exits 1, as everywhere (0197); a lock that can't be had stays 5.
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.PublicTextError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;

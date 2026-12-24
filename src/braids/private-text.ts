@@ -6,7 +6,7 @@
 // person's name, a client's or another machine's bare name passes, so a passed check is no promise that the text is clean.
 import { hostname, userInfo } from "node:os";
 import { THREAD_FLAGS } from "../commands/thread-flags.js";
-import { localPrefixes, pathsIn } from "./cleanup-request.js";
+import { beforeNewPath, localPrefixes, pathsIn } from "./cleanup-request.js";
 import { LockError } from "./state.js";
 
 /** The kinds of private detail the check knows, each with what to write instead. */
@@ -76,7 +76,7 @@ const codedHome = (whole: string): RegExp =>
 const blank = (text: string, spans: readonly { readonly at: number; readonly path: string }[]): string =>
   spans.reduce((t, s) => t.slice(0, s.at) + " ".repeat(s.path.length) + t.slice(s.at + s.path.length), text);
 
-/** `/home/<word>` with nothing after it is a web route as often as a folder (0197); `/private/var`, `tmp` and `etc` are macOS folders. */
+/** `/home/<word>` with no further folder on its line is a web route as often as a folder (0197); `/private/var`, `tmp` and `etc` are macOS folders. */
 const ROUTE = /^\/(?:home|media|private(?!\/(?:var|tmp|etc)\/?$))\/([\w.-]+)\/?$/;
 /** The line break of a home path split directly before or after its first folder (`/home/` or `C:\Users\` at a line's end). */
 const SPLIT_HOME = /(?<=[\\/](?:Users|home))\r?\n(?=[\\/])|(?<=[\\/](?:Users|home)[\\/])\r?\n(?=[\p{L}\p{N}_])|(?<=[\\/])\r?\n(?=(?:Users|home)[\\/])/giu;
@@ -94,10 +94,11 @@ export function privateIn(text: string, root: string, names: readonly string[] =
   const plain = pathsIn(text, prefixes);
   const coded = spans(blank(text, plain), codedHome(whole));
   const own = names.length === 0 ? null : new RegExp(`^(?:${whole})$`, "iu");
-  // A route is left to the other checks; after `file://`, or when it is this machine's, it stays a path.
+  // A route is left to the other checks; after `file://`, or when it is this machine's, it stays a path. So does one with a slash later on
+  // its line: the path reading stops at a space, a quote or a bracket, and a folder's name may hold any of them.
   const route = (p: { readonly path: string; readonly at: number }): boolean => {
     const word = ROUTE.exec(p.path)?.[1];
-    return word !== undefined && !own?.test(word) && !text.slice(0, p.at).endsWith("file://") && !prefixes.includes(p.path);
+    return word !== undefined && !own?.test(word) && !text.slice(0, p.at).endsWith("file://") && !prefixes.includes(p.path) && !/[\\/]/.test(beforeNewPath(text.slice(p.at + p.path.length)));
   };
   const paths = [...plain.filter((p) => !route(p)), ...coded];
   // A name or address inside a path is named with the path; the owner in a GitHub address is no private name.
