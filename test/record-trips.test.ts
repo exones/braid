@@ -250,8 +250,9 @@ test("a push that reached origin and was cut off at its limit is saved, once", (
   const w = world();
   R.openRequest(w.a, q("0001"));
   receivepack(w.a, "cut.sh", ['git-receive-pack "$@"', HANG]);
-  const { out } = limited(() => R.openRequest(w.a, q("0002")));
+  const { out, seconds } = limited(() => R.openRequest(w.a, q("0002")));
   assert.equal(out.warning, null);
+  assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
   assert.deepEqual(eventsOf(w.origin, out.code), ["opened"]);
   assert.equal(files(w.origin).length, 2);
 });
@@ -261,8 +262,9 @@ test("a number reservation whose push was cut off after it arrived reserves that
   life.recordEvent(w.a, "0001", { kind: "started", at: "2026-12-01T10:00:00.000Z", thread: null });
   receivepack(w.a, "cut.sh", ['git-receive-pack "$@"', HANG]);
   const taken = { numbers: new Set([1]), letters: new Map() };
-  const { out } = limited(() => B.lockedBranch(w.a, R.REQUESTS, () => life.reserveNumber(w.a, taken, (n: string) => `${n}-x`, null, null)));
+  const { out, seconds } = limited(() => B.lockedBranch(w.a, R.REQUESTS, () => life.reserveNumber(w.a, taken, (n: string) => `${n}-x`, null, null)));
   assert.deepEqual(out, { folder: "0002-x", unreserved: null });
+  assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
   assert.deepEqual(files(w.origin).filter((f) => f.startsWith("lifecycle/")), ["lifecycle/0001.json", "lifecycle/0002.json"]);
 });
 
