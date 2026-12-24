@@ -154,9 +154,9 @@ test("closing a change card keeps its text, which is no late card; a change that
   const draft = kept({ change: true, question: null });
   assert.deepEqual(sends.lateOnes(sends.parseUnsent(JSON.stringify([draft])), new Set(), [], new Map()), [], "after a reload");
   const failed = { project: "p", handle: "calm-otter-7k2m", press: "text", label: "Half-up", started: 0, phase: "failed", note: "the board said no", gone: 1, change: true };
-  assert.deepEqual(sends.noticesOf([failed], [draft], null), [failed]);
-  assert.deepEqual(sends.noticesOf([failed], [draft], KEY), [], "its open card says it");
-  assert.deepEqual(sends.noticesOf([failed], [kept()], null), [], "its late card says it");
+  assert.deepEqual(sends.noticesOf([failed], [draft], null, new Map(), ["p"]), [failed]);
+  assert.deepEqual(sends.noticesOf([failed], [draft], KEY, new Map(), ["p"]), [], "its open card says it");
+  assert.deepEqual(sends.noticesOf([failed], [kept()], null, new Map(), ["p"]), [], "its late card says it");
   assert.equal(sends.goneLine(failed, { by: "user", answer: "A. Half-up", outcome: null }), "your change “Half-up” was not confirmed: the board said no");
 });
 
