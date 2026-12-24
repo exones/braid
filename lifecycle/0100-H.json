@@ -6,6 +6,13 @@
       "at": "2026-12-24T06:46:25.560Z",
       "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
       "branch": "braid/0100/H-braid-runs-on-node-24-and-26"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-24T14:11:31.586Z",
+      "head": "89ba0f478ae197c2fdb071078d62f38040879d9e",
+      "review": "https://github.com/exones/braid/pull/794#issuecomment-8034224462",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1"
     }
   ]
 }
