@@ -1,0 +1,19 @@
+{
+  "code": "q-lvjc",
+  "item": "0194",
+  "kind": "question",
+  "text": "0194/D (The board starts every fresh session) needs 0193/A and 0193/C in main; the hand-off is written",
+  "words": "salty magnet",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "0193",
+  "doneWhen": "braid:0193",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T01:22:02.021Z",
+      "by": "coordinator"
+    }
+  ]
+}
