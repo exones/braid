@@ -49,6 +49,7 @@ const STATE_CHANGING: [string[], string][] = [
   [["new", "t"], "new"],
   [["edit", "0132/D", "--status", "Done"], "edit"],
   [["log", "0132/D", "text"], "log"],
+  [["handoff", "0132", "--file", "-"], "handoff"],
   [["report", "0132/D"], "report"],
   [["note", "t", "--from", "user"], "note"],
   [["inbox", "take", "x", "--into", "0001"], "inbox-take"],

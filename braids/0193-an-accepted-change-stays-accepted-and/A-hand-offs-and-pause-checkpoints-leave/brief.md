@@ -51,6 +51,13 @@ Failure modes to cover with tests:
 
 - Skills (0193/C). The PM's hand-offs. Ordinary checkpoints while no PR waits: they stay in the item's log on its branch.
 
+## Plan
+
+1. `src/braids/handoffs.ts`: write a hand-off or checkpoint through `writeBranch` with `REQUESTS`; read the newest of both places, with its thread; keep a refused text under `.braid/unsent/`; judge "waits for its merge" from the record and Git. `handoffs/` joins the folders of `REQUESTS`, left out of the blobs the request and lifecycle reads load.
+2. `braid handoff`, `braid log`, the valve's ask and read, the pause and hold texts call it.
+3. Tests: `test/handoffs.test.ts` (end to end, the known bad case, both places, the failure modes), two valve tests with the real reads.
+4. Docs and decisions; CI proves everything, since nothing runs on this computer.
+
 ## Completion
 
 - [ ] After a hand-off and after a pause checkpoint, a handed-over PR can be merged at the same head, for a story and for a goal's final PR
@@ -63,9 +70,9 @@ Failure modes to cover with tests:
   Proof: the test names in report.md's Verified section.
 - [ ] A request write starts no more git processes than before
   Proof: the count test from 0097/C still passes, unchanged, on CI (0097/C is in `main`).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
