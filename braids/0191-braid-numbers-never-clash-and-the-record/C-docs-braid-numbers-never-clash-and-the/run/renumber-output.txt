@@ -34,7 +34,7 @@ $ braid start 0001/A --no-worktree --force
 branch braid/0001/A-index
 commit 4cc1c3d3be36e25342ff50dabb774dddd3273f72
 base braid/0001-search
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
 [exit 0]
 $ braid hold 0001 "wait for the index" --thread c0001111-0000-4000-8000-000000000000
 0001 held: Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
@@ -75,7 +75,7 @@ $ braid start 0003/A --no-worktree
 branch braid/0003/A-index (existing)
 commit 32b4b4ddf8efaf712125a327e96cf1c561cb9761
 base braid/0003-search
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
 [exit 0]
 $ braid edit 0003/B --status Done
 error: 0003/B: --status Done needs its merged PR, and GitHub could not be read (gh is not installed or not on PATH); nothing changed
@@ -121,7 +121,7 @@ not ready: GitHub can't be read (gh is not installed or not on PATH); install gh
 0001  Planned  Needs You (question)  branch local+pushed  PR -  ci -  thread ?  Login
     warm-donkey-pite  Which login form? (asked 0 min ago)
   0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
 remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
 [exit 0]
 $ braid status 0003
@@ -132,7 +132,7 @@ not ready: GitHub can't be read (gh is not installed or not on PATH); install gh
     humble-ladder-sccx  Which search index? (asked 0 min ago)
   0003/A  Working  Held  branch +pushed  PR -  ci -  thread ?  Index
   0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
 remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
 [exit 0]
 $ braid check
@@ -166,7 +166,7 @@ not ready: GitHub can't be read (gh is not installed or not on PATH); install gh
 0001  Planned  Needs You (question)  branch +pushed  PR -  ci -  thread ?  Login
     warm-donkey-pite  Which login form? (asked 0 min ago)
   0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
 remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
 [exit 0]
 $ braid status 0003
@@ -177,7 +177,7 @@ not ready: GitHub can't be read (gh is not installed or not on PATH); install gh
     humble-ladder-sccx  Which search index? (asked 0 min ago)
   0003/A  Working  Held  branch local+pushed  PR -  ci -  thread ?  Index
   0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
-note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
 remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
 [exit 0]
 $ braid requests --closed
