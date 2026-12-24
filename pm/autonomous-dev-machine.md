@@ -8,7 +8,7 @@ state: running
 hold:
 
 next: "the user: merge #785, #706, #781, three choices; after #785 tell 0097, after #706 0100 and 0190; install"
-digest: "07:14 · 15 PRs merged overnight · 3 running, 1 waiting for the merge · 6 queued · 1 being planned · 7 wait for the user"
+digest: "07:21 · 15 PRs merged overnight · 3 running, 1 waiting for the merge · 6 queued · 8 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1289,3 +1289,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:11: the other project's PM asked about free space on C: (52 to 38 GB between 05:45Z and 06:08Z; 37.1 now). Measured: 59 checkouts of ours, 98 and 207 MB in two samples, so ours don't explain most of the drop; the cause is unknown. Cleaned 0188 (4 checkouts). About 23 unrecorded finished checkouts wait until #706 is merged and installed. No new checkouts under 30 GB free.
 - 2026-12-24 07:14: 0100/G merged into its braid branch (#786). 0100 waits only for #706 (mighty-cookie-arsy, A: fresh session from 2026-12-24T0612Z-wait.md at 8f2fa4aac once #706 is in main), so it went into the line at place 1. Nothing else in the line can start: 0190 waits for #706, 0089 still has the user's hold of 2026-11-30 (asked: noisy-donkey-rr2m, release recommended), 0196 for noisy-camel-i76n, 0194 for 0193, 0135 until 2026-12-25 00:29Z. Meanwhile 0101 (Versions and updates) is being planned (takes no place): coordinator launched; its product choices go to the user.
 - 2026-12-24 07:15: 0100's hand-off is now 2026-12-24T0614Z-limit.md at f67101b02; the board starts its fresh session, mighty-cookie-arsy withdrawn. When #706 is in main: `braid queue --take` and send 0100 `Go: continue`, no fresh session from me.
+- 2026-12-24 07:21: 0101 (Versions and updates) planned as A to E (data format and protection, braid update, from a Git ref, a machine that is behind, docs), after 0100 and #785; with the user as warm-cactus-xvni (PM: A, 1A 2A 3A 4A). It does item 3 of 0094 (the reread text by code) as 0101/D: 0094's planner drops it. It takes the inbox leftovers icb2, d6ea, 23nh and zm61. PM on bumpy-robot-irdx (0097/P, #791): A, at most one extra GitHub call, only when GitHub fails.
