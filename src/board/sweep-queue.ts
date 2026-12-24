@@ -22,7 +22,7 @@ import { LIMIT_KEY, type LimitPush } from "./steer.js";
 import type { T3 } from "./t3.js";
 import { busy, watched, type Watched } from "./valve.js";
 import type { Waker } from "./wake.js";
-import { inState, isNote, messagesIn, NEWS_MESSAGE, openWork, readThreshold, shortAgain, threadFile, unnamedNews, workText, WORKLIST_MESSAGE, type Entry, type Line, type Worklist, type WorklistStore } from "./worklist.js";
+import { inState, isNote, messagesIn, NEWS_MESSAGE, openWork, readThreshold, shortAgain, threadFile, unnamedNews, workText, WORKLIST_MESSAGE, type Entry, type Line, type ThreadMarks, type Worklist, type WorklistStore } from "./worklist.js";
 
 const AT_ONCE = 4;
 const PER_REFRESH = 25;
@@ -484,12 +484,12 @@ export function queueSweeper(o: SweepOptions): Waker {
   };
 }
 
-/** The board with each swamped thread's card or programme marked, beside the long thread's mark. */
-export function markSwamped(board: BoardData, t3: T3, sig: Signals, markOf: (thread: string) => string | null): BoardData {
-  const marks = new Map<string, string>();
+/** The board with each swamped thread's card or programme marked, beside the long thread's mark; a programme with its line (0196/D) instead. */
+export function markSwamped(board: BoardData, t3: T3, sig: Signals, markOf: (thread: string) => ThreadMarks): BoardData {
+  const marks = new Map<string, ThreadMarks>();
   for (const w of watched(board, t3, sig, null)) {
     const mark = markOf(w.thread);
-    if (mark !== null) {
+    if (mark.swamped !== null || (w.kind === "pm" && mark.mail !== null)) {
       marks.set(`${w.kind} ${w.who}`, mark);
     }
   }
@@ -498,7 +498,13 @@ export function markSwamped(board: BoardData, t3: T3, sig: Signals, markOf: (thr
   }
   return {
     ...board,
-    braids: board.braids.map((b) => (marks.has(`coordinator ${b.id}`) ? { ...b, swamped: marks.get(`coordinator ${b.id}`) ?? null } : b)),
-    programmes: board.programmes.map((p) => (marks.has(`pm ${p.slug}`) ? { ...p, swamped: marks.get(`pm ${p.slug}`) ?? null } : p)),
+    braids: board.braids.map((b) => {
+      const mark = marks.get(`coordinator ${b.id}`);
+      return mark === undefined ? b : { ...b, swamped: mark.swamped };
+    }),
+    programmes: board.programmes.map((p) => {
+      const mark = marks.get(`pm ${p.slug}`);
+      return mark === undefined ? p : { ...p, ...(mark.mail === null ? { swamped: mark.swamped } : { mail: mark.mail }) };
+    }),
   };
 }

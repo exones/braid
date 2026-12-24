@@ -9,6 +9,7 @@ import { closeSync, existsSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, 
 import { basename, join } from "node:path";
 import { checkHeld, locked, lockedAsync, LockError, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
+import type { CardMail } from "./programme.js";
 import type { ThreadQueue, WaitingMessage } from "../usage/t3queue.js";
 import { stable } from "../usage/t3db.js";
 import { clock } from "./time.js";
@@ -506,8 +507,27 @@ export function openWork(w: Worklist, queue: ThreadQueue | undefined, now: Date)
 /** The mark's and the push's words. */
 export const workText = (o: OpenWork, now: Date): string => `${o.open} open, ${o.added} new and ${o.done} done in the last hour${o.oldest === null ? "" : `, the oldest since ${clock(o.oldest, now)}`}`;
 
-/** The card's mark while the alarm is on; null otherwise. */
-export function swampMark(store: WorklistStore, thread: string, queue: ThreadQueue | undefined, now: Date): string | null {
-  const w = store.read(thread);
-  return w.alarm.on ? `Too much for one thread: ${workText(openWork(w, queue, now), now)}` : null;
+/** What the cards say of a thread's open work: the "too much for one thread" mark while the alarm is on, and a programme card's line. */
+export interface ThreadMarks {
+  readonly swamped: string | null;
+  readonly mail: CardMail | null;
 }
+
+/**
+ * Both from one read of the file, counted as the alarm counts (`openWork`). The line (0196/D) is there only above the threshold or
+ * while the alarm is on; none with the threshold off or a line of the file that can't be read, where the count isn't known.
+ */
+export function threadMarks(store: WorklistStore, thread: string, queue: ThreadQueue | undefined, now: Date): ThreadMarks {
+  const w = store.read(thread);
+  const work = openWork(w, queue, now);
+  const swamped = w.alarm.on ? `Too much for one thread: ${workText(work, now)}` : null;
+  const { limit } = readThreshold(store.home);
+  if (limit === null || w.broken.length > 0 || (!w.alarm.on && work.open <= limit)) {
+    return { swamped, mail: null };
+  }
+  const waiting = (queue?.messages ?? []).filter((m) => !isNote(m, w)).length;
+  return { swamped, mail: { waiting, todo: work.open - waiting, oldest: work.oldest, alarm: w.alarm.on ? { added: work.added, done: work.done } : null } };
+}
+
+/** The card's mark while the alarm is on; null otherwise. */
+export const swampMark = (store: WorklistStore, thread: string, queue: ThreadQueue | undefined, now: Date): string | null => threadMarks(store, thread, queue, now).swamped;

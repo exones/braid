@@ -15,7 +15,7 @@ import { askWho, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type Pau
 import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox, LinesContext, ProgrammeBanners, SwitchMarks } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, workingOrder, type GroupScope } from "./Groups.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
-import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
+import type { CardMail, ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
@@ -746,6 +746,32 @@ function LongThread({ text }: { text: string }) {
     <div role="status" data-long-thread title="At a safe moment the board asks this thread for its hand-off, then starts it again in a fresh context" className="mt-1.5 rounded-md border-l-[3px] border-violet-500 bg-violet-50 px-1.5 py-1 text-[12.5px] leading-snug text-violet-900">
       <span aria-hidden>🧵</span> {text}
     </div>
+  );
+}
+
+/** A programme card's line about its PM's messages (0196/D): a quiet sentence, or one warning while it is too much for one thread. */
+function PmMail({ mail }: { mail: CardMail }) {
+  const parts = [
+    mail.waiting > 0 ? `${mail.waiting} waiting unread` : null,
+    mail.todo > 0 ? `${mail.todo} still to do` : null,
+    mail.oldest === null ? null : `oldest ${ageOf(Math.max(0, Date.now() - Date.parse(mail.oldest)))} ago`,
+  ].filter((part) => part !== null);
+  const line = parts.length === 0 ? null : `Messages for the PM: ${parts.join(" · ")}`;
+  if (mail.alarm === null) {
+    return (
+      <div data-pm-mail="plain" className="mt-1.5 text-xs leading-snug text-slate-500">
+        <span aria-hidden>📨</span> {line}
+      </div>
+    );
+  }
+  return (
+    <Warn>
+      <span data-pm-mail="alarm" className="block">
+        <b className="block"><span aria-hidden>⚠</span> Too much for one thread</b>
+        {line !== null && <span className="block">{line}</span>}
+        <span className="block text-[11px] text-slate-500">Last hour: {mail.alarm.added} new, {mail.alarm.done} done</span>
+      </span>
+    </Warn>
   );
 }
 
@@ -2555,7 +2581,7 @@ export function NextLine({ text }: { text: string }) {
 const showsNext = (p: TaggedProgramme): boolean => p.need?.kind !== "stalled" && p.next !== null && p.status === `Next: ${p.next}`;
 
 /** One programme in the panel. */
-function ProgrammeCard({ p }: { p: TaggedProgramme }) {
+export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
   const dim = filter.key !== null && filter.key !== p.key;
@@ -2606,7 +2632,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
       {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
-      {(p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
+      {p.mail != null ? <PmMail mail={p.mail} /> : (p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />
@@ -2881,10 +2907,10 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
 /** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
-function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[]; needsYou: number }) {
+export function PhoneProgrammes({ list, needsYou, startOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; startOpen?: boolean }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
@@ -2924,6 +2950,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <AutonomyChip p={p} />
                   </div>
                 )}
+                {p.mail != null && <PmMail mail={p.mail} />}
                 <SprintersSection p={p} />
                 <div className="mt-2 flex gap-2">
                   <PmThread p={p} big />
@@ -2935,7 +2962,8 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
             {working.map((p) => {
               const c = colourOf(scope.projects.get(p.project)?.index ?? 0);
               return (
-                <div key={p.key} className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                <div key={p.key} className="mb-2 rounded-lg border border-slate-200 bg-white p-2">
+                  <div className="flex items-center gap-2">
                   {scope.several && <span className={`size-2 flex-none rounded-full ${c.dot}`} />}
                   <button type="button" data-opens-details onClick={() => goProgramme(p.key)} className="min-w-0 flex-1 cursor-pointer text-left">
                     <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
@@ -2949,6 +2977,8 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   </button>
                   <PmThread p={p} icon />
                   <OnlyThese p={p} icon />
+                  </div>
+                  {p.mail != null && <PmMail mail={p.mail} />}
                 </div>
               );
             })}
