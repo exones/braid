@@ -19,7 +19,7 @@ const { wakeMessage }: any = await load("../../dist/board/wake.js");
 
 const HANDLE = /^[a-z]+-[a-z]+-[a-z0-9]{4}$/;
 const handleIn = (out: string): string => /^(\S+)/.exec(out)?.[1] ?? assert.fail(`no handle in: ${out}`);
-const tip = (root: string): string => git(root, "rev-parse", "braid-requests");
+const tip = (root: string): string => git(root, "rev-parse", "braid-records");
 
 /** Rewrites request files on the branch as a race or an older braid would have left them (`words` set, or removed). */
 function rewrite(root: string, change: Record<string, string | null>): void {
@@ -94,7 +94,7 @@ test("new requests get words unique among the open ones, stored on the record; t
   assert.match(handle, HANDLE);
   const r = R.loadRecord(w.root).requests[0];
   assert.equal(R.handleOf(r), handle);
-  assert.equal(JSON.parse(git(w.root, "show", `braid-requests:requests/${r.code}.json`)).words, r.words);
+  assert.equal(JSON.parse(git(w.root, "show", `braid-records:requests/${r.code}.json`)).words, r.words);
   assert.equal(handle, `${r.words.replace(" ", "-")}-${r.code.slice(2)}`);
   // Many open at once: no two share their words.
   for (let i = 0; i < 6; i++) {

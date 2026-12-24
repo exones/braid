@@ -22,11 +22,13 @@ import { LIMIT_KEY, type LimitPush } from "./steer.js";
 import type { T3 } from "./t3.js";
 import { busy, watched, type Watched } from "./valve.js";
 import type { Waker } from "./wake.js";
-import { inState, isNote, openWork, readThreshold, shortAgain, threadFile, workText, WORKLIST_MESSAGE, type Entry, type Line, type Worklist, type WorklistStore } from "./worklist.js";
+import { inState, isNote, messagesIn, NEWS_MESSAGE, openWork, readThreshold, shortAgain, threadFile, unnamedNews, workText, WORKLIST_MESSAGE, type Entry, type Line, type Worklist, type WorklistStore } from "./worklist.js";
 
 const AT_ONCE = 4;
 const PER_REFRESH = 25;
 const HOUR_MS = 60 * 60_000;
+/** News the thread heard nothing of for this long gets a message of its own. */
+const NEWS_MS = 2 * HOUR_MS;
 const DAY_MS = 24 * HOUR_MS;
 /** After this many refreshes without a worklist message to be found in the queue the log names the thread. */
 const LOST_TRIES = 3;
@@ -115,7 +117,7 @@ export function queueSweeper(o: SweepOptions): Waker {
     const many = limit !== null && waiting.filter(sweepable).length > limit;
     const odd = waiting.find((m) => m.writer === "agent" && m.odd !== null);
     if (odd !== undefined) {
-      say(`an agent's message with \`${odd.odd}\` stays in the queue: only plain text is moved to the worklist`, `odd ${odd.odd ?? ""}`);
+      say(`an agent's message stays in the queue and wasn't moved to the worklist: T3 gives its \`${odd.odd}\` as not that of a plain message. The thread reads it as usual, nothing to do; if no message is ever moved, T3 has changed and braid needs an update`, `odd ${odd.odd ?? ""}`);
     }
 
     /** The lane of messages now, read anew; null when it can't be. */
@@ -123,8 +125,8 @@ export function queueSweeper(o: SweepOptions): Waker {
       const view = o.queue(true);
       return view === null ? null : (waitingIn(view, thread)?.messages.filter((m) => m.lane === "message") ?? []);
     };
-    const send = async (): Promise<string | null> => {
-      const out = (await client.callTool("t3_thread_send", { threadId: thread, message: WORKLIST_MESSAGE, mode: "queue" })) as { runId?: unknown } | null;
+    const send = async (message = WORKLIST_MESSAGE): Promise<string | null> => {
+      const out = (await client.callTool("t3_thread_send", { threadId: thread, message, mode: "queue" })) as { runId?: unknown } | null;
       return typeof out?.runId === "string" && out.runId !== "" ? out.runId : null;
     };
 
@@ -265,7 +267,7 @@ export function queueSweeper(o: SweepOptions): Waker {
 
     /** The sweep has ended: one worklist message stays, the first in line; entries nobody was told of get one. */
     const finish = async (waited: readonly WaitingMessage[]): Promise<void> => {
-      if (inState(list, "open").length === 0 && waited.filter((m) => isNote(m, list)).length < 2) {
+      if (messagesIn(list, "open").length === 0 && waited.filter((m) => isNote(m, list)).length < 2) {
         return;
       }
       const rows = lane();
@@ -276,7 +278,7 @@ export function queueSweeper(o: SweepOptions): Waker {
       for (const extra of notes.slice(1)) {
         await client.callTool("t3_queue", { action: "cancel", threadId: thread, queuedRunId: extra.run }).catch((error: unknown) => say(`a second worklist message couldn't be cancelled (${why(error)}); trying again at each refresh`, "second"));
       }
-      const newest = Math.max(-1, ...inState(list, "open").map((e) => e.opened));
+      const newest = Math.max(-1, ...messagesIn(list, "open").map((e) => e.opened));
       if (newest < 0) {
         return;
       }
@@ -308,6 +310,36 @@ export function queueSweeper(o: SweepOptions): Waker {
       unnoted.delete(thread);
     };
 
+    /** News nothing named for 2 hours: one message, when the thread is idle and no worklist message waits. */
+    const tellNews = async (): Promise<void> => {
+      const due = unnamedNews(list);
+      const since = Math.min(...due.map((e) => Date.parse(e.news?.since ?? "") || 0));
+      if (due.length === 0 || at.getTime() - since < NEWS_MS || resting(w, good) || busy(good.t3.states?.get(thread)) || at.getTime() - (unnoted.get(thread) ?? -Infinity) < HOUR_MS) {
+        return;
+      }
+      const rows = lane();
+      if (rows === null || rows.some((m) => isNote(m, list))) {
+        return;
+      }
+      // Held back an hour unless it is noted: an answer lost on the way may hide a message T3 has.
+      unnoted.set(thread, at.getTime());
+      let run: string | null;
+      try {
+        run = await send(NEWS_MESSAGE);
+      } catch (error) {
+        say(`the news message couldn't be sent (${why(error)}); trying again`, "news");
+        if (!(error instanceof McpError && error.kind === "unreachable")) {
+          unnoted.delete(thread);
+        }
+        return;
+      }
+      list = await store.change(thread, () => [
+        { kind: "note", run, at: now, role: w.kind, who: w.who },
+        { kind: "named", runs: due.map((e) => e.run), at: now },
+      ]);
+      unnoted.delete(thread);
+    };
+
     const sweep = async (mine: () => void): Promise<void> => {
       list = await restore(root, w, good, store.read(thread), at);
       if (inState(list, "taking").length === 0) {
@@ -325,11 +357,12 @@ export function queueSweeper(o: SweepOptions): Waker {
         unfinished.delete(thread);
         if (!pending.has(thread)) {
           await finish(waiting);
+          await tellNews();
         }
       }
     };
     // Most threads have nothing to sweep: no lock for them.
-    const due = many || inState(list, "taking").length + inState(list, "open").length > 0 || missingOf(thread, list).length > 0 || waiting.filter((m) => isNote(m, list)).length > 1;
+    const due = many || inState(list, "taking").length + messagesIn(list, "open").length + unnamedNews(list).length > 0 || missingOf(thread, list).length > 0 || waiting.filter((m) => isNote(m, list)).length > 1;
     if (!due) {
       pending.delete(thread);
       unfinished.delete(thread);

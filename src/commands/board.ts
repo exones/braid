@@ -30,6 +30,7 @@ import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSourc
 import { reminder } from "../board/remind.js";
 import { userFirst } from "../board/userfirst.js";
 import { queueSweeper } from "../board/sweep-queue.js";
+import { newsBox } from "../board/news.js";
 import { swampMark, worklistStore, type WorklistStore } from "../board/worklist.js";
 import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, type RunsSource } from "../usage/t3queue.js";
 import { snoozeTeller } from "../board/snoozetell.js";
@@ -139,7 +140,7 @@ export interface Sources {
   accepted?(github: Github, lifecycle: ReadSignals["lifecycle"]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
-  /** Fetches `braid-requests` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
+  /** Fetches `braid-records` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
   fetchRequests?(): Promise<unknown>;
   /** The plans of the project's programmes (`pm/*` branches); absent: none. A failed read gives none. */
   plans?(): Promise<PlanRead[]>;
@@ -1703,8 +1704,9 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
   const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
   const queue = queuesWhile(() => (signedIn?.client() ?? null) !== null, queues);
-  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const worklist = run.worklist ?? (run.t3 === undefined ? { store: worklistStore(), runs: t3RunsSource } : null);
+  const news = worklist === null ? null : newsBox(worklist.store, () => (signedIn?.client() ?? null) !== null && queue() !== null);
+  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null }, ...(news === null ? {} : { news }) });
   const swamped = worklist === null ? undefined : (thread: string): string | null => {
     const view = queue();
     if (view === null) {
@@ -1724,7 +1726,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue, (thread) => (swamped?.(thread) ?? null) !== null), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), ...(worklist === null ? [] : [queueSweeper({ mcp: () => signedIn?.client() ?? null, queue, runs: worklist.runs, store: worklist.store, ...(run.notifier === undefined ? { push: (root, p) => pusherOf(root)(p) } : {}) })]), tidier({ mcp: () => signedIn?.client() ?? null })),
+        wake: steps(...(news === null ? [] : [news.watch]), doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue, (thread) => (swamped?.(thread) ?? null) !== null), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), ...(worklist === null ? [] : [queueSweeper({ mcp: () => signedIn?.client() ?? null, queue, runs: worklist.runs, store: worklist.store, ...(run.notifier === undefined ? { push: (root, p) => pusherOf(root)(p) } : {}) })]), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
         ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),

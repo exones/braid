@@ -1,6 +1,6 @@
 // The board's wake (0071/A, docs/board.md "Wakes"): at each refresh of a running board, every open request whose "done when"
 // holds (`pr:`, `braid:`, `time:`, checked by `conditionEnding` in src/braids/requests.ts, as `braid requests` checks them)
-// is closed on `braid-requests`, and its asking thread gets one `t3 thread send`. A request whose asking braid is held or
+// is closed on `braid-records`, and its asking thread gets one `t3 thread send`. A request whose asking braid is held or
 // paused is left open until it resumes.
 //
 // Exactly once, with no state of its own: the wake is sent first and the ending recorded after it, so the `met` event is the
@@ -427,7 +427,11 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         },
         lost: () => void going.delete(answer),
       };
-      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check, about: r.code }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      // The PM that only forwarded it has nothing to do while the asking thread gets the answer: news (0196/C). A handover's
+      // answer may be its merge, so that stays a message.
+      const relayed = reader === "follower" && now.forwarded !== undefined && now.kind !== "review" && now.thread !== null && !overPm(now) && !owed(now, "asker")?.failed;
+      const news = relayed ? { about: `request ${r.code}`, braid: programmeOf(now.id) === null ? now.id.slice(0, 4) : null } : undefined;
+      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check, about: r.code, ...(news === undefined ? {} : { news }) }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
         // and until then it is asked again at each refresh.

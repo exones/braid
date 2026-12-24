@@ -67,6 +67,14 @@ export const waitingIn = (view: QueueView | null | undefined, thread: string): T
 /** The fields of a plain message and of its run. Any other one with a value makes the message `odd`: it isn't understood, so it isn't moved. */
 const PLAIN_MESSAGE = new Set(["createdBy", "creationSource", "senderThreadId", "id", "threadId", "runId", "nodeId", "role", "text", "streaming", "createdAt", "updatedAt", "followsThreadSelection"]);
 const PLAIN_RUN = new Set(["id", "threadId", "ordinal", "providerInstanceId", "modelSelection", "providerThreadId", "userMessageId", "rootNodeId", "activeAttemptId", "status", "queuePosition", "requestedAt", "explicitQueue", "queueHeld"]);
+/**
+ * What each field that says who wrote a message, what it is and how it waits holds in an agent's plain one, from T3's schema and
+ * what was seen; `undefined`: T3 may leave it out. Missing or anything else makes the message `odd`: only what is positively known
+ * is moved.
+ */
+const KNOWN_MESSAGE: Readonly<Record<string, readonly unknown[]>> = { createdBy: ["agent"], creationSource: ["mcp"], role: ["user"], streaming: [false] };
+const KNOWN_RUN: Readonly<Record<string, readonly unknown[]>> = { queueHeld: [undefined, false], explicitQueue: [undefined, true] };
+const unknownField = (fields: Record<string, unknown>, known: Readonly<Record<string, readonly unknown[]>>): string | null => Object.entries(known).find(([name, values]) => !values.includes(fields[name]))?.[0] ?? null;
 const empty = (v: unknown): boolean => v === null || v === false || (Array.isArray(v) && v.length === 0);
 
 const fieldsOf = (payload: unknown): Record<string, unknown> => JSON.parse(String(payload)) as Record<string, unknown>;
@@ -90,6 +98,7 @@ export function readT3Queue(dbPath: string): QueueResult {
       const runFields = fieldsOf(row.runPayload);
       const place = runFields["queuePosition"];
       const list = lists.get(stable(thread)) ?? [];
+      const messageFields = fieldsOf(row.messagePayload);
       list.push({
         run,
         at,
@@ -98,7 +107,7 @@ export function readT3Queue(dbPath: string): QueueResult {
         text,
         sender: str(sender) ? sender : null,
         position: typeof place === "number" ? place : null,
-        odd: createdBy === "user" ? "createdBy" : oddField(runFields, PLAIN_RUN) ?? oddField(fieldsOf(row.messagePayload), PLAIN_MESSAGE),
+        odd: unknownField(messageFields, KNOWN_MESSAGE) ?? unknownField(runFields, KNOWN_RUN) ?? oddField(runFields, PLAIN_RUN) ?? oddField(messageFields, PLAIN_MESSAGE),
       });
       lists.set(stable(thread), list);
     }
