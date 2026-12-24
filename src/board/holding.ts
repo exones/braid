@@ -53,6 +53,8 @@ export interface GoReply {
   readonly limits: readonly string[];
   /** Braids another hold keeps held: no go text went for them (0086/F). */
   readonly stillHeld: readonly string[];
+  /** Released braids that are Done or Dropped: no go text went for them (0190/N); absent when none is. */
+  readonly finished?: readonly string[];
   /** Where each released braid of a programme stands in its line (0171); absent when none is. */
   readonly line?: readonly GoPlace[];
   /** What the board's toast says of them. */
@@ -179,6 +181,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   // Any release tells a never started braid to start nothing, and wakes nobody for a Done or Dropped one (0182, 0190/N).
   const idle = backlog ? new Map<string, "done" | "unstarted">() : idleBraids(root, released.map((p) => p.braid), gh);
   const gone = released.filter((p) => !holds(p) && idle.get(p.braid) !== "done");
+  const over = released.filter((p) => !holds(p) && idle.get(p.braid) === "done").map((p) => p.braid);
   const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
@@ -269,7 +272,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   }
   const fyi = reportUnreached(root, { failed, viaCoordinator: via });
   const said = line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)).join(" · ");
-  return { ok: true, ...(line.length === 0 ? {} : { line, text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
+  return { ok: true, ...(over.length === 0 ? {} : { finished: over }), ...(line.length === 0 ? {} : { line, text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**

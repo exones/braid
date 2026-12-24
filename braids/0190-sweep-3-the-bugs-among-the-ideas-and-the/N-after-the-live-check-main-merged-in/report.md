@@ -6,7 +6,7 @@
 - A held or waiting sprinter in the programme details says its "held by … since …" or "waits on …" once, under the title. The state beside it is one word (`⏸ held`, `⏳ waiting`), so it no longer squeezes the title at 390 px. The card is unchanged.
 - A programme hold with no start time: the banner reads "`old` is held (start time not recorded)", with no "by …".
 - The wake of a changed answer, and the go text, name the braid: "Braid 0101 is back in the queue of pm/demo at place 1." (or "could not be put back").
-- Releasing the own hold of a Done or Dropped braid sends no go text, from the command or the board's Go. One condition in `sendGo`.
+- Releasing the own hold of a Done or Dropped braid sends no go text, from the command or the board's Go. One condition in `sendGo`. The command's output says why: "finished (Done or Dropped), so nobody is told to go on: 0011".
 
 ## The merge
 
@@ -25,14 +25,15 @@ A slip on the way: my first conflict resolution was a `node -e` script that ran 
 
 ## Docs
 
-- Updated: `docs/board.md` (What a release says, Go goes back to the line), `docs/cli.md` (the `braid release` row).
+- Updated: `docs/board.md` (What a release says, Go goes back to the line, Times: the banner is the exception to "since: not recorded"; no other doc makes that claim, searched `rg "not recorded" docs`), `docs/cli.md` (the `braid release` row).
 - Checked, unchanged: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, the help text in `src/cli.ts`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
 ## Validation
 
 `npm run typecheck` passes. No test ran on this PC; CI's full suite is the proof of the new and changed tests.
 
-For later items: none
+For later items:
+- A hold text still being sent when a Done braid is released can still be followed by a go: `lateGo` (`src/board/released.ts`) skips only Dropped braids, and the board uses it after such a send (`goAfter`, `src/board/steerer.ts`). Older than this item; found by reading the code, not reproduced.
 Needs the user: none
 
 ## Impact
