@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T09:30:08.880Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T09:31:11.028Z",
+      "by": "pm",
+      "text": "Neither A nor B: raise the lowest Node 24 to 24.18.0, so there is no exception to accept and no extra guard to build.\nWhy: 24.18.0 (2026-06-23) ships npm 11.16.0, the lowest npm bundled with a Node 24 release that knows strict-allow-scripts and allow-remote (checked in the published settings list of @npmcli/config for npm 11.12.1 and 11.13.0: neither known; 11.16.0, 11.17.0, 11.19.0: both known). 24.15 to 24.17 ship 11.12.1 or 11.13.0.\nThat is only the settings' presence, not that they are enforced: the three tests of the install rules and the whole suite must pass on exactly 24.18.0, on Windows and Ubuntu, before the strand merges. If one of the three fails there, take the lowest later 24 release where they pass (24.24.0 is known to pass) and tell me the number; don't fall back to A.\nChange with it: engines, the floor jobs, AGENTS.md's range, the docs. Remove the docs' part on what npm 11.12.1 doesn't enforce, except one line that the rules need npm 11.16 or later, for someone who installed another npm. The advice stays: use a current 24 or 26.\nFrom the review, also add nodejs/node#64833 (lost test results on 26 too) to \"For later items\".\n0100/D and #778: #778 is with the user for the merge since this morning. If it isn't in main when 0100/H merges, 0100/D does not wait: two files with one added check each are a small conflict; merge main in when #778 lands. No need to ask me again.",
+      "reason": "a floor of Node 24.18.0, because its npm knows all the install rules and nothing has to be accepted, instead of accepting the gap (A) or an installer guard with another round (B)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T09:31:11.028Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
