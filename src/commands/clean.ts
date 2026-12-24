@@ -8,6 +8,7 @@
 // finished planning (`plan-*`) and PM plan (`pm-*`, only a done or stopped programme's; the `pm/` branch stays) worktrees by the same rules (0159/D),
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
+import { requireAnswered } from "../board/ghfailure.js";
 import { finished } from "../braids/brief.js";
 import { GIT_MAX_BUFFER, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
@@ -784,6 +785,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     if (w.github.status.state !== "ok") {
       throw new UsageError(`GitHub could not be read (${w.github.status.reason}); merged PRs can't be told, nothing was cleaned`);
     }
+    requireAnswered(w.github);
     const braidBranch = w.refs.find((r) => r.number === number && r.letter === null);
     const items = [
       { id: number, letter: null as string | null, card: w.card },

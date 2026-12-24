@@ -5,7 +5,7 @@ import type { Said } from "./commands/inbox.js";
 import { UsageError } from "./commands/usage-error.js";
 import { namesThread } from "./commands/thread-flags.js";
 import { eventKindOf } from "./trace/event-kind.js";
-import { changedNothing } from "./trace/nochange.js";
+import { changedNothing, oldCopyNote } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
 
 // Node prints "ExperimentalWarning: SQLite is an experimental feature" when `node:sqlite` loads (the trace commands do). That one warning is dropped;
@@ -181,7 +181,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     case "inbox":
       return (await import("./commands/inbox.js")).inboxCommand(root, args);
     case "ask": {
-      const out = (await import("./commands/requests.js")).askCommand(root, args);
+      const out = (await import("./commands/requests.js")).askCommand(root, args, { say: (text) => void process.stdout.write(text) });
       // 0162/B: a wait on another braid and a timed wait are braid wait now; the old forms still work and name it.
       const note = (await import("./commands/waitfor.js")).oldAskWait(args);
       return note === null ? out : { stdout: out, stderr: `${note}\n` };
@@ -810,6 +810,10 @@ async function main(argv: readonly string[]): Promise<void> {
   let failed = false;
   try {
     await dispatchMain(argv);
+    const note = oldCopyNote();
+    if (note !== null) {
+      process.stderr.write(`${note}\n`);
+    }
   } catch (error) {
     failed = true;
     throw error;

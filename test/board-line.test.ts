@@ -324,13 +324,15 @@ test("a held braid that joins the line is told nothing", async () => {
   assert.equal(p.sends.length, 0);
 });
 
-test("a Go never queues a finished braid: a held Done or Dropped one is told nothing", async () => {
+test("a Go never queues a finished braid: a held Done or Dropped one has its hold cleared and is told nothing (0097/M, 0190/N)", async () => {
   for (const status of ["Done", "Dropped"]) {
     const p = programme();
     finish(p, status);
     hold(p.w.root, "0004");
     const out = await goAct(p, { braid: "0004" });
     assert.deepEqual([p.queueOf(), out.line], [[], undefined], status);
+    assert.equal(out.text, `0004 is ${status.toLowerCase()}: its hold is cleared, nothing to start`);
+    assert.deepEqual([heldNow(p), textTo(p, "co-0004")], [[], ""], status);
     // 0190/N: it got "Go on where you left off." before; a finished braid has nothing to go on with.
     assert.deepEqual([p.sends, out.finished], [[], ["0004"]], status);
   }

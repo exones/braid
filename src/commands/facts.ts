@@ -4,7 +4,7 @@ import { keyOfBranch, readGithub, runGh, runsOf, type GhRunner } from "../board/
 import { openCounts, SWEEP_DUE } from "../inbox/branch.js";
 import { decidedEntries } from "../braids/decided.js";
 import { catBatchSync } from "../braids/gitio.js";
-import { answeredRows, loadRecord } from "../braids/requests.js";
+import { answeredRows, loadRecord, type Request } from "../braids/requests.js";
 import { LOG_FILE } from "../braids/store.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
@@ -132,7 +132,7 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
   if (ref === null) {
     throw new UsageError(braidIdHint(rest[0] ?? "") ?? FACTS_USAGE);
   }
-  const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId, "facts") };
+  const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: itemBranch(root, itemId, "facts") };
   const { pr, item, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
   const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item === null ? " (no braid item found for this branch: no size check)" : ""}`;
   const gate = mergeGateLine(root, pr.baseRefName);
@@ -140,7 +140,7 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
 }
 
 /** The `Decided:` entries of the logs at `head` and the requests the user or the PM answered (from the record): the item's own, and for a braid's final PR (`whole`) those of its strands too, oldest first. */
-function decidedAt(root: string, head: string, item: Item, whole: boolean): string[] {
+function decidedAt(root: string, head: string, item: Item, whole: boolean, requests?: readonly Request[]): string[] {
   const names = lines(git(root, ["ls-tree", "-r", "--name-only", head, "--", item.folder]).stdout);
   const ids = new Map<string, string>([[item.folder, item.id]]);
   const dirOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));
@@ -157,7 +157,7 @@ function decidedAt(root: string, head: string, item: Item, whole: boolean): stri
     }
   }
   // The answers the user or the PM gave, from the request record; a braid's final PR takes its strands' too.
-  rows.push(...answeredRows(loadRecord(root).requests, (id) => id === item.id || (whole && id.startsWith(`${item.id}/`))));
+  rows.push(...answeredRows(requests ?? loadRecord(root).requests, (id) => id === item.id || (whole && id.startsWith(`${item.id}/`))));
   rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return rows.map((r) => `- ${r.at.slice(0, 10)} ${r.id}: ${r.text}`);
 }
@@ -195,7 +195,8 @@ function field(report: string, label: string): string | null {
   return new RegExp(`^\\**${label}:\\**\\s*(.+)$`, "mi").exec(report)?.[1]?.trim() ?? null;
 }
 
-export async function recapCommand(root: string, args: readonly string[], opts: { gh?: GhRunner } = {}): Promise<string> {
+/** `requests`: the whole record, when the caller has just read it (`braid handover`, 0097/H). */
+export async function recapCommand(root: string, args: readonly string[], opts: { gh?: GhRunner; requests?: readonly Request[] | undefined } = {}): Promise<string> {
   const m = args.length === 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(args[0] ?? "") : null;
   if (m === null) {
     throw new UsageError("usage: braid recap <id>  (a braid or strand id like 0014 or 0014/D)");
@@ -223,7 +224,7 @@ export async function recapCommand(root: string, args: readonly string[], opts: 
   const needsLine = [quiet ? null : `worker: ${worker}`, ...needs].filter((x) => x !== null).join("; ");
   const ui = /^labels:.*\bui\b/m.test(item?.brief ?? "");
   // The recorded decisions first; the report's own line follows them, and its placeholder shows only with neither.
-  const decided = item === null ? [] : decidedAt(root, pr.headRefOid, item, m[2] === undefined);
+  const decided = item === null ? [] : decidedAt(root, pr.headRefOid, item, m[2] === undefined, opts.requests);
   const choices = field(report, "Decisions");
   const decisions =
     decided.length === 0

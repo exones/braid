@@ -69,7 +69,7 @@ function setup() {
     await gate.flush(at);
   };
   const hold = (): unknown => holdBraid(w.root, "0002", { words: "stop", who: "user", waitsFor: null, thread: "", at: new Date() });
-  const release = (): Promise<unknown> => releaseCommand(w.root, ["0002"], { t3, gh: () => ({ status: 1, stdout: "", stderr: "offline" }) });
+  const release = (): Promise<unknown> => releaseCommand(w.root, ["0002"], { t3, gh: () => ({ status: 0, stdout: "[]", stderr: "" }) });
   /** The wakes a thread got; the release's own go texts are not wakes. */
   const wakes = (thread = ASKER): string[] => sent.filter((m) => m.thread === thread && !m.text.startsWith("Go from")).map((m) => m.text);
   return { w, code, name: Rec.handleOf(record()), record, answer, refresh, hold, release, wakes };

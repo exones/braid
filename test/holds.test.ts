@@ -60,7 +60,7 @@ function project(plan = planText()): string {
 }
 
 const stored = (root: string): any[] => (existsSync(pausesFile(root)) ? JSON.parse(readFileSync(pausesFile(root), "utf8")) : []);
-const quiet = { gh: () => ({ status: 1, stdout: "", stderr: "offline" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) };
+const quiet = { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) };
 /** `braid resume`, with no GitHub and a T3 that knows no thread. */
 const resume = (root: string, args: string[], o: object = {}): Promise<string> => resumeHoldCommand(root, args, { now: NOW, ...quiet, ...o });
 const holdsAt = (root: string, plans: unknown[], now = NOW): Map<string, any> => holdsWith(root, plans, [], now);

@@ -39,7 +39,7 @@ export function toast(text: string, err = false): void {
 }
 
 export function Toasts() {
-  const list = useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => toasts);
+  const list = useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => toasts, () => toasts);
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-[70] flex max-w-[min(440px,92vw)] flex-col gap-2">
       {list.map((t) => (
