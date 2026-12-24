@@ -1,0 +1,11 @@
+{
+  "id": "0100/C",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T02:10:33.525Z",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+      "branch": "braid/0100/C-the-cli-says-at-start-which-node-it"
+    }
+  ]
+}
