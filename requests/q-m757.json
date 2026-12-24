@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-24T06:15:29.389Z",
       "reason": "the user is asleep; forwarded with the 07:00 recap"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T06:01:05.812Z",
+      "by": "pm",
+      "text": "the PM read the four skill files and recommends merging PR #781 at 5b938a9e12fc804e5248670581376766eec27fbd · text only, no live check needed; works with the next install"
     }
   ]
 }
