@@ -450,7 +450,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   const view = pause.pauseView(r, clock.now);
   assert.equal(view.state, "due");
   assert.equal(view.text, `Paused: claude Session 2% left; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
-  assert.match(view.note, /^retried at each refresh · last try \d\d:\d\d · 1 of 2 agents reached$/);
+  assert.match(view.note, /^tried again at each refresh · last try \d\d:\d\d · 1 of 2 agents reached · a thread T3 says it can't find is given up after three tries, until the board restarts$/);
   failSend.clear();
   await b.tick();
   assert.deepEqual(t3b.resumes().filter((c) => c.args[2] === COORD).length, 1, "the coordinator is sent once");

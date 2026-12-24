@@ -9,7 +9,7 @@
 // programme: those still read as that programme's one hold, and its release clears them.
 import type { Hold, Plan } from "./plan.js";
 import { rowOf, type PlanSource, type SprinterLink } from "./sprinters.js";
-import { editPauses, editResumed, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
+import { editPauses, editResumed, knownPauses, loadPauses, NO_TIME, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
 import { loadLifecycle } from "./lifecycle.js";
 import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type PublicHold } from "./holdrecord.js";
 import { checkPublicText } from "./private-text.js";
@@ -181,8 +181,7 @@ export interface SwitchHold {
   readonly braids: readonly string[];
 }
 
-/** The run of a hold that says no time: `since` is then when it is read, so it can't name the run. */
-export const NO_TIME = "no time";
+export { NO_TIME };
 
 const holdsIt = (p: Pause): boolean => reasonOf(p) === "hold";
 /** A hold of the braid's own: no programme's and not Hold all's. */

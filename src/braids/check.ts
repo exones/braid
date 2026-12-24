@@ -1,7 +1,8 @@
+import { openBoxes } from "../commands/done.js";
 import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
-import { parseBrief, type Status } from "./brief.js";
+import { finished, parseBrief, type Brief, type Status } from "./brief.js";
 import { doneOn, lastMove, loadLifecycle, statusOf } from "./lifecycle.js";
 import { checkedFrom, evidenceFrom, impactCheckedFrom, impactProblem, isChecked, isImpactChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
@@ -21,10 +22,13 @@ interface Checked {
   readonly id: string;
   readonly status: Status;
   readonly related: readonly string[];
+  readonly dependencies: readonly string[];
   readonly autonomy: string | null;
+  /** Unticked boxes of a strand's or story's brief that has a report.md beside it. */
+  readonly open: readonly string[];
 }
 
-/** Validates one brief; returns its file name, `related` ids and preset, or null when it fails. From `proofsFrom` on, each Completion box needs its Proof: line, and a strand's or story's report (`reportChecked`; not a goal's own) its ## Impact. */
+/** Validates one brief; returns its file name, `related` ids, dependencies and preset, or null when it fails. From `proofsFrom` on, each Completion box needs its Proof: line, and a strand's or story's report (`reportChecked`, and no `kind:goal` label; not a goal's own) its ## Impact. */
 function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: string, errors: string[], reportChecked = true): Checked | null {
   const name = `${dir}/brief.md`;
   const text = tree.read(name);
@@ -35,35 +39,47 @@ function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: str
   if (isChecked(id, proofsFrom)) {
     errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "${box}" ${checkedFrom(proofsFrom)}`));
   }
-  const report = reportChecked && isImpactChecked(id, proofsFrom) ? tree.read(`${dir}/report.md`) : null;
-  const impact = report === null ? null : impactProblem(report);
+  let brief: Brief | null = null;
+  let broken: string | null = null;
+  try {
+    brief = parseBrief(text, name, id);
+  } catch (error) {
+    if (!(error instanceof FormatError)) {
+      throw error;
+    }
+    broken = `${error.file}: ${error.message}`;
+  }
+  // A goal with no strand folder yet is still a goal: its own report isn't a strand's or story's.
+  const report = reportChecked && !(brief?.labels.includes("kind:goal") ?? false) ? tree.read(`${dir}/report.md`) : null;
+  const impact = report === null || !isImpactChecked(id, proofsFrom) ? null : impactProblem(report);
   if (impact !== null) {
     errors.push(`${dir}/report.md: ${impact} ${impactCheckedFrom(proofsFrom)}`);
   }
-  try {
-    const brief = parseBrief(text, name, id);
-    return { name, id, status: brief.status, related: brief.related, autonomy: brief.autonomy };
-  } catch (error) {
-    if (error instanceof FormatError) {
-      errors.push(`${error.file}: ${error.message}`);
-      return null;
-    }
-    throw error;
+  if (brief === null) {
+    errors.push(broken ?? `${name}: unreadable`);
+    return null;
   }
+  const open = report !== null && isChecked(id, proofsFrom) ? openBoxes(text) : [];
+  return { name, id, status: brief.status, related: brief.related, dependencies: brief.dependencies, autonomy: brief.autonomy, open };
 }
 
 /**
- * A `related` id found in no source (working tree, braid and strand branches, `plan/` branches) is a
- * warning, not an error: the braid it names may live on a branch this checkout hasn't fetched.
+ * A `related` or dependency id found in no source (working tree, braid and strand branches, `plan/` branches) is a
+ * warning, not an error: the item it names may live on a branch this checkout hasn't fetched. A finished item's
+ * dependencies are left alone: they hold nothing.
  */
-function relatedWarnings(root: string, all: readonly Checked[]): string[] {
-  const links = all.filter((link) => link.related.length > 0);
+function linkWarnings(root: string, all: readonly Checked[]): string[] {
+  const local = new Set(all.map((c) => c.id));
+  const links = all.flatMap((c) => [
+    ...c.related.map((id) => ({ name: c.name, id, what: "related braid" })),
+    ...(finished(c.status) ? [] : c.dependencies.filter((id) => !local.has(id)).map((id) => ({ name: c.name, id, what: "dependency" }))),
+  ]);
   if (links.length === 0) {
     return [];
   }
   let known: Set<string>;
   try {
-    known = new Set(loadKnownBraids(root).map((b) => b.number));
+    known = new Set(loadKnownBraids(root).flatMap((b) => [b.number, ...b.strands.map((s) => s.brief.id)]));
   } catch (error) {
     // A malformed brief in the working tree is already an error of its own.
     if (error instanceof FormatError) {
@@ -71,17 +87,55 @@ function relatedWarnings(root: string, all: readonly Checked[]): string[] {
     }
     throw error;
   }
-  return links.flatMap(({ name, related }) =>
-    related
-      .filter((id) => !known.has(id))
-      .map((id) => `${name}: related braid ${id} is not in the working tree or on any braid or plan/ branch here (fetch, or check the id)`),
-  );
+  return links
+    .filter(({ id }) => !known.has(id))
+    .map(({ name, id, what }) => `${name}: ${what} ${id} is not in the working tree or on any braid or plan/ branch here (fetch, or check the id)`);
+}
+
+/** Dependencies that go round in a circle, one warning per circle found: none of its items can ever start. A Done item releases its dependants, so it breaks one; a circle of finished items holds nothing. */
+function circleWarnings(all: readonly Checked[]): string[] {
+  const open = new Map(all.filter((c) => c.status !== "Done").map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  const path: string[] = [];
+  const warnings: string[] = [];
+  const walk = (id: string) => {
+    const item = open.get(id);
+    const at = path.indexOf(id);
+    if (at >= 0) {
+      if (path.slice(at).every((member) => finished(open.get(member)?.status ?? "Done"))) {
+        return;
+      }
+      warnings.push(`${item?.name}: dependencies go in a circle: ${[...path.slice(at), id].join(" -> ")} (none of them can start: change a dependency)`);
+      return;
+    }
+    if (item === undefined || seen.has(id)) {
+      return;
+    }
+    path.push(id);
+    item.dependencies.forEach(walk);
+    path.pop();
+    seen.add(id);
+  };
+  open.forEach((_, id) => walk(id));
+  return warnings;
+}
+
+/**
+ * Unticked boxes beside a finished report (`braid accept` refuses them later, with the same `openBoxes`): a warning while
+ * the item isn't finished, by its stored status, and with `record` by what the record on braid-requests says.
+ */
+function boxWarnings(root: string, all: readonly Checked[], record: boolean): string[] {
+  const open = all.filter((c) => c.open.length > 0);
+  const life = record && open.length > 0 ? loadLifecycle(root) : null;
+  return open
+    .filter((c) => !finished(life === null ? c.status : statusOf(c.status, life.get(c.id), null).status))
+    .map((c) => `${c.name}: report.md is written but the brief has unticked boxes (tick each one proved; braid accept refuses them): ${c.open.join("; ")}`);
 }
 
 /**
  * Validates every brief under `<root>/braids`, like `loadBraids` but without stopping
  * at the first problem. A missing `braids/` folder is a clean result. `tree` is where the
- * files are read from; `related: false` leaves out the `related` warnings, which read every branch; `record: true` adds
+ * files are read from; `related: false` leaves out the `related` and unknown-dependency warnings, which read every branch; `record: true` adds
  * the briefs behind their record (`behindRecord`), which reads `braid-requests` (`braid check` does; the board reads the record itself),
  * and a stored Done of a started item the record has no Done for (`doneNotCarried`). Offline: no GitHub.
  */
@@ -149,7 +203,7 @@ export function checkBraids(
     }
   }
   const presets = presetProblems(root, tree, links);
-  const warnings = related ? relatedWarnings(root, links) : [];
+  const warnings = [...(related ? linkWarnings(root, statuses) : []), ...circleWarnings(statuses), ...boxWarnings(root, statuses, record)];
   return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...(record ? reservedElsewhere(root, folders) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
 }
 

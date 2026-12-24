@@ -155,3 +155,13 @@ test("an unexpected failure shows its own message, and its stack only with BRAID
   assert.deepEqual([plain.status, plain.stderr], [5, "error: boom\n"]);
   assert.match(run({ BRAID_STACK: "1" }).stderr, /^error: boom\nError: boom\n\s+at /);
 });
+
+test("launch checks --thread too when --child is given, and reports each (0cxt)", async () => {
+  const args = ["0001", "--role", "sprinter", "--child", FULL, "--thread", BARE];
+  await assert.rejects(checkThread("launch", args, {}, t3([FULL]).lookup), new RegExp(`--thread ${BARE}: T3 has no such thread; did you mean ${FULL}\\?`));
+  const s = t3([FULL, `mcp:launch:${"a".repeat(64)}`]);
+  assert.equal(await checkThread("launch", ["0001", "--child", FULL, "--thread", `mcp:launch:${"a".repeat(64)}`], {}, s.lookup), null);
+  assert.equal(s.asked.length, 2);
+  const both = await checkThread("launch", ["0001", "--child", BARE, "--thread", BARE], {}, silent);
+  assert.match(both ?? "", /^warning: --child .*\nwarning: --thread /);
+});

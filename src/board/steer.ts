@@ -154,9 +154,15 @@ export interface GoLine {
 
 /** The coordinator's go text for a braid that is back in its programme's line: it starts nothing until the PM's continue (0171). */
 export function goLineText(braid: string, line: GoLine, who: string | undefined): string {
-  const at = line.place === null ? `It could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `It is back in the queue of pm/${line.slug} at place ${line.place}.`;
-  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. ${at} Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
+  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. ${backInLine(line)}`;
 }
+
+/** What a coordinator of a braid back in its programme's line does. */
+export function backInLine(line: GoLine): string {
+  const at = line.place === null ? `Braid ${line.braid} could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `Braid ${line.braid} is back in the queue of pm/${line.slug} at place ${line.place}.`;
+  return `${at} Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
+}
+
 
 /** What the PM's go text says of the line: the braids the Go moved (the line changed), those that keep their place, those it could not place. */
 function lineNote(lines: readonly GoLine[]): string {
