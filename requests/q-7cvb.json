@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-24T07:26:17.757Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T07:27:30.428Z",
+      "by": "pm",
+      "text": "A: merge #789 at ba00e9152fa78cc0eb15597c734615fd4b41673d into the braid branch.",
+      "reason": "merge at this size, because half of the added lines are tests, the scope was agreed and two reviews and CI passed, instead of cutting tests to meet an estimate"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T07:27:30.429Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
