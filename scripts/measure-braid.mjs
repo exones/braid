@@ -192,7 +192,7 @@ function run(o) {
       format: 1,
       startedAt: new Date().toISOString(),
       host: { platform: process.platform, release: os.release(), cpus: os.cpus().length, node: process.version, git: git(repo, "--version") },
-      repo: { path: o.flags.has("--fixture") ? `<generated fixture, scale ${o.scale ?? 1}, seed ${o.seed ?? 1}>` : repo, head: git(repo, "rev-parse", "HEAD"), branches: Object.fromEntries(git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", "refs/remotes/origin/main", "refs/remotes/origin/braid-inbox", "refs/remotes/origin/braid-requests").split("\n").filter(Boolean).map((l) => l.split(" "))) },
+      repo: { path: o.flags.has("--fixture") ? `<generated fixture, scale ${o.scale ?? 1}, seed ${o.seed ?? 1}>` : repo, head: git(repo, "rev-parse", "HEAD"), branches: Object.fromEntries(git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", "refs/remotes/origin/main", "refs/remotes/origin/braid-inbox", "refs/remotes/origin/braid-records").split("\n").filter(Boolean).map((l) => l.split(" "))) },
       settings: { runs, warmup, slowAfterS: slowAfter / 1000, slowRuns, timeoutS, isolatedHome: isolate, threshold: Number(o.threshold ?? 0.1), bound: Number(o.bound ?? 0.05), braid: o.braid ?? "0150", pr: o.pr ?? "456" },
       builds: Object.fromEntries(builds.map((b) => [b.label, { cli: b.cli, version: runOnce(b.cli, ["--version"], repo, env, 60).stdout.trim(), commit: `${buildCommit(path.dirname(path.dirname(b.cli))) || git(path.dirname(path.dirname(b.cli)), "rev-parse", "--short", "HEAD")}${git(path.dirname(path.dirname(b.cli)), "status", "--porcelain", "--", "src") === "" ? "" : "+uncommitted src"}` }])),
       readiness: { start, rounds: [] },

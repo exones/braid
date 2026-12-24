@@ -46,8 +46,8 @@ function write(root: string, number: string, text: string, ...args: string[]): s
   return handoffCommand(root, [number, "--file", file, ...args], root, {});
 }
 
-const onRecord = (w: World, number: string): string[] => git(w.root, "--git-dir", w.remote, "ls-tree", "-r", "--name-only", "braid-requests", "--", `handoffs/${number}/`).split("\n").filter((l) => l !== "").map((p) => p.slice(p.lastIndexOf("/") + 1));
-const recordText = (w: World, number: string, name: string): string => w.show("braid-requests", `handoffs/${number}/${name}`);
+const onRecord = (w: World, number: string): string[] => git(w.root, "--git-dir", w.remote, "ls-tree", "-r", "--name-only", "braid-records", "--", `handoffs/${number}/`).split("\n").filter((l) => l !== "").map((p) => p.slice(p.lastIndexOf("/") + 1));
+const recordText = (w: World, number: string, name: string): string => w.show("braid-records", `handoffs/${number}/${name}`);
 
 /** An item whose PR is accepted at its head and handed over to the user. */
 async function handedOver(id: "0001" | "0002") {
@@ -76,9 +76,9 @@ for (const [what, id] of [["a story's PR", "0002"], ["a goal's final PR", "0001"
     const { w, head } = f;
     const local = git(w.root, "rev-parse", "HEAD");
     const out = write(w.root, id, "State: handed over.\nNext: wait for the merge.\n", "--moment", "limit", "--thread", COORDINATOR);
-    assert.match(out, new RegExp(`^Hand-off of ${id}: \\d{4}-\\d\\d-\\d\\dT\\d{6}Z-limit\\.md \\(handoffs/${id}/ on braid-requests, pushed\\)\n$`));
+    assert.match(out, new RegExp(`^Hand-off of ${id}: \\d{4}-\\d\\d-\\d\\dT\\d{6}Z-limit\\.md \\(handoffs/${id}/ on braid-records, pushed\\)\n$`));
     const logged = logEntry(w.root, w.root, [id, "Done: all. Next: the merge.", "--checkpoint", "--thread", WORKER], {});
-    assert.match(logged, new RegExp(`^Checkpoint of ${id}: \\S+Z-checkpoint\\.md \\(handoffs/${id}/ on braid-requests, pushed\\)\n${id}'s PR #${f.pr} is handed over \\(\\S+\\), so nothing was staged: `));
+    assert.match(logged, new RegExp(`^Checkpoint of ${id}: \\S+Z-checkpoint\\.md \\(handoffs/${id}/ on braid-records, pushed\\)\n${id}'s PR #${f.pr} is handed over \\(\\S+\\), so nothing was staged: `));
 
     assert.equal(onRecord(w, id).length, 2);
     assert.equal(git(w.root, "diff", "--cached", "--name-only"), "", "nothing staged");
@@ -133,7 +133,7 @@ test("a strand's log on the braid branch counts as that branch's while the braid
   assert.equal(Life.doneOn(Life.loadLifecycle(root).get("0001/A")), true, "a strand is Done by the final PR");
   const local = git(root, "rev-parse", "HEAD");
   assert.throws(() => logEntry(root, root, ["0001/A", "Found: x", "--commit"], {}), /--commit refused, nothing changed: 0001's PR #7 is handed over /);
-  assert.match(logEntry(root, root, ["0001/A", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0001\/A: \S+ \(handoffs\/0001\/ on braid-requests, pushed\)\n0001's PR #7 is handed over [^]*nothing was staged/);
+  assert.match(logEntry(root, root, ["0001/A", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0001\/A: \S+ \(handoffs\/0001\/ on braid-records, pushed\)\n0001's PR #7 is handed over [^]*nothing was staged/);
   assert.equal(git(root, "rev-parse", "HEAD"), local);
   assert.equal(git(root, "status", "--porcelain", "--", "braids"), "");
   assert.equal(f.w.headOf(f.branch), f.head);
@@ -176,7 +176,7 @@ test("a hand-off has its opening lines, names the previous one of either place, 
   const newest = H.newestHandoff(w.root, "0002");
   assert.equal(newest.name, "2026-12-24T101530Z-after-A.md");
   assert.equal(H.handoffThread(newest), COORDINATOR);
-  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0002 hand-off");
+  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-records"), "docs(record): 0002 hand-off");
   // Without --thread: the thread T3 runs the command in; without that, unknown.
   const file = join(scratch, "own.md");
   writeFileSync(file, "y\n");
@@ -188,7 +188,7 @@ test("a hand-off has its opening lines, names the previous one of either place, 
 
 test("braid handoff prints the newest of both places: only on the branch, only on the record, and in both", () => {
   const w = world();
-  assert.throws(() => handoffCommand(w.root, ["0002"]), /braid 0002 has no hand-off \(handoffs\/0002\/ on braid-requests, or braids\/0002-story\/handoffs\/ on /);
+  assert.throws(() => handoffCommand(w.root, ["0002"]), /braid 0002 has no hand-off \(handoffs\/0002\/ on braid-records, or braids\/0002-story\/handoffs\/ on /);
   // Only on the braid's branch, as written before.
   w.workerCommit("braid/0002-story", "braids/0002-story/handoffs/2026-12-03T1630Z-daily.md", "from the branch\n");
   git(w.root, "fetch", "-q", "origin");
@@ -196,7 +196,7 @@ test("braid handoff prints the newest of both places: only on the branch, only o
   // In both, the record's newer.
   at("2026-12-04T10:00:00.000Z", () => write(w.root, "0002", "from the record\n", "--moment", "limit"));
   const both = handoffCommand(w.root, ["0002"]);
-  assert.match(both, /^Read from: braid-requests {2}handoffs\/0002\/2026-12-04T100000Z-limit\.md\n\n# Hand-off 0002\n[^]*from the record\n$/);
+  assert.match(both, /^Read from: braid-records {2}handoffs\/0002\/2026-12-04T100000Z-limit\.md\n\n# Hand-off 0002\n[^]*from the record\n$/);
   assert.doesNotMatch(both, /from the branch/);
   // In both, the branch's newer.
   w.workerCommit("braid/0002-story", "braids/0002-story/handoffs/2026-12-05T0900Z-daily.md", "newer on the branch\n");
@@ -204,7 +204,7 @@ test("braid handoff prints the newest of both places: only on the branch, only o
   assert.match(handoffCommand(w.root, ["0002"]), /2026-12-05T0900Z-daily\.md\n\nnewer on the branch\n$/);
   // Only on the record.
   at("2026-12-04T10:00:00.000Z", () => write(w.root, "0001", "the goal's\n"));
-  assert.match(handoffCommand(w.root, ["1"]), /^Read from: braid-requests {2}handoffs\/0001\/2026-12-04T100000Z-hand-off\.md\n[^]*the goal's\n$/);
+  assert.match(handoffCommand(w.root, ["1"]), /^Read from: braid-records {2}handoffs\/0001\/2026-12-04T100000Z-hand-off\.md\n[^]*the goal's\n$/);
 });
 
 test("each item's newest checkpoint is printed below the hand-off, a later one too, also once the item is Done; it is never the newest hand-off", async () => {
@@ -254,7 +254,7 @@ test("a private text is refused with its words, kept in a local file, and the pr
   const f = await handedOver("0002");
   const { w } = f;
   const bad = "Ask Robinvale; the notes are in /home/someone/todo.md";
-  const tip = () => git(w.root, "--git-dir", w.remote, "rev-parse", "braid-requests");
+  const tip = () => git(w.root, "--git-dir", w.remote, "rev-parse", "braid-records");
   const cases: [string, RegExp, () => unknown, (args: string[]) => string][] = [
     ["limit", /send it with: braid handoff (.+) --file "(.+)"$/, () => write(w.root, "0002", `${bad}\n`, "--moment", "limit", "--thread", COORDINATOR), (args) => handoffCommand(w.root, args, w.root, {})],
     ["checkpoint", /send it with: braid log (.+) --file "(.+)"$/, () => logEntry(w.root, w.root, ["0002", bad, "--checkpoint", "--thread", WORKER], {}), (args) => logEntry(w.root, w.root, args, {})],
@@ -266,7 +266,7 @@ test("a private text is refused with its words, kept in a local file, and the pr
       said = error.message;
       return true;
     });
-    assert.match(said, /the text would be published on braid-requests and name a local path \(\/home\/someone\/todo\.md\) and this machine's user or host name \(Robinvale\)/);
+    assert.match(said, /the text would be published on braid-records and name a local path \(\/home\/someone\/todo\.md\) and this machine's user or host name \(Robinvale\)/);
     assert.equal(tip(), was, "nothing was sent");
     const [, args = "", kept = ""] = command.exec(said) ?? assert.fail(said);
     assert.ok(kept.startsWith(join(w.root, ".braid")), kept);
@@ -330,13 +330,13 @@ test("braid handoff says when the record couldn't be fetched or read, and what i
   w.workerCommit("braid/0002-story", "braids/0002-story/handoffs/2026-12-03T1630Z-daily.md", "from the branch\n");
   git(w.root, "fetch", "-q", "origin");
   at("2026-12-04T10:00:00.000Z", () => write(w.root, "0002", "from the record\n"));
-  assert.match(handoffCommand(w.root, ["0002"]), /^Read from: braid-requests /, "no note when both were read");
+  assert.match(handoffCommand(w.root, ["0002"]), /^Read from: braid-records /, "no note when both were read");
   git(w.root, "remote", "set-url", "origin", join(w.root, "no-such-remote"));
-  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-requests couldn't be fetched \(.+\); read from its copy here and .+, and a newer hand-off may exist\nRead from: braid-requests [^]*from the record\n$/);
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-records couldn't be fetched \(.+\); read from its copy here and .+, and a newer hand-off may exist\nRead from: braid-records [^]*from the record\n$/);
   // The branch's ref names something that is no commit.
-  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
-  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-requests"), `${git(w.root, "hash-object", "-w", "BRAID.md")}\n`);
-  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-requests can't be read \([^]+\); only braids\/0002-story\/handoffs\/ on .+ was read, and a newer hand-off may exist\nRead from: [^]*from the branch\n$/);
+  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-records");
+  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-records"), `${git(w.root, "hash-object", "-w", "BRAID.md")}\n`);
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-records can't be read \([^]+\); only braids\/0002-story\/handoffs\/ on .+ was read, and a newer hand-off may exist\nRead from: [^]*from the branch\n$/);
 });
 
 test("reads and writes of the record load no hand-off's text; a write that asks for one gets it", async () => {
@@ -367,10 +367,10 @@ test("reads and writes of the record load no hand-off's text; a write that asks 
 
 test("offline, or when the push is refused, the hand-off stays on the local record branch, the output says so, and the next write pushes it", () => {
   const w = world();
-  const localNames = () => git(w.root, "ls-tree", "-r", "--name-only", "refs/heads/braid-requests", "--", "handoffs/0002/").split("\n");
+  const localNames = () => git(w.root, "ls-tree", "-r", "--name-only", "refs/heads/braid-records", "--", "handoffs/0002/").split("\n");
   git(w.root, "remote", "set-url", "origin", join(w.root, "no-such-remote"));
   const offline = at("2026-12-24T10:00:00.000Z", () => write(w.root, "0002", "offline\n", "--moment", "limit"));
-  assert.match(offline, /^Hand-off of 0002: 2026-12-24T100000Z-limit\.md \(handoffs\/0002\/ on braid-requests, not pushed\)\nwarning: can't reach origin .*the next braid write pushes it/);
+  assert.match(offline, /^Hand-off of 0002: 2026-12-24T100000Z-limit\.md \(handoffs\/0002\/ on braid-records, not pushed\)\nwarning: can't reach origin .*the next braid write pushes it/);
   assert.deepEqual(localNames(), ["handoffs/0002/2026-12-24T100000Z-limit.md"]);
   assert.match(handoffCommand(w.root, ["0002"]), /offline\n$/, "it is read here meanwhile");
   git(w.root, "remote", "set-url", "origin", w.remote);
@@ -379,7 +379,7 @@ test("offline, or when the push is refused, the hand-off stays on the local reco
   mkdirSync(join(w.remote, "hooks"), { recursive: true });
   writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   assert.match(at("2026-12-24T10:05:00.000Z", () => write(w.root, "0002", "refused\n", "--moment", "limit")), /not pushed\)\nwarning: the push failed: /);
-  assert.equal(git(w.root, "ls-remote", w.remote, "refs/heads/braid-requests"), "");
+  assert.equal(git(w.root, "ls-remote", w.remote, "refs/heads/braid-records"), "");
   rmSync(hook);
   assert.match(at("2026-12-24T10:10:00.000Z", () => write(w.root, "0002", "online\n", "--moment", "limit")), /, pushed\)\n$/);
   assert.deepEqual(onRecord(w, "0002"), ["2026-12-24T100000Z-limit.md", "2026-12-24T100500Z-limit.md", "2026-12-24T101000Z-limit.md"]);
@@ -414,7 +414,7 @@ test("what braid handoff refuses: a strand, an unknown braid, a moment that is n
   refused(["0002", "--file", file, "--thread", "abc"], /--thread needs an id with at least 8 letters or digits/);
   refused(["0002", "--moment", "limit"], /--moment and --thread go with --file/);
   assert.equal(readFileSync(file, "utf8"), "x\n", "the given file is left alone");
-  assert.equal(git(w.root, "ls-remote", w.remote, "refs/heads/braid-requests"), "");
+  assert.equal(git(w.root, "ls-remote", w.remote, "refs/heads/braid-records"), "");
 });
 
 /** The names in `.braid/unsent/`, where a text waits until it is sent. */

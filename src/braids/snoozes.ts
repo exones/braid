@@ -1,8 +1,8 @@
-// The snooze record's reads and writes (0183/C): `snoozes/` on `braid-requests`, through the record's one writer, lock and fetch
+// The snooze record's reads and writes (0183/C): `snoozes/` on `braid-records`, through the record's one writer, lock and fetch
 // (src/braids/gitbranch.ts), as the holds (src/braids/holdrecord.ts). The format and the rules are pure, in src/braids/snooze.ts.
 // An older braid lists only its own folders and commits on top of the branch's tree, so it keeps these files when it writes.
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, writeBranch, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, tipsKey, writeBranch, type BranchView, type WriteResult } from "./gitbranch.js";
 import { REQUESTS } from "./requests.js";
 import { lastOf, parseSnoozeFile, serialiseSnoozeFile, snoozePath, SNOOZES_FOLDER, type SnoozeEvent, type SnoozeFile, type SnoozeMap, type ToldEvent } from "./snooze.js";
 
@@ -36,7 +36,7 @@ function snoozesIn(paths: readonly string[], texts: readonly (string | null | un
 
 const cache = new Map<string, { key: string; read: SnoozesRead; primed: boolean }>();
 
-/** Every snooze now, from the local refs of `braid-requests` (no fetch). No repository, no branch or a Git failure: none, so every question shows. */
+/** Every snooze now, from the local refs of `braid-records` (no fetch). No repository, no branch or a Git failure: none, so every question shows. */
 export function loadSnoozes(root: string): SnoozesRead {
   const cached = cache.get(root);
   if (cached?.primed === true) {
@@ -44,7 +44,7 @@ export function loadSnoozes(root: string): SnoozesRead {
   }
   try {
     const at = tips(root, REQUESTS);
-    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    const key = tipsKey(at);
     if (cached !== undefined && cached.key === key) {
       return cached.read;
     }
@@ -61,7 +61,7 @@ export function loadSnoozes(root: string): SnoozesRead {
 export async function primeSnoozes(root: string): Promise<void> {
   try {
     const at = await tipsAsync(root, REQUESTS);
-    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    const key = tipsKey(at);
     const cached = cache.get(root);
     if (cached !== undefined && cached.key === key) {
       cache.set(root, { ...cached, primed: true });

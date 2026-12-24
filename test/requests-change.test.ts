@@ -28,7 +28,7 @@ function setup() {
   };
   const answer = (...args: string[]): Promise<string> => Cmd.answerOrChange(w.root, w.root, args, opts);
   const change = (code: string, text: string, ...flags: string[]): Promise<string> => answer(code, text, "--change", ...flags);
-  const tip = (): string => git(w.root, "rev-parse", "refs/heads/braid-requests");
+  const tip = (): string => git(w.root, "rev-parse", "refs/heads/braid-records");
   /** Refused for `why`, with nothing written. */
   const refused = async (run: () => Promise<unknown>, why: RegExp): Promise<void> => {
     const before = tip();
@@ -295,7 +295,7 @@ test("braid accept --merge refuses while the requests record can't be fetched", 
   const head = f.w.headOf("braid/0002-story").slice(0, 7);
   Rec.markAnswerWoken(f.w.worker, code, new Date().toISOString());
   // Only the fetch of the record fails: another process holds its tracking ref.
-  writeFileSync(join(f.w.root, ".git", "refs", "remotes", "origin", "braid-requests.lock"), "");
+  writeFileSync(join(f.w.root, ".git", "refs", "remotes", "origin", "braid-records.lock"), "");
   await assert.rejects(acceptCommand(f.w.root, ["0002", "--head", head, "--merge"], f.w.opts), /not merged: the requests record can't be fetched/);
   assert.equal(f.w.merges.length, 0);
 });
