@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
 import { cleanCommand, git, load, repo, scratch, src, startCommand } from "./support/start-fixtures.ts";
@@ -19,6 +19,8 @@ const Life: any = await load("../../dist/braids/lifecycle.js");
 const Holds: any = await load("../../dist/braids/holdrecord.js");
 const Snoozes: any = await load("../../dist/braids/snoozes.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
+const Private: any = await load("../../dist/braids/private-text.js");
+const { handoffCommand }: any = await load("../../dist/commands/handoff.js");
 
 const NEW = "braid-records";
 const OLD = "braid-requests";
@@ -70,11 +72,34 @@ const write = (root: string, id: string): any => Life.recordEvent(root, id, even
 const events = (root: string): string[] => [...Life.loadLifecycle(root).values()].flatMap((l: any) => l.events.map((e: any) => `${l.id} ${e.at}`)).sort();
 const fetchRecord = (root: string): void => void B.fetchBranch(root, R.REQUESTS);
 
-/** Everything the record says: requests, lifecycles, holds and snoozes. */
+// Made-up names, so no hand-off here is refused for the name of the machine the test runs on.
+before(() => Private.namesForTest(["robinvale", "MARLOW-PC7"]));
+after(() => Private.namesForTest(undefined));
+
+let texts = 0;
+/** `braid handoff 0001 --file`, at `10:<minute>` on the test's day; returns what it prints. */
+function handoff(root: string, text: string, minute: string): string {
+  const file = join(scratch, `handoff-${++texts}.md`);
+  writeFileSync(file, `${text}\n`);
+  process.env["BRAID_NOW"] = `2026-12-24T10:${minute}:00.000Z`;
+  try {
+    return handoffCommand(root, ["0001", "--file", file, "--moment", "limit"], root, {});
+  } finally {
+    delete process.env["BRAID_NOW"];
+  }
+}
+/** `braid handoff 0001`: it fetches, then prints the newest one. */
+const printed = (root: string): string => handoffCommand(root, ["0001"]);
+/** The path of the hand-off `handoff` writes at that minute. */
+const handoffPath = (minute: string): string => `handoffs/0001/2026-12-24T10${minute}00Z-limit.md`;
+/** The hand-offs on origin's new branch: their paths. */
+const handoffsOnOrigin = (origin: string): string[] => git(origin, "ls-tree", "-r", "--name-only", NEW, "--", "handoffs").split("\n").filter((l) => l !== "");
+
+/** Everything the record says: requests, lifecycles, holds, snoozes and the newest hand-off. */
 const everything = (root: string): string => {
   const holds = Holds.loadPublicHolds(root);
   const snoozes = Snoozes.loadSnoozes(root);
-  return JSON.stringify({ record: R.loadRecord(root), life: [...Life.loadLifecycle(root)].sort(), holds: [...holds.holds], note: holds.note, snoozes: [...snoozes.files] });
+  return JSON.stringify({ record: R.loadRecord(root), life: [...Life.loadLifecycle(root)].sort(), holds: [...holds.holds], note: holds.note, snoozes: [...snoozes.files], handoff: printed(root) });
 };
 
 test("a project with braid-requests moves with its first write: every kind of file reads the same before and after, and the old branch stays", async () => {
@@ -86,9 +111,10 @@ test("a project with braid-requests moves with its first write: every kind of fi
     write(root, "0001/B");
     await Pauses.holdCommand(root, ["1", "wait for the restart", "--thread", "c0001111-aaaa-4bbb-8ccc-333333333333"], { t3: src().t3, now: new Date("2026-12-23T10:03:00.000Z") });
     Snoozes.writeSnooze(root, code, "2026-12-30T10:00:00.000Z", "2026-12-23T10:04:00.000Z", "cli");
+    handoff(root, "State: before the move.", "00");
     return everything(root);
   });
-  for (const part of ["Which first?", "Yes", "planned", "wait for the restart", "2026-12-30T10:00:00.000Z"]) {
+  for (const part of ["Which first?", "Yes", "planned", "wait for the restart", "2026-12-30T10:00:00.000Z", "State: before the move."]) {
     assert.ok(before.includes(part), `the record holds no ${part}: the test would compare too little`);
   }
   const old = tip(origin, OLD);
@@ -366,4 +392,89 @@ test("braid never writes or deletes the old branch, also one a worktree has chec
   }
   assert.ok(calls.some((c) => c.startsWith("push ")) && calls.some((c) => c.startsWith("update-ref ")), "no write was seen");
   assert.deepEqual(calls.filter((c) => c.includes(OLD) && /^(push|update-ref|branch) /.test(c)), []);
+});
+
+/** A project that moved, then got a hand-off from a braid from before the move: the old branch and its updated clone. */
+async function lateHandoff(): Promise<{ origin: string; updated: string }> {
+  const { origin, clones } = world(2);
+  const [updated, old] = clones as [string, string];
+  await asBefore(() => handoff(old, "State: before the move.", "01"));
+  write(updated, "0001");
+  await asBefore(() => handoff(old, "State: written late.", "02"));
+  return { origin, updated };
+}
+
+test("a hand-off written on the old branch after the move is printed after the fetch, and the next write takes it in", async () => {
+  const { origin, updated } = await lateHandoff();
+  const own = tip(updated, NEW);
+  const late = new RegExp(`^Read from: ${NEW} {2}${handoffPath("02")}\n[^]*State: written late\\.\n$`);
+  assert.match(printed(updated), late);
+  assert.equal(tip(updated, NEW), own, "a read wrote");
+  assert.match(handoff(updated, "State: the next one.", "03"), /\nwarning: commits made on braid-requests after the move to braid-records were taken in/);
+  assert.match(printed(updated), new RegExp(`- Previous hand-off: ${handoffPath("02").split("/").at(-1)}\n[^]*State: the next one\\.`));
+  assert.deepEqual(handoffsOnOrigin(origin), ["01", "02", "03"].map(handoffPath));
+  assert.match(git(origin, "show", `${NEW}:${handoffPath("02")}`), /State: written late\./);
+  assert.equal(git(origin, "rev-list", OLD, `^${NEW}`), "");
+});
+
+test("the same late hand-off without taking in the old branch is lost: the check above can fail", async () => {
+  const { origin, updated } = await lateHandoff();
+  R.REQUESTS.old = undefined;
+  try {
+    assert.doesNotMatch(printed(updated), /written late/);
+    write(updated, "0001");
+    assert.deepEqual(handoffsOnOrigin(origin), [handoffPath("01")]);
+  } finally {
+    R.REQUESTS.old = OLD;
+  }
+});
+
+test("one hand-off name written on both branches keeps both texts, read and then taken in by the asynchronous writer", async () => {
+  const { origin, clones } = world(2);
+  const [updated, old] = clones as [string, string];
+  writeOld(old, "0001", event());
+  write(updated, "0001");
+  setOrigin(updated, GONE);
+  handoff(updated, "State: from the new branch.", "05");
+  await asBefore(() => handoff(old, "State: from the old branch.", "05"));
+  setOrigin(updated, origin);
+  const both = (text: string): void => {
+    assert.match(text, /State: from the new branch\./);
+    assert.match(text, /State: from the old branch\./);
+  };
+  both(printed(updated));
+  const path = handoffPath("05");
+  let seen: (string | null)[] = [];
+  const written = await B.lockedBranchAsync(updated, R.REQUESTS, () =>
+    B.writeBranchUnlockedAsync(updated, R.REQUESTS, (view: any) => {
+      // Hand-offs aren't loaded before the change: it reads them when it asks.
+      seen = [view.read(path), ...view.readMany([path])];
+      return append("0001", event())(view);
+    }),
+  );
+  assert.equal(written.pushed, true);
+  assert.match(written.warning, LATE);
+  assert.equal(seen.length, 2);
+  seen.forEach((text) => both(text ?? ""));
+  assert.deepEqual(handoffsOnOrigin(origin), [path]);
+  both(git(origin, "show", `${NEW}:${path}`));
+});
+
+test("a hand-off an offline merge took in is kept when the write is redone on a new tip", async () => {
+  const { origin, clones } = world(3);
+  const [a, b, old] = clones as [string, string, string];
+  writeOld(old, "0001", event());
+  write(a, "0001");
+  await asBefore(() => handoff(old, "State: written late.", "02"));
+  fetchRecord(b);
+  setOrigin(b, GONE);
+  write(b, "0001");
+  git(origin, "update-ref", "-d", `refs/heads/${OLD}`);
+  git(b, "update-ref", "-d", `refs/remotes/origin/${OLD}`);
+  write(a, "0001"); // origin's new branch moves on; `a` never saw the late hand-off
+  assert.deepEqual(handoffsOnOrigin(origin), []);
+  setOrigin(b, origin);
+  write(b, "0002");
+  assert.deepEqual(handoffsOnOrigin(origin), [handoffPath("02")]);
+  assert.match(printed(a), /State: written late\./);
 });
