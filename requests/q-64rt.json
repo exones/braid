@@ -1,0 +1,26 @@
+{
+  "code": "q-64rt",
+  "item": "0100",
+  "kind": "action",
+  "text": "Live check of braid init, braid doctor and the launch check with the real T3 (box 2 of 0100), before the handover of PR #802",
+  "context": "Project braid, programme Autonomous dev machine, braid 0100 (braid init and braid skills install): a stranger sets up a repository for braid with one command, and `braid doctor` names what is missing. All eight strands are merged into the braid branch; the final PR is #802 and its CI runs.\n\nOne of the braid's boxes needs a live check with the real T3, and `braid accept` refuses the PR while that box is open, so the check comes before the handover. CI has no T3 and no signed-in `gh`; tests used stand-ins.\n\nWhat runs, and what it writes:\n1. `braid init` in a scratch repository, signed in to T3. Reads T3's provider list. WRITES in that repository only, after asking: BRAID.md, braids/, .gitignore lines, a `## braid` section in AGENTS.md or CLAUDE.md. Commits nothing. Then `braid check`: reads only.\n2. `braid doctor` there. Reads: versions of git, gh and t3; `gh auth status` (gh asks GitHub); the remote; braid's T3 sign-in in the secret store; T3's address and its provider list; the installed skills; the running boards; BRAID.md; Claude's settings. WRITES only its size cache, sizes.json in braid's home folder. It also measures folder sizes there: about 30 seconds of disk reading, longer when a large folder has started.\n3. The check at the start of `braid launch`: `t3 --version` and BRAID.md. Writes nothing. With a placeholder in BRAID.md the launch stops there with nothing started.\n4. NOT needed: a launch that passes. A worker launch WRITES: it makes and pushes the item's branch, records the start on the public record branch and reserves a pace slot.\n5. NOT needed: `braid doctor --clean`, a dry run of the cleanup that takes minutes.\n\nProposed: 1, 2 and the refusal in 3, with a build of PR #802, not the installed braid. The answer ticks the box and frees the handover of #802.",
+  "options": [
+    "Checked: 1, 2 and 3 pass",
+    "Checked, with findings",
+    "Tick it on the tests alone"
+  ],
+  "words": "wild forest",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T18:50:26.935Z",
+      "by": "coordinator"
+    }
+  ]
+}
