@@ -37,11 +37,11 @@ Sources: inbox ideas 2026-12-17-jwpf (with its duplicates 2026-11-25-1hox and 20
 
 ## Completion
 
-- [ ] Two `braid new` runs at the same moment on two clones of one repository get two numbers; offline or without a remote it still works and says the number isn't reserved
+- [x] Two `braid new` runs at the same moment on two clones of one repository get two numbers; offline or without a remote it still works and says the number isn't reserved
   Proof: 0191/A's tests in CI on the final PR's head; the same two-clone run on `main` before this braid gives one number twice (0188/B, case 1).
-- [ ] An existing project moves to `braid-records` by itself with nothing lost, also while the board, several agents and a second machine still write to the old branch
+- [x] An existing project moves to `braid-records` by itself with nothing lost, also while the board, several agents and a second machine still write to the old branch
   Proof: 0191/B's move test in CI on the final PR's head: every event written on either branch, before, during and after the move, is read afterwards.
-- [ ] The docs and skills name `braid-records` and say what a reserved number does and doesn't promise
+- [x] The docs and skills name `braid-records` and say what a reserved number does and doesn't promise
   Proof: 0191/C's report lists each doc checked as updated or unchanged.
 
 ## Autonomy

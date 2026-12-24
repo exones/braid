@@ -459,7 +459,7 @@ test("--only that can't let the braid run says it is still held and how to go on
   const root = demo();
   const b = board(root);
   await holdCommand(root, ["--all", "stop", "--thread", "thread-of-the-user"], { t3: b.run, gh: noGh });
-  writeFileSync(join(root, ".git", "refs", "heads", "braid-requests.lock"), "");
+  writeFileSync(join(root, ".git", "refs", "heads", "braid-records.lock"), "");
   await assert.rejects(releaseCommand(root, ["0012", "--only"], { t3: b.run, gh: noGh }), /0012: it was not let run and is still held[\s\S]*braid release 0012 --only/);
 });
 

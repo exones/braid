@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
 
-// 0191/A: `braid new` reserves its number on origin (a `reserved` event on braid-requests) before it creates the folder.
+// 0191/A: `braid new` reserves its number on origin (a `reserved` event on braid-records) before it creates the folder.
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const load = (path: string) => import(pathToFileURL(here(path)).href);
@@ -83,13 +83,13 @@ function world(record = false): { origin: string; alice: string; bob: string; re
   }
   /** `<number> <folder>` of each reservation on origin. */
   const reserved = (): string[] =>
-    git(origin, "ls-tree", "-r", "--name-only", "braid-requests", "lifecycle")
+    git(origin, "ls-tree", "-r", "--name-only", "braid-records", "lifecycle")
       .split("\n")
       .flatMap((path) => {
-        const file = JSON.parse(git(origin, "show", `braid-requests:${path}`)) as { id: string; events: { kind: string; folder?: string }[] };
+        const file = JSON.parse(git(origin, "show", `braid-records:${path}`)) as { id: string; events: { kind: string; folder?: string }[] };
         return file.events.flatMap((e) => (e.kind === "reserved" ? [`${file.id} ${e.folder}`] : []));
       });
-  return { origin, alice, bob, reserved, tip: () => spawnSync("git", ["rev-parse", "--verify", "-q", "refs/heads/braid-requests"], { cwd: origin, encoding: "utf8", env }).stdout.trim() };
+  return { origin, alice, bob, reserved, tip: () => spawnSync("git", ["rev-parse", "--verify", "-q", "refs/heads/braid-records"], { cwd: origin, encoding: "utf8", env }).stdout.trim() };
 }
 
 const slashed = (path: string): string => path.replaceAll("\\", "/");
@@ -162,28 +162,28 @@ test("a declined push and one refused five times create the braid and say so; re
   git(w.alice, "remote", "set-url", "origin", join(scratch, "gone.git"));
   life.recordEvent(w.alice, "0007", { kind: "planned", at: "2026-12-02T10:00:00.000Z", thread: null });
   git(w.alice, "remote", "set-url", "origin", w.origin);
-  const waiting = git(w.alice, "rev-parse", "braid-requests");
+  const waiting = git(w.alice, "rev-parse", "braid-records");
 
   prePush(w.alice, "exit 1");
   let r = braid(w.alice, "new", "Declined");
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, UNRESERVED("0008", "the push failed"));
-  assert.equal(git(w.alice, "rev-parse", "braid-requests"), waiting, "the waiting commit stays, and no reservation is left behind it");
+  assert.equal(git(w.alice, "rev-parse", "braid-records"), waiting, "the waiting commit stays, and no reservation is left behind it");
 
   const tries = join(w.origin, "..", "tries.txt");
-  prePush(w.alice, `echo x >> '${slashed(tries)}'\no='${slashed(w.origin)}'\nc=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir="$o" commit-tree -p braid-requests -m "$(wc -l < '${slashed(tries)}')" 'braid-requests^{tree}') && git --git-dir="$o" update-ref refs/heads/braid-requests "$c"\nexit 0`);
+  prePush(w.alice, `echo x >> '${slashed(tries)}'\no='${slashed(w.origin)}'\nc=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir="$o" commit-tree -p braid-records -m "$(wc -l < '${slashed(tries)}')" 'braid-records^{tree}') && git --git-dir="$o" update-ref refs/heads/braid-records "$c"\nexit 0`);
   r = braid(w.alice, "new", "Refused");
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, UNRESERVED("0009", "the push was refused 5 times: \\S"));
   assert.equal(readFileSync(tries, "utf8").trim().split("\n").length, 5);
-  assert.equal(git(w.alice, "rev-parse", "braid-requests"), waiting);
+  assert.equal(git(w.alice, "rev-parse", "braid-records"), waiting);
   assert.deepEqual(w.reserved(), []);
 
   rmSync(join(w.alice, ".git", "hooks", "pre-push"));
   r = braid(w.alice, "new", "Goes");
   assert.equal(r.stderr, "");
   assert.deepEqual(w.reserved(), ["0010 0010-goes"]);
-  assert.match(git(w.origin, "show", "braid-requests:lifecycle/0007.json"), /"planned"/, "the waiting commit went with the reservation");
+  assert.match(git(w.origin, "show", "braid-records:lifecycle/0007.json"), /"planned"/, "the waiting commit went with the reservation");
 });
 
 test("two runs at once in two worktrees of a clone without a remote get two numbers", async () => {
@@ -217,14 +217,14 @@ for (const reachable of [true, false]) {
       assert.match(git(root, "status", "--porcelain"), /^\?\? braids\/$/, "the folder is not committed");
     }
     assert.deepEqual(w.reserved(), reachable ? ["0002 0002-plan-1", "0003 0003-plan-2"] : []);
-    assert.equal(git(w.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads"), "braid-requests\nmain", "no plan branch is on origin");
+    assert.equal(git(w.origin, "for-each-ref", "--format=%(refname:short)", "refs/heads"), "braid-records\nmain", "no plan branch is on origin");
   });
 }
 
 test("a record branch checked out in a worktree doesn't stop braid new, and that worktree stays as it is", () => {
   const w = world(true);
   const other = join(mkdtempSync(join(scratch, "wt-")), "wt");
-  git(w.alice, "worktree", "add", "-q", other, "braid-requests");
+  git(w.alice, "worktree", "add", "-q", other, "braid-records");
   const r = braid(w.alice, "new", "Beside");
   assert.equal(r.stderr, "");
   assert.deepEqual(w.reserved(), ["0002 0002-beside"]);
@@ -235,7 +235,7 @@ test("a worktree on the record branch before its first commit doesn't stop braid
   const w = world(true);
   const other = join(mkdtempSync(join(scratch, "wt-")), "wt");
   git(w.bob, "worktree", "add", "-q", "--detach", other);
-  git(other, "switch", "-q", "--orphan", "braid-requests");
+  git(other, "switch", "-q", "--orphan", "braid-records");
   const r = braid(w.bob, "new", "Beside");
   assert.equal(r.stderr, "");
   assert.deepEqual(w.reserved(), ["0002 0002-beside"]);
@@ -266,12 +266,12 @@ if [ "$n" -ge ${from} ] && [ "$n" -le ${to} ]; then
     i=0
     while :; do
       i=$((i + 1))
-      c=$(git --git-dir='${origin}' commit-tree -p braid-requests -m "$n $i" 'braid-requests^{tree}') || exit 1
-      file='${own}/refs/remotes/origin/braid-requests.lock'
+      c=$(git --git-dir='${origin}' commit-tree -p braid-records -m "$n $i" 'braid-records^{tree}') || exit 1
+      file='${own}/refs/remotes/origin/braid-records.lock'
       [ '${what}' = object ] && file="${own}/objects/$(echo "$c" | cut -c1-2)"
       [ -e "$file" ] || break
     done
-    git --git-dir='${origin}' update-ref refs/heads/braid-requests "$c"
+    git --git-dir='${origin}' update-ref refs/heads/braid-records "$c"
     : > "$file"
     printf '%s' "$file" > '${kept}' ) </dev/null >/dev/null
 fi
@@ -312,7 +312,7 @@ for (const what of ["ref", "object"] as const) {
     const r = braid(w.alice, "new", "Login page");
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stderr, /^error: the requests record can't be brought up to date: git fetch failed 5 times, though origin answers: (?:error|fatal): .*Run the command again.*Nothing was changed\.\n$/);
-    assert.match(r.stderr, what === "ref" ? /braid-requests\.lock/ : /object|write|file/);
+    assert.match(r.stderr, what === "ref" ? /braid-records\.lock/ : /object|write|file/);
     assert.deepEqual(w.reserved(), []);
     assert.deepEqual(folders(w.alice), []);
     // A write that may stay local does, and doesn't blame origin.
@@ -333,7 +333,7 @@ for (const what of ["ref", "object"] as const) {
 }
 
 test("a lost push race is told from git's and GitHub's own lines; a lock file left on the server and a declined push are no race", () => {
-  const ref = "refs/heads/braid-requests";
+  const ref = "refs/heads/braid-records";
   const a = "0123456789abcdef0123456789abcdef01234567";
   const line = (summary: string) => `To https://github.com/o/r.git\n!\t${a}:${ref}\t${summary}\nDone\n`;
   for (const race of [
@@ -389,21 +389,21 @@ test("a title or --slug naming a local path, a user or host name, a Tailscale na
   const before = refs();
   const names = ["mallory", "BOX-ONE", "study.local7", "Rosa Quill"];
   for (const [args, words] of [
-    [["Fix D:\\work\\secret on start"], "the title would be published on braid-requests and name a local path (D:\\work\\secret)"],
+    [["Fix D:\\work\\secret on start"], "the title would be published on braid-records and name a local path (D:\\work\\secret)"],
     [["Read /home/someone/notes"], "a local path (/home/someone/notes)"],
-    [["Clean up for Mallory"], "the title would be published on braid-requests and name this machine's user or host name (Mallory)"],
+    [["Clean up for Mallory"], "the title would be published on braid-records and name this machine's user or host name (Mallory)"],
     [["Clean up for re-mallory-ed"], "(mallory)"],
     [["Start on box-one again"], "(box-one)"],
     [["Reach attic.tail0000.ts.net"], "a Tailscale name (attic.tail0000.ts.net)"],
     [["Serve on 203.0.113.7"], "an IP address (203.0.113.7)"],
     [["Serve on 2001:db8::7 and 203.0.113.7"], "an IP address (203.0.113.7, 2001:db8::7)"],
-    [["Fine", "--slug", "fix-mallory-login"], "--slug would be published on braid-requests and name this machine's user or host name (mallory)"],
+    [["Fine", "--slug", "fix-mallory-login"], "--slug would be published on braid-records and name this machine's user or host name (mallory)"],
     [["Fine", "--slug", "on-box-one"], "(box-one)"],
     // A slug writes a name's dot or space as a hyphen, and the slug made from a title joins the words of one.
-    [["Fine", "--slug", "on-study-local7-again"], "--slug would be published on braid-requests and name this machine's user or host name (study-local7)"],
+    [["Fine", "--slug", "on-study-local7-again"], "--slug would be published on braid-records and name this machine's user or host name (study-local7)"],
     [["Fine", "--slug", "ask-rosa-quill"], "(rosa-quill)"],
-    [["Start on study local7 again"], "the folder name made from the title would be published on braid-requests and name this machine's user or host name (study-local7)"],
-    [["Mallory again", "--slug", "for-mallory"], "name this machine's user or host name (Mallory); --slug would be published on braid-requests"],
+    [["Start on study local7 again"], "the folder name made from the title would be published on braid-records and name this machine's user or host name (study-local7)"],
+    [["Mallory again", "--slug", "for-mallory"], "name this machine's user or host name (Mallory); --slug would be published on braid-records"],
   ] as [string[], string][]) {
     for (const extra of [[], ["--no-fetch"]]) {
       assert.throws(
@@ -415,7 +415,7 @@ test("a title or --slug naming a local path, a user or host name, a Tailscale na
   }
   const r = braid(w.alice, "new", "Read /home/someone/notes");
   assert.deepEqual([r.status, r.stdout], [1, ""]);
-  assert.match(r.stderr, /^error: the title would be published on braid-requests and name a local path/);
+  assert.match(r.stderr, /^error: the title would be published on braid-records and name a local path/);
   assert.deepEqual(refs(), before, "a branch moved, on origin or in the clone");
   assert.deepEqual(folders(w.alice), []);
   assert.equal(newBraid(w.alice, ["Version 1.2.3 and the malloryish and/or boxes"], names).stderr, "", "ordinary words pass");
@@ -431,13 +431,28 @@ test("braid check warns when a folder's number is reserved for another folder, a
   }
   const warned = braid(w.bob, "check");
   assert.equal(warned.status, 0, "a warning doesn't fail the check");
-  assert.match(warned.stderr + warned.stdout, /braids\/0001-billing-export: braid number 0001 is reserved on braid-requests for 0001-login-page: /);
+  assert.match(warned.stderr + warned.stdout, /braids\/0001-billing-export: braid number 0001 is reserved on braid-records for 0001-login-page: /);
   const holder = braid(w.alice, "check");
   assert.doesNotMatch(holder.stderr + holder.stdout, /is reserved/, "the folder it is reserved for");
   assert.equal(created(braid(w.bob, "new", "Unreserved", "--no-fetch")), "0002");
   rmSync(join(w.bob, "braids", "0001-billing-export"), { recursive: true });
   const silent = braid(w.bob, "check");
   assert.doesNotMatch(silent.stderr + silent.stdout, /is reserved/, "a number with no reservation");
+});
+
+test("the next braid new names a folder here whose number another clone reserved since, in one line, and is silent otherwise", () => {
+  const w = world();
+  assert.equal(created(braid(w.bob, "new", "Billing export", "--no-fetch")), "0001");
+  assert.equal(created(braid(w.bob, "new", "Unreserved", "--no-fetch")), "0002");
+  const quiet = braid(w.alice, "new", "Login page");
+  assert.deepEqual([created(quiet), quiet.stderr], ["0001", ""]);
+  const r = braid(w.bob, "new", "Next one");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(created(r), "0003");
+  assert.equal(r.stderr, "warning: braids/0001-billing-export: braid number 0001 is reserved on braid-records for 0001-login-page: one of the two needs another number before both merge\n");
+  assert.deepEqual(w.reserved(), ["0001 0001-login-page", "0003 0003-next-one"]);
+  const holder = braid(w.alice, "new", "Another");
+  assert.deepEqual([created(holder), holder.stderr], ["0004", ""], "the folder it is reserved for");
 });
 
 test("a number that is only reserved shows nowhere, and a reserved event changes nothing for an item", async () => {
