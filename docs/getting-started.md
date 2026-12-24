@@ -118,7 +118,7 @@ merge-gate-on: [main]
 ## Set up a repository
 
 1. Install the skills and the `braid` CLI once per machine, as above. If `braid` is missing, the `braid` skill stops and points here.
-2. Create `BRAID.md` from the template and add `braids/**/temp/` to `.gitignore`.
+2. Run `braid init` in the repository (it writes `BRAID.md` from the template, `braids/`, the `.gitignore` lines and a `## braid` section in `AGENTS.md`), or create `BRAID.md` from the template by hand and add `braids/**/temp/` to `.gitignore`.
 3. A project whose work is in Backlog.md (`backlog/` and no `braids/`) runs `braid import-backlog --dry-run`, then `braid import-backlog`, once; the skill stops and asks for this until it is done.
 4. Commit on `main` and push, add the repository as a T3 project and start a thread there with `braid`.
 
