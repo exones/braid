@@ -63,6 +63,11 @@ const GH = { status: { state: "ok" }, prs: new Map() };
 // GitHub answers, with no PR: a release decides from that answer, and is refused without one (0097/M).
 const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 const offline = () => ({ status: 1, stdout: "", stderr: "offline" });
+/** `gh` that fails only its `n`th call, as a rate limit or a timeout would, and answers every other. */
+const failsOnce = (n: number) => {
+  let calls = 0;
+  return () => (++calls === n ? offline() : noGh());
+};
 
 /** 0011's coordinator is idle. */
 const snapshot = () => ({
@@ -532,4 +537,46 @@ test("0097/M and 0190/L: a second release GitHub doesn't answer for keeps the lo
   await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
   assert.match(last(b.sends), QUEUED);
   assert.deepEqual(owedGoes(root), []);
+});
+
+const { loadPauses }: any = await load("../../dist/braids/pauses.js");
+
+test("0097/M and 0190/L: GitHub silent only for the line's own read refuses one braid's release, though it answers next", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  const root = demo();
+  const b = board(root);
+  hold(root);
+  await b.tick();
+  const state = () => [git(root, "rev-parse", "origin/pm/demo"), loadPauses(root).pauses, owedGoes(root)];
+  const before = state();
+  b.sends.length = 0;
+  const refused = /GitHub could not be read.*; nothing changed/;
+  // The line's read is the first call of both.
+  await assert.rejects(releaseCommand(root, ["0011"], { t3: b.run, gh: failsOnce(1) }), refused);
+  await assert.rejects(goAction(root, b.run, () => undefined, () => at(0), failsOnce(1))({ braid: "0011" }), refused);
+  assert.deepEqual(state(), before);
+  await b.tick();
+  assert.deepEqual(b.sends, [], "no go text");
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
+});
+
+test("0097/M and 0190/L: GitHub silent only for the line's own read refuses Go all, though it answers next", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  const root = demo();
+  const b = board(root);
+  await holdCommand(root, ["--all", "stop", "--thread", "thread-of-the-user"], { t3: b.run, gh: noGh });
+  await b.tick();
+  const state = () => [git(root, "rev-parse", "origin/pm/demo"), loadPauses(root).pauses, owedGoes(root)];
+  const before = state();
+  b.sends.length = 0;
+  const refused = /GitHub could not be read.*; nothing changed/;
+  // The first call asks which braids are open, or decides; the second is the line's read.
+  await assert.rejects(releaseCommand(root, ["--all"], { t3: b.run, gh: failsOnce(2) }), refused);
+  await assert.rejects(goAction(root, b.run, () => undefined, () => at(0), failsOnce(2))({ all: true }), refused);
+  assert.deepEqual(state(), before);
+  await b.tick();
+  assert.deepEqual(b.sends.filter((s) => s.input.startsWith("Go from ")), [], "no go text");
+  await releaseCommand(root, ["--all"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
 });

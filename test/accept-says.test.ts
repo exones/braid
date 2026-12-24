@@ -250,3 +250,26 @@ test("main's copy never serves a braid whose PR is open or whose braid branch is
   resetGithubMemory();
   await assert.rejects(acceptCommand(w.root, ["0003"], w.opts), /no braid 0003 .*fetch/);
 });
+
+test("a braid found only on main isn't called unmerged when GitHub didn't answer", async () => {
+  const w = world();
+  planned(w);
+  resetGithubMemory();
+  const gh = () => ({ status: 1, stdout: "", stderr: "offline" });
+  await assert.rejects(acceptCommand(w.root, ["0003"], { ...w.opts, gh }), /GitHub could not be read \(offline\); nothing changed/);
+});
+
+test("a merge GitHub's rate limit refuses says when it resets", async () => {
+  const w = world();
+  const reset = Date.UTC(2027, 0, 1) / 1000;
+  const gh = (root: string, args: readonly string[]) => {
+    if (args[0] === "pr" && args[1] === "merge") {
+      return { status: 1, stdout: "", stderr: "GraphQL: API rate limit exceeded for user ID 1.\n" };
+    }
+    if (args[0] === "api" && args[1] === "rate_limit") {
+      return ok({ resources: { graphql: { remaining: 0, reset } } });
+    }
+    return w.opts.gh(root, args);
+  };
+  await assert.rejects(acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first"), "--merge"], { ...w.opts, gh }), /PR #5 not merged: GitHub's rate limit is used up, it resets at 2027-01-01 00:00Z: GraphQL/);
+});
