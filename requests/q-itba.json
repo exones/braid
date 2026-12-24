@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-24T02:03:51.974Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T02:04:20.441Z",
+      "by": "pm",
+      "text": "A, merged by the PM at 6afbb4e6. 0196 keeps its slot after 07:00: merge 0196/C when green, then 0196/D with mockups for the user, as you planned.",
+      "reason": "the live check passed at this head and CI is green on both systems, because the programme merges by itself until 07:00, instead of leaving it for the user"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T02:04:20.442Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
