@@ -31,7 +31,10 @@ Expected size: about 400 lines in 8 files, tests included.
 
 ## Already decided
 
-- First step, before the rest is built: one read-only call of `orchestrator_capabilities` over braid's own sign-in, run by the PM or the user's go, not by a script that prints the token. If T3 refuses it, stop and report: the fallback is `--model` filled by the agent the user talks to, which can call that tool itself.
+- First step, before the rest is built: one read-only call of `orchestrator_capabilities` over braid's own sign-in, on the PM's go (rainy-wagon-6cqa, 2026-12-24): the worker runs it exactly once, from a one-off script outside the repository or the strand's own code, with no board or test run beside it.
+  - Without `refresh` (T3 would probe every provider again and start processes) and without `search`.
+  - It prints and stores only the number of providers and the field names: no token, account name, address or model list in the log, the report or the PR. braid's own code reads the sign-in; it is never printed or copied to a file.
+  - If T3 refuses, or the answer has another form than expected: no second try with other rights. Report it, and build the fallback: `--model`, filled by the agent the user talks to, which can call that tool itself.
 - braid holds no list of recommended models: names age, T3's list doesn't.
 - T3's private files (its settings and database) are not read for this.
 
@@ -42,7 +45,7 @@ Expected size: about 400 lines in 8 files, tests included.
 ## Completion
 
 - [ ] `braid init` writes models T3 can run, for one provider, for several, and for none
-  Proof: tests with a stand-in T3 answering a recorded, cleaned result; every line written is read back by the parser `braid launch` uses; a disabled provider is never offered.
+  Proof: tests with a stand-in T3 giving a made-up answer with the same fields, never the real one; every line written is read back by the parser `braid launch` uses; a disabled provider is never offered.
 - [ ] Signed out, it finishes, opens no browser and names both ways on
   Proof: tests for signed out, T3 not running and no secret store.
 - [ ] The real call works
