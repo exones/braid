@@ -15,12 +15,19 @@
   "to": "pm",
   "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
   "doneWhen": "answered",
-  "eta": null,
+  "eta": "2026-12-24T06:14:59.577Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-24T02:44:33.612Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T02:44:59.577Z",
+      "by": "pm",
+      "text": "2026-12-24T06:14:59.577Z",
+      "reason": "the user chooses the form in the morning; the PM looks at the mockups first and brings them with the 07:00 recap"
     }
   ]
 }
