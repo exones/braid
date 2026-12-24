@@ -471,7 +471,7 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
  * `replaced`: the handles of those withdrawn. `peek` sees the branch as fetched, for what the caller would otherwise
  * read again after the write (0097/C).
  */
-export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly pushed: boolean; readonly warning: string | null } {
+export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly pushed: boolean; readonly unsure?: true; readonly warning: string | null } {
   let code = "";
   let words: string | undefined;
   let replaced: string[] = [];
@@ -492,7 +492,7 @@ export function openRequest(root: string, request: NewRequest, peek?: (view: Bra
     files.set(pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) })));
     return { files, message: `docs(requests): ${request.id} ${request.kind} ${code}` };
   });
-  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, pushed: result.pushed, warning: result.warning };
+  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, pushed: result.pushed, ...(result.unsure === true ? { unsure: true as const } : {}), warning: result.warning };
 }
 
 /**

@@ -193,7 +193,7 @@ test("a page of the thread list that gets no answer is asked once more: a droppe
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a dropped connection");
     first = "silent";
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a page that gave no answer in time");
-    assert.equal(requests, 4);
+    assert.equal(requests, 8, "each of the two lists, twice");
   } finally {
     server.closeAllConnections();
     server.close();
@@ -444,9 +444,9 @@ test("the whole-project dry run, signed in, never starts the t3 command line; a 
     assert.doesNotMatch(out, /T3 could not be read|T3 didn't answer/);
     assert.match(out, /would remove 0001\/A: review thread rev1: checkout .*t3-one/);
     assert.match(out, /would drop the record of 0001\/A: review thread gone-1: T3 doesn't know the thread/);
-    // The read asks only about what the list lacks; then each record and each parent is asked once.
+    // The lists cover every record that may work, so the read asks none by id here; clean asks each record and each parent once before it decides.
     const reads = t3.requests.filter((r) => r.params?.["name"] === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId as string);
-    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-1", "gone-2", "gone-2", "other-thread", "rev1", "rev2"]);
+    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-2", "other-thread", "rev1", "rev2"]);
   } finally {
     for (const [name, value] of Object.entries(saved)) {
       if (value === undefined) {
@@ -492,4 +492,32 @@ test("a kept checkout is not said to wait for a merge when its item's PR is merg
   assert.match(out, /keep .*t3-spr: the checkout of sprinter thread spr of 0001\/A, whose record is kept/);
   assert.match(out, /keep .*t3-check: the checkout of review thread check of pm\/plan, whose record is kept/);
   assert.match(out, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
+});
+
+test("signed in, both forms of clean keep this braid's item worktree that another braid's child works in, running in another T3 project, its folder recorded or not", async () => {
+  for (const folder of ["recorded", "not recorded"] as const) {
+    const w = await world();
+    const tree = join(w.wt, "proj", "0001-A");
+    git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+    recordReview(w.root, "0002", "elsewhere", undefined, folder === "recorded" ? { folder: tree, branch: null } : null, "review");
+    const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
+    const base = await signedT3(w).signIn();
+    const client = {
+      ...base,
+      callTool: async (tool: string, args: any) => {
+        if (tool === "t3_thread_list") {
+          return { threads: rows.filter((t) => (args.allProjects === true || t.projectId === args.projectId) && (args.includeSubagents === true || t.relationshipToParent !== "subagent") && (args.statuses === undefined || args.statuses.includes(t.status))) };
+        }
+        if (tool === "t3_thread_read" && args.threadId === "elsewhere") {
+          return { thread: { ...rows[0], worktreePath: tree, branch: null, parentThreadId: "coord", pendingRequestCount: 0 } };
+        }
+        return base.callTool(tool, args);
+      },
+    };
+    const run = (args: string[]) => cleanCommand(w.root, args, { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn: async () => client }, w.env);
+    const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread elsewhere uses the checkout/;
+    assert.match(await run(["0001", "--yes"]), held, folder);
+    assert.match(await run(["--yes"]), held, folder);
+    assert.ok(existsSync(tree), folder);
+  }
 });

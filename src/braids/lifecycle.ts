@@ -231,7 +231,7 @@ const numberOfPath = (path: string): number | null => {
  * why it can't be reserved, when that is known before (null: try). Call it holding the record's lock (`lockedBranch`), and create the
  * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is.
  */
-export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null } {
+export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null; readonly unsure?: true } {
   const pick = (paths: Iterable<string>): string => folderOf(nextNumber({ ...taken, numbers: new Set([...taken.numbers, ...[...paths].flatMap((p) => numberOfPath(p) ?? [])]) }));
   if (unreserved !== null) {
     return { folder: pick(currentFiles(root, REQUESTS).keys()), unreserved };
@@ -256,7 +256,7 @@ export function reserveNumber(root: string, taken: Taken, folderOf: (number: str
       throw error;
     }
     // The last pick stays: if the push did arrive and only its answer was lost, the number is reserved for this very folder.
-    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why };
+    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why, ...(error.unsure ? { unsure: true as const } : {}) };
   }
 }
 
