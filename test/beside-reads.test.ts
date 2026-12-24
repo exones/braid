@@ -502,3 +502,13 @@ test("a listed thread that doesn't work needs no show under the limit, and signe
   assert.equal(out.calls.length, 221);
   assert.doesNotMatch(said, NOT_ASKED);
 });
+
+test("under the limit a listed thread that is about to work is still shown: T3 may say it has no such thread (0088/R)", async () => {
+  const p = crowded(5);
+  const thread = `own-${p.tag}-0`;
+  const rows = [{ threadId: thread, status: "queued", pendingBackgroundTasks: [] }];
+  const listed = (root: string, args: readonly string[]) => (args[1] === "list" ? (p.calls.push("list "), Promise.resolve(ok(rows))) : p.t3(root, args));
+  await statusCommand(p.w.root, ["0001"], { ...p.src, t3: listed });
+  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  assert.ok(p.calls.includes(`show ${thread}`), p.calls.join(", "));
+});
