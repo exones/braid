@@ -1,0 +1,21 @@
+{
+  "code": "q-rakg",
+  "item": "0193",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0193 (An accepted change stays accepted, and squash merges work). 0193/E (Hand-offs and checkpoints are always found and never lost) is merged into the braid branch. The coordinator's context is about 208,000 tokens, over the 140,000 limit at a strand border, so a fresh session should go on. Hand-off: 2026-12-24T073055Z-after-E.md on the record branch. Unblocks the launch of 0193/B (braid merges the way the repository allows).",
+  "words": "fluffy banana",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T07:31:06.089Z",
+      "by": "coordinator"
+    }
+  ]
+}
