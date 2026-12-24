@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-24T08:02:29.579Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T08:03:10.805Z",
+      "by": "pm",
+      "text": "B: not yet; #706 (0088, early) goes into main first, then #778.\nThe two conflict in six files: src/commands/clean.ts, src/braids/gitio.ts, src/braids/lifecycle.ts, src/board/github.ts, docs/braids-format.md, docs/decisions.md. #706 is about an hour from its merge (the user said yes, the live check passed, Windows CI runs). Now: prepare the join with #706's code at 89763533 (its last commit will change only braids/), with a worker, on 0097/R's branch, and push it when I say #706 is in main. Put the two wrong sentences in report.md and docs/braids-format.md (afet) right in the same step. Then the review of the join, CI, a short live check by me of clean and the record writes, and the user's merge.",
+      "reason": "#706 first, because it deletes folders and has had five live checks that a change underneath would void, and 0100/D and 0190 wait for it, instead of #778 first"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T08:03:10.806Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
