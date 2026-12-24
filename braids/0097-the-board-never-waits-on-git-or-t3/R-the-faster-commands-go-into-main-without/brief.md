@@ -34,6 +34,7 @@ Expected size: about 4000 lines in 80 files against `main`, nearly all of it rev
   3. Commit the result as **one** commit, **E0**. No pushed commit holds 0097/D's code.
   4. Everything after that, review fixes too, is its own commit after E0. Write E0's sha into report.md.
 - What of 0097/D the four strands use is decided one by one: keep the strand's rule, with what `main` has in place of 0097/D's helper. If a rule can't hold without a part of 0097/D, stop with a proposal; bring no part of it in silently.
+- **The record writer fits 0191/B** (The record branch moves to braid-records by itself), which is finished on `braid/0191-braid-numbers-never-clash-and-the-record` and goes into `main` first (planned). Read `src/braids/gitbranch.ts` there (`fetchOnceG`, `listedG`, `baseG`) and 0191/B's report.md, "For later items", before you touch the writer. E0 keeps 0097/N's writer as the braid branch has it; a change that makes the two fit is a commit after E0. Once 0191 is in `main`, merge `main` into the item branch and combine them there: every record commit, the merge commit that takes in the old branch too, has the `Braid-Write:` line; a write that pushes first still finds the old branch's missing commits; no write of two at the same moment is lost.
 - Leave out 0097/D's docs, help lines and tests. A test that covers both keeps the half that is still true.
 - **Taking `main` back** is prepared here and done by the coordinator after the merge: on the braid branch `git merge -s ours E0`, then `git merge origin/main`. The first records E0 as merged and keeps 0097/D; the second brings only what came after E0. This needs E0 pushed and unchanged: no amend, no squash. Both steps were tried on objects before 0097/Q: no conflict, against 6 files without the first step.
 - The PR text says per command what the user will feel (`ask`, `answer`, `handover`, `queue`, `release`, `hold`, `new`, `list --open`, a reviewer's `launch`, `accept --merge`, and the board's Hold), and says plainly which speeds are not measured. A count from a test is given as a count, never as seconds.
@@ -42,7 +43,8 @@ Expected size: about 4000 lines in 80 files against `main`, nearly all of it rev
 
 - The PM, 2026-12-24: one early PR right after 0097/Q and before 0097/P, as a strand of its own with a review and full CI; built so that taking `main` back into the braid branch is easy; its text names what the user would feel per command and which speeds are not measured.
 - A few single timings before and after, on a scratch project, belong to the PM's live check, not to this strand.
-- The PR goes into `main` and is merged only on the PM's go.
+- The PR goes into `main`; the user merges it, after 07:00 on 2026-12-24, through the PM.
+- The PM, 2026-12-24: 0191 goes into `main` first, probably in the morning; this strand builds the writer so that it fits 0191/B and combines them once 0191 is in `main`. If this PR is ready clearly before 0191's, the coordinator tells the PM.
 - The safety of the record's writes was reviewed on its own for 0097/N. `gitio.ts` conflicts here, so the review looks at that file and at the write path again.
 
 ## Out of scope
@@ -56,6 +58,8 @@ Expected size: about 4000 lines in 80 files against `main`, nearly all of it rev
   Proof: report.md lists every file where `git diff T E0` is more or less than 0097/D's own diff turned around, with the reason; none of 0097/D's added files or names (`offthread`, `snooze-worker`, `loop-delay`) is left in `src`, `test` or the docs.
 - [ ] The tests of the four strands and of 0097/Q pass without 0097/D
   Proof: CI's full suite on the PR; report.md names every test that differs from the braid branch, and why. No test of these strands is missing or weaker.
+- [ ] With 0191 in `main`, a record write moves the old branch's commits over and loses nothing when two clones write at once; if 0191 isn't in `main` when this PR is ready, report.md says what is left to combine and where
+  Proof: tests on local bare remotes: two clones make the same change in the same second, with and without commits left on the old branch; both writes are there afterwards. Red without the `Braid-Write:` line on either kind of commit (a throwaway draft PR, or the reason from reading the code).
 - [ ] After E0 is recorded as merged, `main` comes back into the braid branch without a conflict from this PR, and 0097/D stays whole there
   Proof: a trial with `git merge-tree` and `git commit-tree` on objects only: the conflict count, and the tree after merging E0 is the same as T's; both in report.md.
 - [ ] The PR text and report.md say per command what the user will feel and what isn't measured
