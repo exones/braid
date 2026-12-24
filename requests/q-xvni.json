@@ -27,6 +27,24 @@
       "at": "2026-12-24T06:21:17.739Z",
       "by": "pm",
       "text": "The PM read the plan and recommends A: approve with 1A 2A 3A 4A. The first public version must carry the protection of 0101/A; it cannot be added to installed copies later. One wording is corrected by the PM: data written before this braid must keep loading too."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:43:12.037Z",
+      "by": "user",
+      "text": "A. Approve, with 1A 2A 3A 4A"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:43:12.037Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:43:12.037Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
