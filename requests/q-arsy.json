@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-24T06:12:36.762Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-24T06:14:59.640Z",
+      "by": "coordinator",
+      "text": "the board starts the fresh session itself, from the new hand-off 2026-12-24T0614Z-limit.md"
     }
   ]
 }
