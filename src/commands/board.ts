@@ -47,7 +47,8 @@ import { problemLine, readinessAsync, type Problem } from "../braids/readiness.j
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
-import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
+import { checkPublicText, PublicTextError } from "../braids/private-text.js";
+import { askerOf, closing, handleOf, REQUESTS, REQUESTS_BRANCH, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
 import { boardAnswer, boardFacts, boardRequest } from "./requests.js";
 import type { FactReads } from "../board/answerfacts.js";
@@ -651,6 +652,10 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
     if (typeof b["handle"] !== "string" || b["handle"].trim() === "" || (close === null && typeof b["text"] !== "string")) {
       throw new UsageError("answer needs { handle, text } or { handle, close: ack|dismiss }: the request's name or code");
     }
+    if (close === null) {
+      // Before anything is read or written; the page keeps the typed text in its box and shows why.
+      checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
+    }
     const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close }, change);
     const r = done.request;
     const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
@@ -911,7 +916,7 @@ async function postAction(req: IncomingMessage, url: URL, listener: Listener, pi
   try {
     return json(200, await action(body, target.board));
   } catch (error) {
-    if (error instanceof UsageError) {
+    if (error instanceof UsageError || error instanceof PublicTextError) {
       return json(400, { error: error.message });
     }
     throw error;

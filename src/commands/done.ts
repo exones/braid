@@ -15,8 +15,9 @@ import { countedMerge, loadLifecycle, recordDone, recordEvent } from "../braids/
 import { appendLog, now, threadShort } from "../braids/logs.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { pausedOrHeld } from "../braids/holds.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync } from "../board/plans.js";
-import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, type Request } from "../braids/requests.js";
+import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids, LOG_FILE } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
@@ -748,6 +749,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Nothing is committed on a story's or final PR's branch: its log entry goes into the PR before the review.
     throw new UsageError(`braid accept --log is for a strand (its entry goes on the braid branch after the merge); for ${number}, write the entry with braid log in the PR before the review; nothing changed`);
   }
+  // The link goes on the item's record: it is text of the caller's, whatever it holds.
+  checkPublicText(root, REQUESTS_BRANCH, [["--review", str(values, "review")]], "nothing changed");
   const log = logFile === undefined ? null : { text: readText({ file: logFile }), thread };
   const who = str(values, "thread") ?? thread;
   let programme: ProgrammeMerge | undefined;

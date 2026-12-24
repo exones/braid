@@ -28,7 +28,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
 
 **Split (the PM's Go, 2026-12-23):** the `braid gate` code, its tests and the docs that describe it are this braid's own work and go into `main` first, through an early PR (#685). The skill lines are 0192/A, once 0093/A (Skills, tree and test keep personal data out) is in `main`.
 
-**Added by the PM as the user's proxy, 2026-12-23,** on the user's words "For those tests, can we trust CI for that? Because we can just trigger CI" and "Ci rule yes": 0192/B (CI runs the test suites; this computer runs the type check) puts that rule in `BRAID.md` and this repository's docs, and goes to `main` early through a PR of its own; 0192/C (Local test runs give way to other work) then makes local test runs light. The skill lines (0192/A) also go to `main` early, in PR #713.
+**Added by the PM as the user's proxy, 2026-12-23,** on the user's words "For those tests, can we trust CI for that? Because we can just trigger CI" and "Ci rule yes": 0192/B (CI runs the test suites; this computer runs the type check) puts that rule in `BRAID.md` and this repository's docs, and goes to `main` early through a PR of its own; 0192/C (Local test runs give way to other work) then makes local test runs light. The skill lines (0192/A) go to `main` with it, in PR #720.
 
 - `src/commands/gate.ts`:
   - **A slot is held until the gate's command has ended too.** The slot file also records the process id of the command `braid gate` started; a slot is taken over only when both are gone. Today a `braid gate` killed outright frees its slot while its tests run on, so three can run.
@@ -46,7 +46,7 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   - Read in code: the wait has no end and `braid gate` takes no other arguments. A command in `BRAID.md` may be anything a shell runs, so a gate that isn't an npm script, or that scopes itself by path, already works; one that needs arguments per run doesn't.
   - Measured: Claude Code's shell tool, past its time limit, moved the command to the background instead of stopping it. The skill forbids background work, so the wait has to end well inside the 30-minute ceiling.
   - Read in code: an agent waiting inside a command is in a running turn, and the board calls an item stalled only when nobody works on it. So a waiting worker reads Working. After 60 minutes on one turn it is marked Long turn, as any long run is; `braid long` covers that already.
-- Background (the PM, 2026-12-23): the computer lost its network for hours that day because many processes were started and killed in a short time, which its protection software took for an attack. So bursts of short-lived processes are a harm of their own, next to the CPU load and the stray kills.
+- Background (the PM, 2026-12-23): many processes started and killed in a short time are a harm of their own, next to the CPU load and the stray kills.
 - **Two slots stay the default, with no setting.** On the 24-thread, 64 GB machine, two full gates held the CPU at 80% with braid's own suite capped at half the cores (0077/M), and on 2026-12-22 three suites plus a gate took it to 100% with 3.7 GB free. One slot would queue every worker behind a gate that takes 2 to 25 minutes. assumed: two also suit a smaller computer; none was measured.
 - **Who gets the next free slot:** whichever waiting run asks first after it frees; each asks once a second. There is no line, so a worker that starts over after exit 75 loses no place: it has the same chance as the others, and misses only a slot that frees and is taken in the seconds between its two runs. Keeping places would need a file per waiter and their cleanup, more than a few lines, so it is left out (the PM's condition); report.md says so.
 - The board shows no "waits for a gate slot" on the card: the reason in the command's output is enough (the PM, silly-panda-qgfa). A card line needs a mockup first and belongs with the machine's load on the board (part 2 of 2026-12-22-h85f).
@@ -88,9 +88,9 @@ Expected size: about 60 lines of code in 2 files, 150 lines of tests, one or two
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
-- [ ] In this repository agents leave test suites to CI: `BRAID.md` and the docs say so, and the worker gate is the type check
+- [x] In this repository agents leave test suites to CI: `BRAID.md` and the docs say so, and the worker gate is the type check
   Proof: 0192/B's boxes and its PR into `main`.
-- [ ] A local test run in this repository has a low priority and runs at most 6 test files at once, and the PM has a recommendation on one gate slot or two
+- [x] A local test run in this repository has a low priority and runs at most 6 test files at once, and the PM has a recommendation on one gate slot or two
   Proof: 0192/C's boxes; the recommendation as a request to the PM with its answer.
 
 ## Autonomy
