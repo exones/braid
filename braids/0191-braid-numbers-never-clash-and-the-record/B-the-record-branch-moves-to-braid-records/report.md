@@ -52,7 +52,7 @@ Three CI runs, each with one thing on purpose:
 
 - A project moves with its first write and reads the same before and after: `test/record-move.test.ts`, "a project with braid-requests moves with its first write", passed on both systems in that run.
 - Nothing is lost around the move, and the check can fail: the same file, "nothing is lost when an older braid writes the old branch before, during and after the move, offline too", and "the same writes without taking in the old branch lose events", both passed in that run.
-- An event isn't dropped when an offline write was made before a late commit to the same file that another clone took in: `test/record-move.test.ts`, "an offline write made before a late commit to the same … file keeps it", for a lifecycle file and a hold's release. Red without the fix in run 51477616325 on both systems: the late event is missing in both clones.
+- An event isn't dropped when an offline write was made before a late commit to the same file that another clone took in: `test/record-move.test.ts`, "an offline write made before a late commit to the same … file keeps it", for a lifecycle file and a hold's release. Red without the fix in run 51477616325 on both systems: the late event is missing in the clone that wrote offline, right after its push (the test stops there).
 - A late commit is read after a fetch, taken in with one warning, and no cache hides it: "a late commit on the old branch is read after a fetch", passed in that run.
 - A hold written on the old branch stops `braid start` before any write takes it in: "a hold an older braid writes after the move stops braid start after a fetch", passed in that run.
 - Going back and forward again: "going back is one push", passed in that run.
