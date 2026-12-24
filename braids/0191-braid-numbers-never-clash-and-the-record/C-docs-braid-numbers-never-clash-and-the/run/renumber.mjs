@@ -116,13 +116,26 @@ try {
     [n, "May Search start before Login?", "--to", "pm", "--thread", T.report, "--context", "Both change the header."],
     [n, "Please try the search page", "--kind", "action", "--by", "pm", "--thread", T.pm, "--context", "It needs your sign-in."],
     ["0002", "needs the index", "--to", n, "--done-when", `braid:${n}`, "--thread", T.report],
+    [n, "Which name for the page?", "--before-start", "--thread", T.index, "--context", "It can't start without one."],
+    // No GitHub here: 7 stands for the old PR and 9 for the one opened again.
+    ["0002", "Is the index PR good enough for the report?", "--done-when", `pr:${n === "0001" ? 7 : 9}`, "--thread", T.report, "--context", "The report reads the index."],
+    // On the strand that is started: a start after this one would close it.
+    [`${n}/A`, "May the index use more memory?", "--to", "pm", "--thread", T.index, "--context", "About twice as much."],
   ];
+  const recordOf = (file) => { const b = git(p.two, "branch", "-r", "--list", "origin/braid-records", "origin/braid-requests").split("\n")[0].trim(); return JSON.parse(git(p.two, "show", `${b}:${file}`)); };
+  const snoozeOf = (name) => recordOf(`snoozes/q-${name.split("-").at(-1)}.json`).events.findLast((e) => e.by === "user").until;
+  const holdOf = (b) => { const { words, who, waitsFor, thread } = recordOf(`holds/${b}.json`).events.findLast((e) => e.hold !== null).hold; return { words, who, waitsFor, thread }; };
   const old = asks("0001").map((a) => nameIn(must(p.two, "ask", ...a)));
   must(p.two, "snooze", old[2], "--until", "2d");
+  must(p.two, "forward", old[1], "--note", "Yours to say.");
+  must(p.two, "eta", old[3], "2h", "the index is half done");
   must(p.two, "hold", "0001", "wait for the index", "--by", "user", "--waits-for", "the index decision", "--thread", T.user);
   braid(p.two, "status", "0001");
   braid(p.two, "check");
-  console.log("\n### The steps\n");
+  console.log("\n### The steps\n\n#### Notes\n");
+  must(p.two, "requests");
+  const notes = { requests: old.map((name) => facts(p.two, name)), hold: holdOf("0001"), snoozed: snoozeOf(old[2]) };
+  console.log(`hold of 0001: ${JSON.stringify(notes.hold)}\nsnooze of ${old[2]}: ${notes.snoozed}\n\n#### The folder, the ids and the branches\n`);
   const n = folder(p.two);
   must(p.two, "edit", "0002", "--dep", n, "--related", n);
   must(p.two, "check");
@@ -155,32 +168,32 @@ try {
   commit(p.two, `docs(braids): 0003 depends on ${n}`);
   git(p.two, "switch", "-q", `braid/${n}-search`);
 
-  console.log("\n#### The requests, the status and the hold\n");
+  console.log("\n#### The status, the requests and the hold\n");
+  must(p.two, "start", `${n}/A`, "--no-worktree");
+  braid(p.two, "edit", `${n}/B`, "--status", "Done");
+  git(p.one, "fetch", "-q", "--prune");
+  must(p.one, "edit", "0001/A", "--status", "Planned");
   const again = asks(n).map((a, i) => {
-    const before = facts(p.two, old[i]);
+    const before = notes.requests[i];
     const name = nameIn(must(p.two, "ask", ...a));
+    if (i === 1) must(p.two, "forward", name, "--note", "Yours to say.");
+    if (i === 2) must(p.two, "snooze", name, "--until", notes.snoozed);
+    if (i === 3) must(p.two, "eta", name, /; eta (\S+?)(;|$)/m.exec(before)[1], "the index is half done");
     must(p.two, "withdraw", old[i], "--why", `now ${name} on ${a[0]}`);
-    const want = before.replaceAll("0001/A", `${n}/A`).replaceAll("braid 0001", `braid ${n}`).replaceAll("braid:0001", `braid:${n}`).replace("<name>  0001 ", `<name>  ${n} `);
+    const want = before.replaceAll("0001/A", `${n}/A`).replaceAll("braid 0001", `braid ${n}`).replaceAll("braid:0001", `braid:${n}`).replaceAll("pr:7", "pr:9").replace("<name>  0001 ", `<name>  ${n} `);
     // The first line also says what it blocks, which follows from the item; the rest is what was asked.
     const rest = (s) => [s.split("\n")[0].split(/ {2,}/).slice(0, 4).join("  "), ...s.split("\n").slice(1)].join("\n");
     const got = facts(p.two, name);
     if (rest(got) !== rest(want)) throw new Error(`not the same request:\n${rest(want)}\n--- now\n${rest(got)}`);
     return name;
   });
-  must(p.two, "snooze", again[2], "--until", "2d");
-  must(p.two, "start", `${n}/A`, "--no-worktree");
-  braid(p.two, "edit", `${n}/B`, "--status", "Done");
-  must(p.two, "hold", n, "wait for the index", "--by", "user", "--waits-for", "the index decision", "--thread", T.user);
+  if (snoozeOf(again[2]) !== notes.snoozed) throw new Error("the snooze isn't the same");
+  must(p.two, "hold", n, notes.hold.words, "--by", notes.hold.who, "--waits-for", notes.hold.waitsFor, "--thread", notes.hold.thread);
   must(p.two, "release", "0001");
-  git(p.one, "fetch", "-q", "--prune");
-  must(p.one, "edit", "0001/A", "--status", "Planned");
   console.log("\n### Afterwards\n");
   for (const root of [p.one, p.two]) { git(root, "fetch", "-q", "--prune"); must(root, "check"); must(root, "requests"); must(root, "list", "--open"); must(root, "status", "0001"); must(root, "status", n); }
-  // braid status doesn't print what a hold waits for, so its record is read (an older braid writes it on braid-requests).
-  const record = git(p.two, "branch", "-r", "--list", "origin/braid-records", "origin/braid-requests").split("\n")[0].trim();
-  const holds = ["0001", n].map((b) => { const e = JSON.parse(git(p.two, "show", `${record}:holds/${b}.json`)).events.find((x) => x.hold !== null).hold; return JSON.stringify([e.words, e.who, e.waitsFor, e.thread]); });
-  console.log(`hold of 0001: ${holds[0]}\nhold of ${n}: ${holds[1]}`);
-  if (holds[0] !== holds[1] || !holds[1].includes('"user","the index decision"')) throw new Error("the hold isn't the same");
+  console.log(`hold of 0001: ${JSON.stringify(notes.hold)}\nhold of ${n}: ${JSON.stringify(holdOf(n))}`);
+  if (JSON.stringify(notes.hold) !== JSON.stringify(holdOf(n)) || notes.hold.who !== "user" || notes.hold.waitsFor !== "the index decision") throw new Error("the hold isn't the same");
   must(p.two, "requests", "--closed");
   const open = braid(p.one, "requests").stdout.split("\n");
   const on = (name) => open.find((l) => l.startsWith(name))?.split(/ {2,}/)[1];
@@ -197,8 +210,17 @@ try {
   git(m.one, "merge", "-q", "--no-edit", "origin/braid/0001-search");
   braid(m.one, "check");
   git(m.one, "switch", "-qc", "renumber-search");
-  folder(m.one);
+  const to = folder(m.one);
   must(m.one, "check");
+  commit(m.one, `docs(braids): 0001 is now ${to}`);
+  console.log("\n### Why the status comes before the requests: a start closes the item's questions to the PM\n");
+  appendFileSync(join(m.one, `braids/${to}-search/brief.md`), `\nPM-run (thread ${T.pm}).\n`);
+  commit(m.one, "docs(braids): a PM runs it");
+  git(m.one, "branch", "-m", `braid/${to}-search`);
+  git(m.one, "push", "-qu", "origin", `braid/${to}-search`);
+  const lost = nameIn(must(m.one, "ask", `${to}/A`, "May the index use more memory?", "--to", "pm", "--thread", T.index, "--context", "About twice as much."));
+  braid(m.one, "start", `${to}/A`, "--no-worktree", "--force");
+  if (!/answered/.test(must(m.one, "requests", lost).stdout.split("\n")[0])) throw new Error("the start left the question open");
   console.log("\nall steps passed");
 } finally {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
