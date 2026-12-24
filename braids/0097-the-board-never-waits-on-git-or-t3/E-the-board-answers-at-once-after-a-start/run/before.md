@@ -13,17 +13,18 @@ Both are signed in to a stand-in T3 (`standin.mjs`), a small MCP server in the j
 
 ## Runs
 
-One job. First the known bad case (A, a 2 s blocking step once a minute, 3 minutes), then 6 minutes each in the order A1 B1 B2 A2 B3 A3 A4 B4 (drawn once), beside three gates. Each run resets the data and its record branches from the saved copy, so each side writes its own scratch record branch, and starts a fresh board: four starts a side. `/`, `/api/projects` and `/api/all` are asked on a schedule of every 500 ms from the moment the board listens, whether or not earlier requests are answered, and each is timed from its scheduled moment; a request with no answer is a miss. First minute: seconds 0 to 60. Steady: seconds 120 to 360. Per run: two accepted answers, two refused answers, two refused merges, and one queue move.
+One job. First the known bad case (A, a 2 s blocking step once a minute, 3 minutes), then 6 minutes each in the order A1 B1 B2 A2 B3 A3 A4 B4 (drawn once), beside three gates. Each run resets the data and its record branches from the saved copy, so each side writes its own scratch record branch, and starts a fresh board: four starts a side. `/`, `/api/projects` and `/api/all` are asked on a schedule of every 500 ms from the moment the board listens (when it prints its address, before any first read is waited for, on both sides), whether or not earlier requests are answered, and each is timed from its scheduled moment; a request with no answer is a miss. First minute: seconds 0 to 60. Steady: seconds 120 to 360. Per run: two accepted answers, two refused answers, two refused merges, and one queue move.
 
 ## Pass rule
 
 - **Box 1** holds when, for each of the three paths and in both phases, B's p99 over its four starts is at most 1000 ms, every answer is 200, and no answer carries data older than 60 s.
-- **Box 2** holds when every refused answer and refused merge of B (at least 5 of each) is refused within 1000 ms.
-- **Box 3** holds when B's median accepted answer is at most half of A's, with at least 5 on each side; with fewer it can't be judged. Only an answer whose reply says the thread was woken counts. It can't be judged either if A sent anything over the stand-in or B sent fewer wakes over it than its counted answers. A's four runs are the A/A spread. A miss is reported as a miss.
+- **Box 2** holds when every refused answer and refused merge of B (at least 5 of each) is refused within 1000 ms. A refusal counts only with its expected words: "Answer: … is already answered, withdrawn or met", "Merge: the PR isn't open". Any other answer to one, on either side, and box 2 can't be judged; no answer is a miss. The refused merge is of an item with an open coordinator review request whose PR is merged, so both sides refuse it for that reason.
+- **Box 3** holds when B's median accepted answer is at most half of A's, with at least 5 on each side; with fewer it can't be judged. Only an answer whose reply says the thread was woken counts. It can't be judged either if A sent anything over the stand-in or B sent fewer wakes over it than its counted answers. The A/A spread is the highest less the lowest of A's four per-start medians, over A's median; box 3 can't be decided when B's ratio to A lies within that spread of 0.5. A miss is reported as a miss.
 - The record step and the wake step are reported apart, for both sides, with how long a real `t3 thread send` would have to take for B to reach half: 2 × B's median − A's median + A's median wake step.
 - **The start**, information beside box 1: for each start, the first answer on each path, and every answer over 1 s with its time since the start. A p99 over a first minute can hide four slow first answers.
 - The queue move and the loop's delay around each action are information only.
-- A run can't be judged with fewer than 500 answers on a path, or fewer than three gates beside it. The bad case must show (a maximum over 1500 ms on a path), else the tools can't judge.
+- A run can't be judged with fewer than 500 answers on a path, or fewer than three gates beside it (the median of its samples). The bad case must show (a maximum over 1500 ms on a path), else the tools can't judge. Either way no box is judged.
+- The first minute can't be judged unless every B start has answers that say a project is still on its first read: that is the sign the cold phase was measured. Their count is reported.
 - If the first minute misses box 1, the run ends with the numbers and nothing more is built for it.
 
 ## Readiness, expected on both sides
@@ -31,7 +32,7 @@ One job. First the known bad case (A, a 2 s blocking step once a minute, 3 minut
 | Fact | A | B | Must be equal |
 | --- | --- | --- | --- |
 | commit, built with `npm ci` and `npm run build` in the job | fe591352f | the final head | no, the sides |
-| data | made up, seed 1 (0097/S's `data.mjs`), made once in the job | the same | yes |
+| data | made up, seed 1 (0097/S's `data.mjs`), made once in the job; the prepare step (`standin.mjs seed`) names the record `braid-records`, adds the refused merge's review request and the asking threads | the same | yes |
 | reset | the saved copy before each run, a fresh board process | the same | yes |
 | machine | `windows-latest`, 4 cores, 16 GB, Node 26, one job | the same | yes |
 | stub delays | `gh` 1.5 s, `t3 thread list` 2 s, other `t3` 0.5 s | the same | yes |

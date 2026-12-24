@@ -16,9 +16,10 @@ export function signedSend(client: () => McpClient | null, cli: T3Runner): T3Run
       await signedIn.callTool("t3_thread_send", { threadId: thread, message, mode: "queue" });
       return { status: 0, stdout: "", stderr: "" };
     } catch (error) {
-      // T3 refused the sign-in or the call: nothing was sent, so the command line may. No answer: it may have arrived, so it isn't
-      // sent a second time here; the record keeps the wake as not delivered and it is tried again as any failed one.
-      if (error instanceof McpError && error.kind !== "unreachable") {
+      // T3 surely didn't take it (the sign-in, a JSON-RPC or tool failure, a 4xx): the command line may send. No answer, or one
+      // that doesn't say: it may have arrived, so it isn't sent a second time here; the record keeps the wake as not delivered and
+      // it is tried again as any failed one.
+      if (error instanceof McpError && error.kind !== "unreachable" && !error.unsure) {
         return cli(root, args, input, options);
       }
       return { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };

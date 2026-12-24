@@ -1,6 +1,7 @@
 // The stand-in for a signed-in T3 of 0097/E's load run, the same for both sides. No real T3, sign-in or token.
 // `node standin.mjs seed <work folder>`: once, after data.mjs. In the saved data, names the record branch `braid-records` (as a
-//   project of today has it) and makes the asking threads of the open requests known to the `t3` stub, so their wake is sent.
+//   project of today has it), adds the review request the refused merge is asked for, and makes the asking threads of the open
+//   requests known to the `t3` stub, so their wake is sent.
 // `node standin.mjs <data folder> <port> <log.jsonl>`: T3's MCP endpoint on 127.0.0.1 over the same made-up threads the `t3` stub
 //   answers from (`stub/<project>/t3/`), with a fixed delay per tool. One log row per tool call.
 import { spawnSync } from "node:child_process";
@@ -13,14 +14,16 @@ import { join } from "node:path";
 const MS = { t3_thread_send: 500, t3_thread_read: 500, t3_project_list: 500, t3_pending_request: 500, t3_thread_list: 1000 };
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 
+const run = (cwd, args, input, env) => {
+  const r = spawnSync("git", args, { cwd, input, env: { ...process.env, ...env }, encoding: "utf8", maxBuffer: 1 << 28, windowsHide: true });
+  if (r.status !== 0) {
+    throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  }
+  return r.stdout.trim();
+};
+const git = (cwd, ...args) => run(cwd, args);
+
 function seed(work) {
-  const git = (cwd, ...args) => {
-    const r = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28, windowsHide: true });
-    if (r.status !== 0) {
-      throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-    }
-    return r.stdout.trim();
-  };
   const saved = join(work, "saved");
   for (const { name } of read(join(saved, "map.json"))) {
     const copy = join(saved, "code", name);
@@ -29,6 +32,9 @@ function seed(work) {
         git(repo, "update-ref", `${prefix}braid-records`, git(repo, "rev-parse", `${prefix}braid-requests`));
         git(repo, "update-ref", "-d", `${prefix}braid-requests`);
       }
+    }
+    if (name === "alpha") {
+      addRefusedMerge(saved, copy);
     }
     const t3 = join(saved, "stub", name, "t3");
     const listed = read(join(t3, "list.json"));
@@ -47,6 +53,37 @@ function seed(work) {
     writeFileSync(join(t3, "list.json"), JSON.stringify(listed));
     console.log(`${name}: ${added} asking threads known`);
   }
+}
+
+/**
+ * An open coordinator review request of a merged PR, so both sides refuse its merge for that reason. It waits on an open PR
+ * (`doneWhen`), else the board would record it as met at its first read. Its item has no other open review request.
+ */
+function addRefusedMerge(saved, copy) {
+  const bare = join(saved, "origins", "alpha.git");
+  const env = { GIT_INDEX_FILE: join(saved, "refused-merge.index"), GIT_AUTHOR_NAME: "probe", GIT_AUTHOR_EMAIL: "probe@example.invalid", GIT_COMMITTER_NAME: "probe", GIT_COMMITTER_EMAIL: "probe@example.invalid" };
+  const reviewed = new Set(git(copy, "ls-tree", "--name-only", "braid-records", "requests/").split("\n").filter(Boolean)
+    .map((path) => JSON.parse(git(copy, "show", `braid-records:${path}`)))
+    .filter((r) => r.kind === "review" && r.events.every((e) => e.event === "opened"))
+    .map((r) => r.item));
+  const prs = read(join(saved, "stub", "alpha", "gh", "list-all.json"));
+  const itemOf = (pr) => {
+    const [, number, letter] = /^braid\/(\d{4})(?:\/([A-Z]+)-|-)/.exec(pr.headRefName) ?? [];
+    return number === undefined ? undefined : letter === undefined ? number : `${number}/${letter}`;
+  };
+  const merged = prs.filter((p) => p.state === "MERGED" && itemOf(p) !== undefined && !reviewed.has(itemOf(p))).at(-1);
+  const waits = prs.find((p) => p.state === "OPEN");
+  if (merged === undefined || waits === undefined) {
+    throw new Error("no merged and open PR for the refused merge");
+  }
+  const request = { code: "q-zmrg", item: itemOf(merged), kind: "review", text: "Merge the made-up PR", context: "Made up for the refused merge.", by: "coordinator", thread: "mcp:launch:refused-merge", to: "user", doneWhen: `pr:${waits.number}`, pr: merged.number, eta: null, events: [{ event: "opened", at: "2026-12-20T10:00:00.000Z", by: "coordinator" }] };
+  const blob = run(bare, ["hash-object", "-w", "--stdin"], `${JSON.stringify(request, null, 2)}\n`);
+  run(bare, ["read-tree", "braid-records"], undefined, env);
+  run(bare, ["update-index", "--add", "--cacheinfo", `100644,${blob},requests/q-zmrg.json`], undefined, env);
+  const commit = run(bare, ["commit-tree", run(bare, ["write-tree"], undefined, env), "-p", "braid-records", "-m", "braid requests"], undefined, env);
+  git(bare, "update-ref", "refs/heads/braid-records", commit);
+  git(copy, "fetch", "-q", bare, "+braid-records:refs/heads/braid-records", "+braid-records:refs/remotes/origin/braid-records");
+  writeFileSync(join(saved, "refused-merge.json"), JSON.stringify({ id: request.item, head: merged.headRefOid }));
 }
 
 function serve(data, port, log) {

@@ -1,14 +1,14 @@
 # 0097/E: The board answers at once after a start and on a refused action
 
-Status on 2026-12-24: **built, not measured.** The PR stays a draft. Steps 1 to 5 of the plan are built and pushed (`c8189a71a`), where CI and the review run. The load run's tools and pass rule (`run/`) are written and committed locally; the run hasn't started.
+Status on 2026-12-24: **built, not measured.** The PR stays a draft. Steps 1 to 5 of the plan are built. The review of `c8189a71a` found four blocking points; they and the suggestions taken are fixed in the commits after it. The load run hasn't started.
 
 ## What changed
 
 - **No wait for a first read.** `/api/all` and `/api/projects` answer at once; a project on its first read has `readAt` and `failure` both null and no cards. `?fresh=1` waits only for projects whose reads have ended before. `/api/board` and `/api/item` wait as before.
 - **The page** (the user left it to the coordinator, muddy-cloud-o4g8, confirmed by the PM; `mockups/first-read.png`): "Loading…" while no shown project is read, then one grey line under the Projects bar naming all those still being read. A failed first read keeps its warning.
 - One thing beyond the mockup's words: with several projects and none read, the Projects bar stays hidden, as in the mockup, unless one failed.
-- **Refused at once.** An `answer` to a request the last read lists as decided, and a `merge` of a PR it shows merged or closed, are refused from that read. Anything else gets the full check as before.
-- **The wake over the sign-in.** Signed in to T3, the sends a click makes at once (the wake of an `answer`, `retry`) go over MCP, queued. A call T3 refuses falls back to the command line; one with no answer isn't sent again. The `answer` reply still waits for the wake, because the page shows its result.
+- **Refused at once.** An `answer` to a request the last read lists as decided, and a `merge` of a PR it shows merged or closed, are refused from that read. A merge is refused so only from a read under 60 s old, since a closed PR can be reopened; the stored read a board starts from has no age and doesn't count. Anything else gets the full check as before.
+- **The wake over the sign-in.** Signed in to T3, the sends a click makes at once (the wake of an `answer`, `retry`) go over MCP, queued. The command line sends instead only when T3 surely didn't take it (the sign-in refused, a JSON-RPC or tool failure, a 4xx). With no answer, or one that doesn't say, the wake is recorded as not delivered and tried again at the next refresh, so it may arrive twice, as after a timeout on `main`. The `answer` reply still waits for the wake, because the page shows its result.
 - **Actions in a thread.** `hold`, `go`, `resume`, `close`, `autonomy`, the lane moves and the line's order run in a worker thread, one per action (`src/board/action-thread.ts`). Their synchronous `git`, `gh` and lock waits block that thread and not the board.
 - **Step timings.** With `BRAID_BOARD_TIMINGS=1` (always as a service) the board logs how long each step of `answer`, `merge` and a lane move takes. The commit `fe591352f` is the base plus these lines only, meant as side A of the load run.
 - **`braid backlog`** of a held braid, and the board's held moves, read T3 over the sign-in.
@@ -50,20 +50,21 @@ No timing is shown yet. When it is, it is from a GitHub runner, not the user's c
 
 ## Docs
 
-- Updated: `docs/board.md` (actions in a thread, step timings, refusals from the last read, the wake over MCP, the first read's subagents).
-- Updated too: `docs/board.md` on the first read and the page's reading state.
+- Updated: `docs/board.md` (actions in a thread, step timings, refusals from the last read, the wake over MCP, the first read and the page's reading state, the first read's subagents).
 - Unchanged: `README.md`, `docs/cli.md` (`braid backlog` reads the same way as other commands, nothing there says otherwise), `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md` (D108's `thread send` is about pause texts, which still use it), `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
 ## Open
 
 - The load run (`run/`), after the review and green CI, on the head that passed both (`SIDE_B` in `run/load.yml`). Both sides are signed in to a stand-in T3 in the job (`run/standin.mjs`). `run/before.md` predicts that the box "at most half" may well miss there (B at roughly 0.8 to 1.0 of A, inferred): the record step is the same code on both sides, and the stub's command line is a small program, not the real `t3`.
+- A refused `merge` is answered from the read only while it is under 60 s old: where reads take longer than that, it takes the full check.
 - A project still on its first read shows no readiness problems until that read ends.
-- Limits of what is built: while a thread holds the pause records' lock, a synchronous wait for it on the board's thread blocks until it ends (no hang). A thread that dies keeps its pause claim busy for 10 minutes. Each moved action now also loads its modules in a new thread, a cost not measured.
+- **The pause records' lock.** A thread's hold or go keeps it across the record's fetch and push. A write of the board's own thread that needs it then waits synchronously, so the board stands still, and gives up after 10 s with the same holder (45 s for the owed-go entries, `editOwed`). Who can meet it: the wake of an `answer` and `retry` and the refresh's wakes (`knownPauses`; unknown counts as held, so nobody is woken then), the steerer's limit pauses and hold texts (`claimPauses`, `patchPauses`, `clearPause`, `patchTold`; that step fails for this refresh), and the released gos (`claimOwed`, `settleOwed`, `oweGo`; an owed entry that can't be written is lost, which means a second go or no memory of one). Against `main` (read from the code, inferred): better, in that there the whole write ran on the board's thread and the board stood still for all of it, however long; worse, in that there these writes then ran after it and succeeded, while now one that waits past 10 s (45 s) fails.
+- A thread that dies keeps its pause claim busy for 10 minutes. Each moved action now also loads its modules in a new thread, a cost not measured.
 - `merge`, `start`, `promote`, `open`, `answer`, `retry` and `snooze` stay on the board's thread.
 
 For later items: `src/braids/worklist.ts` has a lock pair of the same kind (synchronous and asynchronous in one process), not reached by these actions.
 
-Needs the user: none (the mockup is with the PM).
+Needs the user: none.
 
 ## Impact
 
@@ -75,7 +76,7 @@ Needs the user: none (the mockup is with the PM).
 ## Verified
 
 - The type check passes, with the new tests in it: `npm run typecheck`, exit 0.
-- The load tools parse: `node --check` on each `run/*.mjs`.
+- The load tools parse: `node --check` on each `run/*.mjs`; `run/load.yml` read with a YAML parser, one `jobs:`, no duplicate keys, trigger `tmp/0097-E-load`.
 
 ## Assumed or not checked
 

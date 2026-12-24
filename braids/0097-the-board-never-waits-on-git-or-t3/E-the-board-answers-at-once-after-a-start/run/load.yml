@@ -13,25 +13,9 @@ defaults:
   run:
     shell: pwsh
 
-jobs: `main` (decides) and `scan` (A, B, A, B again with Windows Defender's file scanning on, only if that changes what a start
-# costs; informs, decides nothing).
-name: 0097-S load
-
-on:
-  push:
-    branches: [tmp/0097-S-load]
-
-permissions:
-  contents: read
-
-defaults:
-  run:
-    shell: pwsh
-
 jobs:
   load:
     name: main
-    name: ${{ matrix.job }}
     runs-on: windows-latest
     timeout-minutes: 180
     env:

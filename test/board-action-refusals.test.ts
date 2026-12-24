@@ -12,7 +12,7 @@ const Board: any = await load("../../dist/commands/board.js");
 const head = "a".repeat(40);
 const decided = { code: "7f3k", handle: "yellow-bear-7f3k", id: "0001", by: "user", at: "2026-12-20T10:00:00.000Z", outcome: null, answer: "Now" };
 const review = { id: "0001", kind: "review", pr: 41, code: "aaaa", thread: "t1", events: [] };
-const good = (state: string) => () => ({ github: { status: { state: "ok" }, prs: new Map([[41, { number: 41, state, head, checks: "passing", failed: [] }]]) }, sig: { open: [review] }, board: { decided: [decided], questions: [] } });
+const good = (state: string, at: number | undefined = Date.now()) => () => ({ at, github: { status: { state: "ok" }, prs: new Map([[41, { number: 41, state, head, checks: "passing", failed: [] }]]) }, sig: { open: [review] }, board: { decided: [decided], questions: [] } });
 const noT3 = async () => assert.fail("T3 was asked");
 /** A project whose reads fail with a mark: what reaches them went to the full check. */
 const unread = { braids: async () => Promise.reject(new Error("full check")) } as any;
@@ -33,7 +33,8 @@ test("a merge whose PR the last read shows merged or closed is refused at once",
 
 test("what the last read can't decide goes to the full check", async () => {
   const merge = Board.mergeAction(unread, join(scratch, "nowhere"), noT3);
-  for (const known of [good("open"), () => undefined]) {
+  // An old read, or the stored one a board starts from: the PR may have been reopened since.
+  for (const known of [good("open"), () => undefined, good("closed", Date.now() - 5 * 60_000), () => ({ ...good("closed")(), at: undefined })]) {
     await assert.rejects(async () => merge({ id: "0001", head: head.slice(0, 12) }, undefined, known), (e: Error) => !/PR isn't open/.test(e.message));
   }
 });

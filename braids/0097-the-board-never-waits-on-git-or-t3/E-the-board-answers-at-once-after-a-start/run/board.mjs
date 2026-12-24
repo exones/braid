@@ -80,8 +80,18 @@ process.chdir(map[0].copy);
 const { mcpClient } = await import(pathToFileURL(resolve(dist, "t3mcp/client.js")).href);
 const client = mcpClient(process.env.BRAID_STANDIN_URL, () => "made-up-token");
 const signin = { view: () => ({ state: "in", reason: null, origin: new URL(process.env.BRAID_STANDIN_URL).origin, expiresAt: "2099-01-01T00:00:00.000Z", refusedAt: null }), read: async () => {}, client: () => client, close: () => {} };
-const started = await runBoard(map[0].copy, ["--no-open", "--port", port], undefined, { signin, notifier: () => () => {} });
-say({ ready: true, token: started.token, t3: "stand-in" });
+// "ready" is the moment the board listens: it prints its address then, before runBoard waits for the first reads and returns.
+const write = process.stdout.write.bind(process.stdout);
+let listening = false;
+process.stdout.write = (chunk, ...rest) => {
+  const token = listening ? undefined : /^braid board: \S+#token=(\S+)/m.exec(String(chunk))?.[1];
+  if (token !== undefined) {
+    listening = true;
+    say({ ready: true, token, t3: "stand-in" });
+  }
+  return write(chunk, ...rest);
+};
+const running = runBoard(map[0].copy, ["--no-open", "--port", port], undefined, { signin, notifier: () => () => {} });
 setTimeout(() => {
   whole = monitorEventLoopDelay({ resolution: 20 });
   whole.enable();
@@ -90,3 +100,4 @@ if (process.env.PROBE_BLOCK_MS !== undefined) {
   // The known bad case: one deliberate blocking step a minute.
   setInterval(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.PROBE_BLOCK_MS)), 60_000);
 }
+await running;

@@ -47,3 +47,22 @@ test("a call with no answer isn't sent a second time", async () => {
   assert.equal(result.status, 1);
   assert.deepEqual(f.cli, []);
 });
+
+test("only a reply that says T3 didn't take the send goes on to the command line", async () => {
+  const { mcpClient }: any = await load("../../dist/t3mcp/client.js");
+  const sentBy = async (status: number, body: unknown) => {
+    const f = fakes();
+    const fetch = async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    const client = mcpClient("http://127.0.0.1:1/mcp", () => "made-up-token", { fetch });
+    await signedSend(() => client, f.run)("root", ["thread", "send", "t1", "x"]);
+    return f.cli.length;
+  };
+  const rpc = (result: unknown) => ({ jsonrpc: "2.0", id: 1, result });
+  assert.equal(await sentBy(400, "bad request"), 1);
+  assert.equal(await sentBy(200, { jsonrpc: "2.0", id: 1, error: { code: -32602, message: "no" } }), 1);
+  assert.equal(await sentBy(200, rpc({ isError: true, structuredContent: { code: "thread_not_found", message: "no" } })), 1);
+  // Taken or not: not known.
+  assert.equal(await sentBy(200, "<html>"), 0);
+  assert.equal(await sentBy(200, rpc({})), 0);
+  assert.equal(await sentBy(502, "gateway"), 0);
+});

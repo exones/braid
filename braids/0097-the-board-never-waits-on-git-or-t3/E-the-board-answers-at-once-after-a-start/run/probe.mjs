@@ -39,13 +39,12 @@ const ask = async (path, from, after) => {
   say(row);
 };
 const all = async () => (await fetch(`${url}/api/all`, { headers: { "x-braid-token": token } })).json();
-const stubbed = JSON.parse(readFileSync(join(data, "stub", "alpha", "gh", "list-all.json"), "utf8")).filter((p) => p.state === "MERGED").reverse();
+// The merged PR's review request standin.mjs added: each refused merge asks for it again.
+const merge = JSON.parse(readFileSync(join(data, "refused-merge.json"), "utf8"));
 const used = new Set();
 const bodyOf = async (kind) => {
   if (kind === "refused merge") {
-    const pr = stubbed.shift();
-    const [, number, letter] = /^braid\/(\d{4})(?:\/([A-Z]+)-|-)/.exec(pr.headRefName) ?? [];
-    return ["merge", { id: letter === undefined ? number : `${number}/${letter}`, head: pr.headRefOid }];
+    return ["merge", merge];
   }
   const page = await all();
   const mine = (list) => list.filter((x) => x.project === "alpha" && !used.has(x.handle ?? x.id));

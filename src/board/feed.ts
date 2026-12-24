@@ -22,6 +22,8 @@ export interface Good {
   readonly sig: ReadSignals;
   readonly start: StartContext;
   readonly board: BoardData;
+  /** When a read of the sources finished; absent on the stored read the feed starts from, whose age isn't known. */
+  readonly at?: number;
 }
 
 export type Snapshot = ({ readonly ok: true } & Good) | { readonly ok: false; readonly error: unknown };
@@ -134,7 +136,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
         return;
       }
       if (snap.ok) {
-        good = snap;
+        good = Object.assign(snap, { at: Date.now() });
         readAt = Date.now();
         failure = null;
         error = undefined;

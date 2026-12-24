@@ -262,12 +262,16 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
   };
 }
 
+/** The reads are REFRESH_MS apart: one older than two of them missed its turn. */
+const RECENT_READ_MS = 60_000;
+
 /**
  * The refusal the board's last read already knows: the PR of the item's review request, or the one at the confirmed head, is merged
- * or closed. Anything it can't decide (no read, GitHub unread, a PR it doesn't know, checks, a moved head) goes on to the full check.
+ * or closed. Anything it can't decide (no read or an old one, GitHub unread, a PR it doesn't know, checks, a moved head) goes on to
+ * the full check: a closed PR may have been reopened.
  */
 function refuseKnownClosedPr(good: Good | undefined, id: string, shown: string): void {
-  if (good === undefined || good.github.status.state !== "ok") {
+  if (good?.at === undefined || Date.now() - good.at > RECENT_READ_MS || good.github.status.state !== "ok") {
     return;
   }
   const review = openItemRequests(good.sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
