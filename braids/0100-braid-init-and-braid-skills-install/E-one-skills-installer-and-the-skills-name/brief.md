@@ -3,8 +3,8 @@ id: '0100/E'
 title: "One skills installer, and the skills name the new commands"
 status: Planned
 labels: ["kind:task", "tier:L", "ask:process"]
-dependencies: ['0100/B', '0100/D']
-order: 50
+dependencies: ['0100/B']
+order: 35
 ---
 
 ## Goal
