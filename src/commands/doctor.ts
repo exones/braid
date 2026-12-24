@@ -222,17 +222,17 @@ export async function doctorCommand(cwd: string, args: readonly string[], deps: 
   }
   const home = deps.home ?? braidHome();
   const now = (deps.now ?? (() => new Date()))();
-  const machine = deps.setup === undefined ? undefined : await machineChecks({ home, ...deps.setup });
   let found: { name: string; root: string }[];
   try {
     found = projectsOf(cwd, args.includes("--all"), home);
   } catch (error) {
     // Outside a repository there is still the computer to check.
-    if (machine === undefined || args.includes("--all") || mainCheckoutOf(cwd) !== null) {
+    if (deps.setup === undefined || args.includes("--all") || mainCheckoutOf(cwd) !== null) {
       throw error;
     }
     found = [];
   }
+  const machine = deps.setup === undefined ? undefined : await machineChecks({ home, ...deps.setup, signInByProject: found.length > 0 });
   const projects: ProjectOut[] = [];
   for (const p of found) {
     projects.push(await oneProject(p, args.includes("--clean"), home, deps));

@@ -1886,8 +1886,13 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   if (run.setup !== undefined && !demo) {
     const projects = several ? list.filter((p) => only === undefined || p.name === only).map((p) => ({ name: p.name, root: p.path })) : [{ name: "", root }];
-    for (const line of await run.setup(projects)) {
-      process.stdout.write(`${line}\n`);
+    // The board already serves: a check that fails must not end it.
+    try {
+      for (const line of await run.setup(projects)) {
+        process.stdout.write(`${line}\n`);
+      }
+    } catch (error) {
+      process.stderr.write(`braid board: the setup checks failed (${error instanceof Error ? error.message : String(error)}); braid doctor shows them\n`);
     }
   }
   return stopped;

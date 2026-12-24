@@ -16,7 +16,7 @@ import { defaultOrigin } from "../t3/oauth.js";
 import { keyringStore, type SecretStore } from "../t3/secret.js";
 import { readSettings, type T3Settings } from "../t3/settings.js";
 import { braidMdProblems } from "./braid-md.js";
-import { claudeWaitWarnings, usesClaude } from "./claude-settings.js";
+import { readClaudeWaitSettings, usesClaude, waitWarnings } from "./claude-settings.js";
 import { fsTree } from "./store.js";
 
 export const T3_MINIMUM = "0.1.2";
@@ -63,6 +63,8 @@ export interface SetupDeps {
   readonly now?: () => number;
   /** How long one call may take. */
   readonly timeoutMs?: number;
+  /** A project is checked too, so the `gh` sign-in is judged there, for its remote's host. */
+  readonly signInByProject?: boolean;
 }
 
 /** How long one call may take when the caller says nothing: `braid doctor` can wait, a start can't. */
@@ -116,18 +118,37 @@ async function gitCheck(c: Ctx): Promise<SetupCheck> {
   return r.status === 0 ? check("git", "Git", "fine", r.stdout.trim()) : check("git", "Git", "unknown", `git --version: ${why(r)}`);
 }
 
+/** Whether gh's active account on `host` is signed in: another host or account that has a problem doesn't count. */
+async function ghSignIn(c: Ctx, host: string, cwd?: string): Promise<SetupCheck> {
+  const state = (state: CheckState, note: string): SetupCheck => check("gh-auth", "gh sign-in", state, note);
+  const auth = await c.run("gh", ["auth", "status", "--active", "--hostname", host], cwd, c.timeoutMs);
+  if (auth.missing === true) {
+    return state("unknown", "needs gh");
+  }
+  if (auth.status === 0) {
+    return state("fine", `signed in to ${host}`);
+  }
+  // Offline fails the same way as signed out, and an older gh has no --active: then it can't be told.
+  const said = `${auth.stdout}${auth.stderr}`;
+  if (auth.timedOut === true || auth.status === null || /timeout|error connecting|dial tcp|no such host/i.test(said)) {
+    return state("unknown", `${host} can't be reached`);
+  }
+  if (/unknown flag/i.test(said)) {
+    return state("unknown", "this gh can't say which account is active; update gh");
+  }
+  return state("missing", `gh isn't signed in to ${host}; run gh auth login${host === "github.com" ? "" : ` --hostname ${host}`}`);
+}
+
 async function ghChecks(c: Ctx): Promise<SetupCheck[]> {
   const name = "GitHub CLI";
   const version = await c.run("gh", ["--version"], undefined, c.timeoutMs);
-  if (version.missing === true) {
-    return [check("gh", name, "missing", "gh isn't installed or not on PATH; get it from https://cli.github.com"), check("gh-auth", "gh sign-in", "unknown", "needs gh")];
-  }
-  const found = version.status === 0 ? check("gh", name, "fine", version.stdout.split("\n")[0]?.trim() ?? "") : check("gh", name, "unknown", `gh --version: ${why(version)}`);
-  const auth = await c.run("gh", ["auth", "status"], undefined, c.timeoutMs);
-  // Offline, `gh auth status` fails the same way as signed out: then it can't be told.
-  const offline = auth.timedOut === true || /timeout|error connecting|dial tcp|no such host/i.test(`${auth.stdout}${auth.stderr}`);
-  const signedIn = auth.status === 0 ? check("gh-auth", "gh sign-in", "fine", "signed in") : offline || auth.status === null ? check("gh-auth", "gh sign-in", "unknown", "GitHub can't be reached") : check("gh-auth", "gh sign-in", "missing", "gh isn't signed in; run gh auth login");
-  return [found, signedIn];
+  const absent = version.missing === true;
+  const found = absent
+    ? check("gh", name, "missing", "gh isn't installed or not on PATH; get it from https://cli.github.com")
+    : version.status === 0
+      ? check("gh", name, "fine", version.stdout.split("\n")[0]?.trim() ?? "")
+      : check("gh", name, "unknown", `gh --version: ${why(version)}`);
+  return c.signInByProject === true ? [found] : [found, await ghSignIn(c, "github.com")];
 }
 
 /** The `t3` command and its version, the two checks a start needs. */
@@ -142,6 +163,12 @@ async function t3Cli(c: Ctx): Promise<SetupCheck[]> {
     return [found, check("t3-version", "T3 version", "unknown", r.status === 0 ? `t3 --version gives no version: ${r.stdout.trim().split("\n")[0] ?? ""}` : `t3 --version: ${why(r)}`)];
   }
   return [found, satisfies(version, `>=${T3_MINIMUM}`) ? check("t3-version", "T3 version", "fine", version) : check("t3-version", "T3 version", "missing", `T3 ${version} is older than ${T3_MINIMUM}, the oldest braid works with; update T3 Code`)];
+}
+
+/** Whether a failed fetch was turned away: only that shows nothing listens. */
+function refused(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string; errors?: readonly { code?: string }[] } }).cause;
+  return cause?.code === "ECONNREFUSED" || cause?.errors?.some((e) => e.code === "ECONNREFUSED") === true;
 }
 
 /** braid's sign-in, T3 itself (asked at the sign-in's address, else T3's own) and its providers. */
@@ -178,7 +205,9 @@ async function t3Running(c: Ctx, installed: boolean): Promise<SetupCheck[]> {
       await (c.fetch ?? fetch)(origin, { redirect: "manual", signal: AbortSignal.timeout(c.timeoutMs) });
       running = check("t3-running", "T3 running", "fine", `answers at ${origin}`);
     } catch (error) {
-      running = error instanceof Error && error.name === "TimeoutError" ? check("t3-running", "T3 running", "unknown", `${origin} didn't answer in time`) : check("t3-running", "T3 running", "missing", `T3 isn't running (nothing answers at ${origin}); start the T3 Code app`);
+      running = refused(error)
+        ? check("t3-running", "T3 running", "missing", `T3 isn't running (nothing answers at ${origin}); start the T3 Code app`)
+        : check("t3-running", "T3 running", "unknown", error instanceof Error && error.name === "TimeoutError" ? `${origin} didn't answer in time` : `${origin} can't be asked (${error instanceof Error ? error.message : String(error)})`);
     }
   }
 
@@ -263,40 +292,40 @@ function hostOf(url: string): string | null {
   return /^(?:[^/\\@]+@)?([^/\\:@]{2,}):/.exec(url)?.[1] ?? null;
 }
 
-async function remoteCheck(c: Ctx, root: string): Promise<SetupCheck> {
+async function remoteCheck(c: Ctx, root: string): Promise<{ check: SetupCheck; host: string }> {
   const name = "GitHub remote";
+  const found = (state: CheckState, note: string, host = "github.com") => ({ check: check("remote", name, state, note), host });
   const remotes = await c.run("git", ["remote"], root, c.timeoutMs);
   if (remotes.missing === true || remotes.status !== 0) {
-    return check("remote", name, "unknown", remotes.missing === true ? "needs git" : `git remote: ${why(remotes)}`);
+    return found("unknown", remotes.missing === true ? "needs git" : `git remote: ${why(remotes)}`);
   }
   const names = remotes.stdout.split(/\r?\n/).filter(Boolean);
   const remote = names.includes("origin") ? "origin" : names[0];
   if (remote === undefined) {
-    return check("remote", name, "missing", "this repository has no remote; push it to a GitHub repository (gh repo create)");
+    return found("missing", "this repository has no remote; push it to a GitHub repository (gh repo create)");
   }
   const got = await c.run("git", ["remote", "get-url", remote], root, c.timeoutMs);
   if (got.status !== 0) {
-    return check("remote", name, "unknown", `git remote get-url: ${why(got)}`);
+    return found("unknown", `git remote get-url: ${why(got)}`);
   }
   const host = hostOf(got.stdout.trim());
   if (host === null) {
-    return check("remote", name, "missing", `the remote ${remote} is a folder on this computer, not GitHub; braid needs a GitHub repository`);
+    return found("missing", `the remote ${remote} is a folder on this computer, not GitHub; braid needs a GitHub repository`);
   }
   if (/^(ssh\.)?github\.com$/i.test(host)) {
-    return check("remote", name, "fine", "on GitHub");
+    return found("fine", "on GitHub");
   }
   // A name without a dot is an SSH alias: it may well stand for GitHub.
   if (!host.includes(".")) {
-    return check("remote", name, "unknown", `the remote's host is ${host}, an SSH alias braid can't read`);
+    return found("unknown", `the remote's host is ${host}, an SSH alias braid can't read`);
   }
   // A GitHub Enterprise host is one gh is signed in to.
-  const known = await c.run("gh", ["auth", "status", "--hostname", host], root, c.timeoutMs);
-  if (known.status === 0) {
-    return check("remote", name, "fine", `on GitHub Enterprise (${host})`);
+  const known = await ghSignIn(c, host, root);
+  if (known.state === "fine") {
+    return found("fine", `on GitHub Enterprise (${host})`, host);
   }
-  return known.missing === true || known.timedOut === true ? check("remote", name, "unknown", `the remote is on ${host}; gh can't say whether that is GitHub`) : check("remote", name, "missing", `the remote is on ${host}, not GitHub; braid needs a GitHub repository (GitHub Enterprise: gh auth login --hostname ${host})`);
+  return known.state === "unknown" ? found("unknown", `the remote is on ${host}; gh can't say whether that is GitHub`) : found("missing", `the remote is on ${host}, not GitHub; braid needs a GitHub repository (GitHub Enterprise: gh auth login --hostname ${host})`);
 }
-
 function braidMdCheck(root: string): SetupCheck[] {
   try {
     const tree = fsTree(root);
@@ -341,12 +370,16 @@ function claudeChecks(c: Ctx, root: string): SetupCheck[] {
   if (!usesClaude(root)) {
     return [];
   }
+  const state = (state: CheckState, note: string): SetupCheck => check("claude-waits", "Claude wait settings", state, note, false);
   let waits: SetupCheck[];
   try {
-    const warnings = claudeWaitWarnings(root, c.env, c.userHome);
-    waits = warnings.length === 0 ? [check("claude-waits", "Claude wait settings", "fine", "long enough", false)] : warnings.map((w) => check("claude-waits", "Claude wait settings", "missing", w, false));
+    const settings = readClaudeWaitSettings(root, c.env, c.userHome);
+    // A settings file that is there but was skipped: what it sets isn't known.
+    const skipped = settings.notes.filter((note) => note.endsWith("skipped"));
+    const warnings = waitWarnings(settings);
+    waits = skipped.length > 0 ? [state("unknown", skipped.join("; "))] : warnings.length === 0 ? [state("fine", "long enough")] : warnings.map((w) => state("missing", w));
   } catch (error) {
-    waits = [check("claude-waits", "Claude wait settings", "unknown", error instanceof Error ? error.message : String(error), false)];
+    waits = [state("unknown", error instanceof Error ? error.message : String(error))];
   }
   return [...waits, ...sectionCheck(root)];
 }
@@ -354,7 +387,8 @@ function claudeChecks(c: Ctx, root: string): SetupCheck[] {
 /** The checks of the repository whose main checkout is `root`. */
 export async function projectChecks(root: string, deps: SetupDeps = {}): Promise<SetupCheck[]> {
   const c = ctx(deps);
-  return [await remoteCheck(c, root), ...braidMdCheck(root), ...claudeChecks(c, root)];
+  const remote = await remoteCheck(c, root);
+  return [remote.check, await ghSignIn(c, remote.host, root), ...braidMdCheck(root), ...claudeChecks(c, root)];
 }
 
 /** One line for a check that isn't fine, as `braid init` and `braid board` print it; checks that can't tell say nothing. */
@@ -364,13 +398,13 @@ export function notReadyLines(checks: readonly SetupCheck[]): string[] {
 
 /** The checks `braid init` and `braid board` print: all but the board (both say how to start it) and BRAID.md (both list it). */
 export async function startChecks(root: string, deps: SetupDeps = {}): Promise<SetupCheck[]> {
-  const [machine, project] = await Promise.all([machineChecks({ ...deps, boards: async () => 1 }), projectChecks(root, deps)]);
+  const [machine, project] = await Promise.all([machineChecks({ ...deps, boards: async () => 1, signInByProject: true }), projectChecks(root, deps)]);
   return [...machine, ...project].filter((c) => c.key !== "board" && c.key !== "braid-md");
 }
 
 /** What `braid board` prints at its start: this computer once, then each project, named when there are several. */
 export async function boardLines(projects: readonly { readonly name: string; readonly root: string }[], deps: SetupDeps = {}): Promise<string[]> {
-  const machine = await machineChecks({ ...deps, boards: async () => 1 });
+  const machine = await machineChecks({ ...deps, boards: async () => 1, signInByProject: projects.length > 0 });
   const lines = notReadyLines(machine);
   for (const p of projects) {
     const own = (await projectChecks(p.root, deps)).filter((c) => c.key !== "braid-md");

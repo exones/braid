@@ -9,6 +9,8 @@
 - `braid doctor --all` goes on past a project whose BRAID.md can't be opened (leftover 2026-12-23-f9vi).
 - `first-run.yml` runs `braid doctor` on the clean machines and expects exit 1, naming T3 and `gh auth login`.
 
+- After review: the `gh` sign-in is judged for the remote's host and its active account only (`gh auth status --active`; an older `gh` without it reads can't tell); "T3 isn't running" only on a refused connection; a skipped (unreadable or invalid) Claude `settings.json` reads can't tell; a quoted Windows `PATH` entry counts; a failing setup check no longer ends `braid board`.
+
 ## Why
 
 A stranger should read which tool is missing, not an error from deep inside. The CLI hands the checks to the commands, so each command stays small (`launch.ts` and `board.ts` also change in #778) and existing tests run no check of this computer.
@@ -39,6 +41,7 @@ Needs the user: none
 
 - assumed: the tests in `test/setup.test.ts` and the changed ones pass; none ran here, CI runs them.
 - assumed: `braid doctor` behaves on the clean machines as `first-run.yml` expects; not run here.
+- assumed: `gh auth status --active` behaves as its help says (checked with `gh auth status --help` only).
 - not checked: the checks against the real T3, `gh`, secret store and skills folders (the PM's rule).
 - inferred: `gh auth status` offline is told apart from signed out by its message text.
 - inferred: any HTTP answer at T3's address means T3 runs.

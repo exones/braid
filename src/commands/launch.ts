@@ -1,6 +1,6 @@
 // `braid launch <id> --role worker|review|research`: what a coordinator does before `delegate_task`, in one call: the limits check
 // for the role's model, a worker's branch (no worktree), and the `delegate_task` input printed as JSON. With `--child <thread id>` it
-// records the child `delegate_task` returned. It prints; it never calls T3 to launch.
+// records the child `delegate_task` returned. It prints and launches nothing through T3: it only asks `t3` for its version (0100/D).
 import { finished } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";

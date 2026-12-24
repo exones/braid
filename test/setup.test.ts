@@ -18,6 +18,10 @@ const { memoryStore, NoSecretStore }: any = await load("../../dist/t3/secret.js"
 const { checkBraids }: any = await load("../../dist/braids/check.js");
 const { readinessAsync, problemLine }: any = await load("../../dist/braids/readiness.js");
 const { statusCommand }: any = await load("../../dist/commands/coordinate.js");
+const { t3RunnerWith }: any = await load("../../dist/board/t3.js");
+const { onPath }: any = await load("../../dist/onpath.js");
+const { initCommand }: any = await load("../../dist/commands/init.js");
+const B: any = await load("../../dist/commands/board.js");
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
@@ -92,6 +96,19 @@ test("git, gh and its sign-in: missing and unreadable", async () => {
   assert.equal(of(await machine({}, { "gh --version": { status: null, timedOut: true } }), "gh").state, "unknown");
   assert.match(of(await machine({}, { "gh auth status": { status: 1, stderr: "You are not logged into any GitHub hosts" } }), "gh-auth").note, /gh auth login/);
   assert.equal(of(await machine({}, { "gh auth status": { status: 1, stderr: "error connecting to api.github.com" } }), "gh-auth").state, "unknown");
+  assert.equal(of(await machine({}, { "gh auth status": { status: 1, stderr: "unknown flag: --active" } }), "gh-auth").state, "unknown");
+});
+
+test("the gh sign-in asks only about the remote's host and its active account", async () => {
+  const asked: string[] = [];
+  const stand = fake({ "git remote get-url": { stdout: "git@ghe.example.com:o/r.git\n" } });
+  const run = async (command: string, args: readonly string[]) => {
+    asked.push(`${command} ${args.join(" ")}`);
+    return stand(command, args);
+  };
+  const checks = await S.projectChecks(project({ "BRAID.md": GOOD }), deps({ run }));
+  assert.equal(of(checks, "gh-auth").note, "signed in to ghe.example.com");
+  assert.deepEqual([...new Set(asked.filter((line) => line.startsWith("gh auth")))], ["gh auth status --active --hostname ghe.example.com"]);
 });
 
 test("T3: not installed, too old, unreadable version, not running", async () => {
@@ -104,7 +121,9 @@ test("T3: not installed, too old, unreadable version, not running", async () => 
   assert.match(old.note, /0\.1\.1 is older than 0\.1\.2/);
   assert.equal(of(await machine({}, { "t3 --version": { stdout: "dev\n" } }), "t3-version").state, "unknown");
   assert.equal(of(await machine({}, { "t3 --version": { status: 1, stderr: "x" } }), "t3-version").state, "unknown");
-  assert.equal(of(await machine({ fetch: failing(new TypeError("fetch failed")) }), "t3-running").state, "missing");
+  const turnedAway = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+  assert.equal(of(await machine({ fetch: failing(turnedAway) }), "t3-running").state, "missing");
+  assert.equal(of(await machine({ fetch: failing(new TypeError("fetch failed")) }), "t3-running").state, "unknown");
   assert.equal(of(await machine({ fetch: failing(Object.assign(new Error("slow"), { name: "TimeoutError" })) }), "t3-running").state, "unknown");
 });
 
@@ -148,7 +167,7 @@ test("the GitHub remote: GitHub, another host by name, Enterprise, a folder, an 
   const root = project({ "BRAID.md": GOOD });
   const remote = async (runs: Record<string, Answer>) => of(await S.projectChecks(root, deps({}, runs)), "remote");
   assert.equal((await remote({})).state, "fine");
-  const lab = await remote({ "git remote get-url": { stdout: "https://user:secret@gitlab.example.com/o/r.git\n" }, "gh auth status --hostname": { status: 1 } });
+  const lab = await remote({ "git remote get-url": { stdout: "https://user:secret@gitlab.example.com/o/r.git\n" }, "gh auth status --active --hostname gitlab.example.com": { status: 1 } });
   assert.equal(lab.state, "missing");
   assert.match(lab.note, /gitlab\.example\.com, not GitHub/);
   assert.doesNotMatch(lab.note, /secret/);
@@ -177,6 +196,19 @@ test("BRAID.md, the Claude wait settings and the section in CLAUDE.md", async ()
   assert.equal(of(long, "claude-waits").state, "fine");
   assert.equal(of(long, "claude-md"), undefined);
   assert.equal(of(await checks({ "BRAID.md": GOOD, "AGENTS.md": "## braid\n" }), "claude-md"), undefined, "no Claude provider: nothing to say");
+
+  // There, but unreadable or invalid: neither complete nor missing.
+  const broken = project({ "BRAID.md": claude, "AGENTS.md": "## braid\n" });
+  mkdirSync(join(broken, "CLAUDE.md"));
+  mkdirSync(join(broken, ".claude"));
+  const settings = join(broken, ".claude", "settings.json");
+  writeFileSync(settings, "{");
+  const invalid = await S.projectChecks(broken, deps());
+  assert.equal(of(invalid, "claude-waits").state, "unknown");
+  assert.equal(of(invalid, "claude-md").state, "unknown");
+  rmSync(settings);
+  mkdirSync(settings);
+  assert.equal(of(await S.projectChecks(broken, deps()), "claude-waits").state, "unknown");
 });
 
 test("braid doctor exits 1 only when something needed is missing, prints the checks first and has them in --json", async () => {
@@ -227,6 +259,96 @@ test("braid init's and braid board's lines name what is missing, and say nothing
   assert.deepEqual(init, lines, "BRAID.md and the board are listed by the commands themselves");
 });
 
+test("braid init ends with what is missing", async () => {
+  const root = folder("init");
+  git(root, "init", "-q");
+  let out = "";
+  const code = await initCommand(["--yes"], root, {
+    ghDefaultBranch: () => null,
+    say: (text: string) => (out += text),
+    ask: null,
+    providers: async () => ({ why: "no T3 here" }),
+    setup: async () => [{ key: "t3", name: "T3 Code", state: "missing", needed: true, note: "install it" }],
+  });
+  assert.equal(code, 0);
+  assert.match(out, /\nNext:[\s\S]*\nNot ready yet \(braid doctor checks again\):\n {2}not ready: T3 Code: install it\n$/);
+});
+
+test("braid board prints the lines and starts anyway, also when the checks fail", async () => {
+  const home = folder("board-home");
+  const root = folder("board-project");
+  mkdirSync(join(root, "braids"));
+  const saved = { HOME: process.env["HOME"], USERPROFILE: process.env["USERPROFILE"] };
+  process.env["HOME"] = home;
+  process.env["USERPROFILE"] = home;
+  const ok = () => Promise.resolve({ status: 0, stdout: "[]", stderr: "" });
+  const streams = { out: process.stdout.write, err: process.stderr.write };
+  try {
+    for (const [setup, said] of [
+      [async () => ["not ready: T3 Code: install it"], /^not ready: T3 Code: install it$/m],
+      [failing(new Error("boom")), /the setup checks failed \(boom\)/],
+    ] as const) {
+      let printed = "";
+      const keep = (text: string | Uint8Array): boolean => {
+        printed += String(text);
+        return true;
+      };
+      process.stdout.write = keep as typeof process.stdout.write;
+      process.stderr.write = keep as typeof process.stderr.write;
+      const started = await B.runBoard(root, ["--no-open", "--no-pause"], undefined, { gh: ok, t3: ok, projects: () => [], notifier: () => () => {}, setup });
+      process.stdout.write = streams.out;
+      process.stderr.write = streams.err;
+      try {
+        assert.match(printed, /braid board: http:\/\/127\.0\.0\.1:\d+\//);
+        assert.match(printed, said);
+      } finally {
+        await started.close();
+      }
+    }
+  } finally {
+    process.stdout.write = streams.out;
+    process.stderr.write = streams.err;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+});
+
+test("on Windows a quoted PATH entry counts", { skip: process.platform !== "win32" }, () => {
+  const bin = folder("quoted bin");
+  writeFileSync(join(bin, "t3.cmd"), "");
+  assert.equal(onPath("t3", { PATH: `"${bin}"` }), true);
+});
+
+test("on Windows t3RunnerWith reads no t3 as ENOENT, and keeps a failing t3's own answer", { skip: process.platform !== "win32" }, async () => {
+  const home = folder("runner");
+  const saved = { HOME: process.env["HOME"], USERPROFILE: process.env["USERPROFILE"], PATH: process.env["PATH"] };
+  process.env["HOME"] = home;
+  process.env["USERPROFILE"] = home;
+  // cmd.exe itself, and no t3.
+  process.env["PATH"] = join(process.env["SystemRoot"] ?? "C:\\Windows", "System32");
+  try {
+    const none = await t3RunnerWith(20_000)(home, ["--version"]);
+    assert.equal((none.error as { code?: string } | undefined)?.code, "ENOENT");
+    mkdirSync(join(home, ".t3", "bin"), { recursive: true });
+    writeFileSync(join(home, ".t3", "bin", "t3.cmd"), "@echo no server 1>&2\r\n@exit 3\r\n");
+    const failed = await t3RunnerWith(20_000)(home, ["thread", "list"]);
+    assert.equal(failed.status, 3);
+    assert.match(failed.stderr, /no server/);
+    assert.equal(failed.error, undefined);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value !== undefined) {
+        process.env[key] = value;
+      }
+    }
+  }
+});
+
 test("doctor, status, check and the board agree on whether BRAID.md is ready", async () => {
   for (const [md, ready] of [[GOOD, true], [HOLES, false]] as const) {
     const w = repo(false);
@@ -265,18 +387,34 @@ test("braid launch stops before it changes anything when T3 is missing or too ol
   assert.deepEqual(await S.launchRefusals(project({ "BRAID.md": GOOD }), deps({}, { "t3 --version": { status: null, timedOut: true } })), [], "what can't be told doesn't block");
 });
 
-test("a T3 that doesn't answer doesn't hold braid launch past the limit", () => {
+/** `braid launch` as a user runs it, with a scratch home whose `t3` is a stand-in of the test's own. */
+function cliLaunch(windows: string, posix: string) {
   const r = launchable(GOOD);
-  const home = folder("slow");
+  const home = folder("cli");
   const bin = join(home, ".t3", "bin");
   mkdirSync(bin, { recursive: true });
   const win = process.platform === "win32";
   const t3 = join(bin, win ? "t3.cmd" : "t3");
-  writeFileSync(t3, win ? "@ping -n 16 127.0.0.1 >nul\r\n" : "#!/bin/sh\nsleep 15\n");
+  writeFileSync(t3, win ? `${windows}\r\n` : `#!/bin/sh\n${posix}\n`);
   chmodSync(t3, 0o755);
   const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData"), LOCALAPPDATA: join(home, "Local"), XDG_CONFIG_HOME: join(home, ".config"), T3CODE_HOME: join(home, ".t3") };
+  const before = git(r.root, "ls-remote", "origin");
   const started = Date.now();
   const out = spawnSync(process.execPath, [cli, "launch", "0001/B", "--role", "research", "--question", "q"], { cwd: r.root, encoding: "utf8", env, timeout: 60_000 });
+  return { out, took: Date.now() - started, unchanged: git(r.root, "ls-remote", "origin") === before };
+}
+
+test("the braid launch command runs the check: an old t3 starts nothing", () => {
+  const { out, unchanged } = cliLaunch("@echo t3 0.1.0", "echo t3 0.1.0");
+  assert.equal(out.status, 1, out.stderr);
+  assert.match(out.stderr, /T3 0\.1\.0 is older than 0\.1\.2.*nothing was started/);
+  assert.equal(out.stdout, "");
+  assert.ok(unchanged);
+});
+
+test("a T3 that doesn't answer doesn't hold braid launch past the limit", () => {
+  const { out, took } = cliLaunch("@ping -n 16 127.0.0.1 >nul", "sleep 15");
   assert.equal(out.status, 0, out.stderr);
-  assert.ok(Date.now() - started < 14_000, `took ${Date.now() - started} ms`);
+  assert.ok(took >= 4_500, `the limit was not reached: ${took} ms`);
+  assert.ok(took < 14_000, `took ${took} ms`);
 });
