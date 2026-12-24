@@ -78,6 +78,7 @@ type Sent = { thread: string; input: string };
 /** A board over one project; `send` may delay or refuse a text (false). */
 function board(root: string, send: (thread: string, input: string) => Promise<boolean> | boolean = () => true) {
   const sends: Sent[] = [];
+  const warned: string[] = [];
   const run = async (_root: string, args: string[], input?: string) => {
     if (args[1] !== "send") {
       return { status: 1, stdout: "", stderr: "not here" };
@@ -88,7 +89,7 @@ function board(root: string, send: (thread: string, input: string) => Promise<bo
     sends.push({ thread: args[2] ?? "", input: input ?? "" });
     return { status: 0, stdout: "{}", stderr: "" };
   };
-  const s = steerer({ t3: run, now: () => at(0), caches: join(scratch, "caches"), warn: () => {} });
+  const s = steerer({ t3: run, now: () => at(0), caches: join(scratch, "caches"), warn: (line: string) => void warned.push(line) });
   const tick = async () => {
     const t3 = snapshot();
     const read = await readInputs({
@@ -103,7 +104,7 @@ function board(root: string, send: (thread: string, input: string) => Promise<bo
     s.observe({ name: "a", root, repo: "a", folder: () => root }, { braids: loadLiveBraids(root), github: GH, t3, board: data, sig: { ...read.sig, plans: await readPlans(root) } });
     await s.idle();
   };
-  return { sends, run, tick };
+  return { sends, warned, run, tick };
 }
 
 const hold = (root: string, braid = "0011") => holdBraid(root, braid, { words: "stop", who: "user", waitsFor: null, thread: "", at: at(-1) });
@@ -163,6 +164,32 @@ function elsewhere(root: string, o: { pause?: boolean; die?: boolean; boardGo?: 
   };
 }
 
+/** Beyond Linux's highest process id, and Windows gives out low ones: no process has it. */
+const DEAD_PID = 2_147_483_644;
+
+/**
+ * The marks a killed process left on the owed entries (`claim`: a release about to send the go; `flight`: a board's hold text on its way)
+ * get a process id no process can have. They count while any process has their id, and Windows soon gives a free one to another program:
+ * the restarted board then leaves the go for up to 10 minutes. The marks must be there: without one the process wasn't killed where the test says.
+ */
+function deadMarks(root: string, field: "claim" | "flight", threads: readonly string[]): void {
+  assert.throws(() => process.kill(DEAD_PID, 0), { code: "ESRCH" });
+  const file = join(root, ".braid", "hold-delivery.json");
+  const delivery = JSON.parse(readFileSync(file, "utf8"));
+  const left = Object.entries<any>(delivery).filter(([k, v]) => k.startsWith("owed/") && v[field] !== undefined);
+  assert.deepEqual(left.map(([, v]) => v.thread).sort(), [...threads].sort(), `the killed process left its ${field}`);
+  for (const [, v] of left) {
+    v[field].pid = DEAD_PID;
+  }
+  writeFileSync(file, JSON.stringify(delivery));
+}
+
+/** Releases 0011 in a process killed at its first send: nothing left it, and its claim on both threads' go stays behind. */
+function killedRelease(root: string, o: { boardGo?: boolean } = {}): void {
+  assert.deepEqual(elsewhere(root, { ...o, die: true }).now(), []);
+  deadMarks(root, "claim", [CO, PM]);
+}
+
 async function until(ok: () => boolean): Promise<void> {
   for (const end = Date.now() + 60_000; !ok(); ) {
     assert.ok(Date.now() < end, "timed out");
@@ -176,6 +203,9 @@ const gate = () => {
   return { open, closed };
 };
 const last = (sends: readonly Sent[], thread = CO): string => sends.filter((s) => s.thread === thread).at(-1)?.input ?? "";
+/** The last text a board sent the coordinator; when it is another one, the failure shows it with the board's warnings. */
+const lastIs = (b: { sends: readonly Sent[]; warned: readonly string[] }, want: RegExp): void =>
+  assert.match(last(b.sends), want, `last text: ${JSON.stringify(last(b.sends))}; wanted ${want}; the board's warnings: ${JSON.stringify(b.warned)}`);
 const QUEUED = /^Go from .*braid 0011's hold is released\. Braid 0011 is back in the queue of pm\/demo at place 1\./;
 
 test("finding 1: the board's late go, read while a release in another process is between the hold and the line, is not the last word", async () => {
@@ -218,10 +248,10 @@ test("finding 2: a go lost with a process killed before its texts left is sent b
   const before = board(root);
   await before.tick();
   assert.match(last(before.sends), /^Hold from /);
-  assert.deepEqual(elsewhere(root, { die: true }).now(), []);
+  killedRelease(root);
   const restarted = board(root);
   await restarted.tick();
-  assert.match(last(restarted.sends), QUEUED);
+  lastIs(restarted, QUEUED);
   await restarted.tick();
   assert.equal(restarted.sends.filter((s) => s.thread === CO).length, 1);
   assert.deepEqual(owedGoes(root), []);
@@ -231,10 +261,10 @@ test("finding 2: the board's Go, killed after it is recorded and before its text
   const root = demo();
   hold(root);
   await board(root).tick();
-  assert.deepEqual(elsewhere(root, { die: true, boardGo: true }).now(), []);
+  killedRelease(root, { boardGo: true });
   const restarted = board(root);
   await restarted.tick();
-  assert.match(last(restarted.sends), QUEUED);
+  lastIs(restarted, QUEUED);
 });
 
 test("finding 2: a second release sends the go a killed one lost, and only that once", async () => {
@@ -242,7 +272,7 @@ test("finding 2: a second release sends the go a killed one lost, and only that 
   hold(root);
   const b = board(root);
   await b.tick();
-  elsewhere(root, { die: true }).now();
+  killedRelease(root);
   const said = await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
   assert.match(said, /^0011 was not paused; nothing changed\nsent the go text to 2 threads it had not reached\n$/);
   assert.match(last(b.sends), QUEUED);
@@ -285,9 +315,10 @@ test("finding 2: a hold text in flight that the release's go overtakes, then the
   assert.equal(killed.status, 0, killed.stderr);
   assert.match(killed.hold, /^Hold from /);
   assert.match(last(release.sends()), QUEUED, "the release's own go left before the hold text arrived");
+  deadMarks(root, "flight", [CO]);
   const restarted = board(root);
   await restarted.tick();
-  assert.match(last(restarted.sends), QUEUED);
+  lastIs(restarted, QUEUED);
 });
 
 test("finding 3: a late go T3 refuses twice shows as an FYI on the board", async () => {
@@ -387,7 +418,7 @@ async function owedAfterKill(): Promise<string> {
   const root = demo();
   hold(root);
   await board(root).tick();
-  elsewhere(root, { die: true }).now();
+  killedRelease(root);
   return root;
 }
 const goes = (sends: readonly Sent[]): Sent[] => sends.filter((s) => s.input.startsWith("Go from "));
