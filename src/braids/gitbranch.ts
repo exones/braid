@@ -28,6 +28,8 @@ export interface BranchSpec {
    * local file wins.
    */
   readonly merge?: (path: string, ours: string, theirs: string) => string;
+  /** The files whose text no write needs (long, and ever more of them): the asynchronous write doesn't load them, and reads one on demand. */
+  readonly onDemand?: (path: string) => boolean;
 }
 
 const local = (b: BranchSpec): string => `refs/heads/${b.branch}`;
@@ -441,8 +443,9 @@ export interface WriteResult {
 /** The view of the branch at a commit. Under the blocking driver a view reads on demand; under the async one every file is read first (one process), so `change` never runs `git`. */
 function* viewAtG(root: string, b: BranchSpec, commit: string | null): Gen<BranchView> {
   const map = commit === null ? new Map<string, string>() : yield* filesAtG(b, commit);
-  const loaded = (yield { kind: "load", blobs: [...new Set(map.values())] }) as Map<string, string> | undefined;
-  const text = (blob: string): string | null => (loaded === undefined ? must(root, ["cat-file", "blob", blob]) : (loaded.get(blob) ?? null));
+  const later = new Set([...map].flatMap(([path, blob]) => (b.onDemand?.(path) === true ? [blob] : [])));
+  const loaded = (yield { kind: "load", blobs: [...new Set(map.values())].filter((blob) => !later.has(blob)) }) as Map<string, string> | undefined;
+  const text = (blob: string): string | null => (loaded === undefined || later.has(blob) ? must(root, ["cat-file", "blob", blob]) : (loaded.get(blob) ?? null));
   return {
     has: (path) => map.has(path),
     read: (path) => {

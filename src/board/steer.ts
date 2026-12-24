@@ -63,7 +63,7 @@ export function overWindow(r: ProviderReading): ProviderReading["windows"][numbe
 
 /** The pause text of a worker, reviewer, researcher or subagent: the board sends it by code and reads the reply in the thread. */
 export function workerPause(provider: string, window: string, resume: string): string {
-  return `Pause for ${provider} ${window} until ${resume}. Finish or undo your current step; never stop mid-commit. A running command may already have moved to the background: let it finish. Commit and push your WIP, log a checkpoint (\`braid log --checkpoint\`), then end your turn with the line \`Paused: <id> at <sha>\` (your item id and head commit) as the last line of your message; the board reads it in this thread. Start no new work until a resume message; if something wakes you meanwhile (a background command, a PR watch), note it, include your item's CI result in a short reply if that is what woke you, and end your turn again.`;
+  return `Pause for ${provider} ${window} until ${resume}. Finish or undo your current step; never stop mid-commit. A running command may already have moved to the background: let it finish. Commit and push your WIP, log a checkpoint (\`braid log --checkpoint\`; if your item's PR is handed over, commit nothing, only this), then end your turn with the line \`Paused: <id> at <sha>\` (your item id and head commit) as the last line of your message; the board reads it in this thread. Start no new work until a resume message; if something wakes you meanwhile (a background command, a PR watch), note it, include your item's CI result in a short reply if that is what woke you, and end your turn again.`;
 }
 
 /** A coordinator's: its agents were messaged directly, so it launches nothing and answers for the braid. */
@@ -102,7 +102,7 @@ export function holdText(t: Pick<PauseTarget, "kind" | "item">, braid: string, h
   if (t.kind === "coordinator") {
     return `${head} The board has told the braid's working threads itself. Start, launch and merge nothing, schedule nothing and run no \`braid resume\`: Go comes from the board. End the turn with the line \`Held: ${braid}\` as the last line of your message. Until Go, note any wake and end the turn.`;
   }
-  return `${head} Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line \`Held: ${t.item} <head>\` (your head commit) as the last line of your message. Until Go, note any wake and end the turn.`;
+  return `${head} Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line \`Held: ${t.item} <head>\` (your head commit) as the last line of your message. If your item's PR is handed over, commit nothing, only \`braid log --checkpoint\`. Until Go, note any wake and end the turn.`;
 }
 
 /** The PM's one hold text for its braids held in one refresh (and the programme, when the hold is the programme's). It needs no reply. */
