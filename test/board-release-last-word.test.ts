@@ -176,7 +176,7 @@ const gate = () => {
   return { open, closed };
 };
 const last = (sends: readonly Sent[], thread = CO): string => sends.filter((s) => s.thread === thread).at(-1)?.input ?? "";
-const QUEUED = /^Go from .*braid 0011's hold is released\. It is back in the queue of pm\/demo at place 1\./;
+const QUEUED = /^Go from .*braid 0011's hold is released\. Braid 0011 is back in the queue of pm\/demo at place 1\./;
 
 test("finding 1: the board's late go, read while a release in another process is between the hold and the line, is not the last word", async () => {
   const root = demo();
@@ -357,7 +357,9 @@ test("finding 4: a wake tells nobody to go on whose braid never started or is in
   await w.wake();
   const told = (id: string) => last(w.sent, `co-${id}-thread`);
   assert.match(told("0011"), /Go on where you left off\.$/);
-  assert.match(told("0012"), /It is back in the queue of pm\/demo at place 1\..*start nothing new/);
+  assert.match(told("0012"), /Braid 0012 is back in the queue of pm\/demo at place 1\..*start nothing new/);
+  // The old wake said "It is back in the queue", naming no braid.
+  assert.doesNotMatch(told("0012"), /It is back/);
   assert.match(told("0015"), /is not started yet, and this wake is no Start/);
   assert.doesNotMatch(told("0012") + told("0015"), /Go on where you left off/);
 });
