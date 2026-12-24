@@ -7,7 +7,7 @@ limit: 4
 state: running
 hold:
 
-next: "0191 final PR and its live check; 0088/S for #706; 07:00 four slots and recap"
+next: "live check of #785 (0191 final PR); 07:00 four slots, recap with #781 and #785; then #706"
 digest: "05:10 · 15 PRs merged since 22:00 · installed 428c2fc4 · 8 running · 1 queued · 0 held · 0 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1277,3 +1277,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 04:53: live check of #778 (0097/R, early) passed at 894b06a1. Trips to origin, main against the PR: ask, answer, hold, queue, release 2 to 1; a strand's accept --merge 10 to 4; no real times (single runs, local origin). After 0191 is joined in: a short check of the record writes. The checker started a few thousand short processes by its own estimate: the next check tasks name a ceiling (about 200 braid or git runs of its own). 0088/S grew to 1,067 lines (490 tests), accepted; then #706 with a new check.
 - 2026-12-24 05:10: #779 (the random Windows test of the worklist lock) merged as 27bf1fbb. 0193/C merged into its braid branch; its early PR #781 changes four skill files (handoff.md, resuming.md, braid-worker, braid-pm) and is the user's merge: forward it at 07:00. 0193/E waits for 0193's next Go. #706 (0088, early) first needs 0088/T (the artifact prune reads hand-offs too), found by its review; expected late in the morning.
 - 2026-12-24 05:13: 0100/B (braid init fills the models from T3, and no placeholder passes) merged into its braid branch; 0100/E (One skills installer) goes before 0100/D, in a fresh session. Before the install that brings 0100: look at the other projects' BRAID.md, because an incomplete one or a `<…>` in its front matter then fails `braid check`, in their CI too. For 0100's final live check: a real `braid init` against the real T3. Leftover 2026-12-24-1292: `braid ci <n>` on a braid branch reports main's last merged commit as green (braid branches have no run of their own).
+- 2026-12-24 05:37: 0191's final PR #785 at b3ce94a9: live check running. The user's merge (four skill files and AGENTS.md change the branch name only; every project's record moves to braid-records at its first write after an install). At that install: both machines soon after each other; look for scripts of other projects that name braid-requests; the way back is in the PR text.
