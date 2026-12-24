@@ -66,25 +66,25 @@ Expected size: about 350 lines in 9 files.
 
 ## Completion
 
-- [ ] With nobody else writing, a write that changes something talks to origin once: one push and no fetch
+- [x] With nobody else writing, a write that changes something talks to origin once: one push and no fetch
   Proof: a test with a local bare remote that counts the fetches and pushes of `ask`, `answer` and `withdraw`, red before the change.
-- [ ] Two writers at once on two clones lose nothing
+- [x] Two writers at once on two clones lose nothing
   Proof: tests with two clones of one bare remote for each failure mode above; after both commands, origin holds both writes, or one write and a plain refusal. The tests are shown to fail when the refetch after a refused push is taken out.
-- [ ] A push GitHub refuses because the clone is behind is read as a moved tip, in GitHub's own wording
+- [x] A push GitHub refuses because the clone is behind is read as a moved tip, in GitHub's own wording
   Proof: a test with the refusal texts GitHub documents or that braid's records quote, each source named; what only a real race can show is named in report.md for the PM's live check.
-- [ ] No fetch, `ls-remote` or push of a record write runs past its limit, and a push cut off by the limit is looked up on origin before it is tried again or called failed
+- [x] No fetch, `ls-remote` or push of a record write runs past its limit, and a push cut off by the limit is looked up on origin before it is tried again or called failed
   Proof: tests with a remote that never answers each of the three, and one where the push reached origin but was cut off: origin holds the write once, and the command says it is saved. It fails when the look at origin is taken out. For `mustPush` (`braid new`'s reservation) one number is reserved, not two.
-- [ ] Nothing is called "already answered", "nothing to do" or "no such request" from a stale copy
+- [x] Nothing is called "already answered", "nothing to do" or "no such request" from a stale copy
   Proof: a test where the clone's copy is behind origin for each of these answers.
-- [ ] `ask` says "saved" only after origin has the request, and before it asks GitHub; not pushed, it says so plainly
+- [x] `ask` says "saved" only after origin has the request, and before it asks GitHub; not pushed, it says so plainly
   Proof: a test on the order of the output against a `gh` that answers late, and one with an unreachable remote.
-- [ ] A strand's `accept --merge` makes one record write, and a run stopped after the merge is repaired by running it again
+- [x] A strand's `accept --merge` makes one record write, and a run stopped after the merge is repaired by running it again
   Proof: a test that counts the writes and one that fails the write once after the merge.
-- [ ] Signed in, `launch --child` and `review` start no `t3` process, and record the same as over the command line
+- [x] Signed in, `launch --child` and `review` start no `t3` process, and record the same as over the command line
   Proof: tests of both ways, and of T3 unread against a thread T3 doesn't know.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

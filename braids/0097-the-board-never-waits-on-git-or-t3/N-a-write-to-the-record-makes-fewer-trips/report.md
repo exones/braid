@@ -5,7 +5,7 @@ PR: https://github.com/exones/braid/pull/760
 ## What changed
 
 - **A write pushes first** (`writeBranchG`, `src/braids/gitbranch.ts`). It builds on the tip this clone last saw and pushes without force. With nobody else writing that is one push and no fetch.
-- **After a push that didn't succeed** it always fetches and looks for its commit on origin. Found there: saved (the answer was lost). Origin moved: the change is made again, five pushes at most. After a push that was cut off or lost its answer, and whose commit isn't seen on origin, every message says it may have arrived or may still arrive: the warning, `ask`'s line, the error of a write that must reach origin, and `braid new`'s line ("may not be reserved").
+- **After a push that didn't succeed** it always fetches and looks for its commit on origin. Found there: saved (the answer was lost). Origin moved: the change is made again, five pushes at most. After a push that was cut off or lost its answer, and whose commit isn't seen on origin, every message says it may have arrived or may still arrive: the warning, `ask`'s line, the error of a write that must reach origin, and `braid new`'s line ("may not be reserved"). After the last try, when origin has moved past the cut-off commit, the message says it was given up.
 - **Every commit of a record write is its own** (found by CI on `d7f945abf`, confirmed by reading): two clones making the same change on the same tip, in the same second and under one identity, built one commit id, so the second push was "up to date" and counted as saved while its change was never applied. The old code had the hole too; its fetch usually moved the second writer into another second. Each commit's body now ends with a random `Braid-Write:` line, so finding an id on origin proves this write. Subject lines are unchanged.
 - **Time limit:** 60 s for each fetch, `ls-remote` and push of a write, `braid new`'s reservation included.
 - **One write after a strand's merge:** `accepted`, `done` and the requests the accept closes. If it can't be made, the message says the PR is merged and the acceptance isn't recorded; `braid accept <id>` again records it. A merge into `main` keeps its order.
@@ -42,18 +42,15 @@ PR: https://github.com/exones/braid/pull/760
 
 - `npm run typecheck` (source, web and tests) passed; `npm run build` passed; `braid check` OK.
 - No test, gate or Pester run was made on this computer (the user's rule). CI's full suite is the test run.
-- Probe PRs, throwaway, to be closed unmerged:
-  - #761 `probe/0097-n-tests-on-old-source`: the branch's tests on `src/` and `web/` of the merge base with the braid branch. The exact names expected to fail are in the worker's final report of the probe round.
-  - #762 `probe/0097-n-no-refetch`: a refused push is redone without a fetch.
-  - #763 `probe/0097-n-no-look`: no look at origin after a push that failed without being refused, and no `Braid-Write:` value, so the same-second tests are red too.
+- Probe PRs #761, #762 and #763: results under "Verified"; closed unmerged.
 - Docs updated: `docs/braids-format.md`, `docs/cli.md`, `docs/decisions.md` (D0097.4, and D0097.1's "the write fetches"), `docs/board.md` (`review` reads over the sign-in). Unchanged, checked for what this changes: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, `docs/agents-md.md`, `docs/ci-plan-only.md`.
 
 ## Open
 
-- CI so far, Ubuntu:
+- CI failures on the way, Ubuntu, both fixed:
   - `d7f945abf`, 3 of 2504 failed ([run](https://github.com/exones/braid/actions/runs/51478058212)): the same-commit write (a real lost write, fixed by `Braid-Write:`), `done-merge.test.ts` still expecting two record commits, and a test file without the `git-pin` import.
   - `a0222807c`, 1 of 2521 failed ([run](https://github.com/exones/braid/actions/runs/51479717334)): `record-trips-commands.test.ts` still expected the old words for an acceptance that couldn't be recorded.
-  - Windows, the final head and the three probes are not in this report yet.
+- The review on 6eed316fa is not blocking ([comment](https://github.com/exones/braid/pull/760#issuecomment-8016106853)); its small points go to a later strand.
 
 For the live check: GitHub's own wording when two writers race (`lostRace`) is only known from documented and recorded texts. Whatever the wording, a fetch that shows origin moved redoes the write, so a miss in the wording costs nothing but is worth seeing once.
 
@@ -73,14 +70,32 @@ Needs the user: none
 
 ## Verified
 
-- Source, web and tests type-check: `npm run typecheck`, exit 0 on the final source and tests.
-- The build works: `npm run build`, exit 0.
-- Briefs are valid: `braid check`, "braids OK: 186 braids, 391 strands".
-- GitHub documents the refusal `! [rejected] main -> main (non-fast-forward)`: its page "Dealing with non-fast-forward errors", read 2026-12-24.
+The code's final commit is 6eed316fa. The commit that adds this section touches only this item's folder.
+
+- CI's full suite is green on 6eed316fa, 2523 tests on each:
+  - [Ubuntu](https://github.com/exones/braid/actions/runs/51481548679/job/159095078822): 2519 pass, 0 fail, 4 skipped; Pester 193 passed, 0 failed, 2 skipped.
+  - [Windows](https://github.com/exones/braid/actions/runs/51481548679/job/159095079156): 2522 pass, 0 fail, 1 skipped; Pester 195 passed, 0 failed.
+- Old source with the branch's tests (#761): 43 of 2523 fail ([job](https://github.com/exones/braid/actions/runs/51481693282/job/159095574865), Ubuntu).
+  - `ask`, `answer` and `withdraw` fetched and pushed; now one push.
+  - A strand's `accept --merge` made 3 record writes; now 1.
+  - `review` and `launch --child`, signed in, started a `t3` process each.
+  - `ask`'s saved or not saved line, the time limits, and the answers from a stale copy (a changed answer, `wait --lift`, `forward`) are red there.
+- No fetch after a refused push (#762): 31 of 2523 fail ([job](https://github.com/exones/braid/actions/runs/51481702544/job/159095605859), Ubuntu).
+  - Red: two clones writing different requests, the same request, one many commits behind, a push refused more often than it is tried again, the five reservation races.
+  - Also four tests of `braid new`'s reservation, which follow from the change.
+  - Also "a T3 question that names a private detail ...", unrelated: a random request name held "zebra" (leftover 2026-12-24-rng4).
+- No look at origin after a push that wasn't refused, and no `Braid-Write:` value (#763): 10 of 2523 fail ([job](https://github.com/exones/braid/actions/runs/51481710700/job/159095632892), Ubuntu).
+  - Red: a push cut off at its limit that had arrived (command line and board writer), a reservation whose push was cut off after it arrived (one number, not two), origin away.
+  - Red from the same-second fault: "two clones reserving a number in the same instant ...", "two clones making the same change in the same second ..." and "a refused push re-runs the change on the fetched tip".
+- Two writers at once: the two-clone tests above are green on 6eed316fa and red on #762. The tests for origin away, a lost answer and a missing or never fetched branch are green on 6eed316fa; in them one clone writes.
+- GitHub documents the refusal `! [rejected] main -> main (non-fast-forward)`: its page "Dealing with non-fast-forward errors", read 2026-12-24. The test with it and the texts braid's records quote is green on 6eed316fa.
+- Source, web and tests type-check (`npm run typecheck`), the build works (`npm run build`), and `braid check` is OK.
 
 ## Assumed or not checked
 
-- assumed: the tests new or changed in this round pass; none has been run yet, CI will.
-- assumed: the probes fail where listed; inferred from the old code.
-- inferred: two writers lose nothing, because the push is unforced and a commit is moved to only after origin took it or has it; the tests for it await CI.
+- not checked: the board writer's limit on a push that never answers has no run on the old code. Its test fails on #761 only because `setRemoteLimit` doesn't exist there, and it passes on #763.
+- inferred: "a push that reached origin and lost its answer ..." and "a lost answer with another writer's commit on top ..." pass on #763 because git had already moved the tracking ref itself. Both are red on #761.
+- inferred: "a push the remote refused because the PM pushed meanwhile ..." passes on #762 because both writers share one clone, so the ref is already moved.
+- not checked: "two clones writing at once lose no request" and "two clones opening requests at once never get the same words" passed on #762; whether they race depends on timing.
+- not checked: the "given up" wording has no test of its own.
 - not checked: GitHub's refusal wording under a real race; the time limit against a real network stall.
