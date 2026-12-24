@@ -1,0 +1,11 @@
+{
+  "id": "0191/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T00:01:36.442Z",
+      "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
+      "branch": "braid/0191/B-the-record-branch-moves-to-braid-records"
+    }
+  ]
+}
