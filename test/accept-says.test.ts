@@ -256,7 +256,7 @@ test("a braid found only on main isn't called unmerged when GitHub didn't answer
   planned(w);
   resetGithubMemory();
   const gh = () => ({ status: 1, stdout: "", stderr: "offline" });
-  await assert.rejects(acceptCommand(w.root, ["0003"], { ...w.opts, gh }), /GitHub could not be read \(offline\); nothing changed/);
+  await assert.rejects(acceptCommand(w.root, ["0003"], { ...w.opts, gh }), /GitHub could not be read \(gh failed: offline\); nothing changed/);
 });
 
 test("a merge GitHub's rate limit refuses says when it resets", async () => {

@@ -9,6 +9,7 @@ import { acceptCommand, git, load, ok, scratch, world } from "./support/done-fix
 
 const R: any = await load("../../dist/braids/requests.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
+const { recordEvent }: any = await load("../../dist/braids/lifecycle.js");
 const { launchCommand }: any = await load("../../dist/commands/launch.js");
 const { mcpClient }: any = await load("../../dist/t3mcp/client.js");
 
@@ -60,6 +61,18 @@ test("a run stopped after the merge says so, and running accept again records wh
   assert.equal(w.merges.length, 1, "not merged twice");
   assert.deepEqual(kinds(w), ["accepted", "done"]);
   assert.equal(origin(w, `requests/${code}.json`).events.at(-1).event, "met");
+});
+
+test("a rerun that can't record Done names that write, with the acceptance recorded already (0097/Q)", async () => {
+  const { w, head } = strand();
+  recordEvent(w.root, "0001/A", { kind: "accepted", at: new Date().toISOString(), head, review: "https://x/pr/5#c1", thread: null });
+  // The PR merged since, and the record can't be written: a worktree has its branch checked out.
+  w.prs[0].state = "MERGED";
+  git(w.root, "worktree", "add", "-q", join(w.root, "..", "record-worktree"), "braid-requests");
+  await assert.rejects(acceptCommand(w.root, ["0001/A", "--review", "https://x/pr/5#c1"], w.opts), (error: Error) => {
+    assert.match(error.message, /^PR #5 is merged, but recording Done on braid-requests failed\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review "https:\/\/x\/pr\/5#c1"$/s);
+    return true;
+  });
 });
 
 test("a run with --log stopped after the merge finishes on a rerun with one record write and the log entry (0097/N, 0190/E)", async () => {

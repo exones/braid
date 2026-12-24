@@ -39,7 +39,7 @@ PR: https://github.com/exones/braid/pull/769
 | 4063c88d1 | Two texts for a finished braid (0097/M's and 0190/N's line in the CLI). 0097/M's stays: the CLI and the board's toast both show it, and it says why. |
 | ec6d03cc1 | A braid found only on main was called "not merged" when GitHub didn't answer. |
 | eeb26048d | 0190/E's `mergePr` called `gh()` with a runner that always answered the merge; 0097's `gh()` also asks its runner when a rate limit resets. |
-| fix round 1 | A rerun with the acceptance already recorded said it couldn't be recorded when only the Done write failed. It now says `recording Done on braid-requests failed`. No test: not set up by the fixtures here. |
+| fix round 1 | A rerun with the acceptance already recorded said it couldn't be recorded when only the Done write failed. It now says `recording Done on braid-requests failed`. Test in `record-trips-commands`. |
 | e8b67319a | A second release re-sending a lost go read stored statuses when GitHub didn't answer, so a braid finished meanwhile could be told to go on. It now refuses, and the go stays owed. |
 
 ## 0196/A and B
@@ -52,6 +52,7 @@ New:
 - `test/board-release-last-word.test.ts`, two at the end: a refused release (command and board) lifts nothing, writes no line and leaves no go claimed or newly owed; the same for a second release of a lost go.
 - `test/board-release-last-word.test.ts`, two more (review, fix round 1): `gh` fails only the line's own read and answers after it, for one braid's release (command and board; its first call) and for Go all (command and board; its second call, after the one that asks which braids are open or decides). Each refuses; the hold records, the owed goes and the line stay; no go goes out. Why each is red without `lineFirst`'s rethrow of `Unanswered`, from reading the code: the refusal is swallowed, `placed` is empty, the next read (`liveDeciding` or `decidable` for one braid; none for Go all) is answered, so the release goes through and the expected rejection doesn't happen.
 - `test/accept-says.test.ts`, two more: a braid found only on `main` with GitHub silent says GitHub wasn't read (ec6d03cc1); a merge refused by the rate limit says when it resets (eeb26048d).
+- `test/record-trips-commands.test.ts`, one more (review, fix round 2): a rerun with the acceptance already recorded that can't record Done says `recording Done on braid-requests failed`.
 - `test/record-trips-commands.test.ts`: `accept --merge --log` stopped after the merge finishes on a rerun with one record write and one log entry.
 
 Changed, none dropped or loosened:
