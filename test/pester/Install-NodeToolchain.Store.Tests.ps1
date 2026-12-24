@@ -588,7 +588,7 @@ Write-Output $result
   $script:EmptyPath = Join-Path $script:Work 'empty-path'
   New-Item -ItemType Directory -Force -Path $script:EmptyPath | Out-Null
   $script:CompatibleRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-ok') -VersionText 'v26.13.0'
-  $script:OldRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-old') -VersionText 'v24.22.0'
+  $script:FloorRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-floor') -VersionText 'v24.22.0'
   $script:LowRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-low') -VersionText 'v26.12.0'
   $script:NextRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-next') -VersionText 'v27.0.0'
   $script:NoNpmRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-no-npm') -VersionText 'v26.13.0' -OmitNpm
@@ -649,17 +649,17 @@ Describe 'Resolve-BraidNodeToolchain' {
     }
     Assert-True $unsupported 'unsupported architecture was accepted'
     $node26 = Join-Path $script:CompatibleRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
-    $nodeOld = Join-Path $script:OldRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
+    $nodeFloor = Join-Path $script:FloorRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $nodeLow = Join-Path $script:LowRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $nodeNext = Join-Path $script:NextRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $savedPath = $env:PATH
     Assert-True (Test-BraidNodeInRange -NodeExe $node26) '26.13.0 was rejected'
-    Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeOld)) '24.22.0 was accepted'
+    Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeFloor)) '24.22.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeLow)) '26.12.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeNext)) '27.0.0 was accepted'
     try {
       $env:BRAID_NODE_LINE = '24'
-      Assert-True (Test-BraidNodeInRange -NodeExe $nodeOld) '24.22.0 was rejected when the run names 24'
+      Assert-True (Test-BraidNodeInRange -NodeExe $nodeFloor) '24.22.0 was rejected when the run names 24'
       Assert-True (-not (Test-BraidNodeInRange -NodeExe $node26)) '26.13.0 was accepted when the run names 24'
       $env:PATH = $script:CompatibleRuntime
       $message = ''
@@ -730,7 +730,7 @@ Describe 'Resolve-BraidNodeToolchain' {
     Reset-FixtureState
     $script:FixturePayload = $payload.Directory
     $script:FixtureLog = Join-Path $script:Work 'old-saves.log'
-    $result = Invoke-FixtureResolve -Store $store -Version '0.0.1' -Hash $payload.Hash -PathDir $script:OldRuntime -UseFixtureCopy
+    $result = Invoke-FixtureResolve -Store $store -Version '0.0.1' -Hash $payload.Hash -PathDir $script:FloorRuntime -UseFixtureCopy
     Assert-SamePath $result (Join-Path $store 'node-v0.0.1-win-x64') 'incompatible PATH fallback'
     Assert-True ((Get-Content -LiteralPath $script:FixtureLog) -match 'save 0\.0\.1') 'incompatible PATH did not install'
     Assert-True ($payload.Hash -ne $Script:BraidNodeZipHash['win-x64']) 'fixture hash collided with the production pin'
@@ -1022,7 +1022,7 @@ Describe 'Resolve-BraidNodeToolchain' {
     [System.IO.File]::WriteAllText((Join-Path $npmDir 'npm-cli.js'), "// fixture`n", $script:Utf8)
     $json = (@{ version = $version; platform = $platform; archiveSha256 = $hash } | ConvertTo-Json -Compress) + "`n"
     [System.IO.File]::WriteAllText((Join-Path $dest '.braid-toolchain.json'), $json, $script:Utf8)
-    $direct = Invoke-Direct -PathDir $script:OldRuntime -Store $store
+    $direct = Invoke-Direct -PathDir $script:FloorRuntime -Store $store
     Assert-True ($direct.Exit -eq 0) "direct warm fallback exited $($direct.Exit): $($direct.Stderr)"
     Assert-SamePath (Get-SingleLine $direct.Stdout) $dest 'direct warm stdout'
     Assert-True ($direct.Stderr -notmatch 'Downloading') 'direct warm fallback downloaded'
