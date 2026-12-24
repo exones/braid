@@ -21,6 +21,7 @@ const Snoozes: any = await load("../../dist/braids/snoozes.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
 const Private: any = await load("../../dist/braids/private-text.js");
 const { handoffCommand }: any = await load("../../dist/commands/handoff.js");
+const { newBraid }: any = await load("../../dist/commands/edit.js");
 
 const NEW = "braid-records";
 const OLD = "braid-requests";
@@ -477,4 +478,132 @@ test("a hand-off an offline merge took in is kept when the write is redone on a 
   write(b, "0002");
   assert.deepEqual(handoffsOnOrigin(origin), [handoffPath("02")]);
   assert.match(printed(a), /State: written late\./);
+});
+
+// 0097/R: the move under 0097/N's writer. A write pushes first and fetches when refused; only a clone's first write under the new name,
+// the one that moves the record, fetches before it (decided by the PM, rainy-lion-aztx).
+
+/**
+ * The same change in two clones, `a`'s made between `b`'s read and `b`'s push, under one identity in one second: without a line of its
+ * own in each, the two commits would be one, and `b` would take `a`'s push for its own.
+ */
+async function atOnce(a: string, b: string, change: (view: any) => any): Promise<{ first: any; second: any }> {
+  const date = "2026-12-24T09:00:00Z";
+  const same = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com", GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
+  Object.assign(process.env, same);
+  try {
+    let first: any;
+    const second = await B.lockedBranchAsync(b, R.REQUESTS, () =>
+      B.writeBranchUnlockedAsync(b, R.REQUESTS, (view: any) => {
+        first ??= B.writeBranch(a, R.REQUESTS, change);
+        return change(view);
+      }),
+    );
+    return { first, second };
+  } finally {
+    for (const key of Object.keys(same)) {
+      delete process.env[key];
+    }
+  }
+}
+
+const SAME_SECOND: [name: string, ready: (a: string, b: string, old: string) => void][] = [
+  [
+    "after the move, with nothing left on the old branch",
+    (a, b) => {
+      write(a, "0009");
+      fetchRecord(b);
+    },
+  ],
+  [
+    "after the move, with commits left on the old branch",
+    (a, b, old) => {
+      write(a, "0009");
+      writeOld(old, "0003", event());
+      fetchRecord(a);
+      fetchRecord(b);
+    },
+  ],
+  ["when both make their first write, the one that moves the record", () => undefined],
+];
+for (const [name, ready] of SAME_SECOND) {
+  test(`two clones make the same change in the same second ${name}: both writes are there`, async () => {
+    const { origin, clones } = world(3);
+    const [a, b, old] = clones as [string, string, string];
+    writeOld(old, "0002", event());
+    ready(a, b, old);
+    const e = event();
+    const { first, second } = await atOnce(a, b, append("0001", e));
+    assert.deepEqual([first.pushed, second.pushed], [true, true]);
+    assert.notEqual(first.commit, second.commit);
+    fetchRecord(a);
+    assert.equal(events(a).filter((x) => x === `0001 ${e.at}`).length, 2, "one of the two writes is gone");
+    assert.equal(git(origin, "rev-list", OLD, `^${NEW}`), "");
+  });
+}
+
+test("an older braid reserves a number after the move, and braid new in an updated clone gets the next one", async () => {
+  const { origin, clones } = world(2);
+  const [updated, old] = clones as [string, string];
+  write(updated, "0001"); // the move
+  const number = (said: { stdout: string }): number => Number(/^Created (\d{4}) /.exec(said.stdout)?.[1]);
+  const older = number(await asBefore(() => newBraid(old, ["Planned by the older braid"])));
+  assert.match(git(origin, "ls-tree", "-r", "--name-only", OLD, "--", "lifecycle"), new RegExp(`lifecycle/${String(older).padStart(4, "0")}\\.json`), "the older braid reserved nothing: the test would compare too little");
+  // `updated` hasn't seen that commit: the fetch `braid new` makes itself brings it.
+  assert.equal(number(newBraid(updated, ["Planned by the updated one"])), older + 1);
+});
+
+for (const [which, oldAt, newAt] of [
+  ["the old branch's", "2026-12-24T11:00:00.000Z", "2026-12-24T10:00:00.000Z"],
+  ["the new branch's", "2026-12-24T10:00:00.000Z", "2026-12-24T11:00:00.000Z"],
+] as const) {
+  test(`a late answer to a request answered again meanwhile keeps both, and ${which}, the later one, counts`, async () => {
+    const { clones } = world(2);
+    const [updated, old] = clones as [string, string];
+    await asBefore(() => R.openRequest(old, { id: "0001", kind: "question", text: "Which first?", at: "2026-12-24T09:00:00.000Z", thread: null }));
+    write(updated, "0009"); // the move
+    await asBefore(() => R.closeRequest(old, "0001", "coordinator", { state: "answered", who: "user", text: "old branch", at: oldAt }));
+    R.closeRequest(updated, "0001", "coordinator", { state: "answered", who: "user", text: "new branch", at: newAt });
+    fetchRecord(updated);
+    assert.match(write(updated, "0009").warning, LATE);
+    const answers = R.loadRequests(updated)[0].events.filter((e: any) => e.event === "answered");
+    assert.deepEqual(answers.map((e: any) => e.at), [oldAt, newAt].sort());
+    assert.equal(R.closing(R.loadRequests(updated)[0]).text, oldAt > newAt ? "old branch" : "new branch");
+  });
+}
+
+/** The connections to origin `fn` makes. */
+function connections(fn: () => unknown): string[] {
+  const seen: string[] = [];
+  G.spyOnGit((args: string[]) => {
+    if (["fetch", "ls-remote", "push"].includes(args[0] ?? "")) {
+      seen.push(args[0] as string);
+    }
+  });
+  try {
+    fn();
+  } finally {
+    G.spyOnGit(undefined);
+  }
+  return seen;
+}
+
+test("a later write talks to origin once, and a refused one loses nothing: the late commit comes in with the next fetch", () => {
+  const { clones } = world(3);
+  const [a, b, old] = clones as [string, string, string];
+  writeOld(old, "0001", event());
+  write(a, "0001"); // the move
+  fetchRecord(b);
+  const late = event();
+  writeOld(old, "0001", late);
+  let said: any;
+  assert.deepEqual(connections(() => (said = write(a, "0002"))), ["push"]);
+  assert.equal(said.warning, null, "nothing was fetched, so the late commit is unseen");
+  const e = event();
+  assert.deepEqual(connections(() => (said = Life.recordEvent(b, "0003", e))), ["push", "fetch", "push"]);
+  assert.match(said.warning, LATE);
+  fetchRecord(a);
+  const seen = events(a);
+  assert.equal(seen.length, 5);
+  assert.ok(seen.includes(`0001 ${late.at}`) && seen.includes(`0003 ${e.at}`));
 });
