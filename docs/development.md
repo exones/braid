@@ -4,7 +4,7 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 
 ## Requirements
 
-- Node.js 26 (`>=26.13.0`) to work on braid. braid itself also runs on Node.js 24 (use a current release; 24.20.0 is the lowest that works, and `engines` in `package.json` is `>=24.20.0 <25 || >=26.13.0 <27`), and CI runs every change on both. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
+- Node.js 26 (`>=26.13.0`) to work on braid. braid itself also runs on Node.js 24 (use a current release; 24.22.0 is the lowest that works, and `engines` in `package.json` is `>=24.22.0 <25 || >=26.13.0 <27`), and CI runs every change on both. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
 - PowerShell 7.6 or newer (`pwsh`).
 - Pester 5.5 or newer for the PowerShell tests: `Install-PSResource -Name Pester -Version 5.7.1 -Scope CurrentUser`. CI installs it when the runner lacks it.
 

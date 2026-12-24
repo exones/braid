@@ -588,7 +588,7 @@ Write-Output $result
   $script:EmptyPath = Join-Path $script:Work 'empty-path'
   New-Item -ItemType Directory -Force -Path $script:EmptyPath | Out-Null
   $script:CompatibleRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-ok') -VersionText 'v26.13.0'
-  $script:OldRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-old') -VersionText 'v24.20.0'
+  $script:OldRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-old') -VersionText 'v24.22.0'
   $script:LowRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-low') -VersionText 'v26.12.0'
   $script:NextRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-next') -VersionText 'v27.0.0'
   $script:NoNpmRuntime = New-NodeLayout -Directory (Join-Path $script:Work 'path-no-npm') -VersionText 'v26.13.0' -OmitNpm
@@ -654,12 +654,12 @@ Describe 'Resolve-BraidNodeToolchain' {
     $nodeNext = Join-Path $script:NextRuntime $(if ($IsWindows) { 'node.exe' } else { 'node' })
     $savedPath = $env:PATH
     Assert-True (Test-BraidNodeInRange -NodeExe $node26) '26.13.0 was rejected'
-    Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeOld)) '24.20.0 was accepted'
+    Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeOld)) '24.22.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeLow)) '26.12.0 was accepted'
     Assert-True (-not (Test-BraidNodeInRange -NodeExe $nodeNext)) '27.0.0 was accepted'
     try {
       $env:BRAID_NODE_LINE = '24'
-      Assert-True (Test-BraidNodeInRange -NodeExe $nodeOld) '24.20.0 was rejected when the run names 24'
+      Assert-True (Test-BraidNodeInRange -NodeExe $nodeOld) '24.22.0 was rejected when the run names 24'
       Assert-True (-not (Test-BraidNodeInRange -NodeExe $node26)) '26.13.0 was accepted when the run names 24'
       $env:PATH = $script:CompatibleRuntime
       $message = ''

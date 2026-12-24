@@ -2,24 +2,26 @@
 
 ## What changed
 
-- `package.json` `engines` is `>=24.20.0 <25 || >=26.13.0 <27`, the one place the range is written. `src/node-check.ts`, `scripts/Install-Skills.ps1`, `scripts/Install-NodeToolchain.ps1` and npm read it.
-- The start line and the installer's line say "24 (24.20.0 or newer) or 26 (26.13.0 or newer)". A range the installer can't read is now said in one line instead of being skipped silently.
+- `package.json` `engines` is `>=24.22.0 <25 || >=26.13.0 <27`, the one place the range is written. `src/node-check.ts`, `scripts/Install-Skills.ps1`, `scripts/Install-NodeToolchain.ps1` and npm read it.
+- The start line and the installer's line say "24 (24.22.0 or newer) or 26 (26.13.0 or newer)". A range the installer can't read is now said in one line instead of being skipped silently.
 - `scripts/Test-Node.ps1` names the test files instead of the folder, and passes no `--test-force-exit` on Node.js 24 (see "Lost tests"). The `verify` job has `timeout-minutes: 90`.
 - `scripts/Install-NodeToolchain.ps1` had to change: `verify` takes its Node.js from it. It still takes 26 by default; `BRAID_NODE_LINE=24` takes a supported 24 from `PATH` or stops, so a run can't use another Node.js unnoticed. The pin and the download are unchanged.
 - CI: the `verify` job runs 26 and 24. New check `verify node 24 (ubuntu-latest)`; `verify node 24 (windows-latest)` runs only on `workflow_dispatch`. The two existing check names and their steps are unchanged.
-- `first-run.yml`: the packed braid's first run also walks on 24 on Ubuntu; `node floor` expects the new line on 18 and 22 and a refusal on 24.19.0 and a working braid on 24.
+- `first-run.yml`: the packed braid's first run also walks on 24 on Ubuntu; `node floor` expects the new line on 18 and 22 and a refusal on 24.21.0 and a working braid on 24.
 - `scripts/Publish-Npm.ps1` always takes the 26 line, also from a shell that still has `BRAID_NODE_LINE=24`. It builds nothing: it publishes the tarball of an earlier package proof, with the Node.js and npm it selects. `release.yml` is unchanged.
 - `test/skills-non-ascii.test.ts`: `braid skills install` into a home folder with `é思` in its path, twice, then removed.
 - One code change for older 24 releases stays: two SQL queries in `src/trace/metrics-events.ts` use plain `?`.
 
 ## Why
 
-The user chose Node.js 24 and 26 (D0100.1), so that nobody has to change their Node.js to try braid. The floor is 24.20.0: the first Node.js 24 whose bundled npm (11.19.0) installs a checkout under `.npmrc`'s rules, so no install rule is given up and no guard is built. It follows the PM's decision (crunchy-pillow-4i68: the lowest 24 where the install rules hold) and the run on 24.18.0:
+The user chose Node.js 24 and 26 (D0100.1), so that nobody has to change their Node.js to try braid. The floor is 24.22.0, the coordinator's decision after the PM's (crunchy-pillow-4i68): no install rule is given up, no guard and no workaround is built. What rules out each lower one:
 
-- 24.15 to 24.17 ship npm 11.12.1 or 11.13.0, which don't know `strict-allow-scripts` and `allow-remote`.
-- 24.18 ships npm 11.16.0 and 24.19 ships 11.17.0. On 24.18.0, `npm ci` itself stops with ESTRICTALLOWSCRIPTS over `fsevents@2.3.3`, a macOS-only optional package that isn't installed there, on Ubuntu and Windows ([run 51556387027](https://github.com/exones/braid/actions/runs/51556387027)). So `Install-Skills.ps1` would fail for a user on it. The red Node tests after it only miss `dist/`. npm fixed it in 11.18.0 ([npm/cli#9602](https://github.com/npm/cli/pull/9602)). The root `package.json` must not declare `allowScripts` (`Install-Policy.Tests.ps1`), so there is no entry for `fsevents`.
+- Up to 24.20.0 on Windows, `rmSync` does not retry `EPERM` and waits a thousandth of the delay, so a folder busy for a moment fails at once; `braid clean` relies on the retries. Measured: `test/readiness.test.ts`'s cleanup failed on 24.15.0 and 24.20.0 and passed on 24.24.0; the cause is read from `RmSync` in Node's `src/node_file.cc`. Fixed in 24.21.0.
+- 24.21.0 can throw while wording a failed `rmSync` on a path the system's code page can't hold (inferred from the source). Fixed in 24.22.0 ([nodejs/node#61233](https://github.com/nodejs/node/pull/61233)), which also removes read-only files on Windows ([nodejs/node#64453](https://github.com/nodejs/node/pull/64453)).
+- 24.18 and 24.19 ship npm 11.16.0 and 11.17.0, which stop `npm ci` with ESTRICTALLOWSCRIPTS over the macOS-only optional `fsevents` (measured on 24.18.0; fixed in npm 11.18.0, [npm/cli#9602](https://github.com/npm/cli/pull/9602)).
+- 24.15 to 24.17 ship npm 11.12.1 or 11.13.0, which don't know `strict-allow-scripts` and `allow-remote` (measured on 24.15.0).
 
-Older lower limits: on Windows with a non-ASCII path, before 24.15.0 a recursive `cpSync` copies nothing ([nodejs/node#61878](https://github.com/nodejs/node/issues/61878)) and before 24.13.1 `rmSync` ends the process ([nodejs/node#58759](https://github.com/nodejs/node/issues/58759)); both from upstream's issues and changelog, not reproduced here. `import.meta.main` came in 24.2.0. The docs advise a current 24 or 26.
+Older lower limits: before 24.15.0 a recursive `cpSync` to a non-ASCII path on Windows copies nothing ([nodejs/node#61878](https://github.com/nodejs/node/issues/61878)) and before 24.13.1 `rmSync` ends the process there ([nodejs/node#58759](https://github.com/nodejs/node/issues/58759)); both from upstream's issues and changelog. `import.meta.main` came in 24.2.0. The docs advise a current 24 or 26.
 
 ## Release step for 0102 (Release candidate)
 
@@ -31,18 +33,22 @@ Tried with [run 51537031791](https://github.com/exones/braid/actions/runs/515370
 
 ## Test counts
 
-The final code differs from 93fe83b12 only in the floor. Node tests on the left, Pester on the right:
+The final code differs from 93fe83b12 and 8f9bea4f8 only in the floor. Node tests on the left, Pester on the right:
 
 | Job | Node.js | tests | pass | fail | skipped | Pester passed / failed / skipped |
 |---|---|---|---|---|---|---|
-| Windows, 24.20.0 (proof) | 24.20.0 | | | | | |
-| Ubuntu, 24.20.0 (proof) | 24.20.0 | | | | | |
+| Windows, floor (proof) | 24.22.0 | | | | | |
+| Ubuntu, floor (proof) | 24.22.0 | | | | | |
+| Windows, rejected floor (8f9bea4f8) | 24.20.0 | 2808 | 2804 | 1 | 3 | 218 / 0 / 0 |
+| Ubuntu, rejected floor (8f9bea4f8) | 24.20.0 | 2807 | 2803 | 0 | 4 | 216 / 0 / 2 |
 | Windows, newest 24 (proof, 93fe83b12) | 24.24.0 | 2807 | 2804 | 0 | 3 | 218 / 0 / 0 |
 | Ubuntu, newest 24 (PR, 93fe83b12) | 24.24.0 | 2807 | 2803 | 0 | 4 | 216 / 0 / 2 |
 | Windows, 26 (PR, 93fe83b12) | 26.15.1 | 2807 | 2804 | 0 | 3 | 218 / 0 / 0 |
 | Ubuntu, 26 (PR, 93fe83b12) | 26.15.1 | 2807 | 2803 | 0 | 4 | 216 / 0 / 2 |
 
-The PR's runs are [run 51556388331](https://github.com/exones/braid/actions/runs/51556388331), all 10 checks green, the macOS first run too; the proof on the newest 24 is in [run 51556387027](https://github.com/exones/braid/actions/runs/51556387027).
+- 93fe83b12: the PR's runs ([run 51556388331](https://github.com/exones/braid/actions/runs/51556388331)) had all 10 checks green, the macOS first run too; the newest 24 on Windows is in [run 51556387027](https://github.com/exones/braid/actions/runs/51556387027).
+- 8f9bea4f8, 24.20.0 ([run 51565455481](https://github.com/exones/braid/actions/runs/51565455481)): Ubuntu green; on Windows one test failed, `test/readiness.test.ts`'s cleanup with `EPERM`, and the job was then cancelled at 90 minutes because the proof's extra steps ran the Node tests again.
+- 8f9bea4f8, the PR's checks: 9 of 10 green. `verify (windows-latest)` on 26 failed on one test this PR doesn't touch, `test/board-release-last-word.test.ts:230`; noted as leftover 2026-12-24-xfbj.
 
 Before the force exit was dropped on 24, at 760041515: Ubuntu 26.15.1 reported 2807 tests, `verify node 24 (ubuntu-latest)` on 24.24.0 reported 2775 and was green.
 
@@ -54,7 +60,7 @@ Without the flag nothing ends a file whose handle stays open; the `verify` job's
 
 ## Anything open
 
-- **The floor proof is still to be read**, the empty rows above: `verify:full` on exactly 24.20.0 with its own npm on Ubuntu and Windows, from the branch `tmp/0100-H-floor-proof`.
+- **The floor proof is still to be read**, the empty rows above: `verify:full` on exactly 24.22.0 with its own npm on Ubuntu and Windows, from the branch `tmp/0100-H-floor-proof`.
 - **The install rules, and an install from a checkout, need npm 11.18 or later**, for someone who installed another npm over the bundled one.
 - No CI job runs the floor itself. A later change that needs a newer 24 goes unnoticed.
 - `test/board-sweep.test.ts:332` (from 0088) was red after the merge, against the `clean-sweep:` placeholder line of the braid branch's BRAID.md template. The test now takes a text's own line out first; the template and the sweep are unchanged.
@@ -66,7 +72,7 @@ Without the flag nothing ends a file whose handle stays open; the `verify` job's
 
 For later items:
 
-- A floor job in CI (the Node tests on exactly 24.20.0, weekly or before a release).
+- A floor job in CI (the Node tests on exactly 24.22.0, weekly or before a release).
 - On macOS `npm ci` from a checkout, so `Install-Skills.ps1` too, is refused over `fsevents`' install script on any npm that enforces `strict-allow-scripts`; `first-run.yml` works around it with `--ignore-scripts` (inferred for `Install-Skills.ps1`, not run on macOS).
 - [nodejs/node#64833](https://github.com/nodejs/node/issues/64833): `--test-force-exit` can lose test results on Node.js 26 too, where `scripts/Test-Node.ps1` still passes it. A green run on 26 may then have left tests out, a failing one among them. Compare counts between runs, or drop the flag on 26 as on 24.
 - Making `verify node 24 (ubuntu-latest)` a required check (`ci.checks` in `BRAID.md`): the user's choice, asked at the final PR. `AGENTS.md` and CI changes are listed there too.
@@ -75,8 +81,8 @@ Needs the user: none
 
 ## Impact
 
-- components: braid runs on Node.js 24 from 24.20.0; two metrics queries take plain SQL parameters; a publish takes the 26 line.
-- install: `engines` and the installer's check accept 24.20.0 up to 25; the installer says when it can't read the range.
+- components: braid runs on Node.js 24 from 24.22.0; two metrics queries take plain SQL parameters; a publish takes the 26 line.
+- install: `engines` and the installer's check accept 24.22.0 up to 25; the installer says when it can't read the range.
 - upgrade: nothing stored changes; data braid wrote loads as before.
 - docs: the files under "Docs".
 - client communication: README says braid runs on 24 and 26.
@@ -90,12 +96,14 @@ Needs the user: none
 - A dispatch works before `main` has the trigger: the runs above started with `gh workflow run`.
 - The newest 24 (24.24.0) and 26 (26.15.1), Ubuntu and Windows, whole `verify:full` without lost tests, at 93fe83b12: [run 51556388331](https://github.com/exones/braid/actions/runs/51556388331) and [run 51556387027](https://github.com/exones/braid/actions/runs/51556387027) (read by the coordinator; counts above).
 - 24.18.0 is too low: `npm ci` refuses it, [run 51556387027](https://github.com/exones/braid/actions/runs/51556387027) (read by the coordinator).
+- 24.20.0 is too low: on Windows a `rmSync` with retries fails at once, [run 51565455481](https://github.com/exones/braid/actions/runs/51565455481) (the failure and the counts read in the job logs); the same test failed on 24.15.0 ([run 51555431804](https://github.com/exones/braid/actions/runs/51555431804), read by the coordinator).
 - On 24.2.0, no longer the floor: [run 51537020159](https://github.com/exones/braid/actions/runs/51537020159), [run 51545585335](https://github.com/exones/braid/actions/runs/51545585335) and [run 51533608009](https://github.com/exones/braid/actions/runs/51533608009).
 
 ## Assumed or not checked
 
-- The floor proof on 24.20.0 and CI on this head: not waited for.
-- assumed: the npm each Node.js release bundles and the npm release with the fix, as nodejs.org's release index (11.19.0 in 24.20.0) and npm/cli#9602 say.
+- The floor proof on 24.22.0 and CI on this head: not waited for.
+- assumed: the npm each Node.js release bundles and the npm release with the fix, as nodejs.org's release index (11.19.1 in 24.22.0) and npm/cli#9602 say.
+- inferred: the fault of 24.21.0's error text, from Node's source; not reproduced. Which release fixed each Node fault is the coordinator's reading of the source and changelog.
 - inferred: the two Windows faults of `node:fs`, from upstream's issues and changelog; not reproduced.
 - inferred: that no test file hangs on 24 without force exit; no job hit the limit on 24.24.0 at 93fe83b12.
 - Not run locally: any test, gate or build (the PM's temporary rule for this machine).

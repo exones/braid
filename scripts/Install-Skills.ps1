@@ -142,7 +142,7 @@ function Test-BoardTask {
 # One line per tool the install lacks, with what to install.
 function Get-MissingTool {
   $range = [string](Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).engines.node
-  # Alternatives separated by `||`, each one major line (`>=24.20.0 <25`), as src/node-check.ts reads them.
+  # Alternatives separated by `||`, each one major line (`>=24.22.0 <25`), as src/node-check.ts reads them.
   $lines = @($range -split '\|\|' | ForEach-Object { [regex]::Match($_.Trim(), '^>=((\d+)\.\d+\.\d+) <(\d+)$') })
   $readable = @($lines | Where-Object { -not $_.Success }).Count -eq 0
   $needs = $range
