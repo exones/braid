@@ -323,3 +323,11 @@ test("0190/N: the programme details say a held sprinter's hold once, under its t
     store.getItem = get;
   }
 });
+
+test("0190/N: the banner of a programme hold with no start time says so, without blaming anyone", () => {
+  const held = { who: "the PM of old", since: null, words: null, waitsFor: null, braids: [] };
+  const banner = wrap(h(app.ProgrammeBanners, { programmes: [{ project: "shop", slug: "old", key: "shop/old", section: "held", held }], tagged: false }));
+  // The old banner read "old is held, since: not recorded by the PM of old".
+  assert.match(banner.replace(/<[^>]*>/g, ""), /old is held \(start time not recorded\)/);
+  assert.doesNotMatch(banner, /since: not recorded|by the PM of old/);
+});
