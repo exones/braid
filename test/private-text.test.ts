@@ -3,9 +3,11 @@
 // instead. What the board writes itself, and what is on the record already, is never refused. Every name here is made up.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { acceptCommand, git, load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -218,4 +220,132 @@ test("a request already on the record with a path in it still forwards and close
   const other = Rec.openRequest(w.root, { id: "0002", kind: "question", text: planted, at: "2026-12-01T10:00:00.000Z", thread: THREAD });
   const ended = await Rec.endRequestAsync(w.root, other.code, { state: "withdrawn", who: "board", text: planted });
   assert.deepEqual([ended.ended, Rec.closing(ended.request).text], [true, planted]);
+});
+
+// 0197: the gaps left by 0093.
+
+test("a bare /home, /media or /private folder reads as a route; with a further folder, a machine's name or a macOS folder it is a path", () => {
+  for (const text of ["see /home/dashboard.", "GET /media/uploads/ now", "the /private/members) page", "/home/robinvales"]) {
+    assert.deepEqual(words(text), [], text);
+  }
+  for (const path of ["/home/someone/todo.md", "/media/disk/films", "/private/members/x", "/private/var", "/private/tmp", "/private/etc", "/private/var/folders"]) {
+    assert.deepEqual(words(`in ${path} now`), [`a local path: ${path}`], path);
+  }
+  for (const path of ["/home/robinvale", "/media/Robinvale", "/private/marlow-pc7"]) {
+    assert.deepEqual(words(`in ${path}`), [`a local path: ${path}`], path);
+  }
+  assert.deepEqual(words("open file:///home/someone"), ["a local path: /home/someone"]);
+  assert.deepEqual(words("copied from build-box:/home/x"), ["a local path: build-box:/home/x"]);
+});
+
+test("a folder name the path reading stops in is a path when folders follow it; a route in prose still passes", () => {
+  for (const [text, path] of [
+    ["/home/John Smith/notes.txt", "/home/John"],
+    ["/media/My Disk/x", "/media/My"],
+    ["/private/My Stuff/x", "/private/My"],
+    ["/home/John\tSmith/notes.txt", "/home/John"],
+    ["/media/My\tDisk/x", "/media/My"],
+    ["/private/My\tStuff/x", "/private/My"],
+    ["/home/o'brien/x", "/home/o"],
+    ["/media/usb (old)/x", "/media/usb"],
+    ["/media/My Disk\\x", "/media/My"],
+  ] as const) {
+    assert.deepEqual(words(`in ${text}`), [`a local path: ${path}`], text);
+  }
+  for (const text of [
+    "open /home/dashboard and see the list", "GET /media/uploads and /api/v1", "the /private/members page, see https://example.com/a/b", "go to /home/settings (or /help)", "the /home/dashboard route\nand src/a.ts",
+  ]) {
+    assert.deepEqual(words(text), [], text);
+  }
+});
+
+test("a shortened IPv6 address needs a digit", () => {
+  assert.deepEqual(words("db::add, a::b and Vec::default"), []);
+  for (const address of ["fe80::1", "2001:db8::a", "a::b1"]) {
+    assert.deepEqual(words(`at ${address} now`), [`an IP address: ${address}`], address);
+  }
+});
+
+test("a home path split by a line break at its first folder is still a path", () => {
+  for (const [text, path] of [
+    ["in /home/\nsomeone/code", "/home/someone/code"],
+    ["in /home\r\n/someone/code", "/home/someone/code"],
+    ["in /\nhome/someone/code", "/home/someone/code"],
+    ["in C:\\Users\\\nsomeone\\x", "C:\\Users\\someone\\x"],
+    ["in C:\\\nUsers\\someone\\x", "C:\\Users\\someone\\x"],
+  ] as const) {
+    assert.deepEqual(words(text), [`a local path: ${path}`], text);
+  }
+  assert.deepEqual(words("for all Users\nand /home\nof the app"), []);
+});
+
+/** Nothing written in the checkout: no brief made or changed. */
+const clean = (root: string): string => git(root, "status", "--porcelain");
+
+test("strand new and edit --title refuse a title or --slug that names a private detail, and write nothing", () => {
+  const w = world();
+  const refused = (run: () => unknown, field: string, nothing: string): void => {
+    assert.throws(run, (e: Error) => e.message.startsWith(`${field} would be published on braid-requests and name `) && e.message.endsWith(`; ${nothing}`), field);
+  };
+  for (const title of ["Fix D:\\work\\secret", "Clean up for Robinvale", "Reach box.tail1234.ts.net", "Serve on 10.0.0.12"]) {
+    refused(() => Edit.newStrand(w.root, ["0001", title, "--no-fetch"]), "the title", "nothing was created");
+    refused(() => Edit.editItem(w.root, ["0001", "--title", title]), "the title", "nothing changed");
+  }
+  refused(() => Edit.newStrand(w.root, ["0001", "Fine", "--slug", "for-robinvale", "--no-fetch"]), "--slug", "nothing was created");
+  assert.equal(clean(w.root), "");
+  assert.match(Edit.newStrand(w.root, ["0001", "A clean title", "--no-fetch"]), /^Created 0001\//);
+  Edit.editItem(w.root, ["0001", "--title", "Another clean title"]);
+  assert.notEqual(clean(w.root), "");
+});
+
+const BAD_THREAD = "C:\\Users\\someone\\thread-12345678";
+
+test("a --thread or --child that names a private detail is refused; a T3 thread id always passes", () => {
+  for (const value of [BAD_THREAD, "robinvale-thread-1", "box.tail1234.ts.net", "thread-10.0.0.12"]) {
+    for (const args of [["--thread", value], [`--thread=${value}`], ["--thread", value, "--thread", THREAD]]) {
+      assert.throws(() => Private.checkThreadText("ask", args, "."), /^Error: --thread would be published on a public record branch and name .*; nothing was recorded$/, args.join(" "));
+    }
+  }
+  assert.throws(() => Private.checkThreadText("launch", ["--child", BAD_THREAD], "."), /--child would be published/);
+  // A machine named like a part of an id or like T3's own words changes nothing.
+  const id = "f55a1ed0-cafe-4f4c-b52b-99e0c05201d8";
+  for (const real of [id, `mcp:${id}`, `mcp:launch:${id}`, `thread:delegated-task:command%3Amcp%3A${id}%3Adelegate-task%3A${id}`]) {
+    Private.checkThreadText("ask", ["--thread", real], ".", ["cafe", "launch", "task"]);
+  }
+});
+
+const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+
+test("every command that stores a --thread refuses a private one, and handover and accept their texts, with exit 1; nothing is written", () => {
+  const w = programme();
+  const before = tips(w.remote);
+  const head = w.headOf("braid/0002-story");
+  const run = (args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd: w.root, encoding: "utf8" });
+  const thread = ["--thread", BAD_THREAD];
+  const commands: string[][] = [
+    ["ask", "0002", "Which?", "--context", "Why.", ...thread],
+    ["handover", "0002", "--head", head, "--context", "Why.", ...thread],
+    ["answer", "0002", "yes", ...thread],
+    ["start", "0002", ...thread],
+    ["launch", "0002", "--role", "worker", ...thread],
+    ["wait", "0002", "--until", "2h", ...thread],
+    ["hold", "0002", "fine", ...thread],
+    ["pause", "--all", "--hold", "fine", ...thread],
+    ["accept", "0002", ...thread],
+    ["backlog", "0002", ...thread],
+    ["drop", "0002", "--why", "fine", ...thread],
+    ["programme", "close", "demo", ...thread],
+  ];
+  for (const args of commands) {
+    const r = run(args);
+    assert.equal(r.status, 1, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(r.stderr, /^error: --thread would be published on a public record branch and name a local path/, args.join(" "));
+  }
+  for (const args of [["handover", "0002", "--head", head, "--context", "in C:\\Users\\someone\\x"], ["accept", "0002", "--review", "in C:\\Users\\someone\\x"]]) {
+    const r = run(args);
+    assert.equal(r.status, 1, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(r.stderr, /would be published on braid-requests and name a local path/, args.join(" "));
+  }
+  assert.equal(tips(w.remote), before, "no record branch moved");
+  assert.equal(clean(w.root), "");
 });

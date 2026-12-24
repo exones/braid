@@ -56,6 +56,13 @@ const shown = (path: string): string => {
 /** A route, a slash command, a `key=/…` or a URL after a space: no name holds a `/` there, so the path before it ends. */
 const NEW_PATH = /^[ \t]+(?:[([{'\x60]*\/[\w.~%{-]|[\w.-]+=\/|[a-z][a-z0-9+.-]*:\/\/)/i;
 
+/** What follows a path up to the next route, slash command or URL on its line (`NEW_PATH`), for the check that lets a bare route pass (0197). */
+export const beforeNewPath = (rest: string): string => {
+  const line = rest.split(/\r?\n/, 1)[0] ?? "";
+  const next = [...line.matchAll(/[ \t]+/g)].find((m) => NEW_PATH.test(line.slice(m.index)));
+  return line.slice(0, next?.index);
+};
+
 /**
  * The end of an unquoted path. A folder or user name may hold spaces, commas, dashes or any word, so nothing in the text tells where a name
  * ends: the path goes to the line end, a character no Windows name holds, a closing bracket it didn't open, a colon or question mark before
