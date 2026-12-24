@@ -63,7 +63,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 
 - [ ] With three gates running, the board's `/`, `/api/projects` and `/api/all` answer within 1 s at p99, including the first minute after a board start, and the board's data is never older than 60 s
   Proof: 0097/D's and 0097/E's load runs, with their readiness tables, in their reports.
-- [ ] On one GitHub runner, beside three gates and on the same made-up data, the braid with 0097/D is not worse than without it: neither the event loop's delay nor the answer time of `/`, `/api/projects`, `/api/all` and `/api/metrics`, each at p99, and at least one of the five is better
+- [x] On one GitHub runner, beside three gates and on the same made-up data, the braid with 0097/D is not worse than without it: neither the event loop's delay nor the answer time of `/`, `/api/projects`, `/api/all` and `/api/metrics`, each at p99, and at least one of the five is better
   Proof: 0097/T's report, by the rule and tools of 0097/S and with matching readiness tables. 0097/S's own run, with the whole of 0097/D, said no (four values worse, none better). Each side runs twice for 15 minutes, in turn. A value counts as better or worse only when both runs of one side lie outside both of the other's, by more than the runs without 0097/D differ from each other. If 0097/T's run doesn't meet it for any reason, nothing worse and nothing better included, 0097/D goes out completely (the PM, fuzzy-monkey-0dmz) and the box falls away with it.
 - [ ] A refused board action answers within 1 s; an accepted `answer` finishes at least twice as fast as today's 22 to 27 s on the same load
   Proof: 0097/E's measurement against background.md's numbers.

@@ -57,7 +57,7 @@ Job `main`, as measured (expected: `run/before.md`):
 | gate runs that failed a test | 0 | 1 of 6 | 0 | 1 of 6 | see below |
 | 0097/D's loop-delay log line, one a minute | none | **on** | none | **on** | no, only B has it |
 
-`board.mjs` sets `BRAID_BOARD_TIMINGS=1`, which in B also starts 0097/D's own loop-delay monitor. Its cost is inferred to be negligible; if it costs anything, it counts against B.
+`board.mjs` sets `BRAID_BOARD_TIMINGS=1`, which in B also starts 0097/D's own loop-delay monitor. An effect of it on the measured value isn't excluded in either direction, also not in B's favour: the medians show none (per-minute p50 about 25.7 ms on both sides), but B's gain is in the tail, which the data can't split between B's code and this monitor (corrected after the [review](https://github.com/exones/braid/pull/797#issuecomment-8031408558)).
 
 Two rows are not alike, and neither changes a setup row:
 
@@ -100,7 +100,7 @@ Needs the user: none
 
 ## Impact
 
-- components: the board. It starts its processes on its own thread again and reads static files synchronously, as before 0097/D; the rest of 0097/D stays. The commands are unchanged.
+- components: the board. It starts its processes on its own thread again and reads static files synchronously, as before 0097/D; the rest of 0097/D stays. The commands are unchanged against `main`; against the braid branch before this strand, `git cat-file --batch` runs outside the queue of four again in them too.
 - docs: `docs/board.md`, "Refresh".
 
 ## Verified
@@ -117,7 +117,7 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- inferred: the loop-delay log line costs B nothing measurable.
+- Not excluded: the loop-delay log line's own timer, which only B runs, moved B's loop value a little, in either direction (the review).
 - inferred: the failed gate tests are a flake under load, not caused by either side.
 - assumed: the made-up data loads the board as a real project of that size would (as in 0097/S).
 - Not measured: the board on the user's computer, signed in, or in the first minute after a start.
