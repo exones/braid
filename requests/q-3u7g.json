@@ -1,0 +1,23 @@
+{
+  "code": "q-3u7g",
+  "item": "0100",
+  "kind": "review",
+  "text": "review PR #802 at d8b92fb",
+  "context": "Project braid, programme Autonomous dev machine. PR #802 is the final PR of braid 0100 (braid init and braid skills install), the first step of the public release: someone who has never seen braid installs the package, runs `braid skills install` and `braid init`, and has a repository ready for a first braid, without PowerShell. `braid doctor` and the checks before a start name what is missing. braid runs on Node.js 24 and 26.\n\nWhat changes for you: `braid check` refuses an incomplete or unfilled BRAID.md, in a project's CI too; `braid doctor` exits 1 when something needed is missing; `braid launch` can refuse over the setup; the installer script refuses refs older than this braid.\n\nThe merge also approves:\n- changed agent instructions: AGENTS.md (the Node.js range) and three files of the braid skill (SKILL.md, references/setup.md, assets/braid-md.md). BRAID.md is unchanged.\n- two deleted Pester tests, for installing old refs that are now refused.\n- a 90-minute limit on the `verify` jobs; the tests on Node.js 24 run without --test-force-exit, which had lost results.\n\nYour choice, separate from the merge: make the check `verify node 24 (ubuntu-latest)` required, or leave it as information.\n\nChecked: independent reviews, nothing blocking. On 276af519, the last commit with code, all 11 checks were green, macOS first run included, and so was a hand-started run with Windows on Node.js 24. The PM's live check with the real T3 and gh passed. The head d8b92fb6 adds only braids/ records; its required checks are green.\n\nNot checked live: a launch that passes the check, init with a real GitHub remote, skills install into the real skills folders, doctor with a running board, the question in a real terminal, the installer script with the real npm launcher and board task.\n\nMerging finishes 0100 and unblocks 0101 (Versions and updates).",
+  "words": "polite mango",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:802",
+  "pr": 802,
+  "head": "d8b92fb6a3cda57deeaa6503f247a366264701e6",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T19:56:41.161Z",
+      "by": "coordinator"
+    }
+  ]
+}
