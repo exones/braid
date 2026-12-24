@@ -25,7 +25,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
+import { budgetedT3, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, folderAway, nameless, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
@@ -633,7 +633,8 @@ function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof
   }
   ids.forEach((id) => unanswered.add(id));
   const reason = `it gave no answer for ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
-  return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason } } };
+  const not = w.t3.notAsked?.length ?? 0;
+  return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason: not === 0 ? reason : `${reason}; ${notAskedWords(not)}` } } };
 }
 
 export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
@@ -644,6 +645,8 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   containsMemo = yes ? null : new Map();
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
+  // Both passes of a dry run count their `t3` processes against one limit (0097/P).
+  src = { ...src, t3Budget: src.t3Budget ?? { left: null } };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
   // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
   // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
@@ -717,7 +720,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   const callerT3 = src.t3;
   // A thread's `show` goes over the stored sign-in when there is one (0097/B; the t3 command line takes a second each, a minute or more in a big project); a caller's runner is asked as given.
   const showsOver = defaultSignIn(src.signIn, callerT3, src.signInStore);
-  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, src.t3 ?? runT3)), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
+  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget))), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes]  (a dry run unless --yes; --sizes measures the kept folders' sizes)");

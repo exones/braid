@@ -15,6 +15,7 @@ const Coordinate: any = await load("../../dist/commands/coordinate.js");
 const Clean: any = await load("../../dist/commands/clean.js");
 const Launch: any = await load("../../dist/commands/launch.js");
 const Github: any = await load("../../dist/board/github.js");
+const Moves: any = await load("../../dist/commands/moves.js");
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
@@ -117,8 +118,8 @@ test("status, next, launch and accept ask T3 before GitHub has answered", () => 
   }
 });
 
-/** The `gh` calls of each command over a fresh memory, as arrays of `<command> <subcommand>`. */
-async function ghCalls(mirror: boolean): Promise<Record<string, string[]>> {
+/** The `gh` calls of each command over a fresh memory, as arrays of `<command> <subcommand>`; `failure` answers every call. */
+async function ghCalls(mirror: boolean, failure?: Result): Promise<Record<string, string[]>> {
   const w = world();
   if (mirror) {
     onGithub(w);
@@ -126,7 +127,7 @@ async function ghCalls(mirror: boolean): Promise<Record<string, string[]>> {
   const calls: string[] = [];
   const gh = (root: string, args: readonly string[]) => {
     calls.push(`${args[0]} ${args[1]}`);
-    return w.opts.gh(root, args);
+    return failure ?? w.opts.gh(root, args);
   };
   const out: Record<string, string[]> = {};
   // The short cache is kept only where `.braid` is.
@@ -155,6 +156,42 @@ test("the gh calls of each command are those of before, with a cold and a warm c
   const before = { "status, cold": ["pr list", "pr list"], "status, warm": [], next: ["pr list", "pr list"], accept: ["pr list", "pr list", "pr view"], clean: ["pr list"] };
   assert.deepEqual(await ghCalls(false), before);
   assert.deepEqual(await ghCalls(true), before);
+});
+
+test("a failing GitHub costs at most one gh call more than the lists in turn, refused, cut off or signed out", async () => {
+  const failures: Record<string, Result> = {
+    refused: { status: 1, stdout: "", stderr: "HTTP 403: Resource not accessible" },
+    "cut off": { status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) },
+    "signed out": { status: 4, stdout: "", stderr: "To get started with GitHub CLI, please run:  gh auth login" },
+  };
+  for (const [how, failure] of Object.entries(failures)) {
+    // Without a GitHub remote the lists are asked in turn, as before 0097/P.
+    const turn = await ghCalls(false, failure);
+    const beside = await ghCalls(true, failure);
+    for (const [name, calls] of Object.entries(beside)) {
+      const before = turn[name]?.length ?? 0;
+      assert.ok(calls.length <= before + 1, `${how}, ${name}: ${calls.length} gh calls, ${before} in turn`);
+    }
+    // `accept` tries a read that was cut off once more: the list of open PRs twice and the other once.
+    assert.equal(beside["accept"]?.length, how === "cut off" ? 3 : 2, `${how}: ${beside["accept"]?.join(", ")}`);
+  }
+});
+
+test("on GitHub the list of open PRs and the list of all PRs are asked at the same time", async () => {
+  const w = world();
+  onGithub(w);
+  let running = 0;
+  let most = 0;
+  const meeting = async (root: string, args: readonly string[]): Promise<Result> => {
+    running += 1;
+    most = Math.max(most, running);
+    await wait(20);
+    running -= 1;
+    return w.opts.gh(root, args);
+  };
+  Github.resetGithubMemory();
+  await Github.readGithubBeside(w.root, meeting);
+  assert.equal(most, 2);
 });
 
 test("without a GitHub remote a failed first list is still the only call", async () => {
@@ -286,16 +323,94 @@ test("launch starts at most 20 t3 processes and says how many threads it didn't 
   assert.match(out.stderr, NOT_ASKED);
 });
 
+test("drop says how many threads it didn't ask about, and what helps", async () => {
+  const p = crowded(30);
+  await assert.rejects(
+    Moves.dropCommand(p.w.root, ["0001/A", "--why", "not needed", "--thread", THREAD], p.src),
+    (e: Error) => NOT_ASKED.test(e.message) && /try again once the T3 sign-in answers again/.test(e.message),
+  );
+  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+});
+
+test("a sign-in that answers without listing the project is no failed read: no limit", async () => {
+  const p = crowded(5);
+  const unlisted = { call: () => Promise.resolve({}), callTool: () => Promise.resolve({ projects: [], nextCursor: null }) };
+  const said = await statusCommand(p.w.root, ["0001"], { ...p.src, signIn: () => Promise.resolve(unlisted) });
+  assert.equal(p.calls.length, 221);
+  assert.doesNotMatch(said, NOT_ASKED);
+});
+
+/** Merges 0001/A into its braid branch, its PR shown merged. */
+function merge(w: World): void {
+  w.prs[0]!.state = "MERGED";
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "braid/0001-alpha", "origin/braid/0001-alpha");
+  git(w.worker, "merge", "-q", "--no-ff", "-m", "merge A", "origin/braid/0001/A-first");
+  git(w.worker, "push", "-q", "origin", "braid/0001-alpha");
+  git(w.root, "fetch", "-q", "origin");
+}
+
+/** A folder name of its own in the braid worktree folder. */
+const folder = (name: string): string => join(process.env.BRAID_WORKTREES_DIR as string, "proj", `${name}-${Math.random().toString(36).slice(2, 8)}`);
+
 for (const args of [["0001", "--yes"], ["--yes"]]) {
+  test(`clean ${args.join(" ")} keeps a merged item's worktree while a thread it didn't ask about may run in it`, async () => {
+    const p = crowded(30);
+    merge(p.w);
+    const tree = folder("item-A");
+    git(p.w.root, "worktree", "add", "-q", "-B", "braid/0001/A-first", tree, "origin/braid/0001/A-first");
+    // The oldest record, asked last, names no folder: only T3 knows its thread runs in the item's worktree.
+    const hidden = { id: "0002", thread: `hidden-${p.tag}`, at: "2026-11-01T00:00:00.000Z" };
+    writeFileSync(join(p.w.root, ".braid", "reviews.json"), JSON.stringify([hidden, ...p.records]));
+    const t3 = (root: string, a: readonly string[]) => (a[2] === hidden.thread ? Promise.resolve((p.calls.push(`show ${hidden.thread}`), ok({ thread: { status: "running", worktreePath: tree } }))) : p.t3(root, a));
+    let asked = 0;
+    const signIn = () => Promise.resolve(asked++ === 0 ? failing : null);
+    const said = await Clean.cleanCommand(p.w.root, args, { ...p.src, t3, signIn, live: () => Promise.resolve({ threads: [] }) });
+    assert.ok(!p.calls.includes(`show ${hidden.thread}`), said);
+    assert.equal(existsSync(tree), true, said);
+    assert.match(said, /0001\/A: .*wasn't asked about \d+ threads .*one may be running there/);
+  });
+
+  for (const elsewhere of [false, true]) {
+    test(`clean ${args.join(" ")} ${elsewhere ? "removes a child's checkout when its unasked parent is recorded elsewhere" : "keeps the checkout of a parent thread it didn't ask about"}`, async () => {
+      const w = world();
+      merge(w);
+      const tag = projects++;
+      const shared = folder("parent");
+      git(w.root, "worktree", "add", "-q", "--detach", shared, "origin/braid/0001/A-first");
+      const child = { id: "0001/A", thread: `child-${tag}`, at: "2026-12-01T00:00:00.000Z", folder: shared, branch: null };
+      const parent = `parent-${tag}`;
+      const other = { id: "0002", thread: parent, at: "2026-12-01T00:00:00.000Z", folder: join(scratch, `else-${tag}`), branch: "other" };
+      mkdirSync(join(w.root, ".braid"), { recursive: true });
+      writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify(elsewhere ? [child, other] : [child]));
+      // The read asks about the child, then `clean` asks again before it judges the checkout: the limit is used up right there.
+      const budget: { left: number | null } = { left: null };
+      let childShows = 0;
+      const t3 = async (_root: string, a: readonly string[]): Promise<Result> => {
+        if (a[1] === "list") {
+          return ok([]);
+        }
+        if (a[2] !== child.thread) {
+          return ok({ thread: { status: "completed" } });
+        }
+        if (++childShows === 2) {
+          budget.left = 0;
+        }
+        return ok({ thread: { status: "completed", worktreePath: shared, relationshipToParent: "subagent", parentThreadId: parent } });
+      };
+      const said = await Clean.cleanCommand(w.root, args, { gh: w.opts.gh, t3, t3Budget: budget, signIn: () => Promise.resolve(null), live: () => Promise.resolve({ threads: [] }) });
+      assert.equal(childShows, 2, said);
+      assert.equal(existsSync(shared), !elsewhere, said);
+      if (!elsewhere) {
+        assert.match(said, /wasn't asked about 1 thread .*one may be running there/);
+      }
+    });
+  }
+
   // The sign-in gives the failing read its client and is gone for the shows after it, so those go to the command line.
   test(`clean ${args.join(" ")} starts at most 20 t3 processes and keeps a working thread's folder`, async () => {
     const p = crowded(30);
-    p.w.prs[0]!.state = "MERGED";
-    git(p.w.worker, "fetch", "-q", "origin");
-    git(p.w.worker, "checkout", "-q", "-B", "braid/0001-alpha", "origin/braid/0001-alpha");
-    git(p.w.worker, "merge", "-q", "--no-ff", "-m", "merge A", "origin/braid/0001/A-first");
-    git(p.w.worker, "push", "-q", "origin", "braid/0001-alpha");
-    git(p.w.root, "fetch", "-q", "origin");
+    merge(p.w);
     let asked = 0;
     const signIn = () => Promise.resolve(asked++ === 0 ? failing : null);
     const said = await Clean.cleanCommand(p.w.root, args, { ...p.src, signIn, live: () => Promise.resolve({ threads: [] }) });
