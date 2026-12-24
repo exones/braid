@@ -221,7 +221,7 @@ export interface T3Budget {
 }
 
 /** What a read past the limit gives back: no process started, so no answer. */
-export const NOT_ASKED: T3Result = { status: null, stdout: "", stderr: "", error: new Error("not asked: the limit on t3 processes") };
+const NOT_ASKED: T3Result = { status: null, stdout: "", stderr: "", error: new Error("not asked: the limit on t3 processes") };
 
 /** `run` with the `thread list` and `thread show` calls counted against `budget`. It goes where the process starts: under a cache, not over it. */
 export const budgetedT3 = (run: T3Runner, budget: T3Budget): T3Runner => (root, args, input, options) => {
@@ -733,15 +733,11 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   if (notAsked.size > 0) {
     // What runs of a braid isn't known while one of its threads wasn't asked about: its records', and a running row's by its title or folder.
     const braids = new Set(reviews.filter((r) => notAsked.has(r.thread)).map((r) => r.id.slice(0, 4)));
-    const mine = only ?? own;
     for (const id of notAsked) {
       const row = rows.get(id);
       const key = row === undefined ? undefined : (itemAt(agents, str(row["worktreePath"]))?.key ?? parseThreadTitle(str(row["title"]) ?? "")?.id);
       if (key !== undefined) {
         braids.add(key.slice(0, 4));
-      } else if (row !== undefined && mine !== undefined && working(row) && !reviews.some((r) => r.thread === id)) {
-        // A running thread nothing places may be the command's own item's.
-        braids.add((typeof mine === "string" ? mine : mine.braid).slice(0, 4));
       }
     }
     return { ...said, unasked: braids, notAsked: [...notAsked].sort() };

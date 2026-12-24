@@ -16,7 +16,6 @@ const Clean: any = await load("../../dist/commands/clean.js");
 const Launch: any = await load("../../dist/commands/launch.js");
 const Github: any = await load("../../dist/board/github.js");
 const Moves: any = await load("../../dist/commands/moves.js");
-const Requests: any = await load("../../dist/braids/requests.js");
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
@@ -325,12 +324,19 @@ test("launch starts at most 20 t3 processes and says how many threads it didn't 
 });
 
 test("drop says how many threads it didn't ask about, and what helps", async () => {
-  const p = crowded(30);
-  await assert.rejects(
-    Moves.dropCommand(p.w.root, ["0001/A", "--why", "not needed", "--thread", THREAD], p.src),
-    (e: Error) => NOT_ASKED.test(e.message) && /try again once the T3 sign-in answers again/.test(e.message),
-  );
-  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  const drop = async (pr: "OPEN" | "CLOSED", words: RegExp): Promise<void> => {
+    const p = crowded(30);
+    p.w.prs[0]!.state = pr;
+    await assert.rejects(Moves.dropCommand(p.w.root, ["0001/A", "--why", "not needed", "--thread", THREAD], p.src), (e: Error) => {
+      assert.match(e.message, words);
+      assert.match(e.message, NOT_ASKED);
+      return true;
+    });
+    assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  };
+  // With no open PR and nothing seen running, only the unasked threads hold the drop.
+  await drop("CLOSED", /can't be checked for work under way: .*try again once the T3 sign-in answers again/);
+  await drop("OPEN", /has work under way: PR #5 of 0001\/A is open; /);
 });
 
 test("a sign-in that answers without listing the project is no failed read: no limit", async () => {
@@ -422,43 +428,6 @@ for (const args of [["0001", "--yes"], ["--yes"]]) {
     assert.ok(readFileSync(join(p.w.root, ".braid", "reviews.json"), "utf8").includes('"working"'), said);
   });
 }
-
-test("clean --yes leaves the open cleanup request as it is while a thread is unasked", async () => {
-  const p = crowded(30);
-  merge(p.w);
-  const tree = folder("item-A");
-  git(p.w.root, "worktree", "add", "-q", "-B", "braid/0001/A-first", tree, "origin/braid/0001/A-first");
-  writeFileSync(join(tree, "scratch.txt"), "x");
-  const open = (): string[] => Requests.loadRecord(p.w.root).requests.filter((r: any) => r.key === "cleanup" && r.state === "open").map((r: any) => `${r.code}\n${r.context}`);
-  const options = { ...p.src, live: () => Promise.resolve({ threads: [] }) };
-  await Clean.cleanCommand(p.w.root, ["--yes"], { ...options, signIn: () => Promise.resolve(null) });
-  const before = open();
-  assert.equal(before.length, 1);
-  assert.match(before[0]!, /item-A-/);
-  // Records written since: the process asks about them again, whatever it saw finished.
-  writeFileSync(join(p.w.root, ".braid", "reviews.json"), JSON.stringify(p.records.map((r) => ({ ...r, at: r.at.replace("2026-12-01", "2026-12-02") }))));
-  let asked = 0;
-  const signIn = () => Promise.resolve(asked++ === 0 ? failing : null);
-  const said = await Clean.cleanCommand(p.w.root, ["--yes"], { ...options, signIn });
-  assert.equal(existsSync(tree), true, said);
-  assert.match(said, /one may be running there/);
-  assert.match(said, /cleanup request left as it is: T3 wasn't asked about \d+ threads/);
-  assert.deepEqual(open(), before, said);
-});
-
-test("an unasked running thread with no title or folder leaves the command's own item unknown, not without a thread", async () => {
-  const p = crowded(1);
-  writeFileSync(join(p.w.root, ".braid", "reviews.json"), "[]");
-  const rows = Array.from({ length: 30 }, (_, i) => ({ threadId: `bare-${p.tag}-${i}`, status: "running" }));
-  const t3 = async (_root: string, args: readonly string[]): Promise<Result> => {
-    p.calls.push(`${args[1]} ${args[2] ?? ""}`);
-    return args[1] === "list" ? ok(rows) : ok({ thread: { status: "running" } });
-  };
-  const said = await statusCommand(p.w.root, ["0001"], { ...p.src, t3 });
-  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
-  assert.match(said, /0001\/A .*thread \?/);
-  assert.match(said, NOT_ASKED);
-});
 
 test("a listed thread that doesn't work needs no show under the limit, and signed out there is no limit", async () => {
   const p = crowded(5);

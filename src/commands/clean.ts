@@ -25,7 +25,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { budgetedT3, NOT_ASKED, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
+import { budgetedT3, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, folderAway, nameless, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
@@ -92,15 +92,10 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 
 /** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
-/** Those of them the limit on `t3` processes left unasked (0097/P): any may be running in a checkout, so `holder` keeps it. */
-let unasked = new Set<string>();
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
   if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
     unanswered.add(args[2] ?? "");
-  }
-  if (r === NOT_ASKED && args[1] === "show") {
-    unasked.add(args[2] ?? "");
   }
   return r;
 };
@@ -311,15 +306,9 @@ const isT3Checkout = (path: string, homes: ReadonlySet<string>) => basename(path
 type Held = (folder: string | null, branch: string | null, own?: string) => string | null;
 
 /** The main checkout, the caller's own checkout and every other running thread's checkout and branch are held. */
-function holder(root: string, listed: readonly Worktree[], here: string, t3: T3 | undefined): Held {
+function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): Held {
   const main = listed[0];
   const mine = listed.find((t) => norm(t.path) === here);
-  const records = loadReviews(root);
-  // An unasked thread is somewhere else for certain only when every record of it names another folder and another branch.
-  const elsewhere = (thread: string, folder: string | null, branch: string | null): boolean => {
-    const its = records.filter((r) => r.thread === thread);
-    return its.length > 0 && its.every((r) => r.folder !== undefined && r.branch != null && (folder === null || norm(r.folder) !== norm(folder)) && r.branch !== branch);
-  };
   return (folder, branch, own) => {
     const others = (t3?.occupied ?? []).filter((o) => o.id !== own);
     if (folder !== null) {
@@ -350,9 +339,6 @@ function holder(root: string, listed: readonly Worktree[], here: string, t3: T3 
       if (user !== undefined) {
         return `running thread ${user.id} uses the branch`;
       }
-    }
-    if ([...unasked].some((thread) => thread !== own && !elsewhere(thread, folder, branch))) {
-      return `${notAskedWords(unasked.size)}, and one may be running there`;
     }
     return null;
   };
@@ -646,7 +632,6 @@ function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof
     return w;
   }
   ids.forEach((id) => unanswered.add(id));
-  w.t3.notAsked?.forEach((id) => unasked.add(id));
   const reason = `it gave no answer for ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
   const not = w.t3.notAsked?.length ?? 0;
   return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason: not === 0 ? reason : `${reason}; ${notAskedWords(not)}` } } };
@@ -660,7 +645,6 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   containsMemo = yes ? null : new Map();
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
-  unasked = new Set();
   // Both passes of a dry run count their `t3` processes against one limit (0097/P).
   src = { ...src, t3Budget: src.t3Budget ?? { left: null } };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
@@ -800,7 +784,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     if (w.card.strands.length > 0) {
       withStrands.add(number);
     }
-    const held = holder(root, listed, here, w.t3);
+    const held = holder(listed, here, w.t3);
     if (w.github.status.state !== "ok") {
       throw new UsageError(`GitHub could not be read (${w.github.status.reason}); merged PRs can't be told, nothing was cleaned`);
     }
@@ -919,7 +903,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     seed.first = first;
   }
   if (only === null) {
-    const held = holder(root, listed, here, first?.t3);
+    const held = holder(listed, here, first?.t3);
     const braidBranches = (first?.refs ?? []).filter((r) => r.letter === null).map(local);
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
     // A dry run may use a live list up to 30 s old (the same short cache as T3's thread list); `--yes` asks T3 now.

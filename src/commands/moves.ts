@@ -12,7 +12,7 @@ import { loadReviews } from "../braids/reviews.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
-import { inScope, itemAt, notAskedWords, t3Note, threadsNamed } from "../board/t3.js";
+import { inScope, itemAt, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live, liveDeciding } from "./braids.js";
@@ -115,7 +115,7 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
  * known to be under way, `unread` each source that couldn't be read and the threads T3 gave no answer for: what they hide is not
  * "nothing under way". `note` names the unread threads of other items, which don't hold the drop.
  */
-async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly unread: string[]; readonly note: string; readonly limited: boolean }> {
+async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly unread: string[]; readonly note: string }> {
   const number = id.slice(0, 4);
   const w = await read(root, number, "drop", { ...src, braidOf: number });
   const strand = id.includes("/");
@@ -150,14 +150,8 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   };
   const silent = w.t3.unanswered ?? [];
   const mine = silent.filter((thread) => !elsewhere(thread));
-  // Those the limit on `t3` processes left unasked (0097/P) are counted apart: asking again doesn't help while the sign-in fails.
-  const left = new Set(w.t3.notAsked);
-  const failed = mine.filter((thread) => !left.has(thread));
-  if (failed.length > 0) {
-    unread.push(`T3 could not read ${threadsNamed(failed)}`);
-  }
-  if (mine.length > failed.length) {
-    unread.push(notAskedWords(mine.length - failed.length));
+  if (mine.length > 0) {
+    unread.push(`T3 could not read ${threadsNamed(mine)}`);
   }
   const busy: string[] = [];
   if (!strand && w.t3.coordinators?.has(number) === true) {
@@ -171,7 +165,7 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
       busy.push(`PR #${c.pr.number} of ${c.id} is open`);
     }
   }
-  return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }), limited: mine.length > failed.length };
+  return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }) };
 }
 
 /** The why of a drop, refused when it is empty, long, more than one line, or names a private detail (`checkPublicText`). */
@@ -218,13 +212,13 @@ export async function dropCommand(root: string, args: readonly string[], src: So
   }
   let note = "";
   if (!force) {
-    const { busy, unread, note: said, limited } = await underWay(root, f.id, src);
+    const { busy, unread, note: said } = await underWay(root, f.id, src);
     note = said;
     if (busy.length > 0) {
       throw new UsageError(`${f.id} has work under way: ${[...busy, ...unread].join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
     }
     if (unread.length > 0) {
-      throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again${limited ? " once the T3 sign-in answers again" : ""}, or drop it anyway with --force; nothing was recorded`);
+      throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again, or drop it anyway with --force; nothing was recorded`);
     }
   }
   const said = recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
