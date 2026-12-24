@@ -8,7 +8,7 @@ import { listAsked, pendingQuestions, projectIdAt, type ListTally } from "../boa
 import { childRole, loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { CANCELLED, inScope, readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
+import { CANCELLED, inScope, readT3, snapshotOf, statusOf, T3_PROCESSES, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -161,13 +161,22 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
     }
   };
   if (signIn !== undefined && signIn !== null) {
-    const out = await readSignedIn(root, rest, signIn, SIGNED_BUDGET_MS, (why) => process.stderr.write(`note: T3's sign-in read failed (${why}); reading with the t3 command line\n`));
+    let broke = false;
+    const out = await readSignedIn(root, rest, signIn, SIGNED_BUDGET_MS, (why) => {
+      broke = true;
+      process.stderr.write(`note: T3's sign-in read failed (${why}); reading with the t3 command line\n`);
+    });
     if (out !== null) {
       say("the sign-in");
       return out;
     }
     if (options.signal?.aborted === true) {
       return { status: { state: "unavailable", reason: "T3 read cancelled" }, threads: new Map() };
+    }
+    // A failed signed-in read: what the command line is asked from here on is limited (0097/P). A second read of the command keeps what is left.
+    // T3 not listing the project is no failure.
+    if (broke && options.budget !== undefined) {
+      options.budget.left ??= T3_PROCESSES;
     }
     if (options.tally !== undefined) {
       Object.assign(options.tally, { listed: false, shows: null, answered: 0 });

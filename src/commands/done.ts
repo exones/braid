@@ -21,7 +21,7 @@ import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, changed, closedFiles, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, REQUESTS_BRANCH, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids, LOG_FILE } from "../braids/store.js";
-import { explain, runGh, runsOf, type GhRunner } from "../board/github.js";
+import { explain, runGh, runGhAsync, runsOf, type GhResult, type GhRunner, type GhRunnerAsync } from "../board/github.js";
 import { timedOut } from "../board/timeout.js";
 import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
@@ -71,10 +71,35 @@ const onlyReads = (args: readonly string[]): boolean =>
   (args[0] === "api" && args[1] === "graphql" && args.some((a) => a.startsWith("query=query"))) ||
   (args[0] === "api" && args.length === 2);
 
+const again = (r: GhResult, args: readonly string[]): boolean => r.error !== undefined && timedOut(r.error) && onlyReads(args);
+
 /** `run`, with a read that timed out tried once more (idea 2026-12-23-93kv). A write is never repeated. */
 export const retryingReads = (run: GhRunner): GhRunner => (root, args) => {
   const r = run(root, args);
-  return r.error !== undefined && timedOut(r.error) && onlyReads(args) ? run(root, args) : r;
+  return again(r, args) ? run(root, args) : r;
+};
+
+/**
+ * `retryingReads` for the list read, which runs beside T3's and may ask both its lists at once: the list of all PRs is tried again only
+ * if that of the open ones answered, so a GitHub that doesn't answer costs one call more than the lists in turn, not two (0097/P).
+ */
+const retryingReadsBeside = (run: GhRunnerAsync): GhRunnerAsync => {
+  let open: Promise<GhResult> | undefined;
+  return (root, args) => {
+    const state = args[0] === "pr" && args[1] === "list" ? args[args.indexOf("--state") + 1] : undefined;
+    const answer = (async () => {
+      const r = await run(root, args);
+      if (!again(r, args)) {
+        return r;
+      }
+      const first = state === "all" ? await open : undefined;
+      return first !== undefined && (first.error !== undefined || first.status !== 0) ? r : run(root, args);
+    })();
+    if (state === "open") {
+      open = answer;
+    }
+    return answer;
+  };
 };
 
 export function gh(run: GhRunner, root: string, args: readonly string[], what: string): string {
@@ -801,7 +826,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
 
   const run = retryingReads(opts.gh ?? runGh);
-  const w = await read(root, number, "accept", { ...opts, gh: run, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
+  const w = await read(root, number, "accept", { ...opts, gh: run, ghAsync: retryingReadsBeside(opts.gh ?? runGhAsync), noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
   const t = target(w, m[2] ?? null);
   // Before anything is decided from a PR: no answer is never "no PR".
   if (w.github.status.state !== "ok") {

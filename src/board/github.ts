@@ -1,13 +1,16 @@
 // What GitHub knows about braid and strand branches: one `gh pr list` call per refresh.
 // A PR belongs to a braid or strand by its head branch (`braid/0006-<slug>`, `braid/0006/A-<slug>`).
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { runProcess } from "../braids/offthread.js";
 import { traceEnd, traceProcess } from "../braids/processtrace.js";
 import { gitSync } from "../braids/gitio.js";
+import { gitDirsByFiles } from "../braids/repo.js";
 import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
 import { noGithub, RATE_ARGS, rateLimited, withReset } from "./ghfailure.js";
 import { BRAID_BRANCH, STRAND_BRANCH } from "../braids/branches.js";
-import { cachedGh } from "./ghcache.js";
+import { cachedGh, cachedGhAsync } from "./ghcache.js";
 
 export type Checks = "passing" | "failing" | "pending" | "none";
 
@@ -78,6 +81,7 @@ export const runGhAsync: GhRunnerAsync = (root, args) =>
     traceProcess("gh", args);
     runProcess("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS, windowsHide: true }, undefined, (error, stdout, stderr) => {
       const code = error !== null && typeof error.code === "number" ? error.code : error === null ? 0 : null;
+      traceEnd("gh", args);
       done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
     });
   });
@@ -182,13 +186,27 @@ const withOpen = (fetched: RawPr[], open: RawPr[] | Failed): RawPr[] | Failed =>
 const listArgs = (state: "open" | "all", fields: string = FIELDS): string[] => ["pr", "list", "--state", state, "--limit", String(LIMIT), "--json", fields];
 const PLAIN_FIELDS = "number,url,state,headRefName,headRefOid,baseRefName,mergedAt";
 
-function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: number): RawPr[] | Failed {
+/** One `gh` call of the list read; through the short cache when `cacheMs` is given. */
+interface Call {
+  readonly args: readonly string[];
+  readonly cacheMs?: number | undefined;
+}
+
+/**
+ * The list read as steps: each yields the calls that don't wait for one another and is given their answers, in order. A driver that makes
+ * them one by one stops at the first that gave no list, so the later answers of that step may be missing.
+ */
+type Steps<T> = Generator<readonly Call[], T, readonly GhResult[]>;
+
+function* listSteps(state: "open" | "all", cacheMs?: number): Steps<RawPr[] | Failed> {
   if (state === "open") {
-    return parsed(cachedGh(run, root, listArgs("open"), cacheMs));
+    const [only] = yield [{ args: listArgs("open"), cacheMs }];
+    return parsed(only as GhResult);
   }
   // The check rollup of every PR ever opened is most of the cost of `gh pr list --state all` (8 s against 2.4 s on a
   // repository of 500 PRs) and only an open PR shows it: read the open ones with it and the rest without.
-  const open = parsed(cachedGh(run, root, listArgs("open"), cacheMs));
+  const [first, second] = yield [{ args: listArgs("open"), cacheMs }, { args: listArgs("all", PLAIN_FIELDS), cacheMs }];
+  const open = parsed(first as GhResult);
   if (!Array.isArray(open)) {
     return open;
   }
@@ -202,22 +220,108 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
     const known = new Set(all.map((p) => p.number));
     return [...(merged as RawPr[]), ...opened.filter((p) => !known.has(p.number))];
   };
-  const all = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
+  const all = parsed(second as GhResult);
   if (!Array.isArray(all)) {
     return all;
   }
-  const first = joined(open, all);
-  if (first !== null) {
-    return first;
+  const both = joined(open, all);
+  if (both !== null) {
+    return both;
   }
   // `all` knows an open PR that `open` doesn't: its entry is older (or the PR opened between the two calls). Read `open`
   // again now (0.7 s), and store it, so the next command in the window finds the two entries agreeing.
-  const again = parsed(cachedGh(run, root, listArgs("open"), cacheMs === undefined ? undefined : 0));
+  const [third] = yield [{ args: listArgs("open"), cacheMs: cacheMs === undefined ? undefined : 0 }];
+  const again = parsed(third as GhResult);
   if (!Array.isArray(again)) {
     return again;
   }
+  const late = joined(again, all);
+  if (late !== null) {
+    return late;
+  }
   // Still a PR without its checks (it opened after that read too): one full read with them.
-  return joined(again, all) ?? parsed(run(root, listArgs("all")));
+  const [full] = yield [{ args: listArgs("all") }];
+  return parsed(full as GhResult);
+}
+
+function* readSteps(root: string, cacheMs?: number): Steps<Github> {
+  const mem = memoryOf(root);
+  let fetched = yield* listSteps(firstRead(mem) ? "all" : "open", cacheMs);
+  if (Array.isArray(fetched) && vanished(mem, fetched)) {
+    fetched = yield* listSteps("all", cacheMs);
+  }
+  let out: Github;
+  if (Array.isArray(fetched)) {
+    out = assemble(root, mem, fetched);
+  } else if (rateLimited(fetched.reason)) {
+    const [rate] = yield [{ args: RATE_ARGS }];
+    out = unavailable(fetched, withReset(fetched.reason, rate as GhResult));
+  } else {
+    out = unavailable(fetched);
+  }
+  noteSignedOut(root, out);
+  return out;
+}
+
+/** The steps with a blocking `gh`, one call after the other. */
+function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
+  const steps = readSteps(root, cacheMs);
+  let step = steps.next();
+  while (step.done !== true) {
+    const answers: GhResult[] = [];
+    for (const call of step.value) {
+      const r = cachedGh(run, root, call.args, call.cacheMs);
+      answers.push(r);
+      if (!Array.isArray(parsed(r))) {
+        break;
+      }
+    }
+    step = steps.next(answers);
+  }
+  return step.value;
+}
+
+/** Whether a remote of the repository names GitHub, from its config file (no `git` process). */
+function onGithub(root: string): boolean {
+  const dirs = gitDirsByFiles(root);
+  try {
+    return dirs !== null && /^\s*(push)?url\s*=.*github/im.test(readFileSync(join(dirs.common, "config"), "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `readGithub` as a command reads it beside T3 (0097/P): the same cache, notes and rate-limit words, with `gh` run without blocking the
+ * process and, in a project on GitHub, the calls of a step made at the same time (elsewhere a failed first call is the only one, as
+ * `readGithub` makes it). Every call it starts has ended when it settles.
+ */
+export async function readGithubBeside(root: string, run: GhRunnerAsync = runGhAsync, cacheMs?: number): Promise<Github> {
+  const steps = readSteps(root, cacheMs);
+  const ask = (call: Call): Promise<GhResult> => cachedGhAsync(run, root, call.args, call.cacheMs);
+  const together = onGithub(root);
+  let step = steps.next();
+  while (step.done !== true) {
+    const answers: GhResult[] = [];
+    if (together) {
+      for (const s of await Promise.allSettled(step.value.map(ask))) {
+        if (s.status === "rejected") {
+          throw s.reason;
+        }
+        answers.push(s.value);
+      }
+    } else {
+      for (const call of step.value) {
+        const r = await ask(call);
+        answers.push(r);
+        if (!Array.isArray(parsed(r))) {
+          break;
+        }
+      }
+    }
+    step = steps.next(answers);
+  }
+  return step.value;
 }
 
 /** A call that gave no list: why, and whether there is no GitHub to ask at all. */
@@ -297,17 +401,6 @@ const vanished = (mem: Memory, fetched: readonly RawPr[]): boolean => {
   const still = new Set(fetched.filter((p) => p.state === "OPEN").map((p) => p.number));
   return [...mem.open].some((n) => !still.has(n));
 };
-
-function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
-  const mem = memoryOf(root);
-  let fetched = list(run, root, firstRead(mem) ? "all" : "open", cacheMs);
-  if (Array.isArray(fetched) && vanished(mem, fetched)) {
-    fetched = list(run, root, "all", cacheMs);
-  }
-  const out = Array.isArray(fetched) ? assemble(root, mem, fetched) : unavailable(fetched, explain(root, run, fetched.reason));
-  noteSignedOut(root, out);
-  return out;
-}
 
 function assemble(root: string, mem: Memory, fetched: RawPr[] | Failed): Github {
   if (!Array.isArray(fetched)) {

@@ -25,7 +25,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Runner } from "../board/t3.js";
+import { budgetedT3, NOT_ASKED, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, dropGoneRecord, folderAway, nameless, publicWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
@@ -92,10 +92,15 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 
 /** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
+/** Those of them the limit on `t3` processes left unasked (0097/P): any may be running in a checkout, so `holder` keeps it. */
+let unasked = new Set<string>();
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
   if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
     unanswered.add(args[2] ?? "");
+  }
+  if (r === NOT_ASKED && args[1] === "show") {
+    unasked.add(args[2] ?? "");
   }
   return r;
 };
@@ -306,9 +311,15 @@ const isT3Checkout = (path: string, homes: ReadonlySet<string>) => basename(path
 type Held = (folder: string | null, branch: string | null, own?: string) => string | null;
 
 /** The main checkout, the caller's own checkout and every other running thread's checkout and branch are held. */
-function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): Held {
+function holder(root: string, listed: readonly Worktree[], here: string, t3: T3 | undefined): Held {
   const main = listed[0];
   const mine = listed.find((t) => norm(t.path) === here);
+  const records = loadReviews(root);
+  // An unasked thread is somewhere else for certain only when every record of it names another folder and another branch.
+  const elsewhere = (thread: string, folder: string | null, branch: string | null): boolean => {
+    const its = records.filter((r) => r.thread === thread);
+    return its.length > 0 && its.every((r) => r.folder !== undefined && r.branch != null && (folder === null || norm(r.folder) !== norm(folder)) && r.branch !== branch);
+  };
   return (folder, branch, own) => {
     const others = (t3?.occupied ?? []).filter((o) => o.id !== own);
     if (folder !== null) {
@@ -339,6 +350,9 @@ function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): 
       if (user !== undefined) {
         return `running thread ${user.id} uses the branch`;
       }
+    }
+    if ([...unasked].some((thread) => thread !== own && !elsewhere(thread, folder, branch))) {
+      return `${notAskedWords(unasked.size)}, and one may be running there`;
     }
     return null;
   };
@@ -632,8 +646,10 @@ function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof
     return w;
   }
   ids.forEach((id) => unanswered.add(id));
+  w.t3.notAsked?.forEach((id) => unasked.add(id));
   const reason = `it gave no answer for ${ids.length === 1 ? "thread" : `${ids.length} threads:`} ${ids.slice(0, 3).join(", ")}${ids.length > 3 ? ` and ${ids.length - 3} more` : ""}`;
-  return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason } } };
+  const not = w.t3.notAsked?.length ?? 0;
+  return { ...w, t3: { ...w.t3, status: { state: "unavailable", reason: not === 0 ? reason : `${reason}; ${notAskedWords(not)}` } } };
 }
 
 export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
@@ -644,6 +660,9 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   containsMemo = yes ? null : new Map();
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
+  unasked = new Set();
+  // Both passes of a dry run count their `t3` processes against one limit (0097/P).
+  src = { ...src, t3Budget: src.t3Budget ?? { left: null } };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
   // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
   // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
@@ -717,7 +736,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   const callerT3 = src.t3;
   // A thread's `show` goes over the stored sign-in when there is one (0097/B; the t3 command line takes a second each, a minute or more in a big project); a caller's runner is asked as given.
   const showsOver = defaultSignIn(src.signIn, callerT3, src.signInStore);
-  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, src.t3 ?? runT3)), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
+  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget))), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes]  (a dry run unless --yes; --sizes measures the kept folders' sizes)");
@@ -781,7 +800,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     if (w.card.strands.length > 0) {
       withStrands.add(number);
     }
-    const held = holder(listed, here, w.t3);
+    const held = holder(root, listed, here, w.t3);
     if (w.github.status.state !== "ok") {
       throw new UsageError(`GitHub could not be read (${w.github.status.reason}); merged PRs can't be told, nothing was cleaned`);
     }
@@ -900,14 +919,15 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     seed.first = first;
   }
   if (only === null) {
-    const held = holder(listed, here, first?.t3);
+    const held = holder(root, listed, here, first?.t3);
     const braidBranches = (first?.refs ?? []).filter((r) => r.letter === null).map(local);
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
     // A dry run may use a live list up to 30 s old (the same short cache as T3's thread list); `--yes` asks T3 now.
     const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed, bases: [main, ...new Set(braidBranches)] }, out);
   }
-  const asked = only === null && !planOnly ? ask(root, out, live, yes, now(), sizes, age) : "";
+  // A folder kept for an unasked thread isn't among the run's needs, so the list isn't whole: the request is left as it is (0097/P).
+  const asked = only !== null || planOnly ? "" : unasked.size > 0 ? `cleanup request left as it is: ${notAskedWords(unasked.size)}, so the list of kept folders isn't whole\n` : ask(root, out, live, yes, now(), sizes, age);
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;

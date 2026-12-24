@@ -117,6 +117,8 @@ export interface T3 {
    * known, so a command says so (`t3Note`) and never reads them as "nothing runs" (0097/J). T3 saying it has no such thread is an answer. Absent when none.
    */
   readonly unanswered?: readonly string[];
+  /** The threads of `unanswered` this command didn't ask about, its limit on `t3` processes being used up (0097/P). Absent when none. */
+  readonly notAsked?: readonly string[];
   /**
    * The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. For a listed thread that T3 didn't show
    * they are its list row's, and `titled` is the item its title names, in any role (absent: none), so `braid drop` can tell where it may belong.
@@ -209,6 +211,31 @@ export const runT3: T3Runner = t3RunnerWith(CALL_TIMEOUT_MS);
 
 /** For the commands that decide on a running agent (`accept`, `next`, `start`): `thread list` of a project with many threads can take a minute or more. */
 export const runT3Slow: T3Runner = t3RunnerWith(SLOW_CALL_TIMEOUT_MS);
+
+/** The `t3` processes a command starts at most once its signed-in read has failed (0097/P): a burst of them can set off virus protection. */
+export const T3_PROCESSES = 20;
+
+/** How many `t3` processes may still start; `left` is null, no limit, until a signed-in read failed (`readSnapshot` sets it). */
+export interface T3Budget {
+  left: number | null;
+}
+
+/** What a read past the limit gives back: no process started, so no answer. */
+export const NOT_ASKED: T3Result = { status: null, stdout: "", stderr: "", error: new Error("not asked: the limit on t3 processes") };
+
+/** `run` with the `thread list` and `thread show` calls counted against `budget`. It goes where the process starts: under a cache, not over it. */
+export const budgetedT3 = (run: T3Runner, budget: T3Budget): T3Runner => (root, args, input, options) => {
+  if (budget.left !== null && input === undefined && args[0] === "thread") {
+    if (budget.left <= 0) {
+      return Promise.resolve(NOT_ASKED);
+    }
+    budget.left -= 1;
+  }
+  return run(root, args, input, options);
+};
+
+/** `n` threads left unasked, and why. */
+export const notAskedWords = (n: number): string => `T3 wasn't asked about ${n === 1 ? "1 thread" : `${n} threads`} (after a failed signed-in read a command starts at most ${T3_PROCESSES} t3 processes)`;
 
 export type Json = Record<string, unknown>;
 const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
@@ -473,6 +500,8 @@ export interface T3Options {
   readonly firstShows?: number;
   /** Filled as the read goes, so a caller can name the part that didn't finish. */
   readonly tally?: T3Tally;
+  /** The command's limit on `t3` processes, the one its `run` counts against (`budgetedT3`). */
+  readonly budget?: T3Budget;
 }
 
 /** How far a read got: the thread list answered, and of the `thread show`s it needs how many answered (null until the list is read). */
@@ -581,10 +610,29 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally, callMs, signal, firstShows }: T3Options = {}): Promise<T3> {
+/** A list row as `thread show` would answer for it: for a thread that doesn't work. */
+function rowWhere(t: Json): Where {
+  return {
+    status: statusOf(t),
+    worktreePath: str(t["worktreePath"]),
+    branch: str(t["branch"]),
+    pending: typeof t["pendingRequestCount"] === "number" ? t["pendingRequestCount"] : 0,
+    relationshipToParent: str(t["relationshipToParent"]),
+    parent: str(t["parentThreadId"]),
+    provider: str(t["providerInstanceId"]),
+    model: str(t["model"]),
+    link: str(t["link"]),
+    error: null,
+  };
+}
+
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, own, tally, callMs, signal, firstShows, budget }: T3Options = {}): Promise<T3> {
   const call: T3Runner = (r, a, i) => (signal?.aborted === true ? Promise.resolve(CANCELLED) : run(r, a, i, { signal }));
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([call(root, ["thread", "list", "--project", project, "--json"]), records]);
+  if (listed === NOT_ASKED) {
+    return down(`T3 wasn't asked again: after a failed signed-in read a command starts at most ${T3_PROCESSES} t3 processes`);
+  }
   if (listed.error !== undefined) {
     return down(callFailure("T3", "t3", listed.error, callMs));
   }
@@ -603,7 +651,10 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   if (tally !== undefined) {
     tally.listed = true;
   }
-  const listedIds = new Set(named.map((t) => str(t["threadId"]) ?? str(t["id"])));
+  const rows = new Map(named.map((t) => [str(t["threadId"]) ?? str(t["id"]), t]));
+  // Under a limit (0097/P) a listed thread that doesn't work is answered by its row; a row that doesn't name its pending tasks can't say so.
+  const limited = budget !== undefined && budget.left !== null;
+  const notAsked = new Set<string>();
   const later = new Map<string, string>();
   const unanswered = new Set<string>();
   const full = wantedNow(root, now.getTime());
@@ -616,7 +667,14 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     unanswered,
     show: (id) => {
       const its = reviews.filter((r) => r.thread === id);
-      if (!listedIds.has(id) && !its.some(again) && knownMissing(id, reviews, now.getTime())) {
+      const row = rows.get(id);
+      if (limited && row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row)) {
+        if (tally !== undefined) {
+          tally.answered += 1;
+        }
+        return Promise.resolve(rowWhere(row));
+      }
+      if (!rows.has(id) && !its.some(again) && knownMissing(id, reviews, now.getTime())) {
         its.forEach((r) => remembered.add(r.id.slice(0, 4)));
         if (tally !== undefined) {
           tally.answered += 1;
@@ -626,6 +684,9 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
       return showThread(
         async (...shown) => {
           const r = await call(...shown);
+          if (r === NOT_ASKED) {
+            notAsked.add(id);
+          }
           if (!showAnswered(r)) {
             unanswered.add(id);
             return r;
@@ -645,6 +706,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
       );
     },
     ...(only === undefined ? {} : { only }),
+    ...(limited ? { rationed: { mine: only ?? own } } : {}),
     ...(tally === undefined
       ? {}
       : {
@@ -668,6 +730,22 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   });
   // A record left for a later read is unknown, not gone: what its thread waits on stays as it is (`unread`), and what runs of its braid isn't known (`unasked`).
   const said = remembered.size === 0 ? read : { ...read, remembered };
+  if (notAsked.size > 0) {
+    // What runs of a braid isn't known while one of its threads wasn't asked about: its records', and a running row's by its title or folder.
+    const braids = new Set(reviews.filter((r) => notAsked.has(r.thread)).map((r) => r.id.slice(0, 4)));
+    const mine = only ?? own;
+    for (const id of notAsked) {
+      const row = rows.get(id);
+      const key = row === undefined ? undefined : (itemAt(agents, str(row["worktreePath"]))?.key ?? parseThreadTitle(str(row["title"]) ?? "")?.id);
+      if (key !== undefined) {
+        braids.add(key.slice(0, 4));
+      } else if (row !== undefined && mine !== undefined && working(row) && !reviews.some((r) => r.thread === id)) {
+        // A running thread nothing places may be the command's own item's.
+        braids.add((typeof mine === "string" ? mine : mine.braid).slice(0, 4));
+      }
+    }
+    return { ...said, unasked: braids, notAsked: [...notAsked].sort() };
+  }
   return later.size === 0 ? said : { ...said, unread: new Set([...(read.unread ?? []), ...later.keys()]), unasked: new Set(later.values()) };
 }
 
@@ -695,6 +773,11 @@ export interface SnapshotReads {
    * titled for another braid is shown too, unless its row says it works elsewhere: it may be in their checkout (0097/J). The rest of the snapshot is partial.
    */
   readonly only?: Scope;
+  /**
+   * The reader may not be able to ask about every thread (0097/P): the threads of `mine` are asked first, then the running ones, then the
+   * newest records, and each thread once.
+   */
+  readonly rationed?: { readonly mine: Scope | undefined };
   /** Told how many `thread show`s the read needs, once the list is read. */
   planned?(shows: number): void;
   /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
@@ -803,13 +886,32 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const recorded = records.filter((r) => !r.id.startsWith("pm/"));
   const asked = [...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")];
   const checkers = records.filter((r) => r.id.startsWith("pm/"));
-  reads.planned?.(listedRows.filter((x) => x.running).length + asked.length + checkers.length);
+  const due = [...listedRows.filter((x) => x.running).map((x) => x.id), ...[...asked, ...checkers].map((r) => r.thread)];
+  // Under a limit each thread is asked once, so each is planned once.
+  reads.planned?.(reads.rationed === undefined ? due.length : new Set(due).size);
+  const shows = new Map<string, Promise<Where | null>>();
+  const show = (id: string): Promise<Where | null> => {
+    if (reads.rationed === undefined) {
+      return reads.show(id);
+    }
+    const known = shows.get(id) ?? reads.show(id);
+    shows.set(id, known);
+    return known;
+  };
+  if (reads.rationed !== undefined) {
+    const { mine } = reads.rationed;
+    const own = (id: string | undefined): boolean => mine !== undefined && id !== undefined && inScope(mine, id);
+    const all = [...asked, ...checkers].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    const running = listedRows.filter((x) => x.running);
+    const mineRows = running.filter((x) => own(titled(x.t)?.id ?? ownerOf(str(x.t["worktreePath"]))?.key));
+    await pool([...new Set([...all.filter((r) => own(r.id)).map((r) => r.thread), ...mineRows.map((x) => x.id), ...running.map((x) => x.id), ...all.map((r) => r.thread)])], show);
+  }
   // Running threads are shown (`t3 thread show`: worktree and pending questions). An idle thread is placed by its worker title alone.
   const found = await pool(listedRows, async ({ t, id, running }) => {
     let where: Where | null = null;
     let key: string | null = null;
     if (running) {
-      where = await reads.show(id);
+      where = await show(id);
       note(id, where);
       if (where !== null) {
         shown.set(id, where);
@@ -838,7 +940,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   // A sprinter (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
   const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
   const reviewing = await pool(asked, async (r) => {
-    const where = await reads.show(r.thread);
+    const where = await show(r.thread);
     note(r.thread, where);
     if (where !== null) {
       shown.set(r.thread, where);
@@ -891,7 +993,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   // Each run of it is a task the PM starts and T3 shows it `completed` between runs, so the record is kept (uncounted) until the thread is archived or 24 h pass since the record (0075/A, fwoa).
   const ended: string[] = [];
   const recordedChecks = await pool(checkers, async (r) => {
-    const where = await reads.show(r.thread);
+    const where = await show(r.thread);
     const what = where === null ? "kept" : checkerRecord(where, r.at, now);
     if (what === "counts") {
       return [r.id];
@@ -937,8 +1039,10 @@ export function t3Note(t3: T3): string {
   if (t3.status.state !== "ok") {
     return `note: T3 could not be read (${t3.status.reason}); a running agent can't be ruled out\n`;
   }
-  const ids = t3.unanswered ?? [];
-  return ids.length === 0 ? "" : `note: T3 could not read ${threadsNamed(ids)}; an agent running there can't be ruled out\n`;
+  const not = new Set(t3.notAsked);
+  const ids = (t3.unanswered ?? []).filter((id) => !not.has(id));
+  const unasked = not.size === 0 ? "" : `note: ${notAskedWords(not.size)}; an agent running there can't be ruled out\n`;
+  return ids.length === 0 ? unasked : `note: T3 could not read ${threadsNamed(ids)}; an agent running there can't be ruled out\n${unasked}`;
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */
