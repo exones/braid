@@ -87,7 +87,8 @@ test("a full board read, the wake, the reminders, the nudges and an action start
     await src.inbox(true);
     await src.action("start")({ id: "0003" });
     const answered = await src.action("answer")({ handle: question, text: "a" });
-    assert.deepEqual([answered.answer, answered.woken], ["A. Yes", true]);
+    assert.deepEqual([answered.answer, answered.telling], ["A. Yes", true]);
+    await board.pageWakes();
     assert.ok(sent.length > 0, "the wake sent something, so the record write ran");
   } finally {
     watch.stop();

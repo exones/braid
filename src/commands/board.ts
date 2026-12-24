@@ -23,7 +23,7 @@ import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { step } from "../board/action-steps.js";
 import { threadedAction, type ThreadedName } from "../board/action-thread.js";
-import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
+import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../board/wake.js";
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
@@ -699,7 +699,9 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  * Answer (0082/D): the user answers an open request from the board's page, `{ handle, text }` (a request of the project the
  * body names; `text` an option letter or one line), or closes it with `{ handle, close: "ack" | "dismiss" }` (0084/C).
  * Recorded as `braid answer <handle> <text>` (or `--ack`, `--dismiss`) records it, as the user's (`boardAnswer`), then the
- * asking thread is woken at once, whoever the request was for (`wakePageAnswer`), and so is a request's follower; an acknowledgement wakes no asker. A request
+ * asking thread is woken at once, whoever the request was for (`startPageWake`), and so is a request's follower; an acknowledgement
+ * wakes no asker. The reply doesn't wait for the send (0097/E): `telling` says it is under way, and a send that fails is on the
+ * record as "answer not delivered". What is known without a send (held, archived, no thread) is in the reply. A request
  * no longer open, a wait, or a handle this project's record doesn't have is refused with the reason. Both listeners, no
  * confirmation (the user, 2026-11-27).
  *
@@ -740,10 +742,24 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
     const handle = b["handle"];
     const done = await step("answer", "record", () => boardAnswer(root, handle, close === null ? { text: b["text"] as string } : { close }, change));
     const r = done.request;
-    const wake = await step("answer", "wake", () => wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read()));
-    return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
+    const wake = startPageWake(t3, root, r, now(), archivedBy(states, root, t3), read());
+    const sent = step("answer", "wake", () => wake.done).finally(() => void wakes.delete(sent));
+    wakes.add(sent);
+    const asked = await wake.asked;
+    const told = asked === "telling" ? { woken: false, wake: null, telling: true } : { woken: asked.woken, wake: asked.why };
+    return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", ...told, warning: done.warning };
   };
 }
+
+/** The wakes of page answers that still run after their reply (0097/E). */
+const wakes = new Set<Promise<void>>();
+
+/** Resolves once no wake of a page answer runs; for a caller that must see how one went. */
+export const pageWakes = async (): Promise<void> => {
+  while (wakes.size > 0) {
+    await Promise.all(wakes);
+  }
+};
 
 /** An answer of a request the board's last read lists as decided, and not as open, is refused at once, in the words of the full check. */
 function refuseKnownClosed(good: Good | undefined, handle: string): void {
