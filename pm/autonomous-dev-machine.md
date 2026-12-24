@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#778 and #706 into main (the user); usage measured again about 11:45; then 0100 and 0193"
+next: "0088 back in the line, then 0100 takes its slot; #778 joins main; usage measured again about 11:45"
 digest: "08:37 · 2 slots by the user · 0097 and 0088 go on · 7 queued, 3 of them finish a step"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1314,3 +1314,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 09:02: the user on tonight's test machine booking of xva-mc-performance: "ok for the runs, BCS runs don't consume tokens". Released only everix4's 0132 (its profiling runs); the programme stays held, its PM told: runs yes, agent work small, analysis later.
 - 2026-12-24 09:02: the user: 0135 (Work at the pace of the usage) goes right after 0100 ("a"). The line: 0100, 0135, 0193, 0190, 0089, 0196, 0194. This wins over "Priority order" for 0135. With its Go: rework 0135/C to the user's speed and forecast (w2r2), mockups first.
 - 2026-12-24 09:03: #778 (0097/R) is green and reviewed at 4c3ed595, but it conflicts with #706 in six files, four of them code (clean, gitio, lifecycle, github). PM on calm-muffin-6l5t: #706 first (it deletes files, five live checks, and 0100/D and 0190 wait for it); 0097 prepares the join with #706's code now, then review, CI, a short live check, the user's merge.
+- 2026-12-24 09:08: the user, on measuring the usage: "I wouldn't want to rely on token count BCS how usage is spent is usually not published": no tokens in 0135's speed or forecast (leftover ca7b replaces point 3 of w2r2). Claude and codex readings reach us as whole percents; the speed comes from the times at which the percent steps, shown as a range; 0135 first checks whether a finer value can be read.
+- 2026-12-24 09:20: #706 (0088, early: finished worktrees, leftovers and low disk) merged by the PM on the user's two "A" at 10c34a1f as 7399a367, after review, CI on both systems and the live check at 89763533 (only braids/ changed since). Installed here, board and skills; way back: -Ref fba8207d. Told 0097 (join #778 now), 0088 and the sfil-v5 PM; 0100 and 0190 hear it with their Go. PM: 0088 goes back to the line as decided at 03:27; its slot goes to the first in the line, 0100. Clean: 0135/H and I; about 25 checkouts of finished live checks stay, T3 still has them (small on disk; noted for 0088/L).
