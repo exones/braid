@@ -9,6 +9,7 @@ import { Dialog } from "radix-ui";
 import { Hinted } from "./Hint.tsx";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
 import { postAction } from "./api.ts";
+import { clock } from "../../src/board/time.ts";
 import { RefreshContext } from "./Close.tsx";
 
 const BUTTON = "flex size-6 items-center justify-center gap-1.5 rounded-md border max-md:size-auto max-md:min-h-11 max-md:min-w-11 max-md:px-4 max-md:text-sm max-md:font-semibold";
@@ -280,7 +281,7 @@ export function HoldingBox({ holding }: { holding: Holding }) {
 
 /** "Go sent" (frame 4f): on the card until a thread of it works again. */
 export function GoSentLine({ sent }: { sent: GoSent }) {
-  const at = new Date(sent.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const at = clock(new Date(sent.at).toISOString(), new Date());
   return (
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${sent.failed.length > 0 ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
       <b>Go sent</b> at {at} to {sent.told} thread{sent.told === 1 ? "" : "s"}
@@ -294,11 +295,8 @@ export function GoSentLine({ sent }: { sent: GoSent }) {
 
 /* ---- a programme's hold as one switch (0180/B; mockups in braids/0180-…/A-…/mockups) ---- */
 
-/** The time of day of an ISO time, as the banner and the dialogs say it. */
-const hhmm = (iso: string): string => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-};
+/** Since when a hold is on, as the banner and the dialogs say it: `since 13:05`, with the date on another day; a hold with no time says so. */
+const sinceWords = (iso: string | null): string => (iso === null ? "since: not recorded" : `since ${clock(iso, new Date())}`);
 
 /** Every braid and row the lanes show, for the dialogs that name a programme's line. */
 export const LinesContext = createContext<{ readonly braids: readonly TaggedCard[]; readonly rows: readonly RowItem[] }>({ braids: [], rows: [] });
@@ -343,7 +341,7 @@ export function SwitchMarks({ braid }: { braid: TaggedCard }) {
       {d !== undefined && braid.lane !== "Done" && (
         <div role="note" className={`${BOX} border-green-600 bg-green-50 text-green-900`}>
           <b className="inline-flex items-center gap-1"><PlayIcon /> {braid.lane === "In Progress" ? "Running" : "May run"} despite the hold</b>
-          <small className="block text-[11.5px]">you chose “Only {braid.id}” at {hhmm(d.since)} · the next {d.programme === null ? "Hold all" : `hold of ${d.programme}`} stops it too</small>
+          <small className="block text-[11.5px]">you chose “Only {braid.id}” at {clock(d.since, new Date())} · the next {d.programme === null ? "Hold all" : `hold of ${d.programme}`} stops it too</small>
         </div>
       )}
     </>
@@ -444,7 +442,7 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
           </button>
         </Dialog.Trigger>
       </Hinted>
-      <Shell title={`${verb} ${braid.id} how?`} sub={`${where}. ${slug} is held since ${hhmm(w.since)}${w.words === null ? "" : `: “${w.words}”`}.`}>
+      <Shell title={`${verb} ${braid.id} how?`} sub={`${where}. ${slug} is held ${sinceWords(w.since)}${w.words === null ? "" : `: “${w.words}”`}.`}>
         <ContinueChoices braid={braid} slug={slug} braids={braids} rows={rows} busy={busy} send={(b) => void send(b)} cancel={<Dialog.Close className="cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600 max-md:min-h-11">Cancel</Dialog.Close>} />
         {error !== null && <Alert>{error}</Alert>}
       </Shell>
@@ -458,7 +456,8 @@ export function releaseRows(braids: readonly TaggedCard[], rows: readonly RowIte
   const first = line[0];
   const lineWords = line.length === 0 ? "" : `its line of ${line.length} braid${line.length === 1 ? "" : "s"} in the same order, ${first?.id ?? ""} first`;
   const goesOn = running.length === 0 ? lineWords || "its braids, as they were" : `${running.map((b) => b.id).join(", ")}, still running, stay${running.length === 1 ? "s" : ""} in Working${lineWords === "" ? "" : `; then ${lineWords}`}`;
-  const coordinators = braids.filter((b) => b.project === p.project && b.programme === p.slug && b.heldWith !== undefined && b.coordinator !== null).length;
+  // A braid with a hold of its own stays held, and its coordinator hears nothing.
+  const coordinators = braids.filter((b) => b.project === p.project && b.programme === p.slug && b.heldWith !== undefined && b.pause?.hold === undefined && b.coordinator !== null).length;
   return [
     ["Goes on", goesOn],
     ["Stays held", own.length === 0 ? "nothing else" : own.map((b) => `${b.id}, on its own${b.pause?.hold?.words == null ? "" : `: “${b.pause.hold.words}”`}`).join("; ")],
@@ -481,7 +480,7 @@ export function ProgrammeBanners({ programmes, tagged }: { programmes: readonly 
         return (
           <div key={p.key} role="status" aria-label={`${name} is held`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sky-300 bg-sky-50 px-5 py-2 text-[13px] text-sky-900 max-md:px-3.5">
             <span className="min-w-0 flex-1">
-              <b className="inline-flex items-center gap-1"><PauseIcon /> {name} is held</b> since {hhmm(h.since)} by {h.who}
+              <b className="inline-flex items-center gap-1"><PauseIcon /> {name} is held</b>{h.since === null ? " (start time not recorded)" : ` ${sinceWords(h.since)} by ${h.who}`}
               {h.words === null ? "" : ` · “${h.words}”`}
               {h.waitsFor === null ? "" : ` · waits for ${h.waitsFor}`}
             </span>
@@ -490,7 +489,7 @@ export function ProgrammeBanners({ programmes, tagged }: { programmes: readonly 
               sentKey={`${p.project}/programme/${p.slug}`}
               tip={`Release ${p.slug}: end its hold`}
               title={`Release ${p.slug}?`}
-              sub={`Held since ${hhmm(h.since)}${h.words === null ? "" : `: “${h.words}”`}.`}
+              sub={`Held ${sinceWords(h.since)}${h.words === null ? "" : `: “${h.words}”`}.`}
               rows={releaseRows(braids, rows, p)}
               body={{ programme: p.slug }}
               face="Release"

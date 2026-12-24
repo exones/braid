@@ -302,9 +302,9 @@ function slug(values: Parsed["values"], title: string, fallback: string): string
  * reservation (0191/A). A slug writes a name with hyphens (`my-pc` for `my.pc` or `my pc`), so each name counts in that form too, and the
  * folder name made from a title is checked as well: it may join what the title writes apart.
  */
-function checkPublicName(root: string, title: string, folderSlug: string, slugGiven: boolean, names: readonly string[]): void {
+function checkPublicName(root: string, title: string, folderSlug: string, slugGiven: boolean, names: readonly string[], nothing = "nothing was reserved or created"): void {
   const known = [...new Set([...names, ...names.map((n) => slugify(n, "")).filter((n) => n.length >= 3)])];
-  const check = (...fields: PublicField[]): void => checkPublicText(root, REQUESTS_BRANCH, fields, "nothing was reserved or created", known);
+  const check = (...fields: PublicField[]): void => checkPublicText(root, REQUESTS_BRANCH, fields, nothing, known);
   if (slugGiven) {
     check(["the title", title], ["--slug", folderSlug]);
   } else {
@@ -371,7 +371,7 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
 }
 
 /** `braid strand new <braid> <title>`: the next free letter inside the braid. */
-export function newStrand(root: string, args: readonly string[]): string {
+export function newStrand(root: string, args: readonly string[], names: readonly string[] = machineNames()): string {
   const { positionals, values } = parse("braid strand new", args, CREATE_OPTIONS);
   if (positionals.length !== 2) {
     throw new UsageError("braid strand new takes a braid id and one title (quote it), like: braid strand new 0002 'Read braids'");
@@ -381,6 +381,8 @@ export function newStrand(root: string, args: readonly string[]): string {
     throw new UsageError(`strands belong to a braid; give a braid id like 0002, not ${number}`);
   }
   const title = oneLine("title", positionals[1] ?? "");
+  // The folder's name is the strand's branch, which `braid start` publishes (0197).
+  checkPublicName(root, title, slug(values, title, "strand"), str(values, "slug") !== undefined, names, "nothing was created");
   const braids = loadBraids(root);
   if (values["no-fetch"] !== true) {
     fetchRemotes(root);
@@ -505,13 +507,18 @@ function recordStatus(root: string, id: string, to: Status, branch: string, head
 }
 
 /** `braid edit <id>`: status, title, labels, dependencies, related braids, order, delivery mode and autonomy preset. */
-export function editItem(root: string, args: readonly string[], gh: GhRunner = runGh): Said {
+export function editItem(root: string, args: readonly string[], gh: GhRunner = runGh, names: readonly string[] = machineNames()): Said {
   const { positionals, values } = parse("braid edit", args, { ...FIELD_OPTIONS, title: { type: "string" } });
   if (positionals.length > 1) {
     throw new UsageError(`braid edit takes one id; got: ${positionals.join(" ")}`);
   }
   if (Object.keys(values).length === 0) {
     throw new UsageError("braid edit needs at least one of --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy");
+  }
+  const renamed = str(values, "title");
+  if (renamed !== undefined) {
+    const title = oneLine("title", renamed);
+    checkPublicName(root, title, slugify(title, "braid"), false, names, "nothing changed");
   }
   const given = str(values, "status");
   if (given !== undefined && positionals[0] !== undefined) {

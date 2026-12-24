@@ -9,7 +9,7 @@ import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
 import { isCold, ttlOf, type Ctx, type Metric } from "../trace/metrics.js";
 import type { Facts } from "./item-facts.js";
-import { DEFAULT_PRICE, loadPrices, localDay, priceFor, readEffective, threadLabel, type EffectiveCall, type Query } from "../trace/stats.js";
+import { DEFAULT_PRICE, loadPrices, localDay, priceFor, readEffective, threadLabel, threadLabels, type EffectiveCall, type Query } from "../trace/stats.js";
 
 export interface Tile {
   readonly id: string;
@@ -87,6 +87,9 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const total = sum(calls.map((c) => c.effective));
     const counted = cal === null ? 0 : sum(calls.filter((c) => countsFor(cal.provider, cal.window, c.model)).map((c) => c.effective));
     const factor = cal?.factor ?? null;
+    // A share of the Claude window only for calls that count toward it: another provider's usage is no 0.00% of it.
+    const share = factor !== null && cal !== null && counted > 0 ? counted * factor : null;
+    const noShare = share !== null ? " · % of the Claude weekly window" : factor !== null ? " · no call counts toward the Claude weekly window" : " · no share of the weekly window yet";
     const burn = run("burn", ctx);
     const pace = burn.note === null ? burn.rows.find((r) => /^claude/i.test(r.key)) : undefined;
     const elapsed = pace?.values["elapsed"] ?? null;
@@ -101,7 +104,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
-      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : factor !== null && cal !== null ? `${pct(counted * factor)}%` : k(total), detail: `${k(total)} effective${factor !== null ? " · % of the Claude weekly window" : " · no share of the weekly window yet"}${paceText}`, note: null },
+      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null ? `${pct(share)}%` : k(total), detail: `${k(total)} effective${noShare}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", run("coordination", ctx), "all", "ratio", "PM + coordinators per unit of worker usage"),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),
@@ -181,13 +184,15 @@ export function drillOf(db: DatabaseSync, q: Query, group: string | null): Drill
     pushTo(strands, key, c);
     pushTo(threads, c.thread, c);
   }
+  const shown = [...threads]
+    .map(([thread, cs]) => ({ thread, title: cs[0]?.title ?? null, role: cs[0]?.role ?? "unknown", effective: sum(cs.map((c) => c.effective)), calls: cs.length, cold: coldShare(cs), last: Math.max(...cs.map((c) => c.at)) }))
+    .sort((a, b) => b.effective - a.effective)
+    .slice(0, 60);
+  const labels = threadLabels(shown.map((t) => ({ id: t.thread, title: t.title })));
   return {
     group,
     strands: group === null ? [] : [...strands].map(([key, cs]) => ({ key, effective: sum(cs.map((c) => c.effective)), calls: cs.length, roles: rolesOf(cs) })).sort((a, b) => b.effective - a.effective),
-    threads: [...threads]
-      .map(([thread, cs]): ThreadRow => ({ thread, label: threadLabel(thread, cs[0]?.title ?? null), role: cs[0]?.role ?? "unknown", effective: sum(cs.map((c) => c.effective)), calls: cs.length, cold: coldShare(cs), last: Math.max(...cs.map((c) => c.at)) }))
-      .sort((a, b) => b.effective - a.effective)
-      .slice(0, 60),
+    threads: shown.map(({ title: _title, ...t }): ThreadRow => ({ ...t, label: labels.get(t.thread) ?? t.thread })),
   };
 }
 

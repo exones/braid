@@ -25,13 +25,14 @@ export { readVersion };
 
 /** The error classes the commands throw, loaded when an error is caught (the command that threw it has loaded them already). */
 async function errorClasses() {
-  const [numbers, requests, frontmatter, backlog, projects, threadCheck] = await Promise.all([
+  const [numbers, requests, frontmatter, backlog, projects, threadCheck, privateText] = await Promise.all([
     import("./braids/numbers.js"),
     import("./braids/requests.js"),
     import("./braids/frontmatter.js"),
     import("./backlog/import.js"),
     import("./projects/list.js"),
     import("./commands/thread-check.js"),
+    import("./braids/private-text.js"),
   ]);
   return {
     UsageError,
@@ -41,6 +42,7 @@ async function errorClasses() {
     ImportRefusal: backlog.ImportRefusal,
     ProjectsFileError: projects.ProjectsFileError,
     ThreadRefusal: threadCheck.ThreadRefusal,
+    PublicTextError: privateText.PublicTextError,
   };
 }
 
@@ -58,10 +60,10 @@ export function helpText(version: string): string {
     "  list [--open|--dropped] [--fresh]  List braids and their strands in run order, dropped ones left out; --open: every unfinished braid on any branch, with its goal (--no-fetch), a Working one marked stale when no thread runs, no PR is open and it has no log entry, commit or record event for 24 hours; --dropped: every dropped braid and strand with the why of its drop; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  new <title>                 Create a braid with the next free number, reserved on origin first (on braid-records, with the folder's name) so nobody planning at the same moment gets it too; offline, without a remote or with --no-fetch the braid is created all the same and a warning says the number isn't reserved; a folder here whose number is reserved for another one is named. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
-    "  strand new <braid> <title>  Create a strand with the next free letter",
+    "  strand new <braid> <title>  Create a strand with the next free letter. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
-    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-records reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-records reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset). The title is public: a private detail in it is refused, as by braid new",
     "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-records, from any checkout; a held braid too (started or not): its hold is released, it leaves the line and its threads are told; refused for a started unheld, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
     "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-records with the why (public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, or while GitHub, T3 or a thread that may be its own can't be read, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
@@ -83,7 +85,7 @@ export function helpText(version: string): string {
     "  log <id> <text>             Append an entry to this thread's log and git add it (staged, not committed; --thread (else T3CODE_THREAD_ID, else the user log), --checkpoint, --file; a lone - as the text reads stdin; --commit commits it with this thread's other staged log files and pushes)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
-    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. A brief stored Done whose started item has no Done on the record warns. --plan <file>: check a programme's plan file (pm/<slug>.md) instead, each row against its braid as the record reads it (a row that says dropped while its braid isn't is noted); an error names its line, and hold: or state: held warns (record holds with braid pause --programme), and so does a next over 120 characters (it still passes). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
+    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. A brief stored Done whose started item has no Done on the record warns, as do an unknown related or dependency id, dependencies in a circle and unticked boxes beside a report.md. --plan <file>: check a programme's plan file (pm/<slug>.md) instead, each row against its braid as the record reads it (a row that says dropped while its braid isn't is noted); an error names its line, and hold: or state: held warns (record holds with braid pause --programme), and so does a next over 120 characters (it still passes). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
     "  status <number> [--fresh]   One line per strand: status, lane (as the board shows it; stale on the braid's line when nothing is moving it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch; GitHub's pull requests and T3's answers may be up to 30 s old, --fresh reads them now)",
     "  next <number>               The next strand to run, or why none is ready",
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-records (--no-worktree: only the branch, pushed and recorded, no worktree; a held braid, or one whose hold can't be read, is refused, with --force too (release it first); --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
@@ -108,6 +110,7 @@ export function helpText(version: string): string {
     "  queue [<number>|P<row> [--at <place>]]  The queue of a programme (0162/B, 0171): one ordered list, queue: in the plan file on pm/<slug>, the braids the PM's runner starts or continues, in order. braid queue <number> puts a Planned or started braid of a running programme's rows in its line (last, or at --at <place>), one commit to pm/<slug> that changes only the queue: lines; a started one reads Queued (started n/m) once nothing of it runs; P<row> holds a place for a plan row with no braid yet (taken once its braid is Planned); refused for a strand, a braid in no programme (start it with braid launch or the board's Start), one Backlog, Done or Dropped, or one already in the line. braid queue alone shows each programme's line: place, braid, title, since (--programme <slug>: one). --order <n>|P<row>,... reorders a line (each item once); --take [--programme <slug>] prints the first startable braid (the number alone; stderr says start or continue and the message for its coordinator) and takes it out, then the braids of old --for pm records; --take <number> takes that braid, wherever it stands; a held programme's line gives only a braid let go with braid release <number> --only; a worker launch of a Planned braid in a line takes it out, of a started one is refused. While the PM's worktree has pm/<slug> checked out, the commit goes on origin/pm/<slug> only and the PM pulls. The old braid queue <number> \"<what>\" --for pm and --lift still work: they are braid wait <number> --for pm and --lift",
     "  unqueue <number>            Queued → Planned: takes the braid out of its programme's line (one commit to pm/<slug>), its plan kept (--programme <slug>); a card \"not in the line\" has its old wait for the PM's go lifted",
     "  wait [<number> [\"<what>\"] --for pm [--at <place>] | <id> [\"<what>\"] --for <braid number> | --until <iso|16:30|2h> --thread <id>]  The mid-way wait of a started braid (0162/B, 0171): --for pm the PM's go, a slot: it puts the braid in its programme's line (the end, or --at), a commit marked (by the coordinator) and no wait record, so it leaves Working once nothing of it runs (refused for a braid in no programme, naming --until and braid ask --to pm; --until with it is refused); --lift [--by pm|coordinator] ends a wait for the PM's go recorded before 0171, and braid launch on the braid ends it too. --for <braid> another braid (what braid ask --to <braid> --done-when braid:<braid> writes: met when that braid is Done, reminded after 1 h, 3 h more, then every 6 h), --until <time> a time (what braid ask --to self --done-when time:<iso> writes: the board's wake ends it); both stay Working, taking a slot, with the card saying what on. braid wait alone lists the open waits: item, what on, since, until, the whole thread id, what. The old braid ask forms still work and name braid wait; the words are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
+    "  worklist [<id>...] [--all] [--thread <id>] | done <id>... [--thread <id>] | threshold [<n>|off]  The agents' messages the running board took from this PM's or coordinator's queue when more than the threshold waited (--thread, else the host's T3CODE_THREAD_ID): the open ones by braid, the newest first, older ones of the same braid marked older, how many are still on their way and whether the thread is held; with ids, those in full; done marks what was dealt with; --all: every entry of the last 7 days with its state; threshold: how many may wait before the board moves them, for every project on this machine (~/.braid/worklist.json, 10 by default; off: the board starts no sweep)",
     "  long <id> <duration|time> [<what>] --thread <id>  A thread starting a long job declares its expected runtime with a margin (3h, 90m, 16:30): the board marks no Long turn for the turn under way before then (a turn of 60 minutes or more is marked and pushes once)",
     "  note <text> --from <source>  Capture a leftover on the braid-inbox branch and push it (source: 0012/A, review 0012/A, PR #12 or user; --ref <url> repeats; --file -); the branch is public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused",
     "  note --idea <text>          Capture an idea on the braid-inbox branch and push it (from: user unless --from; --file -)",
@@ -152,7 +155,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pace", "pause", "programme", "resume", "hold", "release", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "snooze", "requests", "queue", "unqueue", "wait", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pace", "pause", "programme", "resume", "hold", "release", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "snooze", "requests", "queue", "unqueue", "wait", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff", "worklist"]);
 
 async function dispatch(command: string, args: readonly string[], cwd: string, root: string): Promise<string | Said> {
   switch (command) {
@@ -314,6 +317,8 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     }
     case "title":
       return (await import("./commands/braids.js")).titleCommand(root, args);
+    case "worklist":
+      return (await import("./commands/worklist.js")).worklistCommand(root, args);
     case "handoff":
       return (await import("./commands/handoff.js")).handoffCommand(root, args);
     case "edit":
@@ -498,13 +503,17 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
   // Before anything is written: a wrong `--thread` id is refused (src/commands/thread-check.ts).
   try {
     // Only a command that names a thread option has anything to check; the rest never load the T3 sign-in.
-    const warning = namesThread(argv[0] ?? "", argv.slice(1)) ? await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env) : null;
+    let warning: string | null = null;
+    if (namesThread(argv[0] ?? "", argv.slice(1))) {
+      (await import("./braids/private-text.js")).checkThreadText(argv[0] ?? "", argv.slice(1), process.cwd());
+      warning = await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env);
+    }
     if (warning !== null) {
       process.stderr.write(`${warning}\n`);
     }
   } catch (error) {
     const E = await errorClasses();
-    if (error instanceof E.ThreadRefusal) {
+    if (error instanceof E.ThreadRefusal || error instanceof E.PublicTextError) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -735,7 +744,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
       process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
       const E = await errorClasses();
-      if (error instanceof E.UsageError || error instanceof E.GitError) {
+      // A private detail in a `handover` or `accept` text exits 1, as everywhere (0197); a lock that can't be had stays 5.
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.PublicTextError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
