@@ -90,7 +90,7 @@ Needs the user: process: the new branch name in four skill files and `AGENTS.md`
 
 ## Assumed or not checked
 
-- not checked: CI. No test, gate or build ran locally, as ordered. This PR's run is also the first on the merge of `main` (7153ab87) into the braid branch; it hadn't ended when this was written.
+- not checked: CI on this PR's last push, and Windows on the one before. No test, gate or build ran locally, as ordered. CI run 51491522469 (61801b76, the first whose tests ran on the merge of `main`, 7153ab87, into the braid branch) is green on Ubuntu (2456 tests: 2452 passed, 4 skipped; Pester 193 passed); Windows was still running when this was written. After 61801b76 only docs and this item's folder changed.
 - not checked: the steps that need GitHub or a programme: opening a PR again from the renamed branch, a handover under the new number, `--about`, a forward made again, and the PM's plan rows. Nor asking a timed wait again. The flags are those of the commands' code.
 - inferred: an older `braid` doesn't read `braid-records`: its code knows only the old name (0191/B's report and `src/braids/requests.ts` before it); no older version was run against a moved project here.
 - assumed: GitHub closes an open PR when its head branch is deleted.
