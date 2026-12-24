@@ -10,6 +10,7 @@ PR: https://github.com/exones/braid/pull/778
 - **E0 is `8c34ba2735dc6a703bb3694afd6e5cffadc75b8b`**: the braid branch at `326a163ce` as one commit on `428c2fc4c`, with 0097/D (`32b2a5c12`) taken out. Its only parent is `428c2fc4c`. It must stay unchanged: no amend, no squash, and the PR goes in with a merge commit.
 - `4388807c2` merges E0 into this branch, which holds `main` with 0193/A (#773).
 - `release` (and `resume <n>`, `--programme`, `--all-holds`) fetches `origin` before it says there is nothing to lift, or refuses for that, as D0097.4 says; before, a clone that hadn't seen a new hold said `was not paused` and the hold stayed. `main` does the same today (found by the live check). When the fetch fails, the command line says the answer is as of the last fetch (`src/commands/pauses.ts`; a test with two clones in `record-trips`).
+- From the review at `55b84e69`: `braid doctor --clean` keeps a refused or failed dry run to its project (a warning says why; the recorded leftovers, or `unknown`; `dryRunFailed` in `--json`), so one unanswered lookup no longer ends the run, with `--all` for every project (`docs/cli.md`).
 - `docs/braids-format.md`: the list of commands that refuse names `wait <n> --for pm`; `braid list --open` says nothing when GitHub can't be read, and the text says so now (the code is as it was).
 - `d32137743` moves the random `Braid-Write:` line into one function (`ownMessage`, `src/braids/gitbranch.ts`), so 0191/B's merge commit can use it. No behaviour changes.
 - `0791312b7` merges `main` with 0191 (`ac17b37c2`, #785) and combines 0191/B's move with 0097/N's push-first writer (see below).
@@ -91,13 +92,14 @@ No file 0097/D added is left in `src`, `test`, `web` or `docs`, and `rg` over `s
 
 - From taking out 0097/D (tests of its behaviour only): `board-loop` and `board-offthread` (its own files), `t3-memory-clean` (its own file), and its added cases in `board-hold-all`, `board-line` (Queue and To backlog behind a remembered "no such thread"), `board-no-false-stalls`, `board-steer`, `board-valve`, `metrics-speed`, `programme-switch`, `programmes`; `reviews` has its earlier stub again.
 - From `main` (0193/A): `handoffs` (new), `board-valve`, `board-hold-go`, `board-t3-requests`, `trace-events`.
-- No test of 0097/L, H, M, N or Q is removed or changed here.
+- No test of 0097/L, H, M, N or Q is removed or weakened here. The changes to them are those listed below for the joins with 0191 and #706.
 - Added here: two cases in `record-trips` for `release`'s fetch (a hold only `origin` has is lifted; with `origin` gone the answer carries the note).
 - From joining 0191: in `record-trips`, `record-trips-commands`, `lookup-bound` and one line of `reserve`, the strands' tests name `braid-records`. In `requests-record`, the one-write count is 0097/N's seven processes, also with the old branch still there (0191/B had eight with its fetch). `accept-says` and `done-merge` take 0097/N's one commit under the new name.
 - Added for the join, at the end of `record-move`: the same change in the same second (three setups, one of them both clones' first, moving write), a number an older braid reserves after the move, a late answer to a request answered again (both orders in time), and a later write talking to `origin` once while a refused one loses nothing. The older-braid one now also asserts `braid new`'s warning about the commit it took in.
 - One case that was in `record-move` is changed, `going back is one push: …` (rainy-lion-aztx): it relied on 0191/B's fetch before every write. After the way back the earlier braid writes `braid-requests`, and a push-first write doesn't see that until the record is fetched. The case now fetches before the move forward and keeps its assertions (8 events, no warning, nothing left on the old branch). A case beside it, `forward again without a fetch loses nothing: …`, shows the other way: 6 events at first, all 8 after the next fetch, and the write that takes them in gives the late-commit warning.
 - Added from the review at `24975787`, in `record-move`: `braid new` stops, with nothing created, while only the `braid-requests` tracking ref can't be updated.
-- From joining #706, in `lookup-bound`'s `clean <id>` table: the reviewer is in the test's T3 database, and the states without GitHub's answer also run `clean --yes` over the whole project.
+- From joining #706, in `lookup-bound`'s `clean <id>` table: the reviewer is in the test's T3 database, and the states without GitHub's answer also run `clean --yes` over the whole project. That run has something to remove without the guard: the branch of a Dropped item (0001/C).
+- From the review at `55b84e69`, in `doctor`: a refused dry run of one project of three leaves the others' reports, and anything but a refusal of `clean`'s passes.
 
 ## Where 0193 and 0097 met
 
@@ -145,6 +147,7 @@ Why the `Braid-Write:` line is needed, by reading (no run of this code without i
 - In a `--single-branch` clone that already has `braid-records`, `git fetch origin` doesn't bring `braid-requests`; only a braid from before 0191 writes there.
 - Not covered by the new fetch: a refusal that asks which hold to lift, when a programme hold or Hold all covers the braid, still comes from the clone's copy. A `release --programme` run next reads the same copy, so a braid's own hold that is only on `origin` could be missed there (by reading; the review found no check of it; the same on `main`).
 - The fetch before "not held" in `--programme` and `--all-holds` has no test; the two new cases cover `release <n>`.
+- The board shows no sign of a refused hourly clean: while one lookup stays unanswered nothing is cleaned, and the leftovers it shows are from the last run that passed.
 
 Needs the user: none
 
@@ -152,6 +155,8 @@ Needs the user: none
 
 - components: the `braid` CLI (`ask`, `answer`, `handover`, `queue`, `release`, `hold`, `new`, `list`, `launch`, `review`, `accept`, `clean`) and the board (Hold, Go, Start). Every record branch is written through 0097/N's writer.
 - data: no format change. A strand's accept makes one record commit; every record commit has a `Braid-Write:` line. After the first write, a commit on `braid-requests` is taken in by the first write after the next fetch, not by the next write.
+- the board's hourly clean: it removes nothing while a lookup goes unanswered, and the only sign is a line in the board's log (`clean sweep failed (…); trying again in an hour`).
+- `braid doctor --clean`: a project whose dry run is refused or fails says so and shows the recorded leftovers, or `unknown`; the run goes on.
 - upgrade: nothing to migrate beyond 0191/B's own move to `braid-records`, which the first record write makes.
 - docs: listed above.
 - client communication: while GitHub doesn't answer, `queue`, `wait <n> --for pm`, `release`, `resume` (not `resume --limit`), `start`, `launch`, `backlog`, `drop`, `accept`, `clean`, `edit --status Done` and the board's Go and Start refuse (see "Refusals"); a hold goes on. `release` with nothing to lift now fetches first. A machine still writing `braid-requests` is noticed at the next fetch rather than at the next write. Updating again after going back: `git fetch origin` first (getting started). `braid new` prints no "Open braids" line.
@@ -160,7 +165,7 @@ Needs the user: none
 
 CI has not run on the code with #706 in it. The CI and live-check bullets are about the code before that join.
 
-- `npm run typecheck` and `npm run build`: exit 0 on the joined code (`c1c603336`); the type check also after the comment changes.
+- `npm run typecheck` and `npm run build`: exit 0 on the joined code (`c1c603336`), and again after the review at `55b84e69`.
 - CI's full suite on `42bfe32a0a74825c6caaa47e53b3096014648829`, [run 51534293066](https://github.com/exones/braid/actions/runs/51534293066), as the coordinator read it from the job logs. Windows (38 min): 2654 Node tests, 2653 passed, 1 skipped, none failed; Pester 195 passed. Ubuntu (8 min): 2654 Node tests, 2650 passed, 4 skipped, none failed; Pester 193 passed, 2 skipped.
 - Every new case of the 0191 join ran and passed on both systems in that run: the three "same second" cases, "going back …" with the fetch and "forward again without a fetch …", both "a late answer …" cases, "an older braid reserves a number after the move …", "braid new stops, with nothing created …" and "a later write talks to origin once …". The counts in "What the user will feel" are asserted by tests of that run.
 - The PM's live check at `01ed269b` passed (the PM's report). Trips to `origin`: `ask`, `hold`, `release` and `queue` 1, `new` 2, a strand's `accept --merge` 4.

@@ -406,6 +406,9 @@ for (const state of STATES) {
     git(r.root, "worktree", "add", "-q", "--detach", checkout, "origin/main");
     Reviews.recordReview(r.root, "0001/A", "rev1", undefined, { folder: checkout, branch: null }, "review");
     Life.recordEvent(r.root, "0001/A", { kind: "accepted", at: "2026-11-28T10:00:00Z", head: "a".repeat(40), review: "https://github.com/o/r/pull/5", thread: "t" });
+    // Something a whole-project `clean --yes` removes whatever 0001/A's PR says: a Dropped item's branch whose commit origin has (0088/G).
+    Life.recordEvent(r.root, "0001/C", { kind: "dropped", at: "2026-11-28T11:00:00Z", why: "not needed", thread: "t" });
+    git(r.root, "branch", "braid/0001/C-third", "origin/main");
     const pr = pull(5, "braid/0001/A-first", state);
     const gh: Gh = (_root, args) => {
       if (state === "GitHub down" || (state === "lookup unanswered" && args[1] === "view")) {
@@ -430,6 +433,7 @@ for (const state of STATES) {
       // The whole project's run, the one the board's hourly clean makes, removes nothing either: none of 0088's kinds of leftover goes without GitHub's answer.
       assert.match(await refusal(() => cleanWith(r.root, ["--yes"], src, r.env)), REFUSED);
       assert.ok(existsSync(checkout) && git(r.root, "branch", "--list", "braid/0001/A-first") !== "", "nothing was removed");
+      assert.ok(git(r.root, "branch", "--list", "braid/0001/C-third") !== "", "the Dropped item's branch stays too");
     } else {
       assert.equal(refused, "");
       assert.equal(/would remove 0001\/A/.test(out), done(state), out);
