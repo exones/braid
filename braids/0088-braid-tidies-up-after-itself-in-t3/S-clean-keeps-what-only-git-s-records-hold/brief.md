@@ -73,17 +73,17 @@ Regression tests: 1, 2 and 3 through `braid clean --yes`, each red on the code b
 
 ## Completion
 
-- [ ] A folder that couldn't be renamed back, and one moved by hand, keep git's and braid's records and the commit while something depends on them; a folder deleted by hand whose work is safe still loses its record, and the line says it was already gone
+- [x] A folder that couldn't be renamed back, and one moved by hand, keep git's and braid's records and the commit while something depends on them; a folder deleted by hand whose work is safe still loses its record, and the line says it was already gone
   Proof: tests that CI ran, named in report.md; the first two red on the code before.
-- [ ] A leftover `.braid-probe` folder is renamed back by the next run, or kept and reported
+- [x] A leftover `.braid-probe` folder is renamed back by the next run, or kept and reported
   Proof: tests that CI ran, named in report.md, red on the code before.
-- [ ] A rebase, merge, cherry-pick, revert, am or bisect in progress, or an autostash, keeps the folder
+- [x] A rebase, merge, cherry-pick, revert, am or bisect in progress, or an autostash, keeps the folder
   Proof: a test per operation that CI ran, named in report.md; the stopped rebase with an autostash red on the code before.
-- [ ] The hourly clean runs only where `BRAID.md` says `clean-sweep: on`, and `braid doctor` says so where it is off
+- [x] The hourly clean runs only where `BRAID.md` says `clean-sweep: on`, and `braid doctor` says so where it is off
   Proof: tests that CI ran, named in report.md.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
