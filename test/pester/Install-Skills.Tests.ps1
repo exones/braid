@@ -396,6 +396,8 @@ if ($args[0] -eq 'board') {
 }
 if ($args[0] -eq 'skills') { if ($env:STUB_SKILLS_FAIL) { Write-Output $env:STUB_SKILLS_FAIL; exit 4 }; & node $env:STUB_BUILT_CLI @args; exit $LASTEXITCODE }
 if ($args[0] -eq 'wait') { if ($env:STUB_SHIM -and (Select-String -Quiet -Pattern 'volta run' -LiteralPath $env:STUB_SHIM)) { exit 126 }; exit ([int]$env:STUB_WAIT_CODE) }
+# A launcher that runs whatever `node` comes first: it fails under the installer's stand-in, in a folder named old-node.
+if ($env:STUB_NEEDS_NODE -and (Split-Path -Leaf (Split-Path -Parent @(Get-Command node -CommandType Application)[0].Source)) -eq 'old-node') { Write-Output 'braid needs another Node.js'; exit 1 }
 Write-Output $env:STUB_BRAID_PRINTS
 exit 0
 '@ | Set-Content -LiteralPath $script:StubBraid
@@ -407,6 +409,7 @@ exit 0
       $env:STUB_NO_TASK = ''
       $env:STUB_WAIT_CODE = '2'
       $env:STUB_SHIM = ''
+      $env:STUB_NEEDS_NODE = ''
       $env:STUB_STOP_CODE = '0'
       $env:STUB_BUILT_CODE = '0'
       $env:STUB_STOP_PRINTS = ''
@@ -445,7 +448,7 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
     AfterEach {
-      foreach ($name in @('STUB_BUILT_CLI', 'STUB_SKILLS_FAIL', 'STUB_NO_TASK', 'STUB_PROCESSES', 'STUB_LATER', 'STUB_STOP_FAILS', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+      foreach ($name in @('STUB_BUILT_CLI', 'STUB_SKILLS_FAIL', 'STUB_NO_TASK', 'STUB_PROCESSES', 'STUB_LATER', 'STUB_STOP_FAILS', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_NEEDS_NODE', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     }
 
     It 'builds, packs and globally installs the ref, checks the version and stamps it' {
@@ -804,13 +807,25 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
         Test-Launcher
       }
 
-      It 'removes Volta''s launcher link and does not write through it' -Skip:$IsWindows {
-        $program = Join-Path $script:Bin 'volta-shim'
-        Set-Content -LiteralPath $program -Value 'the program of Volta'
+      It 'fails and installs no skills when the new launcher does not answer with an unsupported node first on PATH' {
+        Set-VoltaShim
+        $env:STUB_NEEDS_NODE = '1'
+        $result = Invoke-Install -Cli -Extra $script:VoltaArguments
+        $result.Code | Should -Not -Be 0
+        $result.Text | Should -Match 'with an unsupported node first on PATH, braid --version exited 1'
+        Test-Path -LiteralPath $script:TargetA | Should -BeFalse
+      }
+
+      It 'removes a launcher link to <Name> and does not write through it' -Skip:$IsWindows -ForEach @(
+        @{ Name = 'volta-shim'; Text = 'the program of Volta' }
+        @{ Name = 'another-program'; Text = 'volta run of another program' }
+      ) {
+        $program = Join-Path $script:Bin $Name
+        Set-Content -LiteralPath $program -Value $Text
         New-Item -ItemType SymbolicLink -Path $script:Shim -Target $program | Out-Null
         $result = Invoke-Install -Cli -Extra $script:VoltaArguments
         $result.Code | Should -Be 0 -Because $result.Text
-        (Get-Content -LiteralPath $program -Raw).Trim() | Should -Be 'the program of Volta'
+        (Get-Content -LiteralPath $program -Raw).Trim() | Should -Be $Text
         Test-Launcher
       }
     }

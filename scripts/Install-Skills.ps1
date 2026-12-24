@@ -451,16 +451,20 @@ try {
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
     }
     if ($cliJs -and (Test-Path -LiteralPath $shim -PathType Leaf)) {
-      # Off Windows Volta's launcher is a link to its own program: the link is removed, never written through.
-      $linked = [string](Get-Item -LiteralPath $shim -Force).LinkTarget -match 'volta-shim'
-      if ($linked -or (Get-Content -LiteralPath $shim -Raw) -match 'volta run|tools/image/packages/@exones/braid/') {
+      # Off Windows Volta's launcher is a link to its own program, which has no text to match.
+      $voltaLink = [string](Get-Item -LiteralPath $shim -Force).LinkTarget -match 'volta-shim'
+      if ($voltaLink -or (Get-Content -LiteralPath $shim -Raw) -match 'volta run|tools/image/packages/@exones/braid/') {
         $nodePath = [System.IO.Path]::GetFullPath("$(& node -p 'process.execPath')".Trim())
         $cliPath = [System.IO.Path]::GetFullPath($cliJs)
         $utf8 = [System.Text.UTF8Encoding]::new($false)
-        if ($linked) { Remove-Item -LiteralPath $shim }
+        $withCmd = Test-Path -LiteralPath "$shim.cmd"
+        # Nothing is written through a link: the link is removed first, whatever it points to.
+        foreach ($path in $shim, "$shim.cmd") {
+          if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path -Force).LinkTarget) { Remove-Item -LiteralPath $path }
+        }
         [System.IO.File]::WriteAllText($shim, "#!/bin/sh`nexec `"$($nodePath.Replace('\', '/'))`" `"$($cliPath.Replace('\', '/'))`" `"`$@`"`n", $utf8)
         if (-not $IsWindows) { & chmod +x $shim }
-        if (Test-Path -LiteralPath "$shim.cmd") {
+        if ($withCmd) {
           [System.IO.File]::WriteAllText("$shim.cmd", "@echo off`r`n`"$nodePath`" `"$cliPath`" %*`r`n", $utf8)
         }
         $replaced = $true
@@ -502,7 +506,7 @@ try {
     }
     $code = Get-NoSuchBraidCode
     if ($code -ne 2) {
-      Fail "braid wait 9999 exited $code after install, expected 2: the installed braid loses its exit codes (a Volta shim returns 126); put a launcher that runs node on the installed dist/cli.js first on PATH"
+      Fail "braid wait 9999 exited $code after install, expected 2: the installed braid loses its exit codes (a Volta shim returns 126); put a launcher that runs Node.js by its full path on the installed dist/cli.js first on PATH"
     }
     $script:Stage = 'new'
     Write-Output "installed braid CLI $cliVersion from $($commit.Substring(0, 7)) ($Ref)"
