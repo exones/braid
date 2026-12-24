@@ -1,0 +1,4 @@
+defender: realtime False, antivirus True, excluded paths C:\;D:\, excluded processes 
+start cost as the runner comes (ms): {"git":{"n":200,"median":2.1,"p99":3.5,"mean":2.25},"cmd":{"n":200,"median":2.61,"p99":3.35,"mean":2.68}}
+defender: realtime True, antivirus True, excluded paths , excluded processes 
+start cost file scanning on (ms): {"git":{"n":200,"median":3.34,"p99":4.11,"mean":3.41},"cmd":{"n":200,"median":3.6,"p99":4.45,"mean":3.66}}
