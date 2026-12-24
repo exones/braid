@@ -67,7 +67,7 @@ Six files conflicted. In all six both sides are kept; nowhere was one side's rul
 | `docs/braids-format.md` | the `braid clean` bullet | the `braid new` bullet | both; no bullet was changed by both sides |
 | `docs/decisions.md` | D0097.2's row | D0097.1's row | both; no row was changed by both sides |
 
-Where the two meet without a conflict (by reading; the type check and build pass, no test ran on this code yet):
+Where the two meet without a conflict (by reading; CI's full suite passed on the joined code, see Verified):
 
 - #706's new ways of removing (a Dropped item, a closed PR, orphan folders) come after `requireAnswered`, so an unanswered lookup never reads as "no PR": the run refuses and removes nothing. The whole-project run looks up every item (it is not bounded).
 - The board's hourly clean runs `braid clean --yes`. With a lookup unanswered it now exits with the refusal, logs it and tries again an hour later; on `main` it went on.
@@ -163,11 +163,12 @@ Needs the user: none
 
 ## Verified
 
-CI has not run on the code with #706 in it. The CI and live-check bullets are about the code before that join.
+The CI bullets are about the final code, `a8b42e8fa2adacb66c41fd945a65c1d7560f082a`; the commit after it changes only files under `braids/`. The live-check bullets are about the code before the join with #706.
 
-- `npm run typecheck` and `npm run build`: exit 0 on the joined code (`c1c603336`), and again after the review at `55b84e69`.
-- CI's full suite on `42bfe32a0a74825c6caaa47e53b3096014648829`, [run 51534293066](https://github.com/exones/braid/actions/runs/51534293066), as the coordinator read it from the job logs. Windows (38 min): 2654 Node tests, 2653 passed, 1 skipped, none failed; Pester 195 passed. Ubuntu (8 min): 2654 Node tests, 2650 passed, 4 skipped, none failed; Pester 193 passed, 2 skipped.
-- Every new case of the 0191 join ran and passed on both systems in that run: the three "same second" cases, "going back …" with the fetch and "forward again without a fetch …", both "a late answer …" cases, "an older braid reserves a number after the move …", "braid new stops, with nothing created …" and "a later write talks to origin once …". The counts in "What the user will feel" are asserted by tests of that run.
+- CI's full suite on `a8b42e8f`, [run 51544225679](https://github.com/exones/braid/actions/runs/51544225679), as the coordinator read it from the job logs. Ubuntu (7 min 52 s): 2940 Node tests, 2936 passed, 4 skipped, 0 failed; Pester 193 passed, 2 skipped. Windows (42 min 8 s): 2940 Node tests, 2937 passed, 3 skipped, 0 failed; Pester 195 passed.
+- By name, in that run, passed on both systems: the three "same second" cases, "going back …", "forward again without a fetch …", both "a late answer to a request answered again …" cases, "an older braid reserves a number after the move …", "braid new stops, with nothing created …", "a later write talks to origin once …" and "--clean: a dry run that is refused stays with its project …". The counts in "What the user will feel" are asserted by tests of that run.
+- `npm run typecheck` and `npm run build`: exit 0 on `a8b42e8f`'s code.
+- Reviews: [at `55b84e69`](https://github.com/exones/braid/pull/778#issuecomment-8026271715) (deep) and [at `a8b42e8f`](https://github.com/exones/braid/pull/778#issuecomment-8026381508), neither blocking. The second review's two points are leftover 2026-12-24-6zhs; the missing board sign for a refused hourly clean is 2026-12-24-wn0k.
 - The PM's live check at `01ed269b` passed (the PM's report). Trips to `origin`: `ask`, `hold`, `release` and `queue` 1, `new` 2, a strand's `accept --merge` 4.
 - `start` and `handover` ran in the PM's earlier live check at `894b06a1`, with GitHub unreachable, and refused.
 - E0 is an unchanged ancestor of the head, and `git diff origin/main...HEAD` over `src`, `test`, `docs` and `web` adds none of 0097/D's names (`offthread`, `snooze-worker`, `loop-delay`, `sureOf`, `knowsHeads`, `askAgain(`, `firstShows`): `git merge-base --is-ancestor 8c34ba27 HEAD` and `rg` over the diff.
@@ -176,8 +177,6 @@ CI has not run on the code with #706 in it. The CI and live-check bullets are ab
 
 ## Assumed or not checked
 
-- not checked: any test on the code with #706 in it; CI is the proof.
 - not checked: any time, and anything against a real GitHub remote beyond what the PM's live checks name.
 - not checked: live, the join with #706; `start` and `handover` with GitHub answering; an ordinary online `answer` and `new` on their own; a full `list --open`; `new` with `origin` unreachable; a real lock file.
-- inferred: #706's new tests use a fake `gh` that answers every call with a list, which this PR's single lookups read as an answer; a test with more than eight lookups would refuse instead, and none seems to make that many (not counted test by test).
-- inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" (read, type-checked); 0097/H's process counts were asserted by tests that passed before the join, and the merge keeps those budgets.
+- inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" (read, type-checked); 0097/H's process counts are asserted by tests that passed on the final code.
