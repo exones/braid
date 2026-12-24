@@ -54,6 +54,10 @@ What the user will notice (estimate, until the PM's live check): the read takes 
 - Updated: `docs/cli.md` (`next`, `clean`), `docs/board.md` (T3 source, falling back), `docs/decisions.md` (D0097.3; D0097.2 and D0159.4 point to it).
 - Checked, unchanged: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, the CLI's help text.
 
+## Decisions
+
+- The PM, 2026-12-24 (lucky-monkey-astw): a measured count on `main` stands as the proof that the call limit is new; the 2000-thread test need not be run on the old source.
+
 ## Open
 
 - A list row without a thread behind it (T3 counts it in `total` and leaves it out of the page) would make that list never add up, so the command line reads instead. Not seen.
@@ -80,6 +84,7 @@ Needs the user: none
   - [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51466345559/job/159044124081): 2314 tests, 2310 passed, 0 failed, 4 skipped; Pester 193 passed, 0 failed, 2 skipped.
   - [verify (windows-latest)](https://github.com/exones/braid/actions/runs/51466345559/job/159044123371): 2314 tests, 2313 passed, 0 failed, 1 skipped; Pester 195 passed, 0 failed.
 - At most 15 list pages per command with 2000 threads, and no old record of another braid read: the test "in a project of 2000 threads of which 20 work" passed in both jobs.
+- On `main`, one real `status` with the installed version made 63 list calls and 15 thread reads in a project of about 1350 threads; the calls took 7.1 s of its 12.3 s: measured by the coordinator, 2026-12-24, timed per call.
 - `list --open` signed in: "signed in, braid list --open starts no t3 process and marks the same braids stale as over the command line" passed in both jobs.
 - Same agents both ways: "the signed-in read finds what the command line finds" compares the agents (depth two, recorded and not, settled and not), and the agent-state tables of `test/support/agent-states.ts` passed by the command line and signed in. The tables compare each command's answer; one cell differs on purpose (a finished child whose read is refused).
 - A list that is cut short or doesn't add up: "a list with a page missing, or a total that is larger than its rows, is no answer" (with `accept` refusing) and "a thread list that doesn't end after 100 pages is no answer" passed in both jobs.
@@ -88,7 +93,7 @@ Needs the user: none
 ## Assumed or not checked
 
 - not checked: any test on this computer; CI's runs above are the proof.
-- not checked: that the 2000-thread test fails on `main`, which its Completion box's proof names; it was not run there, so the box stays open.
+- not checked: the 2000-thread test on the old source; it was not run there (see Decisions).
 - inferred: `launch` and `clean --yes` over a list that is cut short or doesn't add up do what they do today, since the signed read then gives no answer to every command alike; the tests with such lists run `accept`.
 - inferred, not run: the new tests of fix round 1 fail on b5910bf22 (read through: the recorded thread in another project was taken as idle, the archived sprinter as a coordinator, the changing settled `total` sent the board to the command line).
 - Changed test expectation, `test/clean-item.test.ts` (whole-project dry run): `gone-1` and `gone-2` are read by id once, not twice. The read that dropped out is the first one of the command's world read, for a record no list names; the lists of all projects now prove such a thread doesn't work, and `clean` still asks each by id before it drops the record.

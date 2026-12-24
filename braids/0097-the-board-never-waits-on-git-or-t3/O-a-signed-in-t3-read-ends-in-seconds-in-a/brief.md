@@ -52,8 +52,8 @@ Expected size: about 250 lines in 7 files.
 
 ## Completion
 
-- [ ] In a project with 2000 threads of which 20 work, the signed-in read of `status`, `launch`, `accept` and `clean <id>` makes at most 15 list calls, and no old record of another braid is read by id unless it may work
-  Proof: a test with a fake T3 that cuts a page after 22 rows, gives `total` and holds 2000 threads counts the calls per command; it fails on `main` (about 90 list calls, and the cut-off list for `clean`).
+- [x] In a project with 2000 threads of which 20 work, the signed-in read of `status`, `launch`, `accept` and `clean <id>` makes at most 15 list calls, and no old record of another braid is read by id unless it may work
+  Proof: a test with a fake T3 that cuts a page after 22 rows, gives `total` and holds 2000 threads counts the calls per command; on `main`, one real `status` with the installed version made 63 list calls in a project of about 1350 threads (measured by the coordinator, 2026-12-24); the test itself was not run on the old source (the PM, lucky-monkey-astw).
 - [x] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line
   Proof: a test with a `t3` runner that fails when it is called, and one that compares both ways with a running thread.
 - [x] The read finds every working agent the whole list finds
