@@ -31,6 +31,25 @@
       "at": "2026-12-24T09:18:58.159Z",
       "by": "pm",
       "text": "Recommended: A, merge PR #778 at e7515fbd with a merge commit (no squash). Two live checks passed: clean keeps everything still needed and refuses when GitHub doesn't answer; ask, answer, hold, release, new, start, queue, handover, accept work and lose nothing. Not run after the last join: requests, status, plain doctor, and whether a whole-project clean removes exactly what its dry run listed. What changes: everyday commands make fewer trips to GitHub; queue, release, start and launch refuse while GitHub doesn't answer. Two small faults are noted for later, neither removes anything it shouldn't."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T15:10:53.812Z",
+      "by": "user",
+      "text": "Merge #778 at e7515fbd433c9e59f97a05b7ddf6d4a1bfcc6a3d, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T15:10:53.813Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T15:10:53.813Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
