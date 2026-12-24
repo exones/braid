@@ -8,7 +8,7 @@
   "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
   "to": "0191",
   "doneWhen": "braid:0191",
-  "eta": null,
+  "eta": "2026-12-24T09:00:00.000Z",
   "events": [
     {
       "event": "opened",
@@ -20,6 +20,13 @@
       "at": "2026-12-24T05:49:50.200Z",
       "by": "board",
       "text": "sent to the 0191 coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T05:50:15.528Z",
+      "by": "coordinator",
+      "text": "2026-12-24T09:00:00.000Z",
+      "reason": "PR #785 is accepted and green; it waits only for the user's merge, which the PM asks for at 07:00, so the time is a guess"
     }
   ]
 }
