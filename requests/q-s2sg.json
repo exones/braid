@@ -1,0 +1,19 @@
+{
+  "code": "q-s2sg",
+  "item": "0097",
+  "kind": "question",
+  "text": "0097/E's load run on a GitHub runner ends at about 19:15 UTC",
+  "words": "sleepy wagon",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T19:20:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T18:26:43.222Z",
+      "by": "coordinator"
+    }
+  ]
+}
