@@ -568,11 +568,16 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       }
       Get-Content -LiteralPath $oldScript -Raw | Should -Match 'Copy-Item .+ -Destination \$staging'
 
+      # What pwsh itself writes into a home, different in each run: its startup profile, its module analysis cache (on a
+      # timer) and its telemetry id. These names in its cache folder are left out, and nothing else.
+      $cache = if ($IsWindows) { 'AppData/Local/Microsoft/PowerShell' } else { '.cache/powershell' }
+      $ownFile = "^$([regex]::Escape($cache))/(StartupProfileData-[A-Za-z]+|ModuleAnalysisCache(-[0-9A-Fa-f]+)?|telemetry\.uuid)$"
       function Get-HomeState {
         param([string]$Root)
         foreach ($item in Get-ChildItem -LiteralPath $Root -Recurse -Force) {
           $name = [System.IO.Path]::GetRelativePath($Root, $item.FullName).Replace('\', '/')
           if ($item.PSIsContainer) { "$name/"; continue }
+          if ($name -cmatch $ownFile) { continue }
           $bytes = [System.IO.File]::ReadAllBytes($item.FullName)
           $text = [System.Text.Encoding]::Latin1.GetString($bytes)
           if ($item.Name -eq '.braid-install.json') {
@@ -584,7 +589,7 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       }
 
       $env:STUB_BRAID_PRINTS = "braid $((& git -C $script:RealRoot show HEAD:package.json | Out-String | ConvertFrom-Json).version)"
-      $kept = @{}; foreach ($name in @('HOME', 'USERPROFILE', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
+      $kept = @{}; foreach ($name in @('HOME', 'USERPROFILE', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
       $states = foreach ($installer in @($oldScript, $script:Installer)) {
         $scratch = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         foreach ($seed in @(
@@ -597,8 +602,6 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
         }
         try {
           $env:HOME = $scratch; $env:USERPROFILE = $scratch
-          # PowerShell's own caches differ from run to run; they go outside the compared home.
-          foreach ($folder in @('CACHE', 'CONFIG', 'DATA')) { [Environment]::SetEnvironmentVariable("XDG_${folder}_HOME", "$scratch-xdg/$folder") }
           # The scratch home has no Git settings, so the checkout is named safe here.
           $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'safe.directory'; $env:GIT_CONFIG_VALUE_0 = '*'
           $arguments = @('-NoProfile', '-File', $installer, '-RepositoryRoot', $script:RealRoot, '-Ref', 'HEAD') + $script:Stubs
@@ -619,12 +622,18 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       @(Compare-Object $then.Lines $now.Lines | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join "`n" | Should -BeNullOrEmpty
       Write-Host "compared $($then.Lines.Count) files and folders of the script at $($before.Substring(0, 7)) with this one's, ${Case}: equal"
 
-      # The comparison sees one changed byte and one changed stamp field.
+      # The comparison sees another file in pwsh's cache folder, one changed byte and one changed stamp field.
+      $extra = Join-Path $now.Root "$cache/StartupProfileData-NonInteractive.txt"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $extra) | Out-Null
+      [System.IO.File]::WriteAllText($extra, 'extra')
+      @(Get-HomeState $now.Root) -like "$cache/StartupProfileData-NonInteractive.txt *" | Should -Not -BeNullOrEmpty
+      Remove-Item -LiteralPath $extra
+      $whole = @(Get-HomeState $now.Root)
       foreach ($file in @('.claude/skills/braid/SKILL.md', '.claude/skills/braid/.braid-install.json')) {
         $path = Join-Path $now.Root $file
         $text = [System.IO.File]::ReadAllText($path)
         [System.IO.File]::WriteAllText($path, $text.Replace($(if ($file -like '*.json') { '"HEAD"' } else { 'braid' }), 'changed'))
-        @(Compare-Object $then.Lines @(Get-HomeState $now.Root)).Count | Should -Be 2 -Because "$file changed"
+        @(Compare-Object $whole @(Get-HomeState $now.Root)).Count | Should -Be 2 -Because "$file changed"
         [System.IO.File]::WriteAllText($path, $text)
       }
     }
