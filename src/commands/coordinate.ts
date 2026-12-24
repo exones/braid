@@ -47,7 +47,7 @@ export interface Sources {
    * The rest of the world's T3 is partial, so no alarms are committed from it.
    */
   readonly agentsOf?: string;
-  /** `readItem`: every thread T3 knows, as list rows (0159/H); absent or null: it asks about each record with `thread show`. */
+  /** `readItem`: T3's unsettled and live threads of every project, as list rows (0159/H, 0097/O); absent or null: it asks about each record with `thread show`. */
   readonly threads?: ListThreads;
   /**
    * `braid next`, `start`, `launch` and `drop`: T3 is read only for the agents of this braid and its strands (0097/A). Like `agentsOf` the
@@ -210,7 +210,7 @@ export async function read(root: string, number: string, command: string, src: S
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
           ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs }, src)
-          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
+          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(command === "status" ? { own: { braid: number } } : {}), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -305,7 +305,7 @@ export async function readItem(root: string, number: string, command: string, sr
   // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
   // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
   const t3Read = withinLimit(
-    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), signal, signIn }),
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), own: { braid: number }, signal, signIn }),
     src.t3Limit ?? T3_LIMIT_MS,
   );
   t3Read.catch(() => {});
@@ -498,9 +498,13 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   return `${out.join("\n")}\n`;
 }
 
-/** T3's threads for `braid list --open`'s stale mark (0174/B), read within the same limit; `prs` as the board's read gives them. */
-export function readThreads(root: string, github: Github, run: T3Runner = cachedT3(runT3, readCacheMs())): Promise<T3> {
-  return withinLimit((signal) => readT3(root, { run, signal, prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
+/**
+ * T3's threads for `braid list --open`'s stale mark (0174/B): over the sign-in first, the `t3` command line as fallback, both
+ * within one limit; `prs` as the board's read gives them.
+ */
+export function readThreads(root: string, github: Github, t3?: T3Runner, signIn?: SignIn | null): Promise<T3> {
+  const run = t3 ?? cachedT3(runT3, readCacheMs());
+  return withinLimit((signal) => readSnapshot(root, { run, signal, signIn: defaultSignIn(signIn, t3), prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
 }
 
 /** Why a strand can't be started now, or null when it is ready (what `braid next` and `braid start` share). */
