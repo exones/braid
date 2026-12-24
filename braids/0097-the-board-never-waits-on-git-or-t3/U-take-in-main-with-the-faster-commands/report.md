@@ -74,7 +74,7 @@ Checked and unchanged: `src/braids/gitio.ts` has #706's settings on every `git` 
 No test of either side is dropped, and no assertion is changed. Changed:
 
 - `beside-reads`, "removes a child's checkout when its unasked parent is recorded elsewhere" and its "keeps" twin: the child and the parent are now in the test's T3 database. #706 keeps a folder for a recorded child the database lacks; 0097/R did the same in `lookup-bound`.
-- `beside-reads`, "leaves the open cleanup request as it is": every recorded thread is in the database, and the thread `working` has stopped in this test. A running child keeps the item's branch without asking the user (#706), so the first run would open no request.
+- `beside-reads`, "leaves the open cleanup request as it is": every recorded thread is in the database, and the thread of the working checkout has stopped in this test, under an id of this project (`stopped-…`) instead of `working`. A running child keeps the item's branch without asking the user (#706), so the first run would open no request.
 - `beside-reads`, new: a queued listed thread is shown under the limit; `clean --yes` asks a thread a second time only within the limit.
 - `board-loop`, added to the refresh test: a hand-off on the record branch, read without blocking.
 
@@ -109,6 +109,7 @@ Needs the user: none
 ## Assumed or not checked
 
 - not checked: any test. None ran on this computer.
+- CI was red on Ubuntu at `51fa9a5e` and `2dc9ac5e` ([job](https://github.com/exones/braid/actions/runs/51614787515/job/159535689066)): one test of 2992, `beside-reads` "a listed thread that doesn't work needs no show under the limit, and signed out there is no limit" (220 `t3` calls, 221 expected). The cause was this strand's own test setup: the cleanup-request test answered `working` as finished, a read in the same process remembers a finished thread by id (`toShow`, `src/board/t3.ts`, as on `main`: asked again after a while or when its record's time changes), and every project of that file used the id `working`, so the later signed-out read didn't ask about it. No product code changed for it, and no expected count. By reading, not run.
 - not checked: CI was pending when the boxes "Every rule under Change holds" and "CI's full suite is green" were ticked, so that no commit follows a green run. Their proof is the PR's checks at its final head, and `braid accept` refuses the merge unless both are green.
 - by reading: that the second-ask test fails without the `again` join and with the wrappers swapped. No existing test reaches that line: in the "at most 20" test the read leaves threads unasked, and every record is skipped before the second ask.
 - by reading: that the board's new wake steps block nothing.

@@ -457,11 +457,13 @@ test("clean --yes leaves the open cleanup request as it is while a thread is una
   git(p.w.root, "worktree", "add", "-q", "-B", "braid/0001/A-first", tree, "origin/braid/0001/A-first");
   writeFileSync(join(tree, "scratch.txt"), "x");
   const open = (): string[] => Requests.loadRecord(p.w.root).requests.filter((r: any) => r.key === "cleanup" && r.state === "open").map((r: any) => `${r.code}\n${r.context}`);
-  // T3's database has every recorded thread, or `clean` keeps the folder for that alone (0088/K). "working" has stopped here: a running child keeps the
-  // item's branch without asking the user (0088/K), and the first run is to open the request.
+  // T3's database has every recorded thread, or `clean` keeps the folder for that alone (0088/K). The thread of the working checkout has stopped here: a
+  // running child keeps the item's branch without asking the user (0088/K), and the first run is to open the request. It gets an id of this project: the
+  // process remembers a thread it saw finished by its id, and the other projects' "working" must still be asked about.
+  p.records[0]!.thread = `stopped-${p.tag}`;
+  writeFileSync(join(p.w.root, ".braid", "reviews.json"), JSON.stringify(p.records));
   useStore(p.records.map((r: any) => ({ id: r.thread, folder: r.folder ?? join(scratch, "elsewhere") })));
-  const t3 = (root: string, a: readonly string[]) => (a[2] === "working" ? Promise.resolve(ok({ thread: { status: "completed", worktreePath: p.work, pendingRequestCount: 0 } })) : p.t3(root, a));
-  const options = { ...p.src, t3, live: () => Promise.resolve({ threads: [] }) };
+  const options = { ...p.src, live: () => Promise.resolve({ threads: [] }) };
   await Clean.cleanCommand(p.w.root, ["--yes"], { ...options, signIn: () => Promise.resolve(null) });
   const before = open();
   assert.equal(before.length, 1);
