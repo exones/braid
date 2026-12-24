@@ -13,7 +13,7 @@ One consequence: a part of a custom placeholder left inside a longer value (`run
 
 ## Validation
 
-No test ran on this computer (the PM's rule for this item); CI runs the suite. The type check passed.
+No test ran on this computer (the PM's rule for this item); CI ran the suite, green on the code (aa5883a). The type check passed. The review found nothing blocking (https://github.com/exones/braid/pull/786#issuecomment-8022156861).
 
 Tests in `test/init-models.test.ts`:
 - the three command lines from the brief are accepted by `braid check` and not listed by `braid init`;
@@ -25,7 +25,7 @@ Tests in `test/init-models.test.ts`:
 - Updated: `docs/cli.md` (`braid check`), `docs/getting-started.md`, `docs/board.md` ("not ready" lines), `docs/decisions.md` (0100), the help text in `src/cli.ts`.
 - Unchanged: `README.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (none says what counts as a placeholder). The `braid init` row in `docs/cli.md` and the help for `init` stay true.
 
-For later items: none
+For later items: the review's two suggestions, both for a broken install's missing or unreadable BRAID.md template, are captured as leftover 2026-12-24-c8ks (A broken install's missing BRAID.md template is blamed on the project's BRAID.md).
 
 Needs the user: none
 
@@ -39,8 +39,11 @@ Needs the user: none
 ## Verified
 
 - The type check passes: `npm run typecheck` (`tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`), exit 0, on the PR's code, after `npm ci --ignore-scripts` in this worktree.
+- CI is green on aa5883a: `verify (ubuntu-latest)` and `verify (windows-latest)` pass, run https://github.com/exones/braid/actions/runs/51518586931. Test counts: Ubuntu 2501 tests, 2497 pass, 0 fail, 4 skipped, and Pester 206 passed, 0 failed, 2 skipped; Windows 2501 tests, 2500 pass, 0 fail, 1 skipped, and Pester 208 passed, 0 failed.
+- The three command lines are accepted by `braid check` and not listed by `braid init`: "a <name> inside a command is no placeholder, for braid check and braid init" passed in both `verify` jobs of that run.
+- Every template placeholder is still refused by name: "every placeholder the packaged template writes is refused by name, alone and inside a command" passed in both `verify` jobs of that run.
 
 ## Assumed or not checked
 
-- assumed: the tests pass; none ran here, CI's `verify` jobs run them.
+- `first run (macos-latest)` did not run on aa5883a: it was cancelled because GitHub had no free macOS runner, and no step ran. It is not in `ci.checks`.
 - inferred: the new accept test fails before the change: the old `PLACEHOLDER` pattern matched a `<…>` anywhere in a value, so `<name>`, `<flow>` and `<port>` were each reported.
