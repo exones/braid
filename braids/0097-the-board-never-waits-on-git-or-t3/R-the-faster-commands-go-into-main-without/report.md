@@ -5,8 +5,11 @@ PR: https://github.com/exones/braid/pull/778
 ## What changed
 
 - The finished strands 0097/L, H, M and N, with 0097/Q, go into `main` as they are on the braid branch, without 0097/D (The board's event loop never blocks).
+- Nothing of 0097/D goes into `main` before its load box is met: besides its code, its log, `report.md` and `run/` are taken out of 0097's folder on this branch. Its `brief.md` stays, as it was on this branch (an older copy is in `main` already). E0 has neither, so the braid branch keeps its own files.
 - **E0 is `8c34ba2735dc6a703bb3694afd6e5cffadc75b8b`**: the braid branch at `326a163ce` as one commit on `428c2fc4c`, with 0097/D (`32b2a5c12`) taken out. Its only parent is `428c2fc4c`. It must stay unchanged: no amend, no squash, and the PR goes in with a merge commit.
 - `4388807c2` merges E0 into this branch, which holds `main` with 0193/A (#773).
+- `release` (and `resume <n>`, `--programme`, `--all-holds`) fetches `origin` before it says there is nothing to lift, or refuses for that, as D0097.4 says; before, a clone that hadn't seen a new hold said `was not paused` and the hold stayed. `main` does the same today (found by the live check). When the fetch fails, the command line says the answer is as of the last fetch (`src/commands/pauses.ts`; a test with two clones in `record-trips`).
+- `docs/braids-format.md`: the list of commands that refuse names `wait <n> --for pm`; `braid list --open` says nothing when GitHub can't be read, and the text says so now (the code is as it was).
 - `d32137743` moves the random `Braid-Write:` line into one function (`ownMessage`, `src/braids/gitbranch.ts`), so 0191/B's merge commit can use it. No behaviour changes.
 
 ## Why
@@ -22,13 +25,26 @@ Counts are from tests, on small generated projects; none is a time.
 | `ask` | pushes without fetching first; prints the request's name and `saved on origin` before it reads GitHub | `ask-handover-processes`: 9 `git` processes started by braid in a used clone |
 | `answer`, other record writes | push first, fetch only when the push didn't succeed or before a refusal | `requests-record`: one write starts 7 `git` processes, no fetch |
 | `handover` | the same write; the recap takes the record the write saw | `ask-handover-processes`: 19 `git` processes started by braid |
-| `queue`, `release` | ask GitHub only about the braid's own items and what it depends on; refuse, changing nothing, when GitHub doesn't answer | `lookup-bound`: the same `gh` calls with 20 and with 2000 accepted items |
-| `hold` | never refuses; `hold <n>` asks GitHub nothing, other holds wait at most 5 s for `gh` | `lookup-bound`: `hold <n> asks GitHub nothing` |
+| `queue`, `release` | ask GitHub only about the braid's own items and what it depends on | `lookup-bound`: the same `gh` calls with 20 and with 2000 accepted items |
+| `hold` | never refuses because of GitHub; `hold <n>` asks GitHub nothing, other holds wait at most 5 s for `gh` | `lookup-bound`: `hold <n> asks GitHub nothing` |
 | `new` | asks neither GitHub nor T3, fetches `origin` only, prints no "Open braids" line | `new-offline`: no `gh`, no `t3` |
 | `list --open` | reads T3 over the sign-in; prints at most 8 single lookups or 4 queries and names what it left out | `everyday-reads`, `lookup-bound` |
 | `launch --child`, `review` | read the child thread over the sign-in | `record-trips-commands`: signed in, no `t3` process |
 | `accept --merge` | narrowed lookups; a strand's accepted, done and closed requests are one record write; a timed-out PR read is tried once more | `record-trips-commands`, `lookup-bound` |
-| the board's Hold and Go | Hold asks GitHub only for a braid shown Done (5 s at most); Go refuses when GitHub didn't answer | `board-hold-toasts`, `lookup-bound` |
+| the board's Hold | asks GitHub only for a braid shown Done (5 s at most) | `board-hold-toasts`, `lookup-bound` |
+
+### Refusals when GitHub doesn't answer
+
+A command that decides from a PR refuses and changes nothing (`docs/braids-format.md`, lifecycle). Checked in the code against `main`:
+
+- New with this PR: `queue <n>` and `queue --take`; `wait <n> --for pm` (the same check as `queue`); `release <n>`, with `--only`, `--programme` and `--all`; `start` without `--force` (`start.ts`); `launch --role worker` (`launch.ts`, and the line refusal in `queue.ts`); `launch --role sprinter` when the PR list or an earlier fix's PR can't be read (`fastLaneCheck`); `backlog` and a held card's To backlog (`findItem`, `moves.ts`); a card's move to Queue; the board's Go (`holding.ts`) and Start (`startAction`, `board.ts`).
+- On `main` already: `launch --role review` (its `gh pr view`), `handover`, `facts`, `recap`.
+- On `main` when the PR list fails, and with this PR also when a single lookup goes unanswered: `accept`, `clean`, `edit --status Done`, `drop` without `--force`.
+- `handover` and `facts` now name a rate limit's reset.
+- A project with no GitHub to ask goes on with stored statuses, except `drop` without `--force`.
+- A hold never refuses because of GitHub; it can still refuse for other reasons (the board refuses a braid already held or Done).
+
+The PM's live check of this PR at `894b06a1`, with GitHub unreachable, saw these refuse and change nothing: `queue <n>`, `queue --take`, `release <n>`, `release <n> --only`, `release --programme`, `release --all`, `accept`, `start`, `launch --role worker`, `launch --role review`, `handover`, `edit --status Done`, `drop` without `--force`, `backlog`, `clean`, `wait <n> --for pm`; `facts` and `recap` fail too. `hold` in all forms, `ask`, `new`, `unqueue`, `queue --order` and `programme close` went through.
 
 Not measured: any time, and anything against a real GitHub remote. The board is not faster here: 0097/D's work is not in this PR.
 
@@ -43,13 +59,14 @@ The list of files in `git diff T E0` is exactly the list of files in 0097/D's ow
 | `src/board/programme.ts` | the stall line keeps the retried PM turn (`retrying`); only the unasked-thread condition and its words are gone |
 | `src/braids/gitio.ts` | the old runner keeps 0097/N's time limit and `timedOut` |
 
-No file 0097/D added is left, and `rg` over `src`, `test`, `web/src` and `docs` finds none of `offthread`, `snooze-worker`, `loop-delay`, `sureOf`, `unasked`, `knowsHeads`, `askAgain(` or `firstShows`.
+No file 0097/D added is left in `src`, `test`, `web` or `docs`, and `rg` over `src`, `test`, `web/src` and `docs` finds none of `offthread`, `snooze-worker`, `loop-delay`, `sureOf`, `unasked`, `knowsHeads`, `askAgain(` or `firstShows`.
 
 ## Tests that differ from the braid branch
 
 - From taking out 0097/D (tests of its behaviour only): `board-loop` and `board-offthread` (its own files), `t3-memory-clean` (its own file), and its added cases in `board-hold-all`, `board-line` (Queue and To backlog behind a remembered "no such thread"), `board-no-false-stalls`, `board-steer`, `board-valve`, `metrics-speed`, `programme-switch`, `programmes`; `reviews` has its earlier stub again.
 - From `main` (0193/A): `handoffs` (new), `board-valve`, `board-hold-go`, `board-t3-requests`, `trace-events`.
 - No test of 0097/L, H, M, N or Q is removed or changed here.
+- Added here: two cases in `record-trips` for `release`'s fetch (a hold only `origin` has is lifted; with `origin` gone the answer carries the note).
 
 ## Where 0193 and 0097 met
 
@@ -57,10 +74,10 @@ No file 0097/D added is left, and `rg` over `src`, `test`, `web/src` and `docs` 
 
 ## Taking `main` back into the braid branch
 
-Tried on objects (`git commit-tree`, `git merge-tree`), with a stand-in for the PR's merge on `main` `0ddb92cc1`:
+Tried on objects (`git commit-tree`, `git merge-tree`), with a stand-in for the PR's merge on `main` `0ddb92cc1`; repeated with 0097/D's records taken out of this branch, against the braid branch at `7d02d2bf7`:
 
 - `git merge -s ours E0` on the braid branch keeps the braid branch's tree.
-- Then `git merge origin/main` conflicts in two files only, both 0097/D against 0193/A: `src/board/valve.ts` and `src/commands/handoff.ts`. 0097/D's files stay.
+- Then `git merge origin/main` conflicts in two files only, both 0097/D against 0193/A: `src/board/valve.ts` and `src/commands/handoff.ts`. 0097/D's files stay, its records too. Only this strand's own folder then differs from the braid branch's tip.
 
 How to join them: take `main`'s `handoff.ts` (0193/A's command; 0097/D's `newestHandoff` there goes). In `src/braids/handoffs.ts` add an asynchronous `newestHandoff` (the record through `currentFilesAsync`, the braid through `loadLiveBraidsAsync`), since 0097/D allows no synchronous `git` in a refresh, and use it in `repoHandoffs.coordinator` of `valve.ts`, returning the name. Keep 0097/D's `t3.unasked` line in `valve.ts` (it merges by itself).
 
@@ -70,9 +87,13 @@ All in `src/braids/gitbranch.ts`, after merging `main` into this branch:
 
 1. `writeBranchG` calls 0191's `baseG` (with the `old` tips of `writeTipsG`) instead of `rebaseG`, and adds its `takenIn` warning to every result, the ones after a failed push too.
 2. `takeInG` gives its merge commit `ownMessage(…)`. Replayed commits keep their message, line and all.
-3. A write must see commits on `braid-requests`, and a push to `braid-records` alone doesn't show them. The plain answer: fetch first whenever this clone has the old branch (`at.old`). **That takes back 0097/N's saving on every project that had `braid-requests`, until the old branch is deleted and its tracking ref is gone**; `ask`'s "no fetch" above then holds only for new projects. A check without a fetch in the same push would name the old branch in a push, which 0191/B's rule and its test forbid.
-4. `loadLifecycle`'s cache key becomes 0191's `tipsKey`.
-5. Tests: two clones make the same change in one second, with and without commits left on the old branch; the process counts of `requests-record` and `ask-handover-processes`.
+3. Decided by the PM (rainy-lion-aztx, option A; the user merges both PRs), a change of 0191/B's rule: only a clone's first write to `braid-records`, the one that moves the record, fetches first. Later writes push first and fetch when refused. A late commit on `braid-requests` comes in at the next fetch that happens anyway, with 0191/B's one-time warning; nothing is lost. `ask`, `answer` and `handover` keep 0097/N's saving.
+4. A push-first write keeps the `baseG` step on the refs the clone already has; only the fetch goes. `braid new` relies on it: `reserveNumber` must see a number an older braid reserved on `braid-requests`. Test: an older braid reserves a number there after the move, and `braid new` in an updated clone gets the next one.
+5. `braid new`'s fetch (0097/M) is `git fetch origin` with the configured refspec (`fetchOnce`, `src/braids/numbers.ts`), so it brings `braid-requests` too (read, not run; a single-branch clone brings only what its refspec names). Check it again after the combine; the test of point 4 covers it.
+6. A late commit that answers or closes a request answered again meanwhile: `mergeRecord` (`src/braids/requests.ts`) keeps both events, each once, sorted by time, and the last closing event by time is the request's state (read, not run). The combine adds a test.
+7. The line on going back to the old branch (`docs/getting-started.md`, 0191/B) gets a fetch: with a push-first write, a write alone no longer brings the old branch's commits.
+8. `loadLifecycle`'s cache key becomes 0191's `tipsKey`.
+9. Tests: two clones make the same change in one second, with and without commits left on the old branch; the process counts of `requests-record` and `ask-handover-processes`.
 
 ## Docs
 
@@ -81,7 +102,6 @@ All in `src/braids/gitbranch.ts`, after merging `main` into this branch:
 
 ## For later items
 
-- Everyday reads with the old branch present: see "Left to combine", point 3; if the fetch is too dear, 0191's rule or 0097/N's needs a decision.
 - The strands' own lists stand (their reports).
 
 Needs the user: none
@@ -92,16 +112,18 @@ Needs the user: none
 - data: no format change. A strand's accept makes one record commit; every record commit has a `Braid-Write:` line.
 - upgrade: nothing to migrate.
 - docs: listed above.
-- client communication: `release`, `queue` and `accept` refuse while GitHub doesn't answer; `braid new` prints no "Open braids" line.
+- client communication: while GitHub doesn't answer, `queue`, `wait <n> --for pm`, `release`, `start`, `launch`, `backlog`, `drop`, `accept`, `clean`, `edit --status Done` and the board's Go and Start refuse (see "Refusals"); a hold goes on. `release` with nothing to lift now fetches first. `braid new` prints no "Open braids" line.
 
 ## Verified
 
 - E0's parent is `428c2fc4c`, and 0097/D is in no pushed commit's code: `git cat-file -p 8c34ba27` and `git log --graph`, before the first push.
-- `npm run typecheck`: exit 0 on E0, on the merge and on `d32137743`. `npm run build`: exit 0 on `d32137743`.
+- `npm run typecheck`: exit 0 on E0, on the merge, on `d32137743` and with the `release` change. `npm run build`: exit 0 on `d32137743` and with the `release` change.
+- CI at `894b06a1` (the head before this round): `verify (ubuntu-latest)` passed; `verify (windows-latest)` was still running when this was written.
 - The diff comparison, the name search and the take-back trial: the sections above.
 
 ## Assumed or not checked
 
-- not checked: any test. None ran on this PC; CI on the PR is the proof, and it had not finished when this report was written.
+- not checked: any test. None ran on this PC; CI on the PR is the proof, and it has not run for this round's head.
+- not checked: the two new `release` cases have never run.
 - not checked: every number in "What the user will feel" comes from reading the tests' assertions, not from a run here.
 - inferred: the merge of `gitbranch.ts` keeps 0193/A's "a write loads no hand-off text" and 0097/H's process counts (read, type-checked).
