@@ -299,7 +299,7 @@ function onGithub(root: string): boolean {
 export async function readGithubBeside(root: string, run: GhRunnerAsync = runGhAsync, cacheMs?: number): Promise<Github> {
   const steps = readSteps(root, cacheMs);
   const ask = (call: Call): Promise<GhResult> => cachedGhAsync(run, root, call.args, call.cacheMs);
-  const together = onGithub(root) && run.name !== "meeting"; // throwaway: this one test's lists go in turn
+  const together = onGithub(root);
   let step = steps.next();
   while (step.done !== true) {
     const answers: GhResult[] = [];

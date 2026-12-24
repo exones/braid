@@ -79,10 +79,27 @@ export const retryingReads = (run: GhRunner): GhRunner => (root, args) => {
   return again(r, args) ? run(root, args) : r;
 };
 
-/** `retryingReads` for the list read, which runs beside T3's. */
-const retryingReadsBeside = (run: GhRunnerAsync): GhRunnerAsync => async (root, args) => {
-  const r = await run(root, args);
-  return again(r, args) ? run(root, args) : r;
+/**
+ * `retryingReads` for the list read, which runs beside T3's and may ask both its lists at once: the list of all PRs is tried again only
+ * if that of the open ones answered, so a GitHub that doesn't answer costs one call more than the lists in turn, not two (0097/P).
+ */
+const retryingReadsBeside = (run: GhRunnerAsync): GhRunnerAsync => {
+  let open: Promise<GhResult> | undefined;
+  return (root, args) => {
+    const state = args[0] === "pr" && args[1] === "list" ? args[args.indexOf("--state") + 1] : undefined;
+    const answer = (async () => {
+      const r = await run(root, args);
+      if (!again(r, args)) {
+        return r;
+      }
+      const first = state === "all" ? await open : undefined;
+      return first !== undefined && (first.error !== undefined || first.status !== 0) ? r : run(root, args);
+    })();
+    if (state === "open") {
+      open = answer;
+    }
+    return answer;
+  };
 };
 
 export function gh(run: GhRunner, root: string, args: readonly string[], what: string): string {
