@@ -1,0 +1,26 @@
+{
+  "code": "q-xvni",
+  "item": "0101",
+  "kind": "plan",
+  "text": "Approve the plan of 0101 (Versions and updates) and its four choices: the version rule, newer data, how updates are offered, machines that are behind",
+  "context": "**Project braid, programme autonomous-dev-machine, braid 0101 (Versions and updates).** It gives braid a version that means something, one command to update everything, and protection when two machines run different versions. It comes before the release candidate, 0102. This asks for the plan's approval and four choices. Nothing starts until you queue it.\n\n**Why now.** Checked on 24 December: today an older braid silently deletes parts of what a newer one wrote (a new kind of event, a new field). Copies people have installed can't be repaired later, so the first public version must already have the protection.\n\n**The plan, five parts in this order**\n- 0101/A: shared data carries a format number, and an older braid never damages newer data.\n- 0101/B: `braid update` brings the CLI, the skills and the board to the newest version; if it fails, the old braid is put back.\n- 0101/C: the same from a Git branch, for machines that run `main`; the install script shrinks to first installs.\n- 0101/D: a machine that is behind says so, and working agents are told to reread changed skills.\n- 0101/E: the docs, a changelog file without entries, and one line in AGENTS.md and one in the setup skill text.\n\nThe AGENTS.md rule \"no older version needs support\" ends with this braid. Then: data written since still loads, and older code is owed nothing else.\n\nLeft for later: the board updating itself, going back to an older version, updating several machines from one.\n\n**Choice 1. What the version number promises**\n- 1A (recommended): the first public version is 0.3.0. The middle number goes up when something you use breaks: a command, option, BRAID.md key, exit code or `--json` field is removed or changed, or older braids can't write the data any more. Skill wording never counts. 1.0 is your call later. *You can still change things freely, and people can see when it hurts.*\n- 1B: start at 1.0.0 with the same list. *It looks finished, and each breaking change makes it 2.0, 3.0.*\n- 1C: dates, such as 2027.1. *Simple, but the number doesn't warn of a break.*\n\n**Choice 2. A braid finds data newer than it can handle**\n- 2A (recommended): it reads, writes nothing, and names the version to install. *A forgotten PC still shows its board, but you can't answer or start anything there until it is updated.*\n- 2B: it refuses to read too. *No half picture, but the board there is empty.*\n- 2C: it warns and goes on. *Nothing stops, and data can be lost.*\n\n**Choice 3. How updates are offered**\n- 3A (recommended): `braid update` takes the npm release, `--from main` a Git version. The board asks npm once a day for the newest version, sends nothing about you or the project, and can be told not to. *People hear of fixes; braid makes one small call to npm by itself.*\n- 3B: the same without the daily question. *No calls, but someone with one machine never hears of a new version.*\n- 3C: the board installs updates by itself. *Nobody has to think of it, but tools change under working agents.*\n\n**Choice 4. A machine that is behind, while the data is still readable**\n- 4A (recommended): it does everything and shows one line. *Nothing is interrupted, and an old version can run for a long time.*\n- 4B: it finishes running work but starts no new braids. *Machines stay up to date, but a release can stop your work until you update.*\n\nThe answer unblocks merging the plan. Work also waits for 0100 (braid init) and 0191 (the record branch's new name) to be in `main`.",
+  "options": [
+    "Approve, with 1A 2A 3A 4A",
+    "Approve, with other choices (name them)",
+    "Change the plan"
+  ],
+  "words": "warm cactus",
+  "by": "coordinator",
+  "thread": "mcp:launch:850f6bc1ac889371ff3cbe794cfa89406f5dc9f0629ac8195679a3136fd9b48e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:20:20.428Z",
+      "by": "coordinator"
+    }
+  ]
+}
