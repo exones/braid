@@ -34,7 +34,7 @@ function setup() {
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
   const sent: { thread: string; text: string }[] = [];
   let fails = 0;
-  const t3 = (_root: string, args: readonly string[]) => {
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
     if (args[1] === "show") {
       return Promise.resolve({ status: 0, stdout: "{}", stderr: "" });
     }
@@ -42,7 +42,7 @@ function setup() {
       fails--;
       return Promise.resolve({ status: 1, stdout: "", stderr: `t3 is not running (try ${fails})` });
     }
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+    sent.push({ thread: args[2] as string, text: (args[3] === "-" ? input : args[3]) as string });
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   const codeOf = (out: string): string => `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
@@ -70,7 +70,7 @@ test("forwarded, then answered on the board: one wake to the asker and one to th
   await f.run();
   assert.deepEqual([out.woken, out.wake], [true, null]);
   assert.deepEqual(f.threads(), [ASKER, PM]);
-  assert.equal(f.sent[1]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} has it too)`);
+  assert.equal(f.sent[1]?.text, `${f.name(code)} answered by the user: Half-up. (the asker ${ASKER} has it too)`);
   assert.ok(Rec.answerWoken(f.record(code)) && Rec.answerWoken(f.record(code), "follower"));
 });
 

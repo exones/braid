@@ -27,8 +27,8 @@ const ask = (w: any, id: string, text: string, ...more: string[]): string => cod
 
 function sender() {
   const sent: { thread: string; text: string }[] = [];
-  const t3 = (_root: string, args: readonly string[]) => {
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
+    sent.push({ thread: args[2] as string, text: (args[3] === "-" ? input : args[3]) as string });
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   return { t3, sent };

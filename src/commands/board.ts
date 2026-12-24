@@ -51,7 +51,7 @@ import { checkPublicText, PublicTextError } from "../braids/private-text.js";
 import { askerOf, closing, handleOf, REQUESTS, REQUESTS_BRANCH, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
 import { boardAnswer, boardFacts, boardRequest } from "./requests.js";
-import type { FactReads } from "../board/answerfacts.js";
+import { answerFacts, type FactReads } from "../board/answerfacts.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
@@ -771,6 +771,26 @@ const demoAction: Action = async () => {
   return { ok: true, demo: true };
 };
 
+/** The demo's facts before a change (0194/C), from the sample data; every other action is faked. */
+const demoAnswer: Action = async (body) => {
+  const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  if (b["facts"] !== true) {
+    return demoAction(body);
+  }
+  const shown = demoShown();
+  const request = (shown.closed ?? []).find((r) => handleOf(r) === b["handle"]);
+  const facts = request === undefined ? null : await answerFacts(request, {
+    thread: async () => ({ status: "idle", updatedAt: new Date(Date.now() - 2 * 60_000).toISOString() }),
+    github: () => demoGithub(),
+    braid: (number) => demoBraids().find((x) => x.number === number),
+    lifecycle: () => shown.lifecycle ?? new Map(),
+  });
+  if (request === undefined || facts === null) {
+    throw new UsageError(`Answer: ${String(b["handle"])} is still open; nothing changed`);
+  }
+  return { ok: true, handle: handleOf(request), id: request.id, facts };
+};
+
 export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   return {
     ...(notReady ? { readiness: () => demoProblems() } : {}),
@@ -788,7 +808,7 @@ export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode
     inbox: () => demoInbox(),
     project: () => ".",
     // A demo board accepts every action and fakes the result; nothing is written.
-    action: () => demoAction,
+    action: (name) => (name === "answer" ? demoAnswer : demoAction),
   };
 }
 

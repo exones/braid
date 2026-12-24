@@ -3,7 +3,8 @@
 // facts, each with its own readers. What can't be read is said to be unknown, never left out.
 import type { Status } from "../braids/brief.js";
 import { withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { closing, endings, heard, outcomeOf, owed, programmeOf, toldAt, type Request, type RequestEvent, type Who } from "../braids/requests.js";
+import { closedBy } from "../braids/close.js";
+import { changed, closing, endings, heard, outcomeOf, owed, programmeOf, toldAt, type Request, type RequestEvent, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import type { Github } from "./github.js";
 import type { Where } from "./t3.js";
@@ -21,6 +22,10 @@ export interface FactReads {
 export interface AnswerFacts {
   /** The closing event a change replaces: its time is what the change is sent with. */
   readonly closed: { readonly at: string; readonly by: Who; readonly event: RequestEvent["event"]; readonly text: string | null; readonly reason: string | null };
+  /** Closed by the user without an answer: seen or dismissed; null otherwise. */
+  readonly outcome: "acknowledged" | "dismissed" | null;
+  /** The asking thread had this answer, or an earlier one it was told of. */
+  readonly had: boolean;
   /** When the asking thread was told of it; `unknown`: the record doesn't say; null: it wasn't. */
   readonly told: string | "unknown" | null;
   /**
@@ -28,8 +33,15 @@ export interface AnswerFacts {
    * message too: `thread show` gives no time of the latest run. `no`: not even that. Null: the request names none.
    */
   readonly worked: "yes" | "changed" | "no" | "unknown" | null;
+  /** The answer closed its programme: another one reopens it. */
+  readonly reopens?: boolean;
   /** The item's PR and whether it is Done; null for a programme's request, which has neither. */
-  readonly item: { readonly pr: { readonly number: number; readonly state: "open" | "merged" | "closed"; readonly mergedAt: string | null } | "none" | "unknown"; readonly done: boolean | "unknown" } | null;
+  readonly item: {
+    readonly pr: { readonly number: number; readonly state: "open" | "merged" | "closed"; readonly mergedAt: string | null } | "none" | "unknown";
+    readonly done: boolean | "unknown";
+    /** GitHub's list of PRs came back full and doesn't hold the item's. */
+    readonly full?: boolean;
+  } | null;
   /** The facts in plain words, one line each, then what a change does. */
   readonly lines: readonly string[];
 }
@@ -65,7 +77,7 @@ function toldLine(r: Request, e: RequestEvent, told: AnswerFacts["told"]): strin
 }
 
 function itemLine(id: string, item: NonNullable<AnswerFacts["item"]>): string {
-  const pr = item.pr === "unknown" ? `unknown whether ${id}'s PR has merged: GitHub can't be read` : item.pr === "none" ? `no PR of ${id} found on GitHub` : item.pr.state === "merged" ? `PR #${item.pr.number} merged${item.pr.mergedAt === null ? "" : ` at ${stamp(item.pr.mergedAt)}`}` : `PR #${item.pr.number} is ${item.pr.state}, not merged`;
+  const pr = item.pr === "unknown" ? `unknown whether ${id}'s PR has merged: ${item.full === true ? "GitHub's list of PRs is full and doesn't hold it" : "GitHub can't be read"}` : item.pr === "none" ? `no PR of ${id} found on GitHub` : item.pr.state === "merged" ? `PR #${item.pr.number} merged${item.pr.mergedAt === null ? "" : ` at ${stamp(item.pr.mergedAt)}`}` : `PR #${item.pr.number} is ${item.pr.state}, not merged`;
   return `${pr}; ${item.done === "unknown" ? `unknown whether ${id} is Done` : `${id} is ${item.done ? "" : "not "}Done`}`;
 }
 
@@ -77,12 +89,15 @@ async function itemOf(r: Request, reads: FactReads): Promise<AnswerFacts["item"]
   const [github, braid, lifecycle] = await Promise.all([Promise.resolve(reads.github()).catch(() => null), Promise.resolve(reads.braid(r.id.slice(0, 4))).catch(() => undefined), Promise.resolve(reads.lifecycle()).catch(() => null)]);
   const prs = github?.status.state === "ok" ? github.prs : null;
   const pr = prs?.get(r.id);
+  // A full list can have cut the item's PR off: not finding it says nothing.
+  const cut = pr === undefined && github?.full === true;
   const read = braid === undefined || lifecycle === null ? undefined : withStatuses(braid, lifecycle, prs ?? new Map());
   const status: Status | undefined = r.id.includes("/") ? read?.strands.find((s) => `${read.number}/${s.letter}` === r.id)?.brief.status : read?.brief.status;
   return {
-    pr: prs === null ? "unknown" : pr === undefined ? "none" : { number: pr.number, state: pr.state, mergedAt: pr.mergedAt ?? null },
+    ...(cut ? { full: true } : {}),
+    pr: prs === null || cut ? "unknown" : pr === undefined ? "none" : { number: pr.number, state: pr.state, mergedAt: pr.mergedAt ?? null },
     // The record alone can say Done; without GitHub it can't say that an item isn't.
-    done: status === "Done" ? true : status === undefined || prs === null ? "unknown" : false,
+    done: status === "Done" ? true : status === undefined || prs === null || cut ? "unknown" : false,
   };
 }
 
@@ -101,7 +116,8 @@ export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerF
   const since = told === null || told === "unknown" ? e.at : told;
   const active = where?.updatedAt ?? null;
   const worked = r.thread === null ? null : where?.status === "running" ? "yes" : active === null || Number.isNaN(Date.parse(active)) ? "unknown" : Date.parse(active) > Date.parse(since) ? "changed" : "no";
-  const had = told !== null;
+  // An earlier answer the agent had counts too: it may have acted on it before this one replaced it.
+  const had = told !== null || (changed(h) && endings(h).slice(0, -1).some((c) => toldAt(c, "asker") !== null));
   const lines = [
     closedLine(r, e),
     ...(h === r ? [] : [`before that, ${closedLine(h, last.event)}`]),
@@ -115,5 +131,7 @@ export async function answerFacts(r: Request, reads: FactReads): Promise<AnswerF
         ? "with a new answer the agent is told to stop work that rests on the old one and to undo only its own unmerged work; for anything merged, deleted or sent it says what putting it right would take, and waits for the user's word"
         : "with a new answer the agent is told that answer",
   ];
-  return { closed: { at: e.at, by: e.by, event: e.event, text: e.text ?? null, reason: e.reason ?? null }, told, worked, item, lines };
+  const slug = programmeOf(r.id);
+  const reopens = slug !== null && closedBy(slug, [r]) !== null;
+  return { ...(reopens ? { reopens } : {}), closed: { at: e.at, by: e.by, event: e.event, text: e.text ?? null, reason: e.reason ?? null }, outcome: outcomeOf(r), had, told, worked, item, lines };
 }

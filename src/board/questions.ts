@@ -2,7 +2,7 @@
 // user, routed as the cards route it (one the PM is still handling isn't listed), with its rank and who asks; and Decided, the
 // answered requests of braids and programmes. Pure: it reads the signals, the cards, GitHub and T3, and writes nothing.
 import { reasonOf } from "../braids/pauses.js";
-import { actOf, age, askerOf, closing, handleOf, isT3Request, isWait, outcomeOf, programmeOf, retryable, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
+import { ACKNOWLEDGED, DISMISSED, actOf, age, askerOf, changed, closing, endings, handleOf, heard, isT3Request, isWait, outcomeOf, programmeOf, retryable, toldAt, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
 import type { Github } from "./github.js";
 import { linkOfThread, mergeOf, type BraidCard, type MergeInfo, type Signals } from "./model.js";
 import { heldLead, heldMark, heldNote } from "./pause.js";
@@ -83,6 +83,25 @@ export interface Decided {
   readonly undelivered: string | null;
   /** Whether Retry can send that wake again. */
   readonly retry: boolean;
+  /** The likely answers, for changing it (0194/C). A T3 approval or question takes no new answer. */
+  readonly options: readonly string[];
+  readonly changeable: boolean;
+  /** What closed it before the newest answer; null when it was answered once. */
+  readonly changed: { readonly what: "answered" | "acknowledged" | "dismissed" | "withdrawn" | "met"; readonly by: "user" | "pm" | "coordinator" | "board"; readonly answer: string; readonly at: string } | null;
+  /** When the asking thread was told of the newest answer; `unknown`: the record doesn't say; null: it wasn't, or there is none to tell. */
+  readonly told: string | null;
+  /** `braid accept --merge` waits for this answer to reach the agent (0194/B). */
+  readonly mergeWaits: boolean;
+}
+
+/** What closed `r` before its newest answer. */
+function beforeOf(r: Request): Decided["changed"] {
+  const e = changed(r) ? endings(r).at(-2)?.event : undefined;
+  if (e === undefined) {
+    return null;
+  }
+  const what = e.event === "answered" ? (e.by === "user" && e.text === ACKNOWLEDGED ? "acknowledged" : "answered") : e.text === DISMISSED ? "dismissed" : e.event === "met" ? "met" : "withdrawn";
+  return { what, by: e.by, answer: what === "answered" ? (e.text ?? "") : "", at: e.at };
 }
 
 /** The braid of an item id (`0004/B` is braid `0004`), among the cards. */
@@ -273,6 +292,11 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
   return rankQuestions(out);
 }
 
+const toldOf = (r: Request): string | null => {
+  const last = endings(heard(r)).at(-1);
+  return r.thread === null || last === undefined ? null : toldAt(last, "asker");
+};
+
 /** The requests the user or the PM answered, and the ones the user acknowledged or dismissed, braids' and programmes', newest first; waits ask neither and are left out. */
 export function decidedOf(cards: readonly BraidCard[], programmes: readonly Programme[], sig: Signals): Decided[] {
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -299,6 +323,11 @@ export function decidedOf(cards: readonly BraidCard[], programmes: readonly Prog
         at: end.at,
         undelivered: undelivered(r),
         retry: retryable(r),
+        options: r.options ?? [],
+        changeable: !isT3Request(r),
+        changed: beforeOf(r),
+        told: toldOf(r),
+        mergeWaits: slug === null && r.thread !== null && beforeOf(r) !== null && outcome === null && toldOf(r) === null,
       }];
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))

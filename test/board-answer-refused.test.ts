@@ -130,9 +130,10 @@ for (const where of ["the board", "the command line"]) {
     const thread = "33333333-aaaa-4bbb-8ccc-444444444444";
     const sent: string[] = [];
     // Records what is sent to a thread; a `thread show` finds nothing.
-    const t3 = (_root: string, args: readonly string[]) => {
+    const t3 = (_root: string, args: readonly string[], input?: string) => {
       if (args[1] === "send") {
-        sent.push(args.join(" "));
+        // A wake goes on standard input (0194/C): `-` stands for it.
+        sent.push(args.map((arg) => (arg === "-" ? input : arg)).join(" "));
         return Promise.resolve({ status: 0, stdout: "", stderr: "" });
       }
       return Promise.resolve({ status: 1, stdout: "", stderr: "no such thread" });

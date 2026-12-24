@@ -1,3 +1,4 @@
+import type { AnswerFacts } from "../../src/board/answerfacts.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
@@ -160,12 +161,17 @@ export const ANSWER_MAX = 500;
  * once with no confirmation (D118). A request answered, withdrawn or met meanwhile is refused: the promise rejects with the
  * board's reason, which the page shows. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string): Promise<Answered> {
+export async function answerRequest(project: string, handle: string, text: string, change?: string): Promise<Answered> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Answered>("answer", { project, handle, text: answer });
+  return postAction<Answered>("answer", { project, handle, text: answer, ...(change === undefined ? {} : { change }) });
+}
+
+/** What braid knows about a closed request's answer (0194/C), read as it is now; refused for one still open. */
+export function factsOfAnswer(project: string, handle: string): Promise<{ readonly facts: AnswerFacts }> {
+  return postAction("answer", { project, handle, facts: true });
 }
 
 /** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */

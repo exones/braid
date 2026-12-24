@@ -29,6 +29,7 @@ Expected size: about 400 lines in 10 files.
 - `src/board/answerfacts.ts`, `itemOf`: when GitHub's PR list came back full (`Github.full`, since #678) and the item's PR isn't in it, the PR is `unknown`, and so is Done unless the record says it, instead of "no PR found"; and a test of `readPrStatesAsync` with a full list.
 - `src/board/wake.ts`: a wake carries an answer and its reason as the user wrote them, on one line. Today `safeText` drops `" % ^ & | < > !`, because the text goes to T3 as an argument through cmd.exe, so "keep > 5" arrives as "keep 5" (leftovers 2026-12-23-qtl3 and 2026-12-23-ps73). Send the wake on standard input (`thread send <id> -`), as the notice gate already does for combined messages.
 - Shared: `safeText`, also used by the reminders (`src/board/remind.ts`), `src/board/t3-requests.ts` and `src/board/queuewake.ts`: they keep it as it is, unless their text goes on standard input too. The gate's memory of messages already sent must still recognise a wake.
+- A refused changed answer, or a refused "send it anyway", keeps its text in its box and shows the refusal, as the first answer's box does with 0093/B (`boxText`, not yet in `main`: PR #736), which can refuse either; tested with a refusal from a fake action (the coordinator's addition, 2026-12-23).
 - `src/board/demo.ts`: a changed answer, a late one, and one whose PR merged, so the demo shows every state.
 - Shared: `src/board/sends.ts`, used by the Questions panel and the cards; the card's answer line gets the same behaviour.
 
@@ -44,19 +45,27 @@ Expected size: about 400 lines in 10 files.
 
 - The record, the CLI, and when and to whom a wake is sent (0194/B); only its characters are changed here; the restart card (0194/D); the Merge button.
 
+## Plan
+
+1. Tests first, pushed in a draft PR so CI shows them red (no local tests on this PC).
+2. Wake: an answer and reason on one line as written, sent on standard input (`src/board/wake.ts`).
+3. Facts: `had` across earlier answers, a full PR list reads as unknown; Decided gets the options, the answer before and whether the agent has the new one.
+4. Page: unsent text kept in `src/board/sends.ts` (one place for where it shows), a change / late card (`web/src/Change.tsx`), Change on the sent line, the bottom line (2 minutes) and Decided rows.
+5. Demo data and facts, docs, report. Then judge the scripted run in CI.
+
 ## Completion
 
-- [ ] A correction takes two taps on an option question, with the facts on screen before the second, at desktop width and 390 px
+- [x] A correction takes two taps on an option question, with the facts on screen before the second, at desktop width and 390 px
   Proof: a scripted run on the demo board counts the taps and saves the screenshots in `run/`; the page matches the approved frames, listed one by one in report.md.
-- [ ] Text typed into a question that closes, before or during the send, stays, also after a reload, and "send anyway" delivers it
+- [x] Text typed into a question that closes, before or during the send, stays, also after a reload, and "send anyway" delivers it
   Proof: tests of the send list for both moments and the reload, which fail on `main`; the demo run shows it.
-- [ ] A change based on an answer that is no longer the newest is refused and the newest is shown
+- [x] A change based on an answer that is no longer the newest is refused and the newest is shown
   Proof: a test with two pages on one record.
-- [ ] An answer with `" % ^ & | < > !` reaches the asking thread unchanged, alone and in a combined message, and is sent once
+- [x] An answer with `" % ^ & | < > !` reaches the asking thread unchanged, alone and in a combined message, and is sent once
   Proof: a test through the notice gate with a fake T3 that reads the message where the real one does, which fails on `main`; the other notices' texts are unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

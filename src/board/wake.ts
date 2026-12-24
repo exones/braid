@@ -76,6 +76,11 @@ const askingBraid = (r: Pick<Request, "id">): string | null => /^(\d{4})(?:\/|$)
 /** A request's text for a T3 send: it goes through cmd.exe on Windows, so no quote or shell character may reach it; one line, no closing full stop. */
 export const safeText = (text: string): string => text.replace(/["%^&|<>!\r\n]+/g, " ").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
 
+/** An answer or its reason in a wake (0194/C): as written, on one line. It goes on standard input (`thread send <id> -`), so no shell reads it. */
+const asWritten = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+/** The sentence's full stop; none after `!` or `?`. */
+const stop = (said: string): string => (/[.!?]$/.test(said) ? "" : ".");
+
 /** What the asking thread is sent. */
 export function wakeMessage(r: Pick<Request, "code" | "words" | "text">, e: Ending): string {
   const text = safeText(r.text);
@@ -131,9 +136,8 @@ export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<Re
   if (e.event === "withdrawn" && e.by === "user" && e.text === DISMISSED) {
     return `Wake: ${handleOf(r)} ${DISMISSED}${age === null ? "" : ` (${age})`}; if you still need it, ask again with what changed.`;
   }
-  const said = e.text === undefined ? "" : safeText(e.text);
-  const reason = e.reason === undefined ? "" : safeText(e.reason);
-  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. ${age === null ? "Recap it in one line, then act." : `It was ${age}: if you already acted on it, end the turn; else recap it in one line, then act.`}`;
+  const said = saidOf(e);
+  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said}${stop(said)} ${age === null ? "Recap it in one line, then act." : `It was ${age}: if you already acted on it, end the turn; else recap it in one line, then act.`}`;
 }
 
 /** What a reader knows of a request from before its newest answer. */
@@ -158,7 +162,7 @@ const minute = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)
 
 /** An answer's text and reason for a T3 send: `: B. Yes (reason: cheaper)`. */
 const saidOf = (e: Pick<RequestEvent, "text" | "reason">): string => {
-  const [text, reason] = [safeText(e.text ?? ""), safeText(e.reason ?? "")];
+  const [text, reason] = [asWritten(e.text ?? ""), asWritten(e.reason ?? "")];
   return `${text === "" ? "" : `: ${text}`}${reason === "" ? "" : ` (reason: ${reason})`}`;
 };
 
@@ -168,10 +172,11 @@ const MERGED = "For anything merged, deleted or sent, say what happened and what
 export function changedWakeMessage(r: Pick<Request, "code" | "words">, e: RequestEvent, before: Before, age: string | null = null): string {
   const now = `${saidOf(e)}${age === null ? "" : ` (${age})`}`;
   if (!before.told) {
-    return `Wake: ${handleOf(r)} answered late by ${ANSWERER[e.by]}${now}. The request was ${before.event.event} at ${minute(before.event.at)}${saidOf(before.event)}, before this answer. Recap it in one line, then act on it. ${MERGED}`;
+    const closedWith = saidOf(before.event);
+    return `Wake: ${handleOf(r)} answered late by ${ANSWERER[e.by]}${now}${stop(now)} The request was ${before.event.event} at ${minute(before.event.at)}${closedWith}, before this answer. Recap it in one line, then act on it. ${MERGED}`;
   }
   const old = before.event.event === "answered" ? `${ANSWERER[before.event.by]} answered${saidOf(before.event)}` : `it was ${DISMISSED}`;
-  return `Wake: the answer to ${handleOf(r)} changed. ${ANSWERER[e.by].replace(/^t/, "T")} now answers${now}. Before, at ${minute(before.event.at)}, ${old}. Stop work that rests on the old answer and undo only what is still yours and unmerged. ${MERGED}`;
+  return `Wake: the answer to ${handleOf(r)} changed. ${ANSWERER[e.by].replace(/^t/, "T")} now answers${now}${stop(now)} Before, at ${minute(before.event.at)}, ${old}${stop(old)} Stop work that rests on the old answer and undo only what is still yours and unmerged. ${MERGED}`;
 }
 
 /** What a reader of `r` is sent now, from the record as it is. */
@@ -275,7 +280,7 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   const e = closing(r);
   const outcome = outcomeOf(r);
   const who = ANSWERER[e?.by ?? "user"];
-  const said = outcome === "dismissed" ? `dismissed by ${who} without an answer` : outcome === "acknowledged" ? `acknowledged by ${who}` : `answered by ${who}${e?.text === undefined ? "" : `: ${safeText(e.text)}`}`;
+  const said = outcome === "dismissed" ? `dismissed by ${who} without an answer` : outcome === "acknowledged" ? `acknowledged by ${who}` : `answered by ${who}${e?.text === undefined ? "" : `: ${asWritten(e.text)}`}`;
   const asker = r.thread === null ? "the request names no asking thread" : outcome === "acknowledged" ? `the asker ${r.thread} is not woken` : `the asker ${r.thread} has it too`;
   // The PM's own answer was never sent to it: it gave it.
   const old = before?.event ?? (overPm(r) ? endings(r).findLast((c) => c.event.by === "pm")?.event : undefined);
@@ -407,7 +412,8 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         },
         lost: () => void going.delete(answer),
       };
-      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      // On standard input: the answer reaches the thread as written.
+      const out: T3Result = await t3(root, ["thread", "send", thread, "-"], message, { sent, check }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
         // and until then it is asked again at each refresh.

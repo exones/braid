@@ -76,7 +76,7 @@ test("a thread that had the old answer gets one message: the new one, the old on
   assert.match(text, new RegExp(`^Wake: the answer to ${f.name} changed\\. The user now answers: Banker's`));
   assert.match(text, new RegExp(`Before, at ${T}, the user answered: Half-up\\. `));
   assert.ok(text.endsWith(UNDO), text);
-  assert.doesNotMatch(text, /["%^&|<>!\n]/, "one line without a quote or shell character");
+  assert.ok(text.includes(`now answers: Banker's | "even" & <up>. `) && !text.includes("\n"), "as written, on one line");
   assert.ok(Rec.answerWoken(f.record()));
 });
 
@@ -127,7 +127,7 @@ test("the gate never takes one answer for another: a changed percentage, or the 
   await g.wake(other.run, 3 * MIN);
   await other.flush(at(3 * MIN));
   assert.equal(g.texts().length, 2);
-  assert.match(g.texts()[1] ?? "", /now answers: 20\..*answered: 10\./);
+  assert.match(g.texts()[1] ?? "", /now answers: 20%\..*answered: 10%\./);
 });
 
 test("the board stops between the change and its wake: the next one sends it, once, saying what it replaces", async () => {
@@ -268,4 +268,32 @@ test("the user's change of a PM's answer is told to the PM too, from the plan th
   assert.deepEqual(f.t3.sent.map((m) => m.thread), [ASKER, ASKER, PM]);
   assert.match(f.t3.sent[1]?.text ?? "", /Before, at .*, the PM answered: Half-up \(reason: cheaper\)\. /);
   assert.match(f.t3.sent[2]?.text ?? "", new RegExp(`^${f.name} answered by the user: Banker's, changed from the answer the PM gave at ${T}: Half-up \\(reason: cheaper\\) \\(the asker ${ASKER} has it too\\)$`));
+});
+
+// 0194/C: a wake carries the answer and its reason as the user wrote them. The fake reads the message where the real `t3` does:
+// on standard input after `-`, else the argument (`fake` above).
+test("an answer with quotes and shell characters reaches the thread unchanged, alone and combined, and once", async () => {
+  const f = setup();
+  const gate = noticeGate(f.t3.run, { flushAfterMs: 0 });
+  const odd = 'keep > 5 & "a" < b | 100% ^sure!';
+  await f.answer(odd);
+  await f.wake(gate.run, 0);
+  await gate.flush(at(0));
+  await f.wake(gate.run, MIN);
+  await gate.flush(at(MIN));
+  assert.equal(f.texts().length, 1, "alone, once");
+  assert.ok(f.texts()[0]?.includes(`answered by the user: ${odd}`), f.texts().join());
+  const second = Cmd.askCommand(f.w.root, ["--context", "Why.", "0002", "Which limit?", "--thread", ASKER], f.opts);
+  const code = `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,})\b/.exec(second)?.[1] ?? assert.fail(second)}`;
+  await f.change(`${odd} (changed)`);
+  await Cmd.answerOrChange(f.w.root, f.w.root, [code, odd], f.opts);
+  for (const minute of [5, 6, 10]) {
+    await f.wake(gate.run, minute * MIN);
+    await gate.flush(at(minute * MIN));
+  }
+  assert.equal(f.texts().length, 2, "both in one message, sent once");
+  const combined = f.texts()[1] ?? "";
+  assert.equal(combined.split("\n").length, 2, combined);
+  assert.ok(combined.includes(`now answers: ${odd} (changed)`) && combined.includes(`answered: ${odd}`), combined);
+  assert.ok(combined.includes(`answered by the user: ${odd}`), combined);
 });

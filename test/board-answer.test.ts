@@ -26,13 +26,13 @@ const nameOf = (root: string, code: string): string => Rec.handleOf(recordOf(roo
 function sender() {
   const sent: { thread: string; text: string }[] = [];
   let fail = 0;
-  const t3 = (_root: string, args: readonly string[]) => {
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
     assert.deepEqual(args.slice(0, 2), ["thread", "send"]);
     if (fail > 0) {
       fail--;
       return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
     }
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+    sent.push({ thread: args[2] as string, text: (args[3] === "-" ? input : args[3]) as string });
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   return { t3, sent, failNext: (n: number) => (fail = n) };

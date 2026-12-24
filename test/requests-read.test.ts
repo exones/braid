@@ -39,7 +39,7 @@ test("braid requests shows a request whose condition holds as open and writes no
   assert.equal(tip(w.root), before, "nothing was written on braid-requests");
   assert.equal(stateOf(w.root, code), "open");
   const sent: string[] = [];
-  const t3 = (_r: string, args: readonly string[]) => (sent.push(args[3] as string), Promise.resolve({ status: 0, stdout: "", stderr: "" }));
+  const t3 = (_r: string, args: readonly string[], input?: string) => (sent.push((args[3] === "-" ? input : args[3]) as string), Promise.resolve({ status: 0, stdout: "", stderr: "" }));
   await waker(t3)({ root: w.root, good: good() }, new Date("2026-11-23T12:00:00Z"), () => undefined);
   assert.equal(sent.length, 1);
   assert.match(sent[0] ?? "", new RegExp(`Wake: ${nameOf(w.root, code)} is met`));
@@ -53,7 +53,7 @@ test("a held braid's request whose condition holds stays open after a list, and 
   assert.match(before, /^[0-9a-f]{40}$/);
   list(w.root);
   const sent: string[] = [];
-  await waker((_r: string, args: readonly string[]) => (sent.push(args[3] as string), Promise.resolve({ status: 0, stdout: "", stderr: "" })))({ root: w.root, good: good(["0001"]) }, new Date("2026-11-23T12:00:00Z"), () => undefined);
+  await waker((_r: string, args: readonly string[], input?: string) => (sent.push((args[3] === "-" ? input : args[3]) as string), Promise.resolve({ status: 0, stdout: "", stderr: "" })))({ root: w.root, good: good(["0001"]) }, new Date("2026-11-23T12:00:00Z"), () => undefined);
   assert.deepEqual([tip(w.root), stateOf(w.root, code), sent.length], [before, "open", 0]);
 });
 

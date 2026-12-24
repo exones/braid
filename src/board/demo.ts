@@ -338,7 +338,17 @@ export function demoShown(now: Date = new Date()): ReadSignals {
     ["q-f011", { at: ago(1440), by: "user" as const, until: ago(10), via: "board" as const }],
   ]);
   const snoozedOnes = [snoozedQ, snoozedMerge, snoozedT3, back];
-  return { ...sig, pauses, holdFacts, snoozes, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3, ...snoozedOnes], programmes: [...(sig.programmes ?? []), notes], closed: [unsent, ...(sig.closed ?? [])] };
+  // Answers that can be changed (0194/C): one changed and not yet with its agent, one given late over a withdrawal, one whose PR merged, one withdrawn under a page that was still typing.
+  const answeredAt = (r: Request, events: Request["events"]): Request => ({ ...r, state: "answered", events: [...r.events, ...events] });
+  const told = (minutes: number): Request["events"][number] => ({ event: "reminded", at: at(minutes), by: "board", text: "answer sent to the asking thread" });
+  const options = ["Half-up, as the invoices do", "Banker's rounding"];
+  const rounding = (id: string, code: string, words: string, text: string, asked: number): Request => newRecord({ id, kind: "decision", text, at: at(asked), thread: "demo-coordinator", code, words, options });
+  const changedAnswer = answeredAt(rounding("0004/B", "q-f012", "amber kite", "Which rounding rule should refunds use?", 45), [{ event: "answered", at: at(30), by: "user", text: `A. ${options[0]}` }, told(29), { event: "answered", at: at(8), by: "user", text: `B. ${options[1]}` }, { event: "reminded", at: at(8), by: "board", text: "answer to send to the asking thread" }]);
+  const lateAnswer = answeredAt(rounding("0001/B", "q-f013", "soft tide", "Which rounding rule should totals use?", 100), [{ event: "withdrawn", at: at(95), by: "coordinator", text: "the brief already says half-up" }, { event: "answered", at: at(92), by: "user", text: "Half-up, but keep the raw amount in the log" }, told(91)]);
+  const mergedAnswer = answeredAt(rounding("0001/A", "q-f014", "bold moss", "Which rounding rule should the export use?", 200), [{ event: "answered", at: at(190), by: "user", text: `A. ${options[0]}` }, told(189)]);
+  const gone = rounding("0004/B", "q-f015", "calm reef", "Which rounding rule should credit notes use?", 60);
+  const withdrawn: Request = { ...gone, state: "withdrawn", events: [...gone.events, { event: "withdrawn", at: at(25), by: "coordinator", text: "the brief already says half-up" }] };
+  return { ...sig, pauses, holdFacts, snoozes, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3, ...snoozedOnes], programmes: [...(sig.programmes ?? []), notes], closed: [changedAnswer, unsent, lateAnswer, mergedAnswer, withdrawn, ...(sig.closed ?? [])] };
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */

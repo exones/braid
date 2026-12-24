@@ -35,13 +35,13 @@ function sender() {
   const sent: { thread: string; text: string }[] = [];
   let fail = 0;
   let during: (() => void) | null = null;
-  const t3 = (_root: string, args: readonly string[]) => {
+  const t3 = (_root: string, args: readonly string[], input?: string) => {
     assert.deepEqual(args.slice(0, 2), ["thread", "send"]);
     if (fail > 0) {
       fail--;
       return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
     }
-    sent.push({ thread: args[2] as string, text: args[3] as string });
+    sent.push({ thread: args[2] as string, text: (args[3] === "-" ? input : args[3]) as string });
     during?.();
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
@@ -277,7 +277,7 @@ test("a PM's answer recorded with braid answer --from pm wakes the asking thread
   const s = sender();
   const now = new Date();
   await waker(s.t3)({ root: w.root, good: good() }, now, warn);
-  assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the PM: Half-up (reason: the goal says as the customer sees it). Recap it in one line, then act.` }]);
+  assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the PM: Half-up. (reason: the goal says "as the customer sees it"). Recap it in one line, then act.` }]);
   assert.equal(recordOf(w.root, code).state, "answered", "still answered: the mark is not an ending");
   assert.deepEqual(recordOf(w.root, code).events.at(-1), { event: "reminded", at: now.toISOString(), by: "board", text: "answer sent to the asking thread" });
   await waker(s.t3)({ root: w.root, good: good() }, now, warn);
@@ -388,6 +388,6 @@ test("old answers wake no one: before this version, or older than a day", async 
 });
 
 test("the answer wake message keeps shell characters out and leaves out what the answer doesn't have", () => {
-  assert.equal(answerWakeMessage({ code: "q-abcd" }, { by: "pm", text: 'Use "x" & <y>.', reason: "100% sure!" }), "Wake: q-abcd answered by the PM: Use x y (reason: 100 sure). Recap it in one line, then act.");
+  assert.equal(answerWakeMessage({ code: "q-abcd" }, { by: "pm", text: 'Use "x" & <y>.', reason: "100% sure!" }), 'Wake: q-abcd answered by the PM: Use "x" & <y>. (reason: 100% sure!). Recap it in one line, then act.');
   assert.equal(answerWakeMessage({ code: "q-abcd", words: "yellow bear" }, { by: "board" }), "Wake: yellow-bear-abcd answered by the board. Recap it in one line, then act.");
 });
