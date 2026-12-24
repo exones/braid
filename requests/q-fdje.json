@@ -1,0 +1,24 @@
+{
+  "code": "q-fdje",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Update braid on your second machine, so it sees the same records?",
+  "context": "Project braid, programme autonomous-dev-machine. #785 (0191, Braid numbers never clash) is in main on your merge and installed on the main PC today. braid's shared records of this project moved to the new branch braid-records; the other projects move with their first write.\nA machine with the older braid keeps reading the old branch: it doesn't see new answers, holds or requests, and can hand out a braid number that is already taken. So your second machine should be updated soon.\nA: the PM updates it through T3: it checks which braid is there and which agents run, waits for running braid commands, and runs the install script. The board there restarts, T3 does not.\nB: you do it: pull main in its checkout and run scripts/Install-Skills.ps1 with PowerShell 7.\nUntil then, best start or answer nothing on the second machine.",
+  "options": [
+    "The PM updates it through T3 (recommended)",
+    "I do it myself"
+  ],
+  "words": "happy castle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:43:14.833Z",
+      "by": "pm"
+    }
+  ]
+}
