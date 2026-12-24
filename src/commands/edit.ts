@@ -1,5 +1,6 @@
 // braid new, braid strand new, braid edit and braid brief: the only way braids and
 // strands are made and changed, so nobody edits brief.md front matter by hand.
+import { requireAnswered } from "../board/ghfailure.js";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
@@ -12,13 +13,12 @@ import { threadShort } from "../braids/logs.js";
 import { checkPublicText, machineNames, type PublicField } from "../braids/private-text.js";
 import { mainCheckoutOf } from "../braids/repo.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { fetchProblem, fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
 import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
 import { markNoChange } from "../trace/nochange.js";
-import { openBraidsLine } from "./braids.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import type { Said } from "./inbox.js";
 
@@ -86,10 +86,11 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
   const number = id.slice(0, 4);
   const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh), life, gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh), lifeOf(life, braid === undefined ? [] : [braid]), gh, { braids: braid === undefined ? [] : [braid] });
   if (github.status.state !== "ok") {
     throw new UsageError(`${id}: --status Done needs its merged PR, and GitHub could not be read (${github.status.reason}); nothing changed`);
   }
+  requireAnswered(github);
   const pr = braid === undefined ? null : countedMerge(braid, id, life, github.prs);
   if (pr === null) {
     throw new UsageError(`${id} has no merged PR that makes it Done: Done comes from the merge (braid accept); an item finished without one is dropped with braid drop ${id} --why "<reason>"; nothing changed`);
@@ -330,7 +331,6 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   // Only an origin that doesn't answer rules the reservation out: the fetch may also fail for another remote or in this clone.
   const offline = notFetched?.offline ?? null;
   const unreserved = !repository ? "not a Git repository" : values["no-fetch"] === true ? "--no-fetch" : offline !== null ? `can't reach origin (${offline})` : null;
-  const open = openBraidsLine(root);
   // The number is picked last, so the fields are checked without it.
   const base: BriefFields = { id: "", title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
   const warnings: string[] = [];
@@ -354,16 +354,16 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
     const dir = join(root, folder);
     mkdirSync(dir, { recursive: true });
     writeBrief(join(dir, "brief.md"), `${folder}/brief.md`, { ...fields, id: number }, "");
-    return { number, folder, unreserved: got.unreserved };
+    return { number, folder, unreserved: got.unreserved, unsure: "unsure" in got && got.unsure === true };
   };
   // Under the record's lock two runs in one clone see each other's folders, also without a remote.
   const made = repository ? lockedBranch(root, REQUESTS, create) : create();
   if (made.unreserved !== null) {
-    warnings.push(`warning: number ${made.number} isn't reserved on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
+    warnings.push(`warning: number ${made.number} ${made.unsure === true ? "may not be reserved" : "isn't reserved"} on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
   } else if (notFetched !== null) {
     warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }
-  return { stdout: `Created ${made.number} ${made.folder}\n${open}`, stderr: warnings.join("") };
+  return { stdout: `Created ${made.number} ${made.folder}\n`, stderr: warnings.join("") };
 }
 
 /** `braid strand new <braid> <title>`: the next free letter inside the braid. */

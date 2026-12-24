@@ -4,12 +4,12 @@ title: "A clean by id asks T3 only about its own threads"
 status: Planned
 labels: ["kind:story", "tier:M"]
 dependencies: ['0097/B']
-order: 46
+order: 56
 ---
 
 ## Goal
 
-`braid clean <id>` ends in seconds also when braid has no thread list from T3, for the coordinators who run it after every merge. Today, without a list, it asks T3 about every old record of other braids, one by one: two coordinators saw 217 and 224 of them on 2026-12-23, and one run took over 7 minutes.
+`braid clean <id>` ends in seconds also when braid has no thread list from T3, for the coordinators who run it after every merge. Today, without a list, it asks T3 about every old record of other braids, one by one: two coordinators saw 217 and 224 of them on 2026-12-23, and one run took over 7 minutes. Another `clean <id> --yes` in a large project took 786 s the same day, asked about 317 old records and had no thread list over the sign-in (the PM).
 
 The same holds for `braid status <id>` and `braid accept <id>` when the read over the sign-in gives nothing and T3's command line can't finish its thread list: another coordinator saw `status` take over 8 minutes and `accept` fail twice on 2026-12-23, on the braid from before 0097/A.
 

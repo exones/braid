@@ -1,9 +1,9 @@
 // A PR named on the command line: a bare number (the current repository's) or a PR URL (any repository, used as given).
 // An item's PR can live in a second repository (a data repository), where a bare number would find an unrelated PR of the
 // same number here (leftover 2026-12-14-4tc2); so a bare number is checked against the item's branch, and the URL form is the way out.
-import { read, type Sources } from "./coordinate.js";
+import { loadLiveBraids } from "../braids/branches.js";
+import { assertReadable } from "../braids/store.js";
 import { normaliseId, UsageError } from "./usage-error.js";
-import { target } from "./start.js";
 import { git } from "./done.js";
 
 export interface PrRef {
@@ -29,12 +29,27 @@ export function repoOfPrUrl(url: string): string | null {
 /** The `gh` arguments that name the repository of a URL ref; none for a bare number. */
 export const repoArgs = (ref: PrRef): string[] => (ref.repo === null ? [] : ["--repo", ref.repo]);
 
-/** The branch of an item's PR: a strand's or a lone story's own branch, or a braid with strands' braid branch. */
-export async function itemBranch(root: string, rawId: string, command: string, src?: Sources): Promise<string> {
+/**
+ * The branch of an item's PR: a strand's or a lone story's own branch, or a braid with strands' braid branch. Read from the
+ * braid's files and branches alone, without GitHub or T3.
+ */
+export function itemBranch(root: string, rawId: string, command: string): string {
   const id = normaliseId(rawId);
   const [number = "", letter = null] = id.split("/");
-  const w = await read(root, number, command, { ...(src ?? {}), noDoneDates: true });
-  return letter === null ? `braid/${number}-${/^braids\/\d{4}-(.+)$/.exec(w.braid.folder)?.[1] ?? ""}` : target(w, letter).branch;
+  const braid = loadLiveBraids(root, number).find((b) => b.number === number);
+  if (braid === undefined) {
+    throw new UsageError(`no braid ${number} (braid ${command} takes a braid number)`);
+  }
+  assertReadable(braid);
+  if (letter === null) {
+    return `braid/${number}-${/^braids\/\d{4}-(.+)$/.exec(braid.folder)?.[1] ?? ""}`;
+  }
+  const strand = braid.strands.find((s) => s.letter === letter);
+  if (strand === undefined) {
+    throw new UsageError(`no strand ${id}`);
+  }
+  assertReadable(strand);
+  return `braid/${number}/${letter}-${/\/[A-Z]{1,2}-(.+)$/.exec(strand.folder)?.[1] ?? ""}`;
 }
 
 /** The `<owner>/<repo>` of the `origin` remote of `root`, or null. */

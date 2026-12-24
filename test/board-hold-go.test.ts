@@ -127,7 +127,8 @@ function setup(o: { shown?: (thread: string) => unknown; fail?: Set<string>; pm?
   return { root, t3, tick, record };
 }
 
-const noGh = () => ({ status: 1, stdout: "", stderr: "offline" });
+/** GitHub answers, with no PR. */
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 /** Every hold of the repository now, as [braid, held with its programme]. */
 const heldNow = async (root: string): Promise<any[]> => [...holdsAt(root, await readPlans(root), [], later(60))].map(([n, p]: any) => [n, p.via === "programme"]).sort();
 
