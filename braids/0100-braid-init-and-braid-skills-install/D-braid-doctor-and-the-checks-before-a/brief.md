@@ -52,11 +52,11 @@ Expected size: about 500 lines in 9 files, tests included.
   Proof: one test runs the four on the same broken and good projects.
 - [ ] Leftovers and disk space read as before
   Proof: 0088/H's tests pass unchanged, except where they compare the whole output.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
