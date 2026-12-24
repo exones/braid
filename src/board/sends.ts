@@ -49,6 +49,15 @@ export function refusal(message: string): { readonly phase: "failed" | "closed";
   return { phase: / is already (answered|withdrawn|met)\b/.test(message) ? "closed" : "failed", note };
 }
 
+/** The typed answer of a send that was not recorded, for its box; empty for any other send. */
+export const refusedText = (s: Send | null | undefined): string => (s?.phase === "failed" && s.press === "text" ? s.label : "");
+
+/**
+ * What an answer's box shows: what the user typed since the card opened (`draft`, null: nothing yet, "" once cleared), else the
+ * text kept for the request (`kept`, 0194/C), else the text of a refused send, also when the refusal comes after the card opened.
+ */
+export const boxText = (draft: string | null, s: Send | null | undefined, kept?: Pick<Unsent, "send" | "option">): string => draft ?? (kept !== undefined && !kept.option ? kept.send : refusedText(s));
+
 /** The list as the record shows it now (`open`: the keys of the open requests): a send whose request left is marked, and dropped `KEPT_MS` later. */
 export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number): Send[] {
   return sends.flatMap((s) => {
@@ -125,6 +134,8 @@ export interface Unsent<Q = unknown> {
   readonly refused?: string;
   /** Typed in the change card of an answer: the request was closed before, so it stays with that card and is no late one. */
   readonly change?: boolean;
+  /** The late card's field is being retyped: only Discard or a recorded send removes the entry, empty or like the answer as it may be. */
+  readonly editing?: boolean;
 }
 
 const unsentKey = (u: { readonly project: string; readonly handle: string }): string => sendKey(u.project, u.handle);
@@ -132,8 +143,8 @@ const unsentKey = (u: { readonly project: string; readonly handle: string }): st
 /** The kept list without `key`'s entry. */
 export const dropUnsent = <Q>(list: readonly Unsent<Q>[], key: string): Unsent<Q>[] => list.filter((u) => unsentKey(u) !== key);
 
-/** The kept list with `next` in place of its request's entry; an emptied field keeps nothing. */
-export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => [...dropUnsent(list, unsentKey(next)), ...(next.send.trim() === "" ? [] : [next])];
+/** The kept list with `next` in place of its request's entry; an emptied field keeps nothing, except a late card's. */
+export const keepUnsent = <Q>(list: readonly Unsent<Q>[], next: Unsent<Q>): Unsent<Q>[] => [...dropUnsent(list, unsentKey(next)), ...(next.send.trim() === "" && next.editing !== true ? [] : [next])];
 
 /**
  * The kept list after `sent` was recorded: only that very text goes, so what was typed while it was on its way stays.
@@ -146,7 +157,7 @@ export const recorded = (u: Unsent, closed: Closed | undefined): boolean => {
   const text = u.send.trim();
   const letter = /^[a-d]$/i.test(text) ? text.toUpperCase() : null;
   const option = letter === null ? undefined : u.options["ABCD".indexOf(letter)];
-  return closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (option !== undefined && closed.answer === `${letter}. ${option}`));
+  return u.editing !== true && closed !== undefined && closed.by === "user" && closed.outcome === null && (closed.answer === text || (option !== undefined && closed.answer === `${letter}. ${option}`));
 };
 
 /** `list` with `refused` on the entry of `key`, if it still holds the text that was sent: what was typed since never left. */

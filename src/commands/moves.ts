@@ -2,14 +2,17 @@
 // where an item stands from any checkout. Each is an event on the record branch `braid-requests` (src/braids/lifecycle.ts),
 // which wins over the brief's older stored status at once; the brief catches up at the next commit on its own branch
 // (`braid edit <id> --status <new>`), and `braid check` names a brief that is behind. No code branch is written.
-import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { checkPublicText } from "../braids/private-text.js";
 import type { Status } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
+import { loadReviews } from "../braids/reviews.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
-import { runGh, type GhRunner } from "../board/github.js";
+import { agentsDir } from "../braids/worktree-folders.js";
+import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
+import { inScope, itemAt, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live } from "./braids.js";
@@ -108,11 +111,12 @@ const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread 
  * What still works on the item, as `braid start` and the board read it: a running agent of it (a worker, reviewer or
  * sprinter), a running coordinator of a braid, an open PR (for a braid, its strands' too). A drop over these would leave
  * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`. `busy` is what is
- * known to be under way, `unread` each source that couldn't be read: what it hides is not "nothing under way".
+ * known to be under way, `unread` each source that couldn't be read and the threads T3 gave no answer for: what they hide is not
+ * "nothing under way". `note` names the unread threads of other items, which don't hold the drop.
  */
-async function underWay(root: string, id: string, src: Sources): Promise<{ busy: string[]; unread: string[] }> {
+async function underWay(root: string, id: string, src: Sources): Promise<{ readonly busy: string[]; readonly unread: string[]; readonly note: string }> {
   const number = id.slice(0, 4);
-  const w = await read(root, number, "drop", src);
+  const w = await read(root, number, "drop", { ...src, braidOf: number });
   const strand = id.includes("/");
   const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
   const unread: string[] = [];
@@ -121,6 +125,29 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ busy:
   }
   if (w.t3.status.state !== "ok") {
     unread.push(`T3 could not be read (${w.t3.status.reason})`);
+  }
+  // A thread T3 gave no answer for is unread too (0097/J), unless every sign of where it belongs names other items only: that one is just a note.
+  const own = (key: string): boolean => (strand ? key === id : inScope({ braid: number }, key));
+  // The signs: every record of it (its item, folder and branch) and, for a running thread in T3's list, its row's title, folder and branch.
+  const agents = agentsDir(root);
+  const records = loadReviews(root);
+  const at = (folder: string | null | undefined, branch: string | null | undefined): (string | null)[] => [itemAt(agents, folder ?? null)?.key ?? null, branch == null ? null : keyOfBranch(branch)];
+  const elsewhere = (thread: string): boolean => {
+    const rows = (w.t3.occupied ?? []).filter((o) => o.id === thread);
+    // A row that names no folder: T3's answer could have placed the thread in the item's checkout.
+    if (rows.some((o) => o.folder === null)) {
+      return false;
+    }
+    const signs = [
+      ...rows.flatMap((o) => [o.titled ?? null, ...at(o.folder, o.branch)]),
+      ...records.filter((r) => r.thread === thread).flatMap((r) => [r.id, ...at(r.folder ?? r.kept?.folder, r.branch)]),
+    ].filter((key) => key !== null);
+    return signs.length > 0 && !signs.some(own);
+  };
+  const silent = w.t3.unanswered ?? [];
+  const mine = silent.filter((thread) => !elsewhere(thread));
+  if (mine.length > 0) {
+    unread.push(`T3 could not read ${threadsNamed(mine)}`);
   }
   const busy: string[] = [];
   if (!strand && w.t3.coordinators?.has(number) === true) {
@@ -134,10 +161,10 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ busy:
       busy.push(`PR #${c.pr.number} of ${c.id} is open`);
     }
   }
-  return { busy, unread };
+  return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }) };
 }
 
-/** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
+/** The why of a drop, refused when it is empty, long, more than one line, or names a private detail (`checkPublicText`). */
 export function dropWhy(root: string, raw: string): string {
   const why = raw.trim();
   if (why === "") {
@@ -149,10 +176,7 @@ export function dropWhy(root: string, raw: string): string {
   if (why.length > WHY_LIMIT) {
     throw new UsageError(`--why is ${why.length} characters; keep it under ${WHY_LIMIT}; nothing was recorded`);
   }
-  // The record branch is public (as requests are): what `scrub` would take out of a reason can't go there.
-  if (scrub(why, localPrefixes(root, [])) !== why) {
-    throw new UsageError(`--why is published on ${REQUESTS_BRANCH}: leave out local paths, user and host names; nothing was recorded`);
-  }
+  checkPublicText(root, REQUESTS_BRANCH, [["--why", why]]);
   return why;
 }
 
@@ -182,8 +206,10 @@ export async function dropCommand(root: string, args: readonly string[], src: So
   if (f.status === "Dropped") {
     throw new UsageError(`${f.id} is already Dropped (braid list --dropped); nothing was recorded`);
   }
+  let note = "";
   if (!force) {
-    const { busy, unread } = await underWay(root, f.id, src);
+    const { busy, unread, note: said } = await underWay(root, f.id, src);
+    note = said;
     if (busy.length > 0) {
       throw new UsageError(`${f.id} has work under way: ${[...busy, ...unread].join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
     }
@@ -191,5 +217,6 @@ export async function dropCommand(root: string, args: readonly string[], src: So
       throw new UsageError(`${f.id} can't be checked for work under way: ${unread.join("; ")}; try again, or drop it anyway with --force; nothing was recorded`);
     }
   }
-  return recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
+  const said = recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
+  return { ...said, stderr: `${said.stderr}${note}` };
 }

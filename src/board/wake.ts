@@ -413,7 +413,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         lost: () => void going.delete(answer),
       };
       // On standard input: the answer reaches the thread as written.
-      const out: T3Result = await t3(root, ["thread", "send", thread, "-"], message, sent, check).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      const out: T3Result = await t3(root, ["thread", "send", thread, "-"], message, { sent, check }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
         // and until then it is asked again at each refresh.
@@ -486,9 +486,11 @@ export function waker(t3: NoticeRunner): Waker {
   const sent = new Set<string>();
   /** Sends one wake; false (and a warning) when it failed, or when the notice gate sends it later and then calls `after`. */
   const send = async (root: string, r: Request, message: string, warn: (line: string, once?: string) => void, after: () => Promise<void>): Promise<boolean> => {
-    const out = await t3(root, ["thread", "send", r.thread ?? "", message], undefined, async () => {
-      sent.add(r.code);
-      await after();
+    const out = await t3(root, ["thread", "send", r.thread ?? "", message], undefined, {
+      sent: async () => {
+        sent.add(r.code);
+        await after();
+      },
     });
     if (out.queued === true) {
       return false;

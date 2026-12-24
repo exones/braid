@@ -34,7 +34,10 @@ const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null &&
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const idOf = (t: Json): string | null => str(t["threadId"]);
 
-/** Every page of a list tool; `field` names the array. */
+/** The code of the error for a list that doesn't end in `MAX_PAGES`. */
+export const LIST_CUT_OFF = "list_cut_off";
+
+/** Every page of a list tool; `field` names the array. A list that doesn't end in `MAX_PAGES` throws: a part of it is no answer (0097/J). */
 async function pages(client: McpClient, tool: string, field: string, args: Readonly<Record<string, unknown>>): Promise<Json[]> {
   const out: Json[] = [];
   let cursor: unknown;
@@ -47,10 +50,10 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
     out.push(...(rows as unknown[]).map(obj).filter((r): r is Json => r !== null));
     cursor = page?.["nextCursor"];
     if (cursor === null || cursor === undefined) {
-      break;
+      return out;
     }
   }
-  return out;
+  throw new McpError("error", `T3 MCP tool ${tool}: the list didn't end after ${MAX_PAGES} pages`, LIST_CUT_OFF);
 }
 
 /** The live threads of every project, subagents included. */
@@ -64,6 +67,12 @@ export async function projectIdAt(client: McpClient, root: string): Promise<stri
   const folder = normPath(mainCheckout(root));
   return str((await pages(client, "t3_project_list", "projects", {})).find((p) => normPath(str(p["workspaceRoot"]) ?? "") === folder)?.["id"]);
 }
+
+/**
+ * Every thread of one project, settled or not, in any status, subagents included: the CLI's signed-in read. What `t3 thread list` pages too (it drops
+ * the subagents afterwards), so nothing `main` finds is missed: a live-only list leaves out a finished thread with a background task (0097/J).
+ */
+export const listProject = (client: McpClient, projectId: string): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { projectId, includeSubagents: true });
 
 /** Every thread of every project, subagents included, in any status. */
 export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });

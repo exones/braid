@@ -1,0 +1,59 @@
+---
+id: '0097/G'
+title: "braid clean says what it is doing and stops a stuck step"
+status: Planned
+labels: ["kind:story", "tier:M"]
+dependencies: ["0097/B"]
+order: 45
+---
+
+## Goal
+
+`braid clean` names the step it is on, and no step can hang it for half an hour: git calls and the record push have a time limit, and a folder delete that stops making progress is given up in a state the same command finishes. In another project a `clean --yes` printed nothing useful for over 30 minutes and was stopped with a worktree half deleted (leftover 5rby; the PM's choice of behaviour, 2026-12-22).
+
+Expected size: about 200 lines in 5 files.
+
+## Start here
+
+- `src/braids/remove-worktree.ts`: `removeWorktree`'s `attempt` runs `git worktree remove --force` through `gitSync`, with no limit; git reports no progress and deletes in its own order, so `.git` may go first or last. The half-deleted path (0097/B) deletes the folder, then its record, with `rmSync`.
+- `src/commands/clean.ts`: `progress("removing …")`, the `still reading, N s` line, the branch deletes, `recordMergedDone` (the push of the record).
+- 0097/B's report.md: every step after the T3 read, with its limit and output.
+- `src/braids/gitio.ts`: `gitSync`'s and the async runner's `timeout`.
+
+## Change
+
+- Every step prints what it does before it starts (reading T3, checking a folder, deleting a folder, deleting a branch, pushing the record), and the repeated line names that step instead of `still reading`.
+- Git reads and the push of the record get a time limit in line with 0097/A's; a step that hits it is named with its limit, and what it was about is kept.
+- A folder delete has no total limit. After about 2 minutes in which nothing more was deleted it stops, keeps the git record, and prints that the same command finishes it.
+- For that to be true, braid deletes the checked folder itself in a fixed order: the checks as today, then the folder's `.git` file, then the rest, then the record. A stop at any point after the checks then leaves the state 0097/B finishes. A worktree with submodules can't be finished that way today: keep `git worktree remove` for it, or say in report.md what was chosen and why.
+- `src/commands/clean.ts`: `memoT3` and `noting` pass the runner's options (`signal`) on; today they drop them, so a `t3` process already running isn't stopped when the T3 read hits its limit (0097/I's review).
+- Shared: `src/braids/remove-worktree.ts` (clean, and every other caller of `removeWorktree`).
+
+## Already decided
+
+- The PM (2026-12-22): the behaviour above; a better one may be proposed if the code says otherwise (stop with a proposal, don't build it).
+- What clean may remove doesn't change: `worktreeUnsafe`, `notLinkedWorktree` and the half-deleted checks of 0097/B stay as strict as they are.
+- 0088 (braid tidies up after itself in T3) takes leftovers m735 (a stopped removal that left `.git`) and cfys (folders whose record is gone), and also edits `src/commands/clean.ts`: smallest diff there.
+
+## Out of scope
+
+- m735 and cfys; the T3 read itself (0097/A, 0097/B), except that its running `t3` process is stopped at the limit.
+
+## Completion
+
+- [ ] Every step of a clean is named before it starts, and a slow one is repeated under its own name
+  Proof: tests with a slow fake for the T3 read, the folder delete, a branch delete and the record push each see that step's name; none sees `still reading` outside the T3 read.
+- [ ] A git call or record push that hangs ends at its limit, is named, and nothing it was about is lost
+  Proof: tests with a hanging git and a hanging push, limit shortened; the item's checkout, branch and record are still there after the hung read, and the next run finishes after the hung push.
+- [ ] A `t3` process still running when clean's T3 read hits its limit is stopped
+  Proof: a test with a T3 runner double that never answers sees its `signal` aborted at the shortened limit; it fails with today's wrappers.
+- [ ] A folder delete that keeps deleting is never stopped; one without progress stops after the limit, and the same command finishes it
+  Proof: tests on a temp repo: a slow delete that outlasts the limit completes; a stuck one stops with the message and the git record kept, and a second clean removes the folder, the record and the local branch. The stop is tried right after `.git` is deleted and in the middle of the folder.
+- [ ] No folder with work is deleted that clean keeps today
+  Proof: the existing tests of `remove-worktree.ts` and clean pass unchanged, except those that name the old progress text; a test shows `.git` is deleted only after every check passed.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

@@ -43,7 +43,7 @@ const subscribe = (l: () => void): (() => void) => {
 
 /** Every send, and a clock that runs while one is under way or about to leave. */
 export function useSends(): { sends: readonly Send[]; now: number; stage: (s: Send) => ReturnType<typeof stageOf> } {
-  const sends = useSyncExternalStore(subscribe, () => list);
+  const sends = useSyncExternalStore(subscribe, () => list, () => list);
   const [now, setNow] = useState(() => Date.now());
   const ticking = sends.some((s) => s.phase === "sending" || s.gone !== null);
   useEffect(() => {
@@ -98,7 +98,7 @@ function writeUnsent(edit: (now: readonly Kept[]) => readonly Kept[]): void {
   told();
 }
 
-export const useUnsent = (): readonly Kept[] => useSyncExternalStore(subscribe, unsent.list);
+export const useUnsent = (): readonly Kept[] => useSyncExternalStore(subscribe, unsent.list, unsent.list);
 export const unsentOf = (project: string, handle: string): Kept | undefined => unsent.list().find((u) => keyed(u) === sendKey(project, handle));
 export const keepText = (u: Kept): void => writeUnsent((now) => keepUnsent(now, u));
 export const discardText = (project: string, handle: string): void => writeUnsent((now) => dropUnsent(now, sendKey(project, handle)));
@@ -116,7 +116,7 @@ export interface Changing {
 
 let changing: Changing | null = null;
 
-export const useChanging = (): Changing | null => useSyncExternalStore(subscribe, () => changing);
+export const useChanging = (): Changing | null => useSyncExternalStore(subscribe, () => changing, () => changing);
 
 export function setChanging(next: Changing | null): void {
   changing = next;

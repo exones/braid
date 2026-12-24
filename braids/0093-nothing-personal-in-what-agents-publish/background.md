@@ -28,7 +28,7 @@ The agent redoing the search finds the identifiers on the machine (`hostname`, `
 
 ## Git history
 
-Git history isn't rewritten.
+Git history isn't rewritten here; whether to rewrite it is the user's separate, open decision.
 
 ## Related
 

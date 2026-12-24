@@ -7,7 +7,8 @@ import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
-import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isT3Request, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
+import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isT3Request, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, REQUESTS_BRANCH, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
+import { checkPublicText, type PublicField } from "../braids/private-text.js";
 import { loadBraids, type Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
 import { fetchBranchCached } from "../board/fetchcache.js";
@@ -31,6 +32,9 @@ import { recapCommand } from "./facts.js";
 import { programmeSnoozedLine } from "./snoozed-line.js";
 import { viewSnoozes, type SnoozesRead } from "../braids/snoozes.js";
 import type { BranchView } from "../braids/gitbranch.js";
+
+/** Refuses a command's texts that name a private detail, before anything is written (0093/B). A lone option letter names nothing, so it always passes. */
+const publicText = (root: string, fields: readonly PublicField[], nothing = "nothing changed"): void => checkPublicText(root, REQUESTS_BRANCH, fields, nothing);
 
 /** A push that didn't happen: the request is on the local branch, and the next write pushes it. */
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
@@ -281,6 +285,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   if (context === undefined) {
     throw new UsageError(needsContext("braid handover"));
   }
+  publicText(root, [["the context", context]], "nothing opened");
   const thread = threadOf(values) ?? hostThread(opts);
   const id = itemId(root, positionals[0], "braid handover");
   const route = addressee(root, values, id);
@@ -470,6 +475,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError("braid ask: the text of what is needed must not be empty");
   }
   const key = str(values, "key");
+  // `--done-when` and `--about` are checked forms (a number or a time), so they carry no words of the caller.
+  publicText(root, [["the text", text], ...(options ?? []).map((o, i): PublicField => [`option ${OPTION_LETTERS[i] ?? "?"}`, o]), ["the context", context], ["--key", key]], "nothing opened");
   // `--to self`: a timed wait (0075/G). The coordinator waits on purpose until a time; nobody is asked, and the board's time wake ends it.
   const self = str(values, "to") === "self";
   if (self && !doneWhen.startsWith("time:")) {
@@ -539,6 +546,7 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
     throw new UsageError("usage: braid forward <name|code>|<id> [--note <text>]");
   }
   const note = str(values, "note")?.replace(/\s+/g, " ").trim();
+  publicText(root, [["--note", note]]);
   const { id, open } = forwardTarget(root, positionals[0] ?? "");
   if (open === undefined) {
     throw new UsageError(`${id}: no open request to forward`);
@@ -817,6 +825,7 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
     throw new UsageError("braid answer: give the answer as text or with --file, not both");
   }
   const text = given === undefined ? answerText(values) : given === "" ? undefined : given;
+  publicText(root, [["the answer", text], ["--reason", reason]]);
   if ("none" in found) {
     return found.none;
   }
@@ -959,6 +968,7 @@ async function changeCommand(root: string, args: readonly string[], opts: Answer
   if (text === undefined || text === "") {
     throw new UsageError(`${command}: give the new answer; nothing changed`);
   }
+  publicText(root, [["the answer", text], ["--reason", reason]]);
   const code = idLike(raw) ? (digitCode(root, raw) ?? fail(`${command}: ${raw} is an item; give the request's name or code (yellow-bear-5asx, 5asx or q-5asx); nothing changed`)) : writtenCode(root, raw, "braid answer");
   const local = (): Request | undefined => loadRecord(root).requests.find((x) => x.code === code);
   let r = local();
@@ -1067,6 +1077,7 @@ export function withdrawCommand(root: string, args: readonly string[]): string {
   if (positionals.length !== 1 || why === undefined || why === "") {
     throw new UsageError("usage: braid withdraw <name|code>|<id>|pm/<slug> --why <reason> [--by coordinator|pm]");
   }
+  publicText(root, [["--why", why]]);
   const found = target(root, positionals[0] ?? "", values, "braid withdraw");
   if ("none" in found) {
     return found.none;
@@ -1145,6 +1156,7 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(`--by is coordinator or pm; got: ${by}`);
   }
   const why = rest[0] === undefined ? "" : oneLine(rest[0]);
+  publicText(root, [["the why", why]]);
   // Someone else may have moved it or closed it: who it is by, and what it was before, are read inside the write.
   let before: string | null = null;
   const done = addEvent(root, code, (was) => {

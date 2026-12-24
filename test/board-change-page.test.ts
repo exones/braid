@@ -14,6 +14,7 @@ const Questions: any = await load("../../dist/board/questions.js");
 const Change: any = await load("../../dist/board/change.js");
 const Facts: any = await load("../../dist/board/answerfacts.js");
 const Github: any = await load("../../dist/board/github.js");
+const Private: any = await load("../../dist/braids/private-text.js");
 
 const ASKER = "coord-thread-1111";
 const T3 = () => Promise.resolve({ status: 0, stdout: "{}", stderr: "" });
@@ -109,12 +110,18 @@ test("a full list of PRs that doesn't hold the item's says unknown, not that the
 });
 
 test("a refused changed or late answer stays in its box with the refusal, also after a reload", async () => {
-  // A refusal the board gives, as another check of the record will (0093/B), from a fake action; read as the page reads it.
-  const fake = () => Promise.reject(new Error("Answer: the text names a private detail; nothing changed"));
-  const { note } = sends.refusal(await fake().catch((e: Error) => e.message));
-  const typed = kept({ send: "ask Sam on the home machine", label: "ask Sam on the home machine" });
+  // The board's own refusal of a changed answer (0093/B): the text names this machine's user.
+  Private.namesForTest(["robinvale"]);
+  const t = setup();
+  await t.answer("A");
+  const act = Board.answerAction(() => new Map(), t.w.root, T3, undefined, undefined, { thread: async () => null });
+  const message: string = await act({ handle: t.handle, text: "ask robinvale", change: Rec.closing(t.record()).at }).then(() => "recorded", (e: Error) => e.message);
+  Private.namesForTest(undefined);
+  const { note } = sends.refusal(message);
+  const typed = kept({ send: "ask robinvale", label: "ask robinvale" });
   const after = Change.refusedUnsent(typed, note, null, "2026-12-01T10:00:00.000Z", new Date("2026-12-01T10:05:00.000Z"));
-  assert.deepEqual([after.send, after.refused], [typed.send, "the text names a private detail"]);
+  assert.equal(after.send, typed.send);
+  assert.match(after.refused, /^your answer would be published on braid-requests and name this machine's user or host name \(robinvale\)/);
   assert.deepEqual(sends.parseUnsent(JSON.stringify([after])), [after], "after a reload");
   // A newer answer is named instead.
   const newer: any = { closed: { at: "2026-12-01T10:04:00.000Z", by: "pm", event: "answered", text: "A. Half-up", reason: null }, outcome: null };
@@ -227,4 +234,22 @@ test("after a failed write the next one rereads the store first, and keeps this 
   a.change((now: any) => sends.keepUnsent(now, named("mine-dddd")));
   assert.deepEqual(a.list().map((u: any) => u.send).sort(), ["mine-dddd", "other-tab-cccc", "unwritten-bbbb"]);
   assert.deepEqual(sends.unsentStore(() => storage).list().map((u: any) => u.send).sort(), ["mine-dddd", "other-tab-cccc", "unwritten-bbbb"]);
+});
+
+test("a late card stays while its field is retyped: emptied, or passing through the answer the record shows", () => {
+  const closed = new Map([[KEY, { by: "user", answer: "keep", outcome: null }]]);
+  for (const send of ["", "keep", "keep it, but log it"]) {
+    const list = sends.keepUnsent([kept({ send: "keep it" })], kept({ send, editing: true }));
+    assert.equal(sends.lateOnes(list, new Set(), [], closed).length, 1, `"${send}"`);
+    assert.deepEqual(sends.arrivedTexts(list, closed), [], `"${send}"`);
+  }
+  // Sent, it is judged by the record again.
+  assert.equal(sends.lateOnes([kept({ send: "keep" })], new Set(), [], closed).length, 0);
+});
+
+test("the box holds what was typed here, else the kept text, else a refused send's: one rule", () => {
+  const refused = { project: "p", handle: "calm-otter-7k2m", press: "text", label: "refused words", started: 0, phase: "failed", note: "no", gone: null };
+  assert.equal(sends.boxText(null, refused, kept({ send: "typed since" })), "typed since");
+  assert.equal(sends.boxText(null, refused, kept({ send: "B", option: true })), "refused words");
+  assert.equal(sends.boxText("", refused, kept()), "");
 });

@@ -66,7 +66,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
     return null;
   }
   const now = new Date();
-  const keep = (value: string, label: string, option: boolean) => keepText({ project, handle, send: value, label, option, text: subject.text, options: subject.options, question: kept?.question ?? null, change: kept === undefined ? !late : kept.change === true });
+  const keep = (value: string, label: string, option: boolean, editing = false) => keepText({ project, handle, send: value, label, option, text: subject.text, options: subject.options, question: kept?.question ?? null, change: kept === undefined ? !late : kept.change === true, ...(editing ? { editing } : {}) });
   const press = async (value: string, label: string, option: boolean) => {
     if (facts === null || sending || value.trim() === "") {
       return;
@@ -203,7 +203,7 @@ export function ChangeCard({ project, handle, subject, late, refresh, onClose }:
             value={typed}
             maxLength={ANSWER_MAX}
             placeholder={fieldHint(subject.options.length, late)}
-            onChange={(e) => { setTyped(e.target.value); setSaid(null); keep(e.target.value, e.target.value.trim(), false); }}
+            onChange={(e) => { setTyped(e.target.value); setSaid(null); keep(e.target.value, e.target.value.trim(), false, late); }}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11 max-md:basis-full"
           />
         )}

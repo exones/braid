@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · a card that waits for a slot</title><link rel="stylesheet" href="pace.css"><script src="pace.js"></script></head><body>
+<h1>A card waiting for a slot, next to a held card</h1>
+<p>“Waiting for a slot” is braid's doing and ends by itself (violet, dashed). “Held” is your decision and stays until you release it (blue, solid).</p>
+<h2>A (recommended): the Queued lane, under its own heading “Waiting for a slot”</h2>
+<div class="lanes" id="a" style="width:900px"></div>
+<h2>B: the card stays in Working, with the same badge</h2>
+<div class="lanes" id="b" style="width:900px"></div>
+<h2>The card's details panel</h2>
+<div class="panel" style="width:640px"><div class="top"><b>0002/B Sample search</b></div>
+<p><span class="pill slot">⧗ waiting for a slot</span> <b>3rd in line</b> on Claude_Everix (over pace) · waiting 2 h</p>
+<p>Wants: a <b>reviewer</b> for its open PR · finishing · programme working-product (priority 1)</p>
+<p class="mut">Starts by itself: when a slot frees, the board wakes the coordinator that asked. After 12 h of waiting it goes first. To stop it from starting, hold the braid.</p></div>
+<p class="mut" style="width:900px">A braid that is both waiting and held shows only as held. When you release it, it is back in line with the wait it already had.</p>
+<script>
+const w = card("slot", "0002/B", "Sample search", ["<span class='pill slot'>⧗ waiting for a slot</span>", "3rd in line · waiting 2 h", "<span class='mut'>Claude_Everix · over pace · finishing</span>"]);
+const h = card("held", "0005", "Sample themes", ["<span class='pill held'>⏸ Held by you</span>", "since 09:10 “after the release”", "<button class='btn'>▶ Release</button>"]);
+const r = card("run", "0006/A", "Sample audit log", ["● worker · 25 min"]);
+a.innerHTML = lane("Working", r, 1) + lane("Queued", "<h4>Waiting for a slot</h4>" + w, 1) + lane("Held", h, 1);
+b.innerHTML = lane("Working", r + w, 2) + lane("Queued", "<p class='mut'>Only braids waiting for the PM.</p>", 0) + lane("Held", h, 1);
+</script></body></html>
