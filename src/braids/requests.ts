@@ -335,6 +335,7 @@ export const REQUESTS: BranchSpec = {
   what: "the requests record",
   noun: "request",
   merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : isHandoffPath(path) ? mergeHandoff(ours, theirs) : mergeRecord(path, ours, theirs)),
+  onDemand: (path) => isHandoffPath(path),
 };
 
 /** A hand-off's file on the record branch. */

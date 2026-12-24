@@ -299,7 +299,7 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 
 ### Hand-offs
 
-A coordinator's hand-off (0193/A) is a file on `braid-requests`, `handoffs/<number>/<UTC time>-<moment>.md` (`handoffs/0002/2026-12-24T101530Z-limit.md`), written by `braid handoff <number> --file` through the same writer, lock (`requests.lock`), fetch and push, so it never moves a PR's head. An item's checkpoint goes there too, with the moment `checkpoint`, while its PR waits for its merge: an open review request on the item, or an `accepted` event at the tip of the item's branch while it isn't Done. Commit messages read `docs(record): <number> hand-off` and `docs(record): <id> checkpoint`.
+A coordinator's hand-off (0193/A) is a file on `braid-requests`, `handoffs/<number>/<UTC time>-<moment>.md` (`handoffs/0002/2026-12-24T101530Z-limit.md`), written by `braid handoff <number> --file` through the same writer, lock (`requests.lock`), fetch and push, so it never moves a PR's head. An item's checkpoint goes there too, with the moment `checkpoint`, while its PR, or the PR of the branch checked out where it is logged, waits for its merge: an open review request, or an `accepted` event while the item isn't Done, at the head the branch still has on `origin`. Commit messages read `docs(record): <number> hand-off` and `docs(record): <id> checkpoint`.
 
 ```markdown
 # Hand-off 0002
@@ -314,8 +314,8 @@ A coordinator's hand-off (0193/A) is a file on `braid-requests`, `handoffs/<numb
 
 - braid writes the heading (`# Checkpoint 0002/A` for a checkpoint) and the four lines; the rest is the agent's text, refused when it is [private](#public-text). A refused text, or one whose write failed, is kept in `.braid/unsent/` until it is sent.
 - A name's time is at least a second after every hand-off there, so no file is overwritten and the one written last is the newest. Two machines that took one name while one was offline end up with one file that holds both texts.
-- The newest hand-off is the one with the latest time in its name, of this folder and of `braids/<number>-<slug>/handoffs/` where the braid lives (older ones, whose names have only minutes). A checkpoint is never the newest hand-off, since a worker may have written it; `braid handoff <number>` prints those left after the newest one below it.
-- Reading requests, lifecycle, holds and snoozes doesn't read these files, so one that is missing or odd changes nothing there.
+- The newest hand-off is the one with the latest time in its name, of this folder and of `braids/<number>-<slug>/handoffs/` where the braid lives (older ones, whose names have only minutes). A checkpoint is never the newest hand-off, since a worker may have written it; `braid handoff <number>` prints each item's newest one below the hand-off until the item is Done.
+- Reading or writing requests, lifecycle, holds and snoozes doesn't load these files' texts, so one that is missing or odd changes nothing there.
 
 ## The project list
 

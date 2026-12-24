@@ -6,8 +6,24 @@ import { CHECKPOINT, orKeep, sendHandoff, waitsForMerge } from "../braids/handof
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";
 import { GitError } from "../braids/numbers.js";
 import { loadBraids } from "../braids/store.js";
+import type { Options } from "./args.js";
 import { UsageError } from "./usage-error.js";
 import { find, parse, readText, str } from "./edit.js";
+
+/** The options of `braid log`. */
+export const LOG_OPTIONS: Options = {
+  thread: { type: "string" },
+  checkpoint: { type: "boolean" },
+  file: { type: "string" },
+  text: { type: "string" },
+  commit: { type: "boolean" },
+};
+
+/** The absolute path of the file `input` reads the text from; undefined for standard input or an argument. */
+export function textFile(values: Parameters<typeof readText>[0], cwd: string, positional: string | undefined): string | undefined {
+  const file = positional === "-" ? undefined : str(values, "file");
+  return file === undefined || file === "-" ? undefined : resolve(cwd, file);
+}
 
 /** The text from `--file`, `--text` or, for braid log, the one positional. */
 export function input(command: string, values: Parameters<typeof readText>[0], cwd: string, positional: string | undefined): string {
@@ -35,13 +51,7 @@ export function input(command: string, values: Parameters<typeof readText>[0], c
 }
 
 export function logEntry(root: string, cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
-  const { positionals, values } = parse("braid log", args, {
-    thread: { type: "string" },
-    checkpoint: { type: "boolean" },
-    file: { type: "string" },
-    text: { type: "string" },
-    commit: { type: "boolean" },
-  });
+  const { positionals, values } = parse("braid log", args, LOG_OPTIONS);
   if (positionals.length > 2) {
     throw new UsageError("braid log takes an id and one text (quote it)");
   }
@@ -49,20 +59,27 @@ export function logEntry(root: string, cwd: string, args: readonly string[], env
   const host = env["T3CODE_THREAD_ID"];
   const thread = str(values, "thread") ?? (host === undefined || threadShort(host) === null ? undefined : host);
   const short = threadShort(thread);
-  if (short === null) {
-    throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
+  const checkpoint = values["checkpoint"] === true;
+  const refused = new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
+  if (short === null && !checkpoint) {
+    throw refused;
   }
   const { item } = find(loadBraids(root), positionals[0], "braid log");
   const text = input("braid log", values, cwd, positionals[1]);
   const commit = values["commit"] === true;
-  const checkpoint = values["checkpoint"] === true;
   // A commit on the branch of a PR that waits for its merge moves its head and voids the review, the acceptance and the handover (0193/A).
   const id = item.brief.id;
+  const file = textFile(values, cwd, positionals[1]);
+  if (short === null) {
+    // The text may be piped, and its writer without room to write it again.
+    return orKeep(root, text, file, () => `braid log ${id} --checkpoint`, () => {
+      throw refused;
+    });
+  }
   const waits = checkpoint || commit ? waitsForMerge(root, id) : null;
   if (waits !== null && checkpoint) {
     const given = str(values, "thread");
-    const file = positionals[1] === "-" ? "-" : str(values, "file");
-    const said = orKeep(root, text, file === undefined || file === "-" ? undefined : resolve(cwd, file), `braid log ${id} --checkpoint${given === undefined ? "" : ` --thread ${given}`}`, () =>
+    const said = orKeep(root, text, file, () => `braid log ${id} --checkpoint${given === undefined ? "" : ` --thread ${given}`}`, () =>
       sendHandoff(root, { number: id.slice(0, 4), item: id, moment: CHECKPOINT, thread: thread ?? null, text, at: now() }),
     );
     return `${said}${waits}, so nothing was staged: commit nothing on its branch. braid handoff ${id.slice(0, 4)} prints it\n`;

@@ -2,9 +2,11 @@
 // the reviewed one: the acceptance, the handover and the merge still hold. Scratch repositories with a local bare remote and a fake GitHub.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { acceptCommand, brief, git, load, resetGithubMemory, scratch, TICKED, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -13,6 +15,7 @@ const Rec: any = await load("../../dist/braids/requests.js");
 const Holds: any = await load("../../dist/braids/holdrecord.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 const Branch: any = await load("../../dist/braids/gitbranch.js");
+const Gitio: any = await load("../../dist/braids/gitio.js");
 const Private: any = await load("../../dist/braids/private-text.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const { handoffCommand }: any = await load("../../dist/commands/handoff.js");
@@ -123,6 +126,28 @@ test("braid log while the PR waits: --commit is refused and says why, a plain en
   assert.match(plain(), /^Logged 0002: /);
 });
 
+test("a strand's log on the braid branch counts as that branch's: refused, or sent to the record, while the braid's final PR is handed over", async () => {
+  const f = await handedOver("0001");
+  const { root } = f.w;
+  const local = git(root, "rev-parse", "HEAD");
+  assert.throws(() => logEntry(root, root, ["0001/A", "Found: x", "--commit"], {}), /--commit refused, nothing changed: 0001's PR #7 is handed over /);
+  assert.match(logEntry(root, root, ["0001/A", "Done: x.", "--checkpoint"], {}), /^Checkpoint of 0001\/A: \S+ \(handoffs\/0001\/ on braid-requests, pushed\)\n0001's PR #7 is handed over [^]*nothing was staged/);
+  assert.equal(git(root, "rev-parse", "HEAD"), local);
+  assert.equal(git(root, "status", "--porcelain", "--", "braids"), "");
+  assert.equal(f.w.headOf(f.branch), f.head);
+});
+
+test("a handover whose head the branch has left no longer holds commits back, though its request is still open", async () => {
+  const f = await handedOver("0002");
+  const { root } = f.w;
+  assert.match(H.waitsForMerge(root, "0002"), /is handed over/);
+  // Pushed from another clone: this one hasn't fetched it.
+  f.w.workerCommit(f.branch, "code.txt", "a fix\n");
+  assert.ok(f.review() !== undefined, "the board hasn't ended it yet");
+  assert.equal(H.waitsForMerge(root, "0002"), null);
+  assert.match(logEntry(root, root, ["0002", "Done: the fix.", "--checkpoint"], {}), /^Logged 0002: .*\(staged, not committed\)\n$/);
+});
+
 test("a hand-off has its opening lines, names the previous one of either place, and its writer's thread can be read", () => {
   const w = world();
   w.workerCommit("braid/0002-story", "braids/0002-story/handoffs/2026-12-03T1630Z-daily.md", "older text\n");
@@ -163,7 +188,7 @@ test("braid handoff prints the newest of both places: only on the branch, only o
   assert.match(handoffCommand(w.root, ["1"]), /^Read from: braid-requests {2}handoffs\/0001\/2026-12-04T100000Z-hand-off\.md\n[^]*the goal's\n$/);
 });
 
-test("a checkpoint on the record is printed after the hand-off it is newer than, and is never the newest hand-off", async () => {
+test("each item's newest checkpoint is printed below the hand-off, a later one too, until the item is Done; it is never the newest hand-off", async () => {
   const f = await handedOver("0002");
   const { root } = f.w;
   const checkpoint = (iso: string, text: string) => at(iso, () => logEntry(root, root, ["0002", text, "--checkpoint", "--thread", WORKER], {}));
@@ -176,6 +201,12 @@ test("a checkpoint on the record is printed after the hand-off it is newer than,
   const out = handoffCommand(root, ["0002"]);
   assert.match(out, /^Read from: \S+ {2}\S+-limit\.md\n[^]*the hand-off\n\nRead from: \S+ {2}\S+-checkpoint\.md\n[^]*- Previous hand-off: 2026-12-24T100000Z-limit\.md\n[^]*Done: late\.\n$/);
   assert.doesNotMatch(out, /Done: early/);
+  // The coordinator's later hand-off doesn't hide what the worker goes on from.
+  at("2026-12-24T12:00:00.000Z", () => write(root, "0002", "a later hand-off\n", "--moment", "daily"));
+  assert.match(handoffCommand(root, ["0002"]), /^Read from: \S+ {2}\S+-daily\.md\n[^]*a later hand-off\n\nRead from: \S+ {2}\S+-checkpoint\.md\n[^]*Done: late\.\n$/);
+  resetGithubMemory();
+  await acceptCommand(root, ["0002", "--head", f.head, "--merge"], f.w.opts);
+  assert.doesNotMatch(handoffCommand(root, ["0002"]), /# Checkpoint/);
 });
 
 test("two hand-offs in the same minute, or from two machines, are both kept", () => {
@@ -230,6 +261,89 @@ test("a private text is refused with its words, kept in a local file, and the pr
     assert.equal(existsSync(kept), false, "a sent text isn't kept");
   }
   assert.equal(w.headOf(f.branch), f.head);
+});
+
+test("the printed command leaves out what was refused, and a --thread refused before the command runs keeps the piped text too", async () => {
+  const f = await handedOver("0002");
+  const { root } = f.w;
+  const messageOf = (fn: () => unknown): string => {
+    try {
+      fn();
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return assert.fail("not refused");
+  };
+  const sends = (said: string, command: string): void => {
+    const [, name = "", args = "", kept = ""] = /send it with: braid (handoff|log) (.+) --file "(.+)"\s*$/.exec(said) ?? assert.fail(said);
+    assert.equal(`${name} ${args}`, command);
+    const again = [...args.split(" "), "--file", kept];
+    assert.match(name === "handoff" ? handoffCommand(root, again, root, {}) : logEntry(root, root, again, {}), /, pushed\)/);
+    assert.equal(existsSync(kept), false);
+  };
+  for (const moment of ["after A", "checkpoint", "robinvale"]) {
+    sends(messageOf(() => write(root, "0002", "text\n", "--moment", moment, "--thread", COORDINATOR)), `handoff 0002 --thread ${COORDINATOR}`);
+  }
+  sends(messageOf(() => write(root, "0002", "text\n", "--moment", "limit", "--thread", "abc")), "handoff 0002 --moment limit");
+  sends(messageOf(() => write(root, "0001/A", "text\n")), "handoff 0001");
+  sends(messageOf(() => logEntry(root, root, ["0002", "text", "--checkpoint", "--thread", "abc"], {})), "log 0002 --checkpoint");
+
+  // The real CLI with its text piped: the private --thread is refused before the command is loaded, and before T3 is asked.
+  const home = join(scratch, "home");
+  mkdirSync(home, { recursive: true });
+  const cli = (...args: string[]) => spawnSync(process.execPath, [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), ...args], { cwd: root, encoding: "utf8", input: "piped text\n", env: { ...process.env, HOME: home, USERPROFILE: home } });
+  const cases: [string[], string][] = [
+    [["handoff", "0002", "--moment", "limit", "--file", "-", "--thread", "thread-10.0.0.12"], "handoff 0002 --moment limit"],
+    [["log", "0002", "-", "--checkpoint", "--thread", "thread-10.0.0.12"], "log 0002 --checkpoint"],
+  ];
+  for (const [args, command] of cases) {
+    const r = cli(...args);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /an IP address \(10\.0\.0\.12\)/);
+    const kept = /The text is kept in (.+?); fix it/.exec(r.stderr)?.[1] ?? assert.fail(r.stderr);
+    assert.equal(readFileSync(kept, "utf8"), "piped text\n");
+    sends(r.stderr, command);
+  }
+});
+
+test("braid handoff says when the record couldn't be fetched or read, and what it read instead", () => {
+  const w = world();
+  w.workerCommit("braid/0002-story", "braids/0002-story/handoffs/2026-12-03T1630Z-daily.md", "from the branch\n");
+  git(w.root, "fetch", "-q", "origin");
+  at("2026-12-04T10:00:00.000Z", () => write(w.root, "0002", "from the record\n"));
+  assert.match(handoffCommand(w.root, ["0002"]), /^Read from: braid-requests /, "no note when both were read");
+  git(w.root, "remote", "set-url", "origin", join(w.root, "no-such-remote"));
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-requests couldn't be fetched \(.+\); read from its copy here and .+, and a newer hand-off may exist\nRead from: braid-requests [^]*from the record\n$/);
+  // The branch's ref names something that is no commit.
+  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
+  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-requests"), `${git(w.root, "hash-object", "-w", "BRAID.md")}\n`);
+  assert.match(handoffCommand(w.root, ["0002"]), /^note: braid-requests can't be read \([^]+\); only braids\/0002-story\/handoffs\/ on .+ was read, and a newer hand-off may exist\nRead from: [^]*from the branch\n$/);
+});
+
+test("reads and writes of the record load no hand-off's text; a write that asks for one gets it", async () => {
+  const w = world();
+  write(w.root, "0002", "a long text\n", "--moment", "limit");
+  const calls: string[] = [];
+  const texts: string[] = [];
+  Gitio.spyOnGit((args: readonly string[]) => void calls.push(args.join(" ")));
+  Gitio.setReadRun(true);
+  try {
+    assert.equal(Rec.loadRecord(w.root).requests.length, 0);
+    assert.equal(Life.loadLifecycle(w.root).size, 0);
+    Gitio.setReadRun(false);
+    await Branch.lockedBranchAsync(w.root, Rec.REQUESTS, () =>
+      Branch.writeBranchUnlockedAsync(w.root, Rec.REQUESTS, (view: any) => {
+        texts.push(view.read(view.paths().find((p: string) => p.startsWith("handoffs/0002/"))));
+        return { files: new Map([["handoffs/0002/note.md", "x\n"]]), message: "a write" };
+      }),
+    );
+  } finally {
+    Gitio.setReadRun(false);
+    Gitio.spyOnGit(undefined);
+  }
+  assert.match(texts[0] ?? "", /a long text$/);
+  assert.ok(calls.length > 0);
+  assert.deepEqual(calls.filter((c) => c === "cat-file --batch"), [], "the record holds nothing but the hand-off, so nothing was loaded");
 });
 
 test("offline, or when the push is refused, the hand-off stays on the local record branch, the output says so, and the next write pushes it", () => {

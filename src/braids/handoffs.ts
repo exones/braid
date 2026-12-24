@@ -6,8 +6,9 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../commands/usage-error.js";
-import { braidBranches, loadKnownBraids, treeOf } from "./branches.js";
-import { currentFiles, fetchBranch, readBlobs, writeBranch } from "./gitbranch.js";
+import { BRAID_BRANCH, braidBranches, loadKnownBraids, STRAND_BRANCH, treeOf } from "./branches.js";
+import { currentFiles, fetchBranch, readBlobs, REMOTE, writeBranch } from "./gitbranch.js";
+import { gitSync } from "./gitio.js";
 import { doneOn, loadLifecycle } from "./lifecycle.js";
 import { checkPublicText, checkThreadText } from "./private-text.js";
 import { handleOf, HANDOFFS_FOLDER, loadRequests, REQUESTS, REQUESTS_BRANCH } from "./requests.js";
@@ -49,16 +50,17 @@ export function handoffThread(h: Handoff): string | null {
 /** The folder of a braid's hand-offs on the record branch, with its last slash. */
 const folderOf = (number: string): string => `${HANDOFFS_FOLDER}/${number}/`;
 
-/** Every hand-off and checkpoint of the braid on the record branch, oldest first, from the local refs. A record that can't be read has none. */
-function recorded(root: string, number: string): Handoff[] {
+/** Every hand-off and checkpoint of the braid on the record branch, oldest first, from the local refs; `unread`: why the record can't be read, and then there are none. */
+function recorded(root: string, number: string): { readonly all: Handoff[]; readonly unread: string | null } {
   const folder = folderOf(number);
   try {
-    return [...currentFiles(root, REQUESTS)]
+    const all = [...currentFiles(root, REQUESTS)]
       .filter(([path]) => path.startsWith(folder) && path.endsWith(".md"))
       .map(([path, blob]) => ({ name: path.slice(folder.length), path, from: REQUESTS_BRANCH, text: () => readBlobs(root, [blob])[0] ?? "(this file can't be read)\n" }))
       .sort((a, b) => byTime(a.name, b.name));
-  } catch {
-    return [];
+    return { all, unread: null };
+  } catch (error) {
+    return { all: [], unread: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -75,13 +77,33 @@ function onBranch(root: string, braid: Braid | undefined): Handoff | null {
   return name === undefined ? null : { name, path: `${folder}/${name}`, from: braid.source?.branch ?? "working tree", text: () => tree.read(`${folder}/${name}`) ?? "" };
 }
 
-/** The newest hand-off of both places, and the checkpoints on the record written after it, oldest first; `braid` undefined: not known here. */
-export function readHandoffs(root: string, number: string): { readonly braid: Braid | undefined; readonly newest: Handoff | null; readonly checkpoints: readonly Handoff[] } {
+/** Each item's newest checkpoint on the record, oldest first, whatever hand-off came later: the item goes on from it. One of an item that is Done is left out. */
+function checkpointsIn(root: string, all: readonly Handoff[]): Handoff[] {
+  const checkpoints = all.filter((h) => isCheckpoint(h.name));
+  if (checkpoints.length === 0) {
+    return [];
+  }
+  const life = loadLifecycle(root);
+  const seen = new Set<string>();
+  return checkpoints
+    .reverse()
+    .filter((h) => {
+      // Two in one file when two offline machines took one name.
+      const items = [...h.text().matchAll(/^# Checkpoint (\d{4}(?:\/[A-Z]{1,2})?)$/gm)].map((m) => m[1] ?? "");
+      const fresh = items.filter((id) => !seen.has(id));
+      items.forEach((id) => seen.add(id));
+      return fresh.some((id) => !doneOn(life.get(id)));
+    })
+    .reverse();
+}
+
+/** The newest hand-off of both places and each item's newest checkpoint; `braid` undefined: not known here; `unread`: why the record can't be read, so only the braid's own files were. */
+export function readHandoffs(root: string, number: string): { readonly braid: Braid | undefined; readonly newest: Handoff | null; readonly checkpoints: () => readonly Handoff[]; readonly unread: string | null } {
   const braid = braidOf(root, number);
-  const all = recorded(root, number);
+  const { all, unread } = recorded(root, number);
   const old = onBranch(root, braid);
   const newest = [...(old === null ? [] : [old]), ...all.filter((h) => !isCheckpoint(h.name))].sort((a, b) => byTime(a.name, b.name)).at(-1) ?? null;
-  return { braid, newest, checkpoints: all.filter((h) => isCheckpoint(h.name) && (newest === null || byTime(h.name, newest.name) > 0)) };
+  return { braid, newest, checkpoints: () => checkpointsIn(root, all), unread };
 }
 
 /** The braid's newest hand-off, as `braid handoff` finds it, checkpoints left out; null when it has none. `handoffThread` says who wrote it. */
@@ -161,7 +183,7 @@ function keepText(root: string, text: string, file: string | undefined): string 
  * it again (`again`, without its `--file`): the agent that wrote it may have no room left to write it twice. `file`: the absolute path
  * the text was read from, if any; one of the kept files is removed once its text is sent.
  */
-export function orKeep(root: string, text: string, file: string | undefined, again: string, send: () => string): string {
+export function orKeep(root: string, text: string, file: string | undefined, again: () => string, send: () => string): string {
   let said: string;
   try {
     said = send();
@@ -170,7 +192,7 @@ export function orKeep(root: string, text: string, file: string | undefined, aga
       let kept: string;
       try {
         const path = keepText(root, text, file);
-        kept = `The text is kept in ${path}; fix it there and send it with: ${again} --file "${path}"`;
+        kept = `The text is kept in ${path}; fix it there and send it with: ${again()} --file "${path}"`;
       } catch (failed) {
         kept = `The text could not be kept in a local file either (${failed instanceof Error ? failed.message : String(failed)})`;
       }
@@ -184,26 +206,47 @@ export function orKeep(root: string, text: string, file: string | undefined, aga
   return said;
 }
 
+/** The item whose branch is checked out here: a commit would land on it; null on any other branch. */
+function itemHere(root: string): string | null {
+  const branch = (gitSync(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout ?? "").trim();
+  const strand = STRAND_BRANCH.exec(branch);
+  return strand !== null ? `${strand[1]}/${strand[2]}` : (BRAID_BRANCH.exec(branch)?.[1] ?? null);
+}
+
+/** `waitsForMerge` of one item, from the record as it is here. */
+function waits(root: string, id: string): string | null {
+  const reviews = loadRequests(root).filter((r) => r.kind === "review" && r.id === id);
+  const life = loadLifecycle(root).get(id);
+  const accepted = life === undefined || doneOn(life) ? [] : life.events.flatMap((e) => (e.kind === "accepted" && e.head !== "" ? [e.head.toLowerCase()] : []));
+  if (reviews.length === 0 && accepted.length === 0) {
+    return null;
+  }
+  const [number = "", letter = null] = id.split("/");
+  // The PR's head is origin's branch: a fix pushed from another clone moved it. Offline, what is here.
+  gitSync(root, ["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/braid/${number}*:refs/remotes/${REMOTE}/braid/${number}*`]);
+  const refs = braidBranches(root, number).filter((b) => b.letter === letter);
+  const pushed = refs.filter((b) => b.branch.startsWith(`${REMOTE}/`));
+  const tips = (pushed.length > 0 ? pushed : refs).map((b) => b.commit);
+  // A handover whose head the branch has left is void, though the board may not have ended it yet: a fix round commits as ever.
+  const review = reviews.find((r) => r.head === undefined || tips.length === 0 || tips.includes(r.head));
+  if (review !== undefined) {
+    return `${id}'s PR${review.pr === undefined ? "" : ` #${review.pr}`} is handed over (${handleOf(review)})`;
+  }
+  const head = accepted.findLast((h) => tips.some((t) => t.startsWith(h)));
+  return head === undefined ? null : `${id} is accepted at ${head.slice(0, 7)} and waits for its merge`;
+}
+
 /**
- * Why nothing may be committed for the item now: its PR waits for its merge, so a commit would void the review and the handover. Judged
- * from the record (fetched) and Git only: an open review request on the item, or an `accepted` event at the tip of the item's branch,
- * here or on origin, while the record doesn't say Done. Null: no such PR, or the record can't be read.
+ * Why nothing may be committed for the item now: its PR, or the PR of the branch checked out here (a strand's log on the braid branch
+ * lands in the braid's final PR), waits for its merge, so a commit would void the review and the handover. Judged from the record
+ * and Git only, both fetched: an open review request, or an `accepted` event while the record doesn't say Done, at the head the item's
+ * branch still has. Null: no such PR, or the record can't be read.
  */
 export function waitsForMerge(root: string, id: string): string | null {
   try {
     fetchBranch(root, REQUESTS);
-    const review = loadRequests(root).find((r) => r.kind === "review" && r.id === id);
-    if (review !== undefined) {
-      return `${id}'s PR${review.pr === undefined ? "" : ` #${review.pr}`} is handed over (${handleOf(review)})`;
-    }
-    const life = loadLifecycle(root).get(id);
-    if (life === undefined || doneOn(life)) {
-      return null;
-    }
-    const [number = "", letter = null] = id.split("/");
-    const tips = braidBranches(root, number).filter((b) => b.letter === letter).map((b) => b.commit);
-    const head = life.events.flatMap((e) => (e.kind === "accepted" && e.head !== "" ? [e.head.toLowerCase()] : [])).findLast((h) => tips.some((t) => t.startsWith(h)));
-    return head === undefined ? null : `${id} is accepted at ${head.slice(0, 7)} and waits for its merge`;
+    const here = itemHere(root);
+    return waits(root, id) ?? (here === null || here === id ? null : waits(root, here));
   } catch {
     return null;
   }
