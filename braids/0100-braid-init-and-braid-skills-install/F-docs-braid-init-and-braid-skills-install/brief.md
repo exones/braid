@@ -3,7 +3,7 @@ id: '0100/F'
 title: "Docs: braid init and braid skills install"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0100/A', '0100/B', '0100/C', '0100/D', '0100/E']
+dependencies: ['0100/A', '0100/B', '0100/C', '0100/D', '0100/E', '0100/G']
 order: 60
 ---
 
