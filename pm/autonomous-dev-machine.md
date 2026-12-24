@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/U and 0100/D run; then 0135, 0101 (once 0100 is in main); the usage reading is stuck since 09:05"
+next: "0097/U and 0100/F run; then 0100's final PR: live check, the user's merge; then 0135 and 0101"
 digest: "16:20 · #706 and #778 in main and installed · 2 running (0097, 0100) · 7 queued"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1332,3 +1332,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 16:15: the user merged #778 (0097/R, the faster commands) from the board at e7515fbd: main f2293af1, installed here (way back: -Ref 7399a367), no skill changes. requests, status and doctor, not run in the live checks, work on the installed version (exit 0). 0097 restarted: main back into its branch, then 0097/E. 0100 merges main at its next clean point; the sfil-v5 PM told. The Claude usage reading is still stuck at 09:05.
 - 2026-12-24 16:15: the user: "Let's try capping sfil and braid with 2 and 2": the limits stay 2 here and 2 for sfil-v5 (both plans say limit: 2, checked); the other programmes stay held.
 - 2026-12-24 16:21: the user: "A": 0101 (Versions and updates) goes in the line right after 0135. It starts only when 0100 is in main; until then the line goes past it to 0193.
+- 2026-12-24 17:25: 0100/D (#798) merged into its braid branch with #778 joined in; restarted for 0100/F (docs), then the final PR. Its live check must try braid doctor and the launch check against a real T3 and gh as far as they only read. Reports from sfil-v5's threads, all noted: jcc4 (finished fixes counted as in flight when the main checkout is behind), nyg9 (a braid can't be Done when a strand merged into main last; a closing PR worked for its 0018), u2fb (braid log: command line too long), 8tt4 and 7fgh (review launch for a follow-up PR).
