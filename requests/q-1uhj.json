@@ -1,0 +1,21 @@
+{
+  "code": "q-1uhj",
+  "item": "0100",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off 2026-12-24T162513Z-after-D.md; a fresh session is needed. Braid 0100 (braid init and braid skills install): strand 0100/D (braid doctor and the checks before a start) is merged into the braid branch with PR #798; the last strand, 0100/F (Docs: braid init and braid skills install), starts from the fresh session.",
+  "words": "quick magnet",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T16:25:19.699Z",
+      "by": "coordinator"
+    }
+  ]
+}
