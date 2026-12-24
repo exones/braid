@@ -34,6 +34,8 @@ for (const l of labels) {
   const values = { loop: whole?.p99 };
   results[l] = values;
   console.log(`  loop over the window: p99 ${whole?.p99} ms max ${whole?.max} ms; per minute p99 ${range(minutes.map((m) => Math.round(m.loop.p99 - 20)))}, minutes at 200 or more: ${minutes.filter((m) => m.loop.p99 - 20 >= 200).length} of ${minutes.length}`);
+  const perStart = minutes.reduce((n, m) => n + m.spawns.ms, 0) / Math.max(1, minutes.reduce((n, m) => n + m.spawns.n, 0));
+  console.log(`  one start on the loop: ${perStart.toFixed(1)} ms (mean of the window)`);
   console.log(`  spawns from the loop: ${range(minutes.map((m) => m.spawns.n))} a minute, ${range(minutes.map((m) => m.spawns.ms))} ms a minute; synchronous: ${minutes.reduce((n, m) => n + m.spawns.sync, 0)}`);
   for (const path of [...new Set(answers.map((a) => a.path))]) {
     const v = answers.filter((a) => a.path === path);

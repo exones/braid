@@ -125,7 +125,7 @@ function project(spec, index) {
   const folder = (b, s) => `braids/${b.number}-${b.slug}${s === undefined ? "" : `/${s.letter}-${s.slug}`}`;
   const main = stream();
   main.commit("refs/heads/main", start - DAY, "chore: start", [
-    ["BRAID.md", "---\ngate: npm test\nmain: main\nautonomy: steady\nlimits:\n  handoff-context: 190000\n---\n\n# braid for braid agents\n"],
+    ["BRAID.md", "---\ngate: npm test\nmain: main\nci:\n  checks: [verify (ubuntu-latest), verify (windows-latest)]\nautonomy: steady\nlimits:\n  handoff-context: 190000\nmodels:\n  coordinator: claude / made-up / effort=medium\n  worker: claude / made-up / effort=medium\n  reviewer: claude / made-up / effort=medium\n  researcher: claude / made-up / effort=medium\n---\n\n# braid for braid agents\n"],
     ["AGENTS.md", prose(4000)],
     [".gitignore", ".braid/\nbraids/**/temp/\n"],
   ]);
@@ -301,12 +301,14 @@ function project(spec, index) {
   return { name: spec.name, copy: root, bare, programme: `${spec.name}-program`, threads };
 }
 
-// A made-up trace database with the build's own schema: 30 days of calls, events and messages for the Metrics page.
+// A made-up trace database with the build's own schema: 30 days of calls and events for the Metrics page. Its times end now, not at END:
+// the page reads the last 7 days. The first project's programme is the most recently active one, so the page shows the largest.
 async function trace(made, home) {
   const { openTrace } = await import(pathToFileURL(resolve(dist, "trace/db.js")).href);
   const file = join(home, "trace.sqlite");
   const db = openTrace(file, new Date(END));
   db.exec("BEGIN");
+  const now = Date.now();
   const thread = db.prepare("INSERT INTO threads (thread, sessions, project, programme, braid, strand, role, provider, model, settings, title, tied, first_seen, last_seen) VALUES (?, '', ?, ?, ?, ?, ?, 'claude', ?, '', ?, 'launch', ?, ?)");
   const call = db.prepare("INSERT INTO calls (id, source, granularity, session, agent, thread, project, model, at, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, context) VALUES (?, 'claude', 'call', ?, NULL, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)");
   const event = db.prepare("INSERT INTO events (at, project, programme, braid, strand, kind, actor_thread, duration_ms, exit_code) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0)");
@@ -315,23 +317,31 @@ async function trace(made, home) {
   for (const m of made) {
     for (const t of m.threads) {
       const [braid, strand] = t.id.split("/");
-      thread.run(t.thread, m.name, m.programme, braid, strand ?? null, t.role, pick(models), `${m.name} ${t.id}`, Date.parse(t.at), END);
+      thread.run(t.thread, m.name, m.programme, braid, strand ?? null, t.role, pick(models), `${m.name} ${t.id}`, now - 30 * DAY, m === made[0] ? now : now - 3_600_000);
       all.push({ ...t, m, braid });
     }
   }
   const calls = Math.max(50, Math.round(120_000 * scale));
   for (let i = 0; i < calls; i++) {
     const t = pick(all);
-    const at = END - int(30 * DAY);
+    const at = now - int(30 * DAY);
     call.run(`c${i}`, t.thread.slice(-12), t.thread, t.m.name, pick(models), at, int(4000), int(90_000), int(6000), int(3000), int(150_000));
   }
   for (let i = 0; i < calls / 20; i++) {
     const t = pick(all);
-    event.run(END - int(30 * DAY), t.m.name, t.m.programme, t.braid, pick(["start", "accept", "ask", "answer"]), t.thread, int(9000));
+    event.run(now - int(30 * DAY), t.m.name, t.m.programme, t.braid, pick(["start", "accept", "ask", "answer"]), t.thread, int(9000));
   }
   db.exec("COMMIT");
   db.close();
-  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: file, keepDays: 3650, since: iso(END - 90 * DAY) }));
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: file, keepDays: 3650, since: iso(now - 90 * DAY) }));
+  // The page the probe asks for, made once here: a page with no rows would measure nothing.
+  const { metricsView } = await import(pathToFileURL(resolve(dist, "board/metrics.js")).href);
+  const view = metricsView(null, 7, home, new Date(), { facts: { items: [], itemsNote: "" } });
+  const filled = { programme: view.programme, braids: view.braids.length, days: view.days.filter((d) => d.total > 0).length, roles: view.roles.length, bytes: JSON.stringify(view).length };
+  console.log(`metrics page: ${JSON.stringify(filled)}`);
+  if (view.programme !== made[0].programme || filled.braids === 0 || filled.days < 7) {
+    throw new Error("the Metrics page of the data isn't filled");
+  }
 }
 
 rmSync(join(work, "template"), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });

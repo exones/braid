@@ -1,5 +1,7 @@
 # The load run of 0097/S (report.md). Lives in `.github/workflows/` only on the throwaway branch `tmp/0097-S-load`, never merged; this
 # copy is kept to repeat it. MODE: trial (two short runs), bad (the known bad case), full (the bad case, then A, B, A, B).
+# Two jobs: `main` (decides) and `scan` (A, B, A, B again with Windows Defender's file scanning on, only if that changes what a start
+# costs; informs, decides nothing).
 name: 0097-S load
 
 on:
@@ -15,10 +17,16 @@ defaults:
 
 jobs:
   load:
+    name: ${{ matrix.job }}
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [main, scan]
     runs-on: windows-latest
     timeout-minutes: 330
     env:
-      MODE: trial
+      MODE: full
+      JOB: ${{ matrix.job }}
       SIDE_A: 8c34ba2735dc6a703bb3694afd6e5cffadc75b8b
       SIDE_B: 326a163cebe4b453ba38fd36dd80d8d92fdf2968
       BRAID: braids/0097-the-board-never-waits-on-git-or-t3
@@ -68,7 +76,45 @@ jobs:
           node "$env:BRAID\S-the-board-under-load-measured-on-a\run\data.mjs" $env:WORK --dist "$env:WORK\A\dist"
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Process start cost, and file scanning in the scan job
+        run: |
+          $run = "$env:BRAID\S-the-board-under-load-measured-on-a\run"
+          function Get-Scan {
+            $s = Get-MpComputerStatus
+            $p = Get-MpPreference
+            "defender: realtime $($s.RealTimeProtectionEnabled), antivirus $($s.AntivirusEnabled), excluded paths $(@($p.ExclusionPath) -join ';'), excluded processes $(@($p.ExclusionProcess) -join ';')"
+          }
+          function Measure-Start($label) {
+            $line = node "$run\startcost.mjs" $label
+            $line | Tee-Object -FilePath "$env:WORK\runs\startcost.txt" -Append | Out-Host
+            ($line -replace '^[^{]*', '' | ConvertFrom-Json).git.median
+          }
+          Get-Scan | Tee-Object -FilePath "$env:WORK\runs\startcost.txt" -Append
+          $off = Measure-Start 'as the runner comes'
+          "RUN=1" >> $env:GITHUB_ENV
+          if ($env:JOB -eq 'scan') {
+            try {
+              # Scanning of files: the real-time protection, and no excluded folder or process.
+              Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false
+              $p = Get-MpPreference
+              if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }
+              if ($p.ExclusionProcess) { Remove-MpPreference -ExclusionProcess $p.ExclusionProcess }
+              Start-Sleep -Seconds 30
+            } catch { "switching on failed: $_" | Tee-Object -FilePath "$env:WORK\runs\startcost.txt" -Append }
+            Get-Scan | Tee-Object -FilePath "$env:WORK\runs\startcost.txt" -Append
+            $on = Measure-Start 'file scanning on'
+            # The rule, fixed before the run (report.md): run only if the median start of git takes at least 1.5 times as long.
+            if (-not (Get-MpComputerStatus).RealTimeProtectionEnabled -or $on -lt 1.5 * $off) {
+              "RUN=0" >> $env:GITHUB_ENV
+              "no second comparison: median git start $off ms off, $on ms on" | Tee-Object -FilePath "$env:WORK\runs\startcost.txt" -Append
+            }
+          }
+          "``````" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$env:WORK\runs\startcost.txt" >> $env:GITHUB_STEP_SUMMARY
+          "``````" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Runs
+        if: env.RUN == '1'
         run: |
           $run = "$env:BRAID\S-the-board-under-load-measured-on-a\run"
           function Invoke-Load($side, $label, $settle, $measured, $block) {
@@ -83,9 +129,9 @@ jobs:
           } elseif ($env:MODE -eq 'bad') {
             Invoke-Load A bad 1 4 2000; $labels = @('bad')
           } else {
-            Invoke-Load A bad 1 4 2000
+            if ($env:JOB -eq 'main') { Invoke-Load A bad 1 4 2000; $labels = @('bad') }
             foreach ($l in 'A1', 'B1', 'A2', 'B2') { Invoke-Load $l.Substring(0, 1) $l 4 15 }
-            $labels = 'bad', 'A1', 'B1', 'A2', 'B2'
+            $labels += 'A1', 'B1', 'A2', 'B2'
           }
           node "$run\sum.mjs" $env:WORK @labels | Tee-Object -FilePath "$env:WORK\runs\summary.txt"
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -97,6 +143,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: load-runs
+          name: load-runs-${{ matrix.job }}
           path: ${{ env.WORK }}/runs/
           if-no-files-found: warn
