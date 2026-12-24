@@ -7,8 +7,8 @@ limit: 4
 state: running
 hold:
 
-next: "07:00: recap with #785, #781, noisy-camel-i76n; after #785 tell 0097; then #706"
-digest: "05:10 · 15 PRs merged since 22:00 · installed 428c2fc4 · 8 running · 1 queued · 0 held · 0 wait for the user"
+next: "the user: merge #785, #706, #781, three choices; after #785 tell 0097, after #706 0100 and 0190; install"
+digest: "07:02 · 15 PRs merged overnight · 4 running, 1 waiting for the merge · 5 queued · 0 held · 6 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -49,7 +49,7 @@ rows:
   - P36 | 0094 | Repeated agent steps done by code | planned
   - P37 | 0095 | A run wrapper that wakes its thread | planned
   - P38 | 0096 | Question groups | planned
-  - P39 | 0089 | A one-page website for braid | running
+  - P39 | 0089 | A one-page website for braid | queued
   - P40 | 0102 | Release candidate | planned
   - P41 | 0090 | Agents keep a running log and back their claims | done
   - P42 | 0091 | Checks in code for logs and evidence | done
@@ -65,7 +65,7 @@ rows:
   - P52 | 0132 | Metrics: what the work costs and how it flows | done
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | done
-  - P55 | 0135 | Work at the pace of the usage (at release: align D5/D14 and pace room slots with 0171 decision 3; merge main after 0171) | running
+  - P55 | 0135 | Work at the pace of the usage (at release: align D5/D14 and pace room slots with 0171 decision 3; merge main after 0171) | queued
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
@@ -96,14 +96,14 @@ rows:
   - P83 | 0184 | The board tidies T3 threads by itself | done
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
-  - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
+  - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | queued
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | running
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | running
-  - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
+  - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | queued
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | done
   - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
-  - P93 | 0196 | No PM or coordinator thread is swamped with messages | running
+  - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
 queue:
   - 0190 2026-12-24T03:17:41.373Z
   - 0089 2026-12-24T06:00:44.211Z
@@ -1284,3 +1284,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 05:37: 0191's final PR #785 at b3ce94a9: live check running. The user's merge (four skill files and AGENTS.md change the branch name only; every project's record moves to braid-records at its first write after an install). At that install: both machines soon after each other; look for scripts of other projects that name braid-requests; the way back is in the PR text.
 - 2026-12-24 05:53: live check of #785 (0191, final PR) passed at b3ce94a9: the whole record reads the same after the move, nothing lost, the way back works. For the user: until a machine is updated it can hand out a number already taken, and its release also lifts a newer hold: update both machines together. No tracked file of the two other projects on this PC names braid-requests. For 0100's install: one other project's BRAID.md has two correct lines with a `<name>` or `<flow>` in a command, which the stricter check might refuse wrongly: asked 0100's coordinator. #781 (0193/C) read by the PM: recommend merging; no conflict with #785. #778 (0097/R) finished at 46a87a31, waits for 0191 in main. 0193 back in the line (place 2, after 0190).
 - 2026-12-24 06:49: #706 (0088, early; hourly clean off by default) handed over at ac4742ea with green CI (busy-anchor-mm7a); third live check running. #785 (0191, final PR) handed over (little-button-hili), CI green, live check passed: the user's merge. 0100/E merged into its braid branch; 0100/G (A command with a <name> in BRAID.md is no placeholder) runs in a fresh session; 0100's final PR needs the user's yes for two deleted Pester tests and its skill files, and goes in after #706 and #785. main's CI red at 27bf1fbb on Windows only on a known random test (a hold text in flight, test/board-release-last-word.test.ts; 0190/H steadies it): job rerun once.
+- 2026-12-24 07:02: weekly reset (100% left); steady again. Four slots: 0097, 0100, 0193 (taken, Go in a fresh session: 0193/E), 0088 (its small fix 0088/U and #706, because 0100/D and 0190 wait for it). 0191 only waits for the user's merge and takes no place. The line: 0190, 0089, 0196, 0194, 0135. Forwarded: little-button-hili (#785), busy-anchor-mm7a (#706, third live check passed at ac4742ea), happy-tomato-m757 (#781), noisy-camel-i76n (0196/D). Asked: 0097's load measurement (runner or wait), 0100's Node 24 (26 only, or 24 too). Skill news sent to the other project's performance PM.
