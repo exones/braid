@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "paced by hand, sfil-v5 first: 0097/E and 0100/F finish, nothing new for braid until a place is free"
+next: "0100 (braid init): final PR #802 passed its live check, waits for CI and review; 0097/E load run"
 digest: "16:20 · #706 and #778 in main and installed · 2 running (0097, 0100) · 7 queued"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1337,3 +1337,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 17:42: 0097/U (#799, main taken in) merged into its braid branch, green on both systems; restarted for 0097/E. Leftover 4zg0 (clean removes on a second run what it kept on the first) looked at in the code: not a gap in the guard, only a needless second run; braid clean stays safe to use.
 - 2026-12-24 17:57: the user on muddy-cloud-o4g8 (0097/E, how the board names a project still on its first read): "This is a kind of decision that is super easy to rollback, use your judgement". PM: A, Loading… until one project is read, then one grey line naming those still being read. From now on the PM and coordinators decide small, easily reversed page changes themselves; the user sees mockups for bigger ones.
 - 2026-12-24 18:03: the user: "Can you use current shadow information for pacing yourself using 30 minute cadence? To be effective in this programme and SFIL pm" (before: "assuming sfil programme is a prio"). Pacing by hand until 0135/C or the user's word: a script outside the repository reads `braid pace --json` every 30 minutes in its own small scheduled thread and wakes the two PMs only on a change. Places for new workers and reviewers on Claude_Everix, both programmes together: over pace 1, slightly over 2, on pace 4 (the caps 2 and 2 stay the upper limit). Running agents finish, fix rounds go on, sfil-v5 has the first claim; braid takes a place that stayed free for two readings. Reviews on Cursor one at a time. No new braid while over pace, so no auto-advance. Told the sfil-v5 PM, 0097 and 0100. After a restart: the PM gives places with "place for <n>".
+- 2026-12-24 19:57: 0100's final PR #802 (braid init and braid skills install) passed its live check at 276af519 against the real T3 and gh, read-only: box 2 proved, a launch with a placeholder refused with nothing left behind; four small faults sent to its coordinator. Not run live: a passing launch, a real GitHub remote, skills install into the real folders. CI and the Cursor review still run; the merge is the user's (AGENTS.md and the braid skill change). The usage reading is stuck again since 17:57, so hand pacing keeps its last level, over pace, 1 place; a T3 restart is with the user.
