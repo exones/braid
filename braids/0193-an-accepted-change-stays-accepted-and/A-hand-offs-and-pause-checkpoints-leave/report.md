@@ -40,6 +40,7 @@ Needs the user: none
 
 Read, not run, on the computer; each test runs in both `verify` checks of the PR.
 
+- The first version (0996dbf4, before the review's fixes) passes on Ubuntu: [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51483871364/job/159102814755). The fixes after it, and Windows, are not proved by that run.
 - A handed-over PR still merges at its head, story and final PR: `test/handoffs.test.ts`, "after a hand-off and a pause checkpoint a story's PR / a goal's final PR that was handed over still merges at the reviewed head"; the known bad case: "the known bad case: the hand-off committed on the PR's branch ends the handover and the merge is refused".
 - The valve: `test/board-valve.test.ts`, "the only newer hand-off is on the record branch: …" and "a newer hand-off in the braid's own folder, as written before, still starts the fresh session".
 - Both places: "braid handoff prints the newest of both places: only on the branch, only on the record, and in both".
