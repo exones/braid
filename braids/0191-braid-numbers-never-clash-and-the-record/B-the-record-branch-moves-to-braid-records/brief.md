@@ -61,25 +61,25 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
 
 ## Completion
 
-- [ ] A project with `braid-requests` moves with its first write, and every request, hold, snooze and lifecycle event reads the same before and after
+- [x] A project with `braid-requests` moves with its first write, and every request, hold, snooze and lifecycle event reads the same before and after
   Proof: a test on a record with every file kind compares the parsed record before and after; the old branch's commit on origin is unchanged.
-- [ ] Nothing is lost when others write to the old branch before, during and after the move
+- [x] Nothing is lost when others write to the old branch before, during and after the move
   Proof: a test with one origin and three clones: two updated ones (one writing through the board's asynchronous writer, one running several CLI writes at once) and one writing `braid-requests` as `main` does today, with a write forced between fetch and push, one to a file both sides change, and one made offline. Afterwards every event written is read in both updated clones. The known bad case: with taking in switched off, the test fails.
-- [ ] A hold written on the old branch after the move is honoured by `braid start` after a fetch, before any write has taken it in
+- [x] A hold written on the old branch after the move is honoured by `braid start` after a fetch, before any write has taken it in
   Proof: a test that is refused, naming the hold.
-- [ ] Going back works: after the documented push, code that reads only `braid-requests` sees everything written on `braid-records`, and a second move forward loses nothing
+- [x] Going back works: after the documented push, code that reads only `braid-requests` sees everything written on `braid-records`, and a second move forward loses nothing
   Proof: a test that runs the documented command, writes on the old branch, then writes with the new code.
-- [ ] braid never writes or deletes `braid-requests`, and a new project never gets it
+- [x] braid never writes or deletes `braid-requests`, and a new project never gets it
   Proof: a test records every `git` call of a write, an offline write and `braid clean --yes`; none names the old branch as a push or `update-ref` target.
-- [ ] With nothing to take in, a request write and a read start no more git processes than on `main`
+- [x] With nothing to take in, a request write and a read start no more git processes than on `main`
   Proof: 0097/C's process count test passes with its numbers unchanged, on a moved project with the old branch still there.
 - [ ] After an offline plan whose number another clone then reserved, the next `braid new` still succeeds and prints one line naming both folders; without a clash it prints nothing more
   Proof: a test with two clones and a bare origin, which fails before the change; and one without a clash.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; a search for `braid-requests` outside `braids/`, `epics/` and the history finds only the old-name constant, its tests and the text about the move.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (no local gate: the PM, 2026-12-24)
   Proof: the CI runs of the PR's head, linked in report.md, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
