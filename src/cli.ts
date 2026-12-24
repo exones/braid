@@ -25,13 +25,14 @@ export { readVersion };
 
 /** The error classes the commands throw, loaded when an error is caught (the command that threw it has loaded them already). */
 async function errorClasses() {
-  const [numbers, requests, frontmatter, backlog, projects, threadCheck] = await Promise.all([
+  const [numbers, requests, frontmatter, backlog, projects, threadCheck, privateText] = await Promise.all([
     import("./braids/numbers.js"),
     import("./braids/requests.js"),
     import("./braids/frontmatter.js"),
     import("./backlog/import.js"),
     import("./projects/list.js"),
     import("./commands/thread-check.js"),
+    import("./braids/private-text.js"),
   ]);
   return {
     UsageError,
@@ -41,6 +42,7 @@ async function errorClasses() {
     ImportRefusal: backlog.ImportRefusal,
     ProjectsFileError: projects.ProjectsFileError,
     ThreadRefusal: threadCheck.ThreadRefusal,
+    PublicTextError: privateText.PublicTextError,
   };
 }
 
@@ -58,10 +60,10 @@ export function helpText(version: string): string {
     "  list [--open|--dropped] [--fresh]  List braids and their strands in run order, dropped ones left out; --open: every unfinished braid on any branch, with its goal (--no-fetch), a Working one marked stale when no thread runs, no PR is open and it has no log entry, commit or record event for 24 hours; --dropped: every dropped braid and strand with the why of its drop; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  new <title>                 Create a braid with the next free number, reserved on origin first (on braid-requests, with the folder's name) so nobody planning at the same moment gets it too; offline, without a remote or with --no-fetch the braid is created all the same and a warning says the number isn't reserved. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
-    "  strand new <braid> <title>  Create a strand with the next free letter",
+    "  strand new <braid> <title>  Create a strand with the next free letter. The title and --slug are public: a local path, this machine's user or host name, a Tailscale name or an IP address in them is refused",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
-    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset). The title is public: a private detail in it is refused, as by braid new",
     "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; a held braid too (started or not): its hold is released, it leaves the line and its threads are told; refused for a started unheld, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
     "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-requests with the why (public: a local path, this machine's user or host name, a Tailscale name or an IP address in it is refused); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, or while GitHub, T3 or a thread that may be its own can't be read, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
@@ -501,13 +503,17 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
   // Before anything is written: a wrong `--thread` id is refused (src/commands/thread-check.ts).
   try {
     // Only a command that names a thread option has anything to check; the rest never load the T3 sign-in.
-    const warning = namesThread(argv[0] ?? "", argv.slice(1)) ? await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env) : null;
+    let warning: string | null = null;
+    if (namesThread(argv[0] ?? "", argv.slice(1))) {
+      (await import("./braids/private-text.js")).checkThreadText(argv[0] ?? "", argv.slice(1), process.cwd());
+      warning = await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env);
+    }
     if (warning !== null) {
       process.stderr.write(`${warning}\n`);
     }
   } catch (error) {
     const E = await errorClasses();
-    if (error instanceof E.ThreadRefusal) {
+    if (error instanceof E.ThreadRefusal || error instanceof E.PublicTextError) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -738,7 +744,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
       process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
       const E = await errorClasses();
-      if (error instanceof E.UsageError || error instanceof E.GitError) {
+      // A private detail in a `handover` or `accept` text exits 1, as everywhere (0197); a lock that can't be had stays 5.
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.PublicTextError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
