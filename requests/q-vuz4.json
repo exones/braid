@@ -14,6 +14,12 @@
       "event": "opened",
       "at": "2026-12-24T15:15:52.494Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-24T15:18:02.117Z",
+      "by": "coordinator",
+      "text": "the Windows result is in: only the two tests already fixed fail"
     }
   ]
 }
