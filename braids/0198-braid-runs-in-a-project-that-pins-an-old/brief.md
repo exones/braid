@@ -43,11 +43,11 @@ Expected size: about 30 lines of script and code and 60 of tests.
   Proof: Pester tests with a stand-in `node` of an old version first on PATH, red without the change, on Windows and, for the shell launcher, on Ubuntu.
 - [ ] The message for an unsupported Node.js names a version manager's pin as a possible reason
   Proof: a test in `test/node-check.test.ts`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
