@@ -7,7 +7,7 @@ limit: 4
 state: running
 hold:
 
-next: "the user: merge #785, #706, #781, three choices; after #785 tell 0097, after #706 0100 and 0190; install"
+next: "0100 (0100/H) takes the next free slot, from 0088 once 0088/U is merged; the user: merge #785, #706, #781, 0101 plan, two choices; install"
 digest: "07:37 · 15 PRs merged overnight · 4 running, 1 waiting for the merge · 5 queued · 6 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1292,3 +1292,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:35: the user on clever-ladder-9b49 (Node versions, 0100): "What is your recommendation in terms of how inconvenient or convenient it will be for the end user?" Not a choice yet. The PM's recommendation changed to Node 24 and 26, for the end user's convenience; asked again as smooth-tiger-f3ac. With A: a small strand in 0100; 24 tested on Ubuntu per change, on Windows before a release.
 - 2026-12-24 07:36: the user on noisy-camel-i76n (0196/D, the message line on the programme card): "I would only show the cue information if it is alarming and not show it in normal case, not to crowd the card space. For example, if everything is normal and number of queued message is under threshold, then we show nothing. Only if there is Qed messages over the threshold we can start showing it as you propose". The PM reads: nothing at or under the worklist threshold (10), waiting and still to do counted together; above it form A, the sentence; no second warning. 0196 was the first in the line that can go on: taken, Go sent in a fresh session.
 - 2026-12-24 07:37: the user on smooth-tiger-f3ac: "A. Node 24 and 26 (recommended)". 0100 gets a small strand for it (before 0100/F); 24 on Ubuntu for every PR, Windows with 24 before a release (a step for P40 · 0102). Told the coordinator: brief now, no launch until the Go.
+- 2026-12-24 07:39: the user on busy-anchor-mm7a (#706) asked for an explanation (does clean leave things behind?), no yes: explained in chat, 0088's coordinator opens the handover again. 0196 had put itself back in the line by mistake: taken out again. 0100 planned 0100/H (braid runs on Node 24 and 26, tier M): doesn't need #706, so 0100 can go on; it takes 0088's slot once 0088/U (#788) is merged and 0088 only waits for the user. For P40 · 0102 (Release candidate): run the hand-started Windows check with Node 24 before a release. 0100's final PR adds a third CI check to BRAID.md and the version range to AGENTS.md (the user's merge); an open PR with an older CI run may lack the new check then.
