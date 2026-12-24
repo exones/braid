@@ -1,5 +1,6 @@
 // 0097/E: a refused `answer` or `merge` is answered from the board's last read, before anything else is read; what that read can't
 // decide goes to the full check.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
