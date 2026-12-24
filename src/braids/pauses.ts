@@ -9,6 +9,7 @@
 // still reads (marked `local` in memory) and stays there until it is released or replaced: its words never go to the public branch.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { threadId } from "node:worker_threads";
 import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
 import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, writtenHolds, type HoldsRead, type PublicHold, type SwitchChange } from "./holdrecord.js";
 import { locked, mainCheckout, REQUESTS } from "./requests.js";
@@ -349,6 +350,8 @@ export function toldIn(root: string): ToldOf {
 /** A process working on an owed entry: `flight`, a board's hold text on its way to the thread; `claim`, a release about to send the go. */
 interface Busy {
   readonly pid: number;
+  /** The thread of that process that marked it; absent: written before 0097/E, its main thread's. */
+  readonly tid?: number;
   readonly at: string;
 }
 
@@ -378,8 +381,10 @@ function busy(file: string, o: Owed, field: "flight" | "claim"): boolean {
   if (b === undefined) {
     return false;
   }
+  // The board runs an action in a thread of this process (src/board/action-thread.ts), whose marks are its own: its mark counts as
+  // another process's does, for BUSY_MS.
   if (b.pid === process.pid) {
-    return marks.has(markKey(file, o, field));
+    return (b.tid ?? threadId) === threadId ? marks.has(markKey(file, o, field)) : Date.now() - Date.parse(b.at) < BUSY_MS;
   }
   try {
     process.kill(b.pid, 0);
@@ -393,7 +398,7 @@ function busy(file: string, o: Owed, field: "flight" | "claim"): boolean {
 
 const marked = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
   marks.add(markKey(file, o, field));
-  return { ...o, [field]: { pid: process.pid, at: new Date().toISOString() } };
+  return { ...o, [field]: { pid: process.pid, tid: threadId, at: new Date().toISOString() } };
 };
 const released = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
   marks.delete(markKey(file, o, field));
