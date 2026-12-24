@@ -39,21 +39,30 @@ Expected size: about 80 lines of our own in 7 files; the merge itself brings in 
 - This PC's rules until the PM lifts them: no local tests at all, no heavy builds, one `npm run typecheck` at a time; stop no process; no scripts that list or watch processes; no loops or bursts of commands. CI proves.
 - Everything is pushed at a clean point by 06:30 local time on 2026-12-24.
 
+## Plan
+
+1. Merge main at 704b19bf4 (done; only docs/cli.md conflicted).
+2. Details view of a sprinter: the reason stays under the title, the right side says only "held" or "waiting".
+3. Banner of a programme hold with no start time: "<name> is held (start time not recorded)".
+4. backInLine names the braid.
+5. sendGo filters Done braids for every release, not only a programme's; docs/board.md and docs/cli.md follow.
+One commit per step, a test per fault, typecheck, then push and mark ready; CI proves.
+
 ## Out of scope
 
 - Every other finding of the live check. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets beyond what the merge brings unchanged.
 
 ## Completion
 
-- [ ] `main` at 704b19bf4 is merged in and nothing of either side is lost
+- [x] `main` at 704b19bf4 is merged in and nothing of either side is lost
   Proof: `git merge-base --is-ancestor 704b19bf4 HEAD` succeeds; report.md lists the conflicted file and the four source files 0093 changed, with what was kept of each side; 0093's tests pass in CI unchanged.
-- [ ] Faults 1, 2 and 3 are gone
+- [x] Faults 1, 2 and 3 are gone
   Proof: a test per fault on the rendered text (once, the banner's words, the braid's number in the wake); the wake's also covers a plain go text. Each names the wording the old code gave.
-- [ ] Releasing the own hold of a braid that is Done tells its coordinator nothing, or the report says why it takes more than a condition
+- [x] Releasing the own hold of a braid that is Done tells its coordinator nothing, or the report says why it takes more than a condition
   Proof: a test for the command and for the board's Go with a braid that became Done under its hold; one that is not Done still gets its go.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes
+- [x] The type check passes
   Proof: the output of `npm run typecheck` in report.md's Verified section. CI's full suite is checked at acceptance.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

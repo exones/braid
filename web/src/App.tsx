@@ -2644,7 +2644,8 @@ function ProgrammeSnoozed({ p }: { p: TaggedProgramme }) {
 
 const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", waiting: "bg-slate-500", held: "bg-sky-600", done: "bg-green-600" } as const;
 const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", waiting: "text-slate-600", held: "text-sky-800", done: "text-slate-500" } as const;
-const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "waiting" ? `⏳ ${s.detail}` : s.state === "held" ? `⏸ ${s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
+/** `short`: the details show the hold's or wait's words under the title, so the state beside them is one word. */
+const sprinterWord = (s: SprinterItem, short = false): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "waiting" ? `⏳ ${short ? "waiting" : s.detail}` : s.state === "held" ? `⏸ ${short ? "held" : s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
 /** "1 waits for your merge" in the section's head, or nothing. */
 const toMerge = (list: readonly SprinterItem[]): string | null => {
   const n = list.filter((s) => s.state === "merge").length;
@@ -2692,7 +2693,7 @@ function SprinterThread({ project, s, big = false }: { project: string; s: Sprin
  * collapsed by default to one line (🏃 Sprinters, the count, and how many wait for your merge); opened, one entry per item.
  * The card and the details share the open state, remembered in this browser per programme.
  */
-function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?: boolean }) {
+export function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?: boolean }) {
   const [state, setState] = useRemembered(`braid.programmes.sprinters.${p.key}`, "closed");
   const list = p.sprinters;
   if (list.length === 0) {
@@ -2727,7 +2728,7 @@ function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?
                   <span className="block text-xs text-slate-500">{s.detail}</span>
                 </span>
               </button>
-              <span className={`flex-none text-xs ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s)}</span>
+              <span className={`flex-none text-xs ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s, true)}</span>
               <SprinterThread project={p.project} s={s} big />
             </div>
           ) : (

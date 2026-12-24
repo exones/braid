@@ -2,7 +2,7 @@
 // where an item stands from any checkout. Each is an event on the record branch `braid-requests` (src/braids/lifecycle.ts),
 // which wins over the brief's older stored status at once; the brief catches up at the next commit on its own branch
 // (`braid edit <id> --status <new>`), and `braid check` names a brief that is behind. No code branch is written.
-import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { checkPublicText } from "../braids/private-text.js";
 import type { Status } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -164,7 +164,7 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }) };
 }
 
-/** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
+/** The why of a drop, refused when it is empty, long, more than one line, or names a private detail (`checkPublicText`). */
 export function dropWhy(root: string, raw: string): string {
   const why = raw.trim();
   if (why === "") {
@@ -176,10 +176,7 @@ export function dropWhy(root: string, raw: string): string {
   if (why.length > WHY_LIMIT) {
     throw new UsageError(`--why is ${why.length} characters; keep it under ${WHY_LIMIT}; nothing was recorded`);
   }
-  // The record branch is public (as requests are): what `scrub` would take out of a reason can't go there.
-  if (scrub(why, localPrefixes(root, [])) !== why) {
-    throw new UsageError(`--why is published on ${REQUESTS_BRANCH}: leave out local paths, user and host names; nothing was recorded`);
-  }
+  checkPublicText(root, REQUESTS_BRANCH, [["--why", why]]);
   return why;
 }
 

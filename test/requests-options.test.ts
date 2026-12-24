@@ -154,7 +154,7 @@ test("a need carries the request's context, options and kind for the board", () 
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", "\n## Autonomy\n\nPM-run (thread 11111111-aaaa-4bbb-8ccc-222222222222): x.\n"));
   Cmd.askCommand(w.root, ["0002", "Which rounding rule?", "--kind", "decision", "--option", "Half-up", "--option", "Banker's", "--context", "Two rules disagree."], w.opts);
-  Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Install the runner", "--by", "pm", "--kind", "action", "--option", "Done", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Install the build agent", "--by", "pm", "--kind", "action", "--option", "Done", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const need = b.braids.find((c: any) => c.id === "0002").need;
   assert.deepEqual([need.kind, need.context, need.options], ["decision", "Two rules disagree.", ["Half-up", "Banker's"]]);

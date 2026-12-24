@@ -20,7 +20,8 @@ const { recordEvent }: any = await load("../../dist/braids/lifecycle.js");
 const ASKER = "coord-thread-1111";
 const PM = "pm-thread-2222";
 const MIN = 60_000;
-const IN_LINE = "It is back in the queue of pm/some-work at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.";
+// The old wake said "It is back in the queue of …", naming no braid.
+const IN_LINE = "Braid 0002 is back in the queue of pm/some-work at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.";
 
 /** Braid 0002, started and with nothing running, in a running programme's plan: a release puts it back in the line. */
 function setup() {

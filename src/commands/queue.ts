@@ -12,7 +12,7 @@ import { loadLifecycle } from "../braids/lifecycle.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
 import { hostThread, itemId, type RequestOptions } from "./requests.js";
-import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
@@ -134,8 +134,9 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
     );
   }
   const prog = p[0] as PlanRead & { readonly plan: Plan };
+  checkPublicText(root, `pm/${prog.slug}`, [["what the braid waits for", text]], "nothing changed");
   const { title } = queueableCheck(root, number, opts.gh ?? runGh);
-  const said = text === "" ? "" : `: ${scrub(text, localPrefixes(root, [])).slice(0, 80)}`;
+  const said = text === "" ? "" : `: ${text.slice(0, 80)}`;
   let was = 0;
   const w = edit(root, prog.slug, (plan) => {
     was = placeOf(plan.queue, number);

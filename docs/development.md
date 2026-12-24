@@ -38,7 +38,7 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 After `npm run build`, run `node dist/cli.js <command>`, for example `node dist/cli.js help`. The commands and exit codes are in [the CLI reference](cli.md).
 
-One test file: `npm run build`, then `npm run test -- test/<file>.test.ts` (a wrong file name runs every test). An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). One Pester file: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/<file>.Tests.ps1`, for an agent after `braid gate --` (without `-Path` it runs every Pester suite, which CI does). New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
+One test file: `npm run build`, then `npm run test -- test/<file>.test.ts`. An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). One Pester file: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/<file>.Tests.ps1`, for an agent after `braid gate --` (without `-Path` it runs every Pester suite, which CI does). New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
 
 ## The gates
 
@@ -50,11 +50,11 @@ CI runs the test suites; agents don't run them on the user's computer (D0192.2).
 
 1. Tracked Markdown relative links and heading anchors, using pinned `remark-cli` and `remark-validate-links`. The check runs with its working directory set to the repository being scanned. `inspiration/` and external URLs are excluded. Paths listed as frozen in `scripts/markdown-link-exclusions.json` (closed records kept as written) are not link-checked, but their text still is. A skill under `.agents/skills/<name>/` must not link outside its own folder, except to another braid skill, and must not name a path starting with `docs/`, `src/`, `scripts/`, `test/` or `../../` in backticks (the bare `docs/` is allowed): it is installed without this repository (D0119.1).
 2. Tracked-text LF line endings and trailing whitespace, with `git grep` over index blobs and over the worktree, so a clean checkout and a local edit are both covered. Binary files and files whose `text` attribute is unset are skipped.
-3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and the tests [picked for the branch's changes](#which-tests-the-quick-gate-runs) (or only the files named with `-Tests`), run by `scripts/Test-Node.ps1` with `--test-concurrency` at half the cores so a gate leaves room for the board (no cap when `CI` is set). `npm run verify -- -All` runs every suite under `test/` instead.
+3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and the tests [picked for the branch's changes](#which-tests-the-quick-gate-runs) (or only the files named with `-Tests`), run by `scripts/Test-Node.ps1` ([how it gives way](#a-local-run-gives-way)). `npm run verify -- -All` runs every suite under `test/` instead.
 
 `braid gate` runs the worker gate, or the command after `--`, with at most two at a time on one machine ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly. `npm run verify` takes about 2 minutes for a leaf module (4 test files) and 8 to 10 minutes for a hub such as `src/braids/store.ts` (79 of 94 test files), measured on a loaded machine (0087/C).
 
-`npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`, with the same cap) and adds the tooling tests and the package proof:
+`npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`) and adds the tooling tests and the package proof:
 
 - `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/`. Among them:
   - `Test-DocsGate.Tests.ps1`: a disposable repository that must fail for a broken link or anchor, a CR line ending, trailing whitespace and a skill linking outside its folder (a braid skill may link to another braid skill), and a skill naming a repository-only path in backticks (`docs/…`, `src/…`, `scripts/…`, `test/…`, `../../`), and must pass for a broken link under a frozen path.
@@ -66,6 +66,15 @@ CI runs the test suites; agents don't run them on the user's computer (D0192.2).
 An agent runs `verify:full` locally only when the user asks, also for a change to those tools, `.npmrc`, packaging or the release workflow: CI runs it on the PR. External skill validators are not part of either gate; run them when a change edits skill content.
 
 Both stop on the first native command with a nonzero exit code and return that code. Dependencies must already be installed with `npm ci`. A dirty worktree is a pre-commit probe. GitHub Actions sets `BRAID_REQUIRE_CLEAN=1`, so the hosted pack must come from a clean checkout. The tarball and its provenance file are written to `artifacts/package/` and are not committed.
+
+### A local run gives way
+
+Outside CI (`CI` unset) `scripts/Test-Node.ps1` leaves the computer to everything else (D0192.3):
+
+- The run and everything it starts have a low priority: below normal on Windows, nice 10 on Linux. On Windows the script lowers its own priority class, which its children inherit, and puts it back afterwards; on Linux it starts `node` through `nice`, which turns into `node`. Neither leaves an extra process.
+- At most 6 test files run at once, and half the cores on a computer with under 12 (`--test-concurrency`). Each file is a process of its own, and some start many more.
+
+With `CI` set the priority and node's default concurrency are left alone. A test file named on the command line that doesn't exist, or a pattern that matches no file, stops the run before any test starts, naming it. The script takes an argument that doesn't start with `-` for a file or a pattern unless it follows an option it knows takes a value (`--test-name-pattern` and the like); for another option write `--option=value`. A pattern (`*`, `**`, `?`, `[…]`, `{…}`) is matched as Node matches it, with `fs.globSync` in one short `node` run, and Node gets the matched files.
 
 ### Which tests the quick gate runs
 

@@ -3,6 +3,7 @@
 // See docs/braids-format.md, "The inbox".
 import { writeInbox, INBOX_BRANCH, REMOTE, type InboxView } from "../inbox/branch.js";
 import { ENTRY_ID, entryPath, formatEntry, isProblem, KINDS, parseEntry, type Entry, type EntryFields } from "../inbox/entries.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { UsageError } from "./usage-error.js";
 import { parse } from "./args.js";
 import type { Said } from "./inbox.js";
@@ -76,6 +77,7 @@ export function sweepCommand(root: string, verb: Verb, args: readonly string[]):
   if (verb === "drop" && why === "") {
     throw new UsageError(`usage: ${usage}`);
   }
+  checkPublicText(root, INBOX_BRANCH, [["--why", why]], "nothing was dropped");
   if (verb === "reopen" && ids.length !== 1) {
     throw new UsageError(`usage: ${usage}`);
   }
