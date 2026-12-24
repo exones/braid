@@ -1,0 +1,88 @@
+# 0097/E: its tests fail without the change. Copy to `.github/workflows/` only on the throwaway branch `tmp/0097-E-fails-before`,
+# never merged. The control is the pushed commit (the strand's head); each variant is that head with one behaviour taken out (undo.mjs);
+# `base` is the strand's base, for the tests that load there as they are.
+name: 0097-E fails before
+
+on:
+  push:
+    branches: [tmp/0097-E-fails-before]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BASE: fe591352f0d966cda7b947d18d6b8d1aa5ce2c88
+      RUN: braids/0097-the-board-never-waits-on-git-or-t3/E-the-board-answers-at-once-after-a-start/run
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          check-latest: true
+          cache: npm
+
+      - name: Control, the head (must pass)
+        run: |
+          npm ci
+          npm run build
+          node --test --test-reporter spec --test-force-exit --test-timeout=120000 \
+            test/board-first-read.test.ts test/board-first-read-children.test.ts test/backlog-signed.test.ts \
+            test/board-action-threads.test.ts test/board-answer-reply.test.ts
+
+      - name: The copies
+        run: |
+          mkdir -p "$RUNNER_TEMP/v" results
+          for v in first-read backlog actions child reply guard mark catch; do
+            git clone -q . "$RUNNER_TEMP/v/$v"
+            cp -a node_modules "$RUNNER_TEMP/v/$v/"
+            node "$RUN/undo.mjs" "$v" "$RUNNER_TEMP/v/$v"
+            (cd "$RUNNER_TEMP/v/$v" && npm run build)
+          done
+          git clone -q --no-checkout . "$RUNNER_TEMP/v/base"
+          git -C "$RUNNER_TEMP/v/base" checkout -q --detach "$BASE"
+          cp test/backlog-signed.test.ts test/board-first-read-children.test.ts "$RUNNER_TEMP/v/base/test/"
+          (cd "$RUNNER_TEMP/v/base" && npm ci && npm run build)
+
+      - name: Without the change (failures expected)
+        run: |
+          out="$PWD/results"
+          t() { # name, copy, node --test arguments
+            local name=$1 copy=$2
+            shift 2
+            (cd "$RUNNER_TEMP/v/$copy" && timeout 600 node --test --test-reporter spec --test-force-exit --test-timeout=120000 "$@" > "$out/$name.txt" 2>&1; echo "exit $?" >> "$out/$name.txt") &
+          }
+          t first-read first-read test/board-first-read.test.ts
+          t backlog backlog test/backlog-signed.test.ts
+          t child child test/board-first-read-children.test.ts
+          t base base test/backlog-signed.test.ts test/board-first-read-children.test.ts
+          t actions-hold actions '--test-name-pattern=^(Hold|Go|Only)' test/board-action-threads.test.ts
+          t actions-queue actions '--test-name-pattern=^(Queue|Unqueue|Requeue|the line|To backlog|Drop|Undo)' test/board-action-threads.test.ts
+          t actions-blocking actions '--test-name-pattern=^(an action|a hold|two threads|a refusal|no action)' test/board-action-threads.test.ts
+          t reply reply test/board-answer-reply.test.ts
+          t guard guard test/board-answer-reply.test.ts
+          t mark mark test/board-answer-reply.test.ts
+          t catch catch test/board-answer-reply.test.ts
+          wait
+          for f in "$out"/*.txt; do
+            echo "=================== $(basename "$f" .txt)"
+            grep -E '✔|✖|ℹ (tests|pass|fail|cancelled)|Error|timed out|^exit |actual|expected|^ +(\+|-) ' "$f" | cut -c1-300 | head -70
+          done
+
+      - name: Full output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fails-before
+          path: results/
+          if-no-files-found: warn
