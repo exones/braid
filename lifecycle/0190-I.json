@@ -1,0 +1,11 @@
+{
+  "id": "0190/I",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T02:17:56.691Z",
+      "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+      "branch": "braid/0190/I-clean-says-why-it-keeps-things-requests"
+    }
+  ]
+}
