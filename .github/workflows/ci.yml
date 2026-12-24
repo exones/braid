@@ -52,6 +52,8 @@ jobs:
   verify:
     name: ${{ matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
     runs-on: ${{ matrix.os }}
+    # Ends a hung run: on Node.js 24 the tests run without --test-force-exit (scripts/Test-Node.ps1). Windows takes about 35 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
