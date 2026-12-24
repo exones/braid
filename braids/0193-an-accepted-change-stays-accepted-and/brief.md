@@ -54,4 +54,4 @@ From three inbox ideas: 2026-12-07-ljzt (a hand-off moves an accepted PR's head;
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
-0193/C and 0193/D change skills: their PRs go to the user through the PM and the user merges them; the coordinator doesn't merge them under the preset. The early PR and the final PR then carry skill changes too, so the user merges those as well.
+0193/C changes skills: the coordinator merges its PR into the braid branch after its review and green CI on both systems (the PM, 2026-12-24), and the user merges the text with the early PR into main, which names its skill files. 0193/D changes a skill too: its PR goes to the user through the PM and the user merges it. The early PR and the final PR then carry skill changes too, so the user merges those as well.

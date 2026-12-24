@@ -31,7 +31,7 @@ Expected size: about 25 lines in 4 files.
 
 - The user asked for this braid and for shorter skills: "don't overblow skills". Text is replaced or removed; nothing is added beside the old text. The record branch isn't named where the text works without it (0191 renames it).
 - Limits on this computer until the user lifts them (the PM, 2026-12-24): no local tests, builds, type checks or gates, stop no process, no script that lists or watches processes, no bursts of commands. CI proves: open a draft PR early and batch fixes, since a CI run takes 35 to 40 minutes.
-- **The user merges this PR** (AGENTS.md). It goes to them through the PM; the coordinator doesn't merge it under the preset.
+- **The user merges this text** (AGENTS.md) with the early PR into `main`, which names its skill files. The coordinator merges this strand's PR into the braid branch after its review and green CI on both systems (the PM, 2026-12-24).
 - How the fresh session starts (the request, the message to the PM, the queued send, the PM's self-restart) is left alone: 0194/D changes those sentences later.
 - After the merge into `main` the PM tells the running coordinators.
 
