@@ -1,7 +1,7 @@
 // Where braid puts the worktrees it creates, and which item a worktree folder belongs to.
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { mainCheckoutOf, repoNameOf } from "./repo.js";
 
 export { mainCheckoutOf, repoNameOf };
@@ -26,14 +26,18 @@ export function itemOfFolder(name: string): { key: string } | null {
   return m === null ? null : { key: m[2] === undefined ? (m[1] ?? "") : `${m[1] ?? ""}/${m[2]}` };
 }
 
+/** The real path; of one that is gone, its nearest folder's that is there and the rest as given, so it still equals another spelling of it (0088/S). */
+function realPath(p: string): string {
+  try {
+    return realpathSync.native(p);
+  } catch {
+    const up = dirname(p);
+    return up === p ? p : join(realPath(up), basename(p));
+  }
+}
+
 /** A path in one comparable form: absolute, real (long names on Windows), forward slashes, lower case on Windows. */
 export const normPath = (p: string): string => {
-  let real = resolve(p);
-  try {
-    real = realpathSync.native(real);
-  } catch {
-    // a folder that is gone keeps its plain path
-  }
-  const slashed = real.replace(/\\/g, "/").replace(/\/$/, "");
+  const slashed = realPath(resolve(p)).replace(/\\/g, "/").replace(/\/$/, "");
   return process.platform === "win32" ? slashed.toLowerCase() : slashed;
 };

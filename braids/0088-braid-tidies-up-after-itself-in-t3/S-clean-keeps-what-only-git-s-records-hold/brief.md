@@ -63,6 +63,14 @@ Regression tests: 1, 2 and 3 through `braid clean --yes`, each red on the code b
 - Which finished threads let go of a folder (0088/L), and half-deleted folders beyond change 2 (0088/I).
 - Keeping commits only notes or the reflog of a repository hold (leftover 2026-12-24-jnu4).
 
+## Plan
+
+1. `src/braids/remove-worktree.ts`: one check for git's record of a gone folder (`goneKept`), reached through `worktreeKept` and `removeWorktree` by all four callers, so a gone folder takes the same path as one that is there; `unfinished` for operations in progress, read from the git dir, in the worktree, half-deleted, submodule and nested repository checks and in `goneKept`; the in-use check moves here from `clean.ts` with its rename back.
+2. `src/commands/clean.ts`: rename leftover probes back before anything is judged; the "already gone" lines; a dry run names a lock.
+3. `src/braids/worktrees.ts`: a gone path compares equal under another spelling of its parent, else a recorded gone folder isn't found among git's.
+4. `src/board/sweep.ts`: off by default, without a warning.
+5. Tests in `test/clean-gone.test.ts`, each with a control; a draft PR with only the test files shows them red on the old code. Then the docs.
+
 ## Completion
 
 - [ ] A folder that couldn't be renamed back, and one moved by hand, keep git's and braid's records and the commit while something depends on them; a folder deleted by hand whose work is safe still loses its record, and the line says it was already gone
@@ -73,9 +81,9 @@ Regression tests: 1, 2 and 3 through `braid clean --yes`, each red on the code b
   Proof: a test per operation that CI ran, named in report.md; the stopped rebase with an autostash red on the code before.
 - [ ] The hourly clean runs only where `BRAID.md` says `clean-sweep: on`, and `braid doctor` says so where it is off
   Proof: tests that CI ran, named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
