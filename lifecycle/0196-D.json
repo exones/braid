@@ -1,0 +1,11 @@
+{
+  "id": "0196/D",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T02:40:43.802Z",
+      "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+      "branch": "braid/0196/D-the-programme-card-shows-what-waits"
+    }
+  ]
+}
