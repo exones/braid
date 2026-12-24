@@ -504,7 +504,7 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   await b.tick();
   assert.equal(t3b.resumes().length, 0);
   assert.deepEqual(records(other.root).map((p: { reason: string }) => p.reason), ["hold"]);
-  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
+  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
 });
 
 

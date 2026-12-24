@@ -10,7 +10,8 @@ import { braidAt, braidBranches, loadLiveBraids, type BranchRef } from "../braid
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
@@ -225,6 +226,8 @@ function withMerged(root: string, number: string, braids: Braid[], added: () => 
  * Otherwise it may be an older planning copy that doesn't list the strands of a braid branch never fetched here.
  */
 function mergedOnly(root: string, number: string, command: string, github: Github): void {
+  // No answer about its PR is said as that, not as a PR that isn't merged (0097/M).
+  requireAnswered(github);
   const open = [...github.prs].some(([key, pr]) => (key === number || key.startsWith(`${number}/`)) && pr.state === "open");
   const branch = gitSync(root, ["ls-remote", "--heads", "origin", `refs/heads/braid/${number}-*`]);
   if (github.status.state !== "ok" || github.prs.get(number)?.state !== "merged" || open || branch.status !== 0 || branch.stdout.trim() !== "") {
@@ -234,11 +237,14 @@ function mergedOnly(root: string, number: string, command: string, github: Githu
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
+  // A read for one braid looks up PRs only for it and what it depends on.
+  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4);
+  let loaded: readonly Braid[] = [];
   let fromMain = false;
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped), () => (fromMain = true)),
+      braids: () => (loaded = withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped), () => (fromMain = true))),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
@@ -254,7 +260,7 @@ export async function read(root: string, number: string, command: string, src: S
       },
       // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
       // act share this read, some with a cache age of their own, and never do.
-      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
+      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh, { braids: loaded }),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -283,7 +289,8 @@ export async function read(root: string, number: string, command: string, src: S
       card = c;
     }
   }
-  if (src.agentsOf === undefined && src.braidOf === undefined) {
+  // A narrowed read looked up one braid's PRs only: another braid's merged item may read as not merged, so it commits no alarms.
+  if (only === undefined && github.unread === undefined) {
     sig.commit(alarms);
   }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
@@ -359,7 +366,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);
@@ -482,6 +489,9 @@ export function unreadable(w: World, next: boolean): string {
   if (w.github.status.state !== "ok") {
     out += `note: GitHub could not be read (${w.github.status.reason}); ${next ? "an open PR would not show" : "PRs and checks are missing and lanes come from stored statuses"}
 `;
+  }
+  if (w.github.unread !== undefined) {
+    out += `note: GitHub could not be read for ${w.github.unread.ids.join(", ")} (${w.github.unread.reason}); whether their PR merged isn't known\n`;
   }
   if (next) {
     out += t3Note(w.t3);

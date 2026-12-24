@@ -12,7 +12,8 @@ import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { live } from "./braids.js";
+import { liveDeciding } from "./braids.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
@@ -21,6 +22,7 @@ import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import { t3Note, type T3Runner } from "../board/t3.js";
+import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { askPace, recordPaceChild } from "../pace/launch.js";
@@ -49,6 +51,8 @@ export interface LaunchOptions {
   readonly src?: Sources;
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
+  /** The stored T3 sign-in for `--child`; unset: the stored one with the real `t3`, none with a test's runner. */
+  readonly signIn?: SignIn | null;
   /** Where `trace.json` is read (default `~/.braid`). */
   readonly traceHome?: string;
   /** Where the machine thresholds, `pace.json` and the acting leases are read (default `~/.braid`). */
@@ -91,7 +95,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError("braid launch --role sprinter --child needs --thread <the PM's thread id> (the cap counts by it); nothing was recorded");
     }
     const childId = itemId(root, positionals[0], "braid launch");
-    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) });
+    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(opts.signIn === undefined ? {} : { signIn: opts.signIn }), ...(pmThread === undefined ? {} : { pmThread }) });
     recordThread(() => launchedRow(root, childId, child, role as ChildRole, (opts.now ?? (() => new Date()))()), opts.traceHome);
     if (role === "worker" || role === "review") {
       recordPaceChild(childId, role === "worker" ? "worker" : "reviewer", child, (opts.now ?? (() => new Date()))(), opts.home ?? opts.traceHome);
@@ -154,6 +158,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   if (role === "worker") {
     // When each Done item was done is a history walk that nothing here shows (0152/F).
     const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
+    requireAnswered(w.github);
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
     warning += t3Note(w.t3);
@@ -172,7 +177,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", opts.src), root);
+    requireItemPr(ref, pr, id, itemBranch(root, id, "launch"), root);
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
@@ -258,14 +263,17 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
   if (thread === undefined || thread === "") {
     throw new UsageError(`braid launch --role sprinter needs --thread <the PM's thread id>; nothing was started`);
   }
-  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone.
-  const braids = live(root, loadKnownBraids(root), gh);
-  const inFlight = [
+  const fixes = [
     ...new Set(
       loadReviews(root)
         .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
         .map((r) => r.id),
     ),
+  ];
+  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone. Only the fixes are read.
+  const braids = liveDeciding(root, loadKnownBraids(root).filter((b) => fixes.includes(b.number)), gh);
+  const inFlight = [
+    ...fixes,
   ].filter((fixId) => {
     // A dropped fix frees its slot like a merged one (0162/A): `finished`.
     const b = braids.find((x) => x.number === fixId);
