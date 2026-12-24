@@ -36,6 +36,15 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 - The board's first signed-in read after a start (the hub in `src/board/t3-mcp.ts`) finds a recorded child that is `completed` with a pending background task or blocked on a thread wait; today it can read as idle until a later read (0097/J's report, For later items).
 - Shared: the board's action endpoints (`/api/action/*`), used by the page.
 
+## Plan
+
+1. First: the page's "reading" state (mockup in `mockups/`), because the page doesn't have one. Build nothing until it is approved.
+2. `/api/all` and `/api/projects` answer from what the feeds have, without awaiting a first read; the test with feeds that never finish.
+3. Refusals from the last snapshot (`answer`, `merge`); the wake of `answer` over the sign-in; step timings in the board's log.
+4. No synchronous `git` or `gh` in the actions; before each synchronous record or plan write, await the board's own asynchronous writes (`lockedBranchAsync`, `src/braids/gitbranch.ts`).
+5. `braid backlog` and held moves read T3 over the sign-in; the hub's first read (0097/J's case).
+6. The load run: tools of 0097/S and 0097/T plus the start probe and timed actions, `run/before.md` committed before it, on `tmp/0097-E-load`.
+
 ## Already decided
 
 - The PM, 2026-12-24 (silly-donkey-7f8i, option A; the user chose the runner for this braid's load runs in tiny-otter-i79b): the measurements run on a GitHub runner, not on the user's computer. The goals in the boxes stay. Report and PR say plainly: shown on a GitHub runner, not on the user's computer, where a process start costs about 8 times as much. The check there is a named open point for the user in the final PR and holds nothing back.
