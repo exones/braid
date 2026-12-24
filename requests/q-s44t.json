@@ -1,0 +1,21 @@
+{
+  "code": "q-s44t",
+  "item": "0097",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off 2026-12-24T091128Z-after-S.md; a fresh session is needed. Braid 0097 (The board never waits on git or t3): 0097/S is merged, the brief of the next strand, 0097/T (The board keeps 0097/D's useful half, or none of it), is written, and its worker is launched first thing in the fresh session.",
+  "words": "sticky penguin",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T09:11:36.931Z",
+      "by": "coordinator"
+    }
+  ]
+}
