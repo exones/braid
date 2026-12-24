@@ -1,0 +1,23 @@
+{
+  "code": "q-mm7a",
+  "item": "0088",
+  "kind": "review",
+  "text": "review PR #706 at ac4742e",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0088 (braid tidies up after itself in T3). This is its early PR into `main`, https://github.com/exones/braid/pull/706, at ac4742ea.\n\n**What it is.** Agents leave behind git worktrees, build output and T3 threads. With this PR `braid clean` keeps much more that could still be needed, braid shows what is left over and warns when a drive runs low, and the board can run the clean every hour in a project that asks for it. **The hourly clean is off by default**; `clean-sweep: on` in a project's `BRAID.md` turns it on.\n\n**New since the failed live check at 9c3f4843**\n- 0088/S (clean keeps what only git's records hold), #775: git's record of a moved or renamed folder stays while a commit, staged changes or an unfinished operation depend on it; a rebase, merge or bisect in progress keeps its folder; the hourly clean is off by default.\n- 0088/T (the artifact prune reads hand-offs too), #783: old run artifacts that only a hand-off cites stay.\n- `main` up to 27bf1fbb.\n\n**Checked.** CI's full suite is green on this head: Ubuntu 2738 passed, 4 skipped; Windows 2739 passed, 3 skipped. The last review found nothing blocking: https://github.com/exones/braid/pull/706#issuecomment-8021234900. No tests ran on the development machine. The new behaviour has not been checked live yet, and a real unattended clean has never run.\n\n**What the merge decides**\n- data: braid may delete finished worktrees, their local branches and, where the user claimed them with `braid clean --own-artifacts`, old run artifacts; by hand, and hourly where a project turns it on.\n- outward: where the hourly run is on, it pushes Done records and one cleanup request to `braid-requests`, which is public where the repository is.\n- What goes with a folder and can't be got back is listed in the PR text, with the known limits.\n\n**First** the PM's live check of the changes since 9c3f4843. **The merge unblocks** 0097/K, which waits for this code in `main`, and the rest of 0088.",
+  "words": "busy anchor",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:706",
+  "pr": 706,
+  "head": "ac4742ea06c7030286f2a3f6c9361f68a5bf5665",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T05:48:15.312Z",
+      "by": "coordinator"
+    }
+  ]
+}
