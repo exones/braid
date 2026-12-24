@@ -53,9 +53,9 @@ Sources: 0188/A's report (Release readiness, section "Ranked hiccups", 1 to 6, a
   Proof: 0100/C's and 0100/D's tests in CI on the final PR's head, one per missing tool.
 - [ ] braid installs and runs on Node 24 as on Node 26
   Proof: 0100/H's jobs on the final PR's head: the full suite and the first run on Ubuntu with 24; the Windows run with 24 linked in 0100/H's report.
-- [ ] One implementation installs the skills, and the skills' setup text is shorter than before
+- [x] One implementation installs the skills, and the skills' setup text is shorter than before
   Proof: 0100/E's report: the script calls the command; words before and after.
-- [ ] report.md written: what the braid delivered and what stays open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what the braid delivered and what stays open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the final PR.
 
 ## Autonomy
