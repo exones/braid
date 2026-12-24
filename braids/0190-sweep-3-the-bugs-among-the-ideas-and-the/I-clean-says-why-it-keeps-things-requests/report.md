@@ -30,7 +30,8 @@ Needs the user: none
 ## Verified
 
 - Gate (`npm run typecheck`, both projects) passes, exit 0, after the last source change; it has no test counts.
-- Tests, **not run yet** (CI runs them), each with what the old code did (read from the code at e4267987, merged with f73b7cae9; not run):
+- CI at 65889fd9b, the final code, is green on both systems with the full suite (run 51491902156). Node tests: Ubuntu 2456, 2452 passed, 0 failed, 4 skipped; Windows 2456, 2455 passed, 0 failed, 1 skipped. Pester: Ubuntu 193 passed, 0 failed, 2 skipped; Windows 195 passed, 0 failed. All five tests below passed in both jobs.
+- Tests, passing in that run, each with what the old code did (read from the code at e4267987, merged with f73b7cae9; not run):
   - `test/requests-several.test.ts`, "braid ask --to pm finds the PM in an open plan's brief, and no longer once the planning PR merged": the first `ask` threw `0001 not opened: --to pm needs the PM's thread …`, because `braidOf` returned the braid branch's brief and `pmOfBraid` (src/commands/requests.ts:107) ended in `null`; `loadKnownBraids` returns before the `plan/` branches when another source has the braid (src/braids/branches.ts:722). The second half (refused after the merge) held before too.
   - `test/requests-several.test.ts`, "braid ask finds the open plan's PM from the plan/ checkout too …": at e4267987 the first `ask` threw the same refusal, and at 986970d too, because `openPlanCopies` dropped a plan that HEAD had. The `--by pm` assertion with a host thread held at e4267987 (at 986970d it gave the plan's PM).
   - `test/programme-switch.test.ts`, "0182: releasing a braid whose old local record holds nothing …": the release printed only `0010 was not held: … nothing was sent`, though `goBraid` had put the limit pause back (src/commands/pauses.ts, the `was not held` return).
@@ -39,5 +40,5 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- assumed: the new and changed tests pass; no test ran on this machine.
+- assumed: each test fails on the old code; what the old code did is read from the code, as no test ran on this machine or on the old code.
 - inferred: a planning branch known only as `origin/plan/<slug>` is read like a local one (`planBranches` lists both); the tests use a local one.
