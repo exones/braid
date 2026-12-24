@@ -1,0 +1,19 @@
+{
+  "code": "q-iq27",
+  "item": "0100",
+  "kind": "question",
+  "text": "the Windows run on Node 24.20.0 (0100/H, braid runs on Node 24 and 26) reaches its 90-minute limit; read where it hung",
+  "words": "fancy camel",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T12:01:30.840Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T11:53:30.868Z",
+      "by": "coordinator"
+    }
+  ]
+}
