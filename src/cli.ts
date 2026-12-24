@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import type { Said } from "./commands/inbox.js";
 import { UsageError } from "./commands/usage-error.js";
 import { namesThread } from "./commands/thread-flags.js";
@@ -120,8 +121,9 @@ export function helpText(version: string): string {
     "  inbox pass <leftover>...    Pass leftovers over in a sweep: passed + 1; at 2 the leftover is dropped (an idea is refused)",
     "  inbox drop <entry>... --why <reason>  Drop entries with a reason",
     "  inbox reopen <entry>        Bring a dropped or taken entry back to open (why and into removed, passed 0)",
-    "  clean [<number>|<id>] [--yes] [--fresh] [--sizes]  Remove worktrees and local branches of merged items (kept folders get a size only with --sizes; a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or at or behind the merged PR's head; never loses uncommitted or unpushed work or deletes a checked-out branch, keeps the main checkout, this one and, when T3 can be read, a running thread's, and says why it keeps one; an idle thread's finished worktree can go; progress on stderr; `<id>` reads only that braid; with --yes a merged item whose record lacks Done gets it on braid-records). Without a number also unrecorded t3-* checkouts whose commit is pushed (and, on a branch, merged), finished plan-* worktrees and pm-* worktrees of done or stopped programmes, and one line per worktree kept",
-    "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and hand-off asks; --demo: sample data, never pauses, --demo-not-ready: a project with problems, --demo-pace on|shadow|off: the demo with the pace in that mode; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
+    "  clean [<number>|<id>] [--yes] [--fresh] [--sizes] [--own-artifacts]  Remove worktrees and local branches of merged items (kept folders get a size only with --sizes; a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or at or behind the merged PR's head; never loses uncommitted or unpushed work or deletes a checked-out branch, keeps the main checkout, this one and every folder a T3 thread has, idle or not, or may have, and says why it keeps one; a finished item's own recorded children keep none once they have stopped; progress on stderr; `<id>` reads only that braid; with --yes a merged item whose record lacks Done gets it on braid-records). Files git ignores go with a removed folder. Also the worktrees and branches of Dropped items once their commits are on origin; an item whose PR closed without a merge keeps its own until it is Done or Dropped. Without a number also unrecorded t3-* checkouts whose commit is pushed (and, on a branch, merged), finished plan-* worktrees and pm-* worktrees of done or stopped programmes, orphan folders git no longer lists that are empty or match a commit on origin (others kept with their size), T3 read once more when it didn't answer, and one line per worktree kept. Also the artifacts of braids Done or Dropped for over 14 days (BRAID.md artifacts-keep: 30 days, or never) in ~/.braid/artifacts/<repo>, keeping every file the project's texts cite on any branch, and only once --own-artifacts has recorded that no other project uses that folder. A whole-project --yes run records what it kept in .braid/leftovers.json, for braid doctor and the board",
+    "  doctor [--json] [--clean] [--all]  Read-only: the folders the last braid clean --yes kept (path, item, why, size; --clean: a dry run of braid clean now, minutes), the free space of each drive holding the checkout or a worktree folder with a warning below BRAID.md disk-low (default: the larger of 10 GB and 5 %), and the sizes of ~/.braid/artifacts (this project's, its largest items, all) and ~/.braid/nuget, and the artifacts braid clean deleted lately; this project, or with --all every listed one; it removes nothing",
+    "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and hand-off asks, start no clean sweep and settle or archive no thread; --demo: sample data, never pauses, --demo-not-ready: a project with problems, --demo-pace on|shadow|off: the demo with the pace in that mode; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
     "  board service <sub>         Windows: the board as a Task Scheduler task of yours, started at logon, again every 5 minutes if it stopped, no window: install [--port <n>, default 8765] [--host tailscale] (from your checkout), remove, stop (disables the task, so it stays stopped) and start (enables and runs it), restart [stop, start and restart take --if-installed: nothing when no task], status (state, last result (the previous run's while it runs, shown as previous run:), port, address, the running board's version against this one or busy, the acting leases it and other boards hold, its log ~/.braid/board-<port>.log); elsewhere it points to the systemd recipe in docs/board.md",
     "  notify [setup|test|off]     Phone pushes from the running board over ntfy: setup [--topic <t>] [--server <url>] [--new-topic] once per machine, test sends a push, then one it clears, off stops them; alone: the state (token only from BRAID_NTFY_TOKEN)",
     "  notify send <line> --thread <id>  The PM's own push, sent at once without the board: the line (200 characters at most), with a Thread button for the thread (--programme <slug>; a newer line of a programme replaces the older; off, not set up or a failed send: says why, exit 0)",
@@ -376,6 +378,9 @@ const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check
 
 /** The read commands that load every braid's brief from the working tree. */
 const PRIME_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy"]);
+
+/** `~/.braid`, as `braidHome` gives it, without loading its module at startup. */
+const braidHomeDir = (): string => join(homedir(), ".braid");
 
 /** `braid clean` without `--yes` writes nothing (0152/F): it reads like the read commands. */
 const isDryClean = (argv: readonly string[]): boolean => argv[2] === "clean" && !argv.includes("--yes");
@@ -647,6 +652,21 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
     }
     return;
   }
+  if (argv[0] === "doctor") {
+    try {
+      const say = (line: string): boolean => process.stderr.write(`${line}\n`);
+      process.stdout.write(await (await import("./commands/doctor.js")).doctorCommand(process.cwd(), argv.slice(1), { progress: say }));
+    } catch (error) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError) {
+        process.stderr.write(`error: ${error.message}\n`);
+        process.exitCode = 1;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
   if (argv[0] === "stats") {
     try {
       const out = (await import("./commands/stats.js")).statsCommand(argv.slice(1));
@@ -744,7 +764,7 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
         : name === "review" ? (await import("./commands/requests.js")).reviewCommand
         : (await import("./commands/clean.js")).cleanCommand;
       const say = (line: string): boolean => process.stderr.write(`${line}\n`);
-      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: say, beatThread: true })
+      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: say, beatThread: true, home: braidHomeDir() })
         : name === "accept" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/done.js").acceptCommand)(r, a, { progress: say })
         : run;
       process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));

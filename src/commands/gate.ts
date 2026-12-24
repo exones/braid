@@ -5,6 +5,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, join } from "node:path";
+import { noFsmonitorEnv } from "../braids/gitio.js";
 import { repoNameOf } from "../braids/repo.js";
 import { renameRetry, takeOverStale } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
@@ -260,11 +261,11 @@ function refuseUnsafe(words: readonly string[]): void {
 /** Starts a shell line (BRAID.md's gate) or a command given as words. On Windows words go through cmd.exe too: `npm` is a batch file there. */
 function start(command: string | readonly string[], root: string): ChildProcess {
   if (typeof command === "string") {
-    return spawn(command, { cwd: root, shell: true, stdio: "inherit" });
+    return spawn(command, { cwd: root, shell: true, stdio: "inherit", env: noFsmonitorEnv() });
   }
   return process.platform === "win32"
-    ? spawn(cmdLine(command), { cwd: root, shell: true, stdio: "inherit" })
-    : spawn(command[0] ?? "", command.slice(1), { cwd: root, stdio: "inherit" });
+    ? spawn(cmdLine(command), { cwd: root, shell: true, stdio: "inherit", env: noFsmonitorEnv() })
+    : spawn(command[0] ?? "", command.slice(1), { cwd: root, stdio: "inherit", env: noFsmonitorEnv() });
 }
 
 /**

@@ -9,11 +9,37 @@ export interface GitOut {
   readonly stderr: string;
 }
 
-/** Told of every `git` process started here (its arguments), for tests. */
-let spy: ((args: readonly string[], sync?: boolean) => void) | undefined;
+/**
+ * Given to every `git` braid starts: it never starts an fsmonitor daemon, even where a repository sets
+ * `core.fsmonitor=true` (one daemon per worktree otherwise).
+ */
+const NO_FSMONITOR = ["-c", "core.fsmonitor=false"] as const;
+/**
+ * The settings every `git` command of braid runs with: paths unquoted, no fsmonitor daemon (0088/A), and no automatic maintenance (a fetch or
+ * push otherwise starts `maintenance run --auto` and `commit-graph write`, 0097/C). The user's own `git` commands still maintain the repository.
+ */
+const FLAGS = ["-c", "core.quotePath=false", ...NO_FSMONITOR, "-c", "maintenance.auto=false"] as const;
+const CAT_BATCH: readonly string[] = ["git", ...NO_FSMONITOR, "cat-file", "--batch"];
+
+/**
+ * `env` plus `core.fsmonitor=false` for the `git` run by a command braid starts (a gate, `gh`), appended after
+ * the `GIT_CONFIG_*` entries already there. A count Git itself would reject is left as it is.
+ */
+export function noFsmonitorEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const count = Number(env["GIT_CONFIG_COUNT"] ?? "");
+  if (!Number.isInteger(count) || count < 0) {
+    return { ...env };
+  }
+  return { ...env, GIT_CONFIG_COUNT: String(count + 1), [`GIT_CONFIG_KEY_${count}`]: "core.fsmonitor", [`GIT_CONFIG_VALUE_${count}`]: "false" };
+}
+
+type Spy = (args: readonly string[], sync?: boolean, argv?: readonly string[]) => void;
+
+/** Told of every `git` process started here (its arguments, and as `argv` all that `git` gets), for tests. */
+let spy: Spy | undefined;
 
 /** Sets or clears the observer of the processes started here, for tests. */
-export function spyOnGit(observer: ((args: readonly string[], sync?: boolean) => void) | undefined): void {
+export function spyOnGit(observer: Spy | undefined): void {
   spy = observer;
 }
 
@@ -26,7 +52,7 @@ export function delayGit(hook: ((args: readonly string[]) => Promise<void> | voi
 }
 
 /** The `git` commands that change no ref and no file a reader of refs or trees would see. Any other command counts as a write. */
-const READ_ONLY = new Set(["rev-parse", "for-each-ref", "ls-tree", "cat-file", "diff-tree", "log", "show", "merge-base", "rev-list", "diff", "status", "ls-files", "ls-remote", "hash-object", "config"]);
+const READ_ONLY = new Set(["rev-parse", "for-each-ref", "ls-tree", "cat-file", "diff-tree", "log", "show", "merge-base", "rev-list", "diff", "status", "ls-files", "check-ignore", "ls-remote", "hash-object", "config"]);
 let writes = 0;
 
 /** How many `git` commands that may change refs or trees this process has started: a value read between two equal counts is still current (0152/I). */
@@ -40,18 +66,18 @@ export function setReadRun(on = true): void {
 export const isReadRun = (): boolean => readRun;
 
 /** Tells the observer a synchronous `git` process starts (the synchronous readers call this), for tests. */
-export function noteSyncGit(args: readonly string[]): void {
+export function noteSyncGit(args: readonly string[], argv: readonly string[]): void {
   if (!READ_ONLY.has(args[0] ?? "")) {
     writes += 1;
   }
   traceProcess("git", args);
-  spy?.(args, true);
+  spy?.(args, true, argv);
 }
 
 /** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147): `gitSync` uses this unless a caller passes its own `maxBuffer`. */
 export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
-/** Options of `gitSync`; the rest (`CONFIG`, `windowsHide`, UTF-8 text) is the same for every caller. */
+/** Options of `gitSync`; the rest (`FLAGS`, `windowsHide`, UTF-8 text) is the same for every caller. */
 export interface GitSyncOptions {
   readonly input?: string;
   readonly env?: NodeJS.ProcessEnv;
@@ -59,25 +85,46 @@ export interface GitSyncOptions {
   readonly maxBuffer?: number;
 }
 
+/** The time limit `withGitLimit` gives the synchronous git calls made inside it, and the first of them that ran out of it. */
+let limit: { readonly ms: number; late: string | null } | null = null;
+
 /**
- * The settings every `git` command of braid runs with: paths unquoted, and no automatic maintenance (a fetch or push
- * otherwise starts `maintenance run --auto` and `commit-graph write`, 0097/C). The user's own `git` commands still maintain the repository.
+ * Runs `fn` with a time limit on every synchronous git call in it, those of the readers it uses too (a call's own limit wins). `late` names the
+ * first call that ran out of time: many readers take a failed git for "not there", which a caller that deletes must not (the artifact prune, 0088/H).
  */
-const CONFIG = ["-c", "core.quotePath=false", "-c", "maintenance.auto=false"];
+export function withGitLimit<T>(ms: number, fn: (late: () => string | null) => T): T {
+  const outer = limit;
+  const own: NonNullable<typeof limit> = { ms, late: null };
+  limit = own;
+  try {
+    return fn(() => own.late);
+  } finally {
+    limit = outer;
+  }
+}
+
+const noteLate = (args: readonly string[], error: Error | undefined): void => {
+  if (limit !== null && (error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    limit.late ??= `git ${args[0] ?? ""}`;
+  }
+};
 
 /** The one synchronous `git` runner: runs `git` in `root`, reports it to `spyOnGit`, never throws (a failed start is `status` null). */
 export function gitSync(root: string, args: readonly string[], options: GitSyncOptions = {}): SpawnSyncReturns<string> {
-  noteSyncGit(args);
-  const r = spawnSync("git", [...CONFIG, ...args], {
+  const argv = [...FLAGS, ...args];
+  const timeout = options.timeout ?? limit?.ms;
+  noteSyncGit(args, argv);
+  const r = spawnSync("git", argv, {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
     maxBuffer: options.maxBuffer ?? GIT_MAX_BUFFER,
-    ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
+    ...(timeout === undefined ? {} : { timeout }),
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
   });
   traceEnd("git", args);
+  noteLate(args, r.error);
   return r;
 }
 
@@ -111,14 +158,15 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
     writes += 1;
   }
   traceProcess("git", args);
-  spy?.(args);
+  const argv = [...FLAGS, ...args];
+  spy?.(args, false, argv);
   return Promise.resolve(before?.(args)).then(() =>
     inTurn(
       () =>
         new Promise<GitOut>((done) => {
           const child = execFile(
             "git",
-            [...CONFIG, ...args],
+            argv,
             { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
             (error, stdout, stderr) => {
               const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
@@ -139,17 +187,17 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
  * process; null for one that is missing or when git can't start. After `timeoutMs` a hung git is killed and the
  * promise rejects, so the board read that waited for it ends with an error.
  */
-export function catBatch(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): Promise<(string | null)[]> {
+export function catBatch(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = CAT_BATCH): Promise<(string | null)[]> {
   return catBatchChecked(root, specs, timeoutMs, command).then((texts) => texts ?? specs.map(() => null));
 }
 
 /** `catBatch` that tells a git that failed (spawn error, non-zero exit) from a missing object: null for the whole read then. */
-export function catBatchChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): Promise<(string | null)[] | null> {
+export function catBatchChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = CAT_BATCH): Promise<(string | null)[] | null> {
   if (specs.length === 0) {
     return Promise.resolve([]);
   }
   traceProcess("git", ["cat-file", "--batch"]);
-  spy?.(["cat-file", "--batch"]);
+  spy?.(["cat-file", "--batch"], false, command.slice(1));
   return Promise.resolve(before?.(["cat-file", "--batch"])).then(() => catBatchRun(root, specs, timeoutMs, command));
 }
 
@@ -208,16 +256,16 @@ function parseBatch(all: Buffer, count: number): (string | null)[] {
  * `catBatch` for the synchronous readers of the CLI commands: the same texts through one `git cat-file --batch`
  * process, null for each when git fails or times out.
  */
-export function catBatchSync(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): (string | null)[] {
+export function catBatchSync(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = CAT_BATCH): (string | null)[] {
   return catBatchSyncChecked(root, specs, timeoutMs, command) ?? specs.map(() => null);
 }
 
 /** `catBatchSync` that tells a git that failed or timed out from a missing object: null for the whole read then. */
-export function catBatchSyncChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): (string | null)[] | null {
+export function catBatchSyncChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = CAT_BATCH): (string | null)[] | null {
   if (specs.length === 0) {
     return [];
   }
-  noteSyncGit(["cat-file", "--batch"]);
+  noteSyncGit(["cat-file", "--batch"], command.slice(1));
   const r = spawnSync(command[0] ?? "git", command.slice(1), {
     cwd: root,
     input: `${specs.join("\n")}\n`,
@@ -226,5 +274,6 @@ export function catBatchSyncChecked(root: string, specs: readonly string[], time
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
   });
+  noteLate(["cat-file"], r.error);
   return r.status !== 0 || r.stdout === null ? null : parseBatch(r.stdout, specs.length);
 }

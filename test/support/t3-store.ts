@@ -1,0 +1,102 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+
+// A synthetic T3 database with the tables and columns `braid clean` reads (0088/K), shaped as T3's real ones. Importing this file points
+// BRAID_T3_DB at an empty one, so no test ever reads the real store.
+const scratch = mkdtempSync(join(tmpdir(), "braid-t3-store-"));
+after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+
+const P = "orchestration_v2_projection_";
+export interface StoredThread {
+  id: string;
+  /** Its checkout; none (T3's null) when not given. */
+  folder?: string | null;
+  parent?: string;
+  /** `subagent` when it has a parent, unless given. */
+  rel?: string | null;
+  title?: string;
+  project?: string;
+  archived?: boolean;
+  deleted?: boolean;
+  /** Settled; a text is T3's own word (`active`: unsettled by hand). */
+  settled?: boolean | string;
+  pinned?: boolean;
+  /** Its last run's status; `completed` when not given. */
+  run?: string;
+  /** The type of the workspace its run prepares. */
+  prepares?: string;
+  /** When its run was asked for. */
+  requested?: string;
+  /** The folders its provider sessions ran in. */
+  cwds?: string[];
+  /** T3's pending background tasks on its provider thread. */
+  tasks?: object[];
+  /** An unfinished turn item: its type and status. */
+  item?: [type: string, status: string];
+  /** The delivery state of a subagent's result it is owed. */
+  owed?: string;
+  request?: string;
+  /** A scheduled task of it: enabled, its next run (null once a one-off ran) and its schedule's type (`once` when not given). */
+  scheduled?: [enabled: 0 | 1, nextRun: string | null, type?: string];
+}
+
+let n = 0;
+/** Adds threads to a store. */
+export function addThreads(file: string, threads: readonly StoredThread[]): void {
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA synchronous = OFF; BEGIN");
+  const add = (table: string, ...values: (string | null)[]) => db.prepare(`INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`).run(...values);
+  for (const t of threads) {
+    const time = "2026-12-23T00:00:00.000Z";
+    const lineage = { rootThreadId: t.parent ?? t.id, parentThreadId: t.parent ?? null, relationshipToParent: t.rel === undefined ? (t.parent === undefined ? null : "subagent") : t.rel };
+    // Each a second after the one before: "oldest first" is the order they are given in.
+    const created = new Date(Date.parse("2026-12-01T00:00:00.000Z") + 1000 * ++n).toISOString();
+    const payload = { title: t.title ?? "t", worktreePath: t.folder ?? null, branch: null, lineage, settledOverride: t.settled === true ? "settled" : (t.settled || null), pinnedAt: t.pinned === true ? time : null };
+    add(`${P}threads`, t.id, t.project ?? "p1", t.archived === true ? time : null, t.deleted === true ? time : null, JSON.stringify(payload), created);
+    add(`${P}runs`, `run-${++n}`, t.id, t.run ?? "completed", t.requested ?? time, JSON.stringify(t.prepares === undefined ? {} : { workspacePreparation: { type: t.prepares } }));
+    for (const cwd of t.cwds ?? []) {
+      add(`${P}provider_sessions`, `ps-${++n}`, t.id, JSON.stringify({ cwd }));
+    }
+    add(`${P}provider_threads`, `pt-${++n}`, t.id, "idle", JSON.stringify({ pendingBackgroundTasks: t.tasks ?? [] }));
+    add(`${P}turn_items`, `i-${++n}`, t.id, t.item?.[0] ?? "command_execution", t.item?.[1] ?? "completed");
+    add(`${P}subagents`, `s-${++n}`, t.id, t.owed ?? "delivered");
+    add(`${P}runtime_requests`, `q-${++n}`, t.id, t.request ?? "resolved");
+    if (t.scheduled !== undefined) {
+      add("scheduled_tasks", `st-${++n}`, t.id, String(t.scheduled[0]), t.scheduled[1], JSON.stringify({ type: t.scheduled[2] ?? "once" }));
+    }
+  }
+  db.exec("COMMIT");
+  db.close();
+}
+
+/** A new store holding `threads`, or one archived thread when none is given (a database without any is not one T3 uses); `roots`: the folder of each project (`p1` has one no test uses). */
+export function t3Store(threads: readonly StoredThread[] = [], roots: Record<string, string> = {}): string {
+  const file = join(scratch, `s${++n}.sqlite`);
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA synchronous = OFF; BEGIN");
+  db.exec(`CREATE TABLE ${P}threads (thread_id TEXT PRIMARY KEY, project_id TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT, created_at TEXT);
+    CREATE TABLE ${P}runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, requested_at TEXT, payload_json TEXT);
+    CREATE TABLE ${P}provider_sessions (provider_session_id TEXT PRIMARY KEY, thread_id TEXT, payload_json TEXT);
+    CREATE TABLE ${P}provider_threads (provider_thread_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT, payload_json TEXT);
+    CREATE TABLE ${P}turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL);
+    CREATE TABLE ${P}subagents (subagent_id TEXT PRIMARY KEY, thread_id TEXT, completion_delivery_state TEXT);
+    CREATE TABLE ${P}runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT);
+    CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER, next_run_at TEXT, schedule_json TEXT);
+    CREATE TABLE projection_projects (project_id TEXT PRIMARY KEY, workspace_root TEXT);`);
+  for (const [id, root] of Object.entries({ p1: join(scratch, "project"), ...roots })) {
+    db.prepare("INSERT INTO projection_projects VALUES (?, ?)").run(id, root);
+  }
+  db.exec("COMMIT");
+  db.close();
+  addThreads(file, threads.length === 0 ? [{ id: "someone", archived: true }] : threads);
+  return file;
+}
+
+/** Makes a new store with these threads the one braid reads; returns its path. */
+export function useStore(threads: readonly StoredThread[] = [], roots: Record<string, string> = {}): string {
+  return (process.env["BRAID_T3_DB"] = t3Store(threads, roots));
+}
+useStore();

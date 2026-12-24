@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { acceptCommand, brief, git, load, ok, resetGithubMemory, scratch, world } from "./done-fixtures.ts";
+import { useStore, type StoredThread } from "./t3-store.ts";
 import { detailOf, listItem, MOCK_TOKEN, type MockThread, type startT3Mock } from "../fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,8 +23,11 @@ const { signedInThreads }: any = await load("../../dist/t3/live.js");
 
 const COMMANDS = ["next", "start", "launch", "drop", "accept", "clean"] as const;
 type Command = (typeof COMMANDS)[number];
-/** `runs`: refused or kept, an agent runs. `goes on`: nothing runs. `goes on, unread` and `unread`: it went on, or refused, saying T3 couldn't read the thread. */
-type Answer = "runs" | "goes on" | "goes on, unread" | "unread";
+/**
+ * `runs`: refused or kept, an agent runs. `goes on`: nothing runs. `goes on, unread` and `unread`: it went on, or refused, saying T3 couldn't read the thread.
+ * `kept`: `clean` keeps a folder because T3's database has a thread in it, running or not, or can't rule one out (0088/K).
+ */
+type Answer = "runs" | "goes on" | "goes on, unread" | "unread" | "kept";
 
 const AGENTS = join(process.env.BRAID_WORKTREES_DIR as string, "proj");
 /** The item each command decides on: strand 0001/B is ready to start, story 0002 has a green PR, story 0003 is merged with its checkouts left. */
@@ -120,6 +124,20 @@ const runner = (threads: readonly MockThread[], calls: string[]) => (_root: stri
   return Promise.resolve(t === undefined ? { status: 1, stdout: "", stderr: `Thread ${args[2]} is no longer available.` } : t.readFails === true ? { status: 1, stdout: "", stderr: "Error: the thread could not be read" } : ok({ thread: detailOf(t) }));
 };
 
+/** The same threads as T3's database holds them, which `clean` reads (0088/K); a grandchild (`-c`, `-g`) names the thread above it. */
+const inStore = (threads: readonly MockThread[]): StoredThread[] =>
+  threads.map((t) => {
+    const detail = (t.detail ?? {}) as { worktreePath?: string; parentThreadId?: string };
+    return {
+      id: t.threadId,
+      folder: detail.worktreePath ?? null,
+      ...(t.relationshipToParent === "subagent" ? { parent: detail.parentThreadId ?? t.threadId.replace(/-c$/, "").replace(/-g$/, "-c") } : {}),
+      archived: t.archived === true,
+      run: t.blockedOnThreadWait === true ? "running" : t.status,
+      tasks: t.pendingBackgroundTasks as object[],
+    };
+  });
+
 /** One command's answer over `src`, and what it said. */
 async function run(command: Command, src: any): Promise<{ answer: Answer; said: string }> {
   resetGithubMemory();
@@ -153,8 +171,9 @@ async function run(command: Command, src: any): Promise<{ answer: Answer; said: 
   const on: Record<Command, RegExp> = { next: /^0001\/B  T/, start: /can't push|^branch braid/, launch: /can't push|"role": "implementation"/, drop: /→ Dropped/, accept: /has no Completion section/, clean: src.recorded === undefined ? /would remove 0003: worktree/ : /would (remove|drop) .*thread / };
   const runs: Record<Command, RegExp> = { next: /0001\/B: running/, start: /not ready: running/, launch: /not ready: running/, drop: /is running/, accept: /is still running/, clean: /skip .*(still running|running thread)/ };
   const unread = /T3 (could not read|didn't answer|could not be read)/.test(said);
-  assert.ok(on[command].test(said) || runs[command].test(said) || unread, `${command}: unexpected answer: ${said}`);
-  return { answer: runs[command].test(said) ? "runs" : on[command].test(said) ? (unread ? "goes on, unread" : "goes on") : "unread", said };
+  const kept = command === "clean" && /^skip .*: T3's database (has it as the checkout of|can't rule out a) thread/m.test(said);
+  assert.ok(on[command].test(said) || runs[command].test(said) || unread || kept, `${command}: unexpected answer: ${said}`);
+  return { answer: runs[command].test(said) ? "runs" : on[command].test(said) ? (unread ? "goes on, unread" : "goes on") : unread ? "unread" : "kept", said };
 }
 
 async function row(name: string, make: (item: string, id: string) => State, signedIn: ((threads: MockThread[]) => object) | null): Promise<Answer[]> {
@@ -170,6 +189,7 @@ async function row(name: string, make: (item: string, id: string) => State, sign
     const pushes = state.threads.some((t) => t.readFails === true) && (command === "start" || command === "launch");
     git(w.root, "config", "remote.origin.pushurl", pushes ? w.remote : join(scratch, "no-such-remote"));
     const src = { ...w.opts, pushes, t3: runner(state.threads, calls), live: () => Promise.resolve({ threads: [] }), recorded: state.recorded, ...(signedIn === null ? { signIn: null } : signedIn([...state.threads])) };
+    useStore(inStore(state.threads));
     const { answer } = await run(command, src);
     out.push(answer);
     if (signedIn !== null && command !== "clean" && !state.threads.some((t) => t.readFails === true)) {
@@ -217,13 +237,19 @@ const U = "goes on, unread";
 const REFUSED: Partial<Record<Command, Answer>> = { next: U, start: U, launch: U, drop: "unread", accept: "unread", clean: "unread" };
 /**
  * The cells that differ from `main` on purpose: `main` took a thread T3 refused to show for one that doesn't run. A command now says it is unread;
- * `accept` and `drop` refuse as they do when T3 can't be read, and `clean` treats T3 as not read. A merged item's own worktree still goes then, as on `main`, with a note: 0088/K closes that.
+ * `accept` and `drop` refuse as they do when T3 can't be read, and `clean` treats T3 as not read. `clean` also reads T3's database, by which a thread keeps
+ * its folder whatever its state (0088/K).
  */
 const ON_PURPOSE: Readonly<Record<string, Partial<Record<Command, Answer>>>> = {
   "child: running, its read refused": REFUSED,
   "child: in no list, its read refused": REFUSED,
   "child: finished, its read refused": REFUSED,
-  "top-level: running, its read refused": { clean: U },
+  // The database has the running thread in the merged item's worktree, so that stays though T3 refused to show it (0088/P, case 6 of the live check).
+  "top-level: running, its read refused": { clean: "unread" },
+  // An idle top-level thread that isn't archived keeps its folder: whoever comes back to it needs it (0088/K).
+  "top-level: finished": { clean: "kept" },
+  // The database lacks the recorded child too, so nothing shows that it stopped: the folder its record names stays (0088/K).
+  "child: not known to T3": { clean: "kept" },
 };
 /** Signed in, the list says that this child has finished, so its refused read isn't needed. `clean` asks about its records by the command line both ways. */
 const SIGNED: Readonly<Record<string, Partial<Record<Command, Answer>>>> = { "child: finished, its read refused": { next: G, start: G, launch: G, drop: G, accept: G } };
