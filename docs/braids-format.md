@@ -460,19 +460,6 @@ Since 0191/A `braid new` reserves its number before it creates the folder: a `re
 - The event is public, so `braid new` refuses, offline and with `--no-fetch` too, a title or `--slug` that names a [private detail](#public-text), naming the words it found. A slug writes a name's dots and spaces as hyphens (`my-pc` for a host `my.pc`), so the names count in that form too, also in the folder name made from the title.
 - Numbers from before 0191 have no event; their folders and the branch history count as before. An older braid CLI skips the event and may hand out a reserved number.
 
-### Renumbering one of two braids with the same number
-
-braid has no command for this. The braid that `braid check` names as the number's holder keeps it; without a reservation, the one further along does. Renumber the other, best before both are merged, while no agent works on it. Here `0005-search` gets a new number, `0006` in the example.
-
-1. **The folder.** On the branch that holds the braid (a new branch from `main` when both are merged), move the folder out of `braids/`: `git mv braids/0005-search renumber`. Then `braid new "<its title>" --slug search` reserves the next number and creates `braids/0006-search`. Delete the `brief.md` it made and move everything from `renumber` there.
-2. **The ids.** In the moved briefs, the strands' too, change `id` and the `dependencies` on its own strands (`0005/A` to `0006/A`), and the number in the text where it is an instruction. In each other braid that means this one, set `braid edit <id> --dep …` or `--related …` with the whole list. Logs and reports keep the old number; `braid log 0006 "Decided: was 0005 until today, because …"` says why. `braid check` is then OK; commit.
-3. **The branches.** `git branch -m braid/0005-search braid/0006-search`, push it, and delete the old one on `origin`: left there, it still shows as 0005. Do the same for each open strand branch (`braid/0005/A-index` to `braid/0006/A-index`) and merge the renamed braid branch into it, which moves its folder. GitHub closes a PR when its branch is deleted, so open it again from the new branch.
-4. **The requests.** `braid requests` lists the open ones of both braids under 0005. For each that belongs to the renumbered braid: `braid withdraw <name> --why "0005 is now 0006"`, then `braid ask 0006 …` with the same text, context and options (a review: `braid handover 0006`). A wait of another braid for this one is withdrawn and asked again by its asker, `--to 0006`. The new request has a new name.
-5. **The status.** The events stay with the old number, so both braids may read wrong. For a started braid or strand, `braid start 0006/A --no-worktree` records the start under the new id. For each id the other braid has too, set what is true: `braid edit 0005/A --status Planned` when it hasn't started. A merged item of the renumbered braid keeps `status: Done` in its brief, written by hand: `braid edit --status Done` finds no PR for the new id.
-6. **Holds and programmes.** A hold meant for the renumbered braid: `braid release 0005`, then `braid hold 0006 "<words>" --thread <id>`. The PM changes the number in its plan's rows and line.
-
-Under the old number stay the closed and withdrawn requests, the lifecycle and hold events, the logs and the merged PRs. Nothing on the record is edited by hand.
-
 braid finds the repository from the current folder: the nearest folder upwards that holds `braids/` or `.git`. A repository without `braids/` has no braids.
 
 A malformed brief or folder stops the command with exit code 2 and an error naming the file, with the line where there is one:
@@ -482,3 +469,25 @@ error: braids/0002-braids-folder/brief.md: line 4: status must be one of Backlog
 ```
 
 Usage errors, such as an unknown id, exit with code 1.
+
+### Renumbering one of two braids with the same number
+
+braid has no command for this. The braid that `braid check` names as the number's holder keeps it; without a reservation, the one further along does. Renumber the other, best before both are merged, while no agent works on it. Here `0005-search` gets a new number, `0006` in the example.
+
+1. **The folder.** On the branch that holds the braid (a new branch from `main` when both are merged), move the folder out of `braids/`: `git mv braids/0005-search renumber`. Then `braid new "<its title>" --slug search` reserves the next number and creates `braids/0006-search`. Delete the `brief.md` it made and move everything from `renumber` there.
+2. **The ids.** In the moved briefs, the strands' too, change `id` and the `dependencies` on its own strands (`0005/A` to `0006/A`), and the number in the text where it is an instruction. In each other braid that means this one, set `braid edit <id> --dep …` or `--related …` with the whole list. `--dep` is refused while the checkout has no `braids/0006-search`, so a braid that lives on another branch gets it once the renumbered folder is merged there. Logs and reports keep the old number; `braid log 0006 "Decided: was 0005 until today, because …"` says why. `braid check` is then OK; commit.
+3. **The branches.** `git branch -m braid/0005-search braid/0006-search`, push it, and delete the old one on `origin`: left there, it still shows as 0005. Do the same for each open strand branch (`braid/0005/A-index` to `braid/0006/A-index`), in this order:
+   - On the renamed strand branch, `git merge braid/0006-search`, which moves the strand's folder. Files the strand branch added itself (`report.md`, a log, `run/`) stop the merge with `CONFLICT (file location)`: Git has put them in the new folder and asks you to confirm.
+   - Check with `git status` that every file is under `braids/0006-search/` and nothing is left in `braids/0005-search/`, then `git add braids` and `git commit --no-edit`.
+   - Only then push the new branch and delete the old one on `origin`. GitHub closes a PR when its branch is deleted, so open it again from the new branch.
+4. **The requests.** `braid requests` lists the open ones of both braids under 0005. For each that belongs to the renumbered braid, `braid requests <name>` prints all it has; ask it again, then `braid withdraw <name> --why "now <new name> on 0006"`. The new one has a new name and carries over everything:
+   - the item (a strand's request goes on `0006/A`, not `0006`), the text, `--context` and each `--option` in order;
+   - `--thread`, the thread it names and not yours: without it the answer never wakes the agent that asked;
+   - `--kind` (else it becomes a question), `--key` (its stop case), `--by pm` when the PM asked, `--to` and `--done-when`. One the PM had forwarded is forwarded again;
+   - 0005 where it means this braid: `--to 0005` becomes `--to 0006`, `--done-when braid:0005` becomes `braid:0006`, `--about 0005` becomes `--about 0006`, also in requests of other braids and programmes.
+
+   A review is opened again with `braid handover` for its new PR, with the same context, `--thread` and `--to`; a timed wait with `braid wait`. A snooze belongs to one request, so a question the user had snoozed is snoozed again under its new name until the same time.
+5. **The status.** The events stay with the old number, so both braids may read wrong. For a started braid or strand, `braid start 0006/A --no-worktree` records the start under the new id. For each id the other braid has too, set what is true: `braid edit 0005/A --status Planned` when it hasn't started. A merged item of the renumbered braid keeps `status: Done` in its brief, written by hand: `braid edit --status Done` finds no PR for the new id.
+6. **Holds and programmes.** A hold meant for the renumbered braid is placed on 0006 first: `braid hold 0006 "<words>" --thread <id> --by <who> --waits-for "<what>"`, all as they are on 0005 (without `--by` a user's hold becomes a coordinator's). `braid status 0005` shows the words, who and the thread; the board, and `git show origin/braid-records:holds/0005.json`, also what it waits for. Then `braid release 0005`, which sends the go text to the threads it finds for 0005. The PM changes the number in its plan's rows and line.
+
+Under the old number stay the closed and withdrawn requests, the lifecycle and hold events, the logs and the merged PRs. Nothing on the record is edited by hand.

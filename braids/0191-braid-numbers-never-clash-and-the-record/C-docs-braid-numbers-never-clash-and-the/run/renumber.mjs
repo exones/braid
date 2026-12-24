@@ -2,7 +2,7 @@
 // Usage: node renumber.mjs <folder of an installed @exones/braid>. Its dist is copied without its dependencies, so the machine's T3 sign-in
 // can't be read; the home folder is a scratch one, PATH has no t3 and no gh, and origin is a local bare repository. No GitHub, no T3.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -20,7 +20,7 @@ const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, LOCA
 for (const key of Object.keys(env)) if (/^T3CODE_(?!HOME)|^GH_|^GITHUB_|^BRAID_T3/.test(key)) delete env[key];
 env[pathKey] = without.join(delimiter);
 
-const clean = (s) => s.replaceAll(scratch, "<scratch>").replaceAll(scratch.replaceAll("\\", "/"), "<scratch>").trimEnd();
+const clean = (s) => s.replaceAll(scratch, "<scratch>").replaceAll(scratch.replaceAll("\\", "/"), "<scratch>").replaceAll("\r", "").replace(/[ \t]+$/gm, "").trimEnd();
 function run(cwd, cmd, args, ok = [0]) {
   const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" });
   if (!ok.includes(r.status)) throw new Error(clean(`${args.join(" ")}: exit ${r.status}\n${r.stdout}${r.stderr}`));
@@ -33,6 +33,9 @@ function braid(cwd, ...args) {
   return r;
 }
 const must = (cwd, ...args) => { const r = braid(cwd, ...args); if (r.status !== 0) throw new Error(`braid ${args[0]} failed`); return r; };
+const T = { index: "c0002222-0000-4000-8000-000000000000", report: "c0003333-0000-4000-8000-000000000000", pm: "c0004444-0000-4000-8000-000000000000", user: "c0001111-0000-4000-8000-000000000000" };
+/** What `braid requests <name>` prints of a request, without its name, its age and its events. */
+const facts = (cwd, name) => braid(cwd, "requests", name).stdout.replaceAll(name, "<name>").split("\n").filter((l) => !/^\d{4}-\d\d-\d\d|^\w{3} \d+ \d\d:\d\d|^\d\d:\d\d/.test(l)).join("\n");
 const nameIn = (r) => /[a-z]+-[a-z]+-[a-z0-9]{4}\b/.exec(r.stdout)[0];
 const commit = (cwd, text) => { git(cwd, "add", "-A"); git(cwd, "commit", "-qm", text); };
 const sub = (file, pairs) => writeFileSync(file, pairs.reduce((t, [a, b]) => t.replaceAll(a, b), readFileSync(file, "utf8")));
@@ -83,14 +86,41 @@ try {
   const p = project("plans");
   clash(p);
   const login = nameIn(must(p.one, "ask", "0001", "Which login form?", "--context", "Two forms exist."));
-  const search = nameIn(must(p.two, "ask", "0001", "Which search index?", "--context", "Two indexes exist."));
+  // The strand's own work: a report, a log and a run file on its branch, which the braid branch doesn't have.
+  appendFileSync(join(p.two, "braids/0001-search/brief.md"), `\nPM-run (thread ${T.pm}).\n`);
+  commit(p.two, "docs(braids): a PM runs 0001");
+  git(p.two, "push", "-q");
   braid(p.two, "start", "0001/A", "--no-worktree", "--force");
-  must(p.two, "hold", "0001", "wait for the index", "--thread", "c0001111-0000-4000-8000-000000000000");
-  // Another braid that depends on Search and is related to it.
+  git(p.two, "fetch", "-q");
+  git(p.two, "switch", "-q", "braid/0001/A-index");
+  must(p.two, "log", "0001/A", "Found: the index has two forms.", "--thread", T.index);
+  writeFileSync(join(p.two, "braids/0001-search/A-index/report.md"), "# Report: 0001/A\n\nHalf done.\n");
+  mkdirSync(join(p.two, "braids/0001-search/A-index/run"));
+  writeFileSync(join(p.two, "braids/0001-search/A-index/run/measure.txt"), "42\n");
+  commit(p.two, "feat: half an index");
+  git(p.two, "push", "-qu", "origin", "HEAD");
+  git(p.two, "switch", "-q", "braid/0001-search");
+  // Another braid that depends on Search and is related to it, on this branch, and one on a branch of its own.
   must(p.two, "new", "Report", "--dep", "0001", "--related", "0001");
   // Page as a finished strand: its Done is only in the brief.
   sub(join(p.two, "braids/0001-search/B-page/brief.md"), [["status: Planned", "status: Done"]]);
   commit(p.two, "docs(braids): plan 0002");
+  git(p.two, "push", "-q");
+  git(p.two, "switch", "-qc", "braid/0003-export");
+  must(p.two, "new", "Export", "--dep", "0001");
+  commit(p.two, "docs(braids): plan 0003");
+  git(p.two, "switch", "-q", "braid/0001-search");
+  // The requests: a strand's decision, a question to the PM, the PM's own, and another braid's wait for this one.
+  const asks = (n) => [
+    [`${n}/A`, "Which search index?", "--kind", "decision", "--key", "data", "--thread", T.index, "--option", "The small one", "--option", "The fast one", "--context", "Two indexes exist."],
+    [n, "May Search start before Login?", "--to", "pm", "--thread", T.report, "--context", "Both change the header."],
+    [n, "Please try the search page", "--kind", "action", "--by", "pm", "--thread", T.pm, "--context", "It needs your sign-in."],
+    ["0002", "needs the index", "--to", n, "--done-when", `braid:${n}`, "--thread", T.report],
+  ];
+  const old = asks("0001").map((a) => nameIn(must(p.two, "ask", ...a)));
+  must(p.two, "snooze", old[2], "--until", "2d");
+  must(p.two, "hold", "0001", "wait for the index", "--by", "user", "--waits-for", "the index decision", "--thread", T.user);
+  braid(p.two, "status", "0001");
   braid(p.two, "check");
   console.log("\n### The steps\n");
   const n = folder(p.two);
@@ -100,29 +130,61 @@ try {
   git(p.two, "branch", "-m", "braid/0001-search", `braid/${n}-search`);
   git(p.two, "push", "-q", "-u", "origin", `braid/${n}-search`);
   git(p.two, "push", "-q", "origin", "--delete", "braid/0001-search");
-  const strand = git(p.two, "branch", "-r", "--list", "origin/braid/0001/*");
-  console.log(`strand branch: ${strand}`);
-  if (strand !== "") {
-    git(p.two, "switch", "-qc", `braid/${n}/A-index`, strand);
-    git(p.two, "merge", "-q", "--no-edit", `braid/${n}-search`);
-    git(p.two, "push", "-q", "-u", "origin", `braid/${n}/A-index`);
-    git(p.two, "push", "-q", "origin", "--delete", strand.replace("origin/", ""));
-    git(p.two, "switch", "-q", `braid/${n}-search`);
-  }
-  must(p.two, "withdraw", search, "--why", `0001 is now ${n}: asked again there`);
-  const again = nameIn(must(p.two, "ask", n, "Which search index?", "--context", "Two indexes exist."));
+
+  git(p.two, "branch", "-m", "braid/0001/A-index", `braid/${n}/A-index`);
+  git(p.two, "switch", "-q", `braid/${n}/A-index`);
+  const merge = run(p.two, "git", ["merge", "--no-edit", `braid/${n}-search`], [0, 1]);
+  console.log(clean(`$ git merge braid/${n}-search\n${merge.stdout}${merge.stderr}[exit ${merge.status}]\n$ git status --short\n${run(p.two, "git", ["status", "--short"]).stdout}`));
+  if (merge.status !== 1 || !merge.stdout.includes("CONFLICT (file location)")) throw new Error("the merge didn't stop");
+  if (existsSync(join(p.two, "braids/0001-search"))) throw new Error("the old folder is still there");
+  git(p.two, "add", "braids");
+  git(p.two, "commit", "-q", "--no-edit");
+  for (const f of ["brief.md", "report.md", "run/measure.txt"]) if (!existsSync(join(p.two, `braids/${n}-search/A-index`, f))) throw new Error(`lost ${f}`);
+  if (!readdirSync(join(p.two, `braids/${n}-search/A-index`)).some((f) => f.startsWith("log-"))) throw new Error("lost the log");
+  if (!readFileSync(join(p.two, `braids/${n}-search/A-index/brief.md`), "utf8").includes(`'${n}/A'`)) throw new Error("the strand's id wasn't changed");
+  must(p.two, "check");
+  git(p.two, "push", "-q", "-u", "origin", `braid/${n}/A-index`);
+  git(p.two, "push", "-q", "origin", "--delete", "braid/0001/A-index");
+
+  console.log("\n#### A braid on another branch: --dep is refused until the new folder is there\n");
+  git(p.two, "switch", "-q", "braid/0003-export");
+  if (braid(p.two, "edit", "0003", "--dep", n).status === 0) throw new Error("--dep wasn't refused");
+  git(p.two, "merge", "-q", "--no-edit", `braid/${n}-search`);
+  must(p.two, "edit", "0003", "--dep", n);
+  must(p.two, "check");
+  commit(p.two, `docs(braids): 0003 depends on ${n}`);
+  git(p.two, "switch", "-q", `braid/${n}-search`);
+
+  console.log("\n#### The requests, the status and the hold\n");
+  const again = asks(n).map((a, i) => {
+    const before = facts(p.two, old[i]);
+    const name = nameIn(must(p.two, "ask", ...a));
+    must(p.two, "withdraw", old[i], "--why", `now ${name} on ${a[0]}`);
+    const want = before.replaceAll("0001/A", `${n}/A`).replaceAll("braid 0001", `braid ${n}`).replaceAll("braid:0001", `braid:${n}`).replace("<name>  0001 ", `<name>  ${n} `);
+    // The first line also says what it blocks, which follows from the item; the rest is what was asked.
+    const rest = (s) => [s.split("\n")[0].split(/ {2,}/).slice(0, 4).join("  "), ...s.split("\n").slice(1)].join("\n");
+    const got = facts(p.two, name);
+    if (rest(got) !== rest(want)) throw new Error(`not the same request:\n${rest(want)}\n--- now\n${rest(got)}`);
+    return name;
+  });
+  must(p.two, "snooze", again[2], "--until", "2d");
   must(p.two, "start", `${n}/A`, "--no-worktree");
   braid(p.two, "edit", `${n}/B`, "--status", "Done");
+  must(p.two, "hold", n, "wait for the index", "--by", "user", "--waits-for", "the index decision", "--thread", T.user);
   must(p.two, "release", "0001");
-  must(p.two, "hold", n, "wait for the index", "--thread", "c0001111-0000-4000-8000-000000000000");
   git(p.one, "fetch", "-q", "--prune");
   must(p.one, "edit", "0001/A", "--status", "Planned");
   console.log("\n### Afterwards\n");
   for (const root of [p.one, p.two]) { git(root, "fetch", "-q", "--prune"); must(root, "check"); must(root, "requests"); must(root, "list", "--open"); must(root, "status", "0001"); must(root, "status", n); }
+  // braid status doesn't print what a hold waits for, so its record is read (an older braid writes it on braid-requests).
+  const record = git(p.two, "branch", "-r", "--list", "origin/braid-records", "origin/braid-requests").split("\n")[0].trim();
+  const holds = ["0001", n].map((b) => { const e = JSON.parse(git(p.two, "show", `${record}:holds/${b}.json`)).events.find((x) => x.hold !== null).hold; return JSON.stringify([e.words, e.who, e.waitsFor, e.thread]); });
+  console.log(`hold of 0001: ${holds[0]}\nhold of ${n}: ${holds[1]}`);
+  if (holds[0] !== holds[1] || !holds[1].includes('"user","the index decision"')) throw new Error("the hold isn't the same");
   must(p.two, "requests", "--closed");
-  const open = braid(p.one, "requests").stdout;
-  const line = (name) => open.split("\n").find((l) => l.includes(name)) ?? "";
-  if (!/\b0001\b/.test(line(login)) || !line(again).includes(n) || line(search) !== "") throw new Error("a request shows under the wrong braid");
+  const open = braid(p.one, "requests").stdout.split("\n");
+  const on = (name) => open.find((l) => l.startsWith(name))?.split(/ {2,}/)[1];
+  if (on(login) !== "0001" || again.some((name, i) => on(name) !== asks(n)[i][0]) || old.some((name) => on(name) !== undefined)) throw new Error("a request shows under the wrong braid");
   git(p.one, "merge", "-q", "--no-edit", `origin/braid/${n}-search`);
   must(p.one, "check");
 

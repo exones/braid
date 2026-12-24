@@ -131,7 +131,7 @@ The details, including Backlog.md import and choosing a preset, are in [getting 
 ```powershell
 braid list               # braids and their strands, with status and run order
 braid view 0002          # one braid: fields, report, logs, strands and its brief
-braid new 'Search page'  # a new braid; its number is reserved on origin
+braid new 'Search page'  # a new braid; its number is reserved on origin when it can be reached
 braid status 0008        # each strand: lane, branch, PR, CI checks, agent thread
 braid board              # the board in your browser
 ```

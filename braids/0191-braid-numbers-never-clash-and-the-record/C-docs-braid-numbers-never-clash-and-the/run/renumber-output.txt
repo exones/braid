@@ -19,30 +19,74 @@ $ braid strand new 0001 Page --dep 0001/A --no-fetch
 Created 0001/B braids/0001-search/B-page
 [exit 0]
 $ braid ask 0001 "Which login form?" --context "Two forms exist."
-warm-donkey-pite 0001: question request opened: Which login form?
+ancient-mitten-w9st 0001: question request opened: Which login form?
 context stored (16 characters)
 blocks 0001/A · decide
-WARNING: warm-donkey-pite (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw warm-donkey-pite --why "no thread", then braid ask 0001 … --thread <your thread id>.
-[exit 0]
-$ braid ask 0001 "Which search index?" --context "Two indexes exist."
-polite-banana-oh66 0001: question request opened: Which search index?
-context stored (18 characters)
-blocks 0001/A, 0001/B · decide
-WARNING: polite-banana-oh66 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw polite-banana-oh66 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: ancient-mitten-w9st (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw ancient-mitten-w9st --why "no thread", then braid ask 0001 … --thread <your thread id>.
 [exit 0]
 $ braid start 0001/A --no-worktree --force
 branch braid/0001/A-index
-commit 4cc1c3d3be36e25342ff50dabb774dddd3273f72
+commit ccb6480e590f8806a2b01332b5aea5d4625ae347
 base braid/0001-search
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
 [exit 0]
-$ braid hold 0001 "wait for the index" --thread c0001111-0000-4000-8000-000000000000
-0001 held: Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
-warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+$ braid log 0001/A "Found: the index has two forms." --thread c0002222-0000-4000-8000-000000000000
+Logged 0001/A: braids/0001-search/A-index/log-2026-12-24-c0002222.md (staged, not committed)
 [exit 0]
 $ braid new Report --dep 0001 --related 0001
 Created 0002 braids/0002-report
 Open braids: 1 (braid list --open)
+[exit 0]
+$ braid new Export --dep 0001
+Created 0003 braids/0003-export
+Open braids: 2 (braid list --open)
+[exit 0]
+$ braid ask 0001/A "Which search index?" --kind decision --key data --thread c0002222-0000-4000-8000-000000000000 --option "The small one" --option "The fast one" --context "Two indexes exist."
+fancy-panda-bzz8 0001/A: decision request opened: Which search index?
+A. The small one
+B. The fast one
+context stored (18 characters)
+blocks 0001/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0001 "May Search start before Login?" --to pm --thread c0003333-0000-4000-8000-000000000000 --context "Both change the header."
+quick-carrot-wc68 0001: question request to the PM opened: May Search start before Login?
+context stored (23 characters)
+blocks 0001/A, 0002, 0003 · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0001 "Please try the search page" --kind action --by pm --thread c0004444-0000-4000-8000-000000000000 --context "It needs your sign-in."
+steady-donkey-2aac 0001: action request from the PM opened: Please try the search page
+context stored (22 characters)
+blocks 0001/A, 0002, 0003 · do
+warning: --thread c0004444-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0004444-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid ask 0002 "needs the index" --to 0001 --done-when "braid:0001" --thread c0003333-0000-4000-8000-000000000000
+busy-muffin-cg5s 0002: question request to braid 0001 opened (done when braid:0001): needs the index
+blocks 0002 · waits for 0001
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+note: a wait on another braid is now braid wait 0002 --for 0001 --thread <id>
+[exit 0]
+$ braid snooze steady-donkey-2aac --until 2d
+steady-donkey-2aac snoozed until Sat 26 Dec, 09:00 (2026-12-26T08:00:00.000Z): it stays out of the board's list, counts and pushes; the board tells its asker once
+[exit 0]
+$ braid hold 0001 "wait for the index" --by user --waits-for "the index decision" --thread c0001111-0000-4000-8000-000000000000
+0001 held: Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:33)
+warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid status 0001
+not ready: BRAID.md has no models in its front matter; add models to BRAID.md
+not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
+0001  Planned  Held (question)  branch local+pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:33)
+    ancient-mitten-w9st  Which login form? (asked 0 min ago)
+    quick-carrot-wc68  to the PM: May Search start before Login? (asked 0 min ago)
+    steady-donkey-2aac  The PM asks you to: Please try the search page (asked 0 min ago)
+  0001/A  Working  Held (decision)  branch local+pushed  PR -  ci -  thread ?  Index
+      fancy-panda-bzz8  Which search index? (asked 0 min ago)
+  0001/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
+remote branches: as of the last git fetch, 2026-12-24 02:33 UTC (braid does not fetch)
 [exit 0]
 $ braid check
 braids OK: 2 braids, 2 strands
@@ -52,41 +96,172 @@ warning: braids/0001-search: braid number 0001 is reserved on braid-requests for
 ### The steps
 
 $ braid new Search --slug search
-Created 0003 braids/0003-search
-Open braids: 1 (braid list --open)
+Created 0004 braids/0004-search
+Open braids: 3 (braid list --open)
 [exit 0]
-$ braid edit 0002 --dep 0003 --related 0003
+$ braid edit 0002 --dep 0004 --related 0004
 Updated 0002
 [exit 0]
 $ braid check
 braids OK: 2 braids, 2 strands
 [exit 0]
-strand branch: origin/braid/0001/A-index
-$ braid withdraw polite-banana-oh66 --why "0001 is now 0003: asked again there"
-polite-banana-oh66 0001: withdrawn: 0001 is now 0003: asked again there
+$ git merge braid/0004-search
+CONFLICT (file location): braids/0001-search/A-index/log-2026-12-24-c0002222.md added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/log-2026-12-24-c0002222.md.
+CONFLICT (file location): braids/0001-search/A-index/report.md added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/report.md.
+CONFLICT (file location): braids/0001-search/A-index/run/measure.txt added in HEAD inside a directory that was renamed in braid/0004-search, suggesting it should perhaps be moved to braids/0004-search/A-index/run/measure.txt.
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git status --short
+D  braids/0001-search/A-index/log-2026-12-24-c0002222.md
+D  braids/0001-search/A-index/report.md
+D  braids/0001-search/A-index/run/measure.txt
+D  braids/0001-search/B-page/brief.md
+A  braids/0002-report/brief.md
+R  braids/0001-search/A-index/brief.md -> braids/0004-search/A-index/brief.md
+AU braids/0004-search/A-index/log-2026-12-24-c0002222.md
+AU braids/0004-search/A-index/report.md
+AU braids/0004-search/A-index/run/measure.txt
+A  braids/0004-search/B-page/brief.md
+R  braids/0001-search/brief.md -> braids/0004-search/brief.md
+$ braid check
+braids OK: 2 braids, 2 strands
 [exit 0]
-$ braid ask 0003 "Which search index?" --context "Two indexes exist."
-humble-ladder-sccx 0003: question request opened: Which search index?
+
+#### A braid on another branch: --dep is refused until the new folder is there
+
+$ braid edit 0003 --dep 0004
+error: dependency 0004 does not exist
+[exit 1]
+$ braid edit 0003 --dep 0004
+Updated 0003
+[exit 0]
+$ braid check
+braids OK: 3 braids, 2 strands
+[exit 0]
+
+#### The requests, the status and the hold
+
+$ braid requests fancy-panda-bzz8
+fancy-panda-bzz8  0001/A  decision  open  blocks 0001/A, 0002 · decide
+Which search index?
+A. The small one
+B. The fast one
+context:
+  Two indexes exist.
+asked by the coordinator; for the user; done when answered; stop case data; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the coordinator
+[exit 0]
+$ braid ask 0004/A "Which search index?" --kind decision --key data --thread c0002222-0000-4000-8000-000000000000 --option "The small one" --option "The fast one" --context "Two indexes exist."
+mighty-zebra-3s72 0004/A: decision request opened: Which search index?
+A. The small one
+B. The fast one
 context stored (18 characters)
-blocks 0002, 0003/A · decide
-WARNING: humble-ladder-sccx (0003) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw humble-ladder-sccx --why "no thread", then braid ask 0003 … --thread <your thread id>.
+blocks 0004/A · decide
+warning: --thread c0002222-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0002222-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
 [exit 0]
-$ braid start 0003/A --no-worktree
-branch braid/0003/A-index (existing)
-commit 32b4b4ddf8efaf712125a327e96cf1c561cb9761
-base braid/0003-search
+$ braid withdraw fancy-panda-bzz8 --why "now mighty-zebra-3s72 on 0004/A"
+fancy-panda-bzz8 0001/A: withdrawn: now mighty-zebra-3s72 on 0004/A
+[exit 0]
+$ braid requests mighty-zebra-3s72
+mighty-zebra-3s72  0004/A  decision  open  blocks 0004/A · decide
+Which search index?
+A. The small one
+B. The fast one
+context:
+  Two indexes exist.
+asked by the coordinator; for the user; done when answered; stop case data; thread c0002222-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the coordinator
+[exit 0]
+$ braid requests quick-carrot-wc68
+quick-carrot-wc68  0001  question  open  blocks 0001/A, 0002 · decide
+May Search start before Login?
+context:
+  Both change the header.
+asked by the coordinator; for the PM; done when answered; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the coordinator
+[exit 0]
+$ braid ask 0004 "May Search start before Login?" --to pm --thread c0003333-0000-4000-8000-000000000000 --context "Both change the header."
+hungry-castle-u8ez 0004: question request to the PM opened: May Search start before Login?
+context stored (23 characters)
+blocks 0002, 0003, 0004/A · decide
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw quick-carrot-wc68 --why "now hungry-castle-u8ez on 0004"
+quick-carrot-wc68 0001: withdrawn: now hungry-castle-u8ez on 0004
+[exit 0]
+$ braid requests hungry-castle-u8ez
+hungry-castle-u8ez  0004  question  open  blocks 0002, 0003, 0004/A · decide
+May Search start before Login?
+context:
+  Both change the header.
+asked by the coordinator; for the PM; done when answered; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the coordinator
+[exit 0]
+$ braid requests steady-donkey-2aac
+steady-donkey-2aac  0001  action  open  blocks 0001/A, 0002 · do
+Please try the search page
+context:
+  It needs your sign-in.
+asked by the PM; for the user; done when answered; thread c0004444-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the PM
+[exit 0]
+$ braid ask 0004 "Please try the search page" --kind action --by pm --thread c0004444-0000-4000-8000-000000000000 --context "It needs your sign-in."
+golden-donkey-umn1 0004: action request from the PM opened: Please try the search page
+context stored (22 characters)
+blocks 0002, 0003, 0004/A · do
+warning: --thread c0004444-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0004444-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid withdraw steady-donkey-2aac --why "now golden-donkey-umn1 on 0004"
+steady-donkey-2aac 0001: withdrawn: now golden-donkey-umn1 on 0004
+[exit 0]
+$ braid requests golden-donkey-umn1
+golden-donkey-umn1  0004  action  open  blocks 0002, 0003, 0004/A · do
+Please try the search page
+context:
+  It needs your sign-in.
+asked by the PM; for the user; done when answered; thread c0004444-0000-4000-8000-000000000000
+2026-12-24 02:34Z  opened     the PM
+[exit 0]
+$ braid requests busy-muffin-cg5s
+busy-muffin-cg5s  0002  question  open  blocks 0002 · waits for 0001
+needs the index
+asked by the coordinator; for braid 0001; done when braid:0001; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:33Z  opened     the coordinator
+[exit 0]
+$ braid ask 0002 "needs the index" --to 0004 --done-when "braid:0004" --thread c0003333-0000-4000-8000-000000000000
+curly-blanket-145g 0002: question request to braid 0004 opened (done when braid:0004): needs the index
+blocks 0002 · waits for 0004
+warning: --thread c0003333-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0003333-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+note: a wait on another braid is now braid wait 0002 --for 0004 --thread <id>
+[exit 0]
+$ braid withdraw busy-muffin-cg5s --why "now curly-blanket-145g on 0002"
+busy-muffin-cg5s 0002: withdrawn: now curly-blanket-145g on 0002
+[exit 0]
+$ braid requests curly-blanket-145g
+curly-blanket-145g  0002  question  open  blocks 0002 · waits for 0004
+needs the index
+asked by the coordinator; for braid 0004; done when braid:0004; thread c0003333-0000-4000-8000-000000000000
+2026-12-24 02:34Z  opened     the coordinator
+[exit 0]
+$ braid snooze golden-donkey-umn1 --until 2d
+golden-donkey-umn1 snoozed until Sat 26 Dec, 09:00 (2026-12-26T08:00:00.000Z): it stays out of the board's list, counts and pushes; the board tells its asker once
+[exit 0]
+$ braid start 0004/A --no-worktree
+branch braid/0004/A-index (existing)
+commit 265c988356822b157615eb7f9c08a804daf8f524
+base braid/0004-search
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); a running agent can't be ruled out
 [exit 0]
-$ braid edit 0003/B --status Done
-error: 0003/B: --status Done needs its merged PR, and GitHub could not be read (gh is not installed or not on PATH); nothing changed
+$ braid edit 0004/B --status Done
+error: 0004/B: --status Done needs its merged PR, and GitHub could not be read (gh is not installed or not on PATH); nothing changed
 [exit 1]
-$ braid release 0001
-0001 resumed: cleared Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
-sent the go text to 0 threads
-[exit 0]
-$ braid hold 0003 "wait for the index" --thread c0001111-0000-4000-8000-000000000000
-0003 held: Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
+$ braid hold 0004 "wait for the index" --by user --waits-for "the index decision" --thread c0001111-0000-4000-8000-000000000000
+0004 held: Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:34)
 warning: --thread c0001111-0000-4000-8000-000000000000 couldn't be checked (no secret store on this host (the keyring library didn't load)). A thread an agent launched has the id mcp:c0001111-0000-4000-8000-000000000000: if this is one, nothing wakes it; use the full id.
+[exit 0]
+$ braid release 0001
+0001 resumed: cleared Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:33)
+sent the go text to 0 threads
 [exit 0]
 $ braid edit 0001/A --status Planned
 0001/A: Working → Planned, recorded on braid-requests; this checkout is on braid/0001-login, not braid/0001/A-index, so its brief was left alone. It catches up at the next commit on braid/0001/A-index: braid edit 0001/A --status Planned
@@ -98,10 +273,17 @@ $ braid check
 braids OK: 1 braids, 1 strands
 [exit 0]
 $ braid requests
-warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+ancient-mitten-w9st  0001  question  0m  blocks 0001/A · decide  Which login form?
     context stored: braid requests <name> prints it
-humble-ladder-sccx  0003  question  0m  blocks 0003/A · decide  Which search index?
+mighty-zebra-3s72  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
     context stored: braid requests <name> prints it
+hungry-castle-u8ez  0004  question  0m  blocks 0002, 0004/A · decide  to the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+golden-donkey-umn1  0004  action  0m  blocks 0002, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+curly-blanket-145g  0002  question  0m  waits for 0004  to braid 0004  done when braid:0004  needs the index
 [exit 0]
 $ braid list --open
 0001  Planned  Login
@@ -109,40 +291,50 @@ $ braid list --open
 
   0001/A  Planned   -  Form
 
-0003  Planned  Search
-  read from: origin/braid/0003-search
+0004  Planned  Search
+  read from: origin/braid/0004-search
 
-  0003/A  Working   -  Index
-  0003/B  Done      -  Page
+  0004/A  Working   -  Index
+  0004/B  Done      -  Page
 [exit 0]
 $ braid status 0001
 not ready: BRAID.md has no models in its front matter; add models to BRAID.md
 not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
 0001  Planned  Needs You (question)  branch local+pushed  PR -  ci -  thread ?  Login
-    warm-donkey-pite  Which login form? (asked 0 min ago)
+    ancient-mitten-w9st  Which login form? (asked 1 min ago)
   0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
-remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+remote branches: as of the last git fetch, 2026-12-24 02:34 UTC (braid does not fetch)
 [exit 0]
-$ braid status 0003
+$ braid status 0004
 not ready: BRAID.md has no models in its front matter; add models to BRAID.md
 not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
-0003  Planned  Held (question)  branch +pushed  PR -  ci -  thread ?  Search
-    Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
-    humble-ladder-sccx  Which search index? (asked 0 min ago)
-  0003/A  Working  Held  branch +pushed  PR -  ci -  thread ?  Index
-  0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+0004  Planned  Held (decision)  branch +pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:34)
+    🧭 hungry-castle-u8ez  The PM is handling: May Search start before Login? (to the PM 0m ago)
+    mighty-zebra-3s72  Which search index? (strand 0004/A, asked 0 min ago)
+    golden-donkey-umn1  The PM asks you to: Please try the search page (asked 0 min ago)
+  0004/A  Working  Held (decision)  branch +pushed  PR -  ci -  thread ?  Index
+      mighty-zebra-3s72  Which search index? (asked 0 min ago)
+  0004/B  Done  Done  branch -  PR -  ci -  thread ?  Page
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
-remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+remote branches: as of the last git fetch, 2026-12-24 02:34 UTC (braid does not fetch)
 [exit 0]
 $ braid check
 braids OK: 2 braids, 2 strands
 [exit 0]
 $ braid requests
-warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+ancient-mitten-w9st  0001  question  1m  blocks 0001/A · decide  Which login form?
     context stored: braid requests <name> prints it
-humble-ladder-sccx  0003  question  0m  blocks 0002, 0003/A · decide  Which search index?
+mighty-zebra-3s72  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
     context stored: braid requests <name> prints it
+hungry-castle-u8ez  0004  question  0m  blocks 0002, 0003, 0004/A · decide  to the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+golden-donkey-umn1  0004  action  0m  blocks 0002, 0003, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+curly-blanket-145g  0002  question  0m  blocks 0002 · waits for 0004  to braid 0004  done when braid:0004  needs the index
 [exit 0]
 $ braid list --open
 0001  Planned  Login
@@ -152,42 +344,60 @@ $ braid list --open
 
 0002  Planned  Report
   read from: main
-  related: 0003
+  related: 0004
 
-0003  Planned  Search
+0003  Planned  Export
+  read from: braid/0003-export
+
+0004  Planned  Search
   read from: main
 
-  0003/A  Working   -  Index
-  0003/B  Done      -  Page
+  0004/A  Working   -  Index
+  0004/B  Done      -  Page
 [exit 0]
 $ braid status 0001
 not ready: BRAID.md has no models in its front matter; add models to BRAID.md
 not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
 0001  Planned  Needs You (question)  branch +pushed  PR -  ci -  thread ?  Login
-    warm-donkey-pite  Which login form? (asked 0 min ago)
+    ancient-mitten-w9st  Which login form? (asked 1 min ago)
   0001/A  Planned  Not started  branch -  PR -  ci -  thread ?  Form
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
-remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+remote branches: as of the last git fetch, 2026-12-24 02:34 UTC (braid does not fetch)
 [exit 0]
-$ braid status 0003
+$ braid status 0004
 not ready: BRAID.md has no models in its front matter; add models to BRAID.md
 not ready: GitHub can't be read (gh is not installed or not on PATH); install gh, run gh auth login, and make sure this repository is on GitHub; until then PRs and checks are missing and lanes come from stored statuses
-0003  Planned  Held (question)  branch local+pushed  PR -  ci -  thread ?  Search
-    Held: “wait for the index” (by coordinator c0001111-0000-4000-8000-000000000000 at 03:21)
-    humble-ladder-sccx  Which search index? (asked 0 min ago)
-  0003/A  Working  Held  branch local+pushed  PR -  ci -  thread ?  Index
-  0003/B  Done  Done  branch -  PR -  ci -  thread ?  Page
+0004  Planned  Held (decision)  branch local+pushed  PR -  ci -  thread ?  Search
+    Held: “wait for the index” (by the user c0001111-0000-4000-8000-000000000000 at 03:34)
+    🧭 hungry-castle-u8ez  The PM is handling: May Search start before Login? (to the PM 0m ago)
+    mighty-zebra-3s72  Which search index? (strand 0004/A, asked 0 min ago)
+    golden-donkey-umn1  The PM asks you to: Please try the search page (asked 0 min ago)
+  0004/A  Working  Held (decision)  branch local+pushed  PR -  ci -  thread ?  Index
+      mighty-zebra-3s72  Which search index? (asked 0 min ago)
+  0004/B  Done  Done  branch -  PR -  ci -  thread ?  Page
 note: T3 could not be read (T3 is not running ('t3' is not recognized as an internal or external command,)); threads show as ?
-remote branches: as of the last git fetch, 2026-12-24 02:21 UTC (braid does not fetch)
+remote branches: as of the last git fetch, 2026-12-24 02:34 UTC (braid does not fetch)
 [exit 0]
+hold of 0001: ["wait for the index","user","the index decision","c0001111-0000-4000-8000-000000000000"]
+hold of 0004: ["wait for the index","user","the index decision","c0001111-0000-4000-8000-000000000000"]
 $ braid requests --closed
-polite-banana-oh66  0001  question  withdrawn  2026-12-24 02:21Z  by the coordinator  Which search index? -> 0001 is now 0003: asked again there
+busy-muffin-cg5s  0002  question  withdrawn  2026-12-24 02:34Z  by the coordinator  needs the index -> now curly-blanket-145g on 0002
+steady-donkey-2aac  0001  action  withdrawn  2026-12-24 02:34Z  by the PM  Please try the search page -> now golden-donkey-umn1 on 0004
+quick-carrot-wc68  0001  question  withdrawn  2026-12-24 02:33Z  by the coordinator  May Search start before Login? -> now hungry-castle-u8ez on 0004
+fancy-panda-bzz8  0001/A  decision  withdrawn  2026-12-24 02:33Z  by the coordinator  Which search index? -> now mighty-zebra-3s72 on 0004/A
 [exit 0]
 $ braid requests
-warm-donkey-pite  0001  question  0m  blocks 0001/A · decide  Which login form?
+ancient-mitten-w9st  0001  question  1m  blocks 0001/A · decide  Which login form?
     context stored: braid requests <name> prints it
-humble-ladder-sccx  0003  question  0m  blocks 0003/A · decide  Which search index?
+mighty-zebra-3s72  0004/A  decision  0m  blocks 0002, 0004/A · decide  Which search index?
+    A. The small one
+    B. The fast one
     context stored: braid requests <name> prints it
+hungry-castle-u8ez  0004  question  0m  blocks 0002, 0004/A · decide  to the PM  May Search start before Login?
+    context stored: braid requests <name> prints it
+golden-donkey-umn1  0004  action  0m  blocks 0002, 0004/A · do  from the PM  Please try the search page
+    context stored: braid requests <name> prints it
+curly-blanket-145g  0002  question  0m  waits for 0004  to braid 0004  done when braid:0004  needs the index
 [exit 0]
 $ braid check
 braids OK: 3 braids, 3 strands
