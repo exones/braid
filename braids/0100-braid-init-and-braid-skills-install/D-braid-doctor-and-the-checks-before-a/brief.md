@@ -44,17 +44,25 @@ Expected size: about 500 lines in 9 files, tests included.
 
 ## Completion
 
-- [ ] `braid doctor` names each missing thing with what to do, and exits 0 only when nothing needed is missing
+- [x] `braid doctor` names each missing thing with what to do, and exits 0 only when nothing needed is missing
   Proof: a test per check with it present, missing and unreadable, on a scratch home with stand-ins; the `first run` jobs show the real output on a clean machine, where T3 and the `gh` sign-in are truly missing.
-- [ ] `braid launch` stops before it changes anything when T3 is missing or too old, or a placeholder is left
+- [x] `braid launch` stops before it changes anything when T3 is missing or too old, or a placeholder is left
   Proof: tests that no branch, record or folder was made; a slow T3 doesn't hold it past the limit.
-- [ ] Doctor, `braid status`, `braid check` and the board agree on whether BRAID.md is ready
+- [x] Doctor, `braid status`, `braid check` and the board agree on whether BRAID.md is ready
   Proof: one test runs the four on the same broken and good projects.
-- [ ] Leftovers and disk space read as before
+- [x] Leftovers and disk space read as before
   Proof: 0088/H's tests pass unchanged, except where they compare the whole output.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/braids/setup.ts`: the one list of setup checks (machine and project), each fine, missing or can't tell with one line; `beforeStart` runs only T3 installed, T3 version and BRAID.md placeholders, with a time limit. Git, gh and t3 are run through an injected runner; store, fetch, providers and boards are injected too.
+2. `braid doctor` prints the checks first, then leftovers and disk as before; `--json` has both; exit 1 when something needed is missing; a project whose BRAID.md can't be opened no longer ends the run.
+3. Before a start: `launch` refuses before it changes anything, `board` prints the lines, `init` ends with them. The CLI passes the checks in, so existing tests run none.
+4. "T3 Code isn't installed, or `t3` isn't on PATH" with the install address where the T3 read finds no command, also on Windows.
+5. A `braid doctor` step in `first-run.yml` shows the real output on a clean machine. Tests in `test/setup.test.ts`; docs.

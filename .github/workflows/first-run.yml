@@ -131,6 +131,13 @@ jobs:
             exit 1
           fi
           grep -q '^0001 ' "$work/status.txt"
+          # What a stranger hears on a clean machine (0100/D): no T3 and no GitHub sign-in yet, so doctor exits 1 and names both.
+          code=0
+          braid doctor > "$work/doctor.txt" || code=$?
+          cat "$work/doctor.txt"
+          test "$code" = 1
+          grep -q "T3 Code isn't installed" "$work/doctor.txt"
+          grep -q "gh auth login" "$work/doctor.txt"
 
   node-floor:
     name: node floor (Node ${{ matrix.node }})

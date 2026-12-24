@@ -1,5 +1,6 @@
-// `braid doctor [--json] [--clean] [--all]` (0088/H, roadmap P18): what braid has left on this machine and whether the disk can take more.
-// Read-only: it removes nothing and names the command that would. Per project: the folders the last whole-project `braid clean --yes` kept
+// `braid doctor [--json] [--clean] [--all]`: whether this computer and this repository are ready for braid (0100/D, src/braids/setup.ts),
+// then (0088/H, roadmap P18) what braid has left on this machine and whether the disk can take more.
+// Read-only: it installs, changes and removes nothing, and names the command that would. Per project: the folders the last whole-project `braid clean --yes` kept
 // (`.braid/leftovers.json`; with `--clean`, a dry run of it made now), with why, item and size; the free space of each drive holding the main
 // checkout or a worktree folder, with a warning below the threshold (BRAID.md `disk-low:`, else the larger of 10 GB and 5 %); the size of the
 // project's `~/.braid/artifacts/<repo>` with its largest items, of all of `~/.braid/artifacts`, and of `~/.braid/nuget` (shown, never pruned).
@@ -11,6 +12,7 @@ import { isLow, limitOf, lowDiskLine, readDrives, readThreshold, statfsReader, t
 import { FormatError } from "../braids/frontmatter.js";
 import { gitSync } from "../braids/gitio.js";
 import { readLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
+import { machineChecks, projectChecks, type SetupCheck, type SetupDeps } from "../braids/setup.js";
 import { damagedRecord, PRUNED_KEEP_DAYS, readPruned, type Pruned } from "../braids/pruned-record.js";
 import { GitError } from "../braids/numbers.js";
 import { mainCheckoutOf, repoNameOf } from "../braids/repo.js";
@@ -36,6 +38,10 @@ export interface DoctorDeps {
   /** The dry run `--clean` makes; `braid clean`'s own unless given (tests). */
   readonly clean?: (root: string, home: string) => Promise<CleanReport | null>;
   readonly progress?: (line: string) => void;
+  /** The setup checks to run first; none when absent. */
+  readonly setup?: SetupDeps;
+  /** Told 1 when something braid needs is missing. */
+  readonly exit?: (code: number) => void;
 }
 
 interface DriveOut {
@@ -50,6 +56,7 @@ interface DriveOut {
 interface ProjectOut {
   readonly name: string;
   readonly root: string;
+  readonly setup?: readonly SetupCheck[];
   /** Where the leftovers come from: the record of the last `--yes` run, a dry run made now, or none. */
   readonly source: "record" | "dry run" | null;
   /** `--clean` asked for a dry run and `braid clean` refused or failed (a warning says why): the leftovers are the record's, or unknown. */
@@ -114,7 +121,9 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
       report = await (deps.clean ?? dryClean)(p.root, home);
     } catch (error) {
       // What `braid clean` refuses or fails with (GitHub didn't answer, a file it can't read) stays with this project; anything else goes on up.
-      if (!(error instanceof UsageError || error instanceof GitError || error instanceof FormatError || error instanceof LockError)) {
+      // A system call that failed (a BRAID.md that is a folder, or can't be opened) is such a failure too: it carries the call's name.
+      const system = error instanceof Error && typeof (error as NodeJS.ErrnoException).syscall === "string";
+      if (!(system || error instanceof UsageError || error instanceof GitError || error instanceof FormatError || error instanceof LockError)) {
         throw error;
       }
       failed = `${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}`;
@@ -159,7 +168,15 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
     }
     return { name: d.name, free: d.free, size: d.size, limit: limitOf(threshold, d.size), low };
   });
-  return { name: p.name, root: p.root, source, dryRunFailed: failed !== null, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), pruned: readPruned(p.root), sweepOff: await sweepOff(p.root, mainBranch(p.root)), warnings };
+  // A BRAID.md that can't be opened must not end the run: the other projects still show (leftover f9vi).
+  let off: string | null;
+  try {
+    off = await sweepOff(p.root, mainBranch(p.root));
+  } catch (e) {
+    off = `BRAID.md can't be read: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  const setup = deps.setup === undefined ? undefined : await projectChecks(p.root, { home, ...deps.setup });
+  return { name: p.name, root: p.root, ...(setup === undefined ? {} : { setup }), source, dryRunFailed: failed !== null, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), pruned: readPruned(p.root), sweepOff: off, warnings };
 }
 
 /** A dry run of the whole-project `braid clean`: what it would keep. Throws what `braid clean` refuses or fails with. */
@@ -170,10 +187,15 @@ async function dryClean(root: string, home: string): Promise<CleanReport | null>
   return got;
 }
 
-function text(projects: readonly ProjectOut[], now: Date): string {
-  const out: string[] = [];
+const STATE_WORDS = { fine: "fine", missing: "missing", unknown: "can't tell" } as const;
+
+const setupText = (checks: readonly SetupCheck[]): string[] => checks.map((c) => `  ${STATE_WORDS[c.state].padEnd(10)}  ${c.name}${c.needed ? "" : " (advice)"}: ${c.note}`);
+
+function text(machine: readonly SetupCheck[] | undefined, projects: readonly ProjectOut[], now: Date): string {
+  const out: string[] = machine === undefined ? [] : ["this computer", ...setupText(machine)];
   for (const p of projects) {
     out.push(`${p.name} (${p.root})`);
+    out.push(...setupText(p.setup ?? []));
     const stale = p.dryRunFailed ? "; the dry run just now failed, see the warning" : "";
     const from = p.source === "record" ? `as braid clean --yes left them ${ago(p.at ?? "", now)}${stale}` : p.source === "dry run" ? "from a dry run of braid clean just now" : "";
     if (p.source === null && p.dryRunFailed) {
@@ -222,9 +244,24 @@ export async function doctorCommand(cwd: string, args: readonly string[], deps: 
   }
   const home = deps.home ?? braidHome();
   const now = (deps.now ?? (() => new Date()))();
+  let found: { name: string; root: string }[];
+  try {
+    found = projectsOf(cwd, args.includes("--all"), home);
+  } catch (error) {
+    // Outside a repository there is still the computer to check.
+    if (deps.setup === undefined || args.includes("--all") || mainCheckoutOf(cwd) !== null) {
+      throw error;
+    }
+    found = [];
+  }
+  const machine = deps.setup === undefined ? undefined : await machineChecks({ home, ...deps.setup, signInByProject: found.length > 0 });
   const projects: ProjectOut[] = [];
-  for (const p of projectsOf(cwd, args.includes("--all"), home)) {
+  for (const p of found) {
     projects.push(await oneProject(p, args.includes("--clean"), home, deps));
   }
-  return args.includes("--json") ? `${JSON.stringify({ at: now.toISOString(), projects }, null, 2)}\n` : text(projects, now);
+  const all = [...(machine ?? []), ...projects.flatMap((p) => p.setup ?? [])];
+  if (all.some((c) => c.needed && c.state === "missing")) {
+    deps.exit?.(1);
+  }
+  return args.includes("--json") ? `${JSON.stringify({ at: now.toISOString(), ...(machine === undefined ? {} : { setup: machine }), projects }, null, 2)}\n` : text(machine, projects, now);
 }
