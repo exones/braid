@@ -19,6 +19,7 @@ Sources: 0188/A's report (Release readiness, section "Ranked hiccups", 1 to 6, a
 - The user, 2026-12-23: "priority is to start preparing to public release"; for the whole programme: "don't overblow skills"; test suites run in CI, not on this computer ("Ci rule yes").
 - The user, 2026-12-23 (salty-island-4woy, A), put into this braid: `braid init` fills the models from T3's own providers; `braid doctor` checks the T3 version, the sign-in and each missing tool; a check before the start; `braid check` refuses placeholders; the skills install runs in Node.
 - P91 (A Node version policy) is strand 0100/C: small, and it guards the same first minute.
+- The user, 2026-12-24 (smooth-tiger-f3ac): the first public release supports Node 24 and 26, for the end user's convenience. Strand 0100/H; Windows with 24 is tested before a release, a step of 0102.
 - Measured on 2026-12-23 with T3 0.1.17: the `t3` command line has no command that lists providers. T3's tool `orchestrator_capabilities` lists each provider with whether it can run, its models, their options and defaults. inferred: braid's own T3 sign-in may call it, from T3's source at v0.1.17 (`McpToolAccess.reads`, and `capabilities` handles a caller that is no thread); not run. 0100/B proves it first.
 - One list of setup checks serves `braid init`, `braid doctor` and the checks before a start, so they never disagree. No new state file.
 - The skills get shorter: what `braid init` does by code leaves the setup text.
@@ -50,6 +51,8 @@ Sources: 0188/A's report (Release readiness, section "Ranked hiccups", 1 to 6, a
   Proof: 0100/B's boxes, and the PM's live check on a scratch repository with the real T3.
 - [ ] A missing or too old tool is named with what to do, by `braid doctor` and before a start, never by a later error
   Proof: 0100/C's and 0100/D's tests in CI on the final PR's head, one per missing tool.
+- [ ] braid installs and runs on Node 24 as on Node 26
+  Proof: 0100/H's jobs on the final PR's head: the full suite and the first run on Ubuntu with 24; the Windows run with 24 linked in 0100/H's report.
 - [ ] One implementation installs the skills, and the skills' setup text is shorter than before
   Proof: 0100/E's report: the script calls the command; words before and after.
 - [ ] report.md written: what the braid delivered and what stays open, with the Impact, Verified and Assumed or not checked sections
