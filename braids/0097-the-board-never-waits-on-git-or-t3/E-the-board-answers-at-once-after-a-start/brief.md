@@ -2,7 +2,7 @@
 id: '0097/E'
 title: "The board answers at once after a start and on a refused action"
 status: Planned
-labels: ["kind:story", "tier:M", "experiment"]
+labels: ["kind:story", "tier:M", "experiment", "ui"]
 dependencies: ['0097/C', '0097/D', '0097/S', '0097/T', '0097/U']
 order: 54
 ---
@@ -38,10 +38,10 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 
 ## Plan
 
-1. First: the page's "reading" state (mockup in `mockups/`), because the page doesn't have one. Build nothing until it is approved.
+1. First: the page's "reading" state (mockup in `mockups/`), because the page doesn't have one. Only steps 1 and 2 wait for its approval.
 2. `/api/all` and `/api/projects` answer from what the feeds have, without awaiting a first read; the test with feeds that never finish.
 3. Refusals from the last snapshot (`answer`, `merge`); the wake of `answer` over the sign-in; step timings in the board's log.
-4. No synchronous `git` or `gh` in the actions; before each synchronous record or plan write, await the board's own asynchronous writes (`lockedBranchAsync`, `src/braids/gitbranch.ts`).
+4. No synchronous `git` or `gh` on the board's thread in the actions, and no hang on a lock the board itself holds: the actions that write run in a thread of their own (`src/board/action-thread.ts`), as the snooze write does since 0097/D.
 5. `braid backlog` and held moves read T3 over the sign-in; the hub's first read (0097/J's case).
 6. The load run: tools of 0097/S and 0097/T plus the start probe and timed actions, `run/before.md` committed before it, on `tmp/0097-E-load`.
 

@@ -107,6 +107,25 @@ for (const c of cases) {
   });
 }
 
+test("an action gets through while the board's own writes take the locks again and again", async () => {
+  const d = await demo();
+  let waiting = true;
+  let writes = 0;
+  const writers = [Rec.REQUESTS, Queue.planBranch("demo")].map(async (spec) => {
+    while (waiting && writes < 40) {
+      writes += 1;
+      await Branch.lockedBranchAsync(d.w.root, spec, () => new Promise<void>((done) => setTimeout(done, 100)));
+    }
+  });
+  try {
+    await d.run("queue", { id: "0015" });
+  } finally {
+    waiting = false;
+    await Promise.all(writers);
+  }
+  assert.ok(writes >= 2, `the board wrote while the action ran (${writes} writes)`);
+});
+
 test("a refusal made in the thread reaches the page as a refusal, in the action's words", async () => {
   const d = await demo();
   await assert.rejects(async () => d.run("go", { braid: "0010" }), { name: "UsageError", message: /^Go: 0010 is not held/ });
