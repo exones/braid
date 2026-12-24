@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-24T06:38:42.484Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T06:39:22.707Z",
+      "by": "pm",
+      "text": "The user asked for an explanation first. Live check passed at ac4742ea. A: merge (recommended: it loses less than today's version). B: wait. C: say what clean should remove that it now leaves."
     }
   ]
 }
