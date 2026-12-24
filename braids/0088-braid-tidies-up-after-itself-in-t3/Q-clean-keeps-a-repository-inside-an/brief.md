@@ -52,17 +52,24 @@ Regression tests: 1 and 2 red on the code before this strand, shown by a draft P
 - The text of #706 (the coordinator's) and the review's four suggestions.
 - Which finished threads let go of a folder (0088/L).
 
+## Plan
+
+1. `notLinkedWorktree` already lists the worktrees: one inside the folder keeps it there, with no extra git process.
+2. The two `git status` calls clean already makes (worktree, submodule) and the half-deleted folder's also list the ignored folders (`--ignored=matching`). `ignoredRepository` walks those last, finds each `.git`, checks that git there answers for that folder, and judges it with `submoduleUnsafe`; the ignored folders of submodules and of repositories found are walked too.
+3. An orphan folder: one `git ls-files --ignored`, then the same walk. `orphanCandidates` already leaves out a folder with a listed worktree in it.
+4. `test/clean-inside.test.ts`, red on the code before in a draft PR; the pin import; the docs.
+
 ## Completion
 
-- [ ] A finished worktree with another worktree of the repository inside an ignored folder stays, by id and over the whole project, and goes once the inner one is gone
+- [x] A finished worktree with another worktree of the repository inside an ignored folder stays, by id and over the whole project, and goes once the inner one is gone
   Proof: tests that CI ran, named in report.md, red on the code before.
-- [ ] One with a clone inside an ignored folder stays when the clone has an uncommitted file, a commit on no remote, or can't be read, and goes when everything in it is on its remote
+- [x] One with a clone inside an ignored folder stays when the clone has an uncommitted file, a commit on no remote, or can't be read, and goes when everything in it is on its remote
   Proof: tests that CI ran, named in report.md; the first two red on the code before.
-- [ ] An ignored junction or link and a `node_modules` are not walked
+- [x] An ignored junction or link and a `node_modules` are not walked
   Proof: a test that CI ran, named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

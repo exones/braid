@@ -1,12 +1,12 @@
 // Orphan folders (0088/G): folders in a repository's worktree folders that `git worktree list` no longer lists, such as a checkout whose admin
 // folder (`.git/worktrees/<name>`) was pruned while its files stayed, often because Windows still held one of them. A folder goes only when braid
-// can show it holds no work: it is empty, or it is linked to this repository's gone admin folder and every file that isn't ignored matches the tree
-// of a commit on `origin`. Anything else is kept and named. Keep over remove: a false keep costs a later run, a false removal costs work.
+// can show it holds no work: it is empty, or it is linked to this repository's gone admin folder, every file that isn't ignored matches the tree
+// of a commit on `origin`, and no repository in an ignored folder holds work (0088/Q). Anything else is kept and named. Keep over remove: a false keep costs a later run, a false removal costs work.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
-import { BUSY, UNOPENED, nameless, newLink, notePublic } from "./remove-worktree.js";
+import { BUSY, UNOPENED, ignoredRepository, nameless, newLink, notePublic, publicWhy } from "./remove-worktree.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -203,6 +203,28 @@ export function folderTree(common: string, folder: string): { readonly tree: str
   }
 }
 
+/** Why a repository in an ignored folder of the orphan `folder` keeps it, or null (0088/Q). Without an index git names every ignored folder. */
+function ignoredWork(common: string, folder: string): string | null {
+  const tmp = mkdtempSync(join(tmpdir(), "braid-orphan-"));
+  try {
+    const env = { GIT_DIR: common, GIT_WORK_TREE: folder, GIT_INDEX_FILE: join(tmp, "index"), LC_ALL: "C" };
+    const r = gitSync(folder, ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], { env, maxBuffer: GIT_MAX_BUFFER });
+    if (r.status !== 0 || UNOPENED.test(r.stderr ?? "")) {
+      return nameless("git can't list its ignored folders");
+    }
+    // A folder is listed with the ones in it: the outer one is enough.
+    const tops: string[] = [];
+    for (const p of r.stdout.split("\0").filter((e) => e.endsWith("/")).sort()) {
+      if (!tops.some((t) => p.startsWith(t))) {
+        tops.push(p);
+      }
+    }
+    return ignoredRepository(folder, [{ dir: folder, name: "", folders: tops.map((p) => p.slice(0, -1)), tracked: [], scratch: true }]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 /** An empty orphan goes only once its folders are this old: T3 or git may have just made it and be about to fill it. */
 export const EMPTY_MIN_AGE_MS = 10 * 60_000;
 
@@ -234,7 +256,7 @@ export function orphanTooNew(o: Orphan, now: number = Date.now()): string | null
 
 /**
  * Why an orphan stays, or null when it holds no work: empty, or linked here with every file on a commit of `origin` (ignored files are not work,
- * as for a worktree) and no submodule or nested repository in it.
+ * as for a worktree), no submodule or nested repository in it, and none with work in an ignored folder.
  */
 export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<string>): string | null {
   switch (o.kind) {
@@ -249,7 +271,11 @@ export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<s
       if ("why" in t) {
         return notePublic(`not a worktree git lists, and ${t.why}`, "not a worktree git lists, and its files can't be checked");
       }
-      return trees().has(t.tree) ? null : nameless("not a worktree git lists, and its files match no commit on origin");
+      if (!trees().has(t.tree)) {
+        return nameless("not a worktree git lists, and its files match no commit on origin");
+      }
+      const work = ignoredWork(common, o.path);
+      return work === null ? null : notePublic(`not a worktree git lists, and ${work}`, `not a worktree git lists, and ${publicWhy(work)}`);
     }
   }
 }
