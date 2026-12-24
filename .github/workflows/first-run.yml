@@ -1,7 +1,8 @@
 # The path a stranger takes (0100/A): the packed braid installed on a clean machine without PowerShell, `braid skills install`,
 # `git init`, `braid init` and a first braid, on Windows, macOS and Linux. It is separate from ci.yml and its jobs are not among
-# BRAID.md's ci.checks. The action pins are those of ci.yml.
-# `node floor` (0100/C): on a Node.js outside package.json's engines, every command stops with one line.
+# BRAID.md's ci.checks. The action pins are those of ci.yml. The packed braid is built on 26 and walked on 26, and on Ubuntu
+# on 24 too.
+# `node floor` (0100/C): on a Node.js outside package.json's engines, every command stops with one line; on 24 it runs.
 name: First run
 
 on:
@@ -16,13 +17,16 @@ permissions:
 
 jobs:
   first-run:
-    name: first run (${{ matrix.os }})
+    name: first run (${{ matrix.os }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: ubuntu-latest
+            node: "24"
     defaults:
       run:
         shell: bash
@@ -47,6 +51,14 @@ jobs:
           npm run build
           mkdir -p "$RUNNER_TEMP/pack"
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Setup Node.js ${{ matrix.node }} for the walk
+        if: matrix.node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          package-manager-cache: false
 
       - name: Walk the first run on a scratch home without PowerShell
         run: |
@@ -90,6 +102,7 @@ jobs:
           echo "PATH=$PATH"
           echo "HOME=$HOME"
 
+          node --version
           set -x
           # The settings folder an installed Claude Code leaves in the home folder.
           mkdir "$HOME/.claude"
@@ -126,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["18", "22", "24"]
+        node: ["18", "22", "24.21.0", "24"]
     defaults:
       run:
         shell: bash
@@ -158,7 +171,7 @@ jobs:
           # The repository's package.json would turn npm caching on, with the old npm; nothing to cache here.
           package-manager-cache: false
 
-      - name: Every command stops with one line
+      - name: ${{ matrix.node == '24' && 'The commands run' || 'Every command stops with one line' }}
         run: |
           set -euo pipefail
           export HOME="$RUNNER_TEMP/home" npm_config_prefix="$RUNNER_TEMP/npm"
@@ -170,7 +183,13 @@ jobs:
           node --version
           # In the checkout, which is a braid project: before 0100/C `list` ran here.
           cd "$GITHUB_WORKSPACE"
-          expected="braid needs Node.js >=26.13.0 <27; this is $(node --version). Get it from https://nodejs.org/en/download"
+          if [ "${{ matrix.node }}" = 24 ]; then
+            braid --version
+            braid list >"$RUNNER_TEMP/out"
+            head -n 5 "$RUNNER_TEMP/out"
+            exit 0
+          fi
+          expected="braid needs Node.js 24 (24.22.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download"
           failed=0
           for command in --version list board; do
             code=0

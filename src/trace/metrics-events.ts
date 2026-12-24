@@ -297,9 +297,9 @@ export function handoffEffect(ctx: Ctx): Metric {
       ctx.db
         .prepare(
           `SELECT at, model, context, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM calls
-           WHERE (thread = ?1 OR 'claude:' || session = ?1) AND granularity = 'call' AND at ${before ? "<" : ">="} ?2 ORDER BY at ${before ? "DESC" : "ASC"} LIMIT ${AROUND}`,
+           WHERE (thread = ? OR 'claude:' || session = ?) AND granularity = 'call' AND at ${before ? "<" : ">="} ? ORDER BY at ${before ? "DESC" : "ASC"} LIMIT ${AROUND}`,
         )
-        .all(thread, at) as unknown as { at: number; model: string | null; context: number; input: number; cache_read: number; cache_write_5m: number; cache_write_1h: number; output: number; reasoning: number }[]
+        .all(thread, thread, at) as unknown as { at: number; model: string | null; context: number; input: number; cache_read: number; cache_write_5m: number; cache_write_1h: number; output: number; reasoning: number }[]
     ).map((r) => ({ context: r.context, effective: effectiveOf(r, priceFor(prices, r.model, r.at) ?? DEFAULT_PRICE) }));
   const kinds = new Map<string, { events: number; compared: number; before: { context: number; effective: number }[]; after: { context: number; effective: number }[] }>();
   for (const e of evs) {
@@ -345,7 +345,7 @@ export function burnRate(ctx: Ctx): Metric {
   const rows = ctx.db
     .prepare(
       `SELECT l.provider, l.window, l.at, l.used_pct, l.resets_at FROM limits l
-       WHERE l.at = (SELECT MAX(at) FROM limits m WHERE m.provider = l.provider AND m.window = l.window AND m.at <= ?1) AND l.used_pct IS NOT NULL
+       WHERE l.at = (SELECT MAX(at) FROM limits m WHERE m.provider = l.provider AND m.window = l.window AND m.at <= ?) AND l.used_pct IS NOT NULL
          AND (l.window LIKE 'seven_day%' OR (l.provider = 'codex' AND l.window = 'secondary')) GROUP BY l.provider, l.window ORDER BY l.provider, l.window`,
     )
     .all(ctx.q.until.getTime()) as unknown as { provider: string; window: string; at: number; used_pct: number; resets_at: number | null }[];

@@ -48,6 +48,31 @@ BeforeAll {
     )
     return [System.IO.File]::ReadAllText((Join-Path $Root $Relative))
   }
+  # One run of the installer with a PATH that holds only these stand-ins, each printing its text; its exit code goes
+  # to $script:Code.
+  function Invoke-WithTools {
+    param([Parameter(Mandatory = $true)][hashtable]$Tools, [string]$Installer = $script:Installer)
+    $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Path $bin | Out-Null
+    foreach ($tool in $Tools.Keys) {
+      if ($IsWindows) {
+        Set-Content -LiteralPath (Join-Path $bin "$tool.cmd") -Value "@echo $($Tools[$tool])"
+      } else {
+        $file = Join-Path $bin $tool
+        [System.IO.File]::WriteAllText($file, "#!/bin/sh`necho '$($Tools[$tool])'`n")
+        & chmod +x $file
+      }
+    }
+    $pwsh = [System.Environment]::ProcessPath
+    $oldPath = $env:PATH
+    try {
+      $env:PATH = $bin
+      & $pwsh -NoProfile -File $Installer -RepositoryRoot $script:Repo -Target $script:TargetA 2>&1 | ForEach-Object { "$_" }
+      $script:Code = $LASTEXITCODE
+    } finally {
+      $env:PATH = $oldPath
+    }
+  }
 }
 
 Describe 'Install-Skills.ps1' {
@@ -256,37 +281,42 @@ Describe 'Install-Skills.ps1' {
   }
 
   It 'stops at once with one line when <Case>' -ForEach @(
-    @{ Case = 'node is missing'; Tools = @{ npm = '11.0.0'; git = 'git' }; Says = 'node is not on PATH; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from https://nodejs\.org' }
-    @{ Case = 'node is too old'; Tools = @{ node = 'v26.12.9'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v26\.12\.9'; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from" }
-    @{ Case = 'node is too new'; Tools = @{ node = 'v27.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v27\.0\.0'; braid needs" }
-    @{ Case = 'npm is missing'; Tools = @{ node = 'v26.13.0'; git = 'git' }; Says = 'npm is not on PATH; it comes with Node\.js: install Node\.js 26 from' }
+    @{ Case = 'node is missing'; Tools = @{ npm = '11.0.0'; git = 'git' }; Says = 'node is not on PATH; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from https://nodejs\.org' }
+    @{ Case = 'node is 22'; Tools = @{ node = 'v22.14.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v22\.14\.0'; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from" }
+    @{ Case = 'node is just under the floor'; Tools = @{ node = 'v24.21.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v24\.21\.0'; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from" }
+    @{ Case = 'node is 25'; Tools = @{ node = 'v25.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v25\.0\.0'; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from" }
+    @{ Case = 'node is an early 26'; Tools = @{ node = 'v26.12.9'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v26\.12\.9'; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from" }
+    @{ Case = 'node is too new'; Tools = @{ node = 'v27.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v27\.0\.0'; braid needs Node\.js 24 \(24\.22\.0 or newer\) or 26 \(26\.13\.0 or newer\): install Node\.js 24 or 26 from" }
+    @{ Case = 'npm is missing'; Tools = @{ node = 'v26.13.0'; git = 'git' }; Says = 'npm is not on PATH; it comes with Node\.js: install Node\.js 24 or 26 from' }
     @{ Case = 'git is missing'; Tools = @{ node = 'v26.13.0'; npm = '11.0.0' }; Says = 'git is not on PATH: install Git from https://git-scm\.com' }
   ) {
-    # A PATH that holds only these stand-ins; each prints its text.
-    $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
-    New-Item -ItemType Directory -Path $bin | Out-Null
-    foreach ($tool in $Tools.Keys) {
-      if ($IsWindows) {
-        Set-Content -LiteralPath (Join-Path $bin "$tool.cmd") -Value "@echo $($Tools[$tool])"
-      } else {
-        $file = Join-Path $bin $tool
-        [System.IO.File]::WriteAllText($file, "#!/bin/sh`necho '$($Tools[$tool])'`n")
-        & chmod +x $file
-      }
-    }
-    $pwsh = [System.Environment]::ProcessPath
-    $oldPath = $env:PATH
-    try {
-      $env:PATH = $bin
-      $lines = @(& $pwsh -NoProfile -File $script:Installer -RepositoryRoot $script:Repo -Target $script:TargetA 2>&1 | ForEach-Object { "$_" })
-      $code = $LASTEXITCODE
-    } finally {
-      $env:PATH = $oldPath
-    }
-    $code | Should -Be 1
+    $lines = @(Invoke-WithTools $Tools)
+    $script:Code | Should -Be 1
     $lines.Count | Should -Be 1 -Because ($lines -join "`n")
     $lines[0] | Should -Match "^install-skills: $Says"
     Test-Path -LiteralPath $script:TargetA | Should -BeFalse
+  }
+
+  It 'says in one line that it cannot read the Node.js range, and goes on to the other checks' {
+    # A copy of the script beside a package.json whose range it does not know.
+    $copy = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Path (Join-Path $copy 'scripts') | Out-Null
+    Copy-Item -LiteralPath $script:Installer -Destination (Join-Path $copy 'scripts')
+    Set-Content -LiteralPath (Join-Path $copy 'package.json') -Value '{ "engines": { "node": "^24" } }'
+    $lines = @(Invoke-WithTools @{ node = 'v22.14.0'; git = 'git' } -Installer (Join-Path $copy 'scripts/Install-Skills.ps1'))
+    $lines.Count | Should -Be 2 -Because ($lines -join "`n")
+    $lines[0] | Should -Match "^install-skills: cannot read the Node\.js range '\^24' in package\.json"
+    $lines[1] | Should -Match '^install-skills: npm is not on PATH'
+  }
+
+  It 'takes Node.js <Version>' -ForEach @(
+    @{ Version = 'v24.22.0' }
+    @{ Version = 'v26.13.0' }
+  ) {
+    # No npm on this PATH, so the run stops after the checks and names only that.
+    $lines = @(Invoke-WithTools @{ node = $Version; git = 'git' })
+    $lines.Count | Should -Be 1 -Because ($lines -join "`n")
+    $lines[0] | Should -Match '^install-skills: npm is not on PATH'
   }
 
   It 'with -Ref origin/main fetches first and installs the remote head, not a stale origin/main' {

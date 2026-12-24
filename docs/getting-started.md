@@ -16,7 +16,7 @@ The agent skills `braid`, `braid-pm`, `braid-worker`, `braid-reviewer`, `braid-r
 
 ## Install the skills and the CLI
 
-You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+, Git and the GitHub CLI `gh`, signed in (`gh auth login`): `braid accept`, `handover` and `status`, and the skills, call it.
+braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need PowerShell 7.6+, Git and the GitHub CLI `gh`, signed in (`gh auth login`): `braid accept`, `handover` and `status`, and the skills, call it.
 
 To make the skills available to Cursor, Codex, Claude, Antigravity and Gemini CLI in every project, install them from a committed ref of a checkout of this repository (without `-Ref` the installer runs `git fetch origin main` and installs `origin/main`, never a possibly stale local `main`; `-Ref origin/<branch>` fetches that branch first, other refs are installed as they are):
 
