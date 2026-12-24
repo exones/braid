@@ -34,6 +34,24 @@
       "at": "2026-12-24T06:01:10.964Z",
       "by": "pm",
       "text": "the PM saw both forms rendered and recommends A, the sentence: it says whose messages they are"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:36:06.984Z",
+      "by": "user",
+      "text": "I would only show the cue information if it is alarming and not show it in normal case, not to crowd the card space. For example, if everything is normal and number of queued message is under threshold, then we show nothing. Only if there is Qed messages over the threshold we can start showing it as you propose."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:36:06.984Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:36:06.984Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
