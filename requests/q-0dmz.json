@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-24T09:08:15.396Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T09:08:57.009Z",
+      "by": "pm",
+      "text": "A: keep the useful half, measure once more. One strand takes out the worker thread and the shared-queue change and keeps the rest; then the same runner comparison, both versions on one runner, same settings as 0097/S. The box stays as it is and decides alone: none worse, at least one better. Not met, for any reason (\"none worse, none better\" and \"can't decide\" included): 0097/D goes out completely, no further round and no cause hunt.\nBounds: the strand only removes or keeps what 0097/D already has, nothing new. In the PR and report the early numbers from the user's computer stay marked as a hint (one run each, unfinished code). Settle this before you take main back, as you propose. After the result, name 0097/E's new basis to me in one line before it starts.",
+      "reason": "A, because the useful half may help and one bounded round costs no work on this PC, instead of a longer cause hunt (B) or dropping it unmeasured (C)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T09:08:57.010Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
