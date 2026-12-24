@@ -1,0 +1,21 @@
+{
+  "code": "q-arsy",
+  "item": "0100",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, once #706 (0088, early) is in main",
+  "context": "Project braid (the CLI that runs work as braids), programme autonomous-dev-machine. Braid 0100 makes setup easy for a newcomer: braid init and braid skills install. Its strand 0100/G (A command with a <name> in BRAID.md is no placeholder) was merged into 0100's branch today, #786, with a clean review and green tests on Ubuntu and Windows.\nThe next strand, 0100/D (braid doctor and the checks before a start), builds on #706 (0088, early), which waits for the user's merge into main. That may take hours, so the coordinator wrote its hand-off: 2026-12-24T0612Z-wait.md at 8f2fa4aac on braid/0100-braid-init-and-braid-skills-install.\nNeeded: once #706 is in main, start a fresh session of the 0100 coordinator from that hand-off. It unblocks 0100/D, then 0100/F (Docs) and the final PR.",
+  "words": "mighty cookie",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:12:36.762Z",
+      "by": "coordinator"
+    }
+  ]
+}
