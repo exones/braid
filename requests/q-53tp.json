@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-24T00:44:46.428Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T00:52:06.368Z",
+      "by": "pm",
+      "text": "A. The PM merges #756 at 6b3478a3 now. Accepted trade-off (security): a bare /home, /media or /private name with nothing after it passes unless it is this machine's.",
+      "reason": "merge it: the live check passed, CI is green and the programme is free until 07:00, instead of waiting for the user, because letting a bare /home/<name> pass is easy to tighten and false refusals stop agents often"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T00:52:06.369Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
