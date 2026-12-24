@@ -159,7 +159,7 @@ export function goLineText(braid: string, line: GoLine, who: string | undefined)
 
 /** What a coordinator of a braid back in its programme's line does. */
 export function backInLine(line: GoLine): string {
-  const at = line.place === null ? `It could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `It is back in the queue of pm/${line.slug} at place ${line.place}.`;
+  const at = line.place === null ? `Braid ${line.braid} could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `Braid ${line.braid} is back in the queue of pm/${line.slug} at place ${line.place}.`;
   return `${at} Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
 }
 

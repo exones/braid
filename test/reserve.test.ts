@@ -385,29 +385,38 @@ test("a refused command reserves nothing and creates nothing", () => {
 
 test("a title or --slug naming a local path, a user or host name, a Tailscale name or an IP address is refused with the words; nothing is reserved or created", () => {
   const w = world(true);
-  const before = w.tip();
-  const names = ["mallory", "BOX-ONE"];
+  const refs = () => [w.origin, w.alice].map((root) => git(root, "for-each-ref"));
+  const before = refs();
+  const names = ["mallory", "BOX-ONE", "study.local7", "Rosa Quill"];
   for (const [args, words] of [
-    [["Fix D:\\work\\secret on start"], 'the title names a local path, user or host name ("D:\\work\\secret")'],
-    [["Read /home/someone/notes"], '("/home/someone/notes")'],
-    [["Clean up for Mallory"], `the title names this machine's user or host name ("Mallory")`],
-    [["Clean up for re-mallory-ed"], '("mallory")'],
-    [["Start on box-one again"], '("box-one")'],
-    [["Reach attic.tail0000.ts.net"], 'a Tailscale name ("attic.tail0000.ts.net")'],
-    [["Serve on 203.0.113.7"], 'an IP address ("203.0.113.7")'],
-    [["Serve on 2001:db8::7 and 203.0.113.7"], 'an IP address ("203.0.113.7"), an IP address ("2001:db8::7")'],
-    [["Fine", "--slug", "fix-mallory-login"], `--slug names this machine's user or host name ("mallory")`],
-    [["Fine", "--slug", "on-box-one"], '("box one")'],
+    [["Fix D:\\work\\secret on start"], "the title would be published on braid-requests and name a local path (D:\\work\\secret)"],
+    [["Read /home/someone/notes"], "a local path (/home/someone/notes)"],
+    [["Clean up for Mallory"], "the title would be published on braid-requests and name this machine's user or host name (Mallory)"],
+    [["Clean up for re-mallory-ed"], "(mallory)"],
+    [["Start on box-one again"], "(box-one)"],
+    [["Reach attic.tail0000.ts.net"], "a Tailscale name (attic.tail0000.ts.net)"],
+    [["Serve on 203.0.113.7"], "an IP address (203.0.113.7)"],
+    [["Serve on 2001:db8::7 and 203.0.113.7"], "an IP address (203.0.113.7, 2001:db8::7)"],
+    [["Fine", "--slug", "fix-mallory-login"], "--slug would be published on braid-requests and name this machine's user or host name (mallory)"],
+    [["Fine", "--slug", "on-box-one"], "(box-one)"],
+    // A slug writes a name's dot or space as a hyphen, and the slug made from a title joins the words of one.
+    [["Fine", "--slug", "on-study-local7-again"], "--slug would be published on braid-requests and name this machine's user or host name (study-local7)"],
+    [["Fine", "--slug", "ask-rosa-quill"], "(rosa-quill)"],
+    [["Start on study local7 again"], "the folder name made from the title would be published on braid-requests and name this machine's user or host name (study-local7)"],
+    [["Mallory again", "--slug", "for-mallory"], "name this machine's user or host name (Mallory); --slug would be published on braid-requests"],
   ] as [string[], string][]) {
     for (const extra of [[], ["--no-fetch"]]) {
       assert.throws(
         () => newBraid(w.alice, [...args, ...extra], names),
-        (e: Error) => e.message.includes(words) && /reword the title.*nothing was reserved or created$/.test(e.message),
+        (e: Error) => e.message.includes(words) && /: write .* instead; nothing was reserved or created$/.test(e.message),
         `${args.join(" ")} should name ${words}`,
       );
     }
   }
-  assert.equal(w.tip(), before, "the record branch's tip moved");
+  const r = braid(w.alice, "new", "Read /home/someone/notes");
+  assert.deepEqual([r.status, r.stdout], [1, ""]);
+  assert.match(r.stderr, /^error: the title would be published on braid-requests and name a local path/);
+  assert.deepEqual(refs(), before, "a branch moved, on origin or in the clone");
   assert.deepEqual(folders(w.alice), []);
   assert.equal(newBraid(w.alice, ["Version 1.2.3 and the malloryish and/or boxes"], names).stderr, "", "ordinary words pass");
 });

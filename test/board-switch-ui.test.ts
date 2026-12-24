@@ -304,3 +304,30 @@ test("the marks: stopping for the hold, you can answer now, running despite the 
   assert.doesNotMatch(free, /Running/);
   assert.equal(wrap(h(app.SwitchMarks, { braid: card("0001", { lane: "In Progress" }) })), "");
 });
+
+test("0190/N: the programme details say a held sprinter's hold once, under its title, and one word beside it", () => {
+  const item = (state: string, detail: string) => ({ id: "0106", title: "Fix the typo", state, thread: "t", link: null, detail });
+  const section = (s: object, details: boolean) => wrap(h(app.SprintersSection, { p: { key: "shop/demo", project: "shop", sprinters: [s] }, details }));
+  const get = store.getItem;
+  store.getItem = () => "open" as any;
+  try {
+    const held = section(item("held", "held by you since 11:05"), true);
+    // The old page said it twice: under the title and again beside it ("⏸ held by you since 11:05").
+    assert.equal(count(held, /held by you since 11:05/g), 1, held);
+    assert.match(held, />⏸ held</);
+    const waiting = section(item("waiting", "waits on 0007 · since 2 h"), true);
+    assert.equal(count(waiting, /waits on 0007 · since 2 h/g), 1, waiting);
+    assert.match(waiting, />⏳ waiting</);
+    assert.match(section(item("held", "held by you since 11:05"), false), />⏸ held by you since 11:05</, "the card has no second place for it");
+  } finally {
+    store.getItem = get;
+  }
+});
+
+test("0190/N: the banner of a programme hold with no start time says so, without blaming anyone", () => {
+  const held = { who: "the PM of old", since: null, words: null, waitsFor: null, braids: [] };
+  const banner = wrap(h(app.ProgrammeBanners, { programmes: [{ project: "shop", slug: "old", key: "shop/old", section: "held", held }], tagged: false }));
+  // The old banner read "old is held, since: not recorded by the PM of old".
+  assert.match(banner.replace(/<[^>]*>/g, ""), /old is held \(start time not recorded\)/);
+  assert.doesNotMatch(banner, /since: not recorded|by the PM of old/);
+});

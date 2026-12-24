@@ -480,7 +480,7 @@ export function ProgrammeBanners({ programmes, tagged }: { programmes: readonly 
         return (
           <div key={p.key} role="status" aria-label={`${name} is held`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sky-300 bg-sky-50 px-5 py-2 text-[13px] text-sky-900 max-md:px-3.5">
             <span className="min-w-0 flex-1">
-              <b className="inline-flex items-center gap-1"><PauseIcon /> {name} is held</b>{h.since === null ? ", " : " "}{sinceWords(h.since)} by {h.who}
+              <b className="inline-flex items-center gap-1"><PauseIcon /> {name} is held</b>{h.since === null ? " (start time not recorded)" : ` ${sinceWords(h.since)} by ${h.who}`}
               {h.words === null ? "" : ` · “${h.words}”`}
               {h.waitsFor === null ? "" : ` · waits for ${h.waitsFor}`}
             </span>

@@ -176,7 +176,7 @@ const gate = () => {
   return { open, closed };
 };
 const last = (sends: readonly Sent[], thread = CO): string => sends.filter((s) => s.thread === thread).at(-1)?.input ?? "";
-const QUEUED = /^Go from .*braid 0011's hold is released\. It is back in the queue of pm\/demo at place 1\./;
+const QUEUED = /^Go from .*braid 0011's hold is released\. Braid 0011 is back in the queue of pm\/demo at place 1\./;
 
 test("finding 1: the board's late go, read while a release in another process is between the hold and the line, is not the last word", async () => {
   const root = demo();
@@ -357,7 +357,9 @@ test("finding 4: a wake tells nobody to go on whose braid never started or is in
   await w.wake();
   const told = (id: string) => last(w.sent, `co-${id}-thread`);
   assert.match(told("0011"), /Go on where you left off\.$/);
-  assert.match(told("0012"), /It is back in the queue of pm\/demo at place 1\..*start nothing new/);
+  assert.match(told("0012"), /Braid 0012 is back in the queue of pm\/demo at place 1\..*start nothing new/);
+  // The old wake said "It is back in the queue", naming no braid.
+  assert.doesNotMatch(told("0012"), /It is back/);
   assert.match(told("0015"), /is not started yet, and this wake is no Start/);
   assert.doesNotMatch(told("0012") + told("0015"), /Go on where you left off/);
 });
@@ -459,4 +461,38 @@ test("--only that can't let the braid run says it is still held and how to go on
   await holdCommand(root, ["--all", "stop", "--thread", "thread-of-the-user"], { t3: b.run, gh: noGh });
   writeFileSync(join(root, ".git", "refs", "heads", "braid-requests.lock"), "");
   await assert.rejects(releaseCommand(root, ["0012", "--only"], { t3: b.run, gh: noGh }), /0012: it was not let run and is still held[\s\S]*braid release 0012 --only/);
+});
+
+test("0190/N: releasing the own hold of a braid that is Done tells nobody to go on; one that is not Done gets its go", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  for (const viaBoard of [false, true]) {
+    for (const status of ["Done", "In Progress"]) {
+      const root = demo();
+      const b = board(root);
+      hold(root);
+      await b.tick();
+      assert.match(last(b.sends), /^Hold from /);
+      put(root, "braids/0011-b/brief.md", brief("0011", status));
+      b.sends.length = 0;
+      let said = "";
+      if (viaBoard) {
+        await goAction(root, b.run, () => snapshot(), () => at(0), noGh)({ braid: "0011" });
+      } else {
+        said = await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+      }
+      const what = `${viaBoard ? "the board's Go" : "braid release"}, ${status}`;
+      assert.deepEqual(owedGoes(root), [], what);
+      if (!viaBoard) {
+        // The old output of a Done braid said only "sent the go text to 0 threads".
+        const why = /finished \(Done or Dropped\), so nobody is told to go on: 0011/;
+        (status === "Done" ? assert.match : assert.doesNotMatch)(said, why);
+      }
+      if (status === "Done") {
+        await b.tick();
+        assert.deepEqual(b.sends.filter((s) => /^Go from /.test(s.input)), [], what);
+      } else {
+        assert.match(last(b.sends), QUEUED, what);
+      }
+    }
+  }
 });
