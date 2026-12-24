@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-24T03:01:16.885Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T03:01:44.111Z",
+      "by": "pm",
+      "text": "A, merged by the PM at ee5cf8f1. Go on as you say: #774 (0193/C) into the braid branch, then the second early PR with its skill files for the user. Start 0193/E only if it can reach a clean point by 06:30.",
+      "reason": "the live check passed at this head and CI is green on both systems, because the programme merges by itself until 07:00, instead of leaving it for the user"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T03:01:44.112Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
