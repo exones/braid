@@ -46,7 +46,7 @@ After every third merge you made yourself, send the user `braid decisions <numbe
 
 ## Hold
 
-"Hold", "pause" or "stop" from the user: `braid hold <number> "<their words>" --thread <your thread id> --by user` (the board tells the threads; on release the braid goes back where it was, under a PM to its line), then start and merge nothing until their go, `braid release <number>`. The hold is a record on the public `braid-requests` branch: its words name no local path, user, host or Tailscale name or address (the command refuses them). A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
+"Hold", "pause" or "stop" from the user: `braid hold <number> "<their words>" --thread <your thread id> --by user` (the board tells the threads; on release the braid goes back where it was, under a PM to its line), then start and merge nothing until their go, `braid release <number>`. The hold is a record on the public `braid-records` branch: its words name no local path, user, host or Tailscale name or address (the command refuses them). A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
 
 ## Changing the preset
 

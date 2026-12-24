@@ -145,7 +145,7 @@ async function run(command: Command, src: any): Promise<{ answer: Answer; said: 
   if (said.includes("→ Dropped") || src.pushes === true) {
     // Undo what a command that went on wrote: the record, and the item's branch.
     for (const dir of [w.root, w.remote]) {
-      for (const ref of git(dir, "for-each-ref", "--format=%(refname)").split("\n").filter((r) => /\/(braid-requests|braid\/0001\/B-.*)$/.test(r))) {
+      for (const ref of git(dir, "for-each-ref", "--format=%(refname)").split("\n").filter((r) => /\/(braid-records|braid\/0001\/B-.*)$/.test(r))) {
         git(dir, "update-ref", "-d", ref);
       }
     }

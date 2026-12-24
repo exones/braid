@@ -26,7 +26,7 @@ If `braid --version` fails, the project has `backlog/` and no `braids/`, or `BRA
 
 ## Ground rules
 
-- Edit `brief.md` and `report.md` directly, then run `braid check`; use `braid` for new numbers and letters, status, labels, dependencies and logs. A status changes only through a command, never by hand: `braid edit <id> --status <word>`, `braid backlog <id>`, `braid drop <id> --why "<reason>"` (`--undo` back to Backlog); they keep the record on `braid-requests` in step. The stored words are `Backlog`, `Planned`, `Working`, `Done`, `Dropped` (workflow, "Items are braids").
+- Edit `brief.md` and `report.md` directly, then run `braid check`; use `braid` for new numbers and letters, status, labels, dependencies and logs. A status changes only through a command, never by hand: `braid edit <id> --status <word>`, `braid backlog <id>`, `braid drop <id> --why "<reason>"` (`--undo` back to Backlog); they keep the record on `braid-records` in step. The stored words are `Backlog`, `Planned`, `Working`, `Done`, `Dropped` (workflow, "Items are braids").
 - One writer per branch. Acceptance is yours (`braid accept`); an item is Done once its PR merged.
 - Your commits are `docs(braids): …`, for example `docs(braids): 0012 phases: add 0012/A, 0012/B`.
 - Commit brief changes only at these points: the plan and its review rounds; the braid Working, when it starts; a growth or plan-change decision; a log entry; a Backlog item detailed; the braid's report at the end.

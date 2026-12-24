@@ -1,5 +1,5 @@
 // Requests: what a coordinator or the PM needs from someone, on the record. Each request is one JSON file,
-// `requests/<code>.json`, on the branch `braid-requests`, written by braid commands and the running board (its wake,
+// `requests/<code>.json`, on the branch `braid-records`, written by braid commands and the running board (its wake,
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { finished, statusWord } from "./brief.js";
@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
-import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, tipsKey, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { mergeSnoozeFile, SNOOZES_FOLDER } from "./snooze.js";
@@ -63,12 +63,16 @@ export interface RequestEvent {
 }
 
 /** The record's branch. */
-export const REQUESTS_BRANCH = "braid-requests";
+export const REQUESTS_BRANCH = "braid-records";
+/** Its name before 0191/B. A braid from before still writes it; this one only reads it and takes in what it finds (src/braids/gitbranch.ts). */
+export const OLD_REQUESTS_BRANCH = "braid-requests";
 const FOLDER = "requests";
 /** The items' lifecycle files on the same branch (src/braids/lifecycle.ts). */
 export const LIFECYCLE_FOLDER = "lifecycle";
 /** The folder of the hold records beside the requests (0162/C, src/braids/holdrecord.ts). */
 export const HOLDS_FOLDER = "holds";
+/** The folder of the hand-offs beside the requests (0193/A, src/braids/handoffs.ts). */
+export const HANDOFFS_FOLDER = "handoffs";
 /** `q-` and four lowercase letters or digits; a new one has a letter (`newCode`), an older one may not. */
 export const CODE = /^q-[a-z0-9]{4,}$/;
 
@@ -325,15 +329,23 @@ function place(events: readonly RequestEvent[], mark: RequestEvent, of: RequestE
   return [...events.slice(0, i), mark, ...events.slice(i)];
 }
 
-/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts) and the snoozes (src/braids/snooze.ts), with one lock, fetch and replay. */
+/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts), the snoozes (src/braids/snooze.ts) and the hand-offs (src/braids/handoffs.ts), with one lock, fetch and replay. */
 export const REQUESTS: BranchSpec = {
   branch: REQUESTS_BRANCH,
-  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER, SNOOZES_FOLDER],
+  old: OLD_REQUESTS_BRANCH,
+  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER, SNOOZES_FOLDER, HANDOFFS_FOLDER],
   lock: "requests",
   what: "the requests record",
   noun: "request",
-  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
+  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : isHandoffPath(path) ? mergeHandoff(ours, theirs) : mergeRecord(path, ours, theirs)),
+  onDemand: (path) => isHandoffPath(path),
 };
+
+/** A hand-off's file on the record branch. */
+export const isHandoffPath = (path: string): boolean => path.startsWith(`${HANDOFFS_FOLDER}/`);
+
+/** Two hand-offs written under one name on two machines, one of them offline: both texts, in one file. */
+const mergeHandoff = (ours: string, theirs: string): string => (theirs.includes(ours) ? theirs : ours.includes(theirs) ? ours : `${theirs.trimEnd()}\n\n${ours.trimEnd()}\n`);
 
 /** A request's file on the record branch (the branch also holds `lifecycle/`). */
 const isRequestPath = (path: string): boolean => path.startsWith(`${FOLDER}/`);
@@ -405,15 +417,15 @@ const pathOf = (code: string): string => `${FOLDER}/${code}.json`;
 export function loadRecord(root: string): { requests: Request[]; problems: RecordProblem[] } {
   // The refs are one process; the files are read again only when a tip moved.
   const at = tips(root, REQUESTS);
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = records.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.record;
   }
   const all = [...currentFiles(root, REQUESTS, at)];
   const files = all.filter(([path]) => isRequestPath(path));
-  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both.
-  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path)).map(([, blob]) => blob));
+  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both. The hand-offs, long texts, are left out.
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path) && !isHandoffPath(path)).map(([, blob]) => blob));
   const record = parseAll(new Map(files.flatMap(([path], i) => (texts[i] === null || texts[i] === undefined ? [] : [[path, texts[i]] as const]))));
   records.set(root, { key, record });
   return record;
@@ -422,7 +434,7 @@ export function loadRecord(root: string): { requests: Request[]; problems: Recor
 /** `loadRecord` for the board: the same record, read without blocking the process. */
 export async function loadRecordAsync(root: string): Promise<{ requests: Request[]; problems: RecordProblem[] }> {
   const at = await tipsAsync(root, REQUESTS);
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = records.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.record;
