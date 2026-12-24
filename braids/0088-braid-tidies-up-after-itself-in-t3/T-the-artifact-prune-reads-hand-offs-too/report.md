@@ -12,7 +12,9 @@
 
 ## Validation
 
-`npm run typecheck` passed. No test, gate or build ran here (the limits on this PC); CI runs the tests. Results of CI, for the red proof (draft PR https://github.com/exones/braid/pull/782) and for this PR, are not in yet.
+`npm run typecheck` passed. The local gate didn't run, and no test or build ran here (the limits on this PC); CI ran the tests, green on both systems at a04b3df5 (PR https://github.com/exones/braid/pull/783). The red proof, the test file alone on the old code (draft PR https://github.com/exones/braid/pull/782, since closed), failed on the two "stays" tests on both systems and on nothing else.
+
+Review: [nothing blocking, no suggestions](https://github.com/exones/braid/pull/783#issuecomment-8019902708).
 
 New tests in `test/artifacts-prune.test.ts`:
 
@@ -43,8 +45,9 @@ Needs the user: none
 - Types check: `npm run typecheck`, exit 0.
 - No import cycle from the two new imports: a script following the value imports of `src/braids/requests.ts` (18 modules) and `src/inbox/branch.ts` (13) reaches neither `citations.ts` nor `artifacts.ts`.
 - The folder list comes from the records' definitions: the diff of `src/braids/citations.ts`.
+- CI's full suite is green on Windows and Ubuntu on the final code (a04b3df5): [Ubuntu](https://github.com/exones/braid/actions/runs/51505342118/job/159173576362) 2741 tests, 2737 passed, 4 skipped; [Windows](https://github.com/exones/braid/actions/runs/51505342118/job/159173576128) 2741 tests, 2738 passed, 3 skipped.
+- The two "stays" tests are red on the old code, on both systems, and nothing else fails: [Ubuntu](https://github.com/exones/braid/actions/runs/51505262317/job/159173328204) 2741 tests, 2735 passed, 2 failed, 4 skipped; [Windows](https://github.com/exones/braid/actions/runs/51505262317/job/159173327716) 2741 tests, 2736 passed, 2 failed, 3 skipped.
 
 ## Assumed or not checked
 
-- assumed: the two "stays" tests are red on the old code and all new tests pass on this code; no test ran here, CI on PR #782 and on this PR shows it.
-- assumed: CI's full suite is green on Windows and Ubuntu; not seen yet.
+none

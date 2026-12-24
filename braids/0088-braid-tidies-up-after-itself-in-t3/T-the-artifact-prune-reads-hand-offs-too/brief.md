@@ -57,13 +57,13 @@ Proof: `npm run typecheck` here; CI for the tests (no local test run).
 
 ## Completion
 
-- [ ] A finished braid's old artifact that only a hand-off or checkpoint on `braid-requests` cites, by path or by name, stays
+- [x] A finished braid's old artifact that only a hand-off or checkpoint on `braid-requests` cites, by path or by name, stays
   Proof: tests that CI ran, named in report.md, red on the code before.
 - [x] The reader's list of record folders comes from the record's own definition
   Proof: the diff.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the link to that run in report.md, which also says that the local gate didn't run.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
