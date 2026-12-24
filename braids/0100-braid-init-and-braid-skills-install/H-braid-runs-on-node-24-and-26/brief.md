@@ -23,39 +23,42 @@ Expected size: about 200 lines in 14 files, most of them ranges, tests and CI.
 
 ## Change
 
-- `package.json` `engines`: Node 24 from its floor up to 25, or 26.13.0 up to 27. 25 stays out. The floor is 24.11.0 (inferred: the first long-term release of 24; check it on nodejs.org) when the full run passes there once, else 24.24.0, the version already proven.
-- Shared: the `engines` range, read by `src/node-check.ts`, `Install-Skills.ps1`, npm (`engine-strict` in `.npmrc`) and the tests. Search for more readers.
+- `package.json` `engines`: Node 24 from its floor up to 25, or 26.13.0 up to 27. 25 stays out. The floor is the lowest 24.x that what the code uses allows and the full run proves, not a guess: list the newest Node.js features braid and its packages need with the 24.x each came in, then run the suite there. The worker writes the version and why into this brief's plan. Known so far: 24.24.0 passes the Node tests.
+- Shared: the `engines` range, read by `src/node-check.ts`, `Install-Skills.ps1`, npm (`engine-strict` in `.npmrc`) and the tests. Search for more readers. The range is written in one place, `package.json`; the others read it.
 - The start line and the installer's line name both versions in words a stranger understands, not `||`.
 - `scripts/Test-Node.ps1` works on Node 24 (it names the test files instead of the folder).
 - CI: a third job runs the whole `verify:full` on Ubuntu with Node 24 on every PR, with the fast path of the other two and a name of its own; the two existing check names stay as they are. Windows with Node 24 runs by hand (`workflow_dispatch`), for the time before a release.
 - `first-run.yml`: `node floor` expects the new line on 18 and 22, and on 24 no longer refuses; the packed braid's first run is walked on 24 once per run too, on Ubuntu.
-- `BRAID.md` `ci.checks`: add the new check. `AGENTS.md`: only the version range in "Project facts".
-- Docs that name the version: README, `docs/getting-started.md`, `docs/cli.md`, `docs/development.md`, `docs/decisions.md` (the decision with its reason).
+- `AGENTS.md`: only the version range in "Project facts". `BRAID.md` stays as it is.
+- Docs that name the version: README, `docs/getting-started.md`, `docs/cli.md`, `docs/development.md`, `docs/decisions.md` (the decision with its reason). They say which versions run braid (24 and 26) and which one braid is developed on (26).
 
 ## Already decided
 
 - The user, 2026-12-24 (smooth-tiger-f3ac): "A. Node 24 and 26 (recommended)", for the end user's convenience: 24 on Ubuntu for every change, 24 on Windows before a release, so that no change waits for a second Windows run. The step before the release is 0102's (Release candidate).
 - Working on braid itself stays on 26: the Volta pin, the toolchain download and `release.yml` don't change. `Install-NodeToolchain.ps1` changes only if the installer needs it on 24; report.md says which.
 - The published build is one: built on 26, run on both.
-- The changes to `BRAID.md`, `AGENTS.md` and CI are listed for the user at the final PR.
+- The changes to `AGENTS.md` and CI are listed for the user at the final PR. Making the new check a required one (GitHub's setting, `ci.checks` in `BRAID.md`) is the user's choice, asked there; until then the coordinator reads the new job by hand before every merge.
 - Independent of 0100/D (braid doctor and the checks before a start) and of #706.
 
 ## Out of scope
 
+- What a user does when braid is missing under a project's own Node.js version: 0100/F (Docs).
 - Node 22, 25 and 27. T3's own Node.js version. Publishing.
 
 ## Completion
 
 - [ ] On Node 24 the whole `verify:full` passes on Ubuntu and Windows: Node tests, Pester, the package check
   Proof: the new Ubuntu job on the PR and one hand-started Windows run on the same code, both on 24, with their test counts next to those on 26; a skipped suite is named with why. It fails when a job runs on another Node.js: each log prints the version.
-- [ ] The floor works, not only the newest 24
-  Proof: one full run on Ubuntu with exactly the floor version.
+- [ ] The floor is the lowest 24.x that works, with the reason in this brief
+  Proof: one full run on Ubuntu with exactly the floor version, and what rules out a lower one: the feature and the version it came in, or a failing run.
 - [ ] `braid` and `Install-Skills.ps1` accept and refuse the same versions, with a line that names both
   Proof: tests on both with 22, just under the floor, the floor, 25, 26.12.9, 26.13.0 and 27; the `node floor` jobs show the line on 18 and 22.
 - [ ] The packed braid goes from an empty folder to a planned braid on Node 24
   Proof: the first run on Ubuntu with 24, green on the PR; before the change it stops with 0100/C's line.
-- [ ] Open PRs without the new check are not stuck by surprise
-  Proof: report.md says what `braid accept` does with a PR whose last run is older than the new job, from the code, and what to do about it.
+- [ ] Today's checks on 26 are unchanged
+  Proof: both `verify` jobs keep their names and steps, and pass on the PR.
+- [ ] report.md has the release step for 0102 (Release candidate): how to start the Windows run with 24, and what must be green
+  Proof: the text in report.md, and the hand-started run it was tried with.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
