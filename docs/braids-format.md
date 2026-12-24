@@ -9,7 +9,7 @@ braids/
 ├── 0001-fresh-start/               # a braid without strands
 │   ├── brief.md                    # front matter and the brief
 │   ├── report.md                   # the report (optional)
-│   ├── handoffs/                   # one file per context reset (the hand-off), <UTC time>-<moment>.md (optional)
+│   ├── handoffs/                   # hand-offs written before 0193, <UTC time>-<moment>.md; new ones go to the record branch (optional)
 │   ├── log-2026-11-13-2831f09b.md  # one log per thread (optional)
 │   ├── run/                        # experiment and measurement scripts (optional)
 │   └── temp/                       # scratch space, ignored by Git
@@ -104,7 +104,7 @@ Found: the reader drops unknown keys, so the writer must re-parse the file befor
 Done: parser. Next: the `braid log` command. Open: none.
 ```
 
-A **checkpoint** is an entry whose heading ends in ` checkpoint`: a place a thread can be resumed from, written with `--checkpoint`. Its text says what is done, what comes next and what is open. The last checkpoint in a log is the current one.
+A **checkpoint** is an entry whose heading ends in ` checkpoint`: a place a thread can be resumed from, written with `--checkpoint`. Its text says what is done, what comes next and what is open. The last checkpoint in a log is the current one. While the item's PR waits for its merge the checkpoint goes to [the record branch](#hand-offs) instead of the log.
 
 Other entries, except a strand's merge entry (the log rule's one fixed-format exception), hold one event each, led by a label: `Plan:`, `Measured:`, `Tried:`, `Found:`, `Fixed:` or `Decided:` (the [braid-worker skill](../.agents/skills/braid-worker/SKILL.md), "The log"). `braid log` stages the file and never commits it.
 
@@ -224,7 +224,7 @@ The record branches (`braid-requests`, `braid-inbox`, `pm/<slug>`) are as public
 - a Tailscale name (`*.ts.net`).
 - an IPv4 or IPv6 address, except loopback and `0.0.0.0`. A shortened IPv6 address (`::`) counts only when it has a digit, so `db::add` passes.
 
-The refusal names the field and each word found, says what to write instead ("the PC", "a phone", "the user", a path relative to the repository) and that nothing was recorded. It covers `braid ask` (text, each `--option`, context, `--key`), `braid handover` (context), `braid forward --note`, `braid answer` (text and `--reason`, also with `--change`), `braid withdraw --why`, `braid eta` (the why), `braid wait` (what it waits for), the holds (words and waits-for, on the board too), `braid drop --why`, `braid note` (text and `--ref`), `braid inbox drop --why`, `braid accept --review`, `braid new` (the title and `--slug`, since the folder's name goes on the record with [the reservation](#numbers-and-their-reservation); nothing is reserved or created then), `braid strand new` (the same for its title and `--slug`), `braid edit --title`, every `--thread` value of a command (and `--child`; an id of T3's shape, a uuid with T3's words around it, always passes), and an answer typed on the board, a changed or late one too: a refused one stays in its box to be changed and sent again, and wakes nobody. A lone option letter always passes.
+The refusal names the field and each word found, says what to write instead ("the PC", "a phone", "the user", a path relative to the repository) and that nothing was recorded. It covers `braid ask` (text, each `--option`, context, `--key`), `braid handover` (context), `braid handoff --file` (text and `--moment`), a checkpoint sent to [the record branch](#hand-offs), `braid forward --note`, `braid answer` (text and `--reason`, also with `--change`), `braid withdraw --why`, `braid eta` (the why), `braid wait` (what it waits for), the holds (words and waits-for, on the board too), `braid drop --why`, `braid note` (text and `--ref`), `braid inbox drop --why`, `braid accept --review`, `braid new` (the title and `--slug`, since the folder's name goes on the record with [the reservation](#numbers-and-their-reservation); nothing is reserved or created then), `braid strand new` (the same for its title and `--slug`), `braid edit --title`, every `--thread` value of a command (and `--child`; an id of T3's shape, a uuid with T3's words around it, always passes), and an answer typed on the board, a changed or late one too: a refused one stays in its box to be changed and sent again, and wakes nobody. A lone option letter always passes.
 
 **It knows only this machine's names.** Another person's name, a client's name, an email address or another machine's bare name passes, so a passed check is no promise that the text is clean: that stays the writer's care. What the board writes itself is never refused: it scrubs what it copies. One text it replaces: an agent's question in T3 becomes a request ([the board](board.md#waits-for-your-approval-in-t3)), and nobody can be asked to reword it, so when the whole question names a private detail the record gets "The question names private details: read it in T3" and none of its words (0093/D); a braid's title that names one is left out of that request's context. A record that already holds such a word still loads, forwards and closes.
 
@@ -297,6 +297,26 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 - Two checkouts that both wrote the file (offline, then pushed) are merged by keeping every event of both, in time order; the newest user event counts.
 - The rules read the record alone: a question's own snooze, or its programme's (its `pm/<slug>`, else the programme whose plan runs its braid); the later end counts, and a bring-back of the question newer than the programme's snooze takes it out of that snooze. The words are fixed by braid, so the record holds no text of yours.
 - Upgrade: an older braid lists only its own folders and commits on top of the branch's tree, so it keeps `snoozes/` when it writes; it doesn't read them, so to it nothing is snoozed (its board shows every question).
+
+### Hand-offs
+
+A coordinator's hand-off (0193/A) is a file on `braid-requests`, `handoffs/<number>/<UTC time>-<moment>.md` (`handoffs/0002/2026-12-24T101530Z-limit.md`), written by `braid handoff <number> --file` through the same writer, lock (`requests.lock`), fetch and push, so it never moves a PR's head. An item's checkpoint goes there too, with the moment `checkpoint`, while its PR, or the PR of the branch checked out where it is logged, waits for its merge: an open review request, or an `accepted` event while the item isn't Done, at the head the branch still has on `origin`. Commit messages read `docs(record): <number> hand-off` and `docs(record): <id> checkpoint`.
+
+```markdown
+# Hand-off 0002
+
+- Time: 2026-12-24T10:15:30Z
+- Moment: limit
+- Thread: c0001111-…
+- Previous hand-off: 2026-12-23T163000Z-daily.md
+
+<the text>
+```
+
+- braid writes the heading (`# Checkpoint 0002/A` for a checkpoint) and the four lines; the rest is the agent's text, refused when it is [private](#public-text). A refused text, or one whose write failed, is kept in `.braid/unsent/` until it is sent.
+- A name's time is at least a second after every hand-off there, so no file is overwritten and the one written last is the newest. Two machines that took one name while one was offline end up with one file that holds both texts.
+- The newest hand-off is the one with the latest time in its name, of this folder and of `braids/<number>-<slug>/handoffs/` where the braid lives (older ones, whose names have only minutes). A checkpoint is never the newest hand-off, since a worker may have written it; `braid handoff <number>` prints each item's newest one below the hand-off, also when the item is Done.
+- Reading or writing requests, lifecycle, holds and snoozes doesn't load these files' texts, so one that is missing or odd changes nothing there.
 
 ## The project list
 
@@ -439,7 +459,7 @@ The fields and their values are in [the braid-pm skill](../.agents/skills/braid-
 - `braid strand new <braid> <title>`: a new strand in that braid with the next free letter.
 - `braid edit <id>`: changes the front matter. `--status` (any case; an older word is written as its new one; the record is kept in step, [lifecycle](#lifecycle)), `--title`, `--labels a,b` (replaces the list; `none` empties it), `--dep 0001,0002/A` (replaces the list; each id must exist), `--related 0025,0026` (braids only; replaces the list; an id in no source of `braid list --open` is kept with a warning on stderr), `--order <n>` or `--order none`, `--delivery epic|main` (braids only), `--autonomy <preset>` or `--autonomy none` (braids only; the preset must exist here). `--labels`, `--dep` and `--related` may be repeated. `none` is used instead of `''` because the Windows `braid.cmd` shim drops an empty argument. Changing the title keeps the folder name.
 - `braid brief <id> <section>`: sets the `## <section>` part of the body, replacing that section or adding it at the end. The text comes from `--file <path>`, `--file -` (standard input) or `--text <text>`; CRLF becomes LF. It may not hold `## ` headings or an unclosed code fence.
-- `braid log <id> <text>`: appends an entry to this thread's log in the braid or strand folder and stages the file with `git add` and says so (`staged, not committed`); only `--commit` commits the new entry's log file together with this thread's other staged log files (any date), names those extra files in its output, and pushes the branch; it refuses, changing nothing, when anything else is staged or HEAD is detached. A lone `-` as the text reads standard input. `--thread <id>` names the thread (in the file name, where the URL-decoded id's part after its last `:` is a full UUID, its first 8 characters, so `mcp:2831f09b-f69a-…` gives `2831f09b`; any other id gives an 8-character hash of the whole id; a part shorter than 8 letters or digits is an error); without it the thread is `T3CODE_THREAD_ID`, else the entry goes to the `user` log. `--checkpoint` marks the entry as a checkpoint. The text is the argument, `--text <text>`, `--file <path>` or `--file -` (standard input); CRLF becomes LF. Agents on Windows pass text that holds quotes with `--file -`: the `braid.cmd` shim splits an argument with a quoted phrase.
+- `braid log <id> <text>`: appends an entry to this thread's log in the braid or strand folder and stages the file with `git add` and says so (`staged, not committed`); only `--commit` commits the new entry's log file together with this thread's other staged log files (any date), names those extra files in its output, and pushes the branch; it refuses, changing nothing, when anything else is staged or HEAD is detached. A lone `-` as the text reads standard input. `--thread <id>` names the thread (in the file name, where the URL-decoded id's part after its last `:` is a full UUID, its first 8 characters, so `mcp:2831f09b-f69a-…` gives `2831f09b`; any other id gives an 8-character hash of the whole id; a part shorter than 8 letters or digits is an error); without it the thread is `T3CODE_THREAD_ID`, else the entry goes to the `user` log. `--checkpoint` marks the entry as a checkpoint; while the item's PR waits for its merge it is written to [the record branch](#hand-offs), nothing is staged, and `--commit` without it is refused. The text is the argument, `--text <text>`, `--file <path>` or `--file -` (standard input); CRLF becomes LF. Agents on Windows pass text that holds quotes with `--file -`: the `braid.cmd` shim splits an argument with a quoted phrase.
 - `braid report <id>`: writes `report.md` from `--file <path>`, `--file -` or `--text <text>`, replacing an existing report; with `--append` the text is added after a blank line (a new file if there is none).
 
 `braid new` and `braid strand new` also take the `braid edit` options, except `--title`. braid writes front matter in one form: ids in single quotes, other text in double quotes with JSON escapes, `labels` and `dependencies` always present, `related` only when it is non-empty (so a brief without links keeps its exact text), `delivery` on every braid, and `autonomy` only when it is set.

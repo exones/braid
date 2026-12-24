@@ -12,6 +12,7 @@ export const THREAD_FLAGS: Readonly<Record<string, readonly string[]>> = {
   long: ["--thread"],
   launch: ["--child", "--thread"],
   log: ["--thread"],
+  handoff: ["--thread"],
   wait: ["--thread"],
   queue: ["--thread"],
   hold: ["--thread"],
