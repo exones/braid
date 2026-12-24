@@ -1,0 +1,26 @@
+{
+  "code": "q-7d5y",
+  "item": "0097",
+  "kind": "decision",
+  "text": "0097/E (The board answers at once): an answer can still reach the agent twice in three rare cases, two of them already on main. Measure now, or try to close them first?",
+  "context": "Programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/E (The board answers at once after a start and on a refused action), PR #801.\n\n**Why this is asked.** The board now replies as soon as an answer is recorded and tells the waiting agent right after, as decided in noisy-muffin-77c0. One condition was that the agent gets the answer exactly once. The two cases named there hold, each with a test: a refresh during the first send doesn't send again, and a board stopped between recording and sending sends after its next start. The independent review found nothing blocking.\n\n**What remains.** An answer can still arrive twice in three rare cases:\n\n1. T3 gives no clear reply to the send, so the board tries again. Already so on main.\n2. The board stops after T3 took the message and before that is on the record. The gap is as long as on main, but it can now fall after the page already showed the answer as recorded.\n3. A second board of the project reads the record in that same gap. Already so on main.\n\nThe agent then sees the same answer twice; no answer is lost.\n\n**What could close them.** T3's send takes a retry key that braid doesn't use. Whether T3 really drops a repeat with the same key, also after a restart, is not checked, and it can't be checked in this strand, which may not use a real T3. The command line may have no such key.\n\n**What the answer unblocks.** The second and last load run of 0097/E. The code must be final before it. A starts it once CI is green. B changes the code first, then needs CI and a re-check again.",
+  "options": [
+    "Measure now, retry key as a leftover",
+    "Add the retry key first"
+  ],
+  "words": "brave lemon",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T20:57:10.431Z",
+      "by": "coordinator"
+    }
+  ]
+}
