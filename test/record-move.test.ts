@@ -242,6 +242,63 @@ test("what an offline merge took in is kept when it is redone on a new tip after
   assert.equal(tip(origin, OLD), "", "braid didn't bring the old branch back");
 });
 
+/** The change that appends an event to braid 0001's hold file. */
+const appendHold = (e: object) => (view: any) => {
+  const path = Holds.holdPath("0001");
+  const text = view.read(path);
+  const events = text === null ? [] : Holds.parseHoldFile(path, text).events;
+  return { files: new Map([[path, Holds.serialiseHoldFile({ braid: "0001", events: [...events, e] })]]), message: "docs(record): 0001 hold" };
+};
+const held = (words: string) => {
+  const { at } = event();
+  return { at, hold: { words, by: "coordinator", thread: "t-1", at } };
+};
+const FILES = {
+  lifecycle: { path: Life.lifecyclePath("0001"), add: (e: object) => append("0001", e), first: event, offline: event, late: event },
+  hold: { path: Holds.holdPath("0001"), add: appendHold, first: () => held("freeze"), offline: () => held("freeze longer"), late: () => ({ at: event().at, hold: null }) },
+};
+
+// The review of #757: the commit both sides share can be the old branch's, which only a later local merge brought in. A replayed commit made
+// before that merge doesn't have its events, so "the remote's file is the shared one's" doesn't mean the replayed file holds them.
+for (const [kind, file] of Object.entries(FILES)) {
+  for (const more of [false, true]) {
+    test(`an offline write made before a late commit to the same ${kind} file keeps it, once another clone took it in${more ? ", with one more late commit" : ""}`, () => {
+      const { origin, clones } = world(3);
+      const [a, b, old] = clones as [string, string, string];
+      const times: string[] = [];
+      const put = (root: string, spec: object, e: { at: string }): void => {
+        times.push(e.at);
+        B.writeBranch(root, spec, file.add(e));
+      };
+      const read = (root: string): string[] => JSON.parse(git(root, "cat-file", "blob", B.currentFiles(root, R.REQUESTS).get(file.path))).events.map((e: any) => e.at);
+      put(old, BEFORE, file.first());
+      write(a, "0009"); // the move
+      setOrigin(a, GONE);
+      put(a, R.REQUESTS, file.offline());
+      put(old, BEFORE, file.late());
+      setOrigin(a, origin);
+      fetchRecord(a);
+      setOrigin(a, GONE);
+      write(a, "0002"); // merges the late commit, only here
+      write(b, "0003"); // takes it in on origin
+      assert.equal(git(origin, "rev-parse", `${NEW}:${file.path}`), git(origin, "rev-parse", `${OLD}:${file.path}`), "origin has the old branch's file as it is");
+      if (more) {
+        put(old, BEFORE, file.late());
+      }
+      setOrigin(a, origin);
+      fetchRecord(a);
+      assert.equal(git(a, "merge-base", "--all", NEW, `origin/${NEW}`).split(/\s+/).length, 2, "two commits shared: the old branch's and the new one's");
+      assert.deepEqual(read(a), times, "read before the write");
+      write(a, "0004");
+      fetchRecord(b);
+      for (const root of [a, b]) {
+        assert.deepEqual(read(root), times);
+        assert.equal(Holds.loadPublicHolds(root).holds.has("0001"), false, "a lost release holds the braid");
+      }
+    });
+  }
+}
+
 test("a hold an older braid writes after the move stops braid start after a fetch, before any write has taken it in", async () => {
   const { root, env, clones } = world(1);
   const [old] = clones as [string];
