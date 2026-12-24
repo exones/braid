@@ -1,0 +1,21 @@
+{
+  "code": "q-bpa5",
+  "item": "0097",
+  "kind": "action",
+  "text": "Fresh session from the hand-off after 0097/R",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3).\n\nWhat is needed: a fresh coordinator session for 0097, started from the hand-off 2026-12-24T151400Z-after-R.md.\n\nWhy now: PR #778 (0097/R, The faster commands go into main without the board's part) is in main since 15:10Z, merged by the user's word from the board. The next work is a new strand, 0097/U (Take in main with the faster commands and the new record branch). The coordinator's context is at the limit where it hands over instead of starting the next strand.\n\nChecked: #778 went in as a merge commit at the reviewed head e7515fbd; the commit needed for taking main back is in main's history; 0097/R is accepted and cleaned; the braid branch's CI is green. No agent of 0097 runs.\n\nWhat it unblocks: 0097/U, then 0097/E (The board answers at once after a start and on a refused action), 0097/G, 0097/K and the docs strand 0097/F.",
+  "words": "gentle potato",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T15:14:15.857Z",
+      "by": "coordinator"
+    }
+  ]
+}
