@@ -569,7 +569,8 @@ function mergePr(run: GhRunner, root: string, pr: PrView, what: string): void {
     const number = stackNumber(run, root, pr.number);
     throw new UsageError(`${what}: it is part of a GitHub stack, which gh pr merge can't merge; nothing was merged. ${below.length === 0 ? "No open PR below it was found" : `Open PRs below it: ${below.map((b) => `#${b.number} into ${b.baseRefName}`).join(", ")}`}. Don't use GitHub's asynchronous merge API: it also merges every open PR below in the stack. Take the stack apart with gh api -X POST repos/{owner}/{repo}/stacks/${number ?? `<number>`}/unstack${number === null ? ` (the number is stack.number of gh api repos/{owner}/{repo}/pulls/${pr.number})` : ""}, check the PRs are still open and unchanged, then run this braid accept again`);
   }
-  gh(() => r, root, [], what);
+  // The merge's own answer; a failure's words still ask `run` when a rate limit resets (`explain`).
+  gh((at, args) => (args.length === 0 ? r : run(at, args)), root, [], what);
 }
 
 /** The open PRs under a stacked PR, nearest first: each one's head is the base of the one above. Empty when GitHub can't say. */
