@@ -1,0 +1,19 @@
+{
+  "code": "q-n5ra",
+  "item": "0100",
+  "kind": "question",
+  "text": "the Windows CI result of PR #798 (0100/D, braid doctor and the checks before a start), before one push with the fixes",
+  "words": "happy carrot",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T15:15:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T14:45:08.527Z",
+      "by": "coordinator"
+    }
+  ]
+}
