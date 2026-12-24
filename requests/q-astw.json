@@ -1,0 +1,26 @@
+{
+  "code": "q-astw",
+  "item": "0097/O",
+  "kind": "decision",
+  "text": "0097/O: take a measured count on main (63 list calls) as the proof that the call limit is new?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0097 (The board never waits on git or t3). Strand 0097/O (A signed-in T3 read ends in seconds in a large project), PR #750 into `main`, is reviewed (nothing blocking) and its full test run is green. One Completion box is open: \"at most 15 list calls with 2000 threads\". Its test passes on Windows and Ubuntu, but the box's proof line also asks that the test fails on `main`, and it was never run there. What is known: one real `status` with the installed `main` made 63 list calls in a project of about 1350 threads, so `main` is far over 15. The answer decides whether #750 can be handed over now.",
+  "options": [
+    "Accept the measured count",
+    "Prove it in CI first"
+  ],
+  "words": "lucky monkey",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T00:39:46.752Z",
+      "by": "coordinator"
+    }
+  ]
+}
