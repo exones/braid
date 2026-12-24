@@ -196,7 +196,8 @@ export interface Watched {
 }
 
 const LIVE = new Set(["queued", "preparing", "starting", "running", "waiting"]);
-const busy = (state: string | undefined): boolean => state !== undefined && LIVE.has(state);
+/** Whether a thread's T3 status says a turn runs or is about to. */
+export const busy = (state: string | undefined): boolean => state !== undefined && LIVE.has(state);
 
 /** Why a braid's coordinator isn't at a safe moment; `requests`: whether its own open requests count. */
 function coordinatorUnsafe(card: BraidCard, thread: string, t3: T3, sig: Signals, requests: boolean): string | null {
@@ -296,11 +297,11 @@ const hhmm = (iso: string): string => new Date(iso).toISOString().slice(11, 16);
 export function markOf(w: Watched, rec: ValveRecord | undefined, lim: ValveLimits, now: Date): string | null {
   const parts: string[] = [];
   if (w.items !== null && (sizeOn(w.items, rec, lim) || (pending(rec) && rec.trigger === "size"))) {
-    parts.push(`Long thread: ${thousands(w.items)} items (limit ${thousands(lim.items)})`);
+    parts.push(`Long thread: ${thousands(w.items)} items (hand-off due past ${thousands(lim.items)})`);
   }
   const u = w.usage;
   if (u !== null && u.lastAt !== null && (cacheOn(u, rec, lim, now) || (pending(rec) && rec.trigger === "cache"))) {
-    parts.push(`Large context: ${tokens(u.context)} tokens (limit ${tokens(lim.context)}), idle ${minutes(now.getTime() - u.lastAt)} min, cache ${u.warm === true ? "warm" : u.warm === false ? "cold" : "unknown"}`);
+    parts.push(`Large context: ${tokens(u.context)} tokens (hand-off due past ${tokens(lim.context)}), idle ${minutes(now.getTime() - u.lastAt)} min, cache ${u.warm === true ? "warm" : u.warm === false ? "cold" : "unknown"}`);
   }
   if (pending(rec)) {
     if (parts.length === 0) {

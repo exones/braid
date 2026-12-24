@@ -5,13 +5,13 @@ import { waitsForSlot } from "./pace-view.js";
 import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
-import { NO_FACTS, programmeHold } from "../braids/holds.js";
+import { NO_FACTS, NO_TIME, programmeHold } from "../braids/holds.js";
 import { planRuns, sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { autonomyView, type AutonomyView } from "./autonomy.js";
 import { shownState, type Hold, type Plan, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
-import { clock as hhmmOf, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
+import { clock, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -53,8 +53,8 @@ export interface Programme {
   readonly thread: string | null;
   readonly link: string | null;
   readonly pmState: string | null;
-  /** The plan's hold, or the pause of every braid not Done; null when it isn't held. */
-  readonly hold: Hold | null;
+  /** The plan's hold, or the pause of every braid not Done; null when it isn't held. `since` is null when the hold says no time. */
+  readonly hold: (Omit<Hold, "since"> & { readonly since: string | null }) | null;
   /** The programme's own hold (0086/E): its tagged hold records, or a plan's own hold that still reads with none tagged (0142); null when none. Go releases it. */
   readonly held: ProgrammeHold | null;
   /** How that hold reaches the threads of its braids (0086/E); null when it isn't held. */
@@ -107,6 +107,8 @@ export interface Programme {
   readonly error: string | null;
   /** The size valve's mark (src/board/valve.ts) when the PM's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** "Too much for one thread" (src/board/sweep-queue.ts), while the PM's open work stays high; absent otherwise. */
+  readonly swamped?: string | null;
   /** Its PM's sprinter items with no plan row (0134): waiting for the user's merge, running, then done today; the panel's Sprinters section. */
   readonly sprinters: readonly SprinterItem[];
   /** The user snoozed the programme (0183/C): until when and since when (ISO); absent or null when it isn't. */
@@ -117,8 +119,8 @@ export interface Programme {
 export interface SprinterItem {
   readonly id: string;
   readonly title: string;
-  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; `waiting`: Working with the waits badge (0145); else `running`. */
-  readonly state: "merge" | "running" | "waiting" | "done";
+  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; `held`: held or paused; `waiting`: Working with the waits badge (0145); else `running`. */
+  readonly state: "merge" | "running" | "waiting" | "held" | "done";
   /** The sprinter's thread and its T3 link (null when it can't be built). */
   readonly thread: string;
   readonly link: string | null;
@@ -129,8 +131,8 @@ export interface SprinterItem {
 /** A programme's own hold as its card and Go dialog show it. */
 export interface ProgrammeHold {
   readonly who: string;
-  /** When it was held (ISO). */
-  readonly since: string;
+  /** When it was held (ISO); null when the hold says no time (a plan's bare `state: held`, or an unreadable plan). */
+  readonly since: string | null;
   readonly words: string | null;
   readonly waitsFor: string | null;
   /** The braids it holds. */
@@ -283,7 +285,7 @@ function turnFailed(thread: string | null, state: string | null): boolean {
 
 function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, alarms: Alarm[]): Programme {
   const raise: Raise = raiseTo(sig, alarms);
-  const clock = `${repo}/${read.slug} pm`;
+  const stallKey = `${repo}/${read.slug} pm`;
   const plan = read.plan;
   // A snoozed request (0183/C) asks nobody until its time: out of the asks and the need, still something asked, so the PM isn't stalled.
   const snoozed = requests.filter((r) => snoozedNow(r, sig) !== null);
@@ -292,7 +294,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const asked = asks.find((n) => n.kind !== "look") ?? null;
   const request = requests[0];
   if (plan === null) {
-    raise(clock, "stalled", false);
+    raise(stallKey, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
       hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, queued: 0, waiting: 0, onHold: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
@@ -329,7 +331,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // The programme's hold, one switch, through the one reader (0180); every open braid off by itself reads as a paused programme.
   const all = [...(sig.pauses?.values() ?? [])];
   const one = programmeHold(read.slug, all, sig.plans ?? [read], sig.holdFacts ?? NO_FACTS, sig.now);
-  const hold = one !== null ? { since: one.since, words: one.words ?? "" } : paused ? holdOfPauses(open, sig) : null;
+  const heldSince = one === null || one.run === NO_TIME ? null : one.since;
+  const hold = one !== null ? { since: heldSince, words: one.words ?? "" } : paused ? holdOfPauses(open, sig) : null;
   const held = one !== null || paused;
   const closed = closedBy(read.slug, sig.closed ?? []);
   const finished = plan.state === "done" || closed !== null;
@@ -363,7 +366,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const failed = turnFailed(thread, pmState);
   const elsewhere = mine.some((c) => busy(c, t3)) || checking;
   // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
-  const retrying = pmRunning && failed && sig.nudged?.(clock) === true && !elsewhere;
+  const retrying = pmRunning && failed && sig.nudged?.(stallKey) === true && !elsewhere;
   const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : retrying ? null : !(pmRunning || elsewhere);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
@@ -371,10 +374,10 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // state, and a PM turn that ended failed where the last one didn't, or the other way round.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
   const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
-  const since = raise(clock, "stalled", holds, nudge, state);
+  const since = raise(stallKey, "stalled", holds, nudge, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =
-    since === null ? null : { kind: "stalled", text: sig.nudged?.(clock) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link };
+    since === null ? null : { kind: "stalled", text: sig.nudged?.(stallKey) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link };
   const saw = (id: string, run: string): void => void alarms.push({ id, reason: "turn", holds: true, run });
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
   const long = over || held || pmSnooze !== null ? null : turn;
@@ -384,7 +387,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
     ? one !== null && one.words !== null
-      ? `On hold since ${hhmm(one.since)}: “${one.words}”`
+      ? `On hold${heldSince === null ? "" : ` since ${clock(heldSince, sig.now)}`}: “${one.words}”`
       : (hold?.words ?? "") !== ""
         ? `On hold: “${hold?.words ?? ""}”`
         : paused && one === null
@@ -406,7 +409,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     link,
     pmState,
     hold,
-    held: over || one === null ? null : { who: switchHolder({ who: one.who, by: "pm", programme: read.slug }), since: one.since, words: one.words, waitsFor: one.waitsFor, braids: under.map((p) => p.braid).sort() },
+    held: over || one === null ? null : { who: switchHolder({ who: one.who, by: "pm", programme: read.slug }), since: heldSince, words: one.words, waitsFor: one.waitsFor, braids: under.map((p) => p.braid).sort() },
     holding: holdingSum(under.filter((p) => p.fromPlan !== true).map(holdingOf)),
     paused,
     resume: one !== null || !paused ? null : resumeOf(open, sig),
@@ -439,7 +442,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   };
 }
 
-const ORDER = { merge: 0, running: 1, waiting: 2, done: 3 } as const;
+const ORDER = { merge: 0, running: 1, waiting: 2, held: 3, done: 4 } as const;
 /** The local day of a time, for "done today". */
 const dayOf = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -462,10 +465,18 @@ export function sprintersOf(read: PlanRead, cards: ReadonlyMap<string, BraidCard
         const by = forward === undefined ? "handed over" : `forwarded by the PM ${forward.need.age} ago`;
         return [{ id: card.id, title: card.title, state: "merge", thread: s.thread, link, detail: [by, pr].filter((x) => x !== "").join(" · ") }];
       }
-      if (card.waitsOn != null && card.lane !== "Held") {
+      // Held or paused, by its own or by its programme's hold: under a switch only once nothing of it runs (0180).
+      if (card.lane === "Held" || (card.heldWith !== undefined && !busy(card, t3))) {
+        const hold = card.pause?.hold;
+        const detail = hold !== undefined ? `held by ${hold.who} since ${hold.since}` : card.heldWith !== undefined ? (card.heldWith.programme === null ? "held by Hold all" : `held with ${card.heldWith.programme}`) : "paused";
+        return [{ id: card.id, title: card.title, state: "held", thread: s.thread, link, detail }];
+      }
+      if (card.waitsOn != null) {
         return [{ id: card.id, title: card.title, state: "waiting", thread: s.thread, link, detail: `waits on ${card.waitsOn.label} · since ${card.waitsOn.age}` }];
       }
-      const state = t3.states?.get(s.thread);
+      // A recorded sprinter is a subagent, which the thread list leaves out: the coordinator maps know it.
+      const known = t3.coordinators?.get(s.braid)?.id === s.thread ? "running" : t3.idleCoordinators?.get(s.braid)?.id === s.thread ? "idle" : undefined;
+      const state = t3.states?.get(s.thread) ?? known;
       return [{ id: card.id, title: card.title, state: "running", thread: s.thread, link, detail: state === undefined ? "sprinter thread not known" : `sprinter ${state}` }];
     })
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || compareIds(a.id, b.id));
@@ -487,8 +498,8 @@ function resumeOf(open: readonly BraidCard[], sig: Signals): ProgrammeResume | n
   const note = pending !== undefined
     ? `${pauseView(pending, sig.now).text.replace(/^Paused: [^;]*; /, "")}`
     : asked !== null
-      ? `${braids.join(", ")} · asked the PM to resume at ${hhmmOf(asked, sig.now)}`
-      : `${braids.join(", ")} · ${usage(first)}${first.resumeAt === null ? "" : ` · resumes ${hhmmOf(first.resumeAt, sig.now)}`}`;
+      ? `${braids.join(", ")} · asked the PM to resume at ${clock(asked, sig.now)}`
+      : `${braids.join(", ")} · ${usage(first)}${first.resumeAt === null ? "" : ` · resumes ${clock(first.resumeAt, sig.now)}`}`;
   return { braids, note, pending: pending !== undefined, askedAt: asked };
 }
 

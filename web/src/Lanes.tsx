@@ -333,7 +333,7 @@ const UPDOWN = `${PLAIN} disabled:opacity-30 max-md:min-w-11`;
 const keepWords = (n: number): string => (n === 1 ? "1 held braid keeps a place" : `${n} held braids keep a place`);
 
 /** Who holds a braid of the fold, and since when; or the limit it waits for. */
-const heldBy = (b: TaggedCard): string => (b.pause?.hold !== undefined ? `held by ${b.pause.hold.who} · ${b.pause.hold.since}` : b.heldByLimit !== null ? `paused for ${b.heldByLimit}` : "held");
+const heldBy = (b: TaggedCard): string => (b.pause?.hold !== undefined ? `held by ${b.pause.hold.who} · ${b.pause.hold.since === "not recorded" ? "since: " : ""}${b.pause.hold.since}` : b.heldByLimit !== null ? `paused for ${b.heldByLimit}` : "held");
 
 /**
  * The braids of a line held on their own (0180, design point 7): one line, "N held braids keep a place · places 2, 4, 5", that opens
