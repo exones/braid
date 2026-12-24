@@ -31,6 +31,24 @@
       "at": "2026-12-24T06:01:00.117Z",
       "by": "pm",
       "text": "live check passed · merge PR #706 at ac4742ea06c7030286f2a3f6c9361f68a5bf5665 · the hourly clean is off by default; a small fix follows (an example line clean-sweep: on in BRAID.md would turn it on)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:37:58.804Z",
+      "by": "user",
+      "text": "R send me the request first explaining me so you think you mean that the braid clean will not clean completely, but leave some artifacts. I I think it's"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:37:58.804Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:37:58.804Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
