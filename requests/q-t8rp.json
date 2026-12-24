@@ -1,0 +1,27 @@
+{
+  "code": "q-t8rp",
+  "item": "0097/E",
+  "kind": "decision",
+  "text": "0097/E (The board answers at once): the last run couldn't decide whether an accepted answer takes at most half the time (ratio 0.55, limit 0.5). How do we close that box?",
+  "context": "Programme: Autonomous dev machine. Braid 0097 (The board never waits on git or t3), strand 0097/E (The board answers at once after a start and on a refused action), PR https://github.com/exones/braid/pull/801.\n\nOne Completion box is still open: \"An accepted `answer` takes at most half of today's time on the same load\". An accepted answer is one the user gives on the board and the board records. Since your answer in noisy-muffin-77c0 (reply once recorded, tell the agent right after) it was measured a second and last time, on a GitHub runner with made-up data and a stand-in for T3: https://github.com/exones/braid/actions/runs/51673096000\n\nResult by the rule committed before the run: can't be decided.\n- Median 2877 ms with the change, 5199 ms without, 8 answers each: ratio 0.55, limit 0.5. The runs without the change differ by 0.06 among themselves, so 0.5 is within the noise. The figure itself is above half: halving was not shown.\n- It is clearly faster: the slowest answer with the change (4052 ms) beat the fastest without it (5048 ms).\n- The agent is told no later (3033 ms against 3152 ms). No answer was sent twice in the 16.\n- What is left in the reply: recording, about 2.0 s, then 0.7 to 1.1 s more, probably the checks before the send (inferred).\n- The other two timed boxes are met: pages at most 287 ms (p99) in the first minute, refusals at most 114 ms.\n\nNot measured: the user's computer and the real t3 command.\n\nbraid accept refuses a PR with an open box, so 0097/E can't merge until this is settled. Option A changes the box after the result is known; the report and the final PR would say so and keep the old wording, its verdict and the numbers.\n\nThe answer unblocks: the merge of 0097/E into the braid branch, then taking in main, then 0097/G, 0097/K and 0097/F. An independent re-check of these numbers and CI on the new head are running; nothing merges before both are clean.",
+  "options": [
+    "A: reword the box, merge",
+    "B: shorten the checks first",
+    "C: leave it open, stop"
+  ],
+  "words": "smooth basket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T23:16:08.822Z",
+      "by": "coordinator"
+    }
+  ]
+}
