@@ -1,0 +1,19 @@
+{
+  "code": "q-te7s",
+  "item": "0100",
+  "kind": "question",
+  "text": "the whole suite on exactly Node 24.20.0 on Windows (0100/H, braid runs on Node 24 and 26) is still running in CI; read it, then the worker's last commit",
+  "words": "tiny piano",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T11:52:42.161Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T11:22:42.190Z",
+      "by": "coordinator"
+    }
+  ]
+}
