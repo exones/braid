@@ -7,7 +7,7 @@ limit: 9
 state: running
 hold:
 
-next: "early PRs of 0097/O, 0196 and 0190 (#749); #736 to the user; 07:00 four slots"
+next: "early PRs #749 (0190), #750 (0097/O), 0196; then install; 07:00 four slots"
 digest: "09:00 · 5 PRs merged · 8 running · 1 queued · 0 held · 3 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -54,7 +54,7 @@ rows:
   - P41 | 0090 | Agents keep a running log and back their claims | done
   - P42 | 0091 | Checks in code for logs and evidence | done
   - P43 | 0092 | Shorter skills: a small core, rules in code, a light path | planned
-  - P44 | 0093 | Nothing personal in what agents publish | running
+  - P44 | 0093 | Nothing personal in what agents publish | done
   - P45 | 0104 | Fast fixes and bounded threads | done
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | dropped
@@ -1259,3 +1259,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-24 00:10: the user: "I'm out, try answering yourself especially when it's relatively easy to redo/undo". The user: thirsty-castle-1v51 A: #745 (0192/C, local test runs give way) merged as 85d2e267; 0192 Done. The user: early-carrot-m9kq, not now; a reminder is set for 2026-12-27 10:00. 0097: the slow T3 read is explained (T3 cuts list pages to about 22 threads); 0097/O (a signed-in T3 read ends in seconds in a large project) runs next, early PR. PM answers: windy-chair-z7qm A, brave-bucket-siie A. C: 37 GB free, clean-up of finished checkouts goes on.
 - 2026-12-24 00:25: 0100 (braid init and braid skills install) planned (#735 merged into its branch) and started. 0196/A (one message per thread, no reminders while unread) merged into its braid branch; B (the automatic clean-up) running, then an early PR. Disk: 63 GB free after removing 12 finished review checkouts in everix. #736 (0093, final PR) in live check; its merge is the user's (skills change). #706 (0088) needs 0088/Q first (a nested repository in an ignored folder). The user on pacing (0135): few braids that finish beat many that share slots; noted for 0135/C: limit started braids first, hand out worker slots by braid order.
 - 2026-12-24 00:55: the user: "Brown camel a" (brown-camel-rgqx): 0135/C (The gate) builds one priority order over Working and Queued, and starts nothing new when over pace; running braids finish; no automatic move back to the queue unless the measurements show the need. Live check of #736 (0093) passed at 2de2f641; gaps noted as leftover px90 for a small fix after its merge, which is the user's. 0190/M merged; its early PR #749 in review; 0190/H may run until 06:30.
+- 2026-12-24 01:35: the user merged #736 (round-violin-i5ms, on the board): 0093 (Nothing personal in what agents publish) Done, main 704b19bf. 0191 taken (its wait on 0093 is over) and continued with a fresh session (0191/B); it takes 0093's place among the four from 07:00: 0097, 0191, 0100, 0196. Fast lane 0197 (The private-details check covers every public write and lets ordinary text pass) for the gaps of px90. PM decisions: bright-monkey-kbn5 A (0135: launches of a started braid never wait, no launch queue), fancy-panda-cend A (0196/B's size accepted: it is the recovery of lost messages). 0135's briefs rewritten at a72ff3838, accepted. Live check of #749 (0190/E, F, G, L, M) running. One install follows #749 and #750, then the skill news of 0093.
