@@ -26,6 +26,7 @@ Expected size: about 500 lines in 9 files, tests included.
 - `braid doctor`: these checks first, then the leftovers and the disk as today; `--json` has both; exit 1 when something needed is missing. The board and the wait settings are advice, not needed.
 - Before a start: `braid launch` refuses, changing nothing, when T3 is missing or too old or BRAID.md has a placeholder; `braid board` prints the lines and starts anyway; `braid init` ends with them.
 - "T3 is not running" becomes "T3 Code isn't installed, or `t3` isn't on PATH" with the install address when that is the cause.
+- From 0100/A: `braid doctor` names, as advice, a Claude provider in use with the `## braid` section only in AGENTS.md and no CLAUDE.md that includes it.
 - `braid doctor` shows the other projects when one project's BRAID.md can't be opened (leftover 2026-12-23-f9vi).
 - Shared: the T3 "down" line (the board, `braid status`), `braid launch`, `braid doctor`.
 
