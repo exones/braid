@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T19:24:36.102Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T19:25:07.661Z",
+      "by": "pm",
+      "text": "A. Reply once the answer is recorded, tell the agent right after, measure again. The box stays as it is.\nConditions:\n1. The agent gets the answer exactly once: the retry at a refresh must not send while the first send is still running, and a board stopped between recording and sending must send it after its next start. A test for each.\n2. The reply says what is true at that moment: recorded, the agent is being told. \"Answer not delivered\" with Retry still appears when the send fails, also when the user has already moved on from that card.\n3. If recording itself fails, the page says so as today; never an early \"answered\".\n4. Same pass rule (at most half the time), written down before the run, with the time of the recording and of the send shown apart. If it misses again: no third run, send me the numbers.\nThe queue move (5.2 s instead of 3.6 s, pages no longer stand still): keep it, note it as a leftover, and name it in the braid's final PR as an action that got slower. The final PR also says the first read itself is no faster, and that the real t3 command and the user's computer weren't measured.\nThe present worker does this; no new Claude worker without \"place for 0097\".",
+      "reason": "chose A, because answering is what the user does most and the change is small and easy to undo, instead of rewording the box after a miss"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T19:25:07.662Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
