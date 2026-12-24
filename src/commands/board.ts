@@ -1563,6 +1563,8 @@ export interface Runners {
   readonly tailnetWait?: TailnetWait;
   /** `--service`: the folder of its log; `~/.braid` unless given. */
   readonly serviceHome?: string;
+  /** The setup checks' lines (`braid doctor`), printed once the board runs; none unless given. */
+  readonly setup?: (projects: readonly { readonly name: string; readonly root: string }[]) => Promise<readonly string[]>;
   /** The size valve's usage source (contexts and prompt caches); unless given, a real run reads T3's local database and a run with an injected `t3` (tests) has none. */
   readonly usage?: UsageSource;
   /** The messages waiting in T3's threads; unless given, read as `usage` is: from T3's local database, or not at all with an injected `t3`. */
@@ -1880,6 +1882,12 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   for (const f of found) {
     for (const p of f.problems) {
       process.stdout.write(`${several ? `${f.name}: ` : ""}${problemLine(p)}\n`);
+    }
+  }
+  if (run.setup !== undefined && !demo) {
+    const projects = several ? list.filter((p) => only === undefined || p.name === only).map((p) => ({ name: p.name, root: p.path })) : [{ name: "", root }];
+    for (const line of await run.setup(projects)) {
+      process.stdout.write(`${line}\n`);
     }
   }
   return stopped;

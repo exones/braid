@@ -164,7 +164,7 @@ const missing = Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" });
 test("a t3 call that times out reads as not answering within 30 s; only a missing command says not installed", async () => {
   const read = (error: Error) => t3mod.readT3("/nowhere", { run: () => Promise.resolve({ status: null, stdout: "", stderr: "", error }), agents: "/agents", project: "/p", reviews: [] });
   assert.equal((await read(killed)).status.reason, "T3 didn't answer within 30 s; retrying");
-  assert.match((await read(missing)).status.reason, /t3 is not installed/);
+  assert.match((await read(missing)).status.reason, /T3 Code isn't installed, or `t3` isn't on PATH/);
 });
 
 test("a gh call that times out reads as not answering within 30 s; only a missing command says not installed", async () => {

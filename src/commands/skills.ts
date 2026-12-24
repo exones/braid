@@ -4,10 +4,11 @@
 // a Git ref's skills through it (0100/E): --from names their folder, and a stamp a skill there already has (the ref and commit) is kept.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onPath } from "../onpath.js";
 import { renameRetry } from "../braids/state.js";
 import { readVersion } from "../version.js";
 import { UsageError } from "./usage-error.js";
@@ -46,22 +47,6 @@ const AGENTS: readonly Agent[] = [
   { settings: [".gemini/antigravity"], commands: ["antigravity"], skills: [".gemini/config/skills", ".gemini/antigravity/skills"] },
   { settings: [".gemini"], commands: ["gemini"], skills: [".gemini/skills"], used: usedByGeminiCli },
 ];
-
-/** Whether `command` is a program on PATH. */
-function onPath(command: string, env: NodeJS.ProcessEnv): boolean {
-  const names = process.platform === "win32" ? [".exe", ".cmd", ".bat", ".ps1"].map((e) => `${command}${e}`) : [command];
-  return (env["PATH"] ?? env["Path"] ?? "").split(delimiter).filter(Boolean).some((dir) =>
-    names.some((name) => {
-      try {
-        const file = join(dir, name);
-        accessSync(file, constants.X_OK);
-        return statSync(file).isFile();
-      } catch {
-        return false;
-      }
-    }),
-  );
-}
 
 /** The skills folders of the agents found on this machine, without braid's own; empty when none is found. */
 export function agentTargets(home: string, env: NodeJS.ProcessEnv): string[] {

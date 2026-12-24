@@ -55,6 +55,8 @@ export interface LaunchOptions {
   readonly home?: string;
   /** Whether a lease holder's pid runs (tests). */
   readonly alive?: (pid: number) => boolean;
+  /** Why nothing may start here (`braid doctor`'s quick checks); none when absent. */
+  readonly preflight?: (root: string) => Promise<readonly string[]>;
 }
 
 export interface LaunchResult {
@@ -117,6 +119,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     if (refusal !== null) {
       throw new UsageError(refusal);
     }
+  }
+  const refused = (await opts.preflight?.(root)) ?? [];
+  if (refused.length > 0) {
+    throw new UsageError(`braid launch: ${refused.join("; ")}; nothing was started (braid doctor checks the rest)`);
   }
   const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
 

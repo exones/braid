@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { frontOf, optionalKey, placeholders, REQUIRED_KEYS, topKeys } from "../braids/braid-md.js";
 import { parseModelLine, readModelLines } from "../braids/limits.js";
+import { hasSection, importsAgents, notReadyLines, startChecks, type SetupCheck } from "../braids/setup.js";
 import { readProviders, secondProvider, type Provider, type Providers } from "../t3/models.js";
 import { packageRoot } from "./skills.js";
 import { UsageError } from "./usage-error.js";
@@ -32,6 +33,8 @@ export interface InitDeps {
   readonly ask: ((question: string) => Promise<string>) | null;
   /** T3's providers over braid's sign-in. */
   readonly providers: () => Promise<Providers>;
+  /** The setup checks init ends with; none when absent. */
+  readonly setup?: (root: string) => Promise<readonly SetupCheck[]>;
 }
 
 function git(root: string, ...args: string[]): string | null {
@@ -50,6 +53,7 @@ function ghDefaultBranch(root: string): string | null {
 const defaultDeps = (): InitDeps => ({
   ghDefaultBranch,
   providers: () => readProviders(),
+  setup: (root) => startChecks(root),
   say: (text) => void process.stdout.write(text),
   ask: process.stdin.isTTY
     ? async (question) => {
@@ -343,7 +347,6 @@ function agentWrites(root: string): Planned {
   const claudePath = join(root, "CLAUDE.md");
   const agents = read(agentsPath);
   const claude = read(claudePath);
-  const has = (text: string): boolean => /^\uFEFF?## braid[ \t]*\r?$/m.test(text);
   const planned: Planned = { writes: [], byHand: [] };
   const add = (file: string, found: Text): void => {
     if (found.utf8) {
@@ -354,14 +357,14 @@ function agentWrites(root: string): Planned {
   };
   if (agents === null) {
     planned.writes.push({ file: "AGENTS.md", shown: `write AGENTS.md:\n${SECTION}`, content: `${SECTION}\n` });
-  } else if (!has(agents.text)) {
+  } else if (!hasSection(agents.text)) {
     add("AGENTS.md", agents);
   }
   if (claude === null) {
     if (agents === null) {
       planned.writes.push({ file: "CLAUDE.md", shown: "write CLAUDE.md:\n@AGENTS.md", content: "@AGENTS.md\n" });
     }
-  } else if (!/(^|\s)@(\.\/)?AGENTS\.md\b/.test(claude.text) && !has(claude.text) && !samePath(agentsPath, claudePath)) {
+  } else if (!importsAgents(claude.text) && !hasSection(claude.text) && !samePath(agentsPath, claudePath)) {
     add("CLAUDE.md", claude);
   }
   return planned;
@@ -502,5 +505,9 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
     "Tell the agent your goal; it plans it with the braid skill.",
   ];
   deps.say(`\nNext:\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}\n`);
+  const lines = notReadyLines((await deps.setup?.(root)) ?? []);
+  if (lines.length > 0) {
+    deps.say(`\nNot ready yet (braid doctor checks again):\n${lines.map((line) => `  ${line}`).join("\n")}\n`);
+  }
   return 0;
 }

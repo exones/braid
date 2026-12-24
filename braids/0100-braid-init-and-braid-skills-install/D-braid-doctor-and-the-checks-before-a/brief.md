@@ -58,3 +58,11 @@ Expected size: about 500 lines in 9 files, tests included.
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/braids/setup.ts`: the one list of setup checks (machine and project), each fine, missing or can't tell with one line; `beforeStart` runs only T3 installed, T3 version and BRAID.md placeholders, with a time limit. Git, gh and t3 are run through an injected runner; store, fetch, providers and boards are injected too.
+2. `braid doctor` prints the checks first, then leftovers and disk as before; `--json` has both; exit 1 when something needed is missing; a project whose BRAID.md can't be opened no longer ends the run.
+3. Before a start: `launch` refuses before it changes anything, `board` prints the lines, `init` ends with them. The CLI passes the checks in, so existing tests run none.
+4. "T3 Code isn't installed, or `t3` isn't on PATH" with the install address where the T3 read finds no command, also on Windows.
+5. A `braid doctor` step in `first-run.yml` shows the real output on a clean machine. Tests in `test/setup.test.ts`; docs.
