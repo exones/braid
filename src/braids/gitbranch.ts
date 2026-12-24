@@ -821,8 +821,9 @@ function* rebaseG(b: BranchSpec, l: string | null, r: string | null, old: readon
 
 /**
  * The base for a new commit: `rebaseG`'s, with the old branch's commits it lacks taken in. This is the one place a write looks at the old
- * branch. `takenIn`: the warning when origin's old branch got commits after the move. The move itself, and a step back to the old name and
- * forward again, warn of nothing: the base is then the old tip.
+ * branch. `takenIn`: the warning when origin's old branch got commits after the move. The move itself warns of nothing, and neither does a
+ * step back to the old name and forward again in a clone that has fetched the record first: the base is then the old tip. Without that
+ * fetch, what was written under the old name comes in only after a later one, and the write that takes it in warns.
  */
 function* baseG(b: BranchSpec, l: string | null, r: string | null, old: readonly OldTip[]): Gen<{ readonly base: string | null; readonly takenIn: string | null }> {
   const missing = old.filter((o) => !o.inRemote);

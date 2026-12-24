@@ -500,8 +500,8 @@ test("a hand-off an offline merge took in is kept when the write is redone on a 
   assert.match(printed(a), /State: written late\./);
 });
 
-// 0097/R: the move under 0097/N's writer. A write pushes first and fetches when refused; only a clone's first write under the new name,
-// the one that moves the record, fetches before it (decided by the PM, rainy-lion-aztx).
+// 0097/R: the move under 0097/N's writer. A write pushes first and fetches when refused; a clone that doesn't know `braid-records` on
+// `origin` yet fetches before its write, even when another clone has moved the record already (decided by the PM, rainy-lion-aztx).
 
 /**
  * The same change in two clones, `a`'s made between `b`'s read and `b`'s push, under one identity in one second: without a line of its
