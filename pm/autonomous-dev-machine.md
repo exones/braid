@@ -106,6 +106,7 @@ rows:
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
   - P94 | 0198 | braid runs in a project that pins an older Node | planned
 queue:
+  - 0198 2026-12-24T21:18:37.090Z
   - 0135 2026-12-24T06:01:13.623Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
