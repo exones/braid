@@ -6,6 +6,20 @@
       "at": "2026-12-24T16:26:47.557Z",
       "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
       "branch": "braid/0100/F-docs-braid-init-and-braid-skills-install"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-24T18:48:03.277Z",
+      "head": "d28227318946738f3fe7b53d196f2174d258292f",
+      "review": "https://github.com/exones/braid/pull/800#issuecomment-8042749624",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-24T18:48:03.981Z",
+      "pr": 800,
+      "merge": "442040d0af23e0438ad99fac31399aa74829e89c",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1"
     }
   ]
 }
