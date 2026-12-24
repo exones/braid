@@ -25,9 +25,11 @@ const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
 type Row = Record<string, unknown>;
 /** A T3 call killed at its time limit, as the runner reports it. */
 const timeout = () => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync t3 ETIMEDOUT"), { code: "ETIMEDOUT" }) });
-/** A fake T3 whose `thread list` gives `rows`; `show` of an unknown thread says it doesn't know it. */
-const t3 = (rows: Row[]) => (_root: string, args: readonly string[]) =>
-  Promise.resolve(args[1] === "list" ? ok(rows) : { status: 1, stdout: "", stderr: `thread ${args[2] ?? ""} not found` });
+/** A fake T3 whose `thread list` gives `rows`; `show` gives a listed thread's row, with no folder, and says of any other that it doesn't know it. */
+const t3 = (rows: Row[]) => (_root: string, args: readonly string[]) => {
+  const thread = rows.find((r) => r["threadId"] === args[2]);
+  return Promise.resolve(args[1] === "list" ? ok(rows) : thread !== undefined ? ok({ thread: { ...thread, worktreePath: null, branch: null, pendingRequestCount: 0 } }) : { status: 1, stdout: "", stderr: `thread ${args[2] ?? ""} not found` });
+};
 
 /** Drops an item as `braid drop` does: its event on braid-requests. */
 const drop = (root: string, id: string, gh: () => unknown) => dropCommand(root, [id, "--why", "not needed", "--force"], { ...src(), gh });
