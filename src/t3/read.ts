@@ -161,13 +161,11 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
     }
   };
   if (signIn !== undefined && signIn !== null) {
-    let tried = false;
-    const counted: SignIn = async (signal) => {
-      const client = await signIn(signal);
-      tried ||= client !== null;
-      return client;
-    };
-    const out = await readSignedIn(root, rest, counted, SIGNED_BUDGET_MS, (why) => process.stderr.write(`note: T3's sign-in read failed (${why}); reading with the t3 command line\n`));
+    let broke = false;
+    const out = await readSignedIn(root, rest, signIn, SIGNED_BUDGET_MS, (why) => {
+      broke = true;
+      process.stderr.write(`note: T3's sign-in read failed (${why}); reading with the t3 command line\n`);
+    });
     if (out !== null) {
       say("the sign-in");
       return out;
@@ -175,8 +173,9 @@ export async function readSnapshot(root: string, options: T3Options & { readonly
     if (options.signal?.aborted === true) {
       return { status: { state: "unavailable", reason: "T3 read cancelled" }, threads: new Map() };
     }
-    // Signed in and no answer: what the command line is asked from here on is limited (0097/P). A second read of the command keeps what is left.
-    if (tried && options.budget !== undefined) {
+    // A failed signed-in read: what the command line is asked from here on is limited (0097/P). A second read of the command keeps what is left.
+    // T3 not listing the project is no failure.
+    if (broke && options.budget !== undefined) {
       options.budget.left ??= T3_PROCESSES;
     }
     if (options.tally !== undefined) {
