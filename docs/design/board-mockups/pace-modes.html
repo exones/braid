@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · modes and missing data</title><link rel="stylesheet" href="pace.css"><script src="pace.js"></script></head><body>
+<h1>The mode (shadow, on, off), and what you see when something is missing</h1>
+<p>The mode is set in a terminal (<code>braid pace shadow|on|off</code>); the board only shows it, at the top of the limits panel.</p>
+<div id="m" style="width:940px"></div>
+<h2>No board running (there is no page then; the terminal says it at the launch)</h2>
+<pre style="width:940px">$ braid launch worker 0013/A …
+pace: no board acts for Claude_Everix, so the launch goes ahead</pre>
+<script>
+const f = (title, badge, cls, text, row) => `<h2>${title}</h2><div class="panel"><div class="top"><b>Provider limits · Claude_Everix</b><span class="pill ${cls}">${badge}</span></div><p>${text}</p>${row ?? ""}</div>`;
+const week = (o = {}, when = "resets Thu 07:00") => windowRow("Weekly", 54, 48, when, { sets: true, ...o });
+m.innerHTML =
+  f("Shadow (the default)", "pace: shadow", "", "braid shows what it would do. No launch waits.", week() + slots(3, 4, { text: "would allow 3; 4 running" })) +
+  f("On", "pace: on", "slot", "A new worker or reviewer with no free slot waits for one.", week() + slots(3, 3)) +
+  f("Off", "pace: off", "", "Today's panel: what is left, the threshold, the reset. No time marker, no slots, no decisions.") +
+  f("Reading older than 60 minutes", "frozen", "over", "<span class='note'>Frozen: the last reading is 74 min old. The slots stay at 3 until T3 reads again.</span>", week({ cls: "frozen" }, "last read 14:01") + slots(3, 3)) +
+  f("Another board acts for this provider", "pace: shadow", "", "<span class='note info'>Watching: the board on port 8765 moves the slots for Claude_Everix. This one only shows them.</span>") +
+  f("The pace file can't be read", "no pace", "over", "<span class='note'>braid can't read <code>pace.json</code>: no pace, every launch goes ahead. The file is left as it is; <code>braid pace</code> says why.</span>");
+</script></body></html>

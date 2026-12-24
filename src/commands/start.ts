@@ -14,7 +14,7 @@ import { readablePauses } from "../braids/pauses.js";
 import { readPlansSync } from "../board/plans.js";
 import { awaitedOn, closeRequest, heldLine, REQUESTS, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import type { T3 } from "../board/t3.js";
+import { t3Note, type T3 } from "../board/t3.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { UsageError } from "./usage-error.js";
@@ -29,7 +29,7 @@ const warned = (warning: string | null): string => (warning === null ? "" : `war
 export { worktreesDir };
 
 /** Refuses a start of a held braid, whatever holds it (0180), `--force` too: that is for an item that isn't ready, the way past a hold is its release. A hold file that can't be read is unknown, so it refuses too. */
-function refuseHeld(root: string, number: string): void {
+export function refuseHeld(root: string, number: string): void {
   readablePauses(root);
   const h = holdsAt(root, readPlansSync(root), [number]).get(number);
   if (h === undefined) {
@@ -123,7 +123,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
 
 export async function startCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const { number, letter, force, thread, branchOnly } = parse(args);
-  const w = await read(root, number, "start", src);
+  const w = await read(root, number, "start", { ...src, braidOf: number });
   const t = target(w, letter);
   const id = letter === null ? number : `${number}/${letter}`;
   if (branchOnly) {
@@ -131,7 +131,7 @@ export async function startCommand(root: string, args: readonly string[], src: S
     return `branch ${b.branch}${b.note}
 commit ${b.commit}
 base ${b.base}
-${b.warnings}`;
+${b.warnings}${t3Note(w.t3)}`;
   }
   repoName(root);
   const folder = join(agentsDir(root, env), t.folder);
@@ -153,7 +153,7 @@ ${b.warnings}`;
   }
   if (own1 !== undefined) {
     const out = startOnExisting(root, id, own1, folder, w.t3);
-    return `${out}${started(root, id, thread, own1.local ? own1.branch : own1.branch.slice(own1.branch.indexOf("/") + 1))}`;
+    return `${out}${started(root, id, thread, own1.local ? own1.branch : own1.branch.slice(own1.branch.indexOf("/") + 1))}${t3Note(w.t3)}`;
   }
 
   // The base: a strand starts from its braid's branch tip, a story from main.
@@ -177,7 +177,7 @@ ${b.warnings}`;
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
   must(root, ["worktree", "add", "--track", "-b", t.branch, folder, `${REMOTE}/${t.branch}`], `${t.branch} is pushed but the worktree failed`);
   const closed = closeStarted(root, id, w.t3);
-  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}`;
+  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}${t3Note(w.t3)}`;
 }
 
 /** The base an item's branch is cut from: a strand starts from its braid's branch tip, a story from main. */
@@ -292,17 +292,20 @@ function alreadyStarted(root: string, id: string, own: BranchRef | undefined, fo
   if (at === undefined) {
     return null;
   }
-  if (normPath(at.path) !== normPath(folder)) {
+  // The worktree start would make, or the one the command runs in (a worker whose checkout T3 put on the branch).
+  const here = normPath(at.path) === normPath(root);
+  if (normPath(at.path) !== normPath(folder) && !here) {
     throw new UsageError(`${id} already has the branch ${name}, checked out in a worktree at ${at.path}, not in ${folder}; nothing was created`);
   }
+  const where = normPath(at.path) === normPath(folder) ? folder : at.path;
   if (braidTip !== undefined) {
     const base = git(root, ["rev-parse", "--verify", "--quiet", `${braidTip.branch}^{commit}`]).stdout.trim();
     if (base !== "" && git(root, ["merge-base", "--is-ancestor", base, at.head]).status !== 0) {
-      throw new UsageError(`${id} already has the branch ${name} in ${folder}, at ${at.head}, which does not contain its base ${braidTip.branch} (${base}); nothing was created`);
+      throw new UsageError(`${id} already has the branch ${name} in ${where}, at ${at.head}, which does not contain its base ${braidTip.branch} (${base}); nothing was created`);
     }
   }
   return `branch ${name} (already started)
 commit ${at.head}
-folder ${isAbsolute(folder) ? folder : resolve(folder)}
+folder ${isAbsolute(where) ? where : resolve(where)}
 `;
 }

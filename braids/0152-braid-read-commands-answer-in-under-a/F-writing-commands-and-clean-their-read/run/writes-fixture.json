@@ -9,8 +9,8 @@
     "git": "git version 2.55.0.windows.3"
   },
   "builds": {
-    "A": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA\\dist\\cli.js",
-    "A2": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA2\\dist\\cli.js",
+    "A": "~\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA\\dist\\cli.js",
+    "A2": "~\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA2\\dist\\cli.js",
     "B": "C:\\worktrees\\agento\\t3-4a24f8e4-b7ab10dc7a9c19f3\\dist\\cli.js"
   },
   "settings": {

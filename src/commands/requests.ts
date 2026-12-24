@@ -7,12 +7,14 @@ import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
-import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
-import type { Braid } from "../braids/store.js";
+import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isT3Request, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, REQUESTS_BRANCH, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
+import { checkPublicText, type PublicField } from "../braids/private-text.js";
+import { loadBraids, type Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
 import { fetchBranchCached } from "../board/fetchcache.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
+import { readGithub, readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
+import { answerFacts, type AnswerFacts, type FactReads } from "../board/answerfacts.js";
 import { mainCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
 import { normPath } from "../braids/worktrees.js";
 import { clock } from "../board/pause.js";
@@ -28,6 +30,11 @@ import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js"
 import { sprinterLinks } from "../braids/sprinters.js";
 import { recapCommand } from "./facts.js";
 import { programmeSnoozedLine } from "./snoozed-line.js";
+import { viewSnoozes, type SnoozesRead } from "../braids/snoozes.js";
+import type { BranchView } from "../braids/gitbranch.js";
+
+/** Refuses a command's texts that name a private detail, before anything is written (0093/B). A lone option letter names nothing, so it always passes. */
+const publicText = (root: string, fields: readonly PublicField[], nothing = "nothing changed"): void => checkPublicText(root, REQUESTS_BRANCH, fields, nothing);
 
 /** A push that didn't happen: the request is on the local branch, and the next write pushes it. */
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
@@ -78,6 +85,18 @@ function braidOf(root: string, number: string): Braid | undefined {
   return loadKnownBraids(root, number).find((b) => b.number === number) ?? braidAt(root, `origin/${mainBranch(root)}`, number) ?? undefined;
 }
 
+/**
+ * Braid `number` when this checkout has it, with no `git` process: enough to say that an item exists, which is all most
+ * request commands ask. Undefined when it isn't here or a brief can't be read; `braidOf` then looks on the branches.
+ */
+function braidHere(root: string, number: string): Braid | undefined {
+  try {
+    return loadBraids(root).find((b) => b.number === number);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The PM's thread named by the braid's brief (`PM-run (thread <id>)`), or null. */
 export function pmOfBraid(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
@@ -100,7 +119,7 @@ function addressee(root: string, values: Parameters<typeof str>[0], id: string):
   }
   if (/^\d{1,4}$/.test(to)) {
     const number = to.padStart(4, "0");
-    if (braidOf(root, number) === undefined) {
+    if (braidHere(root, number) === undefined && braidOf(root, number) === undefined) {
       throw new UsageError(`${id} not opened: --to ${to}: no braid ${number}; nothing changed`);
     }
     return { to: number };
@@ -142,6 +161,14 @@ function doneWhenFlag(values: Parameters<typeof str>[0]): string {
  */
 export function itemId(root: string, raw: string | undefined, command: string): string {
   const number = raw === undefined ? undefined : /^(\d{1,4})(?:\/|$)/.exec(raw)?.[1]?.padStart(4, "0");
+  const here = number === undefined ? undefined : braidHere(root, number);
+  if (here !== undefined) {
+    try {
+      return find([here], raw, command).item.brief.id;
+    } catch {
+      // A strand this checkout doesn't have yet: the branches may.
+    }
+  }
   const braid = number === undefined ? undefined : braidOf(root, number);
   try {
     return find(braid === undefined ? [] : [braid], raw, command).item.brief.id;
@@ -239,6 +266,12 @@ export async function recordChild(root: string, id: string, thread: string, role
 `;
 }
 
+/** The snoozes as the write that opens a request finds them, for the snoozed line: no second read of the record after it (0097/C). */
+function snoozesSeen(): { readonly peek: (view: BranchView) => void; readonly read: () => SnoozesRead | undefined } {
+  let snoozes: SnoozesRead | undefined;
+  return { peek: (view) => void (snoozes = viewSnoozes(view)), read: () => snoozes };
+}
+
 export async function handoverCommand(root: string, args: readonly string[], opts: RequestOptions = {}): Promise<string> {
   const { positionals, values } = parse("braid handover", args, { head: { type: "string" }, thread: { type: "string" }, to: { type: "string" }, context: { type: "string" }, "context-file": { type: "string" } });
   const head = str(values, "head");
@@ -252,6 +285,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   if (context === undefined) {
     throw new UsageError(needsContext("braid handover"));
   }
+  publicText(root, [["the context", context]], "nothing opened");
   const thread = threadOf(values) ?? hostThread(opts);
   const id = itemId(root, positionals[0], "braid handover");
   const route = addressee(root, values, id);
@@ -280,14 +314,15 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     fail(checksRefusal(checks.why));
   }
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route });
+  const seen = snoozesSeen();
+  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route }, seen.peek);
   // The fix a warning names keeps where this handover went.
   const toFlag = route.to === undefined ? "" : ` --to ${route.to}`;
   if (thread === null) {
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --context-file <file>|- --thread <your thread id> again (it replaces this one).`);
   }
   const recap = await recapCommand(root, [id], { gh: run });
-  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}\n${recap}`;
+  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at, seen.read())}${warned(opened.warning)}\n${recap}`;
 }
 
 /** Whether the project has this `pm/<slug>` branch, local or on `origin`. */
@@ -440,6 +475,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError("braid ask: the text of what is needed must not be empty");
   }
   const key = str(values, "key");
+  // `--done-when` and `--about` are checked forms (a number or a time), so they carry no words of the caller.
+  publicText(root, [["the text", text], ...(options ?? []).map((o, i): PublicField => [`option ${OPTION_LETTERS[i] ?? "?"}`, o]), ["the context", context], ["--key", key]], "nothing opened");
   // `--to self`: a timed wait (0075/G). The coordinator waits on purpose until a time; nobody is asked, and the board's time wake ends it.
   const self = str(values, "to") === "self";
   if (self && !doneWhen.startsWith("time:")) {
@@ -454,7 +491,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(needsContext("braid ask"));
   }
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen, ...(about === undefined ? {} : { about }), ...(beforeStart ? { beforeStart: true as const } : {}) });
+  const seen = snoozesSeen();
+  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen, ...(about === undefined ? {} : { about }), ...(beforeStart ? { beforeStart: true as const } : {}) }, seen.peek);
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
   }
@@ -463,11 +501,13 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   if (self) {
     return `${opened.handle} ${id}: timed wait opened${replacing}, waiting until ${clock(doneWhen.slice(5), at)} (the board's wake ends it; nobody is asked): ${text}\n${warned(opened.warning)}`;
   }
-  const gist = unblockLine({ code: opened.code, id, kind: kind as Kind, doneWhen, ...(route.to === undefined ? {} : { to: route.to }) }, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh)));
+  const asked = { code: opened.code, id, kind: kind as Kind, doneWhen, ...(route.to === undefined ? {} : { to: route.to }) };
+  // A look request blocks nothing, so it reads no braid, no PR and no record again (0097/C).
+  const gist = asked.kind === "look" ? actWord(asked, new Date()) : unblockLine(asked, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh)));
   const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
   const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
   const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
-  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}`;
+  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read())}${warned(opened.warning)}`;
 }
 
 const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
@@ -506,6 +546,7 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
     throw new UsageError("usage: braid forward <name|code>|<id> [--note <text>]");
   }
   const note = str(values, "note")?.replace(/\s+/g, " ").trim();
+  publicText(root, [["--note", note]]);
   const { id, open } = forwardTarget(root, positionals[0] ?? "");
   if (open === undefined) {
     throw new UsageError(`${id}: no open request to forward`);
@@ -589,6 +630,22 @@ function matched(requests: readonly Request[], raw: string, command: string): st
   return found.one.code;
 }
 
+/**
+ * The code of a full handle (`yellow-bear-5asx`) the record at the local refs already has, or null. A handle's code is never
+ * used again, so it names the same request as the record on origin, and the write that follows fetches and checks its state:
+ * no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
+ * from the lifecycle files, which should be fresh. A wait is left to it too: what refuses or ends a wait reads its state first,
+ * and one closed elsewhere must be refused as closed.
+ */
+function knownCode(requests: readonly Request[], raw: string): string | null {
+  const name = raw.trim().toLowerCase();
+  const found = requests.find((r) => handleOf(r) === name);
+  return found === undefined || isWait(found) || (found.forwarded === undefined && askerOf(found) === "pm" && programmeOf(found.id) === null) ? null : found.code;
+}
+
+/** `namedCode` for a command that goes on to write the request: `knownCode` first. */
+const writtenCode = (root: string, raw: string, command: string): string => knownCode(loadRecord(root).requests, raw) ?? namedCode(root, raw, command);
+
 /** `codeOf`, refusing a name nothing matched. */
 export const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
 
@@ -607,7 +664,7 @@ function listed(r: Request): string {
 
 /** The code of the one open request a name, a code or an id means; an id with several open is refused, listing them. */
 function target(root: string, raw: string, values: Parameters<typeof str>[0], command: string): { code: string; id: string } | { none: string } {
-  const named = idLike(raw) ? digitCode(root, raw) : namedCode(root, raw, command);
+  const named = idLike(raw) ? digitCode(root, raw) : writtenCode(root, raw, command);
   if (named !== null) {
     if (str(values, "by") !== undefined) {
       throw new UsageError(`${command}: --by is for an id; the code ${raw} names one request`);
@@ -646,6 +703,13 @@ function end(root: string, found: { code: string; id: string }, command: string,
   return ended(endRequest(root, found.code, ending), found.code, command);
 }
 
+/** The refusal of an answer to a closed request, with the request: `answerOrChange` adds what a change would mean. */
+class ClosedError extends UsageError {
+  constructor(message: string, readonly request: Request) {
+    super(message);
+  }
+}
+
 /** What `end` makes of the write's result: no such request, or one already closed, is refused; `what`: the refusal also says the answer or reason it was closed with (the page shows it). */
 function ended(done: ReturnType<typeof endRequest>, code: string, command: string, what = false): { request: Request; warning: string | null } {
   if (done === null) {
@@ -653,7 +717,7 @@ function ended(done: ReturnType<typeof endRequest>, code: string, command: strin
   }
   if (!done.ended) {
     const last = closing(done.request);
-    throw new UsageError(`${command}: ${handleOf(done.request)} (${done.request.id}) is already ${done.request.state}${last === null ? "" : ` by ${WHO[last.by] ?? last.by} at ${stamp(last.at)}${what && last.text !== undefined ? `: ${oneLine(last.text)}` : ""}`}; nothing changed`);
+    throw new ClosedError(`${command}: ${handleOf(done.request)} (${done.request.id}) is already ${done.request.state}${last === null ? "" : ` by ${WHO[last.by] ?? last.by} at ${stamp(last.at)}${what && last.text !== undefined ? `: ${oneLine(last.text)}` : ""}`}; nothing changed`, done.request);
   }
   return done;
 }
@@ -676,7 +740,7 @@ function answerText(values: Parameters<typeof str>[0]): string | undefined {
   return text === "" ? undefined : text;
 }
 
-const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> | --ack | --dismiss] [--from user|pm|coordinator] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds; without --from a request --to pm that wasn't forwarded is recorded as the PM's answer, any other as the user's)";
+const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> [--change] | --ack | --dismiss] [--from user|pm|coordinator] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds; without --from a request --to pm that wasn't forwarded is recorded as the PM's answer, any other as the user's; --change: a new answer to a closed request, given by its name, the user's unless --from pm)";
 
 /** What a "done when" is checked against here: GitHub's PRs, and main as origin has it (offline, the last fetched one). */
 function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date, cacheMs?: number): Conditions {
@@ -761,6 +825,7 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
     throw new UsageError("braid answer: give the answer as text or with --file, not both");
   }
   const text = given === undefined ? answerText(values) : given === "" ? undefined : given;
+  publicText(root, [["the answer", text], ["--reason", reason]]);
   if ("none" in found) {
     return found.none;
   }
@@ -792,17 +857,143 @@ const answerEnding =
     // A lone letter that names none of the stored options is a slip, not an answer: refused inside the write.
     const letter = /^\s*([a-z])\s*[.)]?\s*$/i.exec(text ?? "")?.[1];
     const options = r.options ?? [];
-    if (letter !== undefined && options.length > 0 && optionAnswer(r, text ?? "") === text) {
+    if (letter !== undefined && options.length === 0) {
+      throw new UsageError(`${handleOf(r)} (${r.id}) has no options, so ${letter.toUpperCase()} alone isn't an answer; say it in words (for example "${letter.toUpperCase()}: <what you mean>"); nothing changed`);
+    }
+    if (letter !== undefined && optionAnswer(r, text ?? "") === text) {
       const has = OPTION_LETTERS.slice(0, options.length).join(", ");
       throw new UsageError(`${handleOf(r)} (${r.id}) has no option ${letter.toUpperCase()} (it has ${has}): give one of them, or the answer in words; nothing changed`);
     }
     return { state: "answered", who: who ?? (r.to === "pm" && r.forwarded === undefined ? "pm" : "user"), ...(text === undefined ? {} : { text: optionAnswer(r, text) }), ...(reason === undefined ? {} : { reason }) };
   };
 
+/** Why a request takes no changed or late answer (0194/B), as the end of a refusal; null when it does. */
+const unchangeable = (r: Request): string | null =>
+  r.state === "open" ? "is still open: answer it without a change" : isWait(r) ? "is a wait, which asks no one" : isT3Request(r) ? "is a T3 approval or question, which is answered in T3" : null;
+
+/**
+ * The ending of a changed or late answer (0194/B), checked against the request as the write finds it: the user changes any answer, the PM
+ * only its own (or answers a withdrawn or met request), and the answer the request already has is nothing to change.
+ */
+const changeEnding =
+  (who: "user" | "pm", text: string, reason: string | undefined, command: string) =>
+  (r: Request): Ending => {
+    const refuse = (why: string): never => fail(`${command}: ${handleOf(r)} (${r.id}) ${why}; nothing changed`);
+    const why = unchangeable(r);
+    if (why !== null) {
+      return refuse(why);
+    }
+    const last = closing(r);
+    if (who === "pm" && last !== null && (last.by === "user" || (last.event === "answered" && last.by !== "pm"))) {
+      return refuse(`was closed by ${WHO[last.by]} at ${stamp(last.at)}, and the PM changes only its own answers: ask the user`);
+    }
+    const ending = answerEnding(who, text, reason)(r);
+    return last?.event === "answered" && oneLine(last.text ?? "") === oneLine(ending.text ?? "") ? refuse(`already has that answer, by ${WHO[last.by]} at ${stamp(last.at)}`) : ending;
+  };
+
+/** What the write of a change makes of its result: a closing event newer than the one it was based on refuses it and shows itself. */
+function changedOver(done: ReturnType<typeof endRequest>, code: string, command: string): { request: Request; warning: string | null } {
+  if (done !== null && !done.ended) {
+    const last = closing(done.request);
+    throw new UsageError(`${command}: ${handleOf(done.request)} (${done.request.id}) was closed again meanwhile${last === null ? "" : `: ${last.event} by ${WHO[last.by]} at ${stamp(last.at)}${last.text === undefined ? "" : `: ${oneLine(last.text)}`}`}. Look at that first, then change it if you still want to; nothing changed`);
+  }
+  return ended(done, code, command);
+}
+
 /** An ending that also records who is still to hear it. */
 const telling =
   (ending: Ending | ((r: Request) => Ending), tell: Tell) =>
   (r: Request): Ending => ({ ...(typeof ending === "function" ? ending(r) : ending), tell });
+
+export type AnswerOptions = RequestOptions & { readonly t3?: T3Runner };
+
+/**
+ * How `braid answer` reads the facts of a change: one `t3 thread show`, GitHub's pull requests as they are now (never from the short
+ * cache or an earlier read: a PR merged a moment ago must not read as open), this checkout's briefs. Each is read once.
+ */
+function factReads(root: string, opts: AnswerOptions): FactReads {
+  let thread: ReturnType<FactReads["thread"]> | undefined;
+  let github: ReturnType<FactReads["github"]> | undefined;
+  let lifecycle: ReturnType<FactReads["lifecycle"]> | undefined;
+  return {
+    thread: (id) => (thread ??= showThread(opts.t3 ?? runT3, root, id)),
+    github: () => (github ??= readPrStates(root, opts.gh ?? runGh)),
+    braid: (number) => braidHere(root, number),
+    lifecycle: () => (lifecycle ??= loadLifecycle(root)),
+  };
+}
+
+const factLines = (f: AnswerFacts | null): string => (f?.lines ?? []).map((l) => `  ${l}\n`).join("");
+
+/**
+ * `braid answer` as the command line runs it: `answerCommand`, whose refusal of a closed request also says what is known about the
+ * answer it has and how to change it, or with `--change` the change itself (0194/B).
+ */
+export async function answerOrChange(root: string, cwd: string, args: readonly string[], opts: AnswerOptions = {}): Promise<string> {
+  if (args.includes("--change")) {
+    return changeCommand(root, args, opts);
+  }
+  try {
+    return answerCommand(root, cwd, args, opts);
+  } catch (error) {
+    if (!(error instanceof ClosedError) || unchangeable(error.request) !== null) {
+      throw error;
+    }
+    throw new UsageError(`${error.message}\n${factLines(await answerFacts(error.request, factReads(root, opts)))}To ${error.request.state === "answered" ? "change the answer" : "answer it all the same"}: braid answer ${handleOf(error.request)} <answer> --change`);
+  }
+}
+
+/** `braid answer <name|code> <answer> --change [--from pm --reason <why>]`: one more `answered` event on a closed request, printed with what was known of the old one. */
+async function changeCommand(root: string, args: readonly string[], opts: AnswerOptions): Promise<string> {
+  const command = "braid answer --change";
+  const { positionals, values } = parse("braid answer", args, { change: { type: "boolean" }, log: { type: "string" }, file: { type: "string" }, thread: { type: "string" }, from: { type: "string" }, reason: { type: "string" }, ack: { type: "boolean" }, dismiss: { type: "boolean" }, by: { type: "string" } });
+  if (values["ack"] === true || values["dismiss"] === true || str(values, "by") !== undefined) {
+    throw new UsageError(`${command}: takes a new answer to one request by its name: drop --ack, --dismiss and --by; nothing changed`);
+  }
+  const [raw, given, ...rest] = positionals;
+  const fromFile = str(values, "file") !== undefined || str(values, "log") !== undefined;
+  if (raw === undefined || rest.length > 0 || (given !== undefined && fromFile)) {
+    throw new UsageError(ANSWER_USAGE);
+  }
+  threadOf(values);
+  const from = str(values, "from") ?? "user";
+  if (from !== "user" && from !== "pm") {
+    throw new UsageError(`${command}: --from is user or pm; got: ${from}`);
+  }
+  const reason = str(values, "reason")?.replace(/\s+/g, " ").trim();
+  if ((from === "pm") !== (reason !== undefined && reason !== "")) {
+    throw new UsageError(from === "pm" ? "--from pm needs --reason <text>: why the PM answered so" : "--reason is the PM's: add --from pm");
+  }
+  const text = given === undefined ? answerText(values) : given.trim();
+  if (text === undefined || text === "") {
+    throw new UsageError(`${command}: give the new answer; nothing changed`);
+  }
+  publicText(root, [["the answer", text], ["--reason", reason]]);
+  const code = idLike(raw) ? (digitCode(root, raw) ?? fail(`${command}: ${raw} is an item; give the request's name or code (yellow-bear-5asx, 5asx or q-5asx); nothing changed`)) : writtenCode(root, raw, "braid answer");
+  const local = (): Request | undefined => loadRecord(root).requests.find((x) => x.code === code);
+  let r = local();
+  if (r === undefined || r.state === "open") {
+    // It may have been closed elsewhere since this checkout last read the record.
+    fetchBranch(root, REQUESTS);
+    r = local();
+  }
+  if (r === undefined) {
+    return fail(`${command}: no request ${code} on ${REQUESTS.branch}; nothing changed`);
+  }
+  const ending = changeEnding(from, text, reason, command);
+  // Refused before GitHub and T3 are asked; the write checks it again.
+  ending(r);
+  const reads = factReads(root, opts);
+  await answerFacts(r, reads);
+  const recorder = str(values, "thread") ?? hostThread(opts);
+  const lifecycle = loadLifecycle(root);
+  const done = changedOver(endRequest(root, code, telling(ending, { recorder, follower: (x) => followerOf(x, lifecycle) }), closing(r)?.at), code, command);
+  const last = closing(done.request);
+  // From the record as the write fetched it: another machine's board may have told the agent since this checkout last read it.
+  const before = { ...done.request, state: r.state, events: done.request.events.slice(0, last === null ? undefined : done.request.events.lastIndexOf(last)) };
+  const facts = await answerFacts(before, reads);
+  return `${handleOf(done.request)} ${done.request.id}: ${r.state === "answered" ? "answer changed" : "answered late"} by ${WHO[last?.by ?? from]}: ${oneLine(last?.text ?? "")}\n${warned(done.warning)}Before the change:\n${factLines(facts)}`;
+}
 
 /** `--ack` or `--dismiss` as an ending, read inside the write: only an FYI is acknowledged. */
 const closeEnding =
@@ -820,6 +1011,16 @@ const closeEnding =
 /** What the board's page asks of a request: an answer (a line of text or an option letter), or to acknowledge or dismiss it. */
 export type BoardReply = { readonly text: string } | { readonly close: "ack" | "dismiss" };
 
+/** What the page shows before a change (0194/B): `answerFacts`, with the board's own reads. A request that takes no change is refused with the reason. */
+export async function boardFacts(root: string, handle: string, reads: FactReads): Promise<{ readonly request: Request; readonly facts: AnswerFacts }> {
+  // Another machine's board may have told the agent a moment ago; offline, the local record is what there is.
+  await fetchBranchAsync(root, REQUESTS);
+  const request = await boardRequest(root, handle, "Answer");
+  const why = unchangeable(request);
+  const facts = why === null ? await answerFacts(request, reads) : null;
+  return facts === null ? fail(`Answer: ${handleOf(request)} (${request.id}) ${why ?? "is still open"}; nothing changed`) : { request, facts };
+}
+
 /** The longest answer the board's page sends (0082/D): one line. */
 export const BOARD_ANSWER_MAX = 500;
 
@@ -834,10 +1035,10 @@ export async function boardCode(root: string, handle: string, command: string): 
   return matched((await loadRecordAsync(root)).requests, name, command) ?? fail(`${command}: no request ${handle} in this project; nothing changed`);
 }
 
-/** The request of this project's record the page's Retry names. */
-export async function boardRequest(root: string, handle: string): Promise<Request> {
-  const code = await boardCode(root, handle, "Retry");
-  return (await loadRecordAsync(root)).requests.find((x) => x.code === code) ?? fail(`Retry: no request ${handle} in this project; nothing changed`);
+/** The request of this project's record the page's Retry, or its Change, names. */
+export async function boardRequest(root: string, handle: string, command = "Retry"): Promise<Request> {
+  const code = await boardCode(root, handle, command);
+  return (await loadRecordAsync(root)).requests.find((x) => x.code === code) ?? fail(`${command}: no request ${handle} in this project; nothing changed`);
 }
 
 /**
@@ -845,16 +1046,24 @@ export async function boardRequest(root: string, handle: string): Promise<Reques
  * records it (`by: user`, a lone letter as its option). `handle` names a request of this project's record (its name or code);
  * a wait, which asks no one, and a request already answered, withdrawn or met are refused with the reason. A UsageError
  * is the refusal the page shows. Runs in the board process, so every `git` call is asynchronous.
+ * `over`: a changed or late answer (0194/B), the time of the closing event the page showed; a newer one refuses it.
  */
-export async function boardAnswer(root: string, handle: string, reply: BoardReply): Promise<{ readonly request: Request; readonly warning: string | null }> {
+export async function boardAnswer(root: string, handle: string, reply: BoardReply, over?: string): Promise<{ readonly request: Request; readonly warning: string | null }> {
   const answer = "text" in reply ? reply.text.trim() : null;
   if (answer !== null && (answer === "" || /[\r\n]/.test(answer) || answer.length > BOARD_ANSWER_MAX)) {
     throw new UsageError(`Answer: one line of text or an option letter, at most ${BOARD_ANSWER_MAX} characters`);
   }
-  const code = await boardCode(root, handle, "Answer");
+  const code = knownCode((await loadRecordAsync(root)).requests, handle) ?? (await boardCode(root, handle, "Answer"));
   const r = (await loadRecordAsync(root)).requests.find((x) => x.code === code);
   if (r !== undefined && r.state === "open" && isWait(r)) {
     throw new UsageError(`Answer: ${handleOf(r)} (${r.id}) is a wait, which asks no one: it ends when its condition holds; nothing changed`);
+  }
+  if (over !== undefined) {
+    if (answer === null) {
+      throw new UsageError("Answer: a change is a new answer, not an acknowledgement or a dismissal; nothing changed");
+    }
+    const lifecycle = await loadLifecycleAsync(root);
+    return changedOver(await endRequestAsync(root, code, telling(changeEnding("user", answer, undefined, "Answer"), { recorder: null, follower: (x) => followerOf(x, lifecycle) }), over), code, "Answer");
   }
   const ending = answer === null ? closeEnding((reply as { close: "ack" | "dismiss" }).close === "ack" ? "--ack" : "--dismiss", "Answer") : answerEnding("user", answer, undefined);
   const lifecycle = await loadLifecycleAsync(root);
@@ -868,6 +1077,7 @@ export function withdrawCommand(root: string, args: readonly string[]): string {
   if (positionals.length !== 1 || why === undefined || why === "") {
     throw new UsageError("usage: braid withdraw <name|code>|<id>|pm/<slug> --why <reason> [--by coordinator|pm]");
   }
+  publicText(root, [["--why", why]]);
   const found = target(root, positionals[0] ?? "", values, "braid withdraw");
   if ("none" in found) {
     return found.none;
@@ -878,7 +1088,7 @@ export function withdrawCommand(root: string, args: readonly string[]): string {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-const ETA_USAGE = 'usage: braid eta <name|code> <duration|time> ["<why>"] [--by coordinator|pm]  (a duration: 2h, 90m, 1h30m, 2d; a time: 16:30, or 2026-11-24T09:00)';
+const ETA_USAGE = 'usage: braid eta <name|code> <duration|time> ["<why>"] [--by coordinator|pm]  (a duration: 2h, 90m, 1h30m, 2d; a time: 16:30, or 2026-11-24T09:00; a time with no zone is this machine\'s local time, and the answer names the zone)';
 
 /**
  * When an estimate given as `2h`, `90m`, `1h30m`, `2d` (from now), `16:30` (today, or tomorrow once it has passed)
@@ -907,6 +1117,13 @@ export function etaAt(raw: string, now: Date): string | null {
   return Number.isNaN(iso) || iso <= now.getTime() ? null : new Date(iso).toISOString();
 }
 
+/** The machine's time zone at `at`, as `local time, UTC+02:00`: what a bare `16:30` was read in. */
+export function zoneOf(at: Date): string {
+  const off = -at.getTimezoneOffset();
+  const abs = Math.abs(off);
+  return `local time, UTC${off < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+}
+
 /** `in 40 min`, `in 2h 10m`, `in 1d 3h`. */
 function inSpan(ms: number): string {
   const min = Math.max(0, Math.round(ms / 60_000));
@@ -928,7 +1145,7 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
   if (given === undefined || raw === undefined || rest.length > 1) {
     throw new UsageError(ETA_USAGE);
   }
-  const code = idLike(given) ? digitCode(root, given) ?? fail(`braid eta: ${given} is an item; give the request's name or code (yellow-bear-5asx, 5asx or q-5asx)`) : namedCode(root, given, "braid eta");
+  const code = idLike(given) ? digitCode(root, given) ?? fail(`braid eta: ${given} is an item; give the request's name or code (yellow-bear-5asx, 5asx or q-5asx)`) : writtenCode(root, given, "braid eta");
   const now = (opts.now ?? (() => new Date()))();
   const at = etaAt(raw, now);
   if (at === null) {
@@ -939,11 +1156,14 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError(`--by is coordinator or pm; got: ${by}`);
   }
   const why = rest[0] === undefined ? "" : oneLine(rest[0]);
-  // Someone else may have moved it or closed it: read the record as it is on origin.
-  fetchBranch(root, REQUESTS);
-  const was = loadRecord(root).requests.find((r) => r.code === code);
-  const who: Who = by === "pm" || by === "coordinator" ? by : was?.to === "pm" ? "pm" : "coordinator";
-  const done = addEvent(root, code, { event: "eta", at: now.toISOString(), by: who, text: at, ...(why === "" ? {} : { reason: why }) });
+  publicText(root, [["the why", why]]);
+  // Someone else may have moved it or closed it: who it is by, and what it was before, are read inside the write.
+  let before: string | null = null;
+  const done = addEvent(root, code, (was) => {
+    before = was.eta;
+    const who: Who = by === "pm" || by === "coordinator" ? by : was.to === "pm" ? "pm" : "coordinator";
+    return { event: "eta", at: now.toISOString(), by: who, text: at, ...(why === "" ? {} : { reason: why }) };
+  });
   if (done === null) {
     throw new UsageError(`braid eta: no request ${code} on ${REQUESTS.branch}; nothing changed`);
   }
@@ -952,9 +1172,8 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
     const last = closing(r);
     throw new UsageError(`braid eta: ${handleOf(r)} is ${r.state}${last === null ? "" : ` (closed ${stamp(last.at)})`}; an estimate is only for an open request; nothing changed`);
   }
-  const before = was?.eta ?? null;
   const whom = whomOf(r).trim();
-  return `${handleOf(r)} (${r.id}${whom === "" ? "" : `, ${whom}`}): expected by ${clock(at, now)} (${inSpan(Date.parse(at) - now.getTime())})${before === null || before === at ? "" : `; was ${clock(before, now)}`}\n${warned(done.warning)}`;
+  return `${handleOf(r)} (${r.id}${whom === "" ? "" : `, ${whom}`}): expected by ${clock(at, now)} (${inSpan(Date.parse(at) - now.getTime())}; ${zoneOf(new Date(at))})${before === null || before === at ? "" : `; was ${clock(before, now)}`}\n${warned(done.warning)}`;
 }
 
 /** Whom a request is for, as `braid requests` says it. */

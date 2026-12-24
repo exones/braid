@@ -84,6 +84,9 @@ test("statusOf: one rule from the record, the PR and the stored status", () => {
   assert.deepEqual(s("In Progress", accepted, open()), { status: "Working", accepted: "b".repeat(40) }, "accepted at the open PR's head");
   assert.deepEqual(s("In Progress", accepted, open("d".repeat(40))), { status: "Working", accepted: null }, "the head moved since the acceptance");
   assert.deepEqual(s("Outline", started, merged()), { status: "Backlog", accepted: null }, "Outline (Backlog) stays in the brief");
+  // mipi (0187/A): a relaunched item (a started event) with a stored Done and a new open PR is not accepted by the stored word.
+  assert.deepEqual(s("Done", started, open("c".repeat(40))), { status: "Working", accepted: null }, "stored Done + started + open PR: not accepted");
+  assert.deepEqual(s("Done", accepted, open()), { status: "Working", accepted: "b".repeat(40) }, "stored Done + accepted event at the head");
   // A manual `braid edit --status` wins where it says more than the record: Done stays Done.
   assert.deepEqual(s("Done", started, null), { status: "Done", accepted: null });
 });

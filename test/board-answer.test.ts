@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0082/D: the user answers an open request from the board's page (`POST /api/action/answer`): an option letter or one line,
 // recorded as `braid answer` records it, by the user; a request no longer open, a wait or another project's request is
 // refused; the action sits behind the guard of the other actions on both listeners; the asking thread is woken once.

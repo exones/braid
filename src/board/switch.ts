@@ -58,7 +58,7 @@ export interface HeldProgramme {
  * `refuseHeld` (the board) leaves it as it is (`already`).
  */
 export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[] } = {}): HeldProgramme {
-  checkHoldText(root, h);
+  checkHoldText(root, h, undefined, `pm/${slug}`);
   const read = planFor(o.plans ?? readPlansSync(root), slug);
   const open = openBraids(read.plan, read.sprinters);
   const records = readablePauses(root);
@@ -212,18 +212,23 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
 
 /** Where these braids stand for a go text: `done` (Done or Dropped), or `unstarted` (never started). Others, and unread ones, are absent. */
 export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, "done" | "unstarted"> {
-  const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
   try {
-    return new Map(
-      live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh).flatMap((b): [string, "done" | "unstarted"][] => {
-        const is = word(b.brief.status);
-        const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
-        return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
-      }),
-    );
+    return idleOf(live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh));
   } catch {
     return new Map();
   }
+}
+
+/** `idleBraids` of braids already read with their live statuses. */
+export function idleOf(braids: readonly Braid[]): ReadonlyMap<string, "done" | "unstarted"> {
+  const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
+  return new Map(
+    braids.flatMap((b): [string, "done" | "unstarted"][] => {
+      const is = word(b.brief.status);
+      const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
+      return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
+    }),
+  );
 }
 
 /** What holds a braid besides a hold of its own: its programme, Hold all (since when), or both; null when neither does. */
@@ -276,7 +281,8 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
 /** Why `braid release <n>` alone won't do for a braid a switch holds: what holds it, and the commands that say what is meant (the board asks, the command never guesses). */
 export function askWhich(braid: string, over: NonNullable<ReturnType<typeof switchesOver>>): string {
   const slug = over.programme?.slug;
+  const both = over.all !== null;
   return slug !== undefined
-    ? `${braid} is held with its programme pm/${slug}${over.programme?.words ? ` (${over.programme.words})` : ""}; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; pm/${slug} stays held)\n  braid release --programme ${slug} --first ${braid}   (the programme's hold ends, ${braid} goes first in its line)`
+    ? `${braid} is held with its programme pm/${slug}${both ? " and by Hold all" : ""}${over.programme?.words ? ` (${over.programme.words})` : ""}; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; pm/${slug}${both ? " and Hold all stay" : " stays"} held)\n  braid release --programme ${slug} --first ${braid}   (the programme's hold ends, ${braid} goes first in its line)${both ? "\n  braid release --all   (Go all: Hold all ends)" : ""}`
     : `${braid} is held by Hold all; nothing changed. Say which:\n  braid release ${braid} --only   (only ${braid} runs; Hold all stays on)\n  braid release --all   (Go all)`;
 }

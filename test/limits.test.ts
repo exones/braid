@@ -15,6 +15,8 @@ const { limitsCommand } = await load("../dist/commands/limits.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-limits-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
+// An empty braid home (no projects list): the machine thresholds are seeded from the project read (0135); never the real ~/.braid.
+const HOME = mkdtempSync(join(scratch, "home-"));
 
 // Fixtures were checked at 18:00Z; their windows reset between 19:22Z and 26 Nov.
 const NOW = new Date("2026-11-21T18:05:00.000Z");
@@ -180,23 +182,23 @@ test("a provider with several lines reads the union of their windows", () => {
 
 test("braid limits: human output, narrowing, and exit 3 only on pause", () => {
   const root = project("cmd", MODELS);
-  const ok = limitsCommand(root, [], { caches: fixtures, now: NOW });
+  const ok = limitsCommand(root, [], { caches: fixtures, now: NOW, home: HOME });
   assert.equal(ok.code, 0);
   assert.match(ok.stdout, /^claude_ok {2}roles: coordinator, worker\.story, worker\.spike/m);
   assert.match(ok.stdout, /five_hour\)\s+78% left\s+holds at 10% left\s+resets /);
   assert.doesNotMatch(ok.stdout, /note:/);
   assert.match(ok.stdout, /verdict: ok/);
   assert.match(ok.stdout, /verdict: unknown \(launch as usual\): T3 cannot measure this provider \(unsupported\)/);
-  const one = limitsCommand(root, ["codex_ok"], { caches: fixtures, now: NOW });
+  const one = limitsCommand(root, ["codex_ok"], { caches: fixtures, now: NOW, home: HOME });
   assert.doesNotMatch(one.stdout, /claude_ok/);
-  const role = limitsCommand(root, ["--role", "worker", "--tier", "L"], { caches: fixtures, now: NOW });
+  const role = limitsCommand(root, ["--role", "worker", "--tier", "L"], { caches: fixtures, now: NOW, home: HOME });
   assert.match(role.stdout, /^codex_ok/);
   assert.doesNotMatch(role.stdout, /claude_ok/);
-  assert.throws(() => limitsCommand(root, ["nobody"], { caches: fixtures, now: NOW }), /names no provider nobody/);
-  assert.throws(() => limitsCommand(root, ["--tier", "M"], { caches: fixtures, now: NOW }), /usage: braid limits/);
+  assert.throws(() => limitsCommand(root, ["nobody"], { caches: fixtures, now: NOW, home: HOME }), /names no provider nobody/);
+  assert.throws(() => limitsCommand(root, ["--tier", "M"], { caches: fixtures, now: NOW, home: HOME }), /usage: braid limits/);
 
   const paused = project("cmd-pause", MODELS.replace("claude_ok / claude-opus-5-5", "claude_session_over / claude-opus-5-5"));
-  const p = limitsCommand(paused, ["claude_session_over"], { caches: fixtures, now: NOW });
+  const p = limitsCommand(paused, ["claude_session_over"], { caches: fixtures, now: NOW, home: HOME });
   assert.equal(p.code, 3);
   assert.match(p.stdout, /verdict: pause: Session \(five_hour\) has 2% left, holds at 10% left; resume at \d{4}-\d\d-\d\d \d\d:\d\d/);
   assert.match(p.stdout, /HOLDS/);
@@ -217,13 +219,14 @@ test("the verdict is pause at or below the percent left, decided on the unrounde
   assert.deepEqual([99.9, 100, 104].map((used) => verdict(used, "limits:\n  session: 0% left")), ["ok", "pause", "pause"]);
 });
 
-test("braid limits notes the old form once with the line to write; --json keeps its fields and adds the left values", () => {
+test("an old-form BRAID.md still seeds the machine thresholds (0135: no old-form note, the keys are only the seed); --json keeps its fields and adds the left values", () => {
   const front = `${MODELS.replace("claude_ok / claude-opus-5-5", "claude_session_over / claude-opus-5-5")}\nlimits:\n  session: 97\n  weekly: 95`;
   const root = project("old-cmd", front);
-  const text = limitsCommand(root, ["claude_session_over"], { caches: fixtures, now: NOW }).stdout;
-  assert.equal(text.split("\n").filter((l: string) => l.startsWith("note:")).join(), "note: BRAID.md limits uses the old form (percent used), read as percent left; write instead: session: 3% left and weekly: 5% left");
-  const json = JSON.parse(limitsCommand(root, ["claude_session_over", "--json"], { caches: fixtures, now: NOW }).stdout);
-  assert.match(json.note, /write instead: session: 3% left/);
+  const text = limitsCommand(root, ["claude_session_over"], { caches: fixtures, now: NOW, home: HOME }).stdout;
+  assert.equal(text.split("\n").filter((l: string) => l.startsWith("note:")).join(), "");
+  assert.match(text, /thresholds \(this machine\): session holds at 3% left \(seeded from this project/);
+  const json = JSON.parse(limitsCommand(root, ["claude_session_over", "--json"], { caches: fixtures, now: NOW, home: HOME }).stdout);
+  assert.deepEqual([json.thresholds.sessionLeft, json.thresholds.weeklyLeft], [3, 5]);
   assert.deepEqual([json.limits.session, json.limits.weekly, json.limits.sessionLeft, json.limits.weeklyLeft], [97, 95, 3, 5]);
   const w = json.providers[0].windows[0];
   assert.deepEqual([w.usedPercent, w.threshold, w.leftPercent, w.thresholdLeft, w.over], [98, 97, 2, 3, true]);
@@ -239,7 +242,7 @@ test("braid limits --json gives the same data with ISO times; the CLI reads $T3C
   cache.usageLimits.windows[0].resetsAt = reset.toISOString();
   writeFileSync(join(home, "caches", "claude_session_over.json"), JSON.stringify(cache));
   const root = project("cli", "models:\n  coordinator: claude_session_over / claude-opus-5-5 / effort=medium");
-  const r = spawnSync(process.execPath, [cli, "limits", "--json"], { encoding: "utf8", cwd: root, env: { ...process.env, T3CODE_HOME: home } });
+  const r = spawnSync(process.execPath, [cli, "limits", "--json"], { encoding: "utf8", cwd: root, env: { ...process.env, T3CODE_HOME: home, HOME: HOME, USERPROFILE: HOME } });
   assert.equal(r.stderr, "");
   assert.equal(r.status, 3);
   const json = JSON.parse(r.stdout);
@@ -248,7 +251,7 @@ test("braid limits --json gives the same data with ISO times; the CLI reads $T3C
   assert.equal(json.providers[0].verdict, "pause");
   assert.equal(json.providers[0].resumeAt, new Date(reset.getTime() + 5 * 60000).toISOString());
   assert.equal(json.providers[0].windows[0].resetsAt, reset.toISOString());
-  const bad = spawnSync(process.execPath, [cli, "limits"], { encoding: "utf8", cwd: project("cli-bad", "models:\n  coordinator: a / b\nlimits:\n  weekly: x"), env: { ...process.env, T3CODE_HOME: home } });
+  const bad = spawnSync(process.execPath, [cli, "limits"], { encoding: "utf8", cwd: project("cli-bad", "models:\n  coordinator: a / b\nlimits:\n  weekly: x"), env: { ...process.env, T3CODE_HOME: home, HOME: HOME, USERPROFILE: HOME } });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /limits\.weekly/);
 });

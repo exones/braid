@@ -1,5 +1,6 @@
 // 0077/G: the board reads braids/ without a synchronous file-system call, and reads nothing again while no file
 // changed and no branch tip moved; the item page is served from what the read already holds.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";

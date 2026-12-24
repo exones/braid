@@ -2,9 +2,10 @@
 // `~/.braid/board-<port>.url`, so a board with no console (started at login or as a service) can still be
 // acted on from its page. Written owner-only when a real board run listens, removed when it stops; a file a
 // killed board left behind is told apart by asking the port (`liveAddresses`).
+import { renameRetry } from "../braids/state.js";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { system32 } from "../system32.js";
@@ -49,7 +50,7 @@ export function writeAddress(port: number, url: string, home: string = braidHome
   try {
     ownerOnly?.(temp);
     writeFileSync(temp, `${url}\n`, { flag: "r+" });
-    renameSync(temp, file);
+    renameRetry(temp, file);
   } catch (error) {
     rmSync(temp, { force: true });
     throw error;

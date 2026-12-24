@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · two waits, two names</title><link rel="stylesheet" href="pace.css"><script src="pace.js"></script></head><body>
+<h1>Two different waits in the Queued lane, never under one name</h1>
+<p><b>Waiting for a slot</b>: one launch of a started braid waits for the pace; it ends by itself. <b>Waiting for the PM</b>: a whole braid stands in its programme's line until the PM takes it (as today).</p>
+<div class="lanes" id="l" style="width:900px"></div>
+<h2>On the programme card</h2>
+<div class="card" style="width:340px"><b>working-product</b><div class="ln">3 braids working · <span class="pill slot">2 launches waiting for a slot</span></div><div class="ln"><span class="pill">2 braids waiting for the PM</span></div></div>
+<script>
+const s = card("slot", "0002/B", "Sample search", ["<span class='pill slot'>⧗ waiting for a slot</span>", "1st in line · waiting 20 min", "<span class='mut'>Claude_Everix · over pace · finishing</span>"]);
+const s2 = card("slot", "0013/A", "Sample webhooks", ["<span class='pill slot'>⧗ waiting for a slot</span>", "2nd in line · waiting 2 h", "<span class='mut'>Claude_Everix · over pace · continuing</span>"]);
+const p = (id, t, n) => card("pm", id, t, [`<span class='pill'>⏳ waiting for the PM</span> #${n} of 2`]);
+l.innerHTML = lane("Working", card("run", "0006/A", "Sample audit log", ["● worker · 25 min"]), 1) + lane("Queued", "<h4>Waiting for a slot (2)</h4>" + s + s2 + "<h4>Waiting for the PM · working-product (2)</h4>" + p("0017", "Sample login", 1) + p("0018", "Sample import rules", 2), 4) + lane("Held", card("held", "0005", "Sample themes", ["<span class='pill held'>⏸ Held by you</span>"]), 1);
+</script></body></html>

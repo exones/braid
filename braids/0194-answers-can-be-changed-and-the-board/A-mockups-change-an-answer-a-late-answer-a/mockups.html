@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>braid board – change an answer, a late answer, a restart that fails (0194/A mockups)</title>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1d2330;--mut:#667086;--line:#e0e4ec;--acc:#2563eb;--accbg:#e8efff;--accink:#1e40af;--wait:#f59e0b;--bad:#dc2626;--badbg:#fdecec;--badink:#8f1d1d;--ok:#15803d;--okbg:#eaf7ee;--chip:#eef0f5;--blbg:#fff0d6;--blink:#8a4b00;--frame:#c9ced9;--shadow:#0002;--needln:#fcd34d;--needbg:#fffdf6}
+html.dark{--bg:#0d121c;--card:#161c2a;--ink:#e6e9f2;--mut:#98a1b6;--line:#283046;--acc:#6c9bff;--accbg:#1c2a4d;--accink:#a9c2ff;--wait:#e0a030;--bad:#f06a6a;--badbg:#3a1a1e;--badink:#ffc1c1;--ok:#4ade80;--okbg:#14301f;--chip:#222a3d;--blbg:#3a2c12;--blink:#f3c777;--frame:#3a4460;--shadow:#0009;--needln:#7a5a14;--needbg:#1d1b12}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:40px}
+button{font:inherit;color:inherit}
+.cap{padding:8px 20px;color:var(--mut);font-size:12px;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}.cap button{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:3px 10px;cursor:pointer}
+h1{font-size:18px;margin:18px 20px 4px}h2{font-size:15px;margin:34px 20px 4px;padding-top:14px;border-top:2px solid var(--frame)}h3{font-size:12.5px;margin:12px 20px 4px}
+p{margin:4px 20px;max-width:980px}.see{font-size:13.5px}.note{font-size:12.5px;color:var(--mut)}.new{color:var(--accink);background:var(--accbg);border-radius:4px;padding:0 5px;font-size:11px;font-weight:700;margin-right:4px}
+code{background:var(--chip);border-radius:4px;padding:0 4px;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin:8px 20px}
+.col{display:flex;flex-direction:column;gap:3px}.cp{font-size:11.5px;color:var(--mut)}
+.zw{border:1px solid var(--frame);background:var(--bg);overflow:hidden;position:relative;flex:none}
+.pane{width:480px;background:var(--card);padding:10px 12px;font-size:13px}
+.ph1{width:390px;font-size:14px}.bar{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}.tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line)}.tabs span{flex:1;text-align:center;padding:10px 0;font-weight:600;color:var(--mut)}.tabs .on{color:var(--acc);box-shadow:inset 0 -3px var(--acc)}.body{padding:8px 10px}
+.mut{color:var(--mut);font-size:12px}.sp{flex:1}
+.card{border:1px solid var(--acc);border-radius:12px;background:var(--card);padding:12px 14px;box-shadow:0 2px 8px var(--shadow);margin-bottom:8px}.card.red{border-color:var(--bad)}
+.hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.code{font:600 11px ui-monospace,Consolas,monospace;background:var(--chip);border-radius:4px;padding:1px 5px;color:var(--mut);white-space:nowrap}
+.age{margin-left:auto;font-size:11.5px;color:var(--mut);white-space:nowrap}
+.tag{font-size:11px;border-radius:99px;padding:0 8px;font-weight:600;background:var(--chip);color:var(--mut);white-space:nowrap}.tag.ok{background:var(--okbg);color:var(--ok)}.tag.warn{background:var(--blbg);color:var(--blink)}.tag.bad{background:var(--badbg);color:var(--badink)}
+.kd{font-size:10.5px;font-weight:700;text-transform:uppercase;border-radius:99px;padding:0 6px;color:#fff;background:#d97706}.kd.do{background:#7c3aed}
+.q{font-weight:600;font-size:14.5px;margin:8px 0;line-height:1.35}
+.facts{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 9px;margin:8px 0;font-size:12.5px}.facts div{display:flex;gap:8px;padding:1px 0}.facts dt,.facts b.k{flex:0 0 66px;color:var(--mut);font-weight:600}.facts .plain{font-weight:400!important}.facts .undo{display:block;border-top:1px solid var(--line);margin-top:5px;padding-top:4px;font-weight:600}
+.opt{display:flex;gap:9px;align-items:baseline;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:7px 11px;margin-top:6px;text-align:left}.opt b{border:1px solid var(--mut);border-radius:4px;padding:0 5px;font-size:11.5px}
+.opt.old{background:var(--chip);color:var(--mut);border-style:dashed}.opt .m{margin-left:auto;font-size:11px;font-weight:700;white-space:nowrap}.ph1 .opt{min-height:48px;align-items:center}
+.field{display:flex;gap:6px;margin-top:8px}.inp{flex:1;min-width:0;border:1px solid var(--frame);border-radius:8px;background:var(--bg);padding:5px 9px;color:var(--mut)}.inp.typed{color:var(--ink);border-color:var(--acc)}.ph1 .inp{min-height:44px;display:flex;align-items:center}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--card);position:relative;white-space:nowrap;padding:0 6px;font-weight:600;font-size:13px}
+.ib.go{background:var(--acc);border-color:var(--acc);color:#fff}.ib.off{opacity:.45}.ph1 .ib{min-width:44px;height:44px;padding:0 12px}.ph1 .stack{flex-wrap:wrap;justify-content:flex-end}.ph1 .stack .inp{flex:1 0 100%}
+.ib[data-tip]:hover:after,.ib.hot:after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 4px);background:#111827;color:#fff;border-radius:5px;padding:2px 7px;font-size:11.5px;font-weight:400;white-space:nowrap;z-index:5}
+.banner{border-left:3px solid var(--bad);background:var(--badbg);color:var(--badink);border-radius:6px;padding:5px 9px;margin:8px 0;font-size:12.5px}
+.info{border-left:3px solid var(--acc);background:var(--accbg);border-radius:6px;padding:5px 9px;margin:8px 0;font-size:12.5px}
+.sent{display:flex;gap:8px;align-items:center;border-left:3px solid var(--ok);background:var(--okbg);border-radius:6px;padding:4px 6px 4px 9px;font-size:12.5px;margin-top:8px}.sent span:first-child{flex:1;min-width:0}
+.notice{display:flex;gap:6px;align-items:center;border:1px solid var(--ok);background:var(--okbg);border-radius:9px;padding:5px 6px 5px 10px;box-shadow:0 6px 18px var(--shadow);font-size:12.5px;width:384px}.notice span:first-child{flex:1;min-width:0}.ph1 .notice{width:auto;margin:0}
+.dr{border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:8px;background:var(--card);padding:6px 10px;margin-bottom:6px}.dr.dis{border-left-color:#94a3b8}
+.ans{border-left:3px solid var(--ok);background:var(--bg);border-radius:4px;padding:2px 8px;margin-top:4px}.was{color:var(--mut);font-size:12px;margin-top:3px}.was s{text-decoration-thickness:1px}
+.fold{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:5px 10px;margin:4px 0 6px;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase}
+.rq{border:1px solid var(--line);border-left:3px solid var(--wait);border-radius:7px;background:var(--card);margin-bottom:4px;padding:5px 8px;display:flex;gap:6px;align-items:center;font-weight:600;font-size:13px}.rq span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:7px 9px;margin-bottom:8px;font-size:12.5px}.bc.need{border-color:var(--needln);box-shadow:inset 3px 0 0 var(--wait)}.restart{color:var(--mut);font-size:11.5px;margin-top:4px}
+.win{width:1180px}.board{display:flex;height:470px}.rail{width:56px;background:var(--card);border-right:1px solid var(--line);text-align:center;font-size:11px;color:var(--mut);padding-top:10px}.lanes{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 12px;align-content:start}
+.msg{font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:480px;white-space:pre-wrap}
+</style></head><body>
+<div class="cap"><b>0194/A</b> Mockups on invented test data. Nothing in <code>web/</code> or <code>src/</code> changes until you approve. Today in the sample: 14:30.<span class="sp"></span><button id="th">Light / dark</button></div>
+<div id="root"></div>
+<script>
+const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+// ---- pieces; `p` = phone: words on buttons and 44 px targets; desktop: icons with the words in the tooltip -----
+const btn=(p,icon,words,cls='',hot='')=>`<button class="ib ${cls} ${hot}" data-tip="${words}" aria-label="${words}">${p?`${icon} ${words}`:icon}</button>`;
+const phone=(inner,o={})=>`<div class="zw ph1" data-win="390"><div class="bar"><b>braid board</b><span class="sp"></span><span class="mut">phone · 390 px</span></div><div class="tabs"><span>Board</span><span class="on">Requests ${o.n??3}</span></div><div class="body" style="${o.h?`height:${o.h}px;overflow:hidden`:''}">${inner}</div>${o.over?`<div style="position:absolute;left:8px;right:8px;bottom:8px">${o.over}</div>`:''}</div>`;
+const pane=inner=>`<div class="zw pane" data-win="480">${inner}</div>`;
+const col=(cap,x)=>`<div class="col"><div class="cp">${cap}</div>${x}</div>`;
+/** The same content at the desktop panel width and at 390 px. */
+const pair=(cap,f,o={})=>col(`${cap} · panel, 480 px`,pane(f(false)))+col(`${cap} · phone`,phone(f(true),o));
+const rows=(...x)=>`<div class="row">${x.join('')}</div>`;
+const head=(code,age,extra='')=>`<div class="hd"><span class="code">${code}</span>${extra}<span class="age">${age}</span></div>`;
+const who=(t)=>`<div class="mut" style="margin-top:4px">demo · ${t}</div>`;
+/** `had`: the agent had an old answer, so the fixed sentence shows; `then`: one line on what the tap does. */
+const facts=(f,had,then)=>`<div class="facts">${f.map(([k,v])=>`<div><b class="k">${k}</b><span>${v}</span></div>`).join('')}${had?`<div class="undo">braid can't tell what else the agent did, and undoes nothing.</div>`:''}${then?`<div${had?'':' class="undo plain"'}>${then}</div>`:''}</div>`;
+const STOP='After your tap the agent is told to stop, and to undo only its own unmerged work.', MERGED='Nothing merged is touched: the agent reports what putting it right would take, and waits for you.';
+const opts=(list,old,mark='your answer now')=>list.map((o,i)=>`<div class="opt ${i===old?'old':''}"><b>${'ABCD'[i]}</b><span>${e(o)}</span>${i===old?`<span class="m">✓ ${mark}</span>`:''}</div>`).join('');
+const field=(p,text,o={})=>`<div class="field"><span class="inp ${text?'typed':''}">${e(text||o.hint||'Or type the new answer')}${text?'▏':''}</span>${o.anyway?btn(p,'➤','Send it anyway','go',o.hot):btn(p,'➤','Send',text?'go':'off')}</div>`;
+/** The card that Change opens, the same from the line of a sent answer and from Decided. */
+const change=(p,c)=>`<div class="card">${head(c.code,c.age||'',`<span class="tag">${c.tag||'Change the answer'}</span>`).replace('</div>',btn(false,'▴','Close','')+'</div>')}<div class="q">${e(c.q)}</div>${c.banner||''}${facts(c.facts,c.had,c.then)}${c.options?opts(c.options,c.old,c.mark):''}${c.nofield?'':field(p,c.text,{hint:c.hint})}</div>`;
+const sentLine=(p,label)=>`<div class="sent"><span>✓ ${e(label)} — sent</span>${btn(p,'✎','Change','')}</div>`;
+const notice=(p,code,label,hot)=>`<div class="notice"><span><span class="code">${code}</span> answered by you: ${e(label)}</span>${btn(p,'✎','Change','',hot)}${btn(p,'✕','Hide','')}</div>`;
+// ---- test data -------------------------------------------------------------------------------------------------
+const C='amber-kite-7c2d', Q='Which rounding rule should refunds use?', O=["Half-up, as the invoices do","Banker's rounding"], A='A · Half-up, as the invoices do';
+const W='0004/B Refund rules · coordinator';
+const FNOT=[['Answered','by you at 14:02: “'+A+'”'],['Agent','<span class="tag warn">not told yet</span> It will get only the new answer.'],['PR','none yet']];
+const FWORK=[['Answered','by you at 14:02: “'+A+'”'],['Agent','<span class="tag ok">told at 14:03</span> and has worked since (last 14:28)'],['PR','#17 open, not merged']];
+const FMERGED=[['Answered','by you at 11:40: “'+A+'”'],['Agent','<span class="tag ok">told at 11:41</span> and has worked since (last 13:05)'],['PR','<span class="tag bad">#17 merged at 13:12</span>'],['Item','<span class="tag bad">0004/B is Done</span>']];
+const FPM=[['Answered','by <b>the PM</b> at 12:05: “Yes, net of refunds”<br><span class="mut">PM\'s reason: the goal says totals as the customer sees them</span>'],['Agent','<span class="tag ok">told at 12:06</span> and has worked since (last 12:50)'],['PR','#19 open, not merged']];
+const todayCard=(p,extra='')=>`<div class="card">${head(C,'35 min','<span class="kd">decide</span>')}${who(W)}<div class="q">${Q}</div>${extra}</div>`;
+const nextCard=p=>`<div class="card">${head('silver-otter-f011','20 min','<span class="kd">decide</span>')}${who('0005 Sample search · coordinator')}<div class="q">Should search match accented letters?</div>${opts(['Yes, café finds cafe','No, exact letters only'],-1)}</div>`;
+const lanesStub=`<div><b class="mut">Needs You · 2</b><div class="bc need">0005 Sample search</div><div class="bc need">0009 Sample reports</div></div><div><b class="mut">Working · 2</b><div class="bc">0004 Sample billing</div><div class="bc">0001 Sample login flow</div></div><div><b class="mut">Queued · 1</b><div class="bc">0012 Sample CSV import</div></div>`;
+const windowF=(panel,over)=>`<div class="zw win" data-win="1180"><div class="bar"><b>braid board</b><span class="mut">demo</span><span class="sp"></span><span class="mut">desktop window</span></div><div class="board"><div class="rail">Prog<br>»</div><div class="pane" style="border-right:1px solid var(--line)">${panel}</div><div class="lanes">${lanesStub}</div></div><div style="position:absolute;right:12px;bottom:12px">${over}</div></div>`;
+const F=[];
+const add=(id,title,see,body,note)=>F.push({id,title,see,body,note});
+// ---- 1 ---------------------------------------------------------------------------------------------------------
+add('f1','1 · You just answered',
+ '<b>You see</b> “sent” on the card, then the next question opens and a line stays at the bottom. <b>You can</b> press <b>Change</b> on either; nothing else is asked of you.',
+ rows(pair('1a · the card right after your tap',p=>todayCard(p,sentLine(p,A))))+
+ rows(col('1b · desktop window: the next question is open, the line waits bottom right',windowF(nextCard(false),notice(false,C,A,'hot'))),col('1b · phone',phone(nextCard(true),{h:470,over:notice(true,C,A)}))),
+ '<span class="new">new</span> Change on the “sent” line and on the bottom line. <span class="new">new</span> The bottom line stays <b>2 minutes</b> (today 30 s), so it is still there while you read the next question; ✕ hides it. After that, Change is under Decided with no time limit (step 3).');
+// ---- 2 ---------------------------------------------------------------------------------------------------------
+const c2=(p,o)=>change(p,{code:C,age:'sent 14:02',q:Q,options:O,old:0,...o});
+add('f2','2 · Change opened: what you know before you tap',
+ '<b>You see</b> who closed it, with what and when, whether the agent has it and worked since, and whether the PR is merged or the item Done. The old answer is marked and can\'t be tapped. <b>You can</b> tap the other option, or type and press Send: <b>that one tap sends</b>. ▴ leaves everything as it was. The card opens at the top of the panel.',
+ '<h3>2a · the agent has not been told yet</h3>'+rows(pair('2a',p=>c2(p,{facts:FNOT})))+
+ '<h3>2b · told, and working</h3>'+rows(pair('2b',p=>c2(p,{facts:FWORK,had:1,then:STOP})))+
+ '<h3>2c · the item\'s PR is merged</h3>'+rows(pair('2c',p=>c2(p,{facts:FMERGED,had:1,then:MERGED,age:'sent 11:40'})))+
+ '<h3>2d · you overrule the PM\'s answer</h3>'+rows(pair('2d',p=>change(p,{code:'quiet-reed-d002',age:'PM, 12:05',q:'Should totals include refunds?',options:['Yes, net of refunds','No, gross totals'],old:0,mark:"the PM's answer",facts:FPM,had:1,then:STOP}))),
+ '<span class="new">new</span> All of it. Two taps: <b>Change</b>, then the option. No confirmation dialog. The field is always shown under the options, so a typed answer is also two taps (Change, Send) plus typing. When the board can\'t tell whether the thread ran (signed out of T3), the Agent line says “whether it has worked since: unknown”.');
+// ---- 3 ---------------------------------------------------------------------------------------------------------
+const dr=(p,d)=>`<div class="dr ${d.dis?'dis':''}"><div class="hd"><span class="code">${d.code}</span><span class="tag ${d.pm?'':d.dis?'':'ok'}">${d.by}</span><span class="age">${d.at}</span>${p?'':btn(p,'✎','Change the answer')}</div><div class="q" style="margin:3px 0">${e(d.q)}</div><div class="ans">${d.a}</div>${d.after||''}${who(d.who)}${p?`<div class="field"><span class="sp"></span>${btn(p,'✎','Change')}</div>`:''}</div>`;
+const D1={code:C,by:'decided by you',at:'Today 14:02',q:Q,a:'<b>Answer:</b> '+A,who:W};
+const D2={code:'grey-fern-a104',by:'dismissed',dis:1,at:'Today 11:20',q:'Keep search queries in the log for a week?',a:'dismissed; the asker may ask again',who:'0002 Sample search · coordinator'};
+const D3={code:'soft-tide-b771',by:'acknowledged',at:'Today 10:05',q:'The rate-limit headers are live on the test site.',a:'seen by you',who:'0001 Sample login flow · coordinator'};
+const D4={code:'bold-moss-c390',by:'decided by you',at:'Yesterday',q:'What should the export file be called?',a:'<b>Answer:</b> orders-YYYY-MM-DD.csv',who:'0003 Sample export · coordinator'};
+add('f3','3 · The same, later, from Decided',
+ '<b>You see</b> ✎ on every answered, dismissed and acknowledged row. <b>You can</b> press it: the row becomes the card of step 2, in place. A dismissed question can now be answered; an acknowledged note or a question without options takes a typed line.',
+ rows(pair('3a · Decided, unfolded',p=>`<div class="fold">▾ Decided · 4 · newest first</div>`+[D1,D2,D3,D4].map(d=>dr(p,d)).join('')))+
+ rows(pair('3b · dismissed: one tap on an option answers it',p=>change(p,{code:D2.code,age:'11:20',tag:'Answer after all',then:'It gets this as a normal answer.',q:D2.q,options:['Yes, keep a week','No, keep nothing'],old:-1,facts:[['Closed','dismissed by you at 11:20'],['Agent','<span class="tag ok">told at 11:21</span> it was dismissed; not run since'],['PR','none yet']]})))+
+ rows(pair('3c · acknowledged: say something after all',p=>change(p,{code:D3.code,age:'10:05',tag:'Answer after all',q:D3.q,facts:[['Closed','acknowledged by you at 10:05'],['Agent','not told: an acknowledgement wakes nobody. It will get your answer.'],['Item','0001 is in progress']],text:'Turn them off again for now'})))+
+ rows(pair('3d · no options: the old answer is above, type the new one',p=>change(p,{code:D4.code,age:'Yesterday',q:D4.q,had:1,then:MERGED,facts:[['Answered','by you yesterday at 16:40: “orders-YYYY-MM-DD.csv”'],['Agent','<span class="tag ok">told yesterday 16:41</span> and has worked since'],['PR','<span class="tag bad">#21 merged today 09:10</span>']],hint:'The new answer, in one line'}))),
+ '<span class="new">new</span> ✎ on Decided rows. Waits and T3 approvals get none: a wait is not listed in Decided, and an approval is answered in T3. Taps from the row: Change, then the option (with no options: Change, type, Send). Changing a programme\'s “Close” to “Not yet” also reopens the programme; its card adds the line “Changing to Not yet reopens the programme.”');
+// ---- 4 ---------------------------------------------------------------------------------------------------------
+const after=(p,tag,extra='')=>({...D1,by:'changed by you',at:'Today 14:22',a:"<b>Answer:</b> B · Banker's rounding",after:`<div class="was">Before (you, 14:02): <s>${A}</s></div><div style="margin-top:4px">${tag}</div>${extra}`});
+add('f4','4 · After the change',
+ '<b>You see</b> the new answer on the Decided row, the old one under it, and whether the agent has the new one. <b>You can</b> change it again.',
+ rows(pair('4a · told',p=>dr(p,after(p,'<span class="tag ok">✓ agent told 14:23</span>'))))+
+ rows(pair('4b · not told yet: braid refuses to merge meanwhile',p=>dr(p,after(p,'<span class="tag warn">⏳ agent not told yet</span>','<div class="banner">braid won\'t merge 0004/B until the agent has this answer.</div>'))))+
+ rows(pair('4c · the message didn\'t go (as today, with Retry)',p=>dr(p,after(p,'<span class="tag bad">answer not delivered</span> '+btn(p,'⟳','Retry'),'<div class="was">the asking thread could not be woken: T3 refused the send</div>'))))+
+ '<h3>What the agent is sent (not on the board; for your approval of the wording’s content)</h3>'+rows(col('it had the old answer',`<div class="msg">Wake: amber-kite-7c2d CHANGED by the user: B · Banker's rounding.
+It was: A · Half-up, as the invoices do (given 14:02).
+Stop work that rests on the old answer. Undo only what is still yours and unmerged. For anything merged, deleted or sent: say what happened and what putting it right would take, and wait for the user's word.</div>`),col('it never got the old one: a normal answer',`<div class="msg">Wake: amber-kite-7c2d answered by the user: B · Banker's rounding. Recap it in one line, then act.</div>`)),
+ '<span class="new">new</span> “changed by you”, the “Before” line, the told / not told tag and the merge refusal line. “Answer not delivered” with Retry is today\'s.');
+// ---- 5 ---------------------------------------------------------------------------------------------------------
+add('f5','5 · Someone answered while you were deciding',
+ '<b>You see</b> that your tap was not recorded, and the newer answer, marked. <b>You can</b> tap again, now knowing it, or close and keep theirs.',
+ rows(pair('5',p=>change(p,{code:C,age:'14:20',q:Q,options:O,old:1,mark:"the PM's answer now",banner:`<div class="banner"><b>Not changed:</b> the PM answered again at 14:20 (“B · Banker's rounding”), after the answer you were looking at. Your “A” was not recorded.</div>`,facts:[['Answered','by <b>the PM</b> at 14:20: “B · Banker\'s rounding”'],['Agent','<span class="tag warn">not told yet</span> It will get only your answer.'],['PR','#17 open, not merged']]}))),
+ '<span class="new">new</span> The page sends the time of the answer it showed you; a newer one refuses the change and shows itself. The same for a second tab. Typed text stays in the field.');
+// ---- 6 ---------------------------------------------------------------------------------------------------------
+const late=(p,o)=>`<div class="card red">${head(C,'35 min','<span class="tag bad">closed</span>')}${who(W)}<div class="q">${Q}</div><div class="banner">${o.why}</div>${o.facts?facts(o.facts,o.had,o.then):''}<div class="mut">${o.label}</div>${o.option?`<div class="opt" style="border-color:var(--acc)"><b>B</b><span>${O[1]}</span></div><div class="field"><span class="sp"></span>${btn(p,'✕','Discard')}${btn(p,'➤','Send it anyway','go')}</div>`:`<div class="field stack"><span class="inp typed">${o.text}</span>${btn(p,'✕','Discard')}${btn(p,'➤','Send it anyway','go',o.hot&&!p?'hot':'')}</div>`}</div>`;
+const T='Half-up, but keep the raw amount in the log';
+add('f6','6 · Too late: the question closed before your answer arrived',
+ '<b>You see</b> the card stay where it is, with your text, and who closed the question, when and why. <b>You can</b> press <b>Send it anyway</b> (one tap) or discard it. The card does not leave by itself, also after a reload.',
+ rows(pair('6a · withdrawn while you were typing',p=>late(p,{why:'<b>Closed while you typed:</b> withdrawn by the coordinator at 14:05 — “the brief already says half-up”.',label:'Your text, not sent:',text:T,hot:1})))+
+ rows(pair('6b · met while your typed answer was being sent',p=>late(p,{why:'<b>Not sent: it closed first.</b> Met at 14:05 — “PR #17 merged”.',facts:[['Item','<span class="tag bad">0004/B is Done</span>'],['PR','<span class="tag bad">#17 merged at 14:05</span>']],label:'Your text, kept:',text:T})))+
+ rows(pair('6c · you tapped an option as it closed',p=>late(p,{why:'<b>Not sent: it closed first.</b> Withdrawn by the coordinator at 14:05 — “the brief already says half-up”.',label:'Your answer, kept:',option:1})))+
+ rows(pair('6d · the PM answered first: sending anyway overrules it',p=>late(p,{why:'<b>Not sent:</b> the PM answered at 14:05.',had:1,then:STOP,facts:[['Answered','by <b>the PM</b> at 14:05: “'+A+'”'],['Agent','<span class="tag ok">told at 14:06</span>, has worked since'],['PR','#17 open, not merged']],label:'Your text, kept:',text:T}))),
+ '<span class="new">new</span> Today the card goes away with the question and the typed text is lost; a refused send says “is already withdrawn” and offers nothing. Sending anyway records an answer on the closed request and wakes the asker.');
+// ---- 7 ---------------------------------------------------------------------------------------------------------
+const fresh=(p,o)=>`<div class="card">${head(o.code,o.age,'<span class="kd do">do</span>')}${who(o.who)}<div class="info">${o.ctx}</div><div class="q">${o.q}</div><div>${o.text}</div>${o.link?(p?'<div class="mut" style="margin-top:8px">Sign in from the board on the PC, or run <code>braid t3 login</code>.</div>':'<div class="field"><button class="ib go">Sign in to T3</button></div>'):''}<div class="field" style="margin-top:26px"><span class="sp"></span>${btn(p,'⊘',p?'Dismiss: go on in the old session':'Dismiss: the agent goes on in its old session','',o.hot&&!p?'hot':'')}</div></div>`;
+const bc=(n,t,line,need)=>`<div class="bc ${need?'need':''}"><div class="hd"><span class="code">${n}</span><b>${t}</b><span class="tag">tier:M</span></div>${need?'<span class="tag warn">❓ 1 · do</span>':''}<div class="restart">${line}</div></div>`;
+const pc=line=>`<div class="bc"><div class="hd">🧭 <b>working-product</b><span class="tag">running · 3 of 6</span></div><div class="restart">${line}</div></div>`;
+const cards=()=>bc('0009','Sample reports','↻ fresh session on its way · asked 14:28')+pc('↻ PM\'s fresh session on its way · asked 14:29')+bc('0004','Sample billing','↻ fresh session waiting for you · signed out of T3',1);
+add('f7','7 · The board can\'t start a fresh session',
+ '<b>While it can</b> (or for the first 20 minutes) you see only a quiet line on the card. <b>After 20 minutes</b> of not being able to, a request reaches you. <b>You can</b> fix the cause (it then starts by itself and the request goes) or dismiss it, and the agent goes on in its old session.',
+ rows(pair('7a · signed out of T3',p=>fresh(p,{code:'warm-pine-e551',age:'20 min',who:'0004 Sample billing · coordinator',ctx:'The board has been signed out of T3 since 14:10.',q:'Sign in to T3, so braid can start a fresh session',text:'Nothing to answer here: it starts by itself once the board is signed in.',link:1})))+
+ rows(pair('7b · the start keeps failing',p=>fresh(p,{code:'deep-wren-e877',age:'20 min',who:'0009 Sample reports · coordinator',ctx:'Since 14:10, 40 tries. Last error: “provider unavailable”.',q:'T3 can\'t start a fresh session for braid 0009',text:'Nothing to answer here: braid keeps trying, and it starts by itself once T3 takes it. Check the provider in T3.',hot:1})))+
+ rows(col('7c · the quiet line on the cards · desktop, a lane',`<div class="zw" data-win="300" style="width:300px;padding:10px">${cards()}</div>`),col('7c · phone, Board tab',phone(cards()).replace('<span>Board','<span class="on">Board').replace('<span class="on">Requests','<span>Requests'))),
+ '<span class="new">new</span> The line and the request. Today the agent opens a request of its own, and a start that fails shows only as a warning from the board. The request has no answer field, only Dismiss. If you or anything else wakes the old thread first, the board withdraws the request and does not start over that work (not visible here).');
+// ---- render ----------------------------------------------------------------------------------------------------
+const hash=location.hash.slice(1), root=document.getElementById('root');
+if(/dark/.test(hash)) document.documentElement.classList.add('dark');
+root.innerHTML='<h1>Change an answer, send a late one, a restart that fails · design for approval</h1><p class="note">Read top to bottom: steps 1 to 5 change an answer, 6 is the late answer, 7 the restart. Desktop buttons are icons with their words in the tooltip (some shown open); on the phone they have words and are 44 px high.</p>'+F.map(f=>`<section id="${f.id}"><h2>${f.title}</h2><p class="see">${f.see}</p>${f.body}<p class="note">${f.note}</p></section>`).join('');
+const one=(hash.match(/^f\d/)||[])[0];
+if(one){document.querySelectorAll('section').forEach(x=>x.hidden=x.id!==one);document.querySelectorAll('.cap,h1,h1+p').forEach(x=>x.hidden=true);document.querySelector('#'+one+' h2').style.marginTop='0'}
+document.getElementById('th').onclick=()=>document.documentElement.classList.toggle('dark');
+function fit(){document.querySelectorAll('.zw').forEach(z=>{z.style.zoom=Math.min(1,(document.documentElement.clientWidth-44)/+z.dataset.win)})}
+fit();addEventListener('resize',fit);
+document.title='H'+Math.ceil(document.body.getBoundingClientRect().height);
+</script></body></html>

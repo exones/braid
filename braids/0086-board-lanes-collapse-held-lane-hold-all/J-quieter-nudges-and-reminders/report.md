@@ -18,8 +18,8 @@ Validation:
 - F: drive: nothing was run against it.
 - Screens, from the demo board:
 
-![A coordinator's long turn on its card](C:/Users/exon/.braid/artifacts/braid/0086/J/1-long-turn-card.png)
-![Needs You with the long turn among the other cards](C:/Users/exon/.braid/artifacts/braid/0086/J/desktop.png)
+- A coordinator's long turn on its card: `~/.braid/artifacts/braid/0086/J/1-long-turn-card.png`
+- Needs You with the long turn among the other cards: `~/.braid/artifacts/braid/0086/J/desktop.png`
 
 Not checked live: no real push was sent to a phone, and no real hung thread was observed.
 

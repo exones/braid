@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -300,6 +301,11 @@ test("an FYI's push is titled FYI, never Needs You: the coordinator's, an escala
   const sig = { now: NOW, requests: new Map(), asks: new Map([["0001", { id: "0001", kind: "look", by: "pm", text: "backoff caps at 30 s", at: ago(1), thread: PM }]]), alarm: clock.alarm, plans: [] };
   const own = pushes(model.toBoard("agento", [braid()], gh(), t3(), sig));
   assert.deepEqual(own.map((p: any) => [p.title, p.priority]), [["agento 0001: FYI from the PM", "default"]]);
+  // Its body asks nothing either: no "The PM asks you:" on an FYI, the PM's own, an escalated or a forwarded one.
+  const [f] = pushes(boardOf([request("look", 5, { to: "user", pm: PM, forwarded: ago(1) })]));
+  for (const p of [c, e, f, own[0]]) {
+    assert.doesNotMatch(p.body, /The PM asks you|Escalated to you|Forwarded by the PM/);
+  }
   // A question of the PM keeps its title.
   const asks = { ...sig, asks: new Map([["0001", { id: "0001", kind: "question", by: "pm", text: "which?", at: ago(1), thread: PM }]]) };
   assert.equal(pushes(model.toBoard("agento", [braid()], gh(), t3(), asks))[0].title, "agento 0001: the PM asks");

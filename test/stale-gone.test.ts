@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,6 +13,8 @@ const life: any = await load("../../dist/braids/lifecycle.js");
 const { braidBranches, loadLiveBraids }: any = await load("../../dist/braids/branches.js");
 const { statusCommand }: any = await load("../../dist/commands/coordinate.js");
 const { listOpen }: any = await load("../../dist/commands/braids.js");
+const { titleRepoName }: any = await load("../../dist/braids/title.js");
+const { mainCheckout }: any = await load("../../dist/board/t3.js");
 const { isStale, lastActivity, STALE_MS }: any = await load("../../dist/braids/stale.js");
 const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
@@ -143,6 +146,25 @@ function idle() {
 }
 const listed = async (root: string) => (await listOpen(root, false, src().gh, src().t3)).stdout as string;
 const MARK = /^0002 {2}Working {2}stale {2}T 0002$/m;
+
+test("signed in, braid list --open starts no t3 process and marks the same braids stale as over the command line", async () => {
+  const r = idle();
+  put(r.root, "braids/0003-run/brief.md", brief("0003", "Working"));
+  atOld(() => commit(r.root, "working too"));
+  const coordinator = { threadId: "c", projectId: "p1", title: `🧵 ${titleRepoName(r.root)} 0003 coordinator: run`, status: "running", relationshipToParent: null, settled: false, pendingBackgroundTasks: [], updatedAt: OLD };
+  const signIn = async () => ({
+    call: async () => ({}),
+    callTool: async (tool: string) =>
+      tool === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: mainCheckout(r.root) }] } : tool === "t3_thread_list" ? { threads: [coordinator] } : { thread: { ...coordinator, pendingRequestCount: 0 } },
+  });
+  const none = () => assert.fail("no t3 process");
+  const signed = (await listOpen(r.root, false, src().gh, none, new Date(), signIn)).stdout as string;
+  const run = async (_root: string, args: readonly string[]) => ({ status: 0, stderr: "", stdout: JSON.stringify(args[1] === "list" ? { threads: [coordinator] } : { thread: coordinator }) });
+  const cli = (await listOpen(r.root, false, src().gh, run, new Date(), null)).stdout as string;
+  assert.equal(signed, cli);
+  assert.match(signed, MARK);
+  assert.doesNotMatch(signed, /^0003 {2}Working {2}stale/m);
+});
 
 test("braid list --open, braid status and the card mark a Working braid nothing is moving; a log entry, a commit or a start clears it", async () => {
   const r = idle();

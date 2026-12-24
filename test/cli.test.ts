@@ -41,6 +41,15 @@ test("help and --help print usage", () => {
   }
 });
 
+test("tegb: a subcommand's --help prints its usage line and exits 0, without running it", () => {
+  for (const [args, first] of [[["list", "--help"], "  list "], [["start", "--help"], "  start "], [["pr", "wait", "--help"], "  pr wait "], [["facts", "--help"], "  facts "], [["drop", "--help"], "  drop "], [["board", "--help"], "  board "]] as const) {
+    const r = braid(...args);
+    assert.equal(r.status, 0, `${args.join(" ")}: ${r.stderr}`);
+    assert.ok(r.stdout.startsWith(first), `${args.join(" ")} printed: ${r.stdout}`);
+    assert.doesNotMatch(r.stdout, /Usage: braid <command>/);
+  }
+});
+
 test("unknown command fails", () => {
   const r = braid("nope");
   assert.equal(r.status, 1);

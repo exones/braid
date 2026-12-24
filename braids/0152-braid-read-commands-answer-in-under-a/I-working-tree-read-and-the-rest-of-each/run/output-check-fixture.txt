@@ -1,6 +1,6 @@
-old: C:\Users\exon\.braid\artifacts\agento\0152\wt-A\dist\cli.js
-new: C:\Users\exon\.braid\artifacts\agento\0152\wt-B\dist\cli.js
-repo: C:\Users\exon\.braid\artifacts\agento\0152\fx\repo
+old: ~\.braid\artifacts\agento\0152\wt-A\dist\cli.js
+new: ~\.braid\artifacts\agento\0152\wt-B\dist\cli.js
+repo: ~\.braid\artifacts\agento\0152\fx\repo
 
 IDENTICAL     --version (--version): 1 stdout lines, 0 stderr lines, exit 0
 IDENTICAL     help (help): 78 stdout lines, 0 stderr lines, exit 0

@@ -25,8 +25,36 @@ function decodeProject(name: string): string {
   }
 }
 
+/** 48 hex digits in a row: what `braid board` makes a token of. */
+const RUN = /(?<![0-9a-f])[0-9a-f]{48}(?![0-9a-f])/;
+/**
+ * A thread id T3 launched is `mcp:launch:` and 64 hex digits, and the Metrics page links to threads: the one id a route
+ * carries that holds such a run. The `:` may be percent-encoded, up to three times.
+ */
+const LAUNCH_ID = /launch(?::|%(?:25){0,2}3a)[0-9a-f]{64}(?![0-9a-f])/g;
+
+/**
+ * Whether the fragment is a token address, however damaged: `token=` where the route begins (no item id starts with it), or
+ * 48 hex digits in a row anywhere outside a launched thread's id (`LAUNCH_ID`), in any case. Both are looked for in the
+ * fragment as it is and after each percent-decoding, since a stray `%` eats the digits behind it. `token` is the clean
+ * token in it (exactly 48 hex digits), or null when it is cut, missing or run into more hex digits. Null for every other
+ * address.
+ */
+export function tokenOfHash(hash: string): { readonly token: string | null } | null {
+  const stages = [hash];
+  for (let pass = 0; pass < 3; pass++) {
+    stages.push((stages[pass] ?? "").replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))));
+  }
+  const read = stages.map((stage) => stage.toLowerCase().replace(LAUNCH_ID, "launch"));
+  if (!read.some((text) => /^[^a-z0-9]*token\s*=/.test(text) || /[0-9a-f]{48}/.test(text))) {
+    return null;
+  }
+  return { token: read.map((text) => RUN.exec(text)?.[0]).find((run) => run !== undefined) ?? null };
+}
+
 export function parseHash(hash: string): Route {
-  const [full = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  // The URL's token is no item: the page takes it (web/src/api.ts) and shows the board.
+  const [full = "", query = ""] = tokenOfHash(hash) === null ? hash.replace(/^#\/?/, "").split("?") : [];
   const programme = /^programme\/([^/]+)\/([^/]+)$/.exec(full);
   if (programme !== null) {
     return { id: null, inbox: false, tab: "brief", project: null, programme: `${decodeProject(programme[1] ?? "")}/${decodeProject(programme[2] ?? "")}` };

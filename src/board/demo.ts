@@ -1,5 +1,6 @@
 // Sample braids with faked GitHub, T3 and requests for `braid board --demo`: every state and every
 // reason shows. Nothing here reads the repository, `gh` or `t3`, and nothing is written.
+import { STATUSES } from "../braids/brief.js";
 import { loadTree, type Braid, type Tree } from "../braids/store.js";
 import { GITHUB_TODO, type Problem } from "../braids/readiness.js";
 import { ACKNOWLEDGED, DISMISSED, newRecord, type NewRequest, type Request } from "../braids/requests.js";
@@ -9,9 +10,10 @@ import type { Github } from "./github.js";
 import type { ReadSignals } from "./signals.js";
 import type { StartContext } from "./model.js";
 import type { T3, T3Coordinator, T3Thread } from "./t3.js";
+import { DEMO_LEFT, demoPace, demoWindow } from "./demo-pace.js";
 import { buildView, type LimitsView } from "./limits.js";
+import type { PaceMode } from "../pace/state.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
-import { leftOf } from "../braids/percent.js";
 import { holdRecord, NO_FACTS } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
 import type { AutonomyContext } from "./autonomy.js";
@@ -46,6 +48,11 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0007-sample-import/C-report/brief.md": brief("0007/C", "Report", "To Do", "order: 3\n"),
   // A strand past Z (0151): ids go A to Z, then AA to ZZ.
   "braids/0007-sample-import/AA-notes/brief.md": brief("0007/AA", "Import notes", "To Do", "order: 4\n"),
+  // Started, nothing running: their next launch waits for a slot in the demo's pace (0135/B).
+  "braids/0041-sample-invoice-layout/brief.md": brief("0041", "Sample invoice layout", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0041-sample-invoice-layout/A-page/brief.md": brief("0041/A", "Invoice page", "In Progress", "order: 1\n"),
+  "braids/0042-sample-help-pages/brief.md": brief("0042", "Sample help pages", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0042-sample-help-pages/A-index/brief.md": brief("0042/A", "Help index", "In Progress", "order: 1\n"),
   "braids/0008-sample-mail/brief.md": brief("0008", "Sample mail", "Done", "labels:\n  - tier:S\n"),
   "braids/0008-sample-mail/A-send/brief.md": brief("0008/A", "Send mail", "Done"),
   "braids/0008-sample-mail/A-send/report.md": "# Report\n\nSample report text.\n",
@@ -242,25 +249,30 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 
 /**
  * The demo's provider readings, as of `now`: Claude_Everix's session is down to its threshold (the three demo pauses name it, so it reads
- * paused), codex is fine and cursor can't be measured. The coordinator role sits on codex here, so the Queued line isn't held by Claude's limit (0162/D). Built by the same code as a real read; no cache file is touched.
+ * paused), codex is on pace, Claude_Side under, Claude_Backup over, Claude_Work far over (0135/B, src/board/demo-pace.ts) and cursor
+ * can't be measured. The coordinator role sits on codex here, so the Queued line isn't held by Claude's limit (0162/D). Built by the
+ * same code as a real read; no cache file is touched.
  */
-export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): LimitsView {
-  const window = (id: string, kind: WindowReading["kind"], label: string, used: number, resetMinutes: number): WindowReading => {
-    const threshold = DEFAULT_LIMITS[kind];
-    const thresholdLeft = DEFAULT_LIMITS[`${kind}Left`];
-    const leftPercent = leftOf(used);
-    return { id, kind, label, usedPercent: used, threshold, leftPercent, thresholdLeft, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: leftPercent <= thresholdLeft };
-  };
-  const checkedAt = new Date(now.getTime() - 20_000).toISOString();
-  const claude = [window("five_hour", "session", "Session", 98, 52), window("seven_day", "weekly", "Weekly", 72, 2 * 24 * 60 + 20 * 60), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 2 * 24 * 60 + 20 * 60)];
-  const codex = [window("five_hour", "session", "Session", 18, 150), window("seven_day", "weekly", "Weekly", 60, 70)];
+export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), mode: PaceMode = "on"): LimitsView {
+  const window = (id: string, kind: WindowReading["kind"], label: string, used: number, gone: number): WindowReading => demoWindow(id, kind, label, used, gone, now);
+  const checkedAt = new Date(now.getTime() - 3 * MIN).toISOString();
+  const limits = { ...DEFAULT_LIMITS, sessionLeft: DEMO_LEFT, weeklyLeft: DEMO_LEFT, session: 100 - DEMO_LEFT, weekly: 100 - DEMO_LEFT };
   const reading = (instanceId: string, roles: string[], models: string[], windows: WindowReading[]): ProviderReading => {
-    const over = windows.filter((w) => w.over);
-    const latest = over.at(0);
+    const latest = windows.find((w) => w.over);
     return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
   };
+  const pair = (session: readonly [number, number], weekly: readonly [number, number]): WindowReading[] => [window("five_hour", "session", "Session", ...session), window("seven_day", "weekly", "Weekly", ...weekly)];
+  const readings = {
+    paused: reading("Claude_Everix", ["worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], [...pair([98, 83], [72, 59]), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 59)]),
+    on: reading("codex", ["coordinator", "worker.task"], ["gpt-6-luna"], pair([25, 30], [38, 42])),
+    reset: reading("Claude_Side", ["worker.story"], ["claude-sonnet-5-5"], pair([4, 12], [2, 8])),
+    over: reading("Claude_Backup", ["worker.story"], ["claude-opus-5-5"], pair([30, 40], [54, 48])),
+    far: reading("Claude_Work", ["reviewer"], ["claude-sonnet-5-5"], pair([60, 55], [65, 50])),
+    // Its window has just reset after a pause: nothing used, and the slots restarted from the agents that resumed.
+    resumed: reading("Claude_Fresh", ["worker.task"], ["claude-sonnet-5-5"], pair([0, 0], [0, 0])),
+  };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
-  return buildView([reading("Claude_Everix", ["worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], claude), reading("codex", ["coordinator", "worker.task"], ["gpt-6-luna"], codex), cursor], DEFAULT_LIMITS, t3, pauses, now);
+  return { ...buildView([...Object.values(readings), cursor], limits, t3, pauses, now), pace: demoPace(readings, mode, now) };
 }
 
 /**
@@ -512,7 +524,7 @@ function demoPlanFiles(now: Date): PlanRead[] {
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | running", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
     planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
-    planOf("release-notes", "pm/release-notes", plan(["programme: release-notes", "title: Release notes", "goal: Release notes for every release", "thread: demo-pm-6", "state: running", "rows:", "  - P1 | - | Release notes page | planned"])),
+    planOf("release-notes", "pm/release-notes", plan(["programme: release-notes", "title: Release notes", "goal: Release notes for every release", "thread: demo-pm-6", "state: running", "rows:", "  - P1 | - | Release notes page | planned", "  - P2 | 0041 | Sample invoice layout | running", "  - P3 | 0042 | Sample help pages | running"])),
     planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done", `autonomy: free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady`], [`${now.toISOString().slice(0, 10)}: autonomy: none → free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady, by the user`])),
     planOf(
       "working-product",
@@ -641,7 +653,7 @@ export function apiPanelSignals(now: Date = new Date()): ReadSignals {
 
 /** `api`: braid check reports the strand of `API_PANEL_FILES` whose status it doesn't accept (0150). */
 export function apiProblems(): Problem[] {
-  return [{ key: "check", reason: "braid check reports 1 error (first: braids/0003-openapi-docs/A-spec/brief.md: status must be one of Outline, To Do, In Progress, Done; got: In Review)", todo: "run braid check and fix them" }];
+  return [{ key: "check", reason: `braid check reports 1 error (first: braids/0003-openapi-docs/A-spec/brief.md: status must be one of ${STATUSES.join(", ")}; got: In Review)`, todo: "run braid check and fix them" }];
 }
 
 /** `notes`: a project still on Backlog.md, with an incomplete BRAID.md. */

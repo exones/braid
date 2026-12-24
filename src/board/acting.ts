@@ -60,7 +60,8 @@ const leaseOf = (v: unknown): Lease | null => {
     : null;
 };
 
-function readLease(file: string): Lease | null {
+/** One lease file; null when missing or unreadable. */
+export function readLease(file: string): Lease | null {
   try {
     return leaseOf(JSON.parse(readFileSync(file, "utf8")));
   } catch {

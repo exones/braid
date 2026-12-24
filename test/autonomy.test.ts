@@ -36,9 +36,11 @@ function braid(cwd: string, ...args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd, env });
 }
 
+/** The line `braid new` prints when it can't reserve the number (0191/A), as in every scratch repository without a remote; its own tests are in reserve.test.ts. */
+const UNRESERVED = /^warning: number \d{4} isn't reserved on origin .*\n/m;
 function ok(cwd: string, ...args: string[]): string {
   const r = braid(cwd, ...args);
-  assert.equal(r.stderr, "", `braid ${args.join(" ")}`);
+  assert.equal(r.stderr.replace(UNRESERVED, ""), "", `braid ${args.join(" ")}`);
   assert.equal(r.status, 0, `braid ${args.join(" ")}`);
   return r.stdout;
 }

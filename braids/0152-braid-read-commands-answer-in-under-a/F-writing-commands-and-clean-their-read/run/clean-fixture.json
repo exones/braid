@@ -32,12 +32,12 @@
   },
   "builds": {
     "A": {
-      "cli": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA\\dist\\cli.js",
+      "cli": "~\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA\\dist\\cli.js",
       "version": "braid 0.2.0",
       "commit": ""
     },
     "A2": {
-      "cli": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA2\\dist\\cli.js",
+      "cli": "~\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA2\\dist\\cli.js",
       "version": "braid 0.2.0",
       "commit": ""
     },

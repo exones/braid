@@ -6,7 +6,7 @@ round 5/8 done, 12 commands still running
 round 6/8 done, 12 commands still running
 round 7/8 done, 12 commands still running
 round 8/8 done, 12 commands still running
-repo: C:\Users\exon\.braid\artifacts\braid\0152\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+repo: ~\.braid\artifacts\braid\0152\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
 builds: A=36431675, A2=36431675, B=6c01bf9d; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
 machine at start: CPU 17% busy, processes {"codex":2,"node":7,"claude":6}, free disk 284 GB; CPU per round: 15 21 5 14 25 46 24 27
 

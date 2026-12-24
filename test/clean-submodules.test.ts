@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -196,29 +197,33 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
   },
 ];
 
-// One fixture for the whole story, as each fixture costs several git runs: the kept cases in turn, a failed removal, then the removal.
-// The whole story is this one test with its subtests, so the runner's per-test limit counts all of them together: about a dozen `clean` runs over a fixture of several git repositories,
-// minutes on a loaded machine. It gets an hour of its own, not the default 15 minutes of one ordinary test.
-test("clean keeps a worktree with submodules while anything in it would be lost, then removes it and leaves other checkouts' submodules alone", { timeout: 3_600_000 }, async (t) => {
+// One test per group of cases, each with its own fixture: together they are about a dozen `clean` runs over several git repositories, minutes on a loaded machine,
+// which one test would have to fit into its single time limit.
+for (const [part, cases] of [kept.slice(0, 6), kept.slice(6)].entries()) {
+  test(`clean keeps a worktree with submodules while anything in it would be lost (${part + 1} of 2)`, async (t) => {
+    const { root, env, a, prs } = await withSubmodules();
+    for (const k of cases) {
+      await t.test(`kept: ${k.name}`, async () => {
+        const undo = k.make(a);
+        try {
+          const out = await cleanCommand(root, ["--yes"], src(prs), env);
+          assert.match(out, new RegExp(`skip 0001/A: .*${k.line.source}`));
+          assert.ok(existsSync(join(a, "lib", "nested", "nested.txt")), "nothing of it is removed");
+          assert.equal(gone(root, "braid/0001/A-first"), false);
+        } finally {
+          undo();
+        }
+      });
+    }
+  });
+}
+
+test("clean then removes the worktree with submodules and leaves other checkouts' submodules alone", async (t) => {
   const { root, env, a, c, prs } = await withSubmodules(true);
   const mainBefore = snapshot(root);
   const otherBefore = snapshot(c);
   const admin = join(root, ".git", "worktrees", "0001-A");
   assert.ok(existsSync(join(admin, "modules")), "the worktree's submodules keep their git dirs under .git/worktrees/0001-A/modules");
-
-  for (const k of kept) {
-    await t.test(`kept: ${k.name}`, async () => {
-      const undo = k.make(a);
-      try {
-        const out = await cleanCommand(root, ["--yes"], src(prs), env);
-        assert.match(out, new RegExp(`skip 0001/A: .*${k.line.source}`));
-        assert.ok(existsSync(join(a, "lib", "nested", "nested.txt")), "nothing of it is removed");
-        assert.equal(gone(root, "braid/0001/A-first"), false);
-      } finally {
-        undo();
-      }
-    });
-  }
 
   await t.test("the safe removal refuses the main checkout, the caller's checkout and a folder that is no worktree", () => {
     assert.deepEqual(removeWorktree(a, root), { removed: false, why: "it is the main checkout" });

@@ -1,6 +1,7 @@
 // 0180/A: a programme's hold is one switch, the `hold:` line of its plan on pm/<slug>: one commit, nothing on its braids, later braids and
 // sprinters held too; the lanes and the line before, during and after it; "only" and "first"; what the command refuses; Hold all as the
 // same switch one level up; the records from before 0180, and plans that can't be read. Each test has its own repository with a remote.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
@@ -18,6 +19,7 @@ const Store: any = await load("../../dist/braids/pauses.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
 const Q: any = await load("../../dist/commands/queue.js");
 const Start: any = await load("../../dist/commands/start.js");
+const Launch: any = await load("../../dist/commands/launch.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
@@ -547,6 +549,15 @@ test("braid start refuses a held braid with --force too, and names the way past 
   await assert.rejects(Start.startCommand(d.root, ["0002", "--force"], startSrc(d), {}), /0002 is held by Hold all \(restart\); nothing was started, with --force or without: braid release 0002 --only, or braid release --all$/);
 });
 
+test("a worker launch of a held, started braid in the line names the hold, not only the line (0187/C, ro45)", async () => {
+  const d = demo(BRAIDS, planText(BRAIDS, ["0010", "0012"]));
+  const launch = () => Launch.launchCommand(d.root, ["0010", "--role", "worker", "--thread", PM], { gh: d.gh });
+  await assert.rejects(launch(), /0010 has started and stands in the line of pm\/demo/, "without a hold the line's refusal applies");
+  holdDemo(d);
+  assert.ok(d.queue().includes("0010"), "still in the line under the hold");
+  await assert.rejects(launch(), /0010 is held with its programme pm\/demo \(usage pause\); nothing was started/);
+});
+
 test("diverged copies, one with a hold: line and the other only state: held, after a Go of a braid older than 0180: held", () => {
   const d = demo();
   // That Go stamped the programme as let go, on this machine only.
@@ -718,8 +729,8 @@ test("0182: a programme's release tells a Done braid's threads nothing and a nev
   const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
   assert.equal(to("co-0017"), "", "Done: nothing");
   assert.doesNotMatch(to(PM), /0017/);
-  assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/);
-  assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+  assert.match(to("co-0012"), /never started: start none of its items until your PM's or the user's Start\. Go on with any planning you were doing; otherwise end your turn\./);
+  assert.doesNotMatch(to("co-0012"), /Go on where you left off|Finish the current step/);
   assert.match(to("res-0012"), /Continue 0012 from your checkpoint/);
   assert.doesNotMatch(to("res-0012"), /never started/);
   assert.match(to("co-0010"), /hold is released/);
@@ -780,4 +791,24 @@ test("0182: releasing a braid whose old local record holds nothing only clears t
   const said = await Pauses.releaseCommand(d.root, ["10"], d.opts);
   assert.match(said, /0010 was not held/);
   assert.deepEqual([d.sends, line(), Store.loadPauses(d.root).pauses], [[], before, []]);
+});
+
+test("kkky(5): releasing everything or one braid tells a never started braid's coordinator to start nothing", async () => {
+  for (const body of [{ braid: "0012" }, { all: true }]) {
+    const d = demo();
+    if ("all" in body) {
+      Holds.holdAll(d.root, OPEN, H());
+    } else {
+      Holds.holdBraid(d.root, "0012", H());
+    }
+    const snapshot = t3(false);
+    await Holding.goAction(d.root, d.run, () => snapshot, () => at(5), d.gh)(body, async () => ({ braids: OPEN.map((id) => ({ id, lane: "Working", status: "Working" })), programmes: [] }));
+    const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
+    assert.match(to("co-0012"), /never started: start none of its items until your PM's or the user's Start\. Go on with any planning you were doing; otherwise end your turn\./, JSON.stringify(body));
+    assert.doesNotMatch(to("co-0012"), /Go on where you left off|Finish the current step/);
+    if ("all" in body) {
+      assert.doesNotMatch(to("co-0010"), /never started/);
+      assert.match(to("co-0010"), /hold is released/);
+    }
+  }
 });

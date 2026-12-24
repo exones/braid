@@ -212,6 +212,20 @@ test("continue how?: Only sends { braid, only }, Release … first sends { progr
   assert.ok(html.indexOf("<b>0233</b>") < html.indexOf("<b>0231</b>") && html.indexOf("<b>0231</b>") < html.indexOf("<b>0246</b>"), "0233 first, then the line in order");
   assert.match(html, /0240 stays held on its own/);
   assert.match(html, /aria-label="The line of revamp after the release"/);
+  assert.match(html, /may run, marked “may run despite the hold”/);
+  // A running braid (stopping in Working) just goes on: it is not in the PM's list.
+  const run = renderToStaticMarkup(app.ContinueChoices({ braid: braids.find((b: any) => b.id === "0229"), slug: "revamp", braids, rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(run, /The hold ends\. 0229, still running, just goes on; the PM takes the others in this order:/);
+  assert.match(run, /runs, marked “running despite the hold”/);
+  // A running braid with no line behind it: no empty list.
+  const only = renderToStaticMarkup(app.ContinueChoices({ braid: braids.find((b: any) => b.id === "0229"), slug: "revamp", braids: [braids.find((b: any) => b.id === "0229")], rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(only, /the PM takes nothing else: its line is empty\./);
+  assert.doesNotMatch(only, /<ol/);
+  assert.doesNotMatch(run, /this one|<b>0229<\/b> /);
+  // Nothing running: the sentence starts with a capital.
+  const idle = braids.filter((b: any) => b.id !== "0229");
+  const none = renderToStaticMarkup(app.ContinueChoices({ braid: idle.find((b: any) => b.id === "0233"), slug: "revamp", braids: idle, rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(none, /The hold ends\. The PM takes the others in this order:/);
 });
 
 test("continue how? is asked only under a programme's own hold, in Queued or stopping in Working; adding a braid to a held line doesn't ask", () => {
@@ -265,6 +279,11 @@ test("Release and Go all say what goes on, what stays held and who is told", () 
   ]);
 });
 
+test("the Hold all form counts every open braid it holds, and the working ones it tells", () => {
+  const view = { braids: ["0001", "0002"], open: ["0001", "0002", "0003", "0004", "0005"], under: [], threads: 3, held: ["0004"], on: null };
+  assert.equal(app.holdCounts(view), "5 open braids to hold · 2 working, told (3 threads) · already held: 1");
+});
+
 test("the marks: stopping for the hold, you can answer now, running despite the hold", () => {
   const stopping = wrap(h(app.SwitchMarks, { braid: card("0229", { lane: "In Progress", heldWith: heldWith("revamp", { stopping: true, holding: { answered: 1, total: 2 } }) }) }));
   assert.match(stopping, /Stopping for the hold/);
@@ -276,5 +295,9 @@ test("the marks: stopping for the hold, you can answer now, running despite the 
   const despite = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "In Progress", despite: { programme: "revamp", since: SINCE } }) }));
   assert.match(despite, /Running despite the hold/);
   assert.match(despite, /you chose “Only 0236” at \d\d:\d\d · the next hold of revamp stops it too/);
+  // Not started yet: nothing runs, so it may run.
+  const free = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "Queued", despite: { programme: "revamp", since: SINCE } }) }));
+  assert.match(free, /May run despite the hold/);
+  assert.doesNotMatch(free, /Running/);
   assert.equal(wrap(h(app.SwitchMarks, { braid: card("0001", { lane: "In Progress" }) })), "");
 });

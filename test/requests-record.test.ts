@@ -17,7 +17,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const R: any = await load("../dist/braids/requests.js");
 const B: any = await load("../dist/braids/gitbranch.js");
 const G: any = await load("../dist/braids/gitio.js");
-const { requestsCommand }: any = await load("../dist/commands/requests.js");
+const { askCommand, answerCommand, answerOrChange, requestsCommand, withdrawCommand }: any = await load("../dist/commands/requests.js");
 
 const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -336,4 +336,50 @@ test("with no Git identity the record is written as braid; a branch deleted on t
   }
   assert.equal(git(origin, "log", "-1", "--format=%an <%ae> %cn <%ce>", "braid-requests"), "braid <braid@localhost> braid <braid@localhost>");
   assert.equal(onOrigin(origin).length, 2);
+});
+
+// 0097/C: what a request command starts beyond its one write. Before, `ask` started 17 `git` processes here and `answer` 11.
+test("ask and answer start no git process they don't need", async (t) => {
+  const root = world(1).clones[0] as string;
+  mkdirSync(join(root, "braids", "0001-alpha"), { recursive: true });
+  writeFileSync(join(root, "braids", "0001-alpha", "brief.md"), "---\nid: '0001'\ntitle: \"A\"\nstatus: Working\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  R.openRequest(root, q("0001")); // the branch exists
+  // Opened by the writer alone, so this process has read no record of it, as `braid answer` in its own process hasn't.
+  const { handle } = R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }));
+  G.setReadRun(); // as the CLI runs both: a ref read holds until a command that may write
+  t.after(() => G.setReadRun(false));
+  const answer = await processes(() => answerCommand(root, root, [handle, "ok"]));
+  // The local read that resolves the handle (no fetch of its own), then the write; the unmoved branch's listing is read once.
+  assert.deepEqual(answer, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
+  // `fyi` only: the ordinary ask (its "blocks …" line reads far more) is pinned in process-budget.test.ts.
+  const ask = await processes(() => askCommand(root, ["0001", "Probe", "--kind", "fyi", "--context", "c", "--thread", "mcp:launch:aaaaaaaa11111111"]));
+  assert.deepEqual(ask, ONE_WRITE);
+});
+
+// 0194/B: a change reads the record, the braids, GitHub and T3 for its facts, and still starts what an answer does, one fetch in the write.
+test("changing an answer starts the git processes an answer starts", async (t) => {
+  const root = world(1).clones[0] as string;
+  mkdirSync(join(root, "braids", "0001-alpha"), { recursive: true });
+  writeFileSync(join(root, "braids", "0001-alpha", "brief.md"), "---\nid: '0001'\ntitle: \"A\"\nstatus: Working\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  const { code, handle } = R.openRequest(root, q("0001", { thread: "mcp:launch:aaaaaaaa11111111" }));
+  R.endRequest(root, code, { state: "answered", who: "user", text: "A" });
+  G.setReadRun();
+  t.after(() => G.setReadRun(false));
+  const none = () => ({ status: 1, stdout: "", stderr: "" });
+  const change = await processes(() => answerOrChange(root, root, [handle, "Up", "--change"], { env: {}, gh: none, t3: () => Promise.resolve(none()) }));
+  assert.deepEqual(change, ["for-each-ref", "ls-tree", "cat-file", "fetch", "for-each-ref", "cat-file", "var", "fast-import", "push", "update-ref"]);
+});
+
+// 0097/C: a full handle is resolved from the local record, which another clone may have left behind.
+test("a full handle over a stale local record: a closed request or wait is refused as closed, an unknown one is fetched", () => {
+  const [here, there] = world(2).clones as [string, string];
+  const asked = R.openRequest(there, q("0001"));
+  const wait = R.openRequest(there, q("0001", { to: "0004", doneWhen: "braid:0004" }));
+  B.fetchBranch(here, R.REQUESTS); // `here` has both as open
+  withdrawCommand(there, [wait.handle, "--why", "moved"]);
+  assert.throws(() => answerCommand(here, here, [wait.handle, "--ack"]), /is already withdrawn by/);
+  withdrawCommand(there, [asked.handle, "--why", "moved"]); // open in the record `here` just fetched
+  assert.throws(() => answerCommand(here, here, [asked.handle, "ok"]), /is already withdrawn by/);
+  const later = R.openRequest(there, q("0001", { at: "2026-11-23T11:00:00.000Z" })); // `here` hasn't seen it
+  assert.match(answerCommand(here, here, [later.handle, "ok"]), /answered by the user: ok/);
 });

@@ -1,5 +1,6 @@
 // 0150: one brief the board can't read doesn't blank the project: every other braid and strand keeps its lane, and each unreadable one is a
 // Needs You card with its reason. The "not ready" banner still lists the errors. Fixture repositories only.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -100,4 +101,66 @@ test("loadTree with keep keeps the stand-ins; without it the item is left out", 
   assert.deepEqual(kept[0].strands.map((s: any) => [s.letter, s.brief.title, s.unreadable !== undefined]), [["B", "B-bare", true]]);
   assert.equal(skipped.length, 1);
   assert.deepEqual(store.loadTree(tree, [], false)[0].strands, []);
+});
+
+test("ol1a: a strand unreadable in the working tree is not replaced by its braid branch's copy", async () => {
+  const w = world();
+  put(w.root, "braids/0003-x/brief.md", brief("0003", "To Do"));
+  put(w.root, "braids/0003-x/B-bad/brief.md", brief("0003/B", "Waiting"));
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "docs: a strand with a bad status");
+  git(w.root, "branch", "braid/0003-x");
+  git(w.root, "checkout", "-q", "braid/0003-x");
+  put(w.root, "braids/0003-x/B-bad/brief.md", brief("0003/B", "To Do"));
+  git(w.root, "commit", "-qam", "docs: good copy of the strand");
+  git(w.root, "checkout", "-q", "-");
+  const skipped: unknown[] = [];
+  const braids: any[] = (await load("../../dist/braids/branches.js")).loadLiveBraids(w.root, undefined, undefined, skipped, true);
+  const strand = braids.find((b) => b.number === "0003").strands.find((s: any) => s.letter === "B");
+  assert.ok(strand.unreadable !== undefined, "the stand-in stays; the branch's good copy doesn't replace it");
+  assert.equal(skipped.length, 1);
+});
+
+test("ol1a: an error that is not a FormatError still fails the read, with the stand-ins kept", () => {
+  const tree = {
+    source: null,
+    list: (dir: string) => (dir === "braids" ? [{ name: "0001-a", isDir: true }] : dir === "braids/0001-a" ? [{ name: "brief.md", isDir: false }] : []),
+    read: (): string | null => {
+      throw new Error("disk went away");
+    },
+  };
+  assert.throws(() => store.loadTree(tree, [], true), /disk went away/);
+  assert.throws(() => store.loadTree(tree, undefined, true), /disk went away/);
+});
+
+test("im93 and pvku: braid list --open shows an unreadable item as unreadable, and braid next never offers an unreadable strand", async () => {
+  const w = world();
+  broken(w.root);
+  const { listOpen }: any = await load("../../dist/commands/braids.js");
+  const { nextCommand }: any = await load("../../dist/commands/coordinate.js");
+  const text = (await listOpen(w.root, false, w.opts.gh, w.opts.t3)).stdout as string;
+  assert.match(text, /^0004 {2}unreadable /m);
+  assert.match(text, /^0005 {2}unreadable {2}Named braid/m);
+  assert.match(text, /^ {2}0003\/B {2}unreadable /m);
+  assert.doesNotMatch(text, /^000[45] {2}Planned/m);
+  assert.match(text, /^ {2}can't be read: .*status must be one of/m);
+  const next = await nextCommand(w.root, ["3"], w.opts);
+  assert.doesNotMatch(next, /0003\/B|0003\/D/, `next offers an unreadable strand: ${next}`);
+  assert.match(next, /0003\/A/);
+});
+
+test("1pd1: the unreadable warning says which tree it read", async () => {
+  const written: string[] = [];
+  const real = process.stderr.write.bind(process.stderr);
+  process.stderr.write = ((chunk: string) => (written.push(chunk), true)) as typeof process.stderr.write;
+  try {
+    store.resetUnreadableWarnings();
+    const error = new ((await load("../../dist/braids/frontmatter.js")).FormatError)("braids/0009-x/brief.md", "status must be one of Backlog, Planned");
+    store.warnUnreadable([error], null);
+    store.warnUnreadable([error], { branch: "origin/main", commit: "abc" });
+  } finally {
+    process.stderr.write = real;
+  }
+  assert.match(written[0] ?? "", /read from the working tree: braids\/0009-x;/);
+  assert.match(written[1] ?? "", /read from origin\/main: braids\/0009-x;/);
 });

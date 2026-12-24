@@ -26,6 +26,8 @@ const board = (await load("../../dist/commands/board.js")) as {
   startBoardWith(served: unknown, web: string, refreshMs?: number): Promise<{ url: string; close(): Promise<void> }>;
 };
 
+const { markerRows } = (await load("../../web/src/markerRows.ts")) as { markerRows(m: readonly { x: number; end: boolean; label: string }[]): number[] };
+
 const scratch = mkdtempSync(join(tmpdir(), "braid-metrics-page-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
@@ -124,6 +126,13 @@ test("By braid: rows split by role, a PM is its programme's row, and a row opens
   assert.equal(b.merged, 1);
   assert.ok(Math.abs(b.perStrand - b.effective) < 1e-9, "one strand merged: the braid's usage over one");
   assert.ok(b.cold > 0 && b.cold < 1);
+  // A T3 per-turn total adds usage but no cold share's denominator, as in `braid stats --metric cold`.
+  const db = openTrace(f.path);
+  db.prepare("INSERT INTO calls (id, source, granularity, session, thread, project, model, at, input, cache_read, cache_write_5m, output, context, gap_ms) VALUES ('turn1', 't3', 'turn', 's-t', 't-w', 'braid', 'claude-sonnet-5-5', ?, 100000, 0, 0, 1000, 0, NULL)").run(T0 + 8 * MIN);
+  db.close();
+  const withTurn = page.metricsView("prog-a", 7, f.home, NOW, { facts: FACTS }).braids.find((x: { key: string }) => x.key === "0001");
+  assert.ok(withTurn.effective > b.effective);
+  assert.ok(Math.abs(withTurn.cold - b.cold) < 1e-9, "the turn total is not in the denominator");
   assert.equal(v.braids.find((x: { key: string }) => x.key === "PM: prog-a").merged, null);
   const open = page.metricsDrill("prog-a", 7, "0001", null, f.home, NOW);
   assert.deepEqual(open.strands.map((s: { key: string }) => s.key).sort(), ["0001 (braid level)", "0001/A"]);
@@ -183,7 +192,7 @@ test("GET /api/metrics/trace and /drill read the trace database of the braid hom
   writeFileSync(join(fake, ".braid", "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   process.env["HOME"] = fake;
   process.env["USERPROFILE"] = fake;
-  const started = await board.startBoardWith(board.demoSources(), join(scratch, "no-web"), 60_000);
+  const started = await board.startBoardWith({ ...(board.demoSources() as object), sample: false }, join(scratch, "no-web"), 60_000);
   try {
     const t = (await (await fetch(`${started.url}api/metrics/trace?thread=t-c&day=2026-12-04`)).json()) as { calls: unknown[]; markers: unknown[] };
     assert.equal(t.calls.length, 10);
@@ -192,6 +201,19 @@ test("GET /api/metrics/trace and /drill read the trace database of the braid hom
     assert.ok(d.threads.length >= 0);
   } finally {
     await started.close();
+  }
+  // A demo board reads none of it: no trace call, thread title or programme of this machine reaches its page.
+  const demo = await board.startBoardWith(board.demoSources(), join(scratch, "no-web"), 60_000);
+  try {
+    const view = (await (await fetch(`${demo.url}api/metrics?days=90`)).json()) as { note: string; programmes: unknown[]; total: number };
+    assert.match(view.note, /demo board reads no trace data/);
+    assert.deepEqual([view.programmes, view.total], [[], 0]);
+    const t = (await (await fetch(`${demo.url}api/metrics/trace?thread=t-c&day=2026-12-04`)).json()) as { calls?: unknown[] };
+    assert.equal(t.calls, undefined);
+    const d = (await (await fetch(`${demo.url}api/metrics/drill?programme=prog-a&days=90&group=0001`)).json()) as { threads: unknown[] };
+    assert.deepEqual(d.threads, []);
+  } finally {
+    await demo.close();
     for (const [k, v] of Object.entries(had)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
@@ -213,4 +235,10 @@ test("the page-answer cache: a refresh replaces the entry the live ticks read, a
   assert.equal(kept(key, false, compute, t + 7_000), 2, "the next live tick reads the refreshed answer, not the old one");
   assert.equal(kept(key, false, compute, t + 6_000 + 19_999), 2, "still fresh at 19.999 s");
   assert.equal(kept(key, false, compute, t + 6_000 + 20_000), 3, "expired after 20 s");
+});
+
+test("close trace markers put their labels in rows of their own", () => {
+  const at = (x: number, label: string, end = false) => ({ x, end, label });
+  assert.deepEqual(markerRows([at(100, "handover"), at(105, "launch"), at(110, "compaction"), at(400, "handover")]), [0, 1, 2, 0]);
+  assert.deepEqual(markerRows([at(900, "handover"), at(960, "launch", true)]), [0, 1], "a label near the right edge runs leftwards");
 });

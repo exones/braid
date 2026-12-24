@@ -161,6 +161,14 @@ test("no task: status and restart say how to install one; restart --if-installed
   assert.deepEqual(fake.calls[2]?.args, ["/delete", "/tn", "braid board", "/f"]);
 });
 
+test("remove with the port still held removes the task and says a board is still running there", async () => {
+  const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+  const out = await svc.serviceCommand(["remove"], deps(fake, { free: false }));
+  assert.equal(out.code, 1);
+  assert.equal(out.stderr, "braid board service: removed the braid board task, but port 8765 is still held (a board started by hand?); stop that board yourself\n");
+  assert.deepEqual(fake.verbs(), ["/query", "/end", "/delete"]);
+});
+
 test("restart ends the task, waits for the port, runs it and names the version now running; a held port stops it", async () => {
   const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
   const out = await svc.serviceCommand(["restart", "--if-installed"], deps(fake));
@@ -377,4 +385,34 @@ test("the service log is made owner-only before anything is written, and says so
     throw new Error("icacls refused");
   })();
   assert.match(readFileSync(join(logHome, "board-8765.log"), "utf8"), /braid board: this log isn't owner-only: icacls refused\n/);
+});
+
+test("every subcommand refuses an argument it doesn't take, and -h and --help print the help, with no schtasks call", async () => {
+  for (const platform of ["win32", "linux"] as const) {
+    for (const sub of ["install", "remove", "stop", "start", "restart", "status"]) {
+      for (const flag of ["-h", "--help"]) {
+        const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+        const out = await svc.serviceCommand([sub, flag], deps(fake, { platform }));
+        assert.deepEqual([out.code, out.stderr, fake.calls.length], [0, "", 0], `${platform} ${sub} ${flag}`);
+        assert.match(out.stdout, /^usage: braid board service install/);
+      }
+      if (sub !== "install") {
+        for (const bad of [["--bogus"], ["now"], ...(sub === "remove" || sub === "status" ? [["--if-installed"]] : [["--if-installed", "--bogus"]])]) {
+          const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+          await assert.rejects(svc.serviceCommand([sub, ...bad], deps(fake, { platform })), /takes (no arguments|only --if-installed); got: /, `${platform} ${sub} ${bad.join(" ")}`);
+          assert.equal(fake.calls.length, 0);
+        }
+      }
+    }
+    if (platform === "win32") {
+      for (const bad of [["--bogus"], ["now"], ["--host", "--no-start"], ["--host", "--dry-run"], ["--host", "--if-installed"], ["--port", "--no-start"], ["--host", "--port", "8765"]]) {
+        const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+        await assert.rejects(svc.serviceCommand(["install", ...bad], deps(fake)), /takes only --port|--host needs an address|--port needs a port number/, `install ${bad.join(" ")}`);
+        assert.equal(fake.calls.length, 0);
+      }
+    }
+    for (const flag of ["-h", "--help"]) {
+      assert.equal((await svc.serviceCommand([flag], deps(fakeSchtasks(), { platform }))).code, 0);
+    }
+  }
 });

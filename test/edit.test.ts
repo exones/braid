@@ -14,6 +14,10 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 // Git and braid run with a home inside the scratch folder, so no real config is read or written.
 const home = join(scratch, "home");
 mkdirSync(home);
+// `braid log --thread` checks the id, and the sign-in is stored per user, not per home: `access: cli` asks neither the
+// secret store nor T3.
+mkdirSync(join(home, ".braid"));
+writeFileSync(join(home, ".braid", "t3.json"), '{ "access": "cli" }\n');
 // Without --thread `braid log` takes the thread T3 runs it in; the tests read the `user` log.
 delete process.env["T3CODE_THREAD_ID"];
 const env: NodeJS.ProcessEnv = {
@@ -37,10 +41,12 @@ function braid(cwd: string, args: readonly string[], input?: string) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd, env, ...(input === undefined ? {} : { input }) });
 }
 
+/** The line `braid new` prints when it can't reserve the number (0191/A), as in every scratch repository without a remote; its own tests are in reserve.test.ts. */
+const UNRESERVED = /^warning: number \d{4} isn't reserved on origin .*\n/m;
 /** Runs braid and expects exit 0; returns stdout. */
 function ok(cwd: string, ...args: string[]): string {
   const r = braid(cwd, args);
-  assert.equal(r.stderr, "", `braid ${args.join(" ")}`);
+  assert.equal(r.stderr.replace(UNRESERVED, ""), "", `braid ${args.join(" ")}`);
   assert.equal(r.status, 0);
   return r.stdout;
 }
@@ -255,13 +261,14 @@ test("a worktree whose folder is gone doesn't stop new", () => {
   assert.equal(noOpen(ok(root, "new", "Fine", "--no-fetch")), "Created 0001 braids/0001-fine\n");
 });
 
-test("a failed fetch stops new unless --no-fetch", () => {
+test("a failed fetch stops strand new unless --no-fetch; new goes on and says its number isn't reserved (0191/A)", () => {
   const root = repo();
   git(root, "remote", "add", "origin", join(scratch, "missing-remote"));
-  const r = braid(root, ["new", "X"]);
+  assert.equal(noOpen(ok(root, "new", "X")), "Created 0001 braids/0001-x\n");
+  const r = braid(root, ["strand", "new", "1", "Y"]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^error: git fetch failed.*--no-fetch/);
-  assert.equal(noOpen(ok(root, "new", "X", "--no-fetch")), "Created 0001 braids/0001-x\n");
+  assert.equal(ok(root, "strand", "new", "1", "Y", "--no-fetch"), "Created 0001/A braids/0001-x/A-y\n");
 });
 
 test("a folder that isn't a Git repository still gets numbers and letters", () => {
@@ -326,7 +333,7 @@ test("braid log creates and appends the thread file, stages it and never commits
   const env1 = { ...env, BRAID_NOW: "2026-11-13T14:05:30Z" };
   const run = (args: string[], input?: string) =>
     spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd: root, env: env1, ...(input === undefined ? {} : { input }) });
-  const thread = "mcp:launch:5d80964a34704ff9";
+  const thread = "mcp:launch:5d80964a-3470-4ff9-9abc-def012345678";
   let r = run(["log", "1/A", "--thread", thread, "first"]);
   assert.equal(r.stderr, "");
   assert.equal(r.stdout, "Logged 0001/A: braids/0001-logged/A-part/log-2026-11-13-5d80964a.md (staged, not committed)\n");
@@ -339,9 +346,9 @@ test("braid log creates and appends the thread file, stages it and never commits
     "## 2026-11-13 14:05Z\n\nfirst\n\n## 2026-11-14 09:00Z checkpoint\n\nline one\nline two\n",
   );
   assert.equal(run(["log", "0001", "note"]).status, 0);
-  assert.equal(run(["log", "0001", "--thread", "mcp:launch:7c1e22b0aaaa", "other"]).status, 0);
+  assert.equal(run(["log", "0001", "--thread", "mcp:launch:7c1e22b0-aaaa-4bbb-8ccc-def012345678", "other"]).status, 0);
   assert.equal(run(["log", "0001", "--thread", "mcp:2831f09b-f69a-4c1d-9a3e-000000000000", "uuid"]).status, 0);
-  assert.equal(run(["log", "0001", "--thread", "a1b2c3d4", "bare"]).status, 0);
+  assert.equal(run(["log", "0001", "--thread", "a1b2c3d4-0000-4000-8000-000000000000", "bare"]).status, 0);
   assert.ok(readdirSync(join(root, "braids/0001-logged")).includes("log-2026-11-14-user.md"));
   assert.equal(
     git(root, "status", "--porcelain"),

@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ test("a strand with an open PR: --merge merges the reviewed green head, records 
   const head = w.headOf("braid/0001/A-first");
   const logFile = join(w.root, "..", "entry.md");
   writeFileSync(logFile, "0001/A merged: PR #5.\n");
-  const out = await acceptCommand(w.root, ["0001/A", "--head", head.slice(0, 7), "--merge", "--review", "https://x/pr/5#c1", "--log", logFile, "--thread", "mcp:launch:abcdef0123"], w.opts);
+  const out = await acceptCommand(w.root, ["0001/A", "--head", head.slice(0, 7), "--merge", "--review", "https://x/pr/5#c1", "--log", logFile, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], w.opts);
   assert.match(out, new RegExp(`merged PR #5 at ${head}`));
   assert.match(out, new RegExp(`0001/A accepted at ${head}; Done from the merge\nlog entry on braid/0001-alpha in [0-9a-f]{40}`));
   assert.deepEqual(w.merges[0], ["pr", "merge", "5", "--merge", "--match-head-commit", head]);
@@ -28,7 +29,7 @@ test("a strand with an open PR: --merge merges the reviewed green head, records 
   assert.equal(git(w.root, "--git-dir", w.remote, "log", "-2", "--format=%s", "braid-requests"), "docs(record): 0001/A done\ndocs(record): 0001/A accepted");
   const logText = w.show("braid/0001-alpha", logName);
   assert.match(logText, /0001\/A merged: PR #5\./);
-  const line = `Accepted: 0001/A at ${head.slice(0, 7)}; review: https://x/pr/5#c1; coordinator thread mcp:launch:abcdef0123.`;
+  const line = `Accepted: 0001/A at ${head.slice(0, 7)}; review: https://x/pr/5#c1; coordinator thread mcp:launch:abcdef01-2345-4678-9abc-def012345678.`;
   assert.ok(logText.includes(line), logText);
   assert.deepEqual(w.comments, [`5: ${line}`]);
   // The strand's own branch never got a Done commit.
@@ -105,7 +106,7 @@ test("a strand merged in GitHub's UI and never accepted is Done with no accept h
   const logFile = join(w.root, "..", "entry.md");
   writeFileSync(logFile, "0001/A merged in the UI.\n");
   const tip0 = w.headOf("braid/0001-alpha");
-  const out = await acceptCommand(w.root, ["0001/A", "--log", logFile, "--thread", "mcp:launch:abcdef0123"], w.opts);
+  const out = await acceptCommand(w.root, ["0001/A", "--log", logFile, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], w.opts);
   assert.match(out, /0001\/A accepted at [0-9a-f]{40}; Done from the merge of PR #5\nlog entry on braid\/0001-alpha/);
   assert.notEqual(w.headOf("braid/0001-alpha"), tip0);
   // The pull brought the strand's own work in too.
@@ -121,7 +122,7 @@ test("an open strand PR with --merge --log is refused before the merge when this
   const head = w.headOf("braid/0001/A-first");
   const logFile = join(w.root, "..", "entry.md");
   writeFileSync(logFile, "entry\n");
-  const args = ["0001/A", "--head", head, "--merge", "--log", logFile, "--thread", "mcp:launch:abcdef0123"];
+  const args = ["0001/A", "--head", head, "--merge", "--log", logFile, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"];
   git(w.root, "checkout", "-q", "main");
   await assert.rejects(acceptCommand(w.root, args, w.opts), /this checkout is on main, not the braid branch braid\/0001-alpha/);
   git(w.root, "checkout", "-q", "braid/0001-alpha");
@@ -136,7 +137,7 @@ test("a merged strand's log entry needs the braid branch checked out and no unco
   w.opts.gh(w.root, ["pr", "merge", "5", "--merge", "--match-head-commit", w.headOf("braid/0001/A-first")]);
   const logFile = join(w.root, "..", "entry.md");
   writeFileSync(logFile, "entry\n");
-  const args = ["0001/A", "--log", logFile, "--thread", "mcp:launch:abcdef0123"];
+  const args = ["0001/A", "--log", logFile, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"];
   git(w.root, "checkout", "-q", "main");
   await assert.rejects(acceptCommand(w.root, args, w.opts), /this checkout is on main, not the braid branch braid\/0001-alpha/);
   git(w.root, "checkout", "-q", "braid/0001-alpha");
@@ -149,7 +150,7 @@ test("a merged strand's log entry needs the braid branch checked out and no unco
 test("--merge --preset: a strand merges under steady, and the merge is the same one --merge makes", async () => {
   const w = world("steady");
   const head = w.headOf("braid/0001/A-first");
-  const out = await acceptCommand(w.root, ["0001/A", "--head", head, "--merge", "--preset", "--thread", "mcp:launch:abcdef0123"], w.opts);
+  const out = await acceptCommand(w.root, ["0001/A", "--head", head, "--merge", "--preset", "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], w.opts);
   assert.match(out, new RegExp(`merged PR #5 at ${head}`));
   assert.deepEqual(w.merges[0], ["pr", "merge", "5", "--merge", "--match-head-commit", head]);
 });
@@ -229,7 +230,7 @@ test("accept --merge reads again while GitHub's mergeability is UNKNOWN, and mer
       w.prs[0]!.mergeable = "MERGEABLE";
     }
   };
-  const out = await acceptCommand(w.root, ["0001/A", "--head", head.slice(0, 7), "--merge", "--thread", "mcp:launch:abcdef0123"], { ...w.opts, sleep });
+  const out = await acceptCommand(w.root, ["0001/A", "--head", head.slice(0, 7), "--merge", "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], { ...w.opts, sleep });
   assert.equal(waits, 2);
   assert.match(out, new RegExp(`merged PR #5 at ${head}`));
 });
@@ -237,7 +238,7 @@ test("accept --merge reads again while GitHub's mergeability is UNKNOWN, and mer
 test("an accept without --review records the PR's link in the accepted event", async () => {
   const w = world();
   const head = w.headOf("braid/0002-story").slice(0, 7);
-  await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef0123"], w.opts);
+  await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"], w.opts);
   const events = JSON.parse(git(w.root, "--git-dir", w.remote, "show", "braid-requests:lifecycle/0002.json")).events as { kind: string; review?: string }[];
   assert.match(events.find((e) => e.kind === "accepted")?.review ?? "", /^reviewed by the coordinator on u\/6$/);
 });

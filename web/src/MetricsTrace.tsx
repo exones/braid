@@ -3,6 +3,7 @@
 // (the next call re-wrote the context); markers are hand-offs, fresh sessions, compactions.
 import { metricsHash, type MetricsRoute } from "../../src/board/route.ts";
 import { useDrill, useTrace, type Tick, type TraceCall, type TraceView } from "./api.ts";
+import { markerRows } from "./markerRows.ts";
 import { ThreadsTable } from "./MetricsBraids.tsx";
 import { Legend, axisLabel, clock, fmt, niceTicks, span, useTip } from "./MetricsKit.tsx";
 
@@ -27,8 +28,12 @@ function Trace({ trace, day }: { trace: TraceView; day: string }) {
   const costOf = (c: TraceCall) => c.parts[0] + c.parts[1] + c.parts[2] + c.parts[3];
   const aTicks = niceTicks(Math.max(...calls.map(costOf)));
   const aTop = aTicks[aTicks.length - 1] ?? 1;
-  const A_T = 26;
-  const A_B = 190;
+  const markers = trace.markers.filter((m) => m.at >= t0 && m.at <= t1).map((m) => ({ ...m, x: X(m.at), end: X(m.at) > R - 90 }));
+  const rows = markerRows(markers);
+  // Each further row of labels moves the chart down by a line.
+  const extra = Math.max(0, ...rows) * 18;
+  const A_T = 26 + extra;
+  const A_B = 190 + extra;
   const ya = (v: number) => A_B - ((A_B - A_T) * v) / aTop;
   const cTicks = niceTicks(Math.max(...calls.map((c) => c.context)));
   const cTop = cTicks[cTicks.length - 1] ?? 1;
@@ -53,7 +58,7 @@ function Trace({ trace, day }: { trace: TraceView; day: string }) {
     <div className="card" data-day={day}>
       <Legend label="Legend" items={[...PARTS.map(([name, colour]) => ({ name, colour })), { name: "Idle past the cache lifetime", colour: "var(--crit)" }]} />
       <div className="scroll">
-        <svg viewBox={`0 0 ${W} 215`} role="img" aria-label="Effective cost per call" onPointerDown={tip.clear} onPointerLeave={tip.clear}>
+        <svg viewBox={`0 0 ${W} ${215 + extra}`} role="img" aria-label="Effective cost per call" onPointerDown={tip.clear} onPointerLeave={tip.clear}>
           {aTicks.map((v) => (
             <g key={v}>
               <line x1={L} x2={R} y1={ya(v)} y2={ya(v)} style={{ stroke: v === 0 ? "var(--axis)" : "var(--grid)" }} />
@@ -83,10 +88,10 @@ function Trace({ trace, day }: { trace: TraceView; day: string }) {
               </g>
             );
           })}
-          {trace.markers.filter((m) => m.at >= t0 && m.at <= t1).map((m, i) => (
+          {markers.map((m, i) => (
             <g key={`${m.at}-${m.label}`} data-marker={m.label}>
-              <line x1={X(m.at)} x2={X(m.at)} y1={A_T - 8} y2={A_B} style={{ stroke: "var(--ink2)", strokeDasharray: "3 3" }} />
-              <text x={X(m.at)} y={A_T - 12 - (i % 2) * 0} textAnchor={X(m.at) > R - 90 ? "end" : "middle"}>▼ {m.label}</text>
+              <line x1={m.x} x2={m.x} y1={A_T - 8 - (rows[i] ?? 0) * 18} y2={A_B} style={{ stroke: "var(--ink2)", strokeDasharray: "3 3" }} />
+              <text x={m.x} y={A_T - 12 - (rows[i] ?? 0) * 18} textAnchor={m.end ? "end" : "start"}>▼ {m.label}</text>
             </g>
           ))}
           {axis(A_B)}

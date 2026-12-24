@@ -83,6 +83,8 @@ test("an event's item and thread are ids read from the arguments, never text", (
 function home(on: boolean): { home: string; env: NodeJS.ProcessEnv; db: string } {
   const base = mkdtempSync(join(scratch, "h-"));
   mkdirSync(join(base, ".braid"), { recursive: true });
+  // The sign-in is stored per user, not per home: `access: cli` keeps a `--thread` check off the secret store and T3.
+  writeFileSync(join(base, ".braid", "t3.json"), '{ "access": "cli" }\n');
   const db = join(base, ".braid", "trace.sqlite");
   if (on) {
     writeFileSync(join(base, ".braid", "trace.json"), JSON.stringify({ enabled: true, path: db, keepDays: 180, since: "2026-12-01T00:00:00.000Z" }));

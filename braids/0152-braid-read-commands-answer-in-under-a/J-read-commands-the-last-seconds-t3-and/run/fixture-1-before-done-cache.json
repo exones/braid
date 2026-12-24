@@ -9,7 +9,7 @@
     "git": "git version 2.55.0.windows.3"
   },
   "repo": {
-    "path": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\fx\\repo",
+    "path": "~\\.braid\\artifacts\\braid\\0152\\fx\\repo",
     "head": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
     "branches": {
       "main": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
@@ -32,12 +32,12 @@
   },
   "builds": {
     "A": {
-      "cli": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
+      "cli": "~\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
       "version": "braid 0.2.0",
       "commit": "36431675"
     },
     "A2": {
-      "cli": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
+      "cli": "~\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
       "version": "braid 0.2.0",
       "commit": "36431675"
     },

@@ -5,6 +5,7 @@ import { markNoChange } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
 import { threadShort } from "../braids/logs.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
@@ -17,7 +18,9 @@ import { readPlans, readPlansSync } from "../board/plans.js";
 import { pauseView, statusLine } from "../board/pause.js";
 import { resumePauses, type ResumeItem } from "../board/resume.js";
 import { readSignals } from "../board/signals.js";
-import { readT3, runT3, type T3Runner } from "../board/t3.js";
+import { runT3, type T3, type T3Runner } from "../board/t3.js";
+import type { SignIn } from "../t3/live.js";
+import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { titleRepoName } from "../braids/title.js";
 import { live } from "./braids.js";
 import { UsageError } from "./usage-error.js";
@@ -33,7 +36,14 @@ export interface PauseOptions {
   /** T3's caches folder; defaults to `$T3CODE_HOME/caches`, else `~/.t3/caches`. */
   readonly caches?: string;
   readonly now?: Date;
+  /** Where the machine thresholds are read (`~/.braid` unless given). */
+  readonly home?: string;
+  /** The sign-in the T3 read tries first (0097/A); absent: the stored one, unless `t3` is given; null: none. */
+  readonly signIn?: SignIn | null;
 }
+
+/** The T3 read of a pause command: over the sign-in first, then the `t3` command line. */
+const snapshot = (root: string, options: PauseOptions): Promise<T3> => readSnapshot(root, { ...(options.t3 === undefined ? {} : { run: options.t3 }), signIn: defaultSignIn(options.signIn, options.t3) });
 
 const PAUSE_USAGE = "usage: braid pause <number> --provider <instanceId> --thread <id> [--window <id>] [--until <iso time>] [--task <scheduled task id>] [--by coordinator|pm|board]  (without --until, with --window too, refused unless braid limits says pause)\n   or: braid pause <number> --hold \"<words>\" --thread <id> [--waits-for \"<what>\"] [--by user|pm|coordinator]  (a deliberate hold: no provider, no resume time)\n   or: braid pause --programme <slug> --hold \"<words>\" [--waits-for \"<what>\"] [--thread <id>] [--by pm|user]  (the programme's one hold: the hold: line of its plan on pm/<slug>, over every open braid of it, later ones too)";
 const RESUME_USAGE = "usage: braid resume <number> [--limit]  (--limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text)\n   or: braid resume --limit --all  (every board pause of the repository; a PM-run braid's PM is asked)\n   or: braid resume --programme <slug> [--first <number>]  (ends the programme's hold; a braid's own hold stays)";
@@ -57,7 +67,7 @@ function reading(root: string, provider: string, options: PauseOptions, now: Dat
     if (lines.length === 0) {
       throw new UsageError(`BRAID.md models names no provider ${provider}`);
     }
-    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, readLimits(root), now);
+    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, limitsHere(root, options.home), now);
   } catch (error) {
     if (error instanceof LimitsError) {
       throw new UsageError(error.message);
@@ -263,7 +273,7 @@ export async function pauseAllCommand(root: string, args: readonly string[], opt
   const read = await readInputs({
     braids: () => loadLiveBraids(root),
     github: () => readGithub(root, options.gh ?? runGh, 0),
-    t3: () => readT3(root, { run: options.t3 ?? runT3 }),
+    t3: () => snapshot(root, options),
     signals: (github) => readSignals(root, github),
     plans: () => readPlans(root),
     start: () => readStartContext(root),
@@ -294,7 +304,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   readablePauses(root);
   const run = options.t3 ?? runT3;
   // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
-  const t3 = await readT3(root, { run });
+  const t3 = await snapshot(root, options);
   const now = options.now ?? new Date();
   const braids = live(root, loadKnownBraids(root), options.gh ?? runGh).filter((b) => !finished(b.brief.status)).map((b) => b.number);
   // Who is held by it now, with whom the board told: a braid added after it has no record of its own.
@@ -395,7 +405,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   if (only) {
     const out = letOnly(root, braid, now, options.gh);
     gone = out.gone;
-    said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} stays held, until its next hold\n${out.next}`;
+    said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} ${out.programme !== null && out.all ? "stay" : "stays"} held, until its next hold\n${out.next}`;
   } else {
     // Whether anything holds it: an outdated local record holds nothing, so clearing it sends no text and moves nothing in the line.
     const held = holdsAt(root, readPlansSync(root), [braid], now).has(braid);
@@ -421,7 +431,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
   }
   // T3 is read only when a hold went: the go texts also reach each braid's coordinator, as T3 names it (its read doesn't look at holds).
   const run = options.t3 ?? runT3;
-  const t3 = await readT3(root, { run });
+  const t3 = await snapshot(root, options);
   const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, ...(only ? [[]] : []));
   return noGo(sent, `${said}${sentLines(sent)}`);
 }
@@ -443,7 +453,7 @@ async function releaseProgrammeCommand(root: string, slug: string, first: string
   readablePauses(root);
   const run = options.t3 ?? runT3;
   // Read before the release: a braid whose agents still run leaves the line and stays Working.
-  const t3 = await readT3(root, { run });
+  const t3 = await snapshot(root, options);
   const out = releaseProgramme(root, slug, { t3, first: front, gh: options.gh, now: options.now ?? new Date() });
   if (out === null) {
     if (front !== undefined) {

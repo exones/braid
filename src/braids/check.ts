@@ -33,7 +33,7 @@ function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: str
     return null;
   }
   if (isChecked(id, proofsFrom)) {
-    errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line: "${box}" ${checkedFrom(proofsFrom)}`));
+    errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line (indent it two spaces: "  Proof: <how it is proved>"): "${box}" ${checkedFrom(proofsFrom)}`));
   }
   const report = reportChecked && isImpactChecked(id, proofsFrom) ? tree.read(`${dir}/report.md`) : null;
   const impact = report === null ? null : impactProblem(report);
@@ -101,6 +101,7 @@ export function checkBraids(
   }
   const numbers = new Map<string, string>();
   const statuses: Checked[] = [];
+  const folders: string[] = [];
   for (const { name: entry, isDir } of tree.list("braids")) {
     const dir = `braids/${entry}`;
     if (!isDir) {
@@ -112,6 +113,7 @@ export function checkBraids(
       continue;
     }
     const number = match[1] ?? "";
+    folders.push(entry);
     const other = numbers.get(number);
     if (other !== undefined) {
       errors.push(`${dir}: braid number ${number} is also used by ${other}`);
@@ -148,7 +150,7 @@ export function checkBraids(
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...(record ? reservedElsewhere(root, folders) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
 }
 
 /**
@@ -183,6 +185,19 @@ function doneNotCarried(root: string, briefs: readonly Checked[]): string[] {
       return [];
     }
     return [`${name}: status Done, but the record on braid-requests has no Done for ${id}: if its PR merged, braid edit ${id} --status Done records it; a finished item without a merge is dropped (braid drop ${id} --why "<reason>")`];
+  });
+}
+
+/**
+ * A braid folder whose number `braid new` reserved for another folder (0191/A): it was taken without a reservation (offline, `--no-fetch`),
+ * and someone else got the same number. A number with no reservation, as all from before 0191, isn't judged.
+ */
+function reservedElsewhere(root: string, folders: readonly string[]): string[] {
+  const life = loadLifecycle(root);
+  return folders.flatMap((folder) => {
+    const number = folder.slice(0, 4);
+    const holders = (life.get(number)?.events ?? []).flatMap((e) => (e.kind === "reserved" ? [e.folder] : []));
+    return holders.length === 0 || holders.includes(folder) ? [] : [`braids/${folder}: braid number ${number} is reserved on braid-requests for ${holders.join(", ")}: one of the two needs another number before both merge`];
   });
 }
 

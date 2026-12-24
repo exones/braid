@@ -1,7 +1,7 @@
 // The Questions panel (docs/board.md, "The Questions panel"), between the programmes and the lanes (0183/B), its width dragged
 // at its right edge: every active open question of the shown projects, each answered in place; then the folded Not active
 // group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, type QuestionGroup } from "../../src/board/question-list.ts";
 import { KEY_STEP, QUESTIONS_FIRST, QUESTIONS_MIN, SHIFT_STEP, TWO_LINES_BELOW, keyWidth } from "../../src/board/widths.ts";
@@ -11,9 +11,10 @@ import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts"
 import { ANSWER_MAX } from "./api.ts";
 import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { submit } from "./sends.ts";
-import { openedAfter, sendKey, type After, type Closed } from "../../src/board/sends.ts";
+import { boxText, openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
+import { clock } from "../../src/board/time.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme, useRemembered } from "./App.tsx";
 import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Snooze.tsx";
@@ -25,7 +26,15 @@ const keyOf = (q: { readonly project: string; readonly code: string }): string =
 /** `35m` as "35 min", `2h` as "2 h", `3d` as "3 d". */
 const waitText = (age: string): string => `${age.slice(0, -1)} ${age.endsWith("m") ? "min" : age.slice(-1)}`;
 
-const when = (at: string): string => new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (at: string): string => clock(at, new Date());
+
+/** By project: what its questions say while the latest read of it failed (question-list.ts, `staleReadNote`); the app provides it. */
+export const StaleReadsContext = createContext<ReadonlyMap<string, string>>(new Map());
+
+/** The mark of a question from a stale read: the same dashed edge as its cards, and how old the read is. */
+function StaleNote({ note }: { note: string | undefined }) {
+  return note === undefined ? null : <div data-stale-read className="text-[11.5px] font-semibold text-red-700">⚠ {note}</div>;
+}
 
 /** What Decided says of each closed request, by `project/handle`, for the line of a send whose request left the list. */
 export const closedOf = (decided: readonly TaggedDecided[]): ReadonlyMap<string, Closed> => new Map(decided.map((d) => [sendKey(d.project, d.handle), d]));
@@ -165,6 +174,7 @@ function BlocksBadge({ q }: { q: TaggedQuestion }) {
 function Line({ q, onOpen, pinned, twoLines, refresh }: { q: TaggedQuestion; onOpen: () => void; pinned: boolean; twoLines: boolean; refresh: () => void }) {
   const tone = q.escalated !== null ? "border-l-red-600" : q.t3 ? "border-l-sky-700" : q.rank === "look" ? "border-l-slate-400" : "border-l-amber-500";
   const kind = q.t3 ? "T3" : kindWord(q.kind === "look" ? "look" : q.act);
+  const stale = useContext(StaleReadsContext).get(q.project);
   return (
     <div
       role="button"
@@ -178,7 +188,7 @@ function Line({ q, onOpen, pinned, twoLines, refresh }: { q: TaggedQuestion; onO
           onOpen();
         }
       }}
-      className={`mb-1 cursor-pointer rounded-md border border-l-[3px] border-slate-200 bg-white px-2 py-1 hover:border-blue-600 max-md:px-2.5 max-md:py-2 ${tone}`}
+      className={`mb-1 cursor-pointer rounded-md border border-l-[3px] border-slate-200 bg-white px-2 py-1 hover:border-blue-600 max-md:px-2.5 max-md:py-2 ${tone} ${stale === undefined ? "" : "border-dashed"}`}
     >
       <div className="flex items-start gap-1.5">
         <span aria-hidden className="mt-1 flex-none text-[10px] text-slate-400">▸</span>
@@ -200,6 +210,7 @@ function Line({ q, onOpen, pinned, twoLines, refresh }: { q: TaggedQuestion; onO
       {aboutLine(q) !== null && <div data-about className="ml-4 text-[11.5px] text-slate-500">{aboutLine(q)}</div>}
       {q.inactive !== null && q.snoozed == null && <div data-inactive className="ml-4 text-[11.5px] text-violet-800">{q.inactive.note}</div>}
       <SnoozedLine q={q} refresh={refresh} />
+      <div className="ml-4 empty:hidden"><StaleNote note={stale} /></div>
       {pinned && (
         <div className="ml-4 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500">
           {q.escalated !== null && <span className="font-semibold text-red-700">⚠ escalated</span>}
@@ -229,12 +240,17 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
  * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
-function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
+export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
   const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
   const [context, setContext] = useState(true);
-  const [custom, setCustom] = useState(false);
-  const [typed, setTyped] = useState("");
+  // A refused answer stays in its box, also when the card opens again (before the refusal came, too) or the page was reloaded (0093/B).
+  // Both are null until the user acts on this card: what they typed or pressed since is never replaced.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const typed = boxText(draft, pending);
+  const custom = pressed ?? refusedText(pending) !== "";
   const box = useRef<HTMLDivElement>(null);
+  const stale = useContext(StaleReadsContext).get(q.project);
   // A block body: returning what scrollIntoView gives (a promise in newer Chrome) would make React call it as the cleanup.
   useEffect(() => {
     void box.current?.scrollIntoView({ block: "nearest" });
@@ -244,12 +260,15 @@ function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; on
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (typed.trim() !== "" && !busy) {
+      // The text sent again stays in the box while it goes.
+      setDraft(typed);
+      setPressed(true);
       onSend(typed);
     }
   };
   const placeholder = q.act === "do" ? "Say what you did, in one line" : q.act === "merge" ? "Or ask for changes, in one line" : "Your answer, in one line";
   return (
-    <div ref={box} data-question={q.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${q.escalated !== null ? "border-red-600" : "border-blue-600"}`}>
+    <div ref={box} data-question={q.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${q.escalated !== null ? "border-red-600" : "border-blue-600"} ${stale === undefined ? "" : "border-dashed"}`}>
       <Head q={q}>
         {q.back != null && q.snoozed == null && <BackMark />}
         {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
@@ -262,6 +281,7 @@ function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; on
       {q.inactive !== null && q.snoozed == null && <div className="mt-1 rounded bg-violet-50 px-2 py-0.5 text-xs text-violet-900">Not active: {q.inactive.note}. Out of the count until the braid runs.</div>}
       <SnoozedLine q={q} refresh={refresh} />
       <HeldNote q={q} />
+      <StaleNote note={stale} />
       {q.context !== null && (
         <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <button type="button" aria-expanded={context} onClick={() => setContext(!context)} className="block w-full cursor-pointer text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500 max-md:min-h-11">
@@ -283,13 +303,13 @@ function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; on
             value={typed}
             maxLength={ANSWER_MAX}
             placeholder={placeholder}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => setDraft(e.target.value)}
             className="min-w-0 flex-1 rounded-lg border border-blue-600 bg-white px-2.5 py-1.5 max-md:min-h-11"
           />
           <IconButton tip="Send" type="submit" disabled={busy || typed.trim() === ""} className="border-blue-600 bg-blue-600 text-white">
             {sending("text") ? <span className="block size-3 animate-spin rounded-full border-2 border-white border-t-transparent" /> : "➤"}
           </IconButton>
-          {q.options.length > 0 && <IconButton tip="Back to the options" onClick={() => setCustom(false)}>✕</IconButton>}
+          {q.options.length > 0 && <IconButton tip="Back to the options" onClick={() => setPressed(false)}>✕</IconButton>}
         </form>
       ) : (
         q.options.length > 0 && (
@@ -313,8 +333,8 @@ function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; on
       {!done && !q.t3 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} sending={sending("ack")} onClose={() => onDone("ack")} />}
-          {q.kind === "look" && !field && <AnswerButton onClick={() => setCustom(true)} disabled={busy} />}
-          {q.kind !== "look" && !field && <IconButton tip="Custom answer" disabled={busy} onClick={() => setCustom(true)}>✎</IconButton>}
+          {q.kind === "look" && !field && <AnswerButton onClick={() => setPressed(true)} disabled={busy} />}
+          {q.kind !== "look" && !field && <IconButton tip="Custom answer" disabled={busy} onClick={() => setPressed(true)}>✎</IconButton>}
           <span className="flex-1" />
           <CloseButton close="dismiss" handle={q.handle} disabled={busy} sending={sending("dismiss")} onClose={() => onDone("dismiss")} />
         </div>

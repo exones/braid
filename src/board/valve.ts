@@ -85,7 +85,7 @@ export function t3dbUsage(read: (since: Date, now: Date) => ReturnType<typeof re
   };
 }
 
-/** The valve's limits from BRAID.md's `limits:` block; throws on a bad value, naming the key. */
+/** The valve's limits from BRAID.md's `limits:` block; throws on a bad value, naming the key. Plain readLimits: these keys stay per project; only the session and weekly thresholds are machine-wide (0135). */
 export function valveLimits(root: string): ValveLimits {
   const l = readLimits(root);
   return { items: l.threadItems, context: l.handoffContext, idleMs: l.handoffIdle * 60_000 };

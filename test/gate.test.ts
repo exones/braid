@@ -1,13 +1,13 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-// `braid gate`: BRAID.md's gate with at most two at once on a machine (0077/D). Every run uses a temporary home.
+// `braid gate`: BRAID.md's gate with at most two at once on a machine (0077/D), or the command after `--` (0192). Every run uses a temporary home.
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
@@ -19,20 +19,40 @@ while (!existsSync("release")) await new Promise((r) => setTimeout(r, 20));
 process.exit(Number(readFileSync("release", "utf8")));
 `;
 
+// A light stand-in for a full suite: only sleeps, until `<machine>/open` exists and half a second more, and records when it ran.
+const SLEEPER = `import { existsSync, renameSync, writeFileSync } from "node:fs";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const start = Date.now();
+writeFileSync("ran-" + process.pid, "");
+while (!existsSync("../open")) await sleep(50);
+await sleep(500);
+writeFileSync("part-" + process.pid, JSON.stringify([start, Date.now()]));
+renameSync("part-" + process.pid, "ran-" + process.pid);
+`;
+
+// Prints the arguments it got and exits 5.
+const ECHO = `console.log(JSON.stringify(process.argv.slice(2)));
+process.exit(5);
+`;
+
 function machine(t: TestContext) {
   const base = mkdtempSync(join(tmpdir(), "braid-gate-"));
   const home = join(base, "home");
   const braid = join(home, ".braid");
   mkdirSync(braid, { recursive: true });
-  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, XDG_CONFIG_HOME: home };
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home, XDG_CONFIG_HOME: home };
   writeFileSync(join(base, "fake.mjs"), FAKE);
-  const children: ChildProcess[] = [];
+  writeFileSync(join(base, "sleeper.mjs"), SLEEPER);
+  writeFileSync(join(base, "echo.mjs"), ECHO);
+  const ended: Promise<unknown>[] = [];
   const projects: string[] = [];
   t.after(async () => {
+    writeFileSync(join(base, "open"), "");
     for (const dir of projects) {
       writeFileSync(join(dir, "release"), "0");
     }
-    await Promise.all(children.map((c) => (c.exitCode !== null || c.signalCode !== null ? null : new Promise((r) => c.on("close", r)))));
+    // Until the output closes: a command that outlives its killed braid gate still has to see `release`.
+    await Promise.all(ended);
     rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
   const project = (name: string, gate = "node ../fake.mjs"): string => {
@@ -42,18 +62,24 @@ function machine(t: TestContext) {
     projects.push(dir);
     return dir;
   };
-  const run = (cwd: string, ...args: string[]) => {
-    const child = spawn(process.execPath, [cli, "gate", ...args], { cwd, env });
-    children.push(child);
+  const node = (cwd: string, args: readonly string[]) => {
+    const child = spawn(process.execPath, args, { cwd, env });
     const out = { stdout: "", stderr: "" };
     child.stdout.on("data", (d: Buffer) => (out.stdout += d.toString()));
     child.stderr.on("data", (d: Buffer) => (out.stderr += d.toString()));
     const done = new Promise<number | null>((r) => child.on("close", r));
+    ended.push(done);
     return { child, out, done };
+  };
+  const run = (cwd: string, ...args: string[]) => node(cwd, [cli, "gate", ...args]);
+  // The same command with a shorter wait, which has no setting.
+  const runWaiting = (waitMs: number, cwd: string, ...args: string[]) => {
+    const module = pathToFileURL(fileURLToPath(new URL("../dist/commands/gate.js", import.meta.url))).href;
+    return node(cwd, ["--input-type=module", "-e", `process.exitCode = await (await import(${JSON.stringify(module)})).gateCommand(process.cwd(), ${JSON.stringify(args)}, ${JSON.stringify(braid)}, ${waitMs});`]);
   };
   const slot = (n: number): string => join(braid, `gate-${n}.lock`);
   const hold = (n: number, pid: number): void => writeFileSync(slot(n), JSON.stringify({ pid, project: `other${n}`, worktree: `/work/other${n}`, since: "2026-11-26T00:00:00.000Z" }));
-  return { project, run, slot, hold };
+  return { base, env, project, run, runWaiting, slot, hold };
 }
 
 async function until(what: string, met: () => boolean): Promise<void> {
@@ -65,6 +91,15 @@ async function until(what: string, met: () => boolean): Promise<void> {
 }
 
 const started = (dir: string): boolean => existsSync(join(dir, "started"));
+
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 test("two gates run at once, a third waits and says who holds the slots, and the exit code passes through", async (t) => {
   const m = machine(t);
@@ -129,14 +164,7 @@ test("a SIGTERM to braid gate ends the gate's processes and releases the slot", 
   assert.equal(await run.done, 143);
   assert.equal(existsSync(m.slot(1)), false);
   const gate = Number(readFileSync(join(dir, "started"), "utf8"));
-  await until("the gate's process to end", () => {
-    try {
-      process.kill(gate, 0);
-      return false;
-    } catch {
-      return true;
-    }
-  });
+  await until("the gate's process to end", () => !running(gate));
 });
 
 test("no gate in BRAID.md is a usage error that takes no slot", async (t) => {
@@ -171,4 +199,165 @@ test("the section form runs the worker gate, and --braid with braid: none runs n
   await until("the worker gate", () => started(dir));
   writeFileSync(join(dir, "release"), "0");
   assert.equal(await worker.done, 0);
+});
+
+test("six gates of two projects: at most two run at a time, the others name the holders, and all finish", async (t) => {
+  const m = machine(t);
+  const dirs = [m.project("a", "node ../sleeper.mjs"), m.project("b", "node ../sleeper.mjs")];
+  const runs = dirs.flatMap((dir) => [m.run(dir), m.run(dir), m.run(dir)]);
+  const ran = (): string[] => dirs.flatMap((dir) => readdirSync(dir).filter((f) => f.startsWith("ran-")).map((f) => join(dir, f)));
+  const waiting = () => runs.filter((r) => r.out.stderr.includes("waiting for one"));
+  // Nothing ends before `open` exists, so the waiting runs all see both holders.
+  await until("two gates running and four waiting", () => ran().length > 2 || (ran().length === 2 && waiting().length === 4));
+  const waited = waiting();
+  writeFileSync(join(m.base, "open"), "");
+  assert.deepEqual(await Promise.all(runs.map((r) => r.done)), [0, 0, 0, 0, 0, 0]);
+
+  const times = ran().map((f) => JSON.parse(readFileSync(f, "utf8")) as [number, number]);
+  assert.equal(times.length, 6);
+  const most = Math.max(...times.map(([at]) => times.filter(([from, to]) => from <= at && at < to).length));
+  assert.equal(most, 2, JSON.stringify(times));
+  assert.equal(waited.length, 4);
+  for (const r of waited) {
+    assert.equal(r.out.stderr.match(/^ {2}[ab] \(.+\) since 20\S+, pid \d+$/gm)?.length, 2, r.out.stderr);
+  }
+  assert.equal(existsSync(m.slot(1)), false);
+  assert.equal(existsSync(m.slot(2)), false);
+});
+
+test("a slot whose braid gate was killed stays held while its command runs, and frees when the command ends", async (t) => {
+  const m = machine(t);
+  const [a, b] = [m.project("a"), m.project("b", `node -e "process.exit(4)"`)];
+  m.hold(2, process.pid);
+  const killed = m.run(a);
+  await until("the gate", () => started(a) && readFileSync(join(a, "started"), "utf8") !== "");
+  await until("the command's id in the slot file", () => /"command":\d+/.test(readFileSync(m.slot(1), "utf8")));
+  const command = Number(readFileSync(join(a, "started"), "utf8"));
+  const gone = new Promise((r) => killed.child.on("exit", r));
+  killed.child.kill("SIGKILL");
+  await gone;
+  assert.equal(running(command), true, "the command outlives its braid gate");
+
+  const refused = m.run(b, "--no-wait");
+  assert.equal(await refused.done, 75, refused.out.stderr);
+  assert.match(refused.out.stderr, /^ {2}a \(.+\) since 20\S+, pid \d+ \(its command; its braid gate is gone\)$/m);
+
+  writeFileSync(join(a, "release"), "0");
+  await until("the command to end", () => !running(command));
+  const next = m.run(b);
+  assert.equal(await next.done, 4);
+  assert.equal(existsSync(m.slot(1)), false);
+});
+
+// The last one: every printable character Windows doesn't refuse.
+const ARGS = ["two words", "", "--", "-Tests", "--braid", "a.ts,b.ts", "k=v;w", "a&b|c>d<e", "&", "back\\slash\\", "(x)^!", Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("").replace(/["%]/g, "")];
+
+test("braid gate -- <command> runs that command under a slot and passes its arguments and exit code on", async (t) => {
+  const m = machine(t);
+  // No gate in BRAID.md: the command after -- needs none.
+  const dir = m.project("a", "");
+  const args = [...ARGS, ...(process.platform === "win32" ? [] : ["say \"hi\"", "one\ntwo", "100%PATH%"])];
+  const run = m.run(dir, "--", "node", "../echo.mjs", ...args);
+  assert.equal(await run.done, 5, run.out.stderr);
+  assert.deepEqual(JSON.parse(run.out.stdout), args);
+  assert.equal(existsSync(m.slot(1)), false);
+
+  // Also a program whose path is quoted, and one held slot is seen by the others.
+  const held = m.run(dir, "--", process.execPath, join(m.base, "fake.mjs"));
+  await until("the command", () => started(dir));
+  m.hold(2, process.pid);
+  const refused = m.run(dir, "--no-wait", "--", "node", "../echo.mjs");
+  assert.equal(await refused.done, 75);
+  assert.equal(refused.out.stdout, "");
+  writeFileSync(join(dir, "release"), "0");
+  assert.equal(await held.done, 0);
+});
+
+test("braid gate -- npm passes on spaces, commas and &", async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", "");
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ private: true, scripts: { echo: "node ../echo.mjs" } }));
+  const run = m.run(dir, "--", "npm", "run", "--silent", "echo", "--", "two words", "a.ts,b.ts", "-Tests", "a&b");
+  assert.equal(await run.done, 5, run.out.stderr);
+  assert.deepEqual(JSON.parse(run.out.stdout), ["two words", "a.ts,b.ts", "-Tests", "a&b"]);
+});
+
+test("a batch file that forwards its arguments gets them as given, and a command with a quote, a percent sign or a line break is refused", { skip: process.platform !== "win32" && "batch files are Windows'" }, async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", "");
+  mkdirSync(join(m.base, "my tools"));
+  const forward = join(m.base, "my tools", "forward.cmd");
+  writeFileSync(forward, '@node "%~dp0..\\echo.mjs" %*\r\n');
+  const run = m.run(dir, "--", forward, ...ARGS);
+  assert.equal(await run.done, 5, run.out.stderr);
+  assert.deepEqual(JSON.parse(run.out.stdout), ARGS);
+
+  const files = readdirSync(dir);
+  // With both slots held, only a refusal before the look for a slot exits 1.
+  m.hold(1, process.pid);
+  m.hold(2, process.pid);
+  const node = ["node", "../echo.mjs"];
+  const cases: [string, string[]][] = [
+    ["a double quote", [forward, 'q" & echo INJECTED> injected.txt & "']],
+    ["a double quote", [forward, 'x "y>injected.txt" z']],
+    ["a line break", [forward, "one\ntwo"]],
+    ["a line break", [...node, "one\rtwo"]],
+    ["a percent sign", [...node, "%OS:Windows=X%"]],
+    ["a percent sign", [...node, "%CMDCMDLINE:^=%", "^&mkdir pwndir"]],
+    ["a percent sign", [...node, "100%"]],
+    ["a percent sign", ["%ComSpec%", "/c", "ver"]],
+  ];
+  for (const [name, words] of cases) {
+    const refused = m.run(dir, "--no-wait", "--", ...words);
+    assert.equal(await refused.done, 1, JSON.stringify(words));
+    assert.ok(refused.out.stderr.includes(`the command has ${name}, which can't be passed on safely on Windows; nothing was run. Put the command in a script file`), refused.out.stderr);
+    assert.equal(refused.out.stdout, "");
+  }
+  assert.deepEqual(readdirSync(dir), files);
+});
+
+test("a failed look for a killed gate's command keeps the slot held, and isn't repeated at once", { skip: process.platform !== "win32" && "only Windows needs the look" }, async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", `node -e "process.exit(4)"`);
+  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  writeFileSync(m.slot(1), JSON.stringify({ pid: gone, command: gone, project: "other1", worktree: "/work/other1", since: "2026-11-26T00:00:00.000Z" }));
+  m.hold(2, process.pid);
+  // A powershell.exe that doesn't know the arguments and fails.
+  const bin = join(m.base, "bin");
+  mkdirSync(bin);
+  copyFileSync(join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "where.exe"), join(bin, "powershell.exe"));
+  m.env.PATH = `${bin}${delimiter}${process.env["PATH"] ?? ""}`;
+  const run = m.runWaiting(3000, dir);
+  await until("the waiting note", () => run.out.stderr.includes("waiting for one"));
+  // From here a second look would find the real one and take the slot.
+  rmSync(bin, { recursive: true, maxRetries: 10, retryDelay: 100 });
+  assert.equal(await run.done, 75, run.out.stderr);
+  // A new run asks anew: nothing is left running, so it takes the slot over.
+  assert.equal(await m.run(dir).done, 4);
+});
+
+test("the wait for a slot ends: exit 75, the holders named again, nothing started and no slot file changed", async (t) => {
+  const m = machine(t);
+  const dir = m.project("a");
+  m.hold(1, process.pid);
+  m.hold(2, process.pid);
+  const before = [1, 2].map((n) => readFileSync(m.slot(n), "utf8"));
+  const run = m.runWaiting(1200, dir, "--", "node", "../fake.mjs");
+  assert.equal(await run.done, 75);
+  assert.match(run.out.stderr, /waiting for one:\n {2}other1 .+\n {2}other2 .+\nbraid gate: no gate slot after 0\.02 minutes, so nothing was started; run the same command once more\. Still held by:\n {2}other1 .+\n {2}other2 .+\n$/);
+  assert.equal(started(dir), false);
+  assert.deepEqual([1, 2].map((n) => readFileSync(m.slot(n), "utf8")), before);
+});
+
+test("braid gate -- without a command, or with --braid, is a usage error that takes no slot", async (t) => {
+  const m = machine(t);
+  const dir = m.project("a");
+  for (const args of [["--"], ["--braid", "--", "node", "../echo.mjs"], ["npm", "test"]]) {
+    const run = m.run(dir, ...args);
+    assert.equal(await run.done, 1);
+    assert.match(run.out.stderr, /usage: braid gate/);
+    assert.equal(run.out.stdout, "");
+  }
+  assert.equal(started(dir), false);
+  assert.equal(existsSync(m.slot(1)), false);
 });

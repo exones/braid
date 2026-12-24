@@ -1,0 +1,295 @@
+{
+ "period": {
+  "from": "2026-12-05T23:00Z",
+  "to": "2026-12-22T13:29Z"
+ },
+ "check": {
+  "callsTotal": 96435,
+  "rawTotal": 16072277140,
+  "rawSumOfRoles": 16072277140
+ },
+ "split": {
+  "antigravity": {
+   "slottedRaw": 0,
+   "slottedEff": 0
+  },
+  "*": {
+   "slottedRaw": 0.51,
+   "slottedEff": 0.474
+  },
+  "claude": {
+   "slottedRaw": 0.501,
+   "slottedEff": 0.465
+  },
+  "cursor": {
+   "slottedRaw": 1,
+   "slottedEff": 1
+  }
+ },
+ "table": [
+  {
+   "provider": "*",
+   "role": "*",
+   "slotted": null,
+   "calls": 96435,
+   "raw": 16072277140,
+   "eff": 4025827017.3,
+   "out": 72323455,
+   "rawShare": 1,
+   "effShare": 1
+  },
+  {
+   "provider": "*",
+   "role": "worker",
+   "slotted": true,
+   "calls": 32803,
+   "raw": 6220627921,
+   "eff": 1306660499.1000001,
+   "out": 28717066,
+   "rawShare": 0.387,
+   "effShare": 0.3246
+  },
+  {
+   "provider": "*",
+   "role": "coordinator",
+   "slotted": false,
+   "calls": 21123,
+   "raw": 3626650407,
+   "eff": 1000259366.5666667,
+   "out": 13366599,
+   "rawShare": 0.2256,
+   "effShare": 0.2485
+  },
+  {
+   "provider": "*",
+   "role": "pm",
+   "slotted": false,
+   "calls": 16677,
+   "raw": 2939061478,
+   "eff": 721384711.5666667,
+   "out": 9792920,
+   "rawShare": 0.1829,
+   "effShare": 0.1792
+  },
+  {
+   "provider": "*",
+   "role": "reviewer",
+   "slotted": true,
+   "calls": 14922,
+   "raw": 1969171281,
+   "eff": 600077588.4333334,
+   "out": 14180485,
+   "rawShare": 0.1225,
+   "effShare": 0.1491
+  },
+  {
+   "provider": "*",
+   "role": "checker",
+   "slotted": false,
+   "calls": 4782,
+   "raw": 562216691,
+   "eff": 162703865.4666667,
+   "out": 2616090,
+   "rawShare": 0.035,
+   "effShare": 0.0404
+  },
+  {
+   "provider": "*",
+   "role": "unknown",
+   "slotted": false,
+   "calls": 2677,
+   "raw": 365772417,
+   "eff": 102283868.23333333,
+   "out": 1933504,
+   "rawShare": 0.0228,
+   "effShare": 0.0254
+  },
+  {
+   "provider": "*",
+   "role": "sprinter",
+   "slotted": false,
+   "calls": 2660,
+   "raw": 294759263,
+   "eff": 106868514.93333332,
+   "out": 1221592,
+   "rawShare": 0.0183,
+   "effShare": 0.0265
+  },
+  {
+   "provider": "*",
+   "role": "researcher",
+   "slotted": false,
+   "calls": 791,
+   "raw": 94017682,
+   "eff": 25588603.000000004,
+   "out": 495199,
+   "rawShare": 0.0058,
+   "effShare": 0.0064
+  },
+  {
+   "provider": "antigravity",
+   "role": "*",
+   "slotted": null,
+   "calls": 14,
+   "raw": 64032227,
+   "eff": 10332770.4,
+   "out": 299916,
+   "rawShare": 1,
+   "effShare": 1
+  },
+  {
+   "provider": "antigravity",
+   "role": "coordinator",
+   "slotted": false,
+   "calls": 4,
+   "raw": 41178330,
+   "eff": 6328590.5,
+   "out": 155087,
+   "rawShare": 0.6431,
+   "effShare": 0.6125
+  },
+  {
+   "provider": "antigravity",
+   "role": "pm",
+   "slotted": false,
+   "calls": 8,
+   "raw": 22741640,
+   "eff": 3921245.4,
+   "out": 144041,
+   "rawShare": 0.3552,
+   "effShare": 0.3795
+  },
+  {
+   "provider": "antigravity",
+   "role": "checker",
+   "slotted": false,
+   "calls": 2,
+   "raw": 112257,
+   "eff": 82934.5,
+   "out": 788,
+   "rawShare": 0.0018,
+   "effShare": 0.008
+  },
+  {
+   "provider": "claude",
+   "role": "*",
+   "slotted": null,
+   "calls": 96261,
+   "raw": 15659136439,
+   "eff": 3942028982.9000006,
+   "out": 68396302,
+   "rawShare": 1,
+   "effShare": 1
+  },
+  {
+   "provider": "claude",
+   "role": "worker",
+   "slotted": true,
+   "calls": 32803,
+   "raw": 6220627921,
+   "eff": 1306660499.1000001,
+   "out": 28717066,
+   "rawShare": 0.3973,
+   "effShare": 0.3315
+  },
+  {
+   "provider": "claude",
+   "role": "coordinator",
+   "slotted": false,
+   "calls": 21119,
+   "raw": 3585472077,
+   "eff": 993930776.0666667,
+   "out": 13211512,
+   "rawShare": 0.229,
+   "effShare": 0.2521
+  },
+  {
+   "provider": "claude",
+   "role": "pm",
+   "slotted": false,
+   "calls": 16669,
+   "raw": 2916319838,
+   "eff": 717463466.1666667,
+   "out": 9648879,
+   "rawShare": 0.1862,
+   "effShare": 0.182
+  },
+  {
+   "provider": "claude",
+   "role": "reviewer",
+   "slotted": true,
+   "calls": 14762,
+   "raw": 1620062807,
+   "eff": 526612324.4333334,
+   "out": 10553248,
+   "rawShare": 0.1035,
+   "effShare": 0.1336
+  },
+  {
+   "provider": "claude",
+   "role": "checker",
+   "slotted": false,
+   "calls": 4780,
+   "raw": 562104434,
+   "eff": 162620930.9666667,
+   "out": 2615302,
+   "rawShare": 0.0359,
+   "effShare": 0.0413
+  },
+  {
+   "provider": "claude",
+   "role": "unknown",
+   "slotted": false,
+   "calls": 2677,
+   "raw": 365772417,
+   "eff": 102283868.23333333,
+   "out": 1933504,
+   "rawShare": 0.0234,
+   "effShare": 0.0259
+  },
+  {
+   "provider": "claude",
+   "role": "sprinter",
+   "slotted": false,
+   "calls": 2660,
+   "raw": 294759263,
+   "eff": 106868514.93333332,
+   "out": 1221592,
+   "rawShare": 0.0188,
+   "effShare": 0.0271
+  },
+  {
+   "provider": "claude",
+   "role": "researcher",
+   "slotted": false,
+   "calls": 791,
+   "raw": 94017682,
+   "eff": 25588603.000000004,
+   "out": 495199,
+   "rawShare": 0.006,
+   "effShare": 0.0065
+  },
+  {
+   "provider": "cursor",
+   "role": "reviewer",
+   "slotted": true,
+   "calls": 160,
+   "raw": 349108474,
+   "eff": 73465264,
+   "out": 3627237,
+   "rawShare": 1,
+   "effShare": 1
+  },
+  {
+   "provider": "cursor",
+   "role": "*",
+   "slotted": null,
+   "calls": 160,
+   "raw": 349108474,
+   "eff": 73465264,
+   "out": 3627237,
+   "rawShare": 1,
+   "effShare": 1
+  }
+ ]
+}

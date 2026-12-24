@@ -2,6 +2,7 @@
 // tells its coordinator once, never for the coordinator's, the PM's or a Go's own move; a Go of a held braid keeps its place in the
 // line or puts a started one at the front (one commit), with Go texts that say so; a braid in no programme gets today's Go; a row
 // with no braid yet is a card of its own; the board's order writes a braid waiting outside the line into the line.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
@@ -23,6 +24,7 @@ const W: any = await load("../../dist/commands/waitfor.js");
 const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
 const HeldMoves: any = await load("../../dist/board/held-moves.js");
+const Board: any = await load("../../dist/commands/board.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -209,6 +211,21 @@ test("the coordinator of a started braid put back by the user gets one message; 
   Q.queueCommand(p.w.root, ["--order", "4,3,1"], p.opts);
   await tick();
   assert.deepEqual(p.sends.map((s) => s.thread), ["co-0004"]);
+});
+
+test("a Go that lands between the board's read of the plan and its look at the branch puts nobody \"back in the queue\" (gbx9)", async () => {
+  const p = programme();
+  const waker = Wake.lineCoordinatorWaker(p.run);
+  hold(p.w.root, "0004");
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  // The plan read before the Go; the waker runs after it, as it does after the other wakers' sends.
+  const stale = await seen(p);
+  await goAct(p, { braid: "0004" });
+  Q.unqueueCommand(p.w.root, ["3"], p.opts);
+  p.sends.length = 0;
+  await waker(stale, NOW, () => {});
+  await waker(await seen(p), NOW, () => {});
+  assert.deepEqual(p.sends, []);
 });
 
 test("a row with no braid is a card of its own at its place; the board's order moves it, and writes a braid waiting outside the line into the line", async () => {
@@ -446,4 +463,26 @@ test("a To backlog run by `braid backlog` names nobody in its texts; the board's
   await HeldMoves.backlogFromHeld(p.w.root, "0004", null, null, { t3: p.run, snapshot: snapshot(), data: await boardData(), gh: p.w.opts.gh });
   assert.match(textTo(p, "co-0004"), /^Backlog: braid 0004's hold is released and the braid went to the backlog\. Don't resume/);
   assert.match(textTo(p, PM), /^Backlog: braid 0004 went from the hold to the backlog/);
+});
+
+test("a queue write on this machine reaches a running board at once: it watches the pm refs, not only the braids folder", async () => {
+  const p = programme();
+  const gh = async () => ({ status: 0, stdout: "[]", stderr: "" });
+  const t3 = async () => ({ status: 1, stdout: "", stderr: "no t3" });
+  // Refreshed by the timer only after ten minutes: what shows before is the watcher's doing.
+  const { url, close } = await Board.startBoard(p.w.root, join(p.w.root, "no-web"), gh, t3, 600_000);
+  try {
+    const slot = async (): Promise<any> => ((await (await fetch(`${url}api/board`)).json()) as any).braids.find((b: any) => b.id === "0004")?.queue;
+    assert.ok(!(await slot()));
+    Q.queueCommand(p.w.root, ["4"], p.opts);
+    const until = Date.now() + 20_000;
+    let now = await slot();
+    while (!now && Date.now() < until) {
+      await new Promise((done) => setTimeout(done, 100));
+      now = await slot();
+    }
+    assert.equal(now?.place, 1);
+  } finally {
+    await close();
+  }
 });

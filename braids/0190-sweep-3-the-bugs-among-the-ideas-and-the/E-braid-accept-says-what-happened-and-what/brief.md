@@ -1,0 +1,54 @@
+---
+id: '0190/E'
+title: "braid accept says what happened and what to do next"
+status: Planned
+labels: ["kind:task", "tier:M"]
+dependencies: []
+order: 50
+---
+
+## Goal
+
+When accept refuses or fails, it names the PR's head, the step that failed after a merge and the command that finishes it, a PR stuck in a GitHub stack, and a story already merged but missing locally.
+
+Expected size: 4 entries, about 7.5 h of work by triage.md's estimates.
+
+## Start here
+
+- `braids/0190-sweep-3-the-bugs-among-the-ideas-and-the/triage.md`: the rows with verdict `fix -> 0190/E`, each with what is wrong, where, and the shape of the fix.
+- `braid inbox show <id>` for each entry's full text (once taken, `braid inbox --all` finds them). For an id with a part number, only that part is this strand's.
+
+## Change
+
+- 2026-12-17-rkem, The accept refusal doesn't show the PR's head (0.5h): `src/commands/done.ts`
+- 2026-12-22-lkh2(1), accept fails without explanation after merging (3h): `src/commands/done.ts`
+- 2026-12-21-8r3c(2), accept explains a PR stuck in a stack (2h): `src/commands/done.ts`
+- 2026-12-20-j456, accept can't find a merged story missing locally (2h): `src/commands/coordinate.ts`
+- One commit per entry or per group of related ones, its message naming the ids.
+- Shared: `read` in src/commands/coordinate.ts, used by accept, status, next and launch.
+
+## Already decided
+
+- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: its strands changed src/commands/done.ts.
+- See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
+- No check is loosened: every refusal stays a refusal. The options for named open boxes, an accepted red check and squash are on the user's list (5mdn, ncxm, z4it).
+- lkh2(1): a rerun with --log writes a missing log entry once and never a second one.
+- j456 is inferred from code: reproduce it in a test first; the fallback reads main on origin, as `braidOf` in src/commands/requests.ts does.
+- 0097/B (braid clean ends in seconds) changes src/commands/coordinate.ts too: keep that hunk small.
+
+## Out of scope
+
+- Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
+
+## Completion
+
+- [ ] Each listed entry is fixed, or the report says why not and where it goes
+  Proof: report.md maps all 4 ids to a commit, or to a reason and a new verdict.
+- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+  Proof: the test names in report.md's Verified section, with the red run on the old code.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

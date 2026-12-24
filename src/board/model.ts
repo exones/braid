@@ -21,6 +21,8 @@ import type { QueueEntry } from "../braids/plan.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
 import type { LimitsView } from "./limits.js";
+import type { WaitingLaunch } from "./pace-view.js";
+import type { Band } from "../pace/window.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
@@ -319,6 +321,14 @@ export interface BraidCard {
   readonly heldNote?: { readonly was: string; readonly go: string };
   /** Its open questions (its strands' too) the user snoozed (0183/C), soonest end first: the card keeps the lane it has without them and shows the badge. Absent: none. */
   readonly snoozed?: readonly SnoozedMark[];
+  /** A launch of it waits for a slot (0135, the pace queue; `shadow`: it would have waited). Never on a held or paused braid. */
+  readonly slotWait?: SlotWait;
+}
+
+/** One braid's place in the pace queue, as its card and page say it. */
+export interface SlotWait extends WaitingLaunch {
+  readonly provider: string;
+  readonly band: Band | null;
 }
 
 /** A snoozed question as a card's badge says it: "question snoozed until Mon 28 Dec". */
@@ -623,6 +633,11 @@ const ACTION_WORDS = "The coordinator asks you to:";
 
 /** "The PM asks you: …", or "The PM asks you to: …" for something only the user can do. */
 export const askWords = (kind: Request["kind"]): string => (kind === "action" ? "The PM asks you to:" : "The PM asks you:");
+/** An FYI's text without the ask's own words ("The PM asks you:", an escalation's, a forward's): it asks nothing. */
+export function withoutAskWords(text: string): string {
+  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => text.startsWith(`${w} `));
+  return words === undefined ? text : text.slice(words.length + 1);
+}
 
 /** The PM's own request as a need: always on the user's side, pushed at once. */
 export function needOfAsk(r: Request, now: Date, t3: T3, who: string | null = null, blocks: readonly string[] = []): Need {
@@ -701,6 +716,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   const user: Need[] = [];
   let away: Request | undefined;
   let toPm: Request | undefined;
+  let withPm = 0;
   let coordinators = false;
   let asked = false;
   for (const r of mine) {
@@ -724,6 +740,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     } else if (!("via" in routed) && routed.to === "pm") {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.
       toPm = r;
+      withPm += 1;
       coordinators = true;
     } else {
       // An FYI blocks nothing: it neither asks nor hides the PM's line (it shows as a line of its own, below).
@@ -732,8 +749,26 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     }
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : fyiLineOf(user);
+  const pm = asked ? null : away !== undefined ? withOthers({ ...forwardedLine(away, sig.now), ...markOf(away, sig) }, withPm) : toPm !== undefined ? withOthers(pmLine(toPm, sig.now), withPm - 1) : fyiLineOf(user);
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
+}
+
+/** A PM line that says how many requests are with the PM beside the one it shows. */
+const withOthers = (line: PmLine, more: number): PmLine => (more > 0 ? { ...line, more } : line);
+
+/** Whether the line is of a request the PM is handling (not one forwarded to the user, and no FYI). */
+const atPm = (line: PmLine | null): line is PmLine => line !== null && line.forwarded !== true && line.fyi !== true;
+
+/**
+ * A braid card's PM line (its own, else a strand's) counting what the PM has over the braid and its strands: each shows one
+ * request and says how many more, so the card adds them up. A forwarded line's own request is the user's, so its count is
+ * only of those still with the PM.
+ */
+function braidPmLine(own: PmLine | null, strands: readonly { readonly pm: PmLine | null }[]): PmLine | null {
+  const lines = [own, ...strands.map((s) => s.pm)];
+  const shown = own ?? lines.find((l) => l !== null) ?? null;
+  const count = lines.reduce((n, l) => n + (atPm(l) ? 1 : 0) + (l?.more ?? 0), 0);
+  return shown === null || shown.fyi === true ? shown : withOthers(shown, atPm(shown) ? count - 1 : count);
 }
 
 /**
@@ -745,9 +780,8 @@ function fyiLineOf(user: readonly Need[]): PmLine | null {
   if (fyi === undefined || user.some((n) => n.kind !== "look" && n.kind !== "review")) {
     return null;
   }
-  // The line says FYI itself, so the ask's own words ("The PM asks you:", an escalation's, a forward's) go.
-  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => fyi.text.startsWith(`${w} `));
-  const said = words === undefined ? fyi.text : fyi.text.slice(words.length + 1);
+  // The line says FYI itself, so the ask's own words go.
+  const said = withoutAskWords(fyi.text);
   return { text: `${fyi.by === "pm" ? "FYI from the PM" : "FYI"}: ${said}`, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
 }
 
@@ -1211,7 +1245,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const shown = gh.prs.get(braid.number) ?? null;
   const pr = shown?.state === "merged" && !finished(self.status) ? null : shown;
   const asked = asksOf(braid.number, sig, t3);
-  const pm = asked.pm ?? strands.find((s) => s.pm !== null)?.pm ?? null;
+  const pm = braidPmLine(asked.pm, strands);
   // A Done braid keeps its open requests (6B), its final PR merged or not.
   const done = finished(self.status);
   // A merged early PR leaves no coordinator's request to ask about; the PM's own stay.
@@ -1546,7 +1580,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   // A Queued braid whose coordinator's provider (the one BRAID.md's `models.coordinator` names: the limits view lists its roles) is paused for a limit
   // can't start: it reads Held, and the limit's end (the pause's resume) gives it back to the line.
   const limited = limits?.providers.find((p) => p.state === "paused" && p.roles.includes("coordinator"))?.instanceId ?? null;
-  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => (card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card));
+  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => withSlotWait(card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card, limits, repo));
   const programmes = toProgrammes(repo, sig.plans ?? [], cards, t3, full, gh, alarms);
   const tags = programmeOfBraid(programmes);
   // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
@@ -1568,6 +1602,24 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const queueRows = queueRowsOf(sig.plans ?? [], shown);
   const board: BoardData = { repo, lanes: LANES, queueRows, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
+}
+
+/**
+ * The pace queue on a card (0135): a launch of the braid waits for a slot. A held or paused braid shows only as held. With nothing of
+ * it running, it moves to the Queued lane; a `shadow` wait changes no lane. Real reads name no waiting launch before 0135/C.
+ */
+function withSlotWait(card: BraidCard, limits: LimitsView | null, repo: string): BraidCard {
+  if (card.lane === "Done" || card.lane === "Held" || card.pause !== null || card.heldWith !== undefined) {
+    return card;
+  }
+  for (const p of limits?.pace?.providers ?? []) {
+    const w = p.waiting.find((x) => x.braid === card.id && (x.project === null || x.project === repo));
+    if (w !== undefined) {
+      const slotWait = { ...w, provider: p.instanceId, band: p.pace.band };
+      return w.shadow || card.lane === "Waiting" || card.running ? { ...card, slotWait } : { ...card, lane: "Queued", slotWait };
+    }
+  }
+  return card;
 }
 
 /** What a held card with a row in a running plan says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */

@@ -11,14 +11,14 @@ import { LANE_LABEL, ageText, cardMarks, leadOf, splitId, strandMarks, t3codeUrl
 import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
-import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
+import { askWho, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox, LinesContext, ProgrammeBanners, SwitchMarks } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, workingOrder, type GroupScope } from "./Groups.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
 import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
-import { QuestionsPanel, closedOf } from "./Questions.tsx";
+import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
@@ -26,15 +26,19 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
+import { PACE_PILL, SlotWaitDetails, SlotWaitLines } from "./Pace.tsx";
+import { waitsForSlot } from "../../src/board/pace-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
-import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions, staleReadNote } from "../../src/board/question-list.ts";
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
-import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
+import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
+import { SignInLine } from "./SignInLine.ts";
 import { isStale } from "../../src/board/live.ts";
+import { ageOf, clock } from "../../src/board/time.ts";
 
 /** Whether the open details were pushed as a history entry (so closing can go back) or arrived with the page. */
 let pushedOpen = false;
@@ -285,6 +289,9 @@ export function HeldChip({ as }: { as: "held" | "paused" }) {
   return <span className="mr-1 whitespace-nowrap rounded-full bg-sky-600 px-1.5 text-[10.5px] font-bold uppercase text-white">{as}</span>;
 }
 
+/** `the PM expects to answer by 04:00`. */
+const expectsBy = (eta: string): string => `the PM expects to answer by ${clock(eta, new Date())}`;
+
 /** The card's line for a request the PM is handling: it keeps the lane the item's other state gives. */
 function PmLine({ pm }: { pm: PmHandling }) {
   if (pm.fyi === true) {
@@ -299,9 +306,10 @@ function PmLine({ pm }: { pm: PmHandling }) {
   return (
     <div className="mt-1.5 rounded-md border-l-[3px] border-teal-700 bg-teal-50 px-1.5 py-1 text-[12.5px] leading-snug text-teal-900">
       {pm.held !== undefined && <HeldChip as={pm.held.as} />}🧭 {pm.text}
+      {pm.more !== undefined && <b className="ml-1 whitespace-nowrap font-semibold">+{pm.more} more</b>}
       <ContextBox text={pm.context} note={pm.note} />
       <small className="mt-px block text-[11px] text-slate-500">
-        {pm.forwarded === true ? `the PM asked you ${pm.age} ago · ${pm.held?.quiet === true ? `no push while ${pm.held.as}` : "it pushes from the PM's thread"}` : `to the PM ${pm.age} ago · no push; it comes to you if the PM doesn't answer`}
+        {pm.forwarded === true ? `the PM asked you ${pm.age} ago · ${pm.held?.quiet === true ? `no push while ${pm.held.as}` : "it pushes from the PM's thread"}` : `to the PM ${pm.age} ago${pm.eta === undefined ? "" : ` · ${expectsBy(pm.eta)}`} · no push; it comes to you if the PM doesn't answer`}
       </small>
     </div>
   );
@@ -409,9 +417,9 @@ export function BlockLine({ blocks, act }: { blocks: readonly string[] | undefin
     return null;
   }
   return (
-    <span className="whitespace-nowrap">
+    <span className="break-words">
       {blocks !== undefined && blocks.length > 0 && <b className="font-semibold">blocks {blocks.join(", ")} · </b>}
-      <b className="rounded-full bg-black/10 px-1.5 text-[10.5px] font-bold uppercase">{act}</b>
+      <b className="whitespace-nowrap rounded-full bg-black/10 px-1.5 text-[10.5px] font-bold uppercase">{act}</b>
     </span>
   );
 }
@@ -459,13 +467,12 @@ export function AskingLink({ link, t3 = false }: { link: string | null; t3?: boo
 function doneWhenText(doneWhen: string): string {
   const i = doneWhen.indexOf(":");
   const value = doneWhen.slice(i + 1);
-  return i < 0 ? "done when answered" : doneWhen.startsWith("pr:") ? `done when PR #${value} is merged` : doneWhen.startsWith("braid:") ? `done when ${value} is merged into main` : doneWhen.startsWith("time:") ? `done at ${new Date(value).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : `done when ${doneWhen}`;
+  return i < 0 ? "done when answered" : doneWhen.startsWith("pr:") ? `done when PR #${value} is merged` : doneWhen.startsWith("braid:") ? `done when ${value} is merged into main` : doneWhen.startsWith("time:") ? `done at ${clock(value, new Date())}` : `done when ${doneWhen}`;
 }
 
 /** A timed wait's time (`time:<iso>`) as the card says it: `04:15` today, else the short date and time. */
 function untilText(doneWhen: string): string {
-  const at = new Date(doneWhen.slice(5));
-  return at.toDateString() === new Date().toDateString() ? at.toLocaleTimeString([], { timeStyle: "short" }) : at.toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+  return clock(doneWhen.slice(5), new Date());
 }
 
 /** The quiet line on the asking braid's card for a request to another braid, or a timed wait (`to: self`): it doesn't ask the user. */
@@ -546,15 +553,6 @@ interface Scope {
 const ScopeContext = createContext<Scope>({ projects: new Map(), several: false, tagged: false });
 
 const colourOf = (index: number) => TAG_COLOURS[index % TAG_COLOURS.length] ?? TAG_COLOURS[0];
-
-/** How old a snapshot is, as "12 s", "14 min" or "3 h". */
-function ageOf(ms: number | null): string {
-  if (ms === null) {
-    return "";
-  }
-  const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
-}
 
 /** A project's name with its colour; a ⚠ when its latest read failed (the card shows the older board). */
 export function ProjectTag({ name }: { name: string }) {
@@ -664,7 +662,7 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
     setError(null);
     try {
       await postAction("merge", { project, id, head: merge.head });
-      const next = { ...readAsked(), [key]: { head: merge.head, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) } };
+      const next = { ...readAsked(), [key]: { head: merge.head, at: clock(new Date().toISOString(), new Date()) } };
       sessionStorage.setItem(ASKED_KEY, JSON.stringify(next));
       setAsked(next);
       setOpen(false);
@@ -917,7 +915,7 @@ function BraidResume({ id, pause }: { id: string; pause: PauseView }) {
   const tip = retry ? "Retry the resume now" : ask ? (r?.askedAt != null ? `Ask ${who} again to resume` : `Ask ${who} to resume`) : "Resume now";
   const agents = (p.targets ?? []).filter((t) => t.kind !== "pm");
   const rows: [string, ReactNode][] = [
-    ["Paused for", `${usage(p)} since ${clockAt(p.at, now)}`],
+    ["Paused for", `${usage(p)} since ${clock(p.at, now)}`],
     [
       "Sends to",
       ask ? (
@@ -939,7 +937,7 @@ function BraidResume({ id, pause }: { id: string; pause: PauseView }) {
       tip={tip}
       retry={retry}
       title={ask ? `Ask ${who} to resume ${id}?` : `Resume ${id} now?`}
-      sub={retry ? `Resume pending since ${clockAt(r?.failedSince ?? p.at, now)}` : `Paused since ${clockAt(p.at, now)}`}
+      sub={retry ? `Resume pending since ${clock(r?.failedSince ?? p.at, now)}` : `Paused since ${clock(p.at, now)}`}
       rows={rows}
       foot={ask ? `${who === "the PM" ? "The PM" : "The coordinator"} gets one message naming the paused braid and the command that resumes it. A send T3 can't take is retried at each refresh.` : "Each thread gets its resume text by code, the same path as the board's timer and braid resume --limit. A thread T3 can't reach stays pending and is retried at each refresh."}
       confirm={ask ? `Ask ${who}` : retry ? "Retry now" : "Resume now"}
@@ -1087,14 +1085,14 @@ function StartedLine({ braid }: { braid: TaggedCard }) {
     // A braid queued after its programme was held says so (0180): it was added since.
     const since = braid.queue?.since ?? null;
     const w = braid.heldWith;
-    return w !== undefined && since !== null && Date.parse(since) > Date.parse(w.since) ? <div className="mt-1 text-xs text-slate-600">New · added {clockAt(since, new Date())}, after the hold</div> : null;
+    return w !== undefined && since !== null && Date.parse(since) > Date.parse(w.since) ? <div className="mt-1 text-xs text-slate-600">New · added {clock(since, new Date())}, after the hold</div> : null;
   }
   const progress = braid.total === 0 ? "Started" : `Started ${braid.done}/${braid.total}`;
   const w = braid.heldWith;
   if (w !== undefined) {
     // Under a hold (0180): when it stopped, and what lets it go on.
     const at = braid.queue?.since ?? w.since;
-    return <div className="mt-1 text-xs text-slate-600">{progress} · stopped for {w.by === "all" ? "Hold all" : "the hold"} at {clockAt(at, new Date())}{w.programme === null ? " · goes on after Go all" : ""}</div>;
+    return <div className="mt-1 text-xs text-slate-600">{progress} · stopped for {w.by === "all" ? "Hold all" : "the hold"} at {clock(at, new Date())}{w.programme === null ? " · goes on after Go all" : ""}</div>;
   }
   return (
     <div className="mt-1 text-xs text-slate-600">
@@ -1141,13 +1139,12 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${waitsForSlot(braid) && braid.lane === "Queued" ? "border-dashed border-violet-500 bg-violet-50" : braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : waitsForSlot(braid) && braid.lane === "Queued" ? "" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        {braid.lane === "Queued" && braid.queue !== null && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside={braid.queue.outside === true} />}
+        {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue?.outside === true && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
-        {braid.lane === "Queued" && braid.queue?.place === 1 && braid.queue.outside !== true && <span className="text-[11px] text-slate-500">next in line</span>}
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
         {tier.map((l) => (
@@ -1192,7 +1189,11 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
-      {braid.lane === "Queued" && <StartedLine braid={braid} />}
+      {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue !== null && braid.queue.outside !== true && (
+        <div className="mt-1 text-xs"><span className="rounded-full bg-slate-100 px-2 font-semibold whitespace-nowrap text-slate-700 text-[11px]">⏳ waiting for the PM</span> #{braid.queue.place} of {braid.queue.of}</div>
+      )}
+      <SlotWaitLines braid={braid} now={new Date()} />
+      {braid.lane === "Queued" && !waitsForSlot(braid) && <StartedLine braid={braid} />}
       <SwitchMarks braid={braid} />
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
       {braid.stale === true && (
@@ -1784,11 +1785,14 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
         <div role="note" className="my-3.5 max-w-[75ch] rounded-lg border-l-[3px] border-teal-700 bg-teal-50 px-3.5 py-2.5 text-teal-900">
           <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.pm.forwarded === true ? "Asked of you through the PM" : "For the PM"} · {item.pm.age} ago</b>
           {item.pm.text}
+          {item.pm.more !== undefined && <b className="ml-1 whitespace-nowrap font-semibold">+{item.pm.more} more{item.pm.forwarded === true ? " with the PM" : ""}</b>}
+          {item.pm.eta !== undefined && <div className="mt-1 text-[13px] font-semibold">{expectsBy(item.pm.eta).replace(/^t/, "T")}.</div>}
           <ContextBox text={item.pm.context} note={item.pm.note} />
           <div className="mt-1.5 text-[11px] text-slate-500">{item.pm.forwarded === true ? "The PM forwarded it: it comes to you from the PM's thread. Your own answer still wins." : "It comes to you if the PM doesn't answer in time or forwards it. Your own answer still wins."}</div>
         </div>
       )}
       {item.pause !== null && <PauseBox pause={item.pause} />}
+      {!item.id.includes("/") && item.braid.slotWait !== undefined && <SlotWaitDetails wait={item.braid.slotWait} now={new Date()} />}
       <dl className="my-3 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -1842,7 +1846,7 @@ const REQUEST_STATE: Record<RequestRow["state"], { label: string; tone: string }
 
 const WHO: Record<string, string> = { user: "you", pm: "the PM", coordinator: "the coordinator", board: "the board" };
 
-const when = (at: string): string => new Date(at).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+const when = (at: string): string => clock(at, new Date());
 
 /** One request: code, state (who answered), kind, the text, the answer or the reason, and the times. */
 function RequestCard({ row }: { row: RequestRow }) {
@@ -2522,6 +2526,20 @@ function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
 // The card-chip test renders Card with the panel's list.
 export { QuestionsContext };
 
+/** The two waits of a programme, as two pills: braids in its line, launches waiting for a slot. */
+export function ProgrammeWaits({ p }: { p: { readonly queued: number; readonly slotWaiting?: number | undefined } }) {
+  const slots = p.slotWaiting ?? 0;
+  if (p.queued === 0 && slots === 0) {
+    return null;
+  }
+  return (
+    <div data-programme-waits className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
+      {slots > 0 && <span className={`rounded-full px-2 ${PACE_PILL.slot}`}>{slots} {slots === 1 ? "launch" : "launches"} waiting for a slot</span>}
+      {p.queued > 0 && <span className="rounded-full bg-slate-100 px-2 text-slate-700">{p.queued} {p.queued === 1 ? "braid" : "braids"} waiting for the PM</span>}
+    </div>
+  );
+}
+
 /** The programme card's `Next` (0169): one clamped line, the whole text on a click or tap. */
 export function NextLine({ text }: { text: string }) {
   const [full, setFull] = useState(false);
@@ -2563,10 +2581,11 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
             <div className="h-full bg-green-600" style={{ width: `${p.total === 0 ? 0 : (p.done / p.total) * 100}%` }} />
           </div>
           <span className="text-xs whitespace-nowrap text-slate-500">
-            {p.done}/{p.total} done{p.running > 0 ? ` · ${p.running} running` : ""}{p.queued > 0 ? ` · ${p.queued} queued` : ""}{p.onHold > 0 ? ` · ${p.onHold} held` : ""}
+            {p.done}/{p.total} done{p.running > 0 ? ` · ${p.running} running` : ""}{p.onHold > 0 ? ` · ${p.onHold} held` : ""}
           </span>
         </div>
       )}
+      {p.error === null && <ProgrammeWaits p={p} />}
       {p.error === null && p.hold !== null && (
         <div className={`mt-1.5 rounded-md border-l-[3px] px-2 py-1 text-[12.5px] leading-snug ${p.resume?.pending === true ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
           ⏸ {p.status}
@@ -2580,7 +2599,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       )}
       {p.error === null && p.snoozed != null && <ProgrammeSnoozed p={p} />}
       {p.error === null && p.hold === null && (showsNext(p) ? <NextLine text={p.status} /> : <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>)}
-      {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
+      {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${clock(p.closed.at, new Date())}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
       {p.error === null && <SprintersSection p={p} />}
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
@@ -2920,7 +2939,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <span className="block truncate text-xs text-slate-500">
                       {scope.several ? `${p.project} · ` : ""}
                       {p.snoozed != null ? `snoozed until ${untilWords(p.snoozed.until)} · ` : ""}
-                      {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} queued` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
+                      {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} waiting for the PM` : ""}${(p.slotWaiting ?? 0) > 0 ? ` · ${p.slotWaiting} waiting for a slot` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
                       {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
                       {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
                     </span>
@@ -2949,8 +2968,6 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
 const ROW_TONE: Readonly<Record<string, string>> = { done: "text-slate-500", running: "text-slate-700", queued: "text-slate-600", held: "text-sky-800", planned: "text-slate-500", backlog: "text-slate-400", dropped: "text-slate-400 line-through" };
 
 const DetailHead = ({ children }: { children: ReactNode }) => <h4 className="mb-1 mt-4 text-xs font-semibold tracking-wide text-slate-500 uppercase">{children}</h4>;
-
-const clock = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /** A programme's details over the right of the board (`#/programme/<project>/<slug>`): what the plan's front matter holds. */
 function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedProgramme[] }) {
@@ -3012,7 +3029,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
                   {r.lane !== null ? <LaneDot lane={r.lane} /> : <span aria-hidden className="size-2 flex-none rounded-full border border-dashed border-slate-400" />}
                   {r.braid !== null && <b className="flex-none">{r.braid}</b>}
                   <span className="min-w-0 flex-1">{r.title}</span>
-                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.waitsOn?.reason === "line" ? "↩ back to the queue after this step" : r.waitsOn?.reason === "hold" ? "⏳ stopping for the hold" : r.waitsOn != null ? `⏳ waits on ${r.waitsOn.label}${r.waitsOn.until !== null && r.waitsOn.reason === "pm-go" ? ` · until ${untilDay(r.waitsOn.until)}` : ""}${r.waitsOn.passed ? " · passed" : ""}` : r.queue != null && r.state === "queued" ? `queued #${r.queue.place}` : r.state}</span>
+                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.waitsOn?.reason === "line" ? "↩ back to the queue after this step" : r.waitsOn?.reason === "hold" ? "⏳ stopping for the hold" : r.waitsOn != null ? `⏳ waits on ${r.waitsOn.label}${r.waitsOn.until !== null && r.waitsOn.reason === "pm-go" ? ` · until ${untilDay(r.waitsOn.until)}` : ""}${r.waitsOn.passed ? " · passed" : ""}` : r.queue != null && r.state === "queued" ? `waiting for the PM #${r.queue.place}` : r.state === "queued" ? "waiting for the PM" : r.state}</span>
                 </button>
               ))}
               <SprintersSection p={p} details />
@@ -3023,7 +3040,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
               {p.error === null && <DetailHead>Last digest · parallel limit · hold</DetailHead>}
               {p.error === null && (
                 <p>
-                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.queued} queued · {p.hold === null ? "no hold" : `held since ${clock(p.hold.since)}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
+                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.queued} waiting for the PM · {p.hold === null ? "no hold" : `held since ${clock(p.hold.since, new Date())}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
                 </p>
               )}
               <p className="mt-3 inline-block rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600">Plan file pm/{p.slug}.md on {p.branch}</p>
@@ -3149,7 +3166,7 @@ function StaleMarker({ at }: { at: number }) {
     return () => clearInterval(timer);
   }, []);
   return isStale(at, now) ? (
-    <b role="status" className="text-amber-700">stale · last updated {clock(new Date(at).toISOString())} · </b>
+    <b role="status" className="text-amber-700">stale · last updated {clock(new Date(at).toISOString(), new Date())} · </b>
   ) : null;
 }
 
@@ -3189,6 +3206,10 @@ export function App() {
   // Every project's open requests, whatever the filter shows: what a send is checked against.
   const openList = all.state === "ready" ? all.data.questions : null;
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
+  const staleReads = new Map(infos.flatMap((i) => {
+    const note = staleReadNote(i);
+    return note === null ? [] : [[i.name, note] as const];
+  }));
   // Not active questions are out of every count (0183/B).
   const waiting = splitQuestions(questions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
@@ -3216,6 +3237,7 @@ export function App() {
   const t3 = all.state === "ready" ? (all.data.t3SignIn ?? null) : null;
   const remoteNow = all.state === "ready" && all.data.remote;
   const [limitsOpen, setLimitsOpen] = useState(false);
+  const signInNote = useSignInNote();
   // The route state re-renders on every hash change, so reading the hash here is current.
   const hashNow = location.hash;
   const onMetrics = metricsRoute(hashNow) !== null;
@@ -3235,6 +3257,7 @@ export function App() {
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
     <ScopeContext value={scope}>
     <QuestionsContext value={questions}>
+    <StaleReadsContext value={staleReads}>
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
     <GroupContext value={groups}>
@@ -3279,8 +3302,9 @@ export function App() {
           </button>
         </header>
         {(limits !== null || t3 != null) && <LimitsStrip view={limits} now={now} onOpen={toggleLimits} lead={t3 == null ? undefined : <T3Button view={t3} remote={remoteNow} now={now} phone />} />}
-        {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} />}
+        {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} titles={(n) => (all.state === "ready" ? (all.data.braids.find((b) => b.id === n)?.title ?? null) : null)} />}
         {several && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
+        <SignInLine note={signInNote} />
         {single !== undefined && single.problems.length > 0 && (
           <div role="note" aria-label="This project is not ready for braid" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
             <b>This project is not ready for braid.</b> The board shows what it can read.
@@ -3339,6 +3363,7 @@ export function App() {
     </GroupContext>
     </RefreshContext>
     </FilterContext>
+    </StaleReadsContext>
     </QuestionsContext>
     </ScopeContext>
     </RemoteContext>

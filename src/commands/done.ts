@@ -14,8 +14,9 @@ import { countedMerge, loadLifecycle, recordDone, recordEvent } from "../braids/
 import { appendLog, now, threadShort } from "../braids/logs.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { pausedOrHeld } from "../braids/holds.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync } from "../board/plans.js";
-import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } from "../braids/requests.js";
+import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, REQUESTS_BRANCH, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
@@ -126,16 +127,16 @@ export interface CheckHistory {
 }
 
 /** The `ci` checks of one commit as a rollup, or null when GitHub can't say. */
-export function commitChecks(h: CheckHistory, sha: string): { name: string; status: string; conclusion: string; startedAt?: string }[] | null {
+export function commitChecks(h: CheckHistory, sha: string): { name: string; status: string; conclusion: string; startedAt?: string; completedAt?: string }[] | null {
   const r = h.run(h.root, ["api", `repos/{owner}/{repo}/commits/${sha}/check-runs`]);
   if (r.error !== undefined || r.status !== 0) {
     return null;
   }
   try {
-    const runs = (JSON.parse(r.stdout) as { check_runs?: { name: string; status?: string; conclusion?: string | null; started_at?: string | null }[] }).check_runs ?? [];
+    const runs = (JSON.parse(r.stdout) as { check_runs?: { name: string; status?: string; conclusion?: string | null; started_at?: string | null; completed_at?: string | null }[] }).check_runs ?? [];
     // Newest run first, so a name's first entry is its newest run (a re-run replaces the older one).
     return runs
-      .map((c) => ({ name: c.name, status: (c.status ?? "completed").toUpperCase(), conclusion: (c.conclusion ?? "").toUpperCase(), ...(c.started_at ? { startedAt: c.started_at } : {}) }))
+      .map((c) => ({ name: c.name, status: (c.status ?? "completed").toUpperCase(), conclusion: (c.conclusion ?? "").toUpperCase(), ...(c.started_at ? { startedAt: c.started_at } : {}), ...(c.completed_at ? { completedAt: c.completed_at } : {}) }))
       .sort((a, b) => Date.parse(b.startedAt ?? "") - Date.parse(a.startedAt ?? "") || 0);
   } catch {
     return null;
@@ -538,6 +539,25 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
   return out;
 }
 
+/**
+ * Refuses a merge while a changed or late answer on the item (for a braid's final PR: on its strands too) is still owed to its asking
+ * thread (0194/B): the agent may be merging what the old answer allowed. An answer whose request names no thread holds up nothing.
+ * A record that can't be fetched could hide a change made on another machine: refused too.
+ */
+function answersHeard(root: string, t: Target): void {
+  const fetched = fetchBranch(root, REQUESTS);
+  if (fetched.state === "offline") {
+    throw new UsageError(`${t.id} not merged: the requests record can't be fetched (${fetched.why}), so an answer changed elsewhere can't be ruled out; run this again; nothing changed`);
+  }
+  const late = loadRecord(root).requests.flatMap((r) => {
+    const due = (r.id === t.id || (t.letter === null && r.id.startsWith(`${t.id}/`))) && changed(r) ? owed(r, "asker") : null;
+    return due === null || due.failed?.reason === REASONS.noThread ? [] : [`${handleOf(r)} (${r.id}${due.failed === null ? "" : `, not delivered: ${due.failed.reason}`})`];
+  });
+  if (late.length > 0) {
+    throw new UsageError(`${t.id} not merged: a changed or late answer hasn't reached the thread that asked: ${late.join(", ")}. The running board sends it (Retry on the board sends it again); read it, then run this again. If that thread is gone for good, the user merges; nothing changed`);
+  }
+}
+
 /** Which requests the user sees, as `acceptItem` read it; asked again when the rest are closed, after a merge that may take minutes. */
 interface Seen {
   holds: (r: Request) => boolean;
@@ -573,6 +593,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Nothing is committed on a story's or final PR's branch: its log entry goes into the PR before the review.
     throw new UsageError(`braid accept --log is for a strand (its entry goes on the braid branch after the merge); for ${number}, write the entry with braid log in the PR before the review; nothing changed`);
   }
+  // The link goes on the item's record: it is text of the caller's, whatever it holds.
+  checkPublicText(root, REQUESTS_BRANCH, [["--review", str(values, "review")]], "nothing changed");
   const log = logFile === undefined ? null : { text: readText({ file: logFile }), thread };
   const who = str(values, "thread") ?? thread;
   let programme: ProgrammeMerge | undefined;
@@ -590,6 +612,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const held = awaitedOn(root, t.id, seen.holds);
   if (held.length > 0) {
     throw new UsageError(`${t.id} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
+  }
+  if (merge) {
+    answersHeard(root, t);
   }
   if (values["preset"] === true) {
     presetAllows(root, w, t);
@@ -625,6 +650,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       }
       const skipped = ready(root, run, w, t, pr, head);
       await runMergeGate(root, "strand", pr.number, pr.headRefOid, opts.gateMs);
+      // The gate can take minutes: an answer may have changed under it.
+      answersHeard(root, t);
       gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `PR #${pr.number} not merged`);
       const a = accepted(pr.headRefOid);
       const warn = recordAccepted(root, t, a) + recordMerged(run, root, t, pr.number, who).line;
@@ -675,6 +702,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   // Before the record: a refused gate changes nothing.
   if (merge) {
     await runMergeGate(root, "main", pr.number, pr.headRefOid, opts.gateMs);
+    answersHeard(root, t);
   }
   const a = accepted(pr.headRefOid);
   let out = skipped;

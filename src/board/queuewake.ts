@@ -143,7 +143,8 @@ export function lineCoordinatorWaker(t3: T3Runner): Waker {
         continue;
       }
       const after = plan.queue.map(entryId);
-      const sha = (await gitAsync(root, ["rev-parse", read.branch])).stdout.trim() || null;
+      // Where the line was read, not where the branch is now: a Go's commit can land between the two (gbx9).
+      const sha = read.tip ?? ((await gitAsync(root, ["rev-parse", read.branch])).stdout.trim() || null);
       const before = seen.get(read.slug);
       // A braid waiting outside the line since before 0171 was already waiting when it is written into it: its place is no news.
       const waited = new Set((good.sig.waits ?? []).filter((r) => isQueued(r) && r.state === "open").map((r) => r.id.slice(0, 4)));

@@ -3,6 +3,7 @@
 // reader takes one for a timed wait (no user need, no reminder), and the board puts its started braid with nothing running in the
 // Queued lane after the line, "not in the line" (the PM's eight cases), never stalls or nudges it, reminds the PM once past its until
 // time, and its programme counts it queued, apart from running and held.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";

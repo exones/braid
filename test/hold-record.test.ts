@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0162/C: holds live on braid-requests. A hold made by `braid hold`, `braid pause --hold`, the board's Hold or Hold all is one record
 // there, read from another checkout of the repository after a fetch, and `braid release`, `braid resume` and the board's Go close it.
 // A braid with no programme, a queued braid and a programme each go back where they were on release; a hold in `.braid/pauses.json`
@@ -177,7 +178,7 @@ test("hold text naming a local path is refused before anything is written: a Win
     ["1", "see /home/someone/notes.txt first", "--thread", CO],
     ["1", "fine words", "--thread", CO, "--waits-for", "the file /Users/someone/plan.md"],
   ]) {
-    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path, user or host name: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held/, args[1]);
+    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path \([^)]*(?:notes\.txt|plan\.md)\): write a path relative to the repository \(~ for the home folder\) instead; nothing was held/, args[1]);
   }
   await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "D:\\work\\x is broken" }), /would be published on braid-requests/);
   assert.deepEqual(view(w.root), {});
@@ -196,9 +197,9 @@ test("a dropped braid's hold is over, as a Done one's: the board's Hold refuses 
 });
 
 test("hold text naming this machine's user or host name, a Tailscale name or an IP address is refused, from the CLI and the board's Hold form; other words pass", async () => {
-  const names = ["exon", "DESKTOP-ABC1"];
+  const names = ["robin", "DESKTOP-ABC1"];
   const refused: [string, RegExp][] = [
-    ["ask exon about it", /user or host name/],
+    ["ask robin about it", /user or host name/],
     ["on my laptop desktop-abc1", /user or host name/],
     ["Tailscale host mybox.tail1234.ts.net is down", /Tailscale name/],
     ["the server at 10.0.0.12 is down", /IP address/],
@@ -209,7 +210,7 @@ test("hold text naming this machine's user or host name, a Tailscale name or an 
     assert.throws(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), why, text);
     assert.throws(() => Holds.checkHoldText(".", { words: "fine", waitsFor: text }, names), /what the hold waits for would be published/, text);
   }
-  for (const text of ["exonerate the build", "release 1.2 at 12:30", "the PM's go after 0162/B", "the T3 restart"]) {
+  for (const text of ["the robins are back", "release 1.2 at 12:30", "the PM's go after 0162/B", "the T3 restart"]) {
     assert.doesNotThrow(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), text);
   }
   // This machine's real names, through the commands and the board.

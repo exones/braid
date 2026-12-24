@@ -1,14 +1,16 @@
 // Per-thread log files and report.md. A log file is
 // `log-<YYYY-MM-DD>-<thread>.md`; each entry is a `## <time>` heading plus its text.
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOG_FILE } from "./store.js";
 
 /**
- * The first 8 letters or digits of the identifying part of a thread id: what follows
- * the last `:` (`mcp:launch:5d80964a…` gives `5d80964a`). `user` when there is no thread.
- * A delegated task's id holds URL-encoded ids (`…:command%3Amcp%3A…`), so it is decoded first;
- * without that every one of them would give `command3`.
+ * The name a thread's log files carry. Where the part after the id's last `:` is a full UUID (`mcp:launch:5d80964a-…`), its first 8
+ * characters (`5d80964a`). Any other id (a client request id such as `20261222-a`, or `reviewer` under some parent) gets an 8-character
+ * hash of the whole id, so two threads never share a file for a shared start or tail (0187/C, 01r8). `user` when there is no thread; null
+ * when the tail has fewer than 8 letters or digits. A delegated task's id holds URL-encoded ids (`…:command%3Amcp%3A…`), so it is decoded
+ * first. Log files already written under other names stay as they are and are still read.
  */
 export function threadShort(thread: string | undefined): string | null {
   if (thread === undefined) {
@@ -20,15 +22,18 @@ export function threadShort(thread: string | undefined): string | null {
   } catch {
     // Not URL-encoded (a stray `%`): the id as it is.
   }
-  // An id whose decoded tail is too short keeps the name its tail as written gives, so no id stops being accepted.
-  return cut(decoded) ?? cut(thread);
+  const tail = tailOf(decoded);
+  if (UUID.test(tail)) {
+    return tail.slice(0, 8);
+  }
+  // An id whose decoded tail is too short is still accepted when its tail as written is long enough, so no id stops being accepted.
+  const long = (t: string): boolean => t.replace(/[^A-Za-z0-9]/g, "").length >= 8;
+  return long(tail) || long(tailOf(thread)) ? createHash("sha1").update(decoded).digest("hex").slice(0, 8) : null;
 }
 
-/** The first 8 letters or digits after the last `:` of `id`; null with fewer. */
-function cut(id: string): string | null {
-  const short = id.slice(id.lastIndexOf(":") + 1).replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
-  return short.length === 8 ? short : null;
-}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const tailOf = (id: string): string => id.slice(id.lastIndexOf(":") + 1);
 
 /** BRAID_NOW (an ISO time) fixes the clock for tests. */
 export function now(): Date {

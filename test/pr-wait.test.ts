@@ -181,9 +181,28 @@ test("with ci: all a finished set stays open to a late check for the 2-minute st
 
 test("with ci: all a green set is answered once the grace has passed", async () => {
   const w = world([view([run("ci", "lint", "COMPLETED", "SUCCESS", T1)])], "all");
-  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  const base = Date.parse(T1) + 10 * 60_000;
+  let c = base;
+  const opts = { ...w.opts, now: () => c, sleep: async (ms: number) => void (c += ms) };
+  const r = await prWaitCommand(w.root, ["7"], opts);
   assert.equal(r.code, 0);
-  assert.ok(w.minutes() >= 0);
+  assert.equal(c, base, "the first check started 10 minutes ago: the grace is over, the wait answers at once");
+  // The contrast: a check that started 30 seconds ago keeps the set open until the 2-minute grace has passed.
+  const young = world([view([run("ci", "lint", "COMPLETED", "SUCCESS", new Date(base - 30_000).toISOString())])], "all");
+  let d = base;
+  const r2 = await prWaitCommand(young.root, ["7"], { ...young.opts, now: () => d, sleep: async (ms: number) => void (d += ms) });
+  assert.equal(r2.code, 0);
+  assert.ok(d - base >= 90_000, `waited ${d - base} ms`);
+});
+
+test("a finished run with a zero startedAt never outranks a newer run of the same check (fzoz)", async () => {
+  const w = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "CANCELLED", "0001-01-01T00:00:00Z"), run("ci", "build", "COMPLETED", "SUCCESS", T2)] as unknown as Check[] }], "[build]");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0, r.stdout);
+  // A queued re-run with a zero date still counts as the newest.
+  const q = world([{ statusCheckRollup: [run("ci", "build", "COMPLETED", "SUCCESS", T2), run("ci", "build", "QUEUED", "", "0001-01-01T00:00:00Z")] as unknown as Check[] }], "[build]");
+  const r2 = await prWaitCommand(q.root, ["7", "--timeout", "1"], q.opts);
+  assert.equal(r2.code, 3, r2.stdout);
 });
 
 test("malformed gh answers are exit 2, never a throw", async () => {

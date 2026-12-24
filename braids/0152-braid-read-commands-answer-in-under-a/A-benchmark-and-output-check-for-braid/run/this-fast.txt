@@ -11,4 +11,4 @@ check | 3.66 s (2.83 s–5.25 s) n=10 | 3.58 s (2.85 s–5.98 s) n=10 | 27 | 0 |
 view | 3.68 s (3.31 s–5.43 s) n=10 | 3.96 s (3.40 s–4.38 s) n=10 | 5 | 1 | 7% | (A/A)
 autonomy | 1.30 s (1.12 s–2.02 s) n=10 | 1.73 s (1.06 s–2.54 s) n=10 | 8 | 0 | 34% | (A/A)
 
-written: C:/Users/exon/.braid/artifacts/braid/0152/run/this-fast.json
+written: ~/.braid/artifacts/braid/0152/run/this-fast.json

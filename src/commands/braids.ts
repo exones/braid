@@ -14,6 +14,8 @@ import { readCacheMs } from "../board/ghcache.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import type { T3, T3Runner } from "../board/t3.js";
+import type { SignIn } from "../t3/live.js";
+
 import { isStale, lastActivity } from "../braids/stale.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -25,7 +27,7 @@ const STATUS_WIDTH = Math.max(...STATUSES.map((s) => s.length));
 function strandLine(strand: Strand, withDeps = false): string {
   const order = strand.brief.order === null ? "-" : String(strand.brief.order);
   const deps = withDeps && strand.brief.dependencies.length > 0 ? `  (needs ${strand.brief.dependencies.join(", ")})` : "";
-  return `  ${strand.brief.id.padEnd(6)}  ${strand.brief.status.padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
+  return `  ${strand.brief.id.padEnd(6)}  ${(strand.unreadable === undefined ? strand.brief.status : "unreadable").padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
 }
 
 /**
@@ -115,7 +117,7 @@ function goalParagraph(braid: Braid): string {
  * `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal; a Working braid
  * nothing is moving is marked `stale` (0174/B). T3 is read only when a braid would be.
  */
-export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date()): Promise<Said> {
+export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date(), signIn?: SignIn | null): Promise<Said> {
   let stderr = "";
   if (fetch) {
     try {
@@ -130,7 +132,7 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
   if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
     const { readThreads } = await import("./coordinate.js");
-    const threads = await readThreads(root, read.github, t3);
+    const threads = await readThreads(root, read.github, t3, signIn);
     if (threads.status.state === "ok") {
       marked(threads).forEach((b) => stale.add(b.number));
     } else {
@@ -141,7 +143,10 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
     return { stdout: "No open braids.\n", stderr };
   }
   const blocks = braids.map((braid) => {
-    const lines = [`${braid.brief.id}  ${braid.brief.status}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    const lines = [`${braid.brief.id}  ${braid.unreadable === undefined ? braid.brief.status : "unreadable"}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    if (braid.unreadable !== undefined) {
+      lines.push(`  can't be read: ${braid.unreadable.reason} (run braid check)`);
+    }
     if (braid.brief.related.length > 0) {
       lines.push(`  related: ${braid.brief.related.join(", ")}`);
     }

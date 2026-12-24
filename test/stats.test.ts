@@ -237,7 +237,8 @@ test("GET /api/metrics reads the trace database of the braid home", async () => 
   writeFileSync(join(fake, ".braid", "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   process.env["HOME"] = fake;
   process.env["USERPROFILE"] = fake;
-  const started = await board.startBoardWith(board.demoSources(), join(scratch, "no-web"), 60_000);
+  // Not the demo's own sources: a demo board reads no trace database (77go).
+  const started = await board.startBoardWith({ ...(board.demoSources() as object), sample: false }, join(scratch, "no-web"), 60_000);
   try {
     const body = (await (await fetch(`${started.url}api/metrics?programme=all&days=90`)).json()) as { on: boolean; roles: string[]; days: unknown[] };
     assert.equal(body.on, true);

@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -103,7 +104,8 @@ test("braid answer <handle> <letter> records the stored option's text, in any ca
   const free = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Go on?", "--option", "Yes"], w.opts));
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [free, "C"]), /has no option C \(it has A\)/, "a lone letter with no such option is refused");
   const text = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
-  assert.match(Cmd.answerCommand(w.root, w.root, [text, "A"]), /answered by the user: A\n$/, "no options stored: a letter stays a letter");
+  assert.throws(() => Cmd.answerCommand(w.root, w.root, [text, "A"]), /has no options, so A alone isn't an answer; say it in words/, "no options stored: a lone letter is refused with a hint");
+  assert.equal(record(w.root, text).state, "open", "and nothing was recorded");
   const named = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Name it?"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [named, "A short name"]), /answered by the user: A short name\n$/);
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [named, "x", "--file", "-"]), /as text or with --file, not both/);
@@ -152,7 +154,7 @@ test("a need carries the request's context, options and kind for the board", () 
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", "\n## Autonomy\n\nPM-run (thread 11111111-aaaa-4bbb-8ccc-222222222222): x.\n"));
   Cmd.askCommand(w.root, ["0002", "Which rounding rule?", "--kind", "decision", "--option", "Half-up", "--option", "Banker's", "--context", "Two rules disagree."], w.opts);
-  Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Install the runner", "--by", "pm", "--kind", "action", "--option", "Done", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Install the build agent", "--by", "pm", "--kind", "action", "--option", "Done", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const need = b.braids.find((c: any) => c.id === "0002").need;
   assert.deepEqual([need.kind, need.context, need.options], ["decision", "Two rules disagree.", ["Half-up", "Banker's"]]);

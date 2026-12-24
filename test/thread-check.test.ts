@@ -42,7 +42,7 @@ test("an id T3 has is accepted with one lookup", async () => {
 
 test("an id short of its prefix is refused, naming the full one, for every command that records a thread", async () => {
   const message = new RegExp(`--thread ${BARE}: T3 has no such thread; did you mean ${FULL}\\? Pass the full id`);
-  for (const command of ["ask", "handover", "answer", "review", "pause", "start", "launch"]) {
+  for (const command of ["ask", "handover", "answer", "review", "pause", "start", "launch", "long", "wait", "queue", "hold", "accept", "backlog", "drop", "programme", "title"]) {
     await assert.rejects(checkThread(command, ["0001", "--thread", BARE], {}, t3([FULL]).lookup), message, command);
     await assert.rejects(checkThread(command, ["0001", `--thread=${BARE}`], {}, t3([FULL], true).lookup), message, command);
   }
@@ -80,6 +80,14 @@ test("the host's own id in another wrong form is refused without T3", async () =
   assert.deepEqual(s.asked, []);
 });
 
+test("log is warned about a wrong id, never refused, and says nothing without an answer", async () => {
+  const cut = await checkThread("log", ["0001", "text", "--thread", BARE], {}, t3([FULL]).lookup);
+  assert.equal(cut, `warning: --thread ${BARE}: T3 has no such thread; did you mean ${FULL}? Pass the full id; a log takes the id as given`);
+  assert.equal(await checkThread("log", ["0001", "text", "--thread", BARE], { T3CODE_THREAD_ID: FULL }, t3([]).lookup), cut);
+  assert.equal(await checkThread("log", ["0001", "text", "--thread", BARE], {}, t3([]).lookup), `warning: --thread: T3 has no thread ${BARE}; a log takes the id as given`);
+  assert.equal(await checkThread("log", ["0001", "text", "--thread", BARE], {}, silent), null);
+});
+
 test("without an answer the id passes; only a bare uuid is warned about", async () => {
   assert.match((await checkThread("ask", ["--thread", BARE], {}, silent)) ?? "", new RegExp(`^warning: --thread ${BARE} couldn't be checked \\(T3 is down\\).*${FULL}`));
   assert.equal(await checkThread("ask", ["--thread", FULL], {}, silent), null);
@@ -90,7 +98,7 @@ test("nothing is looked up without a --thread, or with one braid itself refuses"
   const env = { T3CODE_THREAD_ID: FULL };
   await checkThread("ask", ["0001", "x"], env, s.lookup);
   await checkThread("review", ["0001/A"], env, s.lookup);
-  await checkThread("log", ["0001", "text", "--thread", BARE], env, s.lookup);
+  await checkThread("check", ["--thread", BARE], env, s.lookup);
   await checkThread("ask", ["--thread", "abc"], env, s.lookup);
   assert.deepEqual(s.asked, []);
 });
@@ -137,4 +145,13 @@ test("the CLI exits 1 on a wrong id, before the command runs", () => {
   const r = spawnSync(process.execPath, [cli, "ask", "0001", "x", "--thread", BARE], { cwd: scratch, env, encoding: "utf8" });
   assert.equal(r.status, 1, r.stderr);
   assert.equal(r.stderr, `error: --thread ${BARE}: T3 has no such thread; did you mean ${FULL}? Pass the full id; nothing changed\n`);
+});
+
+test("an unexpected failure shows its own message, and its stack only with BRAID_STACK", () => {
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const broken = `data:text/javascript,process.stdout.write=()=>{throw new Error("boom")}`;
+  const run = (env: object) => spawnSync(process.execPath, ["--import", broken, cli, "--version"], { cwd: scratch, env: { ...process.env, BRAID_STACK: "", ...env }, encoding: "utf8" });
+  const plain = run({});
+  assert.deepEqual([plain.status, plain.stderr], [5, "error: boom\n"]);
+  assert.match(run({ BRAID_STACK: "1" }).stderr, /^error: boom\nError: boom\n\s+at /);
 });

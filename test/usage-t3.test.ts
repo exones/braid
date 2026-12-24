@@ -172,6 +172,14 @@ test("the context is the newest turn's usedTokens / maxTokens, else the provider
   assert.equal(direct.threads.find((t: any) => t.provider === "claude-test").contextNow, 62_300);
 });
 
+test("the provider is the instance the turn's provider thread names: the turn payload has none", async () => {
+  const payload: any = turnPayload({ thread: "pt-i", model: "m", provider: "unused", minutesAgo: 5, input: 10, cached: 0, output: 1, reasoning: 0 });
+  delete payload.providerInstanceId;
+  const db = build("instance.sqlite", { turns: [payload], threads: [{ id: "pt-i", providerThreadId: "pt-i", providerInstanceId: "Claude_Work" }] });
+  const json = JSON.parse((await run(["--json"], db)).stdout);
+  assert.equal(json.threads[0].provider, "Claude_Work");
+});
+
 test("a title is found through a delegated-task id percent-encoded once or twice inside the provider thread id", async () => {
   const app = "thread:delegated-task:command%3Amcp%3Aaaa%3Adelegate-task%3Abbb";
   const twice = `provider-thread:provider:claudeAgent:native-thread:${encodeURIComponent(`pending:run:thread:${encodeURIComponent(app)}:ordinal:1`)}`;

@@ -48,10 +48,10 @@ const reads = (args: readonly string[]): boolean => args[0] === "thread" && (arg
  */
 export function cachedT3(run: T3Runner, maxAgeMs: number): T3Runner {
   let entries: CacheEntries | null = null;
-  return async (root, args, input) => {
+  return async (root, args, input, options) => {
     const file = input === undefined && reads(args) ? cacheFileOf(root, "t3-cache.json") : null;
     if (file === null) {
-      return run(root, args, input);
+      return run(root, args, input, options);
     }
     entries ??= loadEntries(file);
     const key = JSON.stringify(args);
@@ -60,7 +60,7 @@ export function cachedT3(run: T3Runner, maxAgeMs: number): T3Runner {
     if (hit !== undefined && maxAgeMs > 0 && now - hit.at >= 0 && now - hit.at < maxAgeMs && isJson(hit.stdout)) {
       return { status: 0, stdout: hit.stdout, stderr: "" };
     }
-    const r = await run(root, args, input);
+    const r = await run(root, args, input, options);
     if (r.error === undefined && r.status === 0) {
       const kept: CacheEntries = {};
       for (const [k, e] of Object.entries(entries)) {

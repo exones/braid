@@ -1,4 +1,4 @@
-old: C:\Users\exon\.braid\artifacts\braid\0152\base\dist\cli.js
+old: ~\.braid\artifacts\braid\0152\base\dist\cli.js
 new: C:\worktrees\agento\t3-bab0d726-9a534d7e468f22f2\dist\cli.js
 repo: C:\worktrees\agento\t3-bab0d726-9a534d7e468f22f2
 

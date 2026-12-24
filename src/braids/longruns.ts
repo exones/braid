@@ -1,7 +1,8 @@
 // Declared long runs (0086/J, docs/board.md "Long turn"): a thread about to start a long job says how long it will take, so
 // the board marks no Long turn before then. One record per thread in `.braid/long-runs.json` of the main checkout, naming the
 // turn it was declared in, so it ends with that turn. Only `braid long` writes it.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { renameRetry } from "./state.js";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ensureStateDir, locked, mainCheckout } from "./requests.js";
 
@@ -59,7 +60,7 @@ export function recordLongRun(root: string, run: LongRun): void {
       const kept = readFile(file).filter((r) => r.thread !== run.thread && Date.parse(run.at) - Date.parse(r.until) < KEEP_MS);
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, `${JSON.stringify([...kept, run], null, 2)}\n`);
-      renameSync(tmp, file);
+      renameRetry(tmp, file);
     },
     "the long run record",
   );

@@ -23,7 +23,7 @@ What: on this machine `braid` is a Volta shim (`volta run braid`); under Git Bas
 Where: the npm/Volta install path (docs/npm-distribution.md, docs/getting-started.md), and every skill step that reads braid wait's or braid limits' exit code.
 Why: braid wait and braid limits answer through the exit code; a coordinator reading 126 can't tell failed from still running, which is how a coordinator in another project reported a false failure. Fix the install (or the shim), or have skills read the stdout verdict line as well.
 
-Rechecked at planning (2026-11-22): `braid wait 9999` exits 126 through the shim and 2 through `node dist/cli.js` directly. PowerShell gives 126 too, so the problem isn't specific to Git Bash. `braid` resolves to `C:\Users\exon\AppData\Local\Volta\bin\braid` (a bash script `volta run "$(basename $0)" "$@"`, next to `braid.cmd`), with Volta 2.0.2.
+Rechecked at planning (2026-11-22): `braid wait 9999` exits 126 through the shim and 2 through `node dist/cli.js` directly. PowerShell gives 126 too, so the problem isn't specific to Git Bash. `braid` resolves to `~\AppData\Local\Volta\bin\braid` (a bash script `volta run "$(basename $0)" "$@"`, next to `braid.cmd`), with Volta 2.0.2.
 
 ### 2026-11-22-hm3m: Old reviewer t3/* branches left in the main checkout
 

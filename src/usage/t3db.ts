@@ -230,6 +230,8 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
     db = new DatabaseSync(dbPath, { readOnly: true, timeout: BUSY_MS });
     const { rows: turns, capped } = turnsSince(db, since);
     const groups = new Map<string, Group>();
+    // The turn payload doesn't name the provider instance (the account); its provider thread does, as `readT3Turns` reads it.
+    const instances = instancesOf(db);
     let usable = 0;
     for (const p of turns) {
       const id = providerThreadOf(p);
@@ -259,7 +261,7 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
       if (stamp >= g.newest) {
         g.newest = stamp;
         g.model = text(p.model) ?? g.model;
-        g.provider = text(p.providerInstanceId) ?? text(p.provider) ?? g.provider;
+        g.provider = instances.get(id) ?? text(p.providerInstanceId) ?? text(p.provider) ?? g.provider;
         g.ttl = typeof u?.promptCacheTtlMs === "number" ? u.promptCacheTtlMs : null;
         const exp = Date.parse(String(u?.promptCacheExpiresAt));
         g.expires = Number.isNaN(exp) ? null : exp;
@@ -305,6 +307,20 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
       // Nothing to do: the handle is going away.
     }
   }
+}
+
+/** The provider instance of each provider thread, by the ids its row names. */
+function instancesOf(db: DatabaseSync): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const { payload } of lookupRows(db, THREADS)) {
+    const instance = text(payload.providerInstanceId);
+    for (const id of [text(payload.id), providerThreadOf(payload)]) {
+      if (id !== null && instance !== null) {
+        out.set(id, instance);
+      }
+    }
+  }
+  return out;
 }
 
 /** The fallback context of each provider thread: its `contextUsage`, when the turn has no `tokenUsage.usedTokens`. */

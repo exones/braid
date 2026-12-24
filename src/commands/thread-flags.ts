@@ -11,6 +11,15 @@ export const THREAD_FLAGS: Readonly<Record<string, readonly string[]>> = {
   start: ["--thread"],
   long: ["--thread"],
   launch: ["--child", "--thread"],
+  log: ["--thread"],
+  wait: ["--thread"],
+  queue: ["--thread"],
+  hold: ["--thread"],
+  accept: ["--thread"],
+  backlog: ["--thread"],
+  drop: ["--thread"],
+  programme: ["--thread"],
+  title: ["--thread"],
 };
 
 /** Whether the command's arguments name one of its thread options (`--thread x` or `--thread=x`); if not there is nothing to check. */

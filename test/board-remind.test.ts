@@ -2,6 +2,7 @@
 // wait's addressee at most hourly and not before its estimate, escalates a missed estimate to the PM once per estimate, and
 // skips the user and held or paused braids; a card with an open wait never reads stalled, a missed estimate or a gone
 // addressee does.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -34,12 +35,12 @@ test("braid eta sets an estimate, a later call moves it, each an eta event with 
   const w = world();
   const code = waitOn2(w.root);
   const out = eta(w.root, [code, "40m", "after strand 0002/C merges"], at(10));
-  assert.equal(out, `${nameOf(w.root, code)} (0001, to braid 0002): expected by ${clock(at(50).toISOString(), at(10))} (in 40 min)\n`);
+  assert.equal(out, `${nameOf(w.root, code)} (0001, to braid 0002): expected by ${clock(at(50).toISOString(), at(10))} (in 40 min; ${Cmd.zoneOf(at(50))})\n`);
   let r = recordOf(w.root, code);
   assert.equal(r.eta, at(50).toISOString());
   assert.deepEqual(r.events.at(-1), { event: "eta", at: at(10).toISOString(), by: "coordinator", text: at(50).toISOString(), reason: "after strand 0002/C merges" });
   const moved = eta(w.root, [code, "1h30m"], at(20));
-  assert.match(moved, new RegExp(`expected by ${clock(at(110).toISOString(), at(20))} \\(in 1h 30m\\); was ${clock(at(50).toISOString(), at(20))}`));
+  assert.match(moved, new RegExp(`expected by ${clock(at(110).toISOString(), at(20))} \\(in 1h 30m; local time, UTC[+-]\\d\\d:\\d\\d\\); was ${clock(at(50).toISOString(), at(20))}`));
   r = recordOf(w.root, code);
   assert.equal(r.eta, at(110).toISOString(), "the newest eta event wins");
   assert.equal(r.events.filter((e: any) => e.event === "eta").length, 2);
@@ -272,7 +273,7 @@ test("braid eta works through the CLI: sets the estimate on an open request", as
   const r = spawnSync(process.execPath, [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), "eta", code, "2h", "after 0002/C"], { encoding: "utf8", cwd: w.root });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.startsWith(`${nameOf(w.root, code)} (0001, to braid 0002): expected by `), r.stdout);
-  assert.match(r.stdout, /\(in 2h\)/);
+  assert.match(r.stdout, /\(in 2h; local time, UTC[+-]\d\d:\d\d\)/);
   assert.ok(recordOf(w.root, code).eta, "the estimate is set");
 });
 
@@ -342,4 +343,8 @@ test("0183/C: a request the user snoozed reminds nobody until its time; a progra
   assert.equal(reminded(w.root, wait).length, 1);
   await reminder(s.t3)({ root: w.root, good: snoozed([[toPm, until]]) }, at(301), warn);
   assert.deepEqual(s.sent.map((x) => x.thread), [CO2, PM], "its time passed: reminded");
+});
+test("braid eta names the time zone it read a bare time in, and its usage says so (0187/C, 8ci8)", () => {
+  assert.match(Cmd.zoneOf(new Date("2026-06-01T10:00:00Z")), /^local time, UTC[+-]\d\d:\d\d$/);
+  assert.throws(() => Cmd.etaCommand("/nowhere", ["x"]), /a time with no zone is this machine's local time/);
 });

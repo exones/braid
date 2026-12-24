@@ -561,7 +561,7 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   }
 
   if (skipped === undefined) {
-    warnUnreadable(own);
+    warnUnreadable(own, working.source);
     const target = only === undefined ? undefined : slots.get(only)?.item;
     if (target !== undefined) {
       assertReadable(target);

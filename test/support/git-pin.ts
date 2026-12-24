@@ -1,13 +1,15 @@
-// Imported first by every test file that makes temp dirs or runs git, so a file run directly
+// Imported first by every test file (test/git-pin.test.ts checks it), so a file run directly
 // (`node --test test/<file>.test.ts`) behaves like a run through scripts/Test-Node.ps1:
 //  1. git settings are pinned for this process and everything it spawns: no fsmonitor daemon per
 //     temp repo, no background gc or maintenance, and the faster index options;
 //  2. a temp folder made under the OS temp dir by `mkdtempSync` is removed when the process ends,
-//     also when its test failed or never cleaned up (the leak check in Test-Node.ps1 relies on it).
+//     also when its test failed or never cleaned up (the leak check in Test-Node.ps1 relies on it);
+//  3. HOME and USERPROFILE point at an empty scratch folder for this process and everything it spawns, so no
+//     test reaches the user's real ~/.braid (limits.json, pace.json, projects.json) through a default path (0135).
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export const pinnedGitSettings: Readonly<Record<string, string>> = {
   "core.fsmonitor": "false",
@@ -44,6 +46,11 @@ pinGitEnv(process.env);
 const made: string[] = [];
 const realMkdtempSync = fs.mkdtempSync;
 const base = resolve(tmpdir());
+
+/** This process's home folder: homedir() follows HOME on Linux and USERPROFILE on Windows. */
+export const scratchHome = realMkdtempSync(join(tmpdir(), "braid-home-"));
+process.env["HOME"] = scratchHome;
+process.env["USERPROFILE"] = scratchHome;
 fs.mkdtempSync = ((prefix: string, options?: never) => {
   const path = realMkdtempSync(prefix, options) as string;
   if (typeof path === "string" && dirname(resolve(path)) === base) {
@@ -53,8 +60,14 @@ fs.mkdtempSync = ((prefix: string, options?: never) => {
 }) as typeof fs.mkdtempSync;
 syncBuiltinESMExports();
 
-// Test-Node.ps1 sets BRAID_TEST_LEAK_CHECK so a leak is reported there instead of hidden by this cleanup.
+// Test-Node.ps1 sets BRAID_TEST_LEAK_CHECK so a leak is reported there instead of hidden by this cleanup. The scratch
+// home is this file's own folder, not a test's, so it is always removed.
 process.on("exit", () => {
+  try {
+    fs.rmSync(scratchHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch {
+    // a file still held on Windows: the leak check in Test-Node.ps1 reports it
+  }
   if (process.env["BRAID_TEST_LEAK_CHECK"]) {
     return;
   }

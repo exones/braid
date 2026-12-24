@@ -282,12 +282,47 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
     return theirs;
   }
   const seen = new Set<string>();
+  const keyOf = (e: RequestEvent): string => JSON.stringify([e.event, e.at, e.by, e.text ?? "", e.reason ?? ""]);
   const events = [...b.events, ...a.events].filter((e) => {
-    const k = JSON.stringify([e.event, e.at, e.by, e.text ?? "", e.reason ?? ""]);
+    const k = keyOf(e);
     return seen.has(k) ? false : (seen.add(k), true);
   });
   events.sort((x, y) => x.at.localeCompare(y.at));
-  return serialise({ ...b, events });
+  // A delivery mark stays behind the closing event it was written for: by time alone, the mark of one answer could land behind the
+  // other side's newer answer and hide that one's wake (0194/B).
+  const about = new Map([...endings(a), ...endings(b)].flatMap((g) => g.marks.map((m) => [keyOf(m), keyOf(g.event)] as const)));
+  const rest = events.filter((e) => !about.has(keyOf(e)));
+  return serialise({ ...b, events: events.filter((e) => about.has(keyOf(e))).reduce((all, m) => place(all, m, all.find((e) => keyOf(e) === about.get(keyOf(m)))), rest) });
+}
+
+/** A closing event of a request and the delivery marks written for it. */
+export interface Closed {
+  readonly event: RequestEvent;
+  readonly marks: readonly RequestEvent[];
+}
+
+const isFinal = (e: RequestEvent): boolean => FINAL[e.event] !== undefined;
+
+/** Every closing event of a request, oldest first: more than one once an answer was changed, or a withdrawn or met request answered late (0194/B). */
+export function endings(r: Pick<Request, "events">): Closed[] {
+  const out: { event: RequestEvent; marks: RequestEvent[] }[] = [];
+  for (const e of r.events) {
+    if (isFinal(e)) {
+      out.push({ event: e, marks: [] });
+    } else if (e.event === "reminded" && DELIVERY.has(e.text ?? "")) {
+      out.at(-1)?.marks.push(e);
+    }
+  }
+  return out;
+}
+
+/** The events with `mark` put behind the closing event `of`, in time order, and before the next closing event. */
+function place(events: readonly RequestEvent[], mark: RequestEvent, of: RequestEvent | undefined): RequestEvent[] {
+  let i = of === undefined ? events.length : events.indexOf(of) + 1;
+  for (let e = events[i]; e !== undefined && !isFinal(e) && e.at <= mark.at; e = events[i]) {
+    i++;
+  }
+  return [...events.slice(0, i), mark, ...events.slice(i)];
 }
 
 /** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts) and the snoozes (src/braids/snooze.ts), with one lock, fetch and replay. */
@@ -433,13 +468,15 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
  * the open requests on the branch as it is then, so two requests opened at once never share them. Any number stay open per
  * item and asker: only a wait (to the same braid, or a timed wait) or a review withdraws its asker's earlier one on the item,
  * "replaced by <handle>"; a question withdraws nothing, and the other asker's stays.
- * `replaced`: the handles of those withdrawn.
+ * `replaced`: the handles of those withdrawn. `peek` sees the branch as fetched, for what the caller would otherwise
+ * read again after the write (0097/C).
  */
-export function openRequest(root: string, request: NewRequest): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
+export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
   let code = "";
   let words: string | undefined;
   let replaced: string[] = [];
   const result = writeRecord(root, (view) => {
+    peek?.(view);
     const all = viewAll(view).requests;
     code = newCode((c) => view.has(pathOf(c)));
     const open = takenWords(all);
@@ -637,21 +674,22 @@ export function liftQueue(root: string, number: string, who: Who, text: string, 
 /**
  * Ends one request by its code. Inside the write it is checked again: a request already closed (by
  * someone else meanwhile, too) is left as it is and returned with `ended: false`. Null: no such code.
+ * `over`: a changed or late answer (0194/B), the time of the closing event the caller saw: written only while that is still the newest one.
  */
-export function endRequest(root: string, code: string, end: Ending | ((r: Request) => Ending)): { readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null {
-  const job = endJob(code, end);
+export function endRequest(root: string, code: string, end: Ending | ((r: Request) => Ending), over?: string): { readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null {
+  const job = endJob(code, end, over);
   return job.outcome(writeRecord(root, job.change));
 }
 
 /** `endRequest` for the board: the same write, without blocking the process. */
-export async function endRequestAsync(root: string, code: string, end: Ending | ((r: Request) => Ending)): Promise<{ readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null> {
-  const job = endJob(code, end);
+export async function endRequestAsync(root: string, code: string, end: Ending | ((r: Request) => Ending), over?: string): Promise<{ readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null> {
+  const job = endJob(code, end, over);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
 type Change = (view: BranchView) => { files: Map<string, string>; message: string };
 
-function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null } {
+function endJob(code: string, end: Ending | ((r: Request) => Ending), over?: string): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null } {
   let found: Request | null = null;
   let ended = false;
   return {
@@ -659,11 +697,13 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
       const text = view.read(pathOf(code));
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
-      ended = found !== null && found.state === "open";
+      ended = found !== null && (over === undefined ? found.state === "open" : closing(found)?.at === over);
       if (found === null || !ended) {
         return { files: new Map(), message: "" };
       }
-      const e = typeof end === "function" ? end(found) : end;
+      const given = typeof end === "function" ? end(found) : end;
+      // The newest closing event is the last by time (`mergeRecord`): a change sorts behind the one it replaces, and reads as a change (`changed`), also on a clock that runs behind.
+      const e = over === undefined ? given : { ...given, at: new Date(Math.max(Date.parse(given.at ?? "") || Date.now(), Date.parse(over) + 1, Date.parse(CHANGES_FROM))).toISOString() };
       const closed = withEvent(found, endEvent(e, new Date().toISOString()));
       const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
       const next = serialise(marked.reduce(withEvent, closed));
@@ -705,22 +745,25 @@ export async function recordEndedAsync(root: string, request: NewRequest, ending
 /** The event that closed a request, or null while it is open. */
 export const closing = (r: Pick<Request, "events">): RequestEvent | null => r.events.findLast((e) => FINAL[e.event] !== undefined) ?? null;
 
+/** The event to append, or what makes it from the request as the write finds it. */
+type EventOf = RequestEvent | ((r: Request) => RequestEvent);
+
 /**
  * Appends an event to one open request by its code (`braid eta`, the board's reminders), the `eta` field following
  * an `eta` event. Checked again inside the write: a closed request is left and returned with `added: false`. Null: no such code.
  */
-export function addEvent(root: string, code: string, event: RequestEvent): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
+export function addEvent(root: string, code: string, event: EventOf): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
   const job = addJob(code, event);
   return job.outcome(writeRecord(root, job.change));
 }
 
 /** `addEvent` for the board: the same write, without blocking the process. */
-export async function addEventAsync(root: string, code: string, event: RequestEvent): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
+export async function addEventAsync(root: string, code: string, event: EventOf): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
   const job = addJob(code, event);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-function addJob(code: string, event: RequestEvent): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
+function addJob(code: string, make: EventOf): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
   let found: Request | null = null;
   let added = false;
   return {
@@ -732,6 +775,7 @@ function addJob(code: string, event: RequestEvent): { change: Change; outcome: (
       if (found === null || !added) {
         return { files: new Map(), message: "" };
       }
+      const event = typeof make === "function" ? make(found) : make;
       const next = withEvent(event.event === "eta" && event.text !== undefined ? { ...found, eta: event.text } : found, event);
       found = next;
       return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.event}` };
@@ -748,7 +792,54 @@ export const ANSWER_WOKEN = MARKS.asker.sent;
 
 const boardMark = (at: string | undefined, text: string, reason?: string): RequestEvent => ({ event: "reminded", at: at ?? new Date().toISOString(), by: "board", text, ...(reason === undefined ? {} : { reason }) });
 
-const marked = (r: Pick<Request, "events">, text: string): RequestEvent | undefined => r.events.findLast((e) => e.event === "reminded" && e.text === text);
+/** The texts of the delivery marks. */
+const DELIVERY: ReadonlySet<string> = new Set(READERS.flatMap((reader) => Object.values(MARKS[reader])));
+
+/** Since when an answer can be changed (0194/B). A record that two offline commands closed twice before it reads as it did then. */
+const CHANGES_FROM = "2026-12-23T00:00:00.000Z";
+
+/** Whether the newest closing event changed an answer or came after the request was closed (0194/B). */
+export const changed = (r: Pick<Request, "events">): boolean => endings(r).length > 1 && (closing(r)?.at ?? "") >= CHANGES_FROM;
+
+/** Whether the asking agent is told of a closing event: an answer or a dismissal, not a withdrawal or a met condition. */
+const isTold = (e: RequestEvent): boolean => e.event === "answered" || (e.event === "withdrawn" && e.text === DISMISSED);
+
+/**
+ * The request up to its newest answer or dismissal, with that one's marks. Only a record on which an offline withdrawal was replayed behind
+ * an answer nobody saw there (0194/B) has more: the withdrawal stands, and the agent still gets the answer it is owed.
+ */
+export function heard(r: Request): Request {
+  const all = changed(r) ? endings(r) : [];
+  const last = all.findLastIndex((c) => isTold(c.event));
+  const [e, next] = [all[last]?.event, all[last + 1]?.event];
+  return e === undefined || next === undefined ? r : { ...r, state: FINAL[e.event] ?? r.state, events: r.events.slice(0, r.events.indexOf(next)) };
+}
+
+/** The events that say how the newest answer's wakes stand: after a change, only its own. */
+function current(r: Pick<Request, "events">): readonly RequestEvent[] {
+  if (!changed(r)) {
+    return r.events;
+  }
+  const { event, marks } = endings(r).findLast((c) => isTold(c.event)) ?? { event: undefined, marks: [] };
+  return event === undefined ? [] : [event, ...marks];
+}
+
+const marked = (r: Pick<Request, "events">, text: string): RequestEvent | undefined => current(r).findLast((e) => e.event === "reminded" && e.text === text);
+
+/**
+ * When a reader was told of a closing event; null: it wasn't. `"unknown"`: an answer without any mark for the asker, as older braids and
+ * `braid programme close` record one. An acknowledgement carries the asker's "sent" mark, yet nobody was woken with it.
+ */
+export function toldAt(c: Closed, reader: Reader): string | "unknown" | null {
+  if (reader === "asker" && c.event.by === "user" && c.event.text === ACKNOWLEDGED) {
+    return null;
+  }
+  const own = c.marks.filter((m) => Object.values(MARKS[reader]).includes(m.text ?? ""));
+  return own.findLast((m) => m.text === MARKS[reader].sent)?.at ?? (reader === "asker" && own.length === 0 && c.event.event === "answered" ? "unknown" : null);
+}
+
+/** Whether the user's changed answer replaced one the PM gave: the PM is told too. */
+export const overPm = (r: Pick<Request, "events">): boolean => changed(r) && closing(r)?.by === "user" && endings(r).some((c) => c.event.event === "answered" && c.event.by === "pm");
 
 /** Whether this reader already has the answer: its wake was delivered, or it recorded the answer itself. */
 export const answerWoken = (r: Pick<Request, "events">, reader: Reader = "asker"): boolean => marked(r, MARKS[reader].sent) !== undefined;
@@ -775,6 +866,9 @@ function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
   const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, REASONS.noThread)] : e.woken === true ? [] : [mark("asker", r.thread)];
   return [...asker, ...(follower === undefined || (follower !== null && follower === r.thread) ? [] : [mark("follower", follower)])];
 }
+
+/** Whether a hold or a pause of the asking braid held this reader's wake back at some point, also when a later try failed for another reason. */
+export const heldBack = (r: Pick<Request, "events">, reader: Reader): boolean => current(r).some((e) => e.event === "reminded" && e.text === MARKS[reader].failed && e.reason === REASONS.held);
 
 /** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
 export function undelivered(r: Pick<Request, "events">): string | null {
@@ -815,22 +909,22 @@ export function markAnswerWoken(root: string, code: string, at: string, reader: 
   return job.outcome(writeRecord(root, job.change));
 }
 
-/** `markAnswerWoken` for the board: the same write, without blocking the process. */
-export async function markAnswerWokenAsync(root: string, code: string, at: string, reader: Reader = "asker"): Promise<Marked> {
-  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader);
+/** `markAnswerWoken` for the board: the same write, without blocking the process. `of`: the time of the answer that was sent, which may have been changed since. */
+export async function markAnswerWokenAsync(root: string, code: string, at: string, reader: Reader = "asker", of?: string): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader, of);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
 /** Records why a wake didn't go. The same cause as the last one is not written again, so its time stays the first. */
-export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: Reason): Promise<Marked> {
-  const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader);
+export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: Reason, of?: string): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader, of);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
 /** A failed send and a timed-out one are one cause: the first stays, and with it the time its day of retries counts from. */
 export const cause = (reason: string | undefined): string | undefined => (reason === REASONS.timedOut ? REASONS.failed : reason);
 
-function markJob(code: string, event: RequestEvent, reader: Reader): { change: Change; outcome: (r: WriteResult) => Marked } {
+function markJob(code: string, event: RequestEvent, reader: Reader, of?: string): { change: Change; outcome: (r: WriteResult) => Marked } {
   let found: Request | null = null;
   let added = false;
   return {
@@ -838,11 +932,19 @@ function markJob(code: string, event: RequestEvent, reader: Reader): { change: C
       const text = view.read(pathOf(code));
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
-      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
-      if (found === null || !added) {
+      // The answer was changed while its wake went: the mark belongs to the old one, and the new one stays owed. Why an old one didn't go no longer matters.
+      const now = found === null ? null : heard(found);
+      const old = found === null || now === null || of === undefined || closing(now)?.at === of ? undefined : endings(found).find((c) => c.event.at === of);
+      if (found !== null && old !== undefined) {
+        added = event.reason === undefined && !old.marks.some((m) => m.text === event.text);
+        found = added ? { ...found, events: place(found.events, event, old.event) } : found;
+        return added ? { files: new Map([[pathOf(code), serialise(found)]]), message: `docs(requests): ${found.id} ${code} answer woken` } : { files: new Map(), message: "" };
+      }
+      added = found !== null && now !== null && (now.state === "answered" || outcomeOf(now) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
+      if (found === null || now === null || !added) {
         return { files: new Map(), message: "" };
       }
-      const next = withEvent(found, event);
+      const next = now === found ? withEvent(found, event) : { ...found, events: place(found.events, event, closing(now) ?? undefined) };
       found = next;
       return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.reason === undefined ? "answer woken" : "answer not delivered"}` };
     },

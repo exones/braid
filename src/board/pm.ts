@@ -94,7 +94,8 @@ export function viaNote(via: Via, req: Request, now: Date): string {
     return req.note === undefined ? "" : ` — ${req.note}`;
   }
   if (via === "timeout" && req.eta !== null && Number.isFinite(Date.parse(req.eta))) {
-    return ` (the PM's estimate passed ${age(req.eta, now).replace(/m$/, " min").replace(/h$/, " h").replace(/d$/, " d")} ago)`;
+    const past = age(req.eta, now).replace(/m$/, " min").replace(/h$/, " h").replace(/d$/, " d");
+    return ` (the PM's estimate passed ${past === "0 min" ? "just now" : `${past} ago`})`;
   }
   return via === "timeout" ? ` (the PM hasn't answered for ${age(req.at, now).replace(/m$/, " min").replace(/h$/, " h").replace(/d$/, " d")})` : " (the PM thread is gone)";
 }
@@ -110,6 +111,10 @@ export interface PmLine {
   readonly kind: Request["kind"];
   /** True for a forwarded request the user is asked, through the PM: the PM isn't handling it. */
   readonly forwarded?: boolean;
+  /** When the PM expects to answer (`braid eta`, ISO), while that time is still ahead. */
+  readonly eta?: string;
+  /** How many other requests are with the PM beside this one. */
+  readonly more?: number;
   /** True for an FYI (kind `look`): `text` is the FYI itself, the PM handles nothing, and no push comes of it. */
   readonly fyi?: boolean;
   /** A forwarded request on a held or paused braid. */
@@ -122,7 +127,7 @@ export interface PmLine {
 export function pmLine(req: Request, now: Date): PmLine {
   const checking = req.kind === "review";
   const text = checking && req.pr !== undefined ? `PR #${req.pr}, its live check runs` : req.text;
-  return { text: `The PM is ${checking ? "checking" : "handling"}: ${text}`, age: age(req.at, now), since: req.at, kind: req.kind };
+  return { text: `The PM is ${checking ? "checking" : "handling"}: ${text}`, age: age(req.at, now), since: req.at, kind: req.kind, ...(req.eta !== null && etaPending(req, now) ? { eta: req.eta } : {}) };
 }
 
 /** The card's quiet line for a request forwarded to the user, through the PM. */

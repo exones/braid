@@ -123,6 +123,8 @@ export function world(preset = "", ci = "[verify]") {
   /** PRs `gh pr list` leaves out (older than its window); `gh pr view` still knows them. */
   const hidden = new Set<number>();
   const views: number[] = [];
+  /** The branches `gh pr list --head` was asked about. */
+  const headLists: string[] = [];
   const comments: string[] = [];
   const headOf = (branch: string) => git(root, "ls-remote", remote, `refs/heads/${branch}`).split("\t")[0] ?? "";
   const rollup = (p: FakePr) => p.checks === "NONE" ? [] : [{ name: "verify", conclusion: p.checks === "PENDING" ? "" : p.checks, status: p.checks === "PENDING" ? "IN_PROGRESS" : "COMPLETED" }];
@@ -134,6 +136,13 @@ export function world(preset = "", ci = "[verify]") {
       return ok({ check_runs: green.has(sha) ? [{ name: "verify", status: "completed", conclusion: "success" }] : [] });
     }
     if (args[1] === "list") {
+      // `--head` and `--state merged` ask for a PR by its branch, as the head-branch lookup does (0187/A): hidden PRs still answer.
+      const head = args.includes("--head") ? args[args.indexOf("--head") + 1] : undefined;
+      const state = args.includes("--state") ? args[args.indexOf("--state") + 1] : undefined;
+      if (head !== undefined) {
+        headLists.push(head);
+        return ok(prs.filter((p) => p.branch === head && (state === "all" || state === undefined || p.state === state.toUpperCase())).map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null })));
+      }
       return ok(prs.filter((p) => !hidden.has(p.number)).map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, statusCheckRollup: rollup(p) })));
     }
     const p = prs.find((x) => x.number === Number(args[2]));
@@ -184,6 +193,7 @@ export function world(preset = "", ci = "[verify]") {
     merges,
     hidden,
     views,
+    headLists,
     comments,
     green,
     opts,

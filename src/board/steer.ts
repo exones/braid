@@ -128,7 +128,7 @@ export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who
 
 /** The go text of a braid nobody had started: a release is no Start (0182). */
 export function goUnstartedText(braid: string, who: string | undefined): string {
-  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. It was never started: start nothing for it until your PM's or the user's Start, and end your turn.`;
+  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. It was never started: start none of its items until your PM's or the user's Start. Go on with any planning you were doing; otherwise end your turn.`;
 }
 
 /** Who sent it to the backlog, when that is known: `braid backlog` is run by a user or an agent (0170/D). */

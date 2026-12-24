@@ -29,6 +29,8 @@ export type TokenSource = () => string | Promise<string>;
 
 export interface McpOptions {
   readonly timeoutMs?: number;
+  /** Cancels the call, and any one started after it aborted never leaves (0097/A: a read that hit its limit starts nothing more). */
+  readonly signal?: AbortSignal;
   /** The HTTP transport; `fetch` when not given. */
   readonly fetch?: typeof fetch;
 }
@@ -99,7 +101,7 @@ export async function callMcp(
       }),
       // A redirect would send the call, and maybe the token, somewhere the caller didn't name.
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: options.signal === undefined ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([AbortSignal.timeout(timeoutMs), options.signal]),
     });
     status = response.status;
     type = response.headers.get("content-type") ?? "";

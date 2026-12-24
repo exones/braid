@@ -9,7 +9,8 @@
 import type { PullRequest } from "../board/github.js";
 import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, lockedBranchAsync, readBlobs, tips, tipsAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
+import { nextNumber, type Taken } from "./numbers.js";
 import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
 export { LIFECYCLE_FOLDER };
@@ -18,9 +19,11 @@ export { LIFECYCLE_FOLDER };
  * `started`: `braid start` made the item's branch; `accepted`: `braid accept` accepted it at a reviewed head;
  * `backlog`, `planned`, `dropped`: the item was moved to that state (`braid backlog`, `braid drop` and its `--undo`,
  * `braid edit --status`), `why` the public reason of a drop; `done`: the item's PR merged and made it Done (0174/A), `pr`
- * its number and `merge` the merge commit when it was read.
+ * its number and `merge` the merge commit when it was read; `reserved`: `braid new` took the braid's number for `folder`
+ * (0191/A), before the folder was created. `reserved` is no move and no activity: an item with only this event reads as if it had no lifecycle.
  */
 export type LifeEvent =
+  | { readonly kind: "reserved"; readonly at: string; readonly thread: string | null; readonly folder: string }
   | { readonly kind: "started"; readonly at: string; readonly thread: string | null; readonly branch: string }
   | { readonly kind: "accepted"; readonly at: string; readonly head: string; readonly review: string; readonly thread: string | null; readonly programme?: string }
   | { readonly kind: "backlog" | "planned"; readonly at: string; readonly thread: string | null }
@@ -83,6 +86,9 @@ const strOrNull = (v: unknown): string | null => (typeof v === "string" ? v : nu
 function eventOf(v: unknown): LifeEvent | null {
   if (!isObj(v) || typeof v["at"] !== "string") {
     return null;
+  }
+  if (v["kind"] === "reserved" && typeof v["folder"] === "string") {
+    return { kind: "reserved", at: v["at"], thread: strOrNull(v["thread"]), folder: v["folder"] };
   }
   if (v["kind"] === "started" && typeof v["branch"] === "string") {
     return { kind: "started", at: v["at"], thread: strOrNull(v["thread"]), branch: v["branch"] };
@@ -206,6 +212,48 @@ export function recordEvent(root: string, id: string, event: LifeEvent): WriteRe
   });
 }
 
+/** The braid number of a lifecycle file, a strand's too; null for any other path. */
+const numberOfPath = (path: string): number | null => {
+  const m = /^lifecycle\/(\d{4})(?:-[A-Z]+)?\.json$/.exec(path);
+  return m === null ? null : Number(m[1]);
+};
+
+/**
+ * Picks the number of a new braid, one above the highest taken one and the highest on the record, and reserves it on origin with a
+ * `reserved` event (0191/A). The pick runs inside the write, so when another clone wrote first it is made again on what that clone wrote.
+ * `folderOf` names the braid's folder for a number (null: none left) and may refuse by throwing; nothing is written then. `unreserved`:
+ * why it can't be reserved, when that is known before (null: try). Call it holding the record's lock (`lockedBranch`), and create the
+ * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is.
+ */
+export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null } {
+  const pick = (paths: Iterable<string>): string => folderOf(nextNumber({ ...taken, numbers: new Set([...taken.numbers, ...[...paths].flatMap((p) => numberOfPath(p) ?? [])]) }));
+  if (unreserved !== null) {
+    return { folder: pick(currentFiles(root, REQUESTS).keys()), unreserved };
+  }
+  let folder: string | null = null;
+  try {
+    writeBranchUnlocked(
+      root,
+      REQUESTS,
+      (view) => {
+        folder = pick(view.paths());
+        const id = folder.slice(0, 4);
+        const event: LifeEvent = { kind: "reserved", at: new Date().toISOString(), thread, folder };
+        return { files: new Map([[lifecyclePath(id), serialiseLifecycle({ id, events: [event] })]]), message: `docs(record): ${id} reserved` };
+      },
+      // On the remote tip when a worktree has the record checked out: that must not stop a plan.
+      { mustPush: true, checkedOut: "remote" },
+    );
+    return { folder: folder ?? "", unreserved: null };
+  } catch (error) {
+    if (!(error instanceof NotPushedError)) {
+      throw error;
+    }
+    // The last pick stays: if the push did arrive and only its answer was lost, the number is reserved for this very folder.
+    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why };
+  }
+}
+
 /**
  * How old a merge the bulk writers (the board's step, `braid clean --yes` over every braid) still record as `done`: an older
  * merged item reads Done from its PR as before, so a first run after an upgrade doesn't write one commit per item ever merged.
@@ -310,6 +358,11 @@ export function statusOf(storedWord: Status, life: Lifecycle | undefined, pr: Pu
   const accepted = pr?.state === "open" ? events.findLast((e) => e.kind === "accepted" && pr.head !== undefined && pr.head.startsWith(e.head.toLowerCase())) : undefined;
   if (stored === "Done") {
     if (pr?.state === "open") {
+      // A started move on the record means the item was relaunched after its Done: only an `accepted` event at this
+      // head counts as accepted, never the stored word (0187/A, mipi). Without a started event it is an older stamp.
+      if (events.some((e) => e.kind === "started")) {
+        return { status: "Working", accepted: accepted !== undefined && accepted.kind === "accepted" ? accepted.head : null };
+      }
       return { status: "Working", accepted: pr.head ?? "" };
     }
     return pr?.state === "closed" || (pr === null && review) ? { status: "Planned", accepted: null } : { status: "Done", accepted: null };

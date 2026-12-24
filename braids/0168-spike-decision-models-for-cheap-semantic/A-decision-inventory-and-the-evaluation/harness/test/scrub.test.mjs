@@ -15,7 +15,7 @@ const PLANTED = [
   "C:\\Users\\fakeuser\\code\\proj\\file.ts",
   "/home/fakeuser/work/notes.md",
   "my-box.tail1234.ts.net",
-  "100.101.102.103",
+  "100.64.0.7",
   "topic-FAKE-9f8e7d",
   "FAKEKEYBODYLINE",
   "fakeuser",

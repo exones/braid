@@ -7,6 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
+import { canForceDrop } from "../web/src/dropForce.ts";
 
 // 0162/A: stored statuses in the board's words (Backlog, Planned, Working, Done, Dropped), the older words still read,
 // and the moves made from any checkout: braid backlog, braid drop --why and --undo, recorded on braid-requests.
@@ -37,6 +38,8 @@ const t3With = (threads: { threadId: string; status: string }[] = [], folders: R
   Promise.resolve(args[1] === "list" ? ok(threads) : ok({ thread: { worktreePath: folders[args[2] ?? ""] === undefined ? null : join(process.env.BRAID_WORKTREES_DIR as string, basename(root), folders[args[2] ?? ""] ?? ""), pendingRequestCount: 0 } }));
 /** No GitHub, no running thread. */
 const S: Src = { gh: noGh, t3: t3With() };
+/** GitHub and T3 both answer, with no PR and no running thread: the drop guard can say "nothing under way". */
+const D: Src = { gh: () => ok([]), t3: t3With() };
 
 const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
@@ -131,34 +134,34 @@ test("braid backlog and braid drop record their event, the item reads the new st
   assert.throws(() => moves.backlogCommand(root, ["0002"], S), /0002 can't move to Backlog: it has started: a started item doesn't go back to the backlog \(drop it with braid drop 0002 --why, or let it finish\)/);
   assert.throws(() => moves.backlogCommand(root, ["0003"], S), /0003 can't move to Backlog: it is Done/);
   assert.throws(() => moves.backlogCommand(root, ["0004"], S), /it is already in the backlog/, "Outline reads Backlog");
-  await assert.rejects(() => moves.dropCommand(root, ["0003", "--why", "no longer needed"], S), /0003 is Done: a finished item isn't dropped/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001"], S), /usage: braid drop <id> --why/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x", "--undo"], S), /usage: braid drop <id> --why/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "  "], S), /--why must say why/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo"], S), /0001 is Backlog, not Dropped: there is no drop to undo/);
-  await assert.rejects(() => moves.dropCommand(root, ["0009", "--why", "x"], S), /no braid 0009/);
+  await assert.rejects(() => moves.dropCommand(root, ["0003", "--why", "no longer needed"], D), /0003 is Done: a finished item isn't dropped/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001"], D), /usage: braid drop <id> --why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x", "--undo"], D), /usage: braid drop <id> --why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "  "], D), /--why must say why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo"], D), /0001 is Backlog, not Dropped: there is no drop to undo/);
+  await assert.rejects(() => moves.dropCommand(root, ["0009", "--why", "x"], D), /no braid 0009/);
   assert.equal(git(root, "--git-dir", remote, "rev-parse", "braid-requests"), before, "no refusal wrote the record");
   // A started item can be dropped; it reads Dropped and leaves braid list.
-  const dropped = await moves.dropCommand(root, ["2", "--why", "replaced by 0005", "--thread", "mcp:t"], S);
+  const dropped = await moves.dropCommand(root, ["2", "--why", "replaced by 0005", "--thread", "mcp:t"], D);
   assert.match(dropped.stdout, /^0002: Working → Dropped, recorded on braid-requests\./);
   const event = life.loadLifecycle(root).get("0002")?.events.at(-1);
   assert.deepEqual([event?.kind, event?.why], ["dropped", "replaced by 0005"]);
   assert.equal(status("0002"), undefined, "a dropped braid is left out of braid list");
   assert.match(lists.listBraids(root, noGh), /\nDropped: 1 \(braid list --dropped\)\n/);
-  await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "again"], S), /0002 is already Dropped/);
+  await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "again"], D), /0002 is already Dropped/);
   assert.throws(() => moves.backlogCommand(root, ["0002"], S), /it is Dropped: braid drop 0002 --undo moves it back to the backlog/);
 });
 
 test("the why of a drop is public: a local path, a user's home or a host is refused", async () => {
   const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Planned") });
   for (const why of [`see ${join(root, "notes.txt")}`, "see C:\\Users\\someone\\x.md", "on /home/someone/work", "copied from build-box:/home/x"]) {
-    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], S), /--why is published on braid-requests: leave out local paths, user and host names; nothing was recorded/, why);
+    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], D), /--why would be published on braid-requests and name a local path \(.+\): write a path relative to the repository .*; nothing was recorded/, why);
   }
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], S), /--why must be one line/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], S), /--why is 301 characters/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], D), /--why must be one line/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], D), /--why is 301 characters/);
   assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
   // A route or a URL is no local path.
-  await moves.dropCommand(root, ["0001", "--why", "superseded: see https://example.com/a/b and /api/v1"], S);
+  await moves.dropCommand(root, ["0001", "--why", "superseded: see https://example.com/a/b and /api/v1"], D);
 });
 
 test("braid drop --undo returns a dropped item to Backlog; braid list --dropped lists the dropped items with their why, strands too", async () => {
@@ -169,25 +172,25 @@ test("braid drop --undo returns a dropped item to Backlog; braid list --dropped 
     "braids/0002-b/brief.md": text("0002", "Planned"),
     "braids/0003-c/brief.md": text("0003", "Dropped"),
   });
-  await moves.dropCommand(root, ["0002", "--why", "the user chose another way"], S);
-  await moves.dropCommand(root, ["1/b", "--why", "folded into 0001/A"], S);
+  await moves.dropCommand(root, ["0002", "--why", "the user chose another way"], D);
+  await moves.dropCommand(root, ["1/b", "--why", "folded into 0001/A"], D);
   assert.equal(lists.listDropped(root, noGh), "0001/B  Title 0001/B\n  why: folded into 0001/A\n0002  Title 0002\n  why: the user chose another way\n0003  Title 0003\n  why: no reason recorded\n");
   const list = lists.listBraids(root, noGh);
   assert.doesNotMatch(list, /0001\/B|^0002|^0003/m);
   assert.match(list, /^ {2}0001\/A {2}Planned/m);
   assert.match(list, /\nDropped: 3 \(braid list --dropped\)\n/);
-  const undo = await moves.dropCommand(root, ["0002", "--undo"], S);
+  const undo = await moves.dropCommand(root, ["0002", "--undo"], D);
   assert.match(undo.stdout, /^0002: Dropped → Backlog, recorded on braid-requests\. The brief catches up at the next commit on its branch: braid edit 0002 --status Backlog\n$/);
   assert.equal(lists.listDropped(root, noGh), "0001/B  Title 0001/B\n  why: folded into 0001/A\n0003  Title 0003\n  why: no reason recorded\n");
   assert.match(lists.listBraids(root, noGh), /^0002 {2}Backlog {2}Title 0002$/m);
-  await moves.dropCommand(root, ["0003", "--undo"], S);
+  await moves.dropCommand(root, ["0003", "--undo"], D);
   assert.match(lists.listBraids(root, noGh), /^0003 {2}Backlog {2}Title 0003$/m, "a brief dropped by hand is undone too");
 });
 
 test("braid check names a brief whose stored status is behind its record; braid edit --status catches it up and keeps the record in step", async () => {
   const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Planned"), "braids/0002-b/brief.md": text("0002", "Planned") });
   assert.deepEqual(check.checkBraids(root, { record: true }).warnings, []);
-  await moves.dropCommand(root, ["0001", "--why", "not needed"], S);
+  await moves.dropCommand(root, ["0001", "--why", "not needed"], D);
   moves.backlogCommand(root, ["0002"], S);
   const warned = check.checkBraids(root, { record: true });
   assert.deepEqual(warned.errors, []);
@@ -224,14 +227,57 @@ const dropEvent = (root: string, id: string) => lifeMore.recordEvent(root, id, {
 
 test("braid drop refuses an item with a running agent or an open PR, naming them; --force drops it anyway", async () => {
   const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Working"), "braids/0002-b/brief.md": text("0002", "Working") });
-  const running: Src = { gh: noGh, t3: t3With([{ threadId: "w", status: "running" }], { w: "0001" }) };
+  const running: Src = { gh: () => ok([]), t3: t3With([{ threadId: "w", status: "running" }], { w: "0001" }) };
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "not needed"], running), /^UsageError: 0001 has work under way: a worker of 0001 is running\. Stop it first, or drop it anyway with --force; nothing was recorded$/);
   const openPr: Src = { gh: () => ok([{ number: 7, url: "https://github.com/o/r/pull/7", state: "OPEN", headRefName: "braid/0002-b", statusCheckRollup: [] }]), t3: t3With() };
+  // 5cyq: a source that can't be read is not "nothing under way": the drop is refused, naming it, and --force still drops.
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "not needed"], { gh: noGh, t3: t3With() }), /0001 can't be checked for work under way: GitHub could not be read.*--force; nothing was recorded/);
+  const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "not needed"], { gh: () => ok([]), t3: t3Down }), /0001 can't be checked for work under way: T3 could not be read.*--force; nothing was recorded/);
   await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "not needed"], openPr), /0002 has work under way: PR #7 of 0002 is open\. Stop it first, or drop it anyway with --force/);
   assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
-  assert.match((await moves.dropCommand(root, ["0001", "--why", "not needed", "--force"], running)).stdout, /^0001: Working → Dropped/);
+  assert.match((await moves.dropCommand(root, ["0001", "--why", "not needed", "--force"], { gh: noGh, t3: t3Down })).stdout, /^0001: Working → Dropped/);
   assert.match((await moves.dropCommand(root, ["0002", "--why", "not needed", "--force"], openPr)).stdout, /^0002: Working → Dropped/);
-  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo", "--force"], S), /usage: braid drop/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo", "--force"], D), /usage: braid drop/);
+});
+
+test("the board offers Drop anyway after each refusal --force passes, and after no other", async () => {
+  const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Working") });
+  const refusal = (args: string[], src: Src) => moves.dropCommand(root, args, src).then(() => assert.fail("dropped"), (e: Error) => e.message);
+  const drop = ["0001", "--why", "not needed"];
+  const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
+  const passable: [RegExp, Src][] = [
+    [/has work under way/, { gh: () => ok([]), t3: t3With([{ threadId: "w", status: "running" }], { w: "0001" }) }],
+    [/GitHub could not be read/, { gh: noGh, t3: t3With() }],
+    [/T3 could not be read/, { gh: () => ok([]), t3: t3Down }],
+  ];
+  for (const [which, src] of passable) {
+    const message = await refusal(drop, src);
+    assert.match(message, which);
+    assert.equal(canForceDrop(message), true, message);
+  }
+  // The usage line names [--force] and is no refusal to pass with it.
+  const usage = await refusal(["0001"], D);
+  assert.match(usage, /usage: braid drop/);
+  assert.equal(canForceDrop(usage), false, usage);
+});
+
+test("with GitHub or T3 unreadable, braid drop names what the other shows to be under way, then each unread source, and the board offers Drop anyway", async () => {
+  const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Working"), "braids/0002-b/brief.md": text("0002", "Working") });
+  const refusal = (id: string, src: Src) => moves.dropCommand(root, [id, "--why", "not needed"], src).then(() => assert.fail("dropped"), (e: Error) => e.message);
+  const running = t3With([{ threadId: "w", status: "running" }], { w: "0001" });
+  const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
+  const openPr = () => ok([{ number: 7, url: "https://github.com/o/r/pull/7", state: "OPEN", headRefName: "braid/0002-b", statusCheckRollup: [] }]);
+  const cases: [string, Src, RegExp][] = [
+    ["0001", { gh: noGh, t3: running }, /^0001 has work under way: a worker of 0001 is running; GitHub could not be read \(.+\)\. Stop it first, or drop it anyway with --force; nothing was recorded$/],
+    ["0002", { gh: openPr, t3: t3Down }, /^0002 has work under way: PR #7 of 0002 is open; T3 could not be read \(.+\)\. Stop it first, or drop it anyway with --force; nothing was recorded$/],
+    ["0001", { gh: noGh, t3: t3Down }, /^0001 can't be checked for work under way: GitHub could not be read \(.+\); T3 could not be read \(.+\); try again, or drop it anyway with --force; nothing was recorded$/],
+  ];
+  for (const [id, src, said] of cases) {
+    const message = await refusal(id, src);
+    assert.match(message.replace(/^UsageError: /, ""), said);
+    assert.equal(canForceDrop(message), true, message);
+  }
 });
 
 test("a dropped dependency holds its dependants, and next, start and the board say why", async () => {

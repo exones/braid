@@ -18,7 +18,10 @@ export function lastActivity(root: string, braid: Braid, life: ReadonlyMap<strin
   const times = braid.committed === undefined ? [] : [braid.committed * 1000];
   for (const item of [braid, ...braid.strands]) {
     for (const event of life.get(item === braid ? braid.number : item.brief.id)?.events ?? []) {
-      times.push(Date.parse(event.at));
+      // A reserved number is no work on the braid (0191/A).
+      if (event.kind !== "reserved") {
+        times.push(Date.parse(event.at));
+      }
     }
     const tree = treeOf(root, item);
     for (const log of item.logs) {

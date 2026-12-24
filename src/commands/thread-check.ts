@@ -105,7 +105,8 @@ async function meant(lookup: Lookup, id: string, suggested: string | null): Prom
 /**
  * Checks the thread `braid <command> <args>` would record from `--thread` (or `--child`) and throws `ThreadRefusal` for a
  * wrong one, naming the right id. Returns a warning when a bare uuid couldn't be checked. The host's own
- * `T3CODE_THREAD_ID`, which T3 sets to the full id, needs no check.
+ * `T3CODE_THREAD_ID`, which T3 sets to the full id, needs no check. `log` only names its file by the id, so it is warned
+ * about a wrong one, never refused, and not at all when the id couldn't be checked.
  */
 export async function checkThread(command: string, args: readonly string[], env: NodeJS.ProcessEnv, lookup: Lookup = signedInLookup()): Promise<string | null> {
   const flags = Object.hasOwn(FLAGS, command) ? (FLAGS[command] ?? []) : [];
@@ -116,21 +117,25 @@ export async function checkThread(command: string, args: readonly string[], env:
   if (id === undefined || id === host || threadShort(id) === null) {
     return null;
   }
-  const didYouMean = (full: string) => new ThreadRefusal(`${flag} ${id}: T3 has no such thread; did you mean ${full}? Pass the full id; nothing changed`);
+  const log = command === "log";
+  const refuse = (words: string): string => {
+    if (log) {
+      return `warning: ${words}; a log takes the id as given`;
+    }
+    throw new ThreadRefusal(`${words}; nothing changed`);
+  };
+  const didYouMean = (full: string) => refuse(`${flag} ${id}: T3 has no such thread; did you mean ${full}? Pass the full id`);
   if (host !== undefined && sameCut(id, host)) {
-    throw didYouMean(host);
+    return didYouMean(host);
   }
   const found = await lookup(id);
   if ("why" in found) {
     // A user's own thread has a bare uuid too, so this can't refuse.
-    return UUID.test(id) ? `warning: ${flag} ${id} couldn't be checked (${found.why}). A thread an agent launched has the id mcp:${id}: if this is one, nothing wakes it; use the full id.` : null;
+    return !log && UUID.test(id) ? `warning: ${flag} ${id} couldn't be checked (${found.why}). A thread an agent launched has the id mcp:${id}: if this is one, nothing wakes it; use the full id.` : null;
   }
   if (found.known) {
     return null;
   }
   const full = await meant(lookup, id, found.suggested);
-  if (full === undefined) {
-    throw new ThreadRefusal(`${flag}: T3 has no thread ${id}; nothing changed`);
-  }
-  throw didYouMean(full);
+  return full === undefined ? refuse(`${flag}: T3 has no thread ${id}`) : didYouMean(full);
 }

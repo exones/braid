@@ -82,6 +82,7 @@ There are three groups:
   - Edit issue: "issue transition is not supported and is ignored here". Status changes only through `POST /issue/{key}/transitions`, which may have a screen with required fields (400 when a field is not on it) and only offers the transitions open from the current status.
   - `/search` is "currently being removed". Its replacement, `/search/jql`, pages with `nextPageToken`.
   - A remote link is upserted by `globalId`.
+  - Get remote issue links, response 413: "Returned if the per-issue limit for remote links has been breached."
   - A comment's body is ADF and has no parent field.
   - REST webhooks "expire after 30 days".
 

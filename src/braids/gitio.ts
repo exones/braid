@@ -51,7 +51,7 @@ export function noteSyncGit(args: readonly string[]): void {
 /** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147): `gitSync` uses this unless a caller passes its own `maxBuffer`. */
 export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
-/** Options of `gitSync`; the rest (`core.quotePath=false`, `windowsHide`, UTF-8 text) is the same for every caller. */
+/** Options of `gitSync`; the rest (`CONFIG`, `windowsHide`, UTF-8 text) is the same for every caller. */
 export interface GitSyncOptions {
   readonly input?: string;
   readonly env?: NodeJS.ProcessEnv;
@@ -59,10 +59,16 @@ export interface GitSyncOptions {
   readonly maxBuffer?: number;
 }
 
+/**
+ * The settings every `git` command of braid runs with: paths unquoted, and no automatic maintenance (a fetch or push
+ * otherwise starts `maintenance run --auto` and `commit-graph write`, 0097/C). The user's own `git` commands still maintain the repository.
+ */
+const CONFIG = ["-c", "core.quotePath=false", "-c", "maintenance.auto=false"];
+
 /** The one synchronous `git` runner: runs `git` in `root`, reports it to `spyOnGit`, never throws (a failed start is `status` null). */
 export function gitSync(root: string, args: readonly string[], options: GitSyncOptions = {}): SpawnSyncReturns<string> {
   noteSyncGit(args);
-  const r = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
+  const r = spawnSync("git", [...CONFIG, ...args], {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
@@ -112,7 +118,7 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
         new Promise<GitOut>((done) => {
           const child = execFile(
             "git",
-            ["-c", "core.quotePath=false", ...args],
+            [...CONFIG, ...args],
             { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
             (error, stdout, stderr) => {
               const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;

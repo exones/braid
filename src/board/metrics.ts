@@ -71,6 +71,21 @@ export interface PageOptions {
 
 const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
+/** What each Metrics request answers on a demo board: no data, and why. Nothing is read. */
+export function sampleMetrics(path: string, group: string | null, now: Date = new Date()): object {
+  const note = "The demo board reads no trace data: a real board's Metrics page shows your own usage.";
+  if (path === "/api/metrics/trace") {
+    return { note };
+  }
+  if (path === "/api/metrics/drill") {
+    return { group, strands: [], threads: [] };
+  }
+  if (path === "/api/metrics/control") {
+    return { on: true, note, baselines: [], comparison: null };
+  }
+  return empty(now, note, true);
+}
+
 /** Opens the database for a read; the callback's result, or the view that says why there is none. */
 function reading<T>(home: string, fallback: (note: string | null, on: boolean) => T, use: (db: import("node:sqlite").DatabaseSync) => T): T {
   const config = readTrace(home);

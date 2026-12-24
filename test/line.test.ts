@@ -3,6 +3,7 @@
 // Working braids, waits included, never Queued or Held ones. `braid queue` takes a started braid and a plan row with no braid yet
 // (`P<n>`); `braid wait <n> --for pm` writes the line, no record; `braid queue --take` says start or continue, skips a row not
 // planned yet, and takes an old-shape record's braid after the line; `braid check --plan` takes started braids and row items.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

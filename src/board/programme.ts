@@ -1,6 +1,7 @@
 // Programmes on the board (docs/board.md, "Programmes"): one per `pm/<slug>` plan, derived at each read from the
 // plan's front matter, the braid cards, the programme's open request, T3 and the broke clock. Pure apart from the
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
+import { waitsForSlot } from "./pace-view.js";
 import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
@@ -78,6 +79,8 @@ export interface Programme {
   readonly running: number;
   /** Its braids in the Queued lane (0162/D): the line the runner starts from, a sprinter's item too. */
   readonly queued: number;
+  /** Its braids with a launch waiting for a slot (0135); not counted in `queued`. Absent: none. */
+  readonly slotWaiting?: number;
   /** Its Working braids that wait on purpose (the waits badge, 0145): nothing of them runs, and they stall nothing. */
   readonly waiting: number;
   /** Its braids in the Held lane. */
@@ -262,6 +265,22 @@ function rowSlot(read: PlanRead, row: string): QueueSlot | null {
   return e === undefined ? null : { place: at + 1, of: line.length, programme: read.slug, since: e.since, row };
 }
 
+/** How each PM thread's last ended turn ended, as this process saw it: a running turn says nothing yet. */
+const failedTurns = new Map<string, boolean>();
+
+/** Whether the thread's last ended turn failed; while it runs, what the one before it did (else each new turn would read as a change). */
+function turnFailed(thread: string | null, state: string | null): boolean {
+  if (thread === null) {
+    return false;
+  }
+  if (state === "running") {
+    return failedTurns.get(thread) ?? false;
+  }
+  const failed = state === "failed" || state === "interrupted";
+  failedTurns.set(thread, failed);
+  return failed;
+}
+
 function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, alarms: Alarm[]): Programme {
   const raise: Raise = raiseTo(sig, alarms);
   const clock = `${repo}/${read.slug} pm`;
@@ -295,7 +314,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
-  const queued = mine.filter((c) => c.lane === "Queued").length;
+  const slotWaiting = mine.filter(waitsForSlot).length;
+  const queued = mine.filter((c) => c.lane === "Queued" && !waitsForSlot(c)).length;
   // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
   const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.waitsOn.reason !== "hold" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
@@ -340,12 +360,17 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
   const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
   // An unread T3 or GitHub neither starts nor stops the clock, and tells nothing of what changed.
-  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
+  const failed = turnFailed(thread, pmState);
+  const elsewhere = mine.some((c) => busy(c, t3)) || checking;
+  // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
+  const retrying = pmRunning && failed && sig.nudged?.(clock) === true && !elsewhere;
+  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : retrying ? null : !(pmRunning || elsewhere);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
-  // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line.
+  // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
+  // state, and a PM turn that ended failed where the last one didn't, or the other way round.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
-  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, pmState === "failed" || pmState === "interrupted"]);
+  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, plan.state, failed]);
   const since = raise(clock, "stalled", holds, nudge, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =
@@ -366,7 +391,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
-      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} queued` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
+      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} waiting for the PM` : ""}${slotWaiting > 0 ? ` · ${slotWaiting} waiting for a slot` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
       : plan.next === null
         ? `${running} braid${running === 1 ? "" : "s"} running`
         : `Next: ${plan.next}`;
@@ -396,6 +421,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     closed,
     running,
     queued,
+    ...(slotWaiting > 0 ? { slotWaiting } : {}),
     waiting,
     onHold,
     need,

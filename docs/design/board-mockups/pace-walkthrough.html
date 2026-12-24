@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>0135/B · how braid slows and stops the work</title><link rel="stylesheet" href="pace.css"><script src="pace.js"></script></head><body>
+<h1>How braid slows the work down, and when it stops it</h1>
+<p class="intro">One provider account over one week. braid counts <b>slots</b>: how many workers and reviewers may run on that provider at once. It gives more slots when usage is behind the clock and takes slots away when usage is ahead of it. It never stops a running agent for pace; only your threshold (2% left) pauses agents, as today. Coordinators, PMs, researchers, sprinters and checkers never wait.</p>
+<div class="panel" style="width:1140px"><b>How to read the bar</b>
+<div class="win" style="grid-template-columns:60px 420px 1fr;margin-top:8px"><span>Week</span><span id="legend"></span><span>The <b>coloured bar</b> is the usage still to spend: it shrinks from the right. The <b>black marker</b> is the time still left until the reset. <b>On pace</b> means the marker is at, or left of, the end of the bar.</span></div>
+<p class="mut">The bar is empty at 93% used, 5 points before your threshold. The small red-striped stub left of it is that cushion; the dark red line at its end is where agents are paused (98% used, 2% left).</p></div>
+<div id="steps"></div>
+<script>
+legend.innerHTML = bar(41, 46, { cls: "big" });
+const run = (id, t, what) => card("run", id, t, [`● ${what}`]);
+const waits = (id, t, n, kind, wait) => card("slot", id, t, [`<span class="pill slot">⧗ waiting for a slot</span>`, `${n} in line · waiting ${wait} · ${kind}`]);
+const held = card("held", "0005", "Sample themes", ["<span class='pill held'>⏸ Held by you</span>", "“after the release”"]);
+const nothing = "<p class='mut'>Nothing waits for a slot.</p>";
+const queue = (body) => "<h4>Waiting for a slot</h4>" + body;
+function step(n, title, when, o) {
+  const chips = `<div class="chips">${chip("Claude_Everix", [{ k: "Week", used: o.used, elapsed: o.elapsed }], { slots: o.chipSlots, tone: o.tone, note: o.note })}<span class="mut" style="align-self:center">${when}</span></div>`;
+  const panel = o.panel ?? `<div class="panel">${windowRow("Weekly", o.used, o.elapsed, o.resets ?? "resets Thu 07:00", { sets: true, tone: o.tone })}${o.slotRow}</div>`;
+  steps.insertAdjacentHTML("beforeend", `<div class="frame" id="s${n}"><div class="cap"><span class="num">${n}</span><b>${title}</b></div><div class="step"><div class="screen">${chips}${panel}<div class="lanes">${o.lanes}</div></div><div class="say"><h4>What braid does</h4><p>${o.does}</p><h4>What you see</h4><p>${o.see}</p><h4>What you can do</h4><p>${o.can}</p></div></div></div>`);
+}
+const four = run("0002/B", "Sample search", "worker · 40 min") + run("0006/A", "Sample audit log", "worker · 25 min") + run("0009/B", "Sample export", "worker · 12 min") + run("0012/A", "Sample CSV import", "reviewer · 6 min");
+const five = four + card("run", "0013/A", "Sample webhooks", ["● worker · 20 min", "<span class='pill slot'>shadow: would have waited for a slot</span>"]);
+step(1, "On pace: nothing changes", "Sunday 12:00", { used: 41, elapsed: 46, chipSlots: "4 of 4 slots",
+  slotRow: slots(4, 4),
+  lanes: lane("Working", four, 4) + lane("Queued", nothing, 0) + lane("Held", held, 1),
+  does: "Keeps the number of slots. Usage and the clock are within 5 points of each other.",
+  see: "The marker near the end of the bar. No card waits for a slot.",
+  can: "Nothing." });
+step(2, "Over pace: one slot fewer, a new launch waits", "Sunday 15:00", { used: 54, elapsed: 48, chipSlots: "4 running · 3 slots",
+  slotRow: slots(3, 4, { text: "3 slots, 4 running: nobody is stopped. The next one starts when 2 of them have finished." }),
+  lanes: lane("Working", four, 4) + lane("Queued", queue(waits("0013/A", "Sample webhooks", "1st", "continuing its braid", "20 min")), 1) + lane("Held", held, 1),
+  does: "Takes one slot away (at most one step every 15 minutes, and only on a fresh reading). Running agents finish, and fix rounds sent to them go on. A <b>new</b> worker or reviewer waits for a free slot.",
+  see: "An amber bar with the marker <b>past</b> its end. A violet, dashed card “waiting for a slot”, with its place and how long it has waited.",
+  can: "Nothing is needed. To change what goes first, move its programme up the priority list. To keep a braid from starting at all, hold it. Or switch with <code>braid pace shadow</code> (nothing waits, it only shows) or <code>braid pace off</code>." });
+step(3, "Far over pace: down to one at a time", "Sunday 19:00", { used: 65, elapsed: 50, chipSlots: "1 of 1 slot · 3 waiting",
+  slotRow: slots(1, 1, { text: "1 of 1 in use · 3 waiting · oldest 4 h" }),
+  lanes: lane("Working", run("0012/A", "Sample CSV import", "worker · fixing the review"), 1) + lane("Queued", queue(waits("0002/B", "Sample search", "1st", "finishing: review of its PR", "1 h") + waits("0013/A", "Sample webhooks", "2nd", "continuing its braid", "4 h") + waits("0015/A", "Sample billing", "3rd", "starting", "3 h")), 3) + lane("Held", held, 1),
+  does: "Goes straight to <b>one</b> slot (more than 15 points over): one worker or reviewer at a time on this provider. Work closest to done goes first. A second machine set to <code>floor 0</code> runs none.",
+  see: "A red bar. One card working, the others in line. After 12 hours of waiting a card jumps to the front; after 24 hours it shows in Needs You.",
+  can: "Wait, or move a role to another provider in <code>BRAID.md</code> <code>models</code>. Or switch with <code>braid pace shadow</code> (nothing waits, it only shows) or <code>braid pace off</code>." });
+step(4, "At your threshold (2% left): paused, as today", "Tuesday 20:00", { used: 98, elapsed: 79, tone: "pause", note: "paused · resumes Thu 07:05", chipSlots: "0 running",
+  slotRow: slots(1, 0, { text: "Paused: the slots don't move, and time under a pause doesn't count as waiting." }),
+  lanes: lane("Needs you", card("need", "0002", "Sample search", ["⚖ Weekly limit: Claude_Everix 2% left until Thu 07:00. Wait for the reset, or move its roles to another provider.", "<button class='btn'>▶ Resume now</button>"]), 1) + lane("Working", "<p class='mut'>Nothing runs on this provider.</p>", 0) + lane("Queued", queue(waits("0013/A", "Sample webhooks", "1st", "continuing its braid", "4 h") + waits("0015/A", "Sample billing", "2nd", "starting", "3 h")), 2) + lane("Held", card("held", "0012", "Sample CSV import", ["<span class='pill pause'>paused for the limit</span>", "1 of 1 agents answered"]) + held, 2),
+  does: "The pause that exists today: the board asks every agent on this provider to stop at a clean point. Fewer slots did not prevent it here, because the roles that never wait (or a second machine) kept spending.",
+  see: "The bar is empty, and the cushion left of it is spent too. Paused cards, and Needs You for a weekly window.",
+  can: "Wait for the reset (the board resumes by itself), or press Resume now." });
+step(5, "The reset: the bar is full again", "Thursday 07:05", { used: 0, elapsed: 0, tone: "on", note: "resumed", chipSlots: "3 of 3 slots", resets: "resets next Thu 07:00",
+  slotRow: slots(3, 3, { text: "3 of 3 in use: the slots restart from the agents that resumed" }),
+  lanes: lane("Working", run("0012/A", "Sample CSV import", "worker · resumed") + run("0002/B", "Sample search", "reviewer · 1 min") + run("0013/A", "Sample webhooks", "worker · 1 min"), 3) + lane("Queued", queue(waits("0015/A", "Sample billing", "1st", "starting", "3 h")), 1) + lane("Held", held, 1),
+  does: "Resumes the paused agents (as today). A new window starts with nothing used and no time passed, which braid reads as on pace: the slots start from the agents now running.",
+  see: "A full bar. Cards go back to work. Slots do <b>not</b> jump up at the reset.",
+  can: "Nothing." });
+step(6, "Later that day: under pace, the slots grow again", "Thursday 20:00", { used: 2, elapsed: 8, chipSlots: "3 running · 4 slots", resets: "resets next Thu 07:00",
+  slotRow: slots(4, 3, { text: "3 of 4 in use · one spare: a new launch starts at once" }),
+  lanes: lane("Working", run("0012/A", "Sample CSV import", "worker · 2 h") + run("0013/A", "Sample webhooks", "worker · 3 h") + run("0015/A", "Sample billing", "worker · 30 min"), 3) + lane("Queued", nothing, 0) + lane("Held", held, 1),
+  does: "Adds one slot per fresh reading (two when more than 20 points under), never more than <b>one above</b> what is running, so unused slots don't pile up overnight. It starts once usage is more than 5 points behind the clock: hours after a reset on a weekly window.",
+  see: "A teal bar with the marker well <b>short</b> of its end, and a free slot.",
+  can: "Nothing." });
+step(7, "Switch: braid pace shadow (the default): it only tells you", "the same Sunday 15:00 as step 2", { used: 54, elapsed: 48, chipSlots: "5 running · 3 slots", note: "over pace · shadow",
+  slotRow: slots(3, 5, { text: "Would allow 3; 5 are running. Nothing waits." }),
+  lanes: lane("Working", five, 5) + lane("Queued", nothing, 0) + lane("Held", held, 1),
+  does: "Computes the slots and logs what it <b>would</b> do. Every launch starts at once. The threshold pause still works.",
+  see: "The same bar and slots, marked “shadow”, and “would have waited” on a card it would have held back.",
+  can: "After watching it for a while: <code>braid pace on</code> makes the waits real." });
+step(8, "Switch: braid pace off: braid as before", "the same Sunday 15:00", { used: 54, elapsed: 48,
+  panel: "",
+  lanes: lane("Working", four + run("0013/A", "Sample webhooks", "worker · 20 min"), 5) + lane("Queued", "<p class='mut'>Only braids waiting for the PM.</p>", 0) + lane("Held", held, 1),
+  does: "Computes nothing and holds nothing back. The pause at your threshold still works.",
+  see: "Today's chip: what is left, with a tick at the threshold. No time marker, no slots, no pace panel.",
+  can: "<code>braid pace shadow</code> to see it again." });
+document.querySelector("#s8 .chips").innerHTML = `<span class="chip"><b>Claude_Everix</b><span class="mini" style="width:100px"><span>W 46% left</span><span class="bar"><span class="trk"><span class="fill on" style="width:46%"></span><span class="now" style="left:2%;width:2px"></span></span></span></span><span class="pill">ok</span></span><span class="mut" style="align-self:center">the same Sunday 15:00</span>`;
+</script></body></html>

@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // What the page shows while an answer, an acknowledgement or a dismissal goes (0084/C, the user's shiny-monkey-mo72): the
 // stages of a send, kept across a reload, and the board's log of actions that arrive, are refused or fail.
 import assert from "node:assert/strict";
