@@ -18,6 +18,7 @@ import { holdRecord, NO_FACTS } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
 import type { AutonomyContext } from "./autonomy.js";
 import { tieSprinters } from "../braids/sprinters.js";
+import type { ThreadMarks } from "./worklist.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
   `---\nid: '${id}'\ntitle: ${title}\nstatus: ${status}\n${extra}---\n\n## Goal\n\n${title}. Sample text from \`braid board --demo\`.\n\n## Acceptance\n\n- It works.\n`;
@@ -510,6 +511,18 @@ const DEMO_AUTONOMY: AutonomyContext = {
  * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` was closed by the user (the Finished group;
  * its braids carry the 🧭 tag in Done), `docs-site` has every row done and offers Close.
  */
+/** The demo's open work (0196/D): working-product's PM is above the threshold, release-notes' is marked too much for one thread. */
+export function demoMarks(thread: string, now: Date = new Date()): ThreadMarks {
+  const hoursAgo = (hours: number): string => new Date(now.getTime() - hours * 60 * MIN).toISOString();
+  if (thread === "demo-pm-1") {
+    return { swamped: null, mail: { waiting: 2, todo: 23, oldest: hoursAgo(8), alarm: null } };
+  }
+  if (thread === "demo-pm-6") {
+    return { swamped: "Too much for one thread: 36 open, 40 new and 6 done in the last hour", mail: { waiting: 5, todo: 31, oldest: hoursAgo(9), alarm: { added: 40, done: 6 } } };
+  }
+  return { swamped: null, mail: null };
+}
+
 /** The launch records of working-product's sprinters (0134): they tie 0028 to 0030 to its programme. */
 const SPRINTERS = ["0028", "0029", "0030"].map((braid) => ({ braid, thread: `demo-sprinter-${braid.slice(2)}` }));
 

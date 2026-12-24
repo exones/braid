@@ -40,6 +40,15 @@ export interface ProgrammeRow extends Omit<PlanRow, "state"> {
   readonly queue: QueueSlot | null;
 }
 
+/** A programme card's line about the messages for its PM (0196/D): waiting unread, still to do in the worklist, the oldest (ISO). */
+export interface CardMail {
+  readonly waiting: number;
+  readonly todo: number;
+  readonly oldest: string | null;
+  /** While "too much for one thread" is on: new and done in the last hour; null: the plain line. */
+  readonly alarm: { readonly added: number; readonly done: number } | null;
+}
+
 export interface Programme {
   readonly slug: string;
   /** The ref the plan was read from. */
@@ -109,6 +118,8 @@ export interface Programme {
   readonly valve?: string | null;
   /** "Too much for one thread" (src/board/sweep-queue.ts), while the PM's open work stays high; absent otherwise. */
   readonly swamped?: string | null;
+  /** How much is open for the PM, when that is worth a line (0196/D, src/board/worklist.ts); it replaces `swamped`. Absent otherwise. */
+  readonly mail?: CardMail | null;
   /** Its PM's sprinter items with no plan row (0134): waiting for the user's merge, running, then done today; the panel's Sprinters section. */
   readonly sprinters: readonly SprinterItem[];
   /** The user snoozed the programme (0183/C): until when and since when (ISO); absent or null when it isn't. */

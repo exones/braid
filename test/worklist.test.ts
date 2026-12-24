@@ -712,7 +712,7 @@ test("open work that stays high for an hour is pushed once and marked; none whil
   ids(12).forEach((r) => t3.agent(r, { minute: 0 }));
   const b = boardOver(t3);
   const done = (runs: string[], min: number) => worklistCommand("r", ["done", ...runs, "--thread", TH], { store: b.store, env: {}, now: () => at(min) });
-  const mark = (min: number): string | null => W.swampMark(b.store, TH, t3.view().get(TH), at(min));
+  const mark = (min: number): string | null => W.threadMarks(b.store, TH, t3.view().get(TH), at(min)).swamped;
   await b.refresh(0);
   await b.refresh(59);
   assert.equal(b.pushes.length, 0);
@@ -728,7 +728,7 @@ test("open work that stays high for an hour is pushed once and marked; none whil
   assert.match(b.pushes[0].body, /^The 0001 coordinator has 14 open, 3 new and 0 done in the last hour, the oldest since /);
   assert.match(mark(120) ?? "", /^Too much for one thread: 14 open, 3 new/);
   const g = good();
-  assert.match(markSwamped(g.board, g.t3, g.sig, () => mark(120)).braids[0].swamped, /14 open/);
+  assert.match(markSwamped(g.board, g.t3, g.sig, () => ({ swamped: mark(120), mail: null })).braids[0].swamped, /14 open/);
   done(ids(8, 2), 121);
   await b.refresh(121);
   assert.notEqual(mark(121), null, "6 open isn't short: a third of 10 is 3");

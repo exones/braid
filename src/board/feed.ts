@@ -47,7 +47,7 @@ export async function readSnapshot(src: Sources, fetch: boolean): Promise<Snapsh
       sig.commit(alarms);
       const valve = src.valve?.() ?? null;
       const marked = valve === null ? b : markLong(b, threads, sig, valve.usage, valve.limits, valve.records, sig.now);
-      return src.swamped === undefined ? marked : markSwamped(marked, threads, sig, src.swamped);
+      return src.marks === undefined ? marked : markSwamped(marked, threads, sig, src.marks);
     });
     return { ok: true, braids, github: gh, t3: threads, sig, start, board };
   } catch (error) {

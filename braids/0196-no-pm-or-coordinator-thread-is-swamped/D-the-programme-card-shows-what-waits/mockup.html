@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0196/D mockup: what waits on a programme's card</title><style>
+:root{--page:#fff;--ink:#191919;--ink2:#555;--rule:#ddd;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#0b0b0b;--ink:#efefef;--ink2:#b0b0b0;--rule:#333}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--page);color:var(--ink);font:16px/1.5 ui-sans-serif,system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:17px;margin:28px 0 4px;border-top:1px solid var(--rule);padding-top:16px}
+h3{font-size:13px;margin:12px 0 6px;color:var(--ink2)}p{max-width:75ch;margin:6px 0}
+.pair{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+figure{margin:0;max-width:100%}figcaption{font-size:13px;font-weight:600;margin-bottom:4px}
+.panel,.phone{background:#fff;color:oklch(20.8% .042 265.755);border:1px solid oklch(92.9% .013 255.508);max-width:100%}
+.panel{width:320px;padding:12px}.phone{width:390px;padding:12px 14px}
+h4{display:flex;justify-content:space-between;margin:12px 4px 6px;font-size:12px;line-height:16px;letter-spacing:.025em;text-transform:uppercase;color:oklch(55.4% .046 257.417)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:9px;background:oklch(51.1% .096 186.391)}
+.card{border:1px solid oklch(92.9% .013 255.508);border-radius:8px;padding:10px;background:#fff;box-shadow:0 1px 3px 0 rgb(0 0 0/.1),0 1px 2px -1px rgb(0 0 0/.1);margin-bottom:8px}
+.card.needs{border-color:oklch(82.8% .189 84.429)}
+.flex{display:flex}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.flex-1{flex:1}
+.gap-1{gap:4px}.gap-1\.5{gap:6px}.gap-2{gap:8px}
+.mt-0\.5{margin-top:2px}.mt-1{margin-top:4px}.mt-1\.5{margin-top:6px}.mt-2{margin-top:8px}.mb-1{margin-bottom:4px}
+.px-2{padding-left:8px;padding-right:8px}.rounded-full{border-radius:999px}
+.text-xs{font-size:12px;line-height:16px}.text-11{font-size:11px;line-height:1.5}.text-13{font-size:13px}.text-15{font-size:15px}
+.leading-snug{line-height:1.375}.font-semibold{font-weight:600}.font-normal{font-weight:400}.nowrap{white-space:nowrap}
+.text-slate-500{color:oklch(55.4% .046 257.417)}.text-slate-700{color:oklch(37.2% .044 257.287)}
+.text-amber-800{color:oklch(47.3% .137 46.201)}
+.bg-slate-100{background:oklch(96.8% .007 247.896)}.bg-amber-100{background:oklch(96.2% .059 95.617)}
+.ring-amber{box-shadow:inset 0 0 0 1px oklch(76.9% .188 70.08)}
+.warn{border-left:3px solid oklch(76.9% .188 70.08);border-radius:6px;background:oklch(98.7% .022 95.277);color:oklch(41.4% .112 45.904);padding:4px 6px;font-size:12.5px;line-height:1.375}
+.clamp,.trunc{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{flex:1;height:6px;border-radius:4px;overflow:hidden;background:oklch(92.9% .013 255.508)}.bar div{height:100%;width:43%;background:oklch(62.7% .194 149.214)}
+.autonomy{display:inline-flex;gap:4px;align-items:center;border:1px solid oklch(80.9% .105 251.813);background:oklch(97% .014 254.604);color:oklch(37.9% .146 265.522);border-radius:999px;padding:2px 8px;font-size:12.5px;line-height:1.375}
+.caret{font-size:10px;opacity:.6}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid oklch(92.9% .013 255.508);border-radius:6px;padding:2px 8px;font-size:12.5px;color:oklch(37.2% .044 257.287);white-space:nowrap}
+.btn.pm{border-color:oklch(60% .118 184.704);color:oklch(43.7% .078 188.216)}
+.btn.big{flex:1;min-height:44px;font-size:15px;font-weight:600}.btn.tall{min-height:44px}
+.sq{display:flex;width:24px;height:24px;align-items:center;justify-content:center;border:1px solid oklch(92.9% .013 255.508);border-radius:6px;font-size:12px}
+.strip{border:1px solid oklch(60% .118 184.704);border-radius:12px;background:oklch(98.4% .014 180.72)}
+.strip-head{display:flex;gap:8px;align-items:center;min-height:48px;padding:0 14px;white-space:nowrap}
+.teal{font-size:15px;color:oklch(38.6% .063 188.416)}.strip-body{padding:0 10px 10px}
+.mark{display:flex;width:20px;height:20px;border-radius:99px;align-items:center;justify-content:center;background:oklch(76.9% .188 70.08);color:#fff;font-size:12px;font-weight:700}
+.chip{display:inline-flex;margin-top:6px;min-height:44px;align-items:center;border:1px solid oklch(87.9% .169 91.605);background:oklch(98.7% .022 95.277);color:oklch(41.4% .112 45.904);border-radius:999px;padding:0 14px;font-size:13px;font-weight:600}
+.snooze{display:flex;margin-top:8px;min-height:44px;align-items:center;justify-content:center;border:1px solid oklch(54.1% .281 293.009);border-radius:8px;font-size:14px;font-weight:600;color:oklch(49.1% .27 292.581)}
+.row{border:1px solid oklch(92.9% .013 255.508);border-radius:8px;background:#fff;padding:8px}
+.today{font-size:13px}
+</style></head><body>
+<h1>What waits for the PM, on a programme's card</h1>
+<p>A PM is the agent that runs a programme. Messages to it first <b>wait unread</b>. When too many pile up, the board moves them to a list the PM works through: those are <b>still to do</b>. All data here is made up.</p>
+<p><b>Chosen: form A, the sentence, and only when it matters.</b> The user (noisy-camel-i76n): “if everything is normal and number of queued message is under threshold, then we show nothing”. The threshold is <code>braid worklist threshold</code> (10), counting waiting unread and still to do together. Form B (pills) was not chosen.</p>
+<p>On a phone the card showed no “too much” warning before: the phone has its own shorter card and row, which get the line too.</p>
+<p>The cards are light in both light and dark mode, as on the board today (only its Metrics page has a dark look).</p>
+<section><h2>1. Nothing waiting</h2><p>No line: the card is as before.</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span></div>
+</div></div></div></figure></div></section>
+<section><h2>2. 4 waiting</h2><p>No line: 4 is not above the threshold (10).</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span></div>
+</div></div></div></figure></div></section>
+<section><h2>3. 2 waiting and 23 still to do, the oldest 8 hours old</h2><p>Together above the threshold: the sentence.</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="mt-1.5 text-xs leading-snug text-slate-500"><span aria-hidden="true">📨</span> Messages for the PM: <b class="font-semibold text-slate-700">2 waiting unread</b> · <b class="font-semibold text-slate-700">23 still to do</b> · oldest 8 h ago</div>
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1.5 text-xs leading-snug text-slate-500"><span aria-hidden="true">📨</span> Messages for the PM: <b class="font-semibold text-slate-700">2 waiting unread</b> · <b class="font-semibold text-slate-700">23 still to do</b> · oldest 8 h ago</div>
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span><div class="mt-1.5 text-xs leading-snug text-slate-500"><span aria-hidden="true">📨</span> Messages for the PM: <b class="font-semibold text-slate-700">2 waiting unread</b> · <b class="font-semibold text-slate-700">23 still to do</b> · oldest 8 h ago</div></div>
+</div></div></div></figure></div></section>
+<section><h2>4. Too much for one thread</h2><p>The board's alarm is on: one warning, in place of the old amber line and of the sentence, until the alarm ends.</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div>
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div>
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span><div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div></div>
+</div></div></div></figure></div></section>
+<section><h2>5a. With the context number (0177), 4 waiting</h2><p>Only the context line; 0177 decides about it.</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="mt-0.5 text-xs text-slate-500">context 96k / 1M</div>
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-0.5 text-xs text-slate-500">context 96k / 1M</div>
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span><div class="mt-0.5 text-xs text-slate-500">context 96k / 1M</div></div>
+</div></div></div></figure></div></section>
+<section><h2>5b. Too much for one thread, and context over the limit</h2>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div><div class="mt-0.5 text-xs font-semibold text-amber-800"><span aria-hidden="true">⚠</span> context 248k / 1M: over the limit</div>
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div><div class="mt-0.5 text-xs font-semibold text-amber-800"><span aria-hidden="true">⚠</span> context 248k / 1M: over the limit</div>
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span><div role="status" class="warn mt-1.5"><b><span aria-hidden="true">⚠</span> Too much for one thread</b>
+<div>Messages for the PM: 5 waiting unread · 31 still to do · oldest 9 h ago</div>
+<div class="text-11 text-slate-500">Last hour: 40 new, 6 done</div></div><div class="mt-0.5 text-xs font-semibold text-amber-800"><span aria-hidden="true">⚠</span> context 248k / 1M: over the limit</div></div>
+</div></div></div></figure></div></section>
+<section><h2>6. Threshold off, or a count unknown</h2><p>No new line. With the threshold off, the old amber line stays as it was.</p>
+<div class="pair"><figure><figcaption>Wide (the programmes panel)</figcaption><div class="panel">
+<div class="mb-1 flex items-center gap-2"><span aria-hidden="true">🧭</span><b class="text-15">Programmes</b><span class="text-xs text-slate-500">1</span></div>
+<h4><span>▾ <i class="dot"></i> Working</span><span>1</span></h4>
+<div class="card">
+<div class="flex items-center gap-1.5"><span class="flex items-center gap-1 font-semibold"><span aria-hidden="true">🧭</span><span>harbor-lights</span></span></div>
+<div class="mt-0.5 text-xs leading-snug text-slate-500">A ferry timetable that opens at once, also without a network</div>
+<div class="mt-1.5 text-xs text-slate-500">No open requests</div>
+<div class="mt-2 flex items-center gap-1.5"><div class="bar"><div></div></div><span class="text-xs nowrap text-slate-500">3/7 done · 2 running</span></div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+
+<div class="mt-2 flex flex-wrap gap-1">
+<span class="btn pm">🧭 PM thread</span><span class="btn">◎</span><span class="btn">≡</span><span class="flex-1"></span><span class="sq">⏸</span><span class="sq">⏰</span>
+</div></div></div></figure><figure><figcaption>Phone, 390 px</figcaption><div class="phone"><div class="strip">
+<div class="strip-head">🧭 <b class="teal">Programmes</b> <span class="text-xs text-slate-500"><span class="text-slate-700">1 needs you</span> · 1 working</span></div>
+<div class="strip-body">
+<div class="card needs">
+<div class="flex items-center gap-1.5"><span class="font-semibold">🧭 harbor-lights</span><span class="flex-1"></span><span class="mark">?</span></div>
+<div class="mt-1 text-13 leading-snug text-slate-700 clamp">Next: offline copy of the timetable, then the ticket screen.</div>
+<div class="chip">❓ 1 · 1 decide</div>
+<div class="mt-1.5"><span class="autonomy">🎚 <b>steady</b> <span class="caret">▾</span></span></div>
+
+<div class="mt-2 flex gap-2"><span class="btn pm big">🧭 Open PM thread</span><span class="btn tall">◎ Only</span></div>
+<div class="snooze">⏰ Snooze…</div>
+</div>
+<div class="row"><b class="trunc">🧭 night-market</b><span class="trunc text-xs text-slate-500">3/7 done · 2 running</span></div>
+</div></div></div></figure></div></section>
+</body></html>
