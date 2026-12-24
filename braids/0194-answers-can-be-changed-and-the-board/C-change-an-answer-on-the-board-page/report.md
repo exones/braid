@@ -63,6 +63,25 @@ Where neither shows, by design or unchanged:
 - The late card's project isn't selected: the line shows; after it goes, the card waits for the project to be shown. A panel filter can hide a late card as it hides any card.
 - The request left the list but isn't closed (it went to the PM, or its project's read failed): no late card, the text stays kept and the card returns with the request. A failed send's line is hidden too meanwhile.
 
+## Merge with the braid branch (0093)
+
+`origin/braid/0194-answers-can-be-changed-and-the-board` at `02f17c9d9`, merged as `6ed9ab758`.
+
+| Conflict | Resolved as |
+| --- | --- |
+| `src/board/wake.ts` | standard input (this item) with main's notice check object `{ sent, check }` |
+| `src/commands/board.ts` | the demo's facts action (this item) and `demoSources`' `paceMode` (main) |
+| `web/src/Questions.tsx` | one box rule, `boxText`: typed here since the card opened, else the kept text, else a refused send's text; main's `draft` and `pressed`, plus keeping what is typed |
+| `docs/board.md` | this item's "While it sends" and "Changing an answer", with main's sentences on a refused typed answer |
+
+Merged by themselves and read: `src/board/sends.ts`, `src/board/demo.ts`, `web/src/App.tsx`, `web/src/sends.ts` and the tests. `web/src/sends.ts` got server snapshots for the kept texts and the open change card, as main added for sends.
+
+What 0093 means here:
+
+- The board's `answer` action checks a changed and a late answer as a first one, before anything is written, so the change card and "Send it anyway" keep the text and show the refusal's words. The test uses the real refusal now. The page sends no reason; `--reason` is the command line's, which 0093 checks itself.
+- One test of main, `test/board-answer-refused.test.ts`, got the same change to its fake T3 as the other fakes: it reads the wake from standard input. Its assertions are unchanged.
+- A late card stays while its field is retyped, emptied or passing through the recorded answer (the review's second suggestion): only Discard or a recorded send removes it.
+
 ## Validation
 
 - CI runs the tests; nothing was run on the worker's PC but `npm run typecheck` and `node --check` (the PM's temporary rules).
@@ -78,7 +97,6 @@ Where neither shows, by design or unchanged:
 
 ## Open
 
-- When `main` with 0093 is taken in, the change card's refused text and `boxText` should be looked at together.
 - ▴ and the storage event are in the page's components, which no test renders; their rules are tested, the wiring is not.
 - Size: well over the brief's about 400 lines in 10 files. Most of the rest is tests, the change card and existing fakes that now read standard input; nothing outside the brief's scope but the refusal addition.
 
@@ -96,7 +114,9 @@ Needs the user: none
 
 ## Verified
 
-- Tests on Ubuntu at `5a4c572`, the last head with a code or test change: 2114 tests, 2110 pass, 0 fail (CI run 51469690387); `verify (windows-latest)` passed at the same head. This is the gate's evidence, by the PM's word: CI's full suite on the final head. The head of the PR differs from `5a4c572` only in `braids/`.
+- Gate (`npm run typecheck`, `BRAID.md` as merged from `main`): exit 0 on the worker's PC at the merge.
+- The merged head `6ed9ab758`: CI run 51474258992, not finished when this was written; the report's own commit changes only `braids/`.
+- Before the merge, at `5a4c572`: 2114 tests, 2110 pass, 0 fail on Ubuntu, Windows passed (CI run 51469690387).
 - The kept-text and shell-character tests fail when their behaviour is switched off (CI run 51452846279, PR #744 at `e1c3c05`, Ubuntu: 2105 tests, 2093 pass, 8 fail):
   - "text typed into a question that closes stays, before and during the send, also after a reload": the list of late cards is `[]`, not the kept text.
   - "a refused changed or late answer stays in its box with the refusal, also after a reload": the box holds `''`, not the typed text.
@@ -106,12 +126,12 @@ Needs the user: none
 - Two taps at 1400 px and 390 px: CI runs 51444662826 and 51453784651 print `desktop: changed in 2 taps` and `phone: changed in 2 taps`; the script's second tap waits for the facts, and the card's options are off until they are read.
 - The pictures in `run/` come from those runs (`f3-close-change` and `f6-late` from the second) and were compared with the frames above.
 - A change based on an older answer is refused: `test/board-change-page.test.ts`, in the run at `5a4c572`.
-- `npm run typecheck` exit 0 on the worker's PC.
 
 ## Assumed or not checked
 
 - The tests of the review's fixes (two tabs, a lost reply, a closed card, the programme line) were not shown failing without their fix.
-- The worker gate's own command (`npm run verify`) was not run on the worker's PC, by the PM's temporary rules.
+- No test was run on the worker's PC; the merged tree's tests are CI's to judge.
+- The late card's retyping and the one box rule in the opened card were tested as rules; the new tests weren't shown failing first.
 - The red run shows the tests fail with the behaviour switched off in this branch, not on `main` itself, where the new functions don't exist. Its Windows job was still running when the PR was closed.
 - assumed: a real phone and the live T3 accept what the tests' fake T3 and the headless browser did; neither was tried.
 - The late card in `f6-late` was opened from unsent text written into the browser store by the script, not by closing a question under a typing page.
