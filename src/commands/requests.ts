@@ -565,6 +565,11 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
   if (!forwardable(open)) {
     const whose = isTimedWait(open) ? "a timed wait" : open.to !== undefined && BRAID_TO.test(open.to) ? `for braid ${open.to}'s coordinator` : `already the user's${open.forwarded === undefined ? "" : " (forwarded)"}`;
     markNoChange();
+    // By id, every request that is the user's already is named, not just one (0190/I).
+    const theirs = idLike(positionals[0] ?? "") ? loadRequests(root).filter((r) => r.id === id && askerOf(r) === "coordinator" && !isWait(r) && !(r.to !== undefined && BRAID_TO.test(r.to)) && !forwardable(r)) : [];
+    if (theirs.length > 1) {
+      return `${id}: ${theirs.length} requests are already the user's: ${theirs.map(listed).join(", ")}; nothing changed\n`;
+    }
     return `${id}: the ${kindWord(open.kind)} request is ${whose}; nothing changed\n`;
   }
   const given = note === undefined || note === "" ? undefined : note;

@@ -133,3 +133,14 @@ test("braid ask --to pm finds the PM in an open plan's brief, and no longer once
   commit(brief("0001", "In Progress"), "docs: the PM leaves");
   assert.throws(() => ask("Still there?"), /--to pm needs the PM's thread/);
 });
+
+test("braid forward by id lists every request that is already the user's", () => {
+  const w = world();
+  writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
+  const ask = (text: string) => handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, "--to", "pm"], w.opts));
+  const first = ask("Which name?");
+  const second = ask("Which colour?");
+  Cmd.forwardCommand(w.root, [first]);
+  Cmd.forwardCommand(w.root, [second]);
+  assert.equal(Cmd.forwardCommand(w.root, ["0001"]), `0001: 2 requests are already the user's: ${first} (the coordinator's question), ${second} (the coordinator's question); nothing changed\n`);
+});
