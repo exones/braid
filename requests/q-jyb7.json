@@ -1,0 +1,21 @@
+{
+  "code": "q-jyb7",
+  "item": "0196",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, with the Go: continue",
+  "context": "braid, programme autonomous-dev-machine. 0196 (No PM or coordinator thread is swamped with messages) waits in the line, and its hand-off is written at cce640a1c on the braid branch. Nothing is needed now: when 0196 gets its slot, start a fresh session from the hand-off together with Go: continue. It then builds 0196/D (The programme card shows what waits and what is still to do) in the form the user chose (noisy-camel-i76n).",
+  "words": "lazy muffin",
+  "by": "coordinator",
+  "thread": "mcp:d3dab1ad-fb55-4ffd-8f22-141fb9cf5ea0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:03:20.749Z",
+      "by": "coordinator"
+    }
+  ]
+}
