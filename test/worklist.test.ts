@@ -813,9 +813,11 @@ test("the command marks entries done while the board writes: no line of either i
   const entry = (run: string, state: string) => ({ kind: "entry", run, thread: null, braid: null, sent: T0.toISOString(), at: T0.toISOString(), text: run, state });
   await store.change(TH, () => ids(10).map((r) => entry(r, "open")));
   const command = JSON.stringify(new URL("../dist/commands/worklist.js", import.meta.url).href);
-  const code = `const { worklistCommand } = await import(${command});
-    for (let i = 1; i <= 10; i++) worklistCommand("r", ["done", "a" + i, "--thread", ${JSON.stringify(TH)}], { home: process.argv[1], env: {} });`;
-  const child = spawn(process.execPath, ["--input-type=module", "-e", code, home], { stdio: ["ignore", "ignore", "inherit"] });
+  // Not `--input-type=module`: the lock's helper thread inherits it and can't start.
+  const code = `import(${command}).then(({ worklistCommand }) => {
+    for (let i = 1; i <= 10; i++) worklistCommand("r", ["done", "a" + i, "--thread", ${JSON.stringify(TH)}], { home: process.argv[1], env: {} });
+  });`;
+  const child = spawn(process.execPath, ["-e", code, home], { stdio: ["ignore", "ignore", "inherit"] });
   const ended = new Promise((done) => child.once("close", done));
   for (let i = 1; i <= 10; i++) {
     await store.change(TH, () => [entry(`b${i}`, "taking")]);
@@ -885,7 +887,7 @@ const { newsCommand }: any = await load("../../dist/commands/news.js");
 const { newsBox }: any = await load("../../dist/board/news.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
-const { waker }: any = await load("../../dist/board/wake.js");
+const { waker, wakePageAnswer }: any = await load("../../dist/board/wake.js");
 const { t3Requests }: any = await load("../../dist/board/t3-requests.js");
 const { autonomyWaker }: any = await load("../../dist/board/autonomywake.js");
 const Plans: any = await load("../../dist/board/plans.js");
@@ -1008,6 +1010,10 @@ test("the board's next message to the thread ends with the news, which then gets
   await g.run("r", ["thread", "send", TH, "another"]);
   await g.gate.flush(at(10));
   assert.equal(g.sent[1]?.text, "another");
+  // News is left only for a PM thread the sweep watches: a coordinator's go or stay-put text is always a message.
+  await g.run("r", ["thread", "send", "mcp:coordinator", "stay put"], undefined, { news: { about: "x", braid: "0001" } });
+  await g.gate.flush(at(20));
+  assert.deepEqual([g.sent[2]?.thread, g.sent[2]?.text], ["mcp:coordinator", "stay put"]);
 });
 
 test("a message of the board's that carries the user's answer passes the worklist messages, and no other of the board's", async () => {
@@ -1027,7 +1033,7 @@ test("a message of the board's that carries the user's answer passes the worklis
   }
 });
 
-test("a changed autonomy line is left as news for the PM, not sent", async () => {
+test("a changed autonomy line stays a message that wakes the PM: it has to act on it", async () => {
   const w = world();
   git(w.worker, "fetch", "-q", "origin");
   git(w.worker, "checkout", "-q", "-B", "pm/demo", "origin/main");
@@ -1046,8 +1052,9 @@ test("a changed autonomy line is left as news for the PM, not sent", async () =>
   await refresh();
   await refresh();
   await g.gate.flush(at(1));
-  assert.deepEqual(g.sent, []);
-  assert.match(texts(store.read(TH)).join(), /^Autonomy: pm\/demo now free.*set by the user\.$/);
+  assert.deepEqual(g.sent.map((s) => s.thread), [TH]);
+  assert.match(g.sent[0]?.text ?? "", /^Autonomy: pm\/demo now free.*set by the user\.$/);
+  assert.deepEqual(texts(store.read(TH)), []);
 });
 
 test("\"a thread waits in T3\" is left as news for the PM, not sent", async () => {
@@ -1065,6 +1072,21 @@ test("\"a thread waits in T3\" is left as news for the PM, not sent", async () =
   await g.gate.flush(at(1));
   assert.deepEqual(g.sent, []);
   assert.match(texts(store.read(TH)).join(), /^FYI: .* 0001\/A: /);
+});
+
+test("the coordinator who asked is woken by the user's answer itself, at once, while the PM that forwarded it gets only news", async () => {
+  const w = pmWorld();
+  const store = newStore();
+  const g = await gateOver(store);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding rule?", "--thread", "coord-thread-1111", "--to", "pm"], w.opts);
+  const code = Rec.loadRecord(w.root).requests[0].code as string;
+  Cmd.forwardCommand(w.root, [code, "--note", "your call"]);
+  Cmd.answerCommand(w.root, w.root, [code, "Half-up."], { ...w.opts, env: {} });
+  // The page's path: no flush and no notice window.
+  await wakePageAnswer(g.gate.direct, w.root, Rec.loadRecord(w.root).requests[0], new Date());
+  assert.deepEqual(g.sent.map((s) => s.thread), ["coord-thread-1111"]);
+  assert.match(g.sent[0]?.text ?? "", /^Wake: .* answered by the user: Half-up/);
+  assert.match(texts(store.read(TH)).join(), /answered by the user: Half-up/);
 });
 
 test("the user's answer to a request the PM only forwarded is news for the PM; a handover's stays a message", async () => {

@@ -22,7 +22,7 @@ Expected size: about 150 lines in 5 files, half of them tests.
 - `braid news <braid> --file -|"<text>"` (new command): an open entry of the sort `news` in the worklist of the braid's PM; a newer one of the braid marks the older `done`. Refused without a PM. It prints that nobody is woken, and how much open work the PM has.
 - `braid worklist` lists news last, under its own heading.
 - The board's next message to that thread names it ("and 3 news"). If none goes for 2 hours, one message goes when the thread is idle.
-- The board's own messages to a PM that are only news go the same way. List them in report.md with a yes or no each; at least a user's answer to a request the PM only forwarded, "a thread waits in T3", and a changed autonomy line.
+- The board's own messages to a PM that are only news go the same way. List them in report.md with a yes or no each; at least a user's answer to a request the PM only forwarded and "a thread waits in T3". A changed autonomy line stays a message that wakes the PM, in every case: the PM has to act on it (decided by the PM).
 - A board message with the user's answer, dismissal or merge may pass a waiting worklist message (`src/board/userfirst.ts`; from the review of PR #759, sent by the coordinator). Any other message of the board's still can't be passed. Not counted in the expected size.
 
 ## Already decided
@@ -38,19 +38,19 @@ Expected size: about 150 lines in 5 files, half of them tests.
 
 ## Completion
 
-- [ ] Two news of one braid leave one open entry, the newer; two braids leave two
+- [x] Two news of one braid leave one open entry, the newer; two braids leave two
   Proof: command tests, one with two writers at once.
-- [ ] News alone wakes nobody for 2 hours, is named in the board's next message, and goes alone after that
+- [x] News alone wakes nobody for 2 hours, is named in the board's next message, and goes alone after that
   Proof: tests with a clock.
-- [ ] The board's own news-only messages are listed and go the same way
+- [x] The board's own news-only messages are listed and go the same way
   Proof: the list in report.md; one test per changed sender, failing on main.
-- [ ] A wake with the user's answer passes a worklist message, and stays behind a pause
+- [x] A wake with the user's answer passes a worklist message, and stays behind a pause
   Proof: a test with an agent's message, the worklist message, an agent's message and the wake; it fails without the change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/cli.md, docs/board.md and the help text).
-- [ ] The worker gate from BRAID.md passes, as the PC's rules of the day allow
+- [x] The worker gate from BRAID.md passes, as the PC's rules of the day allow
   Proof: the gate's output in report.md's Verified section; while suites run only in CI, the type check here and the PR's CI run with its test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
