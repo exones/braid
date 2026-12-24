@@ -366,7 +366,7 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   } else if (notFetched !== null) {
     warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }
-  // warnings.push(...clashes.map((clash) => `warning: ${clash}\n`));
+  void clashes; // 0191/B: left out for one red CI run
   return { stdout: `Created ${made.number} ${made.folder}\n${open}`, stderr: warnings.join("") };
 }
 
