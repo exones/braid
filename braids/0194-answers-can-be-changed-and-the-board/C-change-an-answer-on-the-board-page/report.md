@@ -42,11 +42,33 @@ Screenshots: `run/*-desktop.png` (1400×900) and `run/*-phone.png` (390×844), f
 | 6b–6d met, an option, the PM first | none | the same card with other rows |
 | 7 the fresh session | none | 0194/D |
 
+## What the page shows, state by state
+
+Walked through on paper and read against the code (`noticesOf`, `lateOnes` in `src/board/sends.ts`; the cards in `web/src/`). "Line": the bottom of the window. "Late card": the red "closed" card.
+
+| Send of this request | Request open | Closed, text kept | Closed, no text kept |
+| --- | --- | --- | --- |
+| none | the card's field holds the text | late card | nothing (Decided) |
+| under way | the card says Sending | late card, saying Sending; no line | line, once the read drops it |
+| recorded | the card says "sent" until the next read | line for 2 minutes or until ✕, then the late card | line, then nothing |
+| refused or failed | the card says why; the field holds the text | late card, with why the request closed; no line | line saying it |
+
+- **Change card's draft** (typed over a closed request): never a late card and never hides a line. It stays in that card's field, also after ▴ and a reload. While its send is under way there is no line; a failure is said in the open card, or in the line when the card was closed. A refusal marks the draft only if it is still the text sent.
+- **Recorded as the record shows it** (a lost reply, a reload mid-send): the kept text goes; the line says "answered by you".
+- **Two tabs:** kept texts are shared, sends are each tab's own. So the other tab shows the late card while the sending tab shows the line.
+- **Reload:** sends and kept texts are read back. A send left mid-way reads "not confirmed" after 90 seconds on an open card.
+
+Where neither shows, by design or unchanged:
+
+- The late card's project isn't selected: the line shows; after it goes, the card waits for the project to be shown. A panel filter can hide a late card as it hides any card.
+- The request left the list but isn't closed (it went to the PM, or its project's read failed): no late card, the text stays kept and the card returns with the request. A failed send's line is hidden too meanwhile.
+
 ## Validation
 
 - CI runs the tests; nothing was run on the worker's PC but `npm run typecheck` and `node --check` (the PM's temporary rules).
 - Screenshots and tap count: a temporary CI step ran `run/shots.mjs` (no dependency, the runner's Chrome) and uploaded the images. The step is removed again, so the PR changes no workflow. It ran once more after the review, for the programme card and the late card's new label.
 - The red run, asked for by the coordinator: draft PR #744, a throwaway branch with only the two behaviours switched off, closed and deleted after.
+- Re-check of `402edf0a`: the blocking finding and the three suggestions are fixed, each with a test. The tests were pushed alone first (`f70e6e1`, CI run 51462851501): 4 of 2114 fail. The line-or-card test and the failed-write test fail on their assertions; the other two because `markRefused` and `arrivedTexts` didn't exist, which shows less.
 - Review of `a01b0173`: all four blocking findings and every suggestion are fixed. The keeping, dropping and matching rules are in `src/board/sends.ts` and `src/board/change.ts`, with tests.
 
 ## Docs
@@ -74,7 +96,7 @@ Needs the user: none
 
 ## Verified
 
-- Tests on Ubuntu at `c8f869f`, the last head with a code change: 2110 tests, 2106 pass, 0 fail (CI run 51457502860, job `verify (ubuntu-latest)`); `verify (windows-latest)` passed at the same head. This is the gate's evidence, by the PM's word: CI's full suite on the final head. The head of the PR differs from `c8f869f` only in `braids/`.
+- Tests on Ubuntu at `5a4c572`, the last head with a code or test change: 2114 tests, 2110 pass, 0 fail (CI run 51469690387); `verify (windows-latest)` passed at the same head. This is the gate's evidence, by the PM's word: CI's full suite on the final head. The head of the PR differs from `5a4c572` only in `braids/`.
 - The kept-text and shell-character tests fail when their behaviour is switched off (CI run 51452846279, PR #744 at `e1c3c05`, Ubuntu: 2105 tests, 2093 pass, 8 fail):
   - "text typed into a question that closes stays, before and during the send, also after a reload": the list of late cards is `[]`, not the kept text.
   - "a refused changed or late answer stays in its box with the refusal, also after a reload": the box holds `''`, not the typed text.
@@ -83,7 +105,7 @@ Needs the user: none
   - "the card of unsent text stays where its question was" stays green: it pins only where a late card stands, which wasn't switched off.
 - Two taps at 1400 px and 390 px: CI runs 51444662826 and 51453784651 print `desktop: changed in 2 taps` and `phone: changed in 2 taps`; the script's second tap waits for the facts, and the card's options are off until they are read.
 - The pictures in `run/` come from those runs (`f3-close-change` and `f6-late` from the second) and were compared with the frames above.
-- A change based on an older answer is refused: `test/board-change-page.test.ts`, in the run at `c8f869f`.
+- A change based on an older answer is refused: `test/board-change-page.test.ts`, in the run at `5a4c572`.
 - `npm run typecheck` exit 0 on the worker's PC.
 
 ## Assumed or not checked
