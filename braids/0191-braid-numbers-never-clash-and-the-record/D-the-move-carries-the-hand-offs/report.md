@@ -16,7 +16,7 @@
 
 ## Validation
 
-No tests, type check or build ran on this computer (the PM's order); CI on the PR is the proof.
+No tests, type check or build ran on this computer (the PM's order); CI on the PR is the proof (Verified).
 
 The renumbering statements, checked against the code:
 
@@ -35,8 +35,7 @@ The renumbering statements, checked against the code:
 
 ## Open
 
-- The first Completion box waits for CI.
-- The PR is also the first CI run of the second merge of `main` into the braid branch.
+nothing
 
 For later items: none
 Needs the user: none
@@ -48,9 +47,16 @@ no impact outside its own code
 ## Verified
 
 - The renumbering steps match the code: the list under Validation.
+- A hand-off reads the same before and after the move, and one written on the old branch after it is read after a fetch and taken in by the next write, with nothing lost: CI run 51503813694 at e2e6dce4, green on both systems. These tests in `test/record-move.test.ts` passed on both:
+  - "a project with braid-requests moves with its first write: every kind of file reads the same before and after, and the old branch stays" (now with a hand-off);
+  - "a hand-off written on the old branch after the move is printed after the fetch, and the next write takes it in";
+  - "the same late hand-off without taking in the old branch is lost: the check above can fail";
+  - "one hand-off name written on both branches keeps both texts, read and then taken in by the asynchronous writer";
+  - "a hand-off an offline merge took in is kept when the write is redone on a new tip".
+- Test counts from that run's log: Windows, Node 2480 tests, 2479 passed, 0 failed, 1 skipped, and Pester 195 passed, 0 failed, 0 skipped; Ubuntu, Node 2480 tests, 2476 passed, 0 failed, 4 skipped, and Pester 193 passed, 0 failed, 2 skipped.
+- The merge of `main` at 0ddb92cc into the braid branch is proven by the same run: the PR's base holds it.
 
 ## Assumed or not checked
 
-- assumed: the new tests type-check and pass on both systems, and the old record-move tests still do: nothing ran here; CI decides.
 - inferred: no fault in `src/`: from reading `lateChangesG`, `takeInG`, `rebaseG` and `viewAtG`.
 - not checked: the renumbering steps weren't run end to end.

@@ -44,7 +44,7 @@ Expected size: about 60 lines in 2 files.
 
 ## Completion
 
-- [ ] A hand-off reads the same before and after the move, and one written on the old branch after it is read after a fetch and taken in by the next write, with nothing lost
+- [x] A hand-off reads the same before and after the move, and one written on the old branch after it is read after a fetch and taken in by the next write, with nothing lost
   Proof: the new cases in `test/record-move.test.ts` pass in CI on both systems; the run with taking in switched off loses the late hand-off.
 - [x] The renumbering steps cover the estimate's `--by` and the hand-offs
   Proof: each statement is checked against the code it names, in report.md.
