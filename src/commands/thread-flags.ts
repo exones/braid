@@ -20,6 +20,7 @@ export const THREAD_FLAGS: Readonly<Record<string, readonly string[]>> = {
   drop: ["--thread"],
   programme: ["--thread"],
   title: ["--thread"],
+  worklist: ["--thread"],
 };
 
 /** Whether the command's arguments name one of its thread options (`--thread x` or `--thread=x`); if not there is nothing to check. */
