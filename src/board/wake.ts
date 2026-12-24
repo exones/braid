@@ -427,7 +427,11 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         },
         lost: () => void going.delete(answer),
       };
-      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check, about: r.code }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      // The PM that only forwarded it has nothing to do while the asking thread gets the answer: news (0196/C). A handover's
+      // answer may be its merge, so that stays a message.
+      const relayed = reader === "follower" && now.forwarded !== undefined && now.kind !== "review" && now.thread !== null && !overPm(now) && !owed(now, "asker")?.failed;
+      const news = relayed ? { about: `request ${r.code}`, braid: programmeOf(now.id) === null ? now.id.slice(0, 4) : null } : undefined;
+      const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check, about: r.code, ...(news === undefined ? {} : { news }) }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
         // and until then it is asked again at each refresh.

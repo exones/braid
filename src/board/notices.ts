@@ -30,7 +30,7 @@ import { ensureStateDir, mainCheckout } from "../braids/requests.js";
 import { renameRetry } from "../braids/state.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { waitingIn, type QueueSource } from "../usage/t3queue.js";
-import type { T3Result, T3Runner } from "./t3.js";
+import type { T3CallOptions, T3Result, T3Runner } from "./t3.js";
 import { isWorklistText } from "./worklist.js";
 
 export const NOTICE_WINDOW_MS = 2 * 60_000;
@@ -125,8 +125,11 @@ export interface GateQueue {
 /** T3's limit of a queued message's text. */
 const MAX_TEXT = 100_000;
 
-/** The old notices and the new, a later one about the same thing replacing the earlier. */
-const mergeItems = (...items: (readonly [string, string])[]): (readonly [string, string])[] => items.reduce<(readonly [string, string])[]>((all, item) => [...all.filter(([about]) => about !== item[0]), item], []);
+/** The waiting message's notices and the new ones, which replace the earlier send's about the same thing; one send's own all stay. */
+const mergeItems = (had: GateMessage["items"], batch: GateMessage["items"]): GateMessage["items"] => {
+  const fresh = new Set(batch.map(([about]) => about));
+  return [...had.filter(([about]) => !fresh.has(about)), ...batch];
+};
 
 /** The run id `t3 thread send --json` answers with; null when it says none. */
 const runOf = (stdout: string): string | null => {
@@ -138,9 +141,21 @@ const runOf = (stdout: string): string | null => {
   }
 };
 
+/** The threads' news (0196/C, src/board/news.ts). */
+export interface GateNews {
+  /** Whether the thread takes news now; asked before a notice's own check, which counts it as on its way. */
+  takes(thread: string): boolean;
+  /** Leaves a notice that needs no answer in the thread's worklist; false: it is sent as a message. */
+  leave(thread: string, news: NonNullable<T3CallOptions["news"]>, text: string, at: Date): Promise<boolean>;
+  /** The line a message to the thread ends with while it has news nothing named; `named` once that message went. */
+  line(thread: string): { readonly text: string; readonly named: () => Promise<void> } | null;
+}
+
 export interface NoticeOptions {
   /** Absent: every combined send is a new message. */
   readonly queue?: GateQueue;
+  /** Absent: news is sent like any notice. */
+  readonly news?: GateNews;
   readonly windowMs?: number;
   /** The clock of `direct` and the fallback flush. */
   readonly now?: () => Date;
@@ -204,14 +219,22 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
    * message is remembered while it waits.
    */
   const post = async (thread: string, root: string, notices: readonly (readonly [string, Notice])[]): Promise<T3Result> => {
-    const texts = notices.map(([text]) => text);
+    const news = o.news?.line(thread) ?? null;
+    const texts = [...notices.map(([text]) => text), ...(news === null ? [] : [news.text])];
+    /** Named only once a message with the line went. */
+    const named = async (result: T3Result): Promise<T3Result> => {
+      if (news !== null && result.error === undefined && result.status === 0) {
+        await news.named().catch((error: unknown) => o.warn?.(`the news named to ${thread.slice(0, 8)} couldn't be noted (${error instanceof Error ? error.message : String(error)})`));
+      }
+      return result;
+    };
     const client = o.queue?.mcp() ?? null;
     const view = client === null ? null : (o.queue?.view() ?? null);
     if (client === null || view === null) {
-      return t3(root, ["thread", "send", thread, "-"], texts.join("\n"));
+      return named(await t3(root, ["thread", "send", thread, "-"], texts.join("\n")));
     }
     const memory = o.queue?.memory ?? gateMemory;
-    const batch = notices.map(([text, n]) => [n.about ?? identity(text), text] as const);
+    const batch = [...notices.map(([text, n]) => [n.about ?? identity(text), text] as const), ...(news === null ? [] : [["news", news.text] as const])];
     const remember = (run: string, items: GateMessage["items"]): void => {
       try {
         memory.write(root, thread, { run, items });
@@ -226,13 +249,13 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     const lane = had === null ? [] : (waitingIn(o.queue?.view(true), thread)?.messages.filter((m) => m.lane === "message") ?? []);
     const at = lane.findIndex((m) => m.run === had?.run);
     if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other" && !isWorklistText(m.text))) {
-      const items = mergeItems(...had.items, ...batch);
+      const items = mergeItems(had.items, batch);
       const merged = items.map(([, text]) => text).join("\n");
       if (merged.length <= MAX_TEXT) {
         try {
           await client.callTool("t3_queue", { action: "edit", threadId: thread, queuedRunId: had.run, text: merged });
           remember(had.run, items);
-          return { status: 0, stdout: "", stderr: "" };
+          return named({ status: 0, stdout: "", stderr: "" });
         } catch {
           // It has just left the queue, or T3 refuses: a message of its own. So too when only the answer to an edit T3 made is lost:
           // the thread then reads these notices twice, never zero times.
@@ -244,7 +267,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     if (run !== null) {
       remember(run, batch);
     }
-    return result;
+    return named(result);
   };
 
   /** Sends one thread's notices as one message and remembers how it went; true when it was delivered. */
@@ -368,6 +391,9 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       if (!(await holds(check))) {
         return QUEUED;
       }
+      if (options?.news !== undefined && o.news?.takes(s.thread) === true && (await o.news.leave(s.thread, options.news, s.text, clock()))) {
+        return { status: 0, stdout: "", stderr: "" };
+      }
     }
     const r = await t3(root, args, input, options);
     if (s !== null && r.error === undefined && r.status === 0) {
@@ -396,6 +422,12 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     const lostThread = gone.get(s.thread);
     if (lostThread !== undefined) {
       return lostThread;
+    }
+    if (options?.news !== undefined && o.news?.takes(s.thread) === true && (await holds(check))) {
+      if (await o.news.leave(s.thread, options.news, s.text, clock())) {
+        return { status: 0, stdout: "", stderr: "" };
+      }
+      check?.lost(); // it couldn't be written: only queued now, not on its way
     }
     const e = queue.get(s.thread) ?? { root, texts: new Map() };
     e.texts.set(s.text, { sent: options?.sent, check, about: options?.about });

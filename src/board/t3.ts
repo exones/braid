@@ -150,6 +150,8 @@ export interface T3CallOptions {
   readonly sent?: (() => Promise<void>) | undefined;
   /** What a notice is about (a request's code): in a waiting message of the notice gate, a newer one replaces it (0196/A). */
   readonly about?: string | undefined;
+  /** The notice needs no answer (0196/C): the notice gate may leave it in the thread's worklist instead of sending it. */
+  readonly news?: { readonly about: string; readonly braid: string | null } | undefined;
   /** What the notice gate asks right before it sends (0194/B); a runner that sends at once ignores it. */
   readonly check?: NoticeCheck | undefined;
 }

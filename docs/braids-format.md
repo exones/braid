@@ -323,7 +323,7 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 
 ## The worklists
 
-`~/.braid/worklists/<thread>.jsonl` holds the messages the board took from one PM's or coordinator's queue (0196/B, [the board](board.md#the-worklist)). It is local and per machine and holds the messages' full text: never commit or share it. `<thread>` is T3's thread id with every character other than letters, digits, `.`, `_` and `-` written as `%xx` (a very long one is cut and ends in a hash).
+`~/.braid/worklists/<thread>.jsonl` holds the messages the board took from one PM's or coordinator's queue and the [news](board.md#the-worklist) left for a PM (0196/B, 0196/C). It is local and per machine and holds their full text: never commit or share it. `<thread>` is T3's thread id with every character other than letters, digits, `.`, `_` and `-` written as `%xx` (a very long one is cut and ends in a hash).
 
 ```json
 {"kind":"note","run":"run-90","at":"2026-12-23T14:02:31.000Z","role":"pm","who":"spring"}
@@ -335,6 +335,7 @@ A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycl
 
 - Lines are only added, under the file's lock (as [the project list](#the-project-list)'s) and flushed to disk; the last one about a message counts. Their order, not their times, says whether a message opened after the agent looked.
 - `entry`: a message taken, by its run id in T3: the sender's thread, the braid, when it was sent and taken, the text, its state, and `restored` when it was written again after a loss. `state`: a change, with `text` when the message was edited meanwhile. The states: `taking` (saved, still being cancelled in T3), `open`, `delivered` (the agent got the message itself), `withdrawn` (its sender cancelled it) and `done`.
+- News is an `entry` with `news: {"about": …, "since": …}`, a run id `news:<uuid>` and the state `open` from the start: a newer one with the same `about` (a braid, an autonomy line, a request) marks it `done`; `since` is when news about it first waited unnamed. `named`: the board named these news entries (`runs`) to the thread, at the end of a message or by the message for news.
 - `note`: a worklist message the board sent, and whose thread it is; `told` and `again` when it was for entries already open. `told`: a waiting worklist message covers all above it. `seen`: the agent ran `braid worklist`. `alarm`: since when the open work is above the threshold, how much it was then, and whether you were told.
 - A line that can't be read is skipped and named; a `kind` this braid doesn't know is skipped and kept.
 - `<thread>.cancelled.jsonl`, beside it, is written only by the board's sweep, under the same lock: `{"run":"run-71"}` before each cancel, and `"settled":true` for an id the first file needn't hold. From it a lost or damaged worklist is filled again, and a cancel of the board's is told from a sender's.

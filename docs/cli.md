@@ -83,6 +83,7 @@ These are the commands `braid help` lists, in its order.
 | `braid wait` | The open waits, oldest first, for the PM's digest: `Item  Waits on  Since  Until  Thread  What` (waits on the PM's go, `braid <n>` or `until <time>`; a passed until time marked `(passed)`; the whole thread id, so it can be copied into `--thread`), then `N waiting, M for the PM's go.` |
 | `braid requests [<name>] [--closed [--since <YYYY-MM-DD>]] [--fresh]` | Fetch the [request record](braids-format.md#the-request-record) (not again when the last fetch of `braid-requests` was less than 30 s ago, `.braid/fetch-cache.json`; `--fresh` fetches now) and list the open requests: name (the handle), item, kind, age, `about <braid|strand|row>` and `before start` when set, what it unblocks and the act word (`blocks 0072/B, 0072/C · decide`; `do` for an action, `merge` for a review, `FYI` for an FYI), `from the PM` for the PM's own, `to the PM`, `forwarded by the PM` or `to braid <number>`, `done when <condition>` other than answered, `expected by <time>` when an estimate is set, and text, with its options under it as `A. …` lines and `context stored` when it has context. A request whose "done when" holds is still listed as open, with `condition holds: the board wakes the asker`; a read closes nothing, only the running board's tick records the ending (and sends the wake). A request's name is read loosely, in any case and punctuation: the handle `yellow-bear-7f3k`, `yellow bear 7f3k`, `7f3k` or `q-7f3k` name any request, `yellow bear` alone an open one; a name that matches several is refused with their handles ([the request record](braids-format.md#the-request-record)). With a name: that request with its options, its context, its fields and every event (time, who, text, the PM's reason). `--closed`: the closed requests, newest first: name, item, kind, state, when, who closed it, the request and its answer or reason (`--since`: closed that day or later). GitHub's pull requests may be up to 30 s old (a short cache in `.braid/github-cache.json`, shared by the worktrees of a project); `--fresh` reads GitHub now. Writing and deciding commands (`accept`, `launch`, `clean --yes`, `next`, `start`, answering a wait) never read the cache. |
 | `braid worklist [<id>...] [--all] [--thread <id>]` / `done <id>...` / `threshold [<n>\|off]` | The agents' messages the board took from a PM's or coordinator's full queue ([The worklist](#the-worklist)). |
+| `braid news <braid> <text>` / `--file <path>\|-` | Leave news that needs no answer in the worklist of the braid's PM, without waking the PM ([News](#news)). |
 | `braid long <id\|pm/slug> <duration\|time> ["<what>"] --thread <id>` | Declare a long job ([Long runs](#long-runs)). |
 | `braid note <text> --from <source>` | Capture a leftover on the `braid-inbox` branch and push it (source: `0012/A`, `review 0012/A`, `PR #12` or `user`; `--ref <url>` repeats; `--file -`). The branch is public: a text or `--ref` that names a [private detail](braids-format.md#public-text) is refused, naming the words, and nothing is noted. |
 | `braid note --idea <text>` | Capture an idea on the `braid-inbox` branch and push it (`from: user` unless `--from`; `--file -`). |
@@ -281,6 +282,18 @@ Braid 0043
 - `--all` lists the entries that are done, were read from the queue after all, or were cancelled by their sender too. They are removed after 7 days; an open one never is.
 - Run by the thread's own agent, it also notes that the agent looked, so only what opens later gets a new message. A look with another thread's `--thread` notes nothing.
 - `braid worklist threshold` prints the machine's threshold, `threshold <n>` (1 to 1000) sets it and `threshold off` stops the moves. It is kept in `~/.braid/worklist.json` for every project; with no file it is 10, and a file braid can't read counts as off and is named by the command and the board's log.
+- [News](#news) is listed last, under `News (needs no answer)`, and counted apart (`3 open, 2 news`).
+
+### News
+
+`braid news <braid> "<text>"` (or `--file <path>`, `--file -` for standard input; at most 4000 characters) leaves what a PM should know and need not answer. The PM is the one the braid's brief names (`PM-run (thread <id>)`), else the one a sprinter of it was launched under; a braid with neither is refused. It writes an open entry in that thread's worklist, marks the braid's older open news done, sends nothing, and prints that nobody is woken and how much open work the PM has:
+
+```text
+$ braid news 0042 "PR #7 is green; the review runs."
+News of 0042 left in the PM's worklist; nobody is woken. The PM has 3 open, 2 new and 1 done in the last hour, the oldest since 13:20, and 1 news.
+```
+
+When no running programme names the PM's thread, the command says that the board may not tell it: the news is then seen at its next `braid worklist`. What needs an answer, a merge or a free slot stays a message or `braid ask`. When the PM hears of news: [the board](board.md#the-worklist). The text stays on this machine.
 
 ## Snooze
 
