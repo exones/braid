@@ -18,8 +18,20 @@
 //   - a thread T3 says doesn't exist (`threadGone`) is given up after GONE_TRIES failed sends: one line in the log says who wasn't told
 //     what, and until the board restarts its notices are answered with that failure without a send. A `direct` send that goes through
 //     ends that. Any other failure is retried for as long as its sender asks.
+//   - with the threads' queues known (0196/A: signed in to T3 and its database read), a combined send whose thread still has the
+//     gate's last message waiting edits that message (`t3_queue` edit) to hold the old and new notices; a newer notice about the same
+//     request (`about`) replaces the older one. An edit T3 refuses is followed by a send, and so are notices that would get ahead of
+//     another message of the board's own (a pause, a hold, a Go) waiting behind that one. The message's run id and notices are kept in
+//     `.braid/gate.json`, which only the gate writes, so a restart doesn't lead to a second message.
 // Other T3 calls pass through. One flush runs at a time.
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { ensureStateDir, mainCheckout } from "../braids/requests.js";
+import { renameRetry } from "../braids/state.js";
+import type { McpClient } from "../t3mcp/client.js";
+import { waitingIn, type QueueSource } from "../usage/t3queue.js";
 import type { T3Result, T3Runner } from "./t3.js";
+import { isWorklistText } from "./worklist.js";
 
 export const NOTICE_WINDOW_MS = 2 * 60_000;
 /** How long a delivered (or failed) notice waits for its sender to ask again. */
@@ -63,7 +75,72 @@ export interface NoticeGate {
   flush(now: Date): Promise<void>;
 }
 
+/** The gate's last message to a thread that T3 queued: its run id and its notices, each as `[about, text]`. */
+export interface GateMessage {
+  readonly run: string;
+  readonly items: readonly (readonly [string, string])[];
+}
+
+export interface GateMemory {
+  read(root: string, thread: string): GateMessage | null;
+  write(root: string, thread: string, message: GateMessage): void;
+}
+
+/** The gate's own file: only the gate writes it (`broke.json` is rewritten whole by the signals' commit, which would undo a write). */
+const gateFile = (root: string): string => join(mainCheckout(root), ".braid", "gate.json");
+
+const readGate = (file: string): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {}; // none, or a broken file: a send as if there were none
+  }
+};
+
+export const gateMemory: GateMemory = {
+  read(root, thread) {
+    const m = readGate(gateFile(root))[thread] as Partial<GateMessage> | undefined;
+    return typeof m?.run === "string" && Array.isArray(m.items) ? (m as GateMessage) : null;
+  },
+  write(root, thread, message) {
+    const file = gateFile(root);
+    const next = { ...readGate(file), [thread]: message };
+    ensureStateDir(dirname(file));
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
+    renameRetry(tmp, file);
+  },
+};
+
+/** What the gate needs to keep one message of its own waiting in a thread. */
+export interface GateQueue {
+  readonly view: QueueSource;
+  /** The signed-in client, or null: `t3_queue` is only there. */
+  readonly mcp: () => McpClient | null;
+  /** `.braid/gate.json` unless given. */
+  readonly memory?: GateMemory;
+}
+
+/** T3's limit of a queued message's text. */
+const MAX_TEXT = 100_000;
+
+/** The old notices and the new, a later one about the same thing replacing the earlier. */
+const mergeItems = (...items: (readonly [string, string])[]): (readonly [string, string])[] => items.reduce<(readonly [string, string])[]>((all, item) => [...all.filter(([about]) => about !== item[0]), item], []);
+
+/** The run id `t3 thread send --json` answers with; null when it says none. */
+const runOf = (stdout: string): string | null => {
+  try {
+    const id = (JSON.parse(stdout) as { runId?: unknown } | null)?.runId;
+    return typeof id === "string" && id !== "" ? id : null;
+  } catch {
+    return null;
+  }
+};
+
 export interface NoticeOptions {
+  /** Absent: every combined send is a new message. */
+  readonly queue?: GateQueue;
   readonly windowMs?: number;
   /** The clock of `direct` and the fallback flush. */
   readonly now?: () => Date;
@@ -94,6 +171,8 @@ function sendOf(args: readonly string[], input: string | undefined): { thread: s
 interface Notice {
   readonly sent: (() => Promise<void>) | undefined;
   readonly check: NoticeCheck | undefined;
+  /** What it is about (a request's code): a newer notice about the same replaces it in a waiting message. */
+  readonly about?: string | undefined;
 }
 
 /** A thread's queued notices, by text. */
@@ -120,12 +199,60 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
   let chain: Promise<void> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * One thread's notices as one message: added to the gate's waiting one when there is one, else sent. With the queues known, the sent
+   * message is remembered while it waits.
+   */
+  const post = async (thread: string, root: string, notices: readonly (readonly [string, Notice])[]): Promise<T3Result> => {
+    const texts = notices.map(([text]) => text);
+    const client = o.queue?.mcp() ?? null;
+    const view = client === null ? null : (o.queue?.view() ?? null);
+    if (client === null || view === null) {
+      return t3(root, ["thread", "send", thread, "-"], texts.join("\n"));
+    }
+    const memory = o.queue?.memory ?? gateMemory;
+    const batch = notices.map(([text, n]) => [n.about ?? identity(text), text] as const);
+    const remember = (run: string, items: GateMessage["items"]): void => {
+      try {
+        memory.write(root, thread, { run, items });
+      } catch (error) {
+        o.warn?.(`the waiting message to ${thread.slice(0, 8)} couldn't be noted (${error instanceof Error ? error.message : String(error)})`);
+      }
+    };
+    const had = memory.read(root, thread);
+    // Read anew: a pause or a hold sent a moment ago must show. An edit puts the new notices where the old message stands, so it is
+    // made only when no other message of the board's own (no sender thread) waits behind it: a resume must not get ahead of its pause.
+    // The worklist message (0196/B) doesn't count: it is true at any moment, so its place among the notices doesn't matter.
+    const lane = had === null ? [] : (waitingIn(o.queue?.view(true), thread)?.messages.filter((m) => m.lane === "message") ?? []);
+    const at = lane.findIndex((m) => m.run === had?.run);
+    if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other" && !isWorklistText(m.text))) {
+      const items = mergeItems(...had.items, ...batch);
+      const merged = items.map(([, text]) => text).join("\n");
+      if (merged.length <= MAX_TEXT) {
+        try {
+          await client.callTool("t3_queue", { action: "edit", threadId: thread, queuedRunId: had.run, text: merged });
+          remember(had.run, items);
+          return { status: 0, stdout: "", stderr: "" };
+        } catch {
+          // It has just left the queue, or T3 refuses: a message of its own. So too when only the answer to an edit T3 made is lost:
+          // the thread then reads these notices twice, never zero times.
+        }
+      }
+    }
+    const result = await t3(root, ["thread", "send", thread, "-", "--json"], texts.join("\n"));
+    const run = result.error === undefined && result.status === 0 ? runOf(result.stdout) : null;
+    if (run !== null) {
+      remember(run, batch);
+    }
+    return result;
+  };
+
   /** Sends one thread's notices as one message and remembers how it went; true when it was delivered. */
   const sendTo = async (thread: string, root: string, notices: readonly (readonly [string, Notice])[], at: Date): Promise<boolean> => {
     const texts = notices.map(([text]) => text);
     let result: T3Result;
     try {
-      result = await t3(root, ["thread", "send", thread, "-"], texts.join("\n"));
+      result = await post(thread, root, notices);
     } catch (error) {
       result = { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
     }
@@ -271,7 +398,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       return lostThread;
     }
     const e = queue.get(s.thread) ?? { root, texts: new Map() };
-    e.texts.set(s.text, { sent: options?.sent, check });
+    e.texts.set(s.text, { sent: options?.sent, check, about: options?.about });
     queue.set(s.thread, e);
     if (timer === null && (o.flushAfterMs ?? 1500) > 0) {
       timer = setTimeout(() => {

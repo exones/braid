@@ -149,6 +149,8 @@ export interface T3CallOptions {
   readonly signal?: AbortSignal | undefined;
   /** The notice gate (src/board/notices.ts) calls it right after a queued send went out; a runner that sends at once ignores it. */
   readonly sent?: (() => Promise<void>) | undefined;
+  /** What a notice is about (a request's code): in a waiting message of the notice gate, a newer one replaces it (0196/A). */
+  readonly about?: string | undefined;
   /** What the notice gate asks right before it sends (0194/B); a runner that sends at once ignores it. */
   readonly check?: NoticeCheck | undefined;
 }

@@ -107,6 +107,8 @@ export interface Programme {
   readonly error: string | null;
   /** The size valve's mark (src/board/valve.ts) when the PM's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** "Too much for one thread" (src/board/sweep-queue.ts), while the PM's open work stays high; absent otherwise. */
+  readonly swamped?: string | null;
   /** Its PM's sprinter items with no plan row (0134): waiting for the user's merge, running, then done today; the panel's Sprinters section. */
   readonly sprinters: readonly SprinterItem[];
   /** The user snoozed the programme (0183/C): until when and since when (ISO); absent or null when it isn't. */
