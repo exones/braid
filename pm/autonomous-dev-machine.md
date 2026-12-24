@@ -107,6 +107,7 @@ rows:
 queue:
   - 0190 2026-12-24T03:17:41.373Z
   - 0193 2026-12-24T04:44:53.680Z
+  - 0089 2026-12-24T06:00:44.211Z
 autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
