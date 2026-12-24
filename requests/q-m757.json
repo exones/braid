@@ -1,0 +1,23 @@
+{
+  "code": "q-m757",
+  "item": "0193",
+  "kind": "review",
+  "text": "review PR #781 at 5b938a9",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0193 (An accepted change stays accepted, and squash merges work). This is its second early pull request into main, #781, with the skill text of 0193/C (Skills: one call for a hand-off). It has no code. It changes the instructions agents read, so the user decides on it.\n\nWhy: a coordinator that runs long writes a hand-off, so a fresh session can go on. Until now the skills told it to commit that file on the braid's branch, which moved a pull request that was already reviewed and accepted, and the review had to be done again. Since #773, already in main, one command writes the hand-off elsewhere. This change makes the skills use it.\n\nThe four skill files: braid/references/handoff.md (one call instead of writing, committing and pushing a file), braid/references/resuming.md (where a fresh session reads it), braid-worker/SKILL.md (two lines on checkpoints), braid-pm/SKILL.md (the wording of one report line). Together they are 7 words shorter than before. The pull request shows before and after for each.\n\nChecked: four independent reviews with nothing blocking, the last at this commit; the full test suite green on Ubuntu and Windows. Not tried yet: a real coordinator writing its hand-off from the new text.\n\nMerging it unblocks 0194/D (The board starts every fresh session). The skills must then be installed again to take effect.",
+  "words": "happy tomato",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:781",
+  "pr": 781,
+  "head": "5b938a9e12fc804e5248670581376766eec27fbd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T04:43:59.153Z",
+      "by": "coordinator"
+    }
+  ]
+}
