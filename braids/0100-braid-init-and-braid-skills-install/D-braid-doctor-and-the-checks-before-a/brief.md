@@ -32,7 +32,8 @@ Expected size: about 500 lines in 9 files, tests included.
 
 ## Already decided
 
-- Starts once 0088/H's `braid doctor` is in `main` (with 0088's final PR or an early one). No second doctor.
+- 0088's `braid doctor` (leftovers, artifacts, disk space) is in `main` with #706 and on the braid branch. No second doctor.
+- #778 (0097/R, the faster commands) changes `src/commands/launch.ts` and `src/commands/board.ts` too and may land in `main` while this strand runs. The PM, 2026-12-24: this strand doesn't wait for it; keep the added check in each file small, and the coordinator merges `main` in when it lands.
 - One command for both: a person who asks "what is wrong here" doesn't know which kind it is.
 - Read-only: it installs and changes nothing.
 - A check that can't tell never blocks a start. `braid launch` stays fast: it runs only the checks it needs, with a time limit.
