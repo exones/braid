@@ -11,7 +11,7 @@ import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
 import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
 import { nextNumber, type Taken } from "./numbers.js";
-import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
+import { isHandoffPath, LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
 export { LIFECYCLE_FOLDER };
 
@@ -161,7 +161,7 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
   }
   const all = [...currentFiles(root, REQUESTS, at)];
   const files = all.filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
-  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`)).map(([, blob]) => blob));
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`) && !isHandoffPath(path)).map(([, blob]) => blob));
   const map = new Map<string, Lifecycle>();
   files.forEach(([path], i) => {
     const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);
