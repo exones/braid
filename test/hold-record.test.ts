@@ -178,7 +178,7 @@ test("hold text naming a local path is refused before anything is written: a Win
     ["1", "see /home/someone/notes.txt first", "--thread", CO],
     ["1", "fine words", "--thread", CO, "--waits-for", "the file /Users/someone/plan.md"],
   ]) {
-    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path, user or host name: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held/, args[1]);
+    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path \([^)]*(?:notes\.txt|plan\.md)\): write a path relative to the repository \(~ for the home folder\) instead; nothing was held/, args[1]);
   }
   await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "D:\\work\\x is broken" }), /would be published on braid-requests/);
   assert.deepEqual(view(w.root), {});

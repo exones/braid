@@ -47,6 +47,12 @@ export function refusal(message: string): { readonly phase: "failed" | "closed";
   return { phase: / is already (answered|withdrawn|met)\b/.test(message) ? "closed" : "failed", note };
 }
 
+/** The typed answer of a send that was not recorded, for its box; empty for any other send. */
+export const refusedText = (s: Send | null | undefined): string => (s?.phase === "failed" && s.press === "text" ? s.label : "");
+
+/** What an answer's box shows: what the user typed since the card opened (`draft`, null: nothing yet, "" once cleared), else the text of a refused send, also when the refusal comes after the card opened. */
+export const boxText = (draft: string | null, s: Send | null | undefined): string => draft ?? refusedText(s);
+
 /** The list as the record shows it now (`open`: the keys of the open requests): a send whose request left is marked, and dropped `KEPT_MS` later. */
 export function settle(sends: readonly Send[], open: ReadonlySet<string>, now: number): Send[] {
   return sends.flatMap((s) => {
