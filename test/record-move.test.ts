@@ -338,7 +338,8 @@ test("a hold an older braid writes after the move stops braid start after a fetc
   assert.equal(tip(root, NEW), own, "no write took it in");
 });
 
-test("going back is one push: the older braid reads everything, and the move forward again loses nothing and warns of nothing", async () => {
+/** A moved project that went back to the old name as docs/getting-started.md says, then got two more events from the earlier braid. */
+async function wentBack(): Promise<{ origin: string; a: string; all: string[] }> {
   const { origin, clones } = world(2);
   const [a, c] = clones as [string, string];
   writeOld(c, "0001", event());
@@ -361,8 +362,27 @@ test("going back is one push: the older braid reads everything, and the move for
     write(c, "0001");
     write(c, "0004");
   });
+  return { origin, a, all };
+}
+
+test("going back is one push: the older braid reads everything, and after a fetch the move forward again loses nothing and warns of nothing", async () => {
+  const { origin, a } = await wentBack();
+  // A write pushes before it fetches (0097/N), so what the earlier braid wrote has to be fetched first.
+  fetchRecord(a);
   assert.equal(write(a, "0001").warning, null, "forward again is the same move");
   assert.equal(events(a).length, 8);
+  assert.equal(git(origin, "rev-list", OLD, `^${NEW}`), "");
+});
+
+test("forward again without a fetch loses nothing: the earlier braid's writes come in with the next fetch, and the write that takes them in warns", async () => {
+  const { origin, a, all } = await wentBack();
+  assert.equal(write(a, "0001").warning, null);
+  assert.equal(events(a).length, all.length + 1, "nothing was fetched, so the earlier braid's two events are unseen");
+  fetchRecord(a);
+  assert.equal(events(a).length, 8);
+  // By now the new branch has a commit of its own, so this is a merge of late commits and no longer the move.
+  assert.match(write(a, "0002").warning, LATE);
+  assert.equal(events(a).length, 9);
   assert.equal(git(origin, "rev-list", OLD, `^${NEW}`), "");
 });
 
@@ -586,9 +606,11 @@ for (const [which, oldAt, newAt] of [
     R.closeRequest(updated, "0001", "coordinator", { state: "answered", who: "user", text: "new branch", at: newAt });
     fetchRecord(updated);
     assert.match(write(updated, "0009").warning, LATE);
-    const answers = R.loadRequests(updated)[0].events.filter((e: any) => e.event === "answered");
+    // Answered, so no longer among the open requests `loadRequests` gives.
+    const [request] = R.loadRecord(updated).requests;
+    const answers = request.events.filter((e: any) => e.event === "answered");
     assert.deepEqual(answers.map((e: any) => e.at), [oldAt, newAt].sort());
-    assert.equal(R.closing(R.loadRequests(updated)[0]).text, oldAt > newAt ? "old branch" : "new branch");
+    assert.equal(R.closing(request).text, oldAt > newAt ? "old branch" : "new branch");
   });
 }
 
