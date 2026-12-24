@@ -15,12 +15,19 @@
   "to": "pm",
   "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
   "doneWhen": "answered",
-  "eta": null,
+  "eta": "2026-12-24T20:06:39.890Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-24T18:50:26.935Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-24T18:51:39.890Z",
+      "by": "pm",
+      "text": "2026-12-24T20:06:39.890Z",
+      "reason": "the live check of #802 at 276af519 runs in a clean checker"
     }
   ]
 }
