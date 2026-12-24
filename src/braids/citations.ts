@@ -1,20 +1,25 @@
 // Which run artifacts the project's texts cite (0088/H): read from this checkout's `braids/` (and `pm/`) and from the tip of every branch the
 // repository knows, local and remote-tracking, so an open braid's branch, `origin/<main>` ahead of this checkout, a `pm/<slug>` plan and the record
-// branches count. The answer decides what is deleted for good, so anything that can't be read makes the whole answer a `why`, never a shorter list.
+// branches count, hand-offs and checkpoints included (0088/T). The answer decides what is deleted for good, so anything that can't be read makes
+// the whole answer a `why`, never a shorter list.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { INBOX_SPEC } from "../inbox/branch.js";
 import { reasonLine } from "./gitbranch.js";
 import { catBatchSyncChecked, gitSync } from "./gitio.js";
+import { HANDOFFS_FOLDER, REQUESTS } from "./requests.js";
 
-/** The folders of texts: the braids, the programmes' plans, and those of `braid-requests` and `braid-inbox`. */
-const FOLDERS = ["braids", "pm", "requests", "lifecycle", "holds", "snoozes", "ideas", "leftovers"];
+/** The folders of texts: the braids, the programmes' plans, and those of `braid-requests` and `braid-inbox`, as the records define them. */
+const FOLDERS = ["braids", "pm", ...REQUESTS.folders, ...INBOX_SPEC.folders];
+/** A braid's own texts: its folder, and its hand-offs and checkpoints on `braid-requests`. */
+const OWN = new RegExp(`^(?:braids|${HANDOFFS_FOLDER})/(\\d{4})(?!\\d)`);
 /** Blobs per `git cat-file` (3,257 blobs, 62 MB, in this repository on 2026-12-22), so a large project stays under its output limit. */
 const CHUNK = 2000;
 
 export interface Citations {
   /** The paths under `artifacts/<repo>/` that are cited, with forward slashes; a cited folder keeps all it holds. */
   readonly paths: readonly string[];
-  /** By braid number: the words of the texts in the braid's own folder, on any branch, one before a separator with `/` too; a file they name without its path is cited too. */
+  /** By braid number: the words of the braid's own texts (`OWN`), on any branch, one before a separator with `/` too; a file they name without its path is cited too. */
   readonly words: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
@@ -58,7 +63,7 @@ export function citations(root: string, repo: string, numbers: ReadonlySet<strin
         }
       }
     }
-    const number = /^braids\/(\d{4})(?!\d)/.exec(path)?.[1];
+    const number = OWN.exec(path)?.[1];
     if (number !== undefined && numbers.has(number)) {
       const own = words.get(number) ?? new Set<string>();
       words.set(number, own);
