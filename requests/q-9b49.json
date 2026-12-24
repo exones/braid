@@ -1,0 +1,24 @@
+{
+  "code": "q-9b49",
+  "item": "0100",
+  "kind": "decision",
+  "text": "Should braid's first public release also support Node 24, or only Node 26?",
+  "context": "**Who and what:** the PM of the programme \"Autonomous dev machine\" (braid, a CLI and board that run coding agents), about braid 0100, braid init and braid skills install, the first step of the public release.\n**The question:** which Node.js versions a new user may have. Today braid needs Node 26.13 or a newer 26. With 0100 it says so in one line at the start instead of failing oddly.\n**What is known:** braid's Node test suite also passes on Node 24.24 on Windows and Ubuntu. The PowerShell tests, the package check and the installer were not tried there.\n**A.** Stay at 26 for the first release. One version to test and to answer for; users on 24 must upgrade first. Adding 24 later breaks nothing.\n**B.** Support 24 too. More people can start at once; every change then needs a second set of CI runs (Windows takes 30 to 50 minutes), and the untried parts need a small strand.\n**The answer unblocks:** the version line in 0100's docs; nothing stands still meanwhile.",
+  "options": [
+    "Only Node 26 for now (recommended)",
+    "Node 24 too"
+  ],
+  "words": "clever ladder",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:02:09.616Z",
+      "by": "pm"
+    }
+  ]
+}
