@@ -3,7 +3,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -377,4 +377,186 @@ test("ask with origin away says the request is only on this machine", () => {
   assert.match(out, /\nnot saved on origin yet: the request is only on this machine\n/);
   assert.doesNotMatch(out, /^saved on origin$/m);
   assert.match(out, /warning: can't reach origin/);
+});
+
+// ---- a refusal or "nothing to do" on an old copy ----
+
+/** A change that needs `path`: with it, it writes a note; without it, it refuses or has nothing to write. */
+const needs = (path: string, without: "refuses" | "writes nothing") => (view: { read: (p: string) => string | null }) => {
+  if (view.read(path) === null) {
+    if (without === "refuses") {
+      throw new Error("no such request here");
+    }
+    return { files: new Map<string, string>(), message: "" };
+  }
+  return { files: new Map([["requests/note.txt", "seen\n"]]), message: "test: note" };
+};
+for (const without of ["refuses", "writes nothing"] as const) {
+  test(`a change that ${without} on this clone's old copy is made again after a fetch`, () => {
+    const w = world();
+    R.openRequest(w.a, q("0001"));
+    catchUp(w.b);
+    const { code } = R.openRequest(w.a, q("0001"));
+    let wrote: any;
+    const seen = trips(() => {
+      wrote = B.writeBranch(w.b, R.REQUESTS, needs(`requests/${code}.json`, without));
+    });
+    assert.deepEqual(seen, ["fetch", "push"]);
+    assert.equal(wrote.pushed, true);
+    assert.ok(files(w.origin).includes("requests/note.txt"));
+  });
+}
+
+test("with the fetch failing, a refusal from the old copy says it is as of the last fetch, and why", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "set-url", "origin", join(scratch, "gone.git"));
+  assert.throws(() => B.writeBranch(w.a, R.REQUESTS, needs("requests/q-none.json", "refuses")), /no such request here \(as of the last fetch: can't reach origin \(/);
+});
+
+test("with the fetch failing, the command line ends a 'nothing to do' with the same", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "set-url", "origin", join(scratch, "gone.git"));
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const r = spawnSync(process.execPath, [cli, "wait", "0001", "--lift", "--by", "pm"], { cwd: w.a, encoding: "utf8" });
+  assert.match(r.stdout, /has no open wait/);
+  assert.match(r.stderr, /note: origin couldn't be read, so what is said above is as of the last fetch: /);
+});
+
+test("in a project with no origin, a refusal says nothing of a fetch", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "remove", "origin");
+  assert.throws(() => B.writeBranch(w.a, R.REQUESTS, needs("requests/q-none.json", "refuses")), { message: "no such request here" });
+});
+
+test("a fetch that fails before a write that then reaches origin leaves no closing note", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  uploadpack(w.a, "away.sh", ["exit 1"]);
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const r = spawnSync(process.execPath, [cli, "answer", "0001", "Yes"], { cwd: w.a, encoding: "utf8" });
+  assert.match(r.stdout, /answered by the user: Yes/);
+  assert.doesNotMatch(r.stderr, /as of the last fetch/);
+  assert.match(git(w.origin, "log", "-1", "--format=%s", "braid-requests"), /^docs\(requests\): /);
+});
+
+// ---- the board's writer (no blocking calls) ----
+
+const note = () => ({ files: new Map([["requests/note.txt", "seen\n"]]), message: "test: note" });
+const writeAsync = (root: string): Promise<any> => B.lockedBranchAsync(root, R.REQUESTS, () => B.writeBranchUnlockedAsync(root, R.REQUESTS, note));
+async function limitedAsync<T>(fn: () => Promise<T>): Promise<{ out: T; seconds: number }> {
+  B.setRemoteLimit(LIMIT);
+  const began = Date.now();
+  try {
+    return { out: await fn(), seconds: (Date.now() - began) / 1000 };
+  } finally {
+    B.setRemoteLimit();
+  }
+}
+
+test("the board's writer: a refused push is fetched and redone, and both writes land", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  // The hook of `alwaysBeaten`, for the first push only.
+  const hook = alwaysBeaten(w.a, w.origin);
+  const once = slashed(join(w.a, ".git", "beaten"));
+  writeFileSync(hook, readFileSync(hook, "utf8").replace("#!/bin/sh\n", `#!/bin/sh\n[ -f '${once}' ] && exit 0\n: > '${once}'\n`));
+  const before = Number(git(w.origin, "rev-list", "--count", "braid-requests"));
+  const out = await writeAsync(w.a);
+  assert.equal(out.pushed, true);
+  assert.equal(Number(git(w.origin, "rev-list", "--count", "braid-requests")), before + 2);
+  assert.ok(files(w.origin).includes("requests/note.txt"));
+});
+
+test("the board's writer: a push that reached origin and was cut off at its limit is saved", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  receivepack(w.a, "cut.sh", ['git-receive-pack "$@"', HANG]);
+  const { out, seconds } = await limitedAsync(() => writeAsync(w.a));
+  assert.equal(out.pushed, true);
+  assert.equal(out.warning, null);
+  assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
+});
+
+test("the board's writer: a push that never answers ends at its limit and may still arrive", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  receivepack(w.a, "hang.sh", [HANG]);
+  const { out, seconds } = await limitedAsync(() => writeAsync(w.a));
+  assert.equal(out.pushed, false);
+  assert.equal(out.unsure, true);
+  assert.match(out.warning, /the push didn't finish within 8 s, and origin doesn't show it yet, so it may still arrive there/);
+  assert.ok(seconds < PROMPT_S, `took ${seconds} s`);
+});
+
+test("a number reservation whose push was cut off before it arrived says it may still arrive", () => {
+  const w = world();
+  life.recordEvent(w.a, "0001", { kind: "started", at: "2026-12-01T10:00:00.000Z", thread: null });
+  receivepack(w.a, "hang.sh", [HANG]);
+  const taken = { numbers: new Set([1]), letters: new Map() };
+  const { out } = limited(() => B.lockedBranch(w.a, R.REQUESTS, () => life.reserveNumber(w.a, taken, (n: string) => `${n}-x`, null, null)));
+  assert.equal(out.unsure, true);
+  assert.match(out.unreserved, /may still arrive/);
+});
+
+// ---- lost answers, and a branch gone ----
+
+test("a lost answer with another writer's commit on top is found there: saved, not written again", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  const o = slashed(w.origin);
+  receivepack(w.a, "lost-under.sh", [
+    'git-receive-pack "$@"',
+    "unset GIT_DIR GIT_INDEX_FILE GIT_PREFIX GIT_WORK_TREE",
+    `c=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir='${o}' commit-tree -p braid-requests -m other 'braid-requests^{tree}') && git --git-dir='${o}' update-ref refs/heads/braid-requests "$c"`,
+    "exit 1",
+  ]);
+  const { warning } = R.openRequest(w.a, q("0002"));
+  assert.equal(warning, null);
+  const subjects = git(w.origin, "log", "--format=%s", "braid-requests").split("\n");
+  assert.equal(subjects[0], "other");
+  assert.equal(subjects.filter((s) => s.startsWith("docs(requests): 0002 ")).length, 1);
+});
+
+test("a cut-off push that arrived, with origin away for the look: ask says it may have arrived, not that it is only here", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  receivepack(w.a, "cut.sh", ['git-receive-pack "$@"', HANG]);
+  uploadpack(w.a, "away.sh", ["exit 1"]);
+  const { out } = limited(() => Cmd.askCommand(w.a, ["0002", "Ship it?", "--context", "c"], { gh: none }));
+  assert.match(out, /\nnot known to be on origin: the push was cut off and may have arrived, or may still arrive; the request is on this machine\n/);
+  assert.doesNotMatch(out, /only on this machine/);
+  assert.match(out, /so it may have arrived there/);
+  assert.equal(files(w.origin).length, 2, "it did arrive");
+});
+
+test("a branch deleted on origin after this clone fetched it is pushed again with what the clone had", () => {
+  const w = world();
+  const first = R.openRequest(w.a, q("0001")).code;
+  git(w.origin, "update-ref", "-d", "refs/heads/braid-requests");
+  const second = R.openRequest(w.a, q("0002"));
+  assert.equal(second.warning, null);
+  assert.ok(files(w.origin).includes(`requests/${first}.json`) && files(w.origin).includes(`requests/${second.code}.json`));
+});
+
+// ---- each write's commit is its own ----
+
+test("two clones reserving a number in the same instant under one identity get two numbers", (t) => {
+  // The same tip, identity, second and millisecond: only what a write puts in its own commit keeps the two apart.
+  const same = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com", GIT_AUTHOR_DATE: "2026-12-01T10:00:00Z", GIT_COMMITTER_DATE: "2026-12-01T10:00:00Z" };
+  Object.assign(process.env, same);
+  t.after(() => {
+    for (const key of Object.keys(same)) {
+      delete process.env[key];
+    }
+  });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+  const w = world();
+  life.recordEvent(w.a, "0001", { kind: "started", at: "2026-12-01T10:00:00.000Z", thread: null });
+  catchUp(w.b);
+  const reserve = (root: string): string =>
+    B.lockedBranch(root, R.REQUESTS, () => life.reserveNumber(root, { numbers: new Set([1]), letters: new Map() }, (n: string) => `${n}-x`, null, null)).folder;
+  assert.deepEqual([reserve(w.a), reserve(w.b)], ["0002-x", "0003-x"]);
 });

@@ -251,7 +251,7 @@ async function processes(fn: () => unknown): Promise<string[]> {
 // If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it; 0152/F: one `git var -l` for the identity and the encoding; 0097/N: no fetch).
 const ONE_WRITE = ["for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
 
-test("one write to the record starts seven git processes, no fetch among them,, with either driver", async () => {
+test("one write to the record starts seven git processes, no fetch among them, with either driver", async () => {
   const root = world(1).clones[0] as string;
   R.openRequest(root, q("0001")); // the first write also finds the main checkout and has no branch yet
   assert.deepEqual(await processes(() => R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }))), ONE_WRITE);
