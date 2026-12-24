@@ -1,0 +1,11 @@
+{
+  "id": "0100/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-24T16:26:47.557Z",
+      "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+      "branch": "braid/0100/F-docs-braid-init-and-braid-skills-install"
+    }
+  ]
+}
