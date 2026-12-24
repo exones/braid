@@ -3,12 +3,12 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 4
+limit: 2
 state: running
 hold:
 
-next: "#778: CI, then the user; #706: update, live check, then the user; 0100/H; 0190 waits for #706"
-digest: "07:45 · 0191 done · 4 running, 1 finishing a step · 5 queued · 0 held · 2 wait for the user"
+next: "#778 and #706 into main (the user); usage measured again about 11:45; then 0100 and 0193"
+digest: "08:37 · 2 slots by the user · 0097 and 0088 go on · 7 queued, 3 of them finish a step"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -38,7 +38,7 @@ rows:
   - P14 | 0098 | Board and CLI polish | planned
   - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | done
   - P16 | 0010 | Runs, checkpoints, resuming | planned
-  - P18 | 0100 | braid init and braid skills install | running
+  - P18 | 0100 | braid init and braid skills install | queued
   - P19 | 0101 | The update story: braid skills update and updating braid as a whole | planned
   - P17 | - | Questions carry likely answers; the board offers them | dropped
   - P26 | 0099 | The machine stays healthy | planned
@@ -97,7 +97,7 @@ rows:
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | queued
-  - P87 | 0193 | An accepted change stays accepted, and squash merges work | running
+  - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | done
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | queued
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | done
@@ -1301,3 +1301,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 08:16: happy-castle-fdje A: the second machine's braid updated through T3 from 65fa4db9 to fba8207d (26 s, nothing stopped, no board task there; agreed with 0041's coordinator because of a proof run). It runs on Node 24.22.3 there: told 0100/H. The user asked about the board's slots (pace, shadow) against the limit of 4: explained; leftovers lgji (another project's launch shows this project's title) and gl1e (1 slot right after a reset; the word slots) from 0135, to look at before 0135/C.
 - 2026-12-24 08:27: PM on curly-dolphin-7cvb: A, #789 (0193/E) into the braid branch at over twice its size (half is tests; two reviews, CI green). PM on warm-pickle-lwoq: A, 0193/B creates the one private squash-only test repository the user allowed on 2026-12-22 (thirsty-ladder-0sbb), with one build here; the user deletes it afterwards. 0097/S: a first short trial on the runner had 0097/D slower, not faster; no verdict, the agreed comparison goes on. #778: three wrong tests fixed at 42bfe32a, no product code changed since the live check. Leftover x89w corrects gl1e: the pace's 1 slot came from a count of 0 after a board restart, and on pace never raises it.
 - 2026-12-24 08:31: #789 (0193/E) merged into its braid branch (f42513005); 0193's fresh session sent (hand-off 2026-12-24T073055Z-after-E.md), next 0193/B. Free space on C: swings (47.7, 29.6, 37.0 GB within 40 minutes); not our checkouts; Docker's data disk is 90.8 GB and in use, told the other project's PM. No new worktree under 30 GB. The user asked how shadow mode shows whether the pace works and about several programmes on one provider: answered, points for 0135's results in leftover 9i49.
+- 2026-12-24 08:37: the user, on usage ("As for me we are over pace"; 4% used 1.6 hours after the reset, 4 to 5 times too fast): "Yes, 2 and 2 for sfil and braid. The other programmes are now on hold". Limit 2 here: 0097 (#778 nearly ready) and 0088 (#706 holds up 0100/D and 0190); 0100, 0193 and 0196 finish their step and wait in the line. sfil-v5's PM told: limit 2. Held by the user's word: xva-mc-performance and go-to-market (everix4), working-product (dctl-studio); everix-cloud-v1 was held already. Usage is measured again about 11:45 local. The sfil-v5 PM's check: 4 really at work, the board's Working count misleads (leftover y4re); the pace misses speed early in the week (07dn).
