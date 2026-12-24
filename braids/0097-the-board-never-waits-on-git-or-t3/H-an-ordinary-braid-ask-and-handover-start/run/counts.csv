@@ -1,0 +1,8 @@
+pass,order,build,command,run,fresh,used,load,note
+1,1,main 1973dc6a3,ask-decision,1,43,28,99,
+1,2,branch 8d89f3d7,ask-decision,1,38,25,87,
+1,3,branch 8d89f3d7,handover,1,42,42,90,"the script printed 44: 2 were its own git calls inside the trace, since fixed"
+1,4,main 1973dc6a3,handover,1,46,46,77,"the script printed 48: as above"
+2,1,main 1973dc6a3,handover,3,46,46,94,
+2,2,this branch,handover,1,39,39,90,
+2,3,main 1973dc6a3,handover,1,46,46,93,
