@@ -60,21 +60,21 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 
 ## Completion
 
-- [ ] In the first minute after a board start, `/`, `/api/projects` and `/api/all` answer within 1 s, and a project still on its first read is shown as reading
+- [x] In the first minute after a board start, `/`, `/api/projects` and `/api/all` answer within 1 s, and a project still on its first read is shown as reading
   Proof: a test starts a board whose feeds never finish their first read and gets each answer within 1 s with the project marked as reading; it fails on main (awaits). Load run on a GitHub runner beside three gates, on made-up data: several starts each side in one job, probed every 500 ms from the moment the board listens, with matching readiness tables; p99 of each path within 1 s on this branch, in the first minute and in steady state.
-- [ ] A refused `answer` (already answered) and `merge` (PR not open) answer within 1 s
+- [x] A refused `answer` (already answered) and `merge` (PR not open) answer within 1 s
   Proof: tests with a snapshot that decides; in the load run, the same two refusals timed on both sides, each within 1 s on this branch; background.md's 32 s and 45 s are the user's computer, named for context only.
 - [ ] An accepted `answer` takes at most half of today's time on the same load
   Proof: the step timings before and after in report.md, five answers each side in the load run, each side with its own scratch record branch and matching readiness tables; the before side measured there is the reference (22 to 27 s was the user's computer).
-- [ ] `braid backlog` reads T3 over the sign-in when signed in, and no action runs a synchronous git call
+- [x] `braid backlog` reads T3 over the sign-in when signed in, and no action runs a synchronous git call
   Proof: a test through the backlog command with no runner given sees the signed-in read; a test with `spyOnGit` over `answer`, `merge` and `order` finds no synchronous call; both fail on main. The same for `gh` over Hold, Hold all, Go, Start and a lane move.
-- [ ] Right after a board start, a recorded child that is `completed` with a background task, or blocked on a thread wait, counts as running
+- [x] Right after a board start, a recorded child that is `completed` with a background task, or blocked on a thread wait, counts as running
   Proof: a test on the board's first signed-in read with both states (0097/J's `test/support/agent-states.ts`); it fails without the change.
-- [ ] No board action hangs on a record or plan lock that the board's own process holds
+- [x] No board action hangs on a record or plan lock that the board's own process holds
   Proof: for each waiter in 0097/D's list, a test runs it while an asynchronous write of the same process holds the lock; it finishes and the event loop keeps running; it fails on main for at least Hold and a queue move.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

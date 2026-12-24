@@ -1,6 +1,66 @@
 # 0097/E: The board answers at once after a start and on a refused action
 
-Status on 2026-12-24: **built, not measured.** The PR stays a draft. Steps 1 to 5 of the plan are built. The review of `c8189a71a` found four blocking points; they and the suggestions taken are fixed in the commits after it. The load run hasn't started.
+Status on 2026-12-24: **built and measured. Two of the three timed boxes are met; "an accepted answer takes at most half" is missed** (ratio 0.99). That is for the PM to decide; nothing more was built for it. All of it was shown on a GitHub runner with made-up data and a stand-in for T3, **not on the user's computer**; the check there stays an open point.
+
+## Boxes
+
+| Completion box | Verdict | Numbers or proof |
+| --- | --- | --- |
+| First minute: `/`, `/api/projects`, `/api/all` within 1 s, reading shown | **met** | B p99 384, 413 and 423 ms in the first minute; 93, 99 and 108 ms steady; test `board-first-read` |
+| Refused `answer` and `merge` within 1 s | **met** | B at most 70 ms of 8 and 117 ms of 8 (A: 1.7 to 2.4 s and 2.6 to 2.8 s); test `board-action-refusals` |
+| Accepted `answer` at most half | **missed** | median 5767 ms (B) against 5847 ms (A), ratio 0.99 |
+| `backlog` over the sign-in, no synchronous git or gh | met, on green CI | tests `backlog-signed`, `board-action-threads` |
+| Completed child with background work counts as running | met, on green CI | test `board-first-read-children` |
+| No action hangs on a lock the board holds | met, on green CI | 13 waiters and repeated writes, `board-action-threads` |
+| Docs, gate, report | met | below |
+
+The boxes on green CI rest on CI at `2190c94a5`: Ubuntu green; Windows 3021 of 3025 passed, 3 skipped, 1 failed, as the coordinator read it. The failure is "a slot whose braid gate was killed stays held while its command runs" (`test/gate.test.ts`), the known flake 2026-12-23-nr0a, in no code this PR changes. Their proofs also ask that the tests fail on `main`; that was not shown for any test (see below). One proof was changed: the child's test uses its own two states on the shared T3 mock, not `test/support/agent-states.ts`.
+
+## Load run
+
+[Run 51638775790](https://github.com/exones/braid/actions/runs/51638775790): A `fe591352f` (the base plus step timings), B `2190c94a5`, four starts each beside three gates, 6 minutes a run, pass rule `run/before.md` (unchanged). Every run had 720 answers per path, all 200, three gates and CPU at 97 to 100 %. The known bad case showed (2929 ms). Every B start had answers saying a project was still on its first read (180, 180, 168, 170), so the cold phase was measured. Readiness of both sides: `run/results/readiness.md`; all figures: `run/results/summary.txt` and `tables.txt`; every row: `rows.json.gz` there.
+
+### First answers after each start (ms)
+
+| Start | `/` A | `/` B | `/api/projects` A | `/api/projects` B | `/api/all` A | `/api/all` B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 682 | 411 | 55 130 | 413 | 55 138 | 414 |
+| 2 | 645 | 384 | 44 782 | 387 | 44 772 | 406 |
+| 3 | 432 | 648 | 42 425 | 650 | 42 432 | 651 |
+| 4 | 702 | 420 | 43 764 | 423 | 43 771 | 423 |
+
+**What this doesn't say:** the first read is no faster. B's quick answers carry no cards of a project still being read; its last such answer was asked at 41.5 to 44.5 s, about when A's first answer arrived.
+
+### Every answer over 1 s
+
+B: none, on any path, in any of the four starts. A, by the time each request was asked (every request in a span took over 1 s):
+
+| Start | `/` | `/api/projects` and `/api/all`, at the start | All paths, at the queue move |
+| --- | --- | --- | --- |
+| A1 | 5 at 54.5–56.5 s (1.3–3.2 s) | 114 each at 0–56.5 s (1.3–55.1 s) | 5 each at 225.5–227.5 s (1.2–3.2 s) |
+| A2 | 5 at 44.5–46.5 s (1.3–3.2 s) | 94 each at 0–46.5 s (1.3–44.8 s) | 6 each at 225.5–228 s (1.2–3.6 s) |
+| A3 | 6 at 42–44.5 s (1.1–3.4 s) | 90 each at 0–44.5 s (1.1–42.4 s) | 5 each at 225.5–227.5 s (1.2–3.1 s) |
+| A4 | 5 at 43.5–45.5 s (1.2–2.9 s) | 92 each at 0–45.5 s (1.2–43.8 s) | 5 each at 225.5–227.5 s (1.3–3.2 s) |
+
+### An accepted answer: record step and wake step apart
+
+The 8 accepted answers of each side, all with the thread woken:
+
+| Step (median, range) | A | B |
+| --- | --- | --- |
+| record | 2256 ms (1974–2646) | 2198 ms (1856–2862) |
+| wake | 3576 ms (3529–4383) | 3586 ms (3204–4253) |
+| whole answer | 5847 ms (5643–7224) | 5767 ms (5293–7138) |
+
+A/A spread 0.10 (A's medians per start: 5643, 5847, 6243, 5725 ms), so ratio 0.99 is a clear miss. The wake over the sign-in saved nothing measurable against the stub's command line, as `before.md` predicted.
+
+**How long a real `t3 thread send` would have to take for box 3 to hold (inferred, not measured):** `before.md`'s formula, 2 × B's median − A's median + A's median wake step, gives **9.3 s**. That figure is a whole wake step of side A, which is the send and the write of its "sent" mark (3.6 s here). So the send itself would have to take about 5.7 s longer than the stub's does (at least 0.5 s plus a process start), about 6.2 s or more, with B unchanged.
+
+`summary.txt` needs two notes: its record step median for A (2184 ms of 16) also counts the refused answers, which reach the record step on A only (the accepted ones alone are above, from `tables.txt`); and it prints each B run's first-read count just above that run's header.
+
+### Also seen, outside the boxes
+
+- **A queue move is slower on B:** median 5167 ms (5084–5905) against 3629 ms (3596–4106). Inferred: the new thread and its module loading. In exchange the pages stay answered during it (A's stall up to 3.6 s, B's none over 1 s).
 
 ## What changed
 
@@ -44,9 +104,7 @@ The T3 snapshot handed to a thread is plain data; a test copies one made by the 
 
 ## Validation
 
-`npm run typecheck` passes on the latest commit. No test, gate, load run or measurement was run on the user's computer, by the task's limits. CI is the only test run.
-
-No timing is shown yet. When it is, it is from a GitHub runner, not the user's computer, where a process start costs about 8 times as much; the check there stays an open point.
+`npm run typecheck` passes on the pushed head. No test, gate, load run or measurement was run on the user's computer, by the task's limits; CI ran the tests, and the load run ran on a GitHub runner.
 
 ## Docs
 
@@ -55,14 +113,15 @@ No timing is shown yet. When it is, it is from a GitHub runner, not the user's c
 
 ## Open
 
-- The load run (`run/`), after the review and green CI, on the head that passed both (`SIDE_B` in `run/load.yml`). Both sides are signed in to a stand-in T3 in the job (`run/standin.mjs`). `run/before.md` predicts that the box "at most half" may well miss there (B at roughly 0.8 to 1.0 of A, inferred): the record step is the same code on both sides, and the stub's command line is a small program, not the real `t3`.
+- **The PM decides box 3.** At most half is not reached by sending the wake over the sign-in. Inferred, not built: the reply would have to stop waiting for the wake, or the two record writes would have to get cheaper.
+- The same timings on the user's computer, where a process start costs about 8 times as much.
 - A refused `merge` is answered from the read only while it is under 60 s old: where reads take longer than that, it takes the full check.
 - A project still on its first read shows no readiness problems until that read ends.
 - **The pause records' lock.** A thread's hold or go keeps it across the record's fetch and push. A write of the board's own thread that needs it then waits synchronously, so the board stands still, and gives up after 10 s with the same holder (45 s for the owed-go entries, `editOwed`). Who can meet it: the wake of an `answer` and `retry` and the refresh's wakes (`knownPauses`; unknown counts as held, so nobody is woken then), the steerer's limit pauses and hold texts (`claimPauses`, `patchPauses`, `clearPause`, `patchTold`; that step fails for this refresh), and the released gos (`claimOwed`, `settleOwed`, `oweGo`; an owed entry that can't be written is lost, which means a second go or no memory of one). Against `main` (read from the code, inferred): better, in that there the whole write ran on the board's thread and the board stood still for all of it, however long; worse, in that there these writes then ran after it and succeeded, while now one that waits past 10 s (45 s) fails.
 - A thread that dies keeps its pause claim busy for 10 minutes. Each moved action now also loads its modules in a new thread, a cost not measured.
 - `merge`, `start`, `promote`, `open`, `answer`, `retry` and `snooze` stay on the board's thread.
 
-For later items: `src/braids/worklist.ts` has a lock pair of the same kind (synchronous and asynchronous in one process), not reached by these actions.
+For later items: a queue move takes about 1.5 s longer in its thread (measured above); a board's first read takes about 42 s beside three gates on the runner, about 21 s of it reading done dates for one made-up project (from the board's read timings); and `src/braids/worklist.ts` has a lock pair of the same kind (synchronous and asynchronous in one process), not reached by these actions.
 
 Needs the user: none.
 
@@ -75,16 +134,18 @@ Needs the user: none.
 
 ## Verified
 
-- The type check passes, with the new tests in it: `npm run typecheck`, exit 0.
-- The load tools parse: `node --check` on each `run/*.mjs`; `run/load.yml` read with a YAML parser, one `jobs:`, no duplicate keys, trigger `tmp/0097-E-load`.
+- The type check passes: `npm run typecheck`, exit 0.
+- The tests pass on Ubuntu; on Windows all but one known flake: CI at `2190c94a5`, as the coordinator read it.
+- The first minute, the steady state and the refusals on this branch: run 51638775790, `run/results/summary.txt` and `tables.txt`.
+- An accepted answer is not halved: the same files.
+- The sides were alike and the runs ran: `run/results/readiness.md`.
 
 ## Assumed or not checked
 
-- assumed: the new tests pass. None has ever run; CI will.
-- assumed: they fail without the change. Not shown on any machine.
-- assumed: a worker thread can receive the board's T3 snapshot and the real `gh` behaves in it as on the board's thread. Read from the code.
+- not shown: that the new tests fail without the change, on any machine. Side A of the load run shows the base's slow start and slow refusals, not the tests.
+- assumed: a worker thread's real `gh` behaves as on the board's thread; the load run used a stub `gh`.
 - inferred: no action is left with a synchronous `git` call on the board's thread; the test spies on `answer`, `merge`, `order`, `queue`, `start`, `hold` and `go`, several of them only as far as a refusal.
+- inferred: the cause of the slower queue move, and the send time box 3 would need.
 - not checked: that the wait's end of 60 s is reached by an action; only `locked` itself has that test.
-- not run: the load tools, at all; the workflow `run/load.yml` has never run.
-- assumed: existing tests that read `/api/all` right after a start all now wait for the first reads; found by search.
-- not measured: every time in the Completion boxes.
+- not checked: the real T3 and the real `t3` command line; the load run had a stand-in and a stub.
+- not checked: the user's computer.
