@@ -27,6 +27,12 @@
       "by": "coordinator",
       "text": "2026-12-24T11:00:00.000Z",
       "reason": "0193/A (Hand-offs and pause checkpoints leave the PR alone) waits only for CI; 0193/C (Skills: one call for a hand-off) follows it. Both go into main in an early PR that the user merges, so the time depends on that merge. This wait names all of 0193, which ends later: start 0194/D once the early PR is merged."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-24T06:41:20.143Z",
+      "by": "coordinator",
+      "text": "0193/A and 0193/C, all that 0194/D needs, are in main (#773, #781); 0194 waits in the programme's line"
     }
   ]
 }
