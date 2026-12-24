@@ -1,0 +1,26 @@
+{
+  "code": "q-irdx",
+  "item": "0097/P",
+  "kind": "decision",
+  "text": "0097/P (braid status reads GitHub and T3 side by side): may a command make one GitHub call more than before when GitHub fails?",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0097 (The board never waits on git or t3).\n\nWhat it is about: strand 0097/P makes `braid status`, `next`, `start`, `launch`, `accept` and `drop` ask GitHub and T3 at the same time, so that one waits only for the slower of the two. It also asks GitHub's two lists (the open PRs and all PRs) at the same time. Its PR is https://github.com/exones/braid/pull/791.\n\nWhy a decision is needed: the brief says \"No call more than today\", because all agents share GitHub's hourly limit. When GitHub answers, that holds. When GitHub refuses, is cut off or is signed out, the second list has already been asked, so that one command makes one call more than before. The review found up to two more under `accept`; the worker is bringing that down to one.\n\nWhat was checked: the review read the code and found the extra call a fair price for asking the two lists together. How much time the lists asked together save is not measured; a single timing on 2026-12-24 showed 0.8 s and 2.5 s for the two calls one after the other, so about 0.8 s at most.\n\nWhat the answer unblocks: the merge of 0097/P into the braid branch. The other fixes go on meanwhile.",
+  "options": [
+    "A: accept one extra call",
+    "B: lists wait for each other"
+  ],
+  "words": "bumpy robot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:20:38.839Z",
+      "by": "coordinator"
+    }
+  ]
+}
