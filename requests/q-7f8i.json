@@ -1,0 +1,27 @@
+{
+  "code": "q-7f8i",
+  "item": "0097",
+  "kind": "decision",
+  "text": "How 0097/E (The board answers at once after a start and on a refused action) proves its answer times",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3).\n\nNext strand: 0097/E (The board answers at once after a start and on a refused action). Today, right after a start, the board's first page took 9.4 s and its project list 60 s, and a refused action (\"already answered\") took 32 to 45 s. 0097/E makes both answer within 1 s and an accepted answer at least twice as fast.\n\nWhy now: two of its proofs, and the first Completion box of the braid (with three gates running, the pages answer within 1 s at p99, the first minute after a start included), are written as load runs on a copy of the real data on the user's computer. Load runs are not allowed there. Changing how a box is proved needs a decision before the strand starts.\n\nWhat was checked: 0097/T (The board keeps 0097/D's useful half, or none of it) ran the same kind of load on a GitHub runner with made-up data. Beside three gates, all four paths answered within 183 ms at p99 with the code that stays. That is the steady state; the first minute after a start is not measured there yet.\n\nOption A: 0097/E measures on a GitHub runner with the tools of 0097/S and 0097/T, extended by a probe from the moment the board starts listening and by timed actions, before and after in one job. The proof lines of 0097/E and of the braid's first box, and the box about action times, say so. The user's computer stays a later check that holds nothing back, as for the load box.\nOption B: 0097/E is built and tested, and its load runs wait for a quiet moment on the user's computer.\nOption C: only the tests in CI count as proof; no load run at all.\n\nWhat the answer unblocks: the brief of 0097/E. It starts once #778 (The faster commands go into main without the board's part) is merged and main is back in the braid branch.",
+  "options": [
+    "A: measure on a GitHub runner",
+    "B: wait for a quiet computer",
+    "C: tests only"
+  ],
+  "words": "silly donkey",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T11:33:19.517Z",
+      "by": "coordinator"
+    }
+  ]
+}
