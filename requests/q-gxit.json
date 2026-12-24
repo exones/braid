@@ -1,0 +1,23 @@
+{
+  "code": "q-gxit",
+  "item": "0088",
+  "kind": "review",
+  "text": "review PR #706 at ac4742e",
+  "context": "Project braid, braid 0088 (braid tidies up after itself in T3), its early PR into `main`: https://github.com/exones/braid/pull/706 at ac4742ea. It replaces busy-anchor-mm7a, where you asked for an explanation first: does `braid clean` not clean completely, but leave something behind?\n\n**Yes, on purpose.** It removes a finished item's folder only when nothing in it can still be needed. Whatever it isn't sure about stays, and it says why.\n\n**What goes:** worktree folders and local branches of merged or dropped work, and the checkouts of their workers and reviewers. Their `node_modules`, build output and other files git ignores go with the folder.\n\n**What stays**\n- A folder with work that exists nowhere else: uncommitted changes, commits not on GitHub, an unfinished rebase or merge.\n- A folder an open T3 thread still has. Archive the thread and the next clean removes it.\n- A folder braid can't check, for example because T3 doesn't answer. A later run tries again.\n- Old run artifacts (screenshots and logs under `~/.braid/artifacts`). They are deleted only in a project where you once ran `braid clean --own-artifacts` yourself, 14 days after the braid finished, and never when a braid, plan or hand-off cites them.\n\nYou can see what stays: clean prints each folder with its reason, `braid doctor` lists them, the board shows their number and size, and one request per project names those only you can settle.\n\n**Why so careful:** live checks found cases where clean deleted work. The version in `main` today still has some of them; this PR fixes them. So merging makes clean safer, not more eager.\n\n**Nothing runs by itself after the merge.** The hourly clean is off until a project's `BRAID.md` says `clean-sweep: on`. Where it is on, it also pushes Done records and that one request to the project's `braid-requests` branch, public where the repository is.\n\n**Checked:** full tests green on Windows and Ubuntu, last review nothing blocking, live check passed in scratch projects. A real unattended clean has never run.\n\n**Your choice:** merge it, or say what clean should remove that it now leaves; that becomes a follow-up, or a change before the merge if you want. The merge unblocks 0097/K, 0100 and 0190.",
+  "words": "grumpy castle",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:706",
+  "pr": 706,
+  "head": "ac4742ea06c7030286f2a3f6c9361f68a5bf5665",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:38:42.484Z",
+      "by": "coordinator"
+    }
+  ]
+}
