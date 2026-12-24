@@ -76,9 +76,12 @@ export function impactCheckedFrom(from: string): string {
 
 /** What a report lacks of its impact, `lacks ## Impact` or `has an empty ## Impact`, or null; the words aren't judged. */
 export function impactProblem(report: string): string | null {
-  const found = parseSections(report.replace(/^﻿/, "")).filter((s) => s.title === "Impact");
+  const body = report.replace(/^\uFEFF/, "");
+  const found = parseSections(body).filter((s) => s.title === "Impact");
   if (found.length === 0) {
-    return "lacks ## Impact";
+    // A heading that differs only in level or case is named, so the writer sees why it doesn't count.
+    const near = sectionLines(body).find((l) => !l.fenced && /^#{1,6}[ \t]+impact[ \t]*:?[ \t]*$/i.test(l.text))?.text.trim();
+    return near === undefined ? "lacks ## Impact" : `lacks ## Impact (it has "${near}": write the heading exactly as "## Impact")`;
   }
   return found.every((s) => s.text === "") ? "has an empty ## Impact" : null;
 }

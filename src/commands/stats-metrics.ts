@@ -8,7 +8,7 @@ import { loadRecord } from "../braids/requests.js";
 import { findRoot, loadBraids } from "../braids/store.js";
 import { METRICS, METRIC_NAMES } from "../trace/metric-list.js";
 import type { Cell, Col, ItemFact, Metric } from "../trace/metrics.js";
-import { threadLabel, type By, type Query } from "../trace/stats.js";
+import { threadLabels, type By, type Query } from "../trace/stats.js";
 import { UsageError } from "./usage-error.js";
 import { k, table } from "./stats-format.js";
 import { itemTimes, prsByItem, span } from "./times.js";
@@ -100,5 +100,9 @@ export function runMetrics(req: MetricRequest, deps: MetricDeps = {}): Metric[] 
   }
   // --by thread: a 64-hex launch id fills a terminal, so a row carries a short label (the thread's title with its id tail); `key` keeps the whole id.
   const titles = new Map((req.db.prepare("SELECT thread, title FROM threads").all() as unknown as { thread: string; title: string | null }[]).map((t) => [t.thread, t.title]));
-  return out.map((m) => ({ ...m, rows: m.rows.map((r) => (titles.has(r.key) || r.key.length > 24 ? { ...r, label: threadLabel(r.key, titles.get(r.key) ?? null) } : r)) }));
+  return out.map((m) => {
+    const short = (r: (typeof m.rows)[number]): boolean => titles.has(r.key) || r.key.length > 24;
+    const labels = threadLabels(m.rows.filter(short).map((r) => ({ id: r.key, title: titles.get(r.key) ?? null })));
+    return { ...m, rows: m.rows.map((r) => (short(r) ? { ...r, label: labels.get(r.key) ?? r.key } : r)) };
+  });
 }

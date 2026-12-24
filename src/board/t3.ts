@@ -379,6 +379,11 @@ export interface T3Options {
   readonly prs?: PrChecks;
   /** Read only what says whether an agent of this item runs (`SnapshotReads.only`). */
   readonly only?: Scope;
+  /**
+   * The item or braid the command is about, where `only` doesn't say it: the signed-in read asks by id about a recorded thread no list
+   * names only when it is its own (0097/O).
+   */
+  readonly own?: Scope;
   /** Cancels the read: no `t3` process or MCP call starts after it aborts, and one under way is stopped. */
   readonly signal?: AbortSignal;
   /** The timeout the runner gave each call (`runT3Slow`'s), for the reason when one was killed; the default call timeout when absent. */

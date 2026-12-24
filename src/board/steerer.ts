@@ -24,22 +24,18 @@ import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
-import { planRuns } from "../braids/sprinters.js";
-import { loadPublicHolds, primeHolds } from "../braids/holdrecord.js";
-import { lastMove, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { idleOf } from "./switch.js";
-import { readPlans } from "./plans.js";
-import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { primeHolds } from "../braids/holdrecord.js";
+import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
-import { limitReaches } from "./holding.js";
+import { holdsNow, lateGo, latePmGo, reread, sendOwed, type Read, type Sender } from "./released.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
 import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { backlogText, blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -610,110 +606,46 @@ ${c.pause.provider ?? ""}`;
   };
 
   /** The holds of these braids as they are now, the plans read again: after a Go no copy of a moment ago counts. */
-  const holdsNow = async (root: string, records: readonly Pause[], braids: readonly string[]): Promise<Map<string, Pause>> => holdsOf(records, await readPlans(root).catch(() => []), now(), factsIn(root, braids));
-  /** The holds again, not the tick's read: a release in another process (`braid release`) since counts at once. */
-  const reread = async (root: string): Promise<void> => {
-    const prime = (): Promise<void> => (opts.prime ?? primeHolds)(root).catch(() => undefined);
-    await prime();
-    // A failed read is tried once more: taken as unknown, a release at this moment would get no go after its hold text.
-    if (loadPublicHolds(root).note !== null) {
-      await prime();
-    }
-  };
-  /**
-   * The whole record as it is now, braids' and strands' entries (`braid backlog`, `braid drop` and `braid start` may run in another
-   * process), over the tick's copy for what a failed read leaves out.
-   */
-  const lifeNow = async (root: string): Promise<ReadonlyMap<string, Lifecycle>> => {
-    const fresh = await loadLifecycleAsync(root).catch(() => undefined);
-    return new Map([...(seenOf(root)?.good.sig.lifecycle ?? []), ...(fresh ?? [])]);
-  };
+  const sender: Sender = { t3: opts.t3, prime: opts.prime, warn };
   const seenOf = (root: string): Seen | undefined => [...latest.values()].find((s) => s.project.root === root);
+  /** The braids as this board's last read of the project has them, for a late go. */
+  const readOf = (root: string): Read => {
+    const good = seenOf(root)?.good;
+    return { braids: good?.braids ?? [], prs: good?.github?.prs ?? new Map(), lifecycle: good?.sig.lifecycle };
+  };
   /**
    * Whether this hold is still on as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
    * An unreadable hold file is no Go (0086/F): the hold texts go on.
    */
   const stillHeld = async (root: string, braid: string, sent: string | null): Promise<boolean> => {
-    await reread(root);
+    await reread(sender, root);
     const { pauses } = knownPauses(root);
-    const p = pauses === null ? undefined : (await holdsNow(root, pauses, [braid])).get(braid);
-    return pauses === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
+    const read = pauses === null ? null : await holdsNow(sender, root, pauses, [braid], now());
+    const p = read?.holds.get(braid);
+    // Unknown, the records or the plans: no Go.
+    return read === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
   };
-  /** The records a go text is decided on; null while the hold file is unreadable: then no go text goes (0086/F). */
-  const known = (root: string): readonly Pause[] | null => {
-    const { pauses, note } = knownPauses(root);
-    if (note !== null) {
-      warn(`the hold file is unreadable, so no go text is sent (${note})`, `no go ${root} ${note}`);
-    }
-    return pauses;
-  };
-
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
-   * last word. A limit pause the Go put back keeps its own threads waiting (`limitReaches`). With a newer hold recorded, or an
-   * unreadable hold file (unknown, 0086/F), nothing more. A braid the record now says is Dropped gets nothing, and one in the backlog
-   * the backlog text, not a go: its release resumes nothing.
+   * last word (`lateGo`, src/board/released.ts). With a newer hold recorded, or an unreadable hold file (unknown, 0086/F), nothing more.
    */
-  const goAfter = async (root: string, braid: string, t: PauseTarget): Promise<void> => {
-    await reread(root);
-    const all = known(root);
-    const list = all?.filter((q) => q.braid === braid);
-    if (all === null || list === undefined || (await holdsNow(root, all, [braid])).has(braid)) {
-      return;
-    }
-    const limit = list.find((q) => reasonOf(q) === "limit");
-    const waiting = limitReaches(limit).has(t.thread) ? (limit?.provider ?? null) : null;
-    const life = await lifeNow(root);
-    // The braid's own entry: only its move puts a braid in the backlog or drops it (`statusOf`).
-    const moved = lastMove(life.get(braid))?.kind;
-    if (moved === "dropped") {
-      return;
-    }
-    if (moved === "backlog") {
-      await send(root, t.thread, backlogText(braid, null));
-      return;
-    }
-    // A braid back in its programme's line is told to start nothing (0171).
-    const read = (await readPlans(root).catch(() => [])).find((r) => r.plan !== null && planRuns(r.plan) && r.plan.queue.some((e) => e.braid === braid));
-    const line = read?.plan == null ? null : { braid, slug: read.slug, place: read.plan.queue.findIndex((e) => e.braid === braid) + 1, moved: false };
-    // Never started as `sendGo` reads it (`live`, then `idleOf`): the whole record and the PRs over the stored words, strands too.
-    const good = seenOf(root)?.good;
-    const itsBraid = (good?.braids ?? []).filter((b) => b.number === braid).map((b) => withStatuses(b, life, good?.github?.prs ?? new Map()));
-    const unstarted = t.kind === "coordinator" && waiting === null && idleOf(itsBraid).get(braid) === "unstarted";
-    await send(root, t.thread, unstarted ? goUnstartedText(braid, "user") : line !== null && t.kind === "coordinator" && waiting === null ? goLineText(braid, line, "user") : goText(t, braid, "user", waiting));
-  };
-  /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. */
+  const goAfter = (root: string, braid: string, t: PauseTarget): Promise<"held" | "done"> => lateGo(sender, root, braid, t, () => readOf(root), now(), true);
+  /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. The thread is owed a go from before the send (0190/L). */
   const holdSend = async (root: string, braid: string, t: PauseTarget, text: string): Promise<boolean> => {
+    oweGo(root, [{ braid, thread: t.thread, kind: t.kind, item: t.item }], true);
     const ok = await send(root, t.thread, text);
-    await goAfter(root, braid, t);
+    if ((await goAfter(root, braid, t)) === "held") {
+      landed(root, braid, t.thread);
+    }
     return ok;
   };
   /** The PM's hold text for these braids, then the rule above: one go text naming the braids whose hold went meanwhile. */
   const pmHoldSend = async (root: string, thread: string, braids: readonly string[], text: string): Promise<boolean> => {
+    oweGo(root, braids.map((braid) => ({ braid, thread, kind: "pm" as const, item: braid })), true);
     const ok = await send(root, thread, text);
-    await reread(root);
-    const pauses = known(root);
-    if (pauses === null) {
-      return ok;
-    }
-    const holds = await holdsNow(root, pauses, braids);
-    const released = braids.filter((b) => !holds.has(b));
-    if (released.length > 0) {
-      const limited = released.flatMap((b) => {
-        const l = pauses.find((q) => q.braid === b && reasonOf(q) === "limit");
-        return l?.provider == null ? [] : [{ braid: b, provider: l.provider }];
-      });
-      const life = await lifeNow(root);
-      const moved = (kind: "backlog" | "dropped") => (b: string): boolean => lastMove(life.get(b))?.kind === kind;
-      const backlog = released.filter(moved("backlog"));
-      const go = released.filter((b) => !moved("backlog")(b) && !moved("dropped")(b));
-      if (backlog.length > 0) {
-        await send(root, thread, pmBacklogText(backlog, null));
-      }
-      if (go.length > 0) {
-        await send(root, thread, pmGoText(go, null, "user", limited.filter((l) => go.includes(l.braid))));
-      }
+    for (const braid of await latePmGo(sender, root, thread, braids, now(), true)) {
+      landed(root, braid, thread);
     }
     return ok;
   };
@@ -793,6 +725,8 @@ ${c.pause.provider ?? ""}`;
           continue; // Go came already: nothing to stop or send
         }
         const stopped = new Set(await stopAll([held], at, `braid board: hold of braid ${p.braid}`, mcp));
+        // A stopped thread waits for a go from now, whether or not its hold text gets sent.
+        oweGo(root, targets.filter((t) => stopped.has(t.thread)).map((t) => ({ braid: p.braid, thread: t.thread, kind: t.kind, item: t.item })), false);
         const failed: string[] = [];
         for (const [i, x] of targets.entries()) {
           if (!(await stillHeld(root, p.braid, replies.sent))) {
@@ -989,6 +923,13 @@ ${c.pause.provider ?? ""}`;
     }
   };
 
+  /** 2a. Go texts still owed (0190/L): a released thread a killed board or command never told gets its go. */
+  const owed = async (seen: readonly Seen[], repos: ReadonlySet<string>): Promise<void> => {
+    for (const s of seen.filter((x) => repos.has(x.project.root) && x.good.t3.status.state === "ok")) {
+      await sendOwed(sender, s.project.root, null, () => readOf(s.project.root), now());
+    }
+  };
+
   /** Takes or renews this board's leases: the repositories it acts for, and a test of the provider accounts it acts for. */
   const leases = (seen: readonly Seen[]): { repos: Set<string>; acts: (provider: string | null) => boolean } => {
     const acting = opts.acting;
@@ -1057,6 +998,7 @@ ${c.pause.provider ?? ""}`;
       await still(readable, at, acts, repos, mcp);
       await look(readable, at, repos, mcp);
       await resume(readable, at, acts);
+      await owed(readable, repos);
       await hold(readable, at, repos, mcp);
       await pause(readable, at, acts, mcp);
       blind(seen, at, acts);

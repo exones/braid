@@ -44,13 +44,17 @@ const last = new Map<string, { readonly key: string; readonly plans: readonly Pl
  * The newest plans of every `pm/*` branch of the repository at `root`, slug order, with the sprinter braids of each running plan's
  * PM tied on from the launch records (0134); the plan files are read again only when a tip moved, the records every time.
  */
-export async function readPlans(root: string): Promise<PlanRead[]> {
-  return tieSprinters(await readPlanFiles(root), loadReviews(root));
+export async function readPlans(root: string, strict = false): Promise<PlanRead[]> {
+  return tieSprinters(await readPlanFiles(root, strict), loadReviews(root));
 }
 
-async function readPlanFiles(root: string): Promise<PlanRead[]> {
+/** `strict`: a failed read of the refs rejects instead of reading as no programme. */
+async function readPlanFiles(root: string, strict: boolean): Promise<PlanRead[]> {
   const refs = await gitAsync(root, REFS);
   if (refs.status !== 0) {
+    if (strict) {
+      throw new Error("Git can't list the pm/* branches");
+    }
     return [];
   }
   const had = last.get(root);
