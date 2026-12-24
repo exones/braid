@@ -1,0 +1,24 @@
+{
+  "code": "q-i79b",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Measure the board under load on a GitHub runner with made-up data, or wait until heavy runs are allowed on your computer?",
+  "context": "**Who and what:** the PM of the programme \"Autonomous dev machine\" (braid, a CLI and board that run coding agents), about braid 0097, The board never waits on git or t3.\n**The item:** 0097/D made the board's page answer quickly while the machine is busy. It is finished, but it may go into main only after a load measurement you agreed: the board on a copy of real project data, beside three test runs, four runs of 19 minutes.\n**Why a question:** it takes about 80 minutes at full CPU and starts many short processes. Heavy local runs are off on your computer for now, so nobody can say when it can run. Everything else of 0097 that you feel in the commands goes to main without it (PR 778).\n**What is known:** the page's longest wait was about 3 s on main and 1.1 s in this braid's last run; the goal is 1 s. Fixes since then are not measured.\n**A.** Compare main and the braid on a GitHub runner with made-up data. It shows better or worse, not the times on your real data; those can be measured here later. A small strand; the agreed box changes.\n**B.** Wait until heavy runs are allowed here. The box stays as agreed; 0097/D and the braid's end wait for an open date.\n**The answer unblocks:** 0097's final PR.",
+  "options": [
+    "Measure on a GitHub runner now (recommended)",
+    "Wait until heavy runs are allowed here"
+  ],
+  "words": "tiny otter",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:02:00.147Z",
+      "by": "pm"
+    }
+  ]
+}
