@@ -20,7 +20,7 @@ So the models after `braid init` are ones the user's T3 can run, and no agent ru
 
 ## Validation
 
-CI on the PR; locally only the type check.
+CI at 63987ba2, all checks green (see Verified); locally only the type check.
 
 ## Open
 
@@ -51,11 +51,17 @@ Needs the user: none
 ## Verified
 
 - The one real call answered in the expected form (11 providers): log-2026-12-24-f3d6d441.md, `Measured:`.
-- The type check passes: `npm run typecheck`, exit 0, no errors.
+- The worker gate passes: `npm run typecheck`, exit 0, no errors (local), and the same script runs in both `verify` jobs.
+- CI is green on 63987ba2, the last code change, all 8 checks: [verify](https://github.com/exones/braid/actions/runs/51500214494), [first run and node floor](https://github.com/exones/braid/actions/runs/51500214373) (`first run` on Windows, Ubuntu and macOS).
+- Node tests in `verify (windows-latest)`: 2496 tests, 2495 passed, 0 failed, 1 skipped; Pester 195 passed, 0 failed, 0 skipped.
+- Node tests in `verify (ubuntu-latest)`: 2496 tests, 2492 passed, 0 failed, 4 skipped; Pester 193 passed, 0 failed, 2 skipped. The skipped Node tests on both systems are platform-only ones, none of this strand's.
+- `init` writes models for one provider, several and none; a disabled provider is never offered; lines read back through `readModelLines`: the `init:` tests of `test/init-models.test.ts`, passed in both `verify` jobs.
+- Signed out (also an expired sign-in), T3 not running and no secret store finish and name both ways on: `init: signed out, T3 not running, no secret store or a refusal…`, passed in both.
+- A placeholder or a missing BRAID.md or required key fails `braid check`, a complete one passes, `merge-gate` with `<pr>` is accepted: the `braid check:` tests of `test/init-models.test.ts`; this repository's own BRAID.md: `a BRAID.md with the nested docs key reads as before (0056)`; all passed in both.
 
 ## Assumed or not checked
 
-- assumed: all tests, old and new, pass: none ran locally; CI is the proof.
 - assumed: the T3 of the real call is 0.1.17, as the PM measured on 2026-12-23; the call gave no version.
 - not checked: a real `braid init` against a real T3 (the PM's live check).
-- not checked: no favourite model was in the real answer; the field is as T3's source at v0.1.17 has it.
+- not checked: a favourite model from the real T3; none was in the real answer, the tests use a made-up one with the field as T3's source at v0.1.17 has it.
+- not checked: a keyring call that never returns on a real host; the test covers the time limit with a stand-in store, not whether the process then exits.

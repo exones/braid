@@ -52,17 +52,17 @@ Expected size: about 400 lines in 8 files, tests included.
 
 ## Completion
 
-- [ ] `braid init` writes models T3 can run, for one provider, for several, and for none
+- [x] `braid init` writes models T3 can run, for one provider, for several, and for none
   Proof: tests with a stand-in T3 giving a made-up answer with the same fields, never the real one; every line written is read back by the parser `braid launch` uses; a disabled provider is never offered.
-- [ ] Signed out, it finishes, opens no browser and names both ways on
+- [x] Signed out, it finishes, opens no browser and names both ways on
   Proof: tests for signed out, T3 not running and no secret store.
 - [x] The real call works
   Proof: the log entry of the one call on T3 0.1.17: the number of providers and the fields used, no token and no account name.
-- [ ] A placeholder or a missing BRAID.md fails `braid check`, and a complete one passes
+- [x] A placeholder or a missing BRAID.md fails `braid check`, and a complete one passes
   Proof: tests: the unfilled template (passes its gate and models today, 0188/A), each required key, `merge-gate` with `<pr>` accepted; this repository's own BRAID.md passes in CI.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
