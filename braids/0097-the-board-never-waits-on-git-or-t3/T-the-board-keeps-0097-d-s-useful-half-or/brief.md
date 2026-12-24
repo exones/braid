@@ -37,6 +37,13 @@ Expected size: about 350 lines, nearly all removed, in 15 files; if 0097/D goes 
 - No load run on the user's computer (the user, 2026-12-23), and until the PM lifts tonight's limits no test there either: CI is the proof.
 - A run that breaks off for a reason outside the board (the runner stops, a download fails) is named and may be started again; a finished run counts, whatever it says.
 
+## Plan
+
+1. R: a commit on 326a163c that restores `src/braids/gitio.ts`, `src/board/github.ts`, `src/board/tailnet.ts` and `runT3`'s runner to 8c34ba27, deletes `offthread.ts` and `offthread-worker.ts`, takes `processesOffThread` and the asynchronous static read out of `src/commands/board.ts`, changes `docs/board.md` to match, and removes the tests of what went out (the log line's test moves to `board-loop.test.ts`).
+2. Merge R into this branch, keep 0097/P, draft PR into the braid branch, CI.
+3. The workflow of 0097/S on `tmp/0097-T-load` with `SIDE_B` = R and new names, nothing else; then end the run and wait.
+4. Result by 0097/S's rule; report.
+
 ## Out of scope
 
 - Any new speed-up, any profile, the first minute after a start (0097/E), and `main`: nothing of 0097/D goes there with this strand.
