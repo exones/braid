@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T02:27:53.369Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T02:29:39.855Z",
+      "by": "pm",
+      "text": "A, merge 0193/A (Hand-offs and pause checkpoints leave the PR alone) into the braid branch once the quick CI on 9e23c9d is green.\nAnd yes: bring it to main first, as an early PR without skill files. Merge main in and open the PR; its text says what a user notices, that hand-offs committed the old way still read, how the board's own pause and hand-off asks behave before 0193/C (the skill text) is in, and names steps for a live check with a scratch home and a fake T3. Send me the PR and head as soon as its review has nothing blocking; I start the live check beside CI. Leave the head alone then.\n0193/C goes on meanwhile if it doesn't hold that PR up; clean point by 06:30 as agreed.",
+      "reason": "nothing outside the brief was built and the extra size is protection found in review; going into main first gives a finished part before 0193 returns to the line, instead of waiting for the skill text"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T02:29:39.857Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
