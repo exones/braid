@@ -1298,7 +1298,7 @@ export function startBoardWith(
     }
   };
   setTimeout(warm, 0).unref();
-  const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
+  const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined && f.failure() !== null ? ((await f.src.readiness?.(null)) ?? []) : [] });
   /** The cards, programmes and questions of `/api/all` as last combined, for the projects and the snapshots they came from: they change only with a refresh, and each open page asks for them. */
   let combined: { readonly of: readonly unknown[]; readonly rest: object }[] = [];
   const combinedOf = (all: readonly Held[]): object => {
@@ -1324,7 +1324,9 @@ export function startBoardWith(
         const entry = feeds.get(n);
         return entry === undefined ? [] : [[n, entry.feed] as const];
       });
-      await Promise.all(chosen.map(([, f]) => f.ready(fresh)));
+      // A first read is never waited for (0097/E): the project is answered with nothing read, which the page shows as being read.
+      // `fresh` waits for a new read of the projects whose reads have ended before.
+      await Promise.all(chosen.map(([, f]) => (fresh && (f.good() !== undefined || f.failure() !== null) ? f.ready(true) : f.seeded)));
       const now = Date.now();
       const all = await Promise.all(chosen.map(([n, f]) => held(n, f)));
       const own = `{"remote":${remote},"projects":${infosJson(all, now)}`;

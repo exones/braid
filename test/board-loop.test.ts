@@ -357,7 +357,10 @@ test("an answer asked for again is not turned into JSON again, says what the boa
     assert.equal(r.status, 200, text);
     return { body: JSON.parse(text), written };
   };
-  await get("api/all");
+  // The pages don't wait for a first read (0097/E): measured once it has ended.
+  for (let i = 0; i < 400 && (await get("api/all")).body.projects[0].readAt === null; i += 1) {
+    await new Promise((done) => setTimeout(done, 25));
+  }
   mock.method(JSON, "stringify", (...args: any[]) => {
     const text = (original as any)(...args);
     written += typeof text === "string" ? text.length : 0;

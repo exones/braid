@@ -5,6 +5,7 @@
 // board's next T3 read (`askNext`) comes back with its answer.
 import { Worker } from "node:worker_threads";
 import { UsageError } from "../commands/usage-error.js";
+import { refreshHolds } from "../braids/holdrecord.js";
 import { PublicTextError } from "../braids/private-text.js";
 import type { BoardData } from "./model.js";
 import { askNext, type T3, type T3Runner } from "./t3.js";
@@ -43,6 +44,7 @@ export function threadedAction(root: string, name: ThreadedName, t3: T3Runner, s
           (value) => worker.postMessage({ id, value } satisfies ToThread),
           (error: unknown) => worker.postMessage({ id, error: error instanceof Error ? error.message : String(error) } satisfies ToThread),
         );
+      let answered = false;
       worker.on("message", (m: FromThread) => {
         if ("ask" in m) {
           reply(m.id, async () => {
@@ -55,17 +57,26 @@ export function threadedAction(root: string, name: ThreadedName, t3: T3Runner, s
           });
           return;
         }
+        answered = true;
         for (const number of m.asked) {
           askNext(root, number);
         }
-        if ("done" in m) {
-          done(m.done);
-          return;
-        }
-        fail(m.refused === "usage" ? new UsageError(m.failed) : m.refused === "private" ? new PublicTextError(m.failed) : new Error(m.failed));
+        // What the thread wrote, the board's own copies don't have yet: the holds it keeps are read again before the reply.
+        void refreshHolds(root)
+          .catch(() => undefined)
+          .then(() => {
+            if ("done" in m) {
+              done(m.done);
+              return;
+            }
+            fail(m.refused === "usage" ? new UsageError(m.failed) : m.refused === "private" ? new PublicTextError(m.failed) : new Error(m.failed));
+          });
       });
       worker.once("error", fail);
-      // After an answer this changes nothing: the promise is settled.
-      worker.once("exit", (code) => fail(new Error(`the ${name} stopped without an answer (exit ${code})`)));
+      worker.once("exit", (code) => {
+        if (!answered) {
+          fail(new Error(`the ${name} stopped without an answer (exit ${code})`));
+        }
+      });
     });
 }

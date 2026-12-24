@@ -78,6 +78,8 @@ export interface Feed {
   error(): unknown;
   /** Reads again: at once when idle, else once after the read that runs. Resolves when that read is done. */
   refresh(fetch?: boolean): Promise<void>;
+  /** Resolves once the stored last-good read (`src.seed`) is taken; at once without one. */
+  readonly seeded: Promise<void>;
   /** Resolves once there is something to answer with: after a fresh read when `fresh`, else after the first read; never later than the timeout. */
   ready(fresh: boolean): Promise<void>;
   /** Resolves once no read runs and none is queued (a read that timed out still runs until it ends, because its children do). */
@@ -105,6 +107,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
             readAt = Date.now();
           }
         });
+  const seeded = running ?? Promise.resolve();
   let firstDone = false;
   let queued: { fetch: boolean; done: Promise<void> } | undefined;
   let closed = false;
@@ -175,6 +178,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
   });
   return {
     src,
+    seeded,
     good: () => good,
     readAt: () => readAt,
     failure: () => failure,

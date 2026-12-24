@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { mock, test } from "node:test";
+import { Worker } from "node:worker_threads";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -18,6 +19,8 @@ const Queue: any = await load("../../dist/braids/planqueue.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Gitio: any = await load("../../dist/braids/gitio.js");
 const Feed: any = await load("../../dist/board/feed.js");
+const Records: any = await load("../../dist/braids/holdrecord.js");
+const Tmp: any = await load("../../dist/braids/tmp.js");
 
 // The action's thread runs the real `gh`, if the machine has one: with no login it reads nothing, as in a project without GitHub.
 process.env.GH_CONFIG_DIR = mkdtempSync(join(scratch, "no-gh-"));
@@ -124,6 +127,27 @@ test("an action gets through while the board's own writes take the locks again a
     await Promise.all(writers);
   }
   assert.ok(writes >= 2, `the board wrote while the action ran (${writes} writes)`);
+});
+
+test("a hold written in the thread is in the holds the board keeps, at once", async () => {
+  const d = await demo();
+  await d.read();
+  await Records.primeHolds(d.w.root);
+  assert.equal(Records.loadPublicHolds(d.w.root).holds.has("0011"), false);
+  await d.run("hold", { braid: "0011", words: "pause" });
+  assert.equal(Records.loadPublicHolds(d.w.root).holds.has("0011"), true);
+});
+
+test("two threads of one process don't share a temporary file's name", async () => {
+  const file = join(scratch, "x.json");
+  const inThread = await new Promise<string>((done, fail) => {
+    const url = new URL("../dist/braids/tmp.js", import.meta.url).href;
+    const worker = new Worker(`import(${JSON.stringify(url)}).then((m) => require("node:worker_threads").parentPort.postMessage(m.tmpOf(${JSON.stringify(file)})))`, { eval: true });
+    worker.once("message", done);
+    worker.once("error", fail);
+  });
+  assert.equal(Tmp.tmpOf(file), `${file}.${process.pid}.tmp`);
+  assert.notEqual(inThread, Tmp.tmpOf(file));
 });
 
 test("a refusal made in the thread reaches the page as a refusal, in the action's words", async () => {
