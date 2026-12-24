@@ -44,9 +44,9 @@ CI makes no pictures of the card. Take each state wide (the programmes panel) an
 **From made-up messages** on the running board (signed in to T3), states 1 to 3:
 
 1. Set up: `braid worklist threshold` must say 10. Start a scratch T3 thread and have it run one long wait, so what you send it stays queued. In the checked project, commit `pm/card-check.md` on a local branch `pm/card-check`, never pushed, with the front matter `programme: card-check`, `title: Card check`, `goal: Pictures of the card`, `thread: <scratch thread id>`, `state: running`, `rows:` ([plan files](../../../docs/braids-format.md#plan-files)). The card appears under Working; the board may later call it stalled and move it to Needs you, which on the phone turns the row into the short card, so both can be pictured.
-2. **Under:** send it 4 messages in queue mode, texts like `made-up 1`. No line.
-3. **Exactly at:** send 6 more (10 waiting). No line.
-4. **Over:** send 1 more. Within a few refreshes: `📨 Messages for the PM: 11 waiting unread · oldest N min ago`. The board then moves them to the worklist, and the sentence reads `11 still to do` (or a mix while it moves; the two add up to 11).
+2. **Under:** an agent sends it 4 messages with T3's thread send in queue mode (`t3_thread_send`), texts like `made-up 1`. No line. Send every message of these steps that way, never typed by hand: the card counts hand-typed messages too, but the board moves only agents' messages, so typed ones would not move to the worklist.
+3. **Exactly at:** the agent sends 6 more (10 waiting). No line.
+4. **Over:** it sends 1 more. Within a few refreshes: `📨 Messages for the PM: 11 waiting unread · oldest N min ago`. The board then moves them to the worklist, and the sentence reads `11 still to do` (or a mix while it moves; the two add up to 11).
 
 **The alarm** (state 4) on a real board needs an hour above the threshold and sends the user one push: use the demo's pictures.
 
@@ -55,11 +55,11 @@ Afterwards: in the scratch thread `braid worklist done <ids>` (or `braid worklis
 ## Verified
 
 - `npm run typecheck` (`tsconfig.json` includes `src` and `test`, then `web`): exit 0 at e18c24c4f with a clean checkout, after `npm ci --ignore-scripts`; later commits change only this report. CI at bb0d6cc4 failed there on two type errors in the new test: the earlier local run was made before that test file was written.
+- CI [run 51530175186](https://github.com/exones/braid/actions/runs/51530175186) at 2b8e4d3f, the full suite, green on both systems; `test/board-pm-mail.test.ts` ran in both. Ubuntu: 2508 tests, 2504 passed, 0 failed, 4 skipped; Pester 193 passed, 0 failed, 2 skipped. Windows: 2508 tests, 2507 passed, 0 failed, 1 skipped; Pester 195 passed, 0 failed.
 - `braid check`: braids OK.
 
 ## Assumed or not checked
 
-- not checked: `test/board-pm-mail.test.ts` and the changed lines of `test/worklist.test.ts` have run nowhere yet (no local tests on this computer today, and CI stopped at the type check); this PR's CI is the proof. The card's Completion box stays unticked until it is green; the gate box is ticked on the type check, its CI test counts still to come.
 - not checked: the card rendered in a browser, the demo included; the user sees it in the live check's pictures.
 - not checked: a live board against T3.
 - assumed: the recipe under "Pictures for the live check" was written from the code and has not been tried.

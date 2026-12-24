@@ -51,7 +51,7 @@ Expected size: about 120 lines in 5 files, and one mockup page.
 
 - [x] A mockup page with the states, and the user's choice in the log
   Proof: the file in the item folder; the recorded answer.
-- [ ] The programme card, wide and on the phone, says nothing at or under the threshold, the sentence above it, one warning while the alarm is on, nothing new with the threshold off or a count unknown
+- [x] The programme card, wide and on the phone, says nothing at or under the threshold, the sentence above it, one warning while the alarm is on, nothing new with the threshold off or a count unknown
   Proof: tests in test/board-pm-mail.test.ts for under, exactly at and above the threshold, few waiting and many still to do, the alarm on (one warning, also back under the threshold), threshold off, an unreadable worklist, and the phone's card and row.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
