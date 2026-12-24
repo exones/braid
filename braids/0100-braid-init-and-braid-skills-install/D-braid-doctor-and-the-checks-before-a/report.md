@@ -17,7 +17,9 @@ A stranger should read which tool is missing, not an error from deep inside. The
 
 ## Validation
 
-`npm run typecheck` passed. No test ran on this computer (the PM's rule): CI is the proof, on the PR's checks.
+`npm run typecheck` passed. No test ran on this computer (the PM's rule): CI is the proof.
+
+CI at fe62a56b, the last head it ran ([CI run](https://github.com/exones/braid/actions/runs/51605686333), [first run](https://github.com/exones/braid/actions/runs/51605686435)): `first run` passed on Ubuntu, Windows and macOS and the `node floor` jobs passed; `verify (windows-latest)` passed 2821 of 2826 tests and failed 2, the Ubuntu `verify` jobs failed the same 2 of `test/setup.test.ts` (2818 of 2826 passed). Both were faults of the tests (a stand-in with no `gh` that still answered `gh auth status`; `checkBraids` asked instead of the `braid check` command), fixed since. The head after that, which merges the braid branch with #778, has not run yet.
 
 Docs from BRAID.md `docs`: updated `docs/cli.md`, `docs/getting-started.md` and the help text in `src/cli.ts`. Unchanged: `README.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
@@ -35,12 +37,13 @@ Needs the user: none
 
 ## Verified
 
-- The types check: `npm run typecheck`, exit 0.
+- The types check: `npm run typecheck`, exit 0, also after the merge of the braid branch.
+- `braid doctor` on the clean machines exits 1 and names T3 and `gh auth login`, at fe62a56b: the `first run` jobs of [run 51605686435](https://github.com/exones/braid/actions/runs/51605686435).
+- The Windows tests of `t3RunnerWith` and of a quoted `PATH` entry pass, at fe62a56b: `verify (windows-latest)` in [run 51605686333](https://github.com/exones/braid/actions/runs/51605686333).
 
 ## Assumed or not checked
 
-- assumed: the tests in `test/setup.test.ts` and the changed ones pass; none ran here, CI runs them.
-- assumed: `braid doctor` behaves on the clean machines as `first-run.yml` expects; not run here.
+- assumed: the two corrected tests, the `braid doctor --all --clean` test and the merged code pass; CI has not run this head.
 - assumed: `gh auth status --active` behaves as its help says (checked with `gh auth status --help` only).
 - not checked: the checks against the real T3, `gh`, secret store and skills folders (the PM's rule).
 - inferred: `gh auth status` offline is told apart from signed out by its message text.
