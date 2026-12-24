@@ -20,6 +20,7 @@ Expected size: about 150 lines in 5 files.
 ## Change
 
 - The docs named under `docs` in `BRAID.md`: bring them up to date with everything this braid changed, from its first strand; remove text it made untrue.
+- docs/board.md: with 0190/H's switch the board "lists no threads from T3", not "reads nothing from T3".
 
 ## Already decided
 
