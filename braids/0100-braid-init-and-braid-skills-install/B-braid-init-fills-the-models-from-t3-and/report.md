@@ -12,6 +12,7 @@
 - On a partly filled BRAID.md, the reviewer's provider is none of those `coordinator` and `worker` already hold, and with only second roles left init asks nothing.
 - The secret store read in `init` has a 10 s limit, then counts as no secret store.
 - Test fixtures that had `braids/` and no complete BRAID.md got one. The comment in `first-run.yml` that said `braid check` passes without BRAID.md is updated.
+- `test/node-check.test.ts` (from 0100/C) now imports the git pin first: `git-pin.test.ts` failed on the braid branch without it.
 
 ## Why
 
