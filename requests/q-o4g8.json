@@ -27,6 +27,24 @@
       "at": "2026-12-24T16:46:37.843Z",
       "by": "pm",
       "text": "Recommended: A. Right after a start, projects appear as soon as each is read, and one grey line under the Projects bar names the ones still being read. Without it their lanes would look empty, as if there were no work. The other parts of 0097/E go on meanwhile."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T16:57:08.434Z",
+      "by": "user",
+      "text": "This is a kind of decision that is super easy to rollback, use your judgement"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T16:57:08.434Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T16:57:08.434Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
