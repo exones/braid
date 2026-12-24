@@ -926,7 +926,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed, bases: [main, ...new Set(braidBranches)] }, out);
   }
-  const asked = only === null && !planOnly ? ask(root, out, live, yes, now(), sizes, age) : "";
+  // A folder kept for an unasked thread isn't among the run's needs, so the list isn't whole: the request is left as it is (0097/P).
+  const asked = only !== null || planOnly ? "" : unasked.size > 0 ? `cleanup request left as it is: ${notAskedWords(unasked.size)}, so the list of kept folders isn't whole\n` : ask(root, out, live, yes, now(), sizes, age);
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
