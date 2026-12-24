@@ -103,7 +103,7 @@ jobs:
           cat BRAID.md AGENTS.md CLAUDE.md .gitignore
           braid new "Say hello"
           braid brief 0001 Goal --text "A file that says hello."
-          braid brief 0001 Completion --text $'- [ ] hello.txt says hello\n  Proof: the file in the repository.'
+          braid brief 0001 Completion --text=$'- [ ] hello.txt says hello\n  Proof: the file in the repository.'
           braid check
           braid status 0001 | tee "$work/status.txt"
           set +x
