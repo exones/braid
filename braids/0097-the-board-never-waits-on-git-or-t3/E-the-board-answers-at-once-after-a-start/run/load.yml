@@ -1,10 +1,10 @@
-# The load run of 0097/E (before.md). Copy to `.github/workflows/` only on the throwaway branch `tmp/0097-E-load`, never merged.
+# The second load run of 0097/E (before-2.md). Copy to `.github/workflows/` only on the throwaway branch `tmp/0097-E-load-2`, never merged.
 # Before the push: put the strand's final head in SIDE_B. 0097/S's tools, with this folder's load.mjs, board.mjs, standin.mjs, probe.mjs and sum.mjs.
 name: 0097-E load
 
 on:
   push:
-    branches: [tmp/0097-E-load]
+    branches: [tmp/0097-E-load-2]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 180
     env:
       SIDE_A: fe591352f0d966cda7b947d18d6b8d1aa5ce2c88
-      SIDE_B: 2190c94a5055a34bedbb3b1d7b3288950b4eeabe
+      SIDE_B: FILL-IN-THE-FINAL-HEAD
       BRAID: braids/0097-the-board-never-waits-on-git-or-t3
     steps:
       - name: Checkout
@@ -82,7 +82,7 @@ jobs:
           }
           node "$env:BRAID\S-the-board-under-load-measured-on-a\run\startcost.mjs" 'as the runner comes' | Tee-Object -FilePath "$env:WORK\runs\startcost.txt"
           Invoke-Load A bad 3 2000
-          # The order, drawn once and fixed in before.md.
+          # The order, drawn once and fixed in before.md, kept by before-2.md.
           foreach ($l in 'A1', 'B1', 'B2', 'A2', 'B3', 'A3', 'A4', 'B4') { Invoke-Load $l.Substring(0, 1) $l 6 }
           node "$run\sum.mjs" $env:WORK bad A1 B1 B2 A2 B3 A3 A4 B4 | Tee-Object -FilePath "$env:WORK\runs\summary.txt"
           if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -122,7 +122,9 @@ function serve(data, port, log) {
       return reply({ result: { events: [], cursor: params.cursor ?? "a.0", truncated: false, hasMore: false, nextPollMs: 30_000 } });
     }
     const tool = tools[params.name];
-    appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), tool: params.name })}\n`);
+    // A send also says to whom and how it begins: the run counts an answer's sends by it, at the time they arrive.
+    const send = params.name === "t3_thread_send" ? { thread: params.arguments.threadId, message: String(params.arguments.message).slice(0, 160) } : {};
+    appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), tool: params.name, ...send })}\n`);
     await new Promise((done) => setTimeout(done, MS[params.name] ?? 500));
     const value = tool?.(params.arguments ?? {});
     const failed = { code: tool === undefined ? "not_supported" : "thread_not_found", message: "stand-in" };

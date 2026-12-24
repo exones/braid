@@ -6,7 +6,7 @@
 // load.mjs for made-up data: the stubs come first in PATH, the board and the gates get temporary home folders, the gates don't see CI.
 // The first `settle` minutes hold the board's start (0097/E's subject) and are not measured. Rows go to `<work folder>/runs/<label>.*`.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +45,7 @@ for (const n of Array.from({ length: Number(gates) }, (_, i) => i + 1)) {
 const runs = join(work, "runs");
 mkdirSync(runs, { recursive: true });
 const file = (ext) => join(runs, `${label}.${ext}`);
-for (const ext of ["load.jsonl", "board.jsonl", "board.log", "probe.jsonl", "standin.jsonl"]) {
+for (const ext of ["load.jsonl", "board.jsonl", "board.log", "probe.jsonl", "standin.jsonl", "marks.jsonl"]) {
   rmSync(file(ext), { force: true });
 }
 const say = (row) => appendFileSync(file("load.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...row })}\n`);
@@ -142,6 +142,20 @@ await Promise.race([done, died, sleep((Number(settle) + Number(measured) + 5) * 
 clearInterval(sampler);
 over = true;
 say({ end: label, gatesFinished: ended.length, codes: ended.map((e) => e.code) });
+// Each request's "sent" marks for the asking thread, from the record the board wrote, before the next run resets it.
+const alpha = join(work, "template", "code", "alpha");
+const shown = (args) => {
+  const r = spawnSync("git", args, { cwd: alpha, encoding: "utf8", maxBuffer: 1 << 28, windowsHide: true });
+  if (r.status !== 0) {
+    throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  }
+  return r.stdout;
+};
+const marks = shown(["ls-tree", "--name-only", "braid-records", "requests/"]).split("\n").filter(Boolean).map((path) => {
+  const r = JSON.parse(shown(["show", `braid-records:${path}`]));
+  return { code: r.code, sent: r.events.filter((e) => e.event === "reminded" && e.text === "answer sent to the asking thread").length };
+});
+writeFileSync(file("marks.jsonl"), marks.filter((m) => m.sent > 0).map((m) => `${JSON.stringify(m)}\n`).join(""));
 for (const pid of [board.pid, probe.pid, standin.pid, perf.pid, ...alive.values()]) {
   kill(pid);
 }

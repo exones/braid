@@ -16,7 +16,7 @@ const accepted = { A: { record: [], wake: [] }, B: { record: [], wake: [] } };
 for (const l of RUNS) {
   const load = rows(`${l}.load.jsonl`);
   const probe = rows(`${l}.probe.jsonl`);
-  all[l] = { load, probe, standin: rows(`${l}.standin.jsonl`) };
+  all[l] = { load, probe, standin: rows(`${l}.standin.jsonl`), marks: rows(`${l}.marks.jsonl`) };
   const side = load[0].side;
   const answers = probe.filter((r) => r.path);
   const samples = load.filter((r) => r.cpu !== undefined);
@@ -51,7 +51,7 @@ for (const l of RUNS) {
       accepted[side].record.push(steps.slice(0, i).findLast(([n]) => n === "answer record")[1]);
     }
   });
-  out.push(`  queue move ${probe.find((r) => r.action === "queue").ms} ms; accepted answers ${probe.filter((r) => r.action === "answer").map((r) => `${r.ms} ms (woken ${r.woken})`).join(", ")}`);
+  out.push(`  queue move ${probe.find((r) => r.action === "queue").ms} ms; accepted answers ${probe.filter((r) => r.action === "answer").map((r) => `${r.ms} ms (woken ${r.woken}, telling ${r.telling ?? false})`).join(", ")}`);
 }
 out.push("\nSteps of the accepted answers alone (ms)");
 for (const [side, s] of Object.entries(accepted)) {

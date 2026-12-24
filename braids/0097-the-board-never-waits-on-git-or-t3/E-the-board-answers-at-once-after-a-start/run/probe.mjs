@@ -66,7 +66,9 @@ const act = async (kind) => {
     const reply = await r.json();
     row.ms = Math.round(performance.now() - from);
     row.status = r.status;
+    row.handle = body.handle;
     row.woken = reply.woken;
+    row.telling = reply.telling;
     row.said = String(reply.error ?? reply.wake ?? reply.text ?? "").slice(0, 160);
   } catch (error) {
     row.said = String(error).slice(0, 160);
