@@ -1,6 +1,6 @@
 // The isolated board of one side on made-up data: `node board.mjs <dist folder> <data folder> <port> <out.jsonl>`. It runs the build's
 // own `gh` and `t3` runners, so their processes start as a real board starts them; both find the stubs (load.mjs puts them first in
-// PATH and in the temporary home). No T3 sign-in, no notifications. It refuses a data folder whose origins aren't local folders inside
+// PATH and in the temporary home). 0097/E: signed in to the stand-in T3 (standin.mjs) at BRAID_STANDIN_URL, never to a real one; no notifications. It refuses a data folder whose origins aren't local folders inside
 // it, or a `gh` in PATH that isn't the stub. The instruments are 0097/D's: Node's loop-delay histogram and each process start.
 import childProcess from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -76,8 +76,12 @@ setInterval(() => {
 
 const { runBoard } = await import(pathToFileURL(resolve(dist, "commands/board.js")).href);
 process.chdir(map[0].copy);
-const started = await runBoard(map[0].copy, ["--no-open", "--port", port], undefined, { signin: null, notifier: () => () => {} });
-say({ ready: true, token: started.token, t3: "stub" });
+// A made-up sign-in: the build's own MCP client at the stand-in, with a made-up token.
+const { mcpClient } = await import(pathToFileURL(resolve(dist, "t3mcp/client.js")).href);
+const client = mcpClient(process.env.BRAID_STANDIN_URL, () => "made-up-token");
+const signin = { view: () => ({ state: "in", reason: null, origin: new URL(process.env.BRAID_STANDIN_URL).origin, expiresAt: "2099-01-01T00:00:00.000Z", refusedAt: null }), read: async () => {}, client: () => client, close: () => {} };
+const started = await runBoard(map[0].copy, ["--no-open", "--port", port], undefined, { signin, notifier: () => () => {} });
+say({ ready: true, token: started.token, t3: "stand-in" });
 setTimeout(() => {
   whole = monitorEventLoopDelay({ resolution: 20 });
   whole.enable();

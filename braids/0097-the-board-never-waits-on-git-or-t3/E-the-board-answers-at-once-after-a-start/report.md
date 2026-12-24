@@ -1,6 +1,6 @@
 # 0097/E: The board answers at once after a start and on a refused action
 
-Status on 2026-12-24: **built, not measured, no test of the latest commits run.** The PR stays a draft. Steps 1 to 5 of the plan are built. The load run's tools and pass rule (`run/`) are written; the run hasn't started. CI ran on `ea562f6c1` (steps 3 to 5); what came after it is committed locally and not yet pushed.
+Status on 2026-12-24: **built, not measured.** The PR stays a draft. Steps 1 to 5 of the plan are built and pushed (`c8189a71a`), where CI and the review run. The load run's tools and pass rule (`run/`) are written and committed locally; the run hasn't started.
 
 ## What changed
 
@@ -56,7 +56,7 @@ No timing is shown yet. When it is, it is from a GitHub runner, not the user's c
 
 ## Open
 
-- The load run. **Before it starts, a decision:** it runs signed out of T3, as 0097/S did, so the wake goes over the command line on both sides. That wake over the sign-in is the one change meant to shorten an accepted answer, so the box "at most half" isn't expected to hold there. Measuring it needs a stand-in for a signed-in T3.
+- The load run (`run/`), after the review and green CI, on the head that passed both (`SIDE_B` in `run/load.yml`). Both sides are signed in to a stand-in T3 in the job (`run/standin.mjs`). `run/before.md` predicts that the box "at most half" may well miss there (B at roughly 0.8 to 1.0 of A, inferred): the record step is the same code on both sides, and the stub's command line is a small program, not the real `t3`.
 - A project still on its first read shows no readiness problems until that read ends.
 - Limits of what is built: while a thread holds the pause records' lock, a synchronous wait for it on the board's thread blocks until it ends (no hang). A thread that dies keeps its pause claim busy for 10 minutes. Each moved action now also loads its modules in a new thread, a cost not measured.
 - `merge`, `start`, `promote`, `open`, `answer`, `retry` and `snooze` stay on the board's thread.

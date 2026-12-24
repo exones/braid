@@ -45,7 +45,7 @@ for (const n of Array.from({ length: Number(gates) }, (_, i) => i + 1)) {
 const runs = join(work, "runs");
 mkdirSync(runs, { recursive: true });
 const file = (ext) => join(runs, `${label}.${ext}`);
-for (const ext of ["load.jsonl", "board.jsonl", "board.log", "probe.jsonl"]) {
+for (const ext of ["load.jsonl", "board.jsonl", "board.log", "probe.jsonl", "standin.jsonl"]) {
   rmSync(file(ext), { force: true });
 }
 const say = (row) => appendFileSync(file("load.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...row })}\n`);
@@ -126,6 +126,10 @@ await sleep(20_000);
 rmSync(file("stub.log"), { force: true });
 const env = { ...stubbed, ...homeAt(join(work, "template", "home")), BRAID_STUB_LOG: file("stub.log"), MEASURE_AFTER_MS: String(Number(settle) * 60_000), ...(block === undefined ? {} : { PROBE_BLOCK_MS: block }) };
 const log = openSync(file("board.log"), "a");
+// The stand-in for a signed-in T3, in its own process so that its work isn't on the board's loop.
+env.BRAID_STANDIN_URL = "http://127.0.0.1:18912/mcp";
+const standin = spawn(process.execPath, [join(here, "standin.mjs"), join(work, "template"), "18912", file("standin.jsonl")], { windowsHide: true, stdio: ["ignore", log, log] });
+await sleep(2000);
 // BOARD_ARGS: Node arguments of a diagnostic run (a profiler to load); no measured run has any.
 const board = spawn(process.execPath, [...(process.env.BOARD_ARGS ?? "").split(" ").filter(Boolean), join(here, "board.mjs"), join(work, side, "dist"), join(work, "template"), "18911", file("board.jsonl")], { env, windowsHide: true, stdio: ["ignore", log, log] });
 const probe = spawn(process.execPath, [join(here, "probe.mjs"), "18911", file("board.jsonl"), file("probe.jsonl"), String(Number(settle) + Number(measured)), join(work, "template")], { windowsHide: true, stdio: "ignore" });
@@ -138,7 +142,7 @@ await Promise.race([done, died, sleep((Number(settle) + Number(measured) + 5) * 
 clearInterval(sampler);
 over = true;
 say({ end: label, gatesFinished: ended.length, codes: ended.map((e) => e.code) });
-for (const pid of [board.pid, probe.pid, perf.pid, ...alive.values()]) {
+for (const pid of [board.pid, probe.pid, standin.pid, perf.pid, ...alive.values()]) {
   kill(pid);
 }
 console.log(`${label}: done, ${ended.length} gates finished (${ended.map((e) => `${e.code} in ${e.seconds} s`).join(", ")})`);

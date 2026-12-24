@@ -1,6 +1,8 @@
 // The start probe and the timed actions of 0097/E: `node probe.mjs <port> <board.jsonl> <out.jsonl> <minutes> <data folder>`.
-// From the moment the board listens: `/`, `/api/projects` and `/api/all` every 500 ms, each on its own, with how old the data is
-// (`ageMs`) and how many projects are still on their first read; at fixed times the actions of `AT`, one row each. The same on both sides.
+// From the moment the board listens: `/`, `/api/projects` and `/api/all` on a schedule of every 500 ms, sent whether or not earlier
+// ones are answered and each timed from its scheduled moment, so a board that stands still isn't asked less often. A request with no
+// answer is a row with status 0: a miss. Each row has how old the data is (`ageMs`) and how many projects are on their first read.
+// At fixed times the actions of `AT`, one row each. The same on both sides.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 const [port, board, out, minutes, data] = process.argv.slice(2);
@@ -17,10 +19,9 @@ while (token === undefined) {
 const began = Date.now();
 const url = `http://127.0.0.1:${port}`;
 const say = (row) => appendFileSync(out, `${JSON.stringify(row)}\n`);
-const ask = async (path) => {
-  const at = new Date().toISOString();
-  const from = performance.now();
-  const row = { at, path, status: 0 };
+/** `from`: the scheduled moment (`performance.now`); `after`: the same in ms since the board listened. */
+const ask = async (path, from, after) => {
+  const row = { after, path, status: 0 };
   try {
     const r = await fetch(`${url}${path}`, { headers: { "x-braid-token": token }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const text = await r.text();
@@ -66,6 +67,7 @@ const act = async (kind) => {
     const reply = await r.json();
     row.ms = Math.round(performance.now() - from);
     row.status = r.status;
+    row.woken = reply.woken;
     row.said = String(reply.error ?? reply.wake ?? reply.text ?? "").slice(0, 160);
   } catch (error) {
     row.said = String(error).slice(0, 160);
@@ -76,10 +78,10 @@ const actions = AT.map(async ([after, kind]) => {
   await sleep(after * 1000);
   await act(kind);
 });
-const until = began + Number(minutes) * 60_000;
 const waiting = [...actions];
-while (Date.now() < until) {
-  waiting.push(...PATHS.map(ask));
-  await sleep(500);
+const first = performance.now();
+for (let after = 0; after < Number(minutes) * 60_000; after += 500) {
+  await sleep(Math.max(0, first + after - performance.now()));
+  waiting.push(...PATHS.map((path) => ask(path, first + after, after)));
 }
 await Promise.all(waiting);
