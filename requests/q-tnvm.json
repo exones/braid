@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T01:32:29.729Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T01:33:02.564Z",
+      "by": "pm",
+      "text": "A, accept the size. One change in what goes as news: a changed autonomy line stays a message that wakes the PM. It asks for action (with merge: all the PM takes back forwarded handovers and starts merging; without it the PM forwards the open ones to the user), it is rare, and as news it would lie unread while the PM sits idle. If only the until-time passing and the user's switch can be told apart cheaply, both stay messages all the same.\nThe other two are right as news: \"a thread waits in T3\" is the user's to do, and the user's answer to a request the PM only forwarded, as long as the coordinator that asked is still woken by that answer itself. Please have a test show that last point.",
+      "reason": "accept 0196/C's size, because nothing outside the approved plan was built and cutting it leaves an approved box unmet, instead of option B; the autonomy line stays a waking message because the PM must act on it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T01:33:02.565Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
