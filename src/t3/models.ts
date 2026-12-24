@@ -23,7 +23,11 @@ export interface ProvidersOptions {
   readonly settings?: () => T3Settings;
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
+  readonly storeTimeoutMs?: number;
 }
+
+/** How long the secret store may take to give the sign-in. */
+const STORE_TIMEOUT_MS = 10_000;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
@@ -79,10 +83,11 @@ export function usableProviders(answer: unknown): Provider[] | null {
   return found;
 }
 
-/** The provider for the second role (the reviewer): another kind of agent if T3 has one, else another provider, else the same. */
-export function secondProvider(providers: readonly Provider[], first: { readonly id: string; readonly kind?: string }): Provider | null {
-  const others = providers.filter((p) => p.id !== first.id);
-  return others.find((p) => p.kind !== first.kind) ?? others[0] ?? null;
+/** The provider for the second role (the reviewer): none of `taken`, of another kind of agent if T3 has one; null when all are taken. */
+export function secondProvider(providers: readonly Provider[], taken: readonly string[]): Provider | null {
+  const kinds = new Set(providers.filter((p) => taken.includes(p.id)).map((p) => p.kind));
+  const others = providers.filter((p) => !taken.includes(p.id));
+  return others.find((p) => !kinds.has(p.kind)) ?? others[0] ?? null;
 }
 
 /** Asks T3 for the providers, over the stored sign-in only. */
@@ -91,10 +96,18 @@ export async function readProviders(options: ProvidersOptions = {}): Promise<Pro
     return { why: "T3 access is `cli` (`braid t3 set --access auto` lets braid use the sign-in)" };
   }
   let entry;
+  let timer: NodeJS.Timeout | undefined;
   try {
-    entry = await (options.store ?? keyringStore()).read();
+    // A locked keyring can wait for a password nobody sees: after the limit it counts as no secret store.
+    const limit = options.storeTimeoutMs ?? STORE_TIMEOUT_MS;
+    const late = new Promise<never>((_, fail) => {
+      timer = setTimeout(() => fail(new NoSecretStore(`no answer from the secret store within ${limit / 1000} s`)), limit);
+    });
+    entry = await Promise.race([(options.store ?? keyringStore()).read(), late]);
   } catch (error) {
     return { why: error instanceof NoSecretStore ? error.message : "the secret store couldn't be read" };
+  } finally {
+    clearTimeout(timer);
   }
   if (entry === null || Date.parse(entry.expiresAt) <= Date.now()) {
     return { why: "braid isn't signed in to T3" };

@@ -8,7 +8,9 @@
 - `braid check` and the "not ready" lines refuse a `<…>` in BRAID.md's front matter (`<pr>` and `<sha>` in `merge-gate` are real values); with `braids/`, a missing BRAID.md, front matter or required key is an error; a UTF-16 file is named as not UTF-8 (`src/braids/braid-md.ts`).
 - Optional keys' placeholders are listed apart from "Still to fill in".
 - `braid autonomy <preset>` shows a preset with no braid.
-- The `models` line parser keeps a `/` inside a model id in the spaced form (`p / vendor/model / k=v`).
+- The `models` line parser keeps a `/` inside a model id in the spaced form (`p / vendor/model / k=v`), still splits joined options (`p / m/k=v`), and ends a model at `;` or `(`, so a line without options reads right beside `; skill …`. A `--model` without a model is refused.
+- On a partly filled BRAID.md, the reviewer's provider is none of those `coordinator` and `worker` already hold, and with only second roles left init asks nothing.
+- The secret store read in `init` has a 10 s limit, then counts as no secret store.
 - Test fixtures that had `braids/` and no complete BRAID.md got one. The comment in `first-run.yml` that said `braid check` passes without BRAID.md is updated.
 
 ## Why
@@ -23,6 +25,7 @@ CI on the PR; locally only the type check.
 
 - With several providers and `--yes` or no terminal, init leaves the models and asks for `--provider`: it never picks one itself.
 - A second account of the same kind of agent counts as a second provider only when T3 has no other kind.
+- The 10 s limit lets init go on; a native keyring call that never returns could still hold the process open at the end, as in `thread-check.ts`.
 
 ## Docs
 
@@ -38,7 +41,7 @@ Needs the user: none
 
 ## Impact
 
-- components: the `braid` CLI (`init`, `check`, `autonomy`, the `models` line parser) and the board's "not ready" lines. `parseModelLine` is read by `readModelLines` (launch, limits, pauses, pace); spaced and compact lines read as before, and a mixed line such as `p / m/k=v` would now read `m/k=v` as the model.
+- components: the `braid` CLI (`init`, `check`, `autonomy`, the `models` line parser) and the board's "not ready" lines. `parseModelLine` is read by `readModelLines` (launch, limits, pauses, pace); spaced, compact and mixed lines (`p / m/k=v`) read as before, except that a model now ends at `;` or `(` (before, `p / m; skill x` read `m;`).
 - upgrade: a project with `braids/` and no complete BRAID.md, or with a `<…>` in its front matter, now fails `braid check` (also in its CI) and shows "not ready". `checkBraids` is unchanged, so `import-backlog` is not affected.
 - install: none beyond the CLI itself.
 - docs: see above.

@@ -28,7 +28,7 @@ function uncommented(value: string): string {
 }
 
 /** `<…>` with no space just inside, so a shell's `< in >` isn't one. */
-const PLACEHOLDER = /<(?![\s=<])[^<>]*(?<!\s)>/;
+const PLACEHOLDER = /<(?![\s=<])[^<>]+(?<!\s)>/;
 
 /** The dotted keys whose value still holds a `<…>`, in the file's order. `<pr>` and `<sha>` in `merge-gate` are real values. */
 export function placeholders(front: string): string[] {

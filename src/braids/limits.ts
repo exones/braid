@@ -171,11 +171,17 @@ export function parseModelLine(role: string, value: string): ModelLine | null {
   // In the spaced form (`p / m / k=v`) a model id may hold a `/` (`vendor/model`); the compact form splits at every `/`.
   const text = unquote(value.trim());
   const parts = text.split(/^[^/]*(\s\/|\/\s)/.test(text) ? /\s+\/\s*|\/\s+/ : "/").map((p) => p.trim());
+  // The spaced form may still join a model and its options without spaces (`p / m/k=v`): split at the `/` before a `k=`.
+  const joined = /^(.*?)\/(\s*[A-Za-z_][\w-]*\s*=.*)$/.exec(parts[1] ?? "");
+  if (joined !== null) {
+    parts.splice(1, 1, joined[1] ?? "", joined[2] ?? "");
+  }
   const instanceId = parts[0] ?? "";
   if (!/^[A-Za-z0-9_.-]+$/.test(instanceId)) {
     return null;
   }
-  const model = (parts[1] ?? "").replace(/\s.*$/, "");
+  // A line without options carries `; skill …` or a `(note)` right after the model.
+  const model = (parts[1] ?? "").replace(/[\s;(].*$/, "");
   const options: Record<string, string | boolean> = {};
   for (const item of parts.slice(2).join("/").replace(/[;(].*$/, "").split(",")) {
     const kv = /^\s*([A-Za-z_][\w-]*)\s*=\s*(\S+)\s*$/.exec(item);

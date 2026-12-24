@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSyn
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { frontOf, optionalKey, placeholders, REQUIRED_KEYS, topKeys } from "../braids/braid-md.js";
+import { parseModelLine, readModelLines } from "../braids/limits.js";
 import { readProviders, secondProvider, type Provider, type Providers } from "../t3/models.js";
 import { packageRoot } from "./skills.js";
 import { UsageError } from "./usage-error.js";
@@ -227,11 +228,11 @@ function missing(braidMd: string): { required: string[]; optional: string[] } {
 }
 
 /** `--model` for every role, but the fallback takes another provider when T3 has one: it is for when the first is over its limit. */
-async function modelForAll(model: string, fallback: boolean, deps: InitDeps): Promise<Models> {
+async function modelForAll(model: string, fallback: boolean, held: readonly string[], deps: InitDeps): Promise<Models> {
   const read = fallback ? await deps.providers() : null;
   const instance = model.split("/")[0]?.trim() ?? "";
   const providers = read !== null && "providers" in read ? read.providers : [];
-  const other = secondProvider(providers, providers.find((p) => p.id === instance) ?? { id: instance });
+  const other = secondProvider(providers, [instance, ...held]);
   if (fallback && other === null) {
     deps.say("models.steering.fallback gets the same provider as the others; name another one there when you have it.\n\n");
   }
@@ -271,8 +272,18 @@ async function workProvider(providers: readonly Provider[], wanted: string | nul
 /** The two ways on when T3 gives no models. */
 const WAYS = 'sign in with braid t3 login and run braid init again, or name one: braid init --model "<provider / model / options>"';
 
-/** The models from T3 for the `wanted` keys; `why` it says when there are none. */
-async function modelsFromT3(wanted: string | null, ask: InitDeps["ask"], deps: InitDeps): Promise<Models> {
+/** The providers the project's `coordinator` and `worker` lines already name. */
+function heldProviders(root: string): string[] {
+  try {
+    return readModelLines(root).filter((l) => /^(coordinator|worker)(\.|$)/.test(l.role)).map((l) => l.instanceId);
+  } catch {
+    // No BRAID.md yet, or no models in it.
+    return [];
+  }
+}
+
+/** The models from T3 for the `keys` still to fill, beside the providers `held` already; why there are none, it says. */
+async function modelsFromT3(wanted: string | null, keys: readonly string[], held: readonly string[], ask: InitDeps["ask"], deps: InitDeps): Promise<Models> {
   const none: Models = () => null;
   const read = await deps.providers();
   if ("why" in read) {
@@ -283,11 +294,13 @@ async function modelsFromT3(wanted: string | null, ask: InitDeps["ask"], deps: I
     deps.say(`The models are left to fill in: T3 has no provider that can run a task. Turn one on in T3 and run braid init again, or name one: braid init --model "<provider / model / options>".\n\n`);
     return none;
   }
-  const work = await workProvider(read.providers, wanted, ask, deps.say);
+  // Only the second roles left, and the file says who does the work: nothing to ask.
+  const settled = wanted === null && held.length > 0 && keys.every((k) => SECOND.test(k));
+  const work = settled ? (read.providers.find((p) => held.includes(p.id)) ?? read.providers[0] ?? null) : await workProvider(read.providers, wanted, ask, deps.say);
   if (work === null) {
     return none;
   }
-  const review = secondProvider(read.providers, work) ?? work;
+  const review = secondProvider(read.providers, settled ? held : [work.id, ...held]) ?? work;
   return (key) => (SECOND.test(key) ? review.line : work.line);
 }
 
@@ -393,7 +406,8 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
       throw new UsageError(USAGE);
     }
   }
-  if (provider !== null && model !== null) {
+  // A --model that `braid launch` couldn't read back would be a placeholder by another name.
+  if ((provider !== null && model !== null) || (model !== null && !parseModelLine("role", model)?.model)) {
     throw new UsageError(USAGE);
   }
 
@@ -411,10 +425,11 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
   // T3 is asked only when a model is still to be written into a file init can write.
   const wanted = found !== null && !found.utf8 ? [] : wantedModels(template !== null ? (FRONT.exec(newBraidMd(template, before, false))?.[2] ?? "") : (frontOf(existing ?? "") ?? ""));
   let models: Models = () => null;
+  const held = heldProviders(root);
   if (model !== null) {
-    models = await modelForAll(model, wanted.includes("models.steering.fallback"), deps);
+    models = await modelForAll(model, wanted.includes("models.steering.fallback"), held, deps);
   } else if (wanted.length > 0) {
-    models = await modelsFromT3(provider, yes ? null : deps.ask, deps);
+    models = await modelsFromT3(provider, wanted, held, yes ? null : deps.ask, deps);
   } else if (provider !== null) {
     deps.say("The models are filled in already (or BRAID.md isn't UTF-8): --provider changes nothing.\n\n");
   }

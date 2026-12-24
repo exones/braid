@@ -195,6 +195,46 @@ test("init: --model fills every role, and steering.fallback takes another provid
   assert.equal(lines(alone)["steering.fallback"], "alpha m {}");
 });
 
+/** A model T3 gives no default options for. */
+const bare = provider("bare", "kind-c", [{ id: "bare-1" }]);
+
+test("init: a model without options reads back beside its skill, from T3 and from --model", async () => {
+  for (const args of [["--yes"], ["--yes", "--model", "bare / bare-1"]]) {
+    const root = repo();
+    await init(root, t3([bare]), args);
+    assert.match(md(root), /^ {2}reviewer: bare \/ bare-1; skill braid-reviewer$/m);
+    assert.equal(lines(root)["reviewer"], "bare bare-1 {}");
+    assert.equal(lines(root)["researcher"], "bare bare-1 {}");
+  }
+  await assert.rejects(init(repo(), t3([bare]), ["--yes", "--model", "bare"]), /usage: braid init/);
+});
+
+test("the models line: joined options, a slash in a model id, and a skill or note after the model", async () => {
+  const root = repo();
+  put(root, "BRAID.md", ["---", "models:", "  coordinator: p / m/effort=high", "  researcher: p / vendor/model / effort=high", "  reviewer: p / vendor/model/effort=low, fast=true", "  steering:", "    first: p / m(a note)", "    fallback: p/m/effort=low", "---", ""].join("\n"));
+  assert.deepEqual(lines(root), {
+    coordinator: 'p m {"effort":"high"}',
+    researcher: 'p vendor/model {"effort":"high"}',
+    reviewer: 'p vendor/model {"effort":"low","fast":true}',
+    "steering.first": "p m {}",
+    "steering.fallback": 'p m {"effort":"low"}',
+  });
+});
+
+test("init: on a partly filled BRAID.md the reviewer gets a provider the coordinator and workers don't hold", async () => {
+  const root = repo();
+  put(root, "BRAID.md", "---\ngate: make\nmain: main\nci: none\nmodels:\n  coordinator: alpha / alpha-1\n  worker: alpha / alpha-1\n  reviewer: <provider / model / options>; skill braid-reviewer\n---\n");
+  const { questions } = await init(root, t3([alpha, beta]), [], ["y"]);
+  assert.deepEqual(questions, ["Write this? [y/N] "]);
+  assert.equal(lines(root)["reviewer"], 'beta vendor/beta-9 {"effort":"high"}');
+});
+
+test("init: a secret store that doesn't answer counts as none", async () => {
+  const store = { read: () => new Promise(() => {}) };
+  const read = await readProviders({ store, settings: () => ({ access: "auto", localOnly: true }), storeTimeoutMs: 20 });
+  assert.match((read as { why: string }).why, /no answer from the secret store/);
+});
+
 test("braid check: the unfilled template fails naming each key and what to do, and the board says so too", async () => {
   const root = repo();
   await init(root, async () => ({ why: "x" }));
@@ -224,7 +264,7 @@ test("braid check: with braids/, BRAID.md and each required key must be there; a
     assert.equal(r.status, 2, key);
     assert.match(r.stderr, new RegExp(`^BRAID\\.md: no ${key} in its front matter; add ${key}`, "m"));
   }
-  const real = 'merge-gate: python gate.py --pr <pr> --sha <sha>\n# <not a value>\nrun: npm start # then <this>\ndocs:\n  public:\n    - README.md\n';
+  const real = 'merge-gate: python gate.py --pr <pr> --sha <sha>\n# <not a value>\nrun: npm start # then <this>\nreview-bots: "a<>b"\ndocs:\n  public:\n    - README.md\n';
   put(root, "BRAID.md", COMPLETE.replace("models:", `${real}models:`));
   const ok = braid(root, "check");
   assert.equal(ok.status, 0, ok.stderr);
