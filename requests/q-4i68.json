@@ -1,0 +1,26 @@
+{
+  "code": "q-4i68",
+  "item": "0100/H",
+  "kind": "decision",
+  "text": "0100/H (braid runs on Node 24 and 26): accept that the npm of the oldest supported Node 24 doesn't enforce two of braid's install rules?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0100 (braid init and braid skills install), strand 0100/H (braid runs on Node 24 and 26), PR #794 into the braid branch.\n\nWhat it is about: braid's repository has rules for installing its npm packages: no install script that nobody reviewed, no package from a remote URL, no package from Git. npm enforces them, but only a newer npm knows the first two. With this strand braid also runs on Node 24, from 24.15.0. That release ships npm 11.12.1, which ignores those two rules.\n\nWho is affected: someone who installs braid from a checkout with scripts/Install-Skills.ps1 on an old Node 24. That script runs `npm ci` on their computer. On a current Node 24 or 26 the rules hold.\n\nWhat still protects them: `npm ci` installs exactly the packages and checksums in the lockfile, and CI checks every change to the lockfile with a newer npm that enforces all the rules. The Git rule holds on the old npm too.\n\nChecked: three tests of the rules fail on exactly 24.15.0 (CI run 51548203815) and pass on 24.24.0 and 26.15.1. An independent review found nothing blocking and names this as a security decision. The docs say which npm doesn't enforce what.\n\nOptions: A accepts it, with the docs saying so. B makes the installer stop on an npm that doesn't enforce the rules and ask for a current Node 24 or 26; braid itself still runs on 24.15.0. B costs one more fix and review round.\n\nWhat the answer unblocks: the merge of 0100/H into the braid branch, then 0100/D (braid doctor and the checks before a start).",
+  "options": [
+    "Accept it, the docs say so",
+    "The installer stops on such an npm"
+  ],
+  "words": "crunchy pillow",
+  "key": "security",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T09:30:08.880Z",
+      "by": "coordinator"
+    }
+  ]
+}
