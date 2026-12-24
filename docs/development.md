@@ -12,11 +12,13 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 
 ## Node.js toolchain
 
+`scripts/Install-NodeToolchain.ps1` chooses the Node.js and npm for the scripts that build and verify braid (`Verify.ps1`, `Test-Package.ps1`, `Test-DocsGate.ps1`, `Publish-Npm.ps1`). `scripts/Install-Skills.ps1` does not use it: it takes `node` and `npm` from `PATH` and does not read `BRAID_TOOLCHAIN_DIR`.
+
 A compatible `node` already on `PATH`, with the npm that shipped in that same install, is used as-is. A version-manager launcher such as Volta's counts too: the runtime it points to (`process.execPath`) is what gets checked and used. With Volta, `package.json` pins `"volta": { "node": "26.13.0" }`, so `node` inside this checkout is already the right version.
 
 "Compatible" means the 26 line. To run `npm run verify` or `verify:full` on Node.js 24, put a 24 that `engines` allows on `PATH` and set `BRAID_NODE_LINE=24`; the scripts then take that one or stop, and never download the 26 archive in its place.
 
-Otherwise, on Windows, the installer reuses or downloads the official Node.js `26.13.0` archive into `%LOCALAPPDATA%\braid\toolchains`. `BRAID_TOOLCHAIN_DIR` can name an absolute alternate root; it does not change the pin or the checksums. The installer does not replace the system Node.js, and it does not read, migrate or delete a checkout-local `.tools/` directory.
+Otherwise, on Windows, the toolchain script reuses or downloads the official Node.js `26.13.0` archive into `%LOCALAPPDATA%\braid\toolchains`. `BRAID_TOOLCHAIN_DIR` can name an absolute alternate root; it does not change the pin or the checksums. The script does not replace the system Node.js, and it does not read, migrate or delete a checkout-local `.tools/` directory.
 
 From the repository root:
 
@@ -28,13 +30,13 @@ npm ci
 npm run typecheck
 ```
 
-The installer writes progress to stderr and only the toolchain directory to stdout. `node --version` prints the selected Node.js version: any compatible 26.x already on `PATH`, or `v26.13.0` for the Windows fallback.
+The script writes progress to stderr and only the toolchain directory to stdout. `node --version` prints the selected Node.js version: any compatible 26.x already on `PATH`, or `v26.13.0` for the Windows fallback.
 
 That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive SHA-256 against that directory's `SHASUMS256.txt`, and also requires the checksum pinned in `scripts/Install-NodeToolchain.ps1`. The published directory is `node-v26.13.0-<platform>` (`win-x64` or `win-arm64`). A later run reuses it offline when `node.exe`, the bundled npm and `.braid-toolchain.json` still match the pin, platform and archive hash. A relative `BRAID_TOOLCHAIN_DIR`, a corrupt completed directory, or a lock held longer than 120 seconds fails with the directory and the recovery step. The corrupt directory is left in place. Other versions are not replaced.
 
 ## Install policy
 
-`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js outside `engines`, an unreviewed dependency install script, a git dependency and a remote URL dependency. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the installer and runs the npm that shipped with the selected Node.js.
+`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js outside `engines`, an unreviewed dependency install script, a git dependency and a remote URL dependency. The last three need a newer npm than some Node.js 24 releases ship (npm 11.3.0, from Node.js 24.2.0, lets them through), so on 24 use a current release to work on braid. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the toolchain script and runs the npm that shipped with the selected Node.js.
 
 ## Running the CLI
 
