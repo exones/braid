@@ -21,6 +21,7 @@ const { t3RunnerWith }: any = await load("../../dist/board/t3.js");
 const { onPath }: any = await load("../../dist/onpath.js");
 const { initCommand }: any = await load("../../dist/commands/init.js");
 const B: any = await load("../../dist/commands/board.js");
+const { mainBranch }: any = await load("../../dist/commands/start.js");
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
@@ -272,6 +273,27 @@ test("braid doctor --all goes on past a project whose BRAID.md can't be opened",
   assert.match(out, /^bad \(/m);
   assert.match(out, /^good \(/m);
   assert.match(out, /can't tell {2}BRAID\.md: BRAID\.md can't be read/);
+});
+
+test("braid doctor --all --clean: a dry run that can't open BRAID.md stays with its project, a programming error doesn't", async () => {
+  const bad = repo();
+  rmSync(join(bad.root, "BRAID.md"));
+  mkdirSync(join(bad.root, "BRAID.md"));
+  const good = repo();
+  writeFileSync(join(good.root, "BRAID.md"), GOOD);
+  const d = deps();
+  mkdirSync(d.home, { recursive: true });
+  writeFileSync(join(d.home, "projects.json"), JSON.stringify({ version: 1, projects: [{ name: "bad", path: bad.root }, { name: "good", path: good.root }] }));
+  const say = (clean: (root: string) => Promise<unknown>) => D.doctorCommand(bad.root, ["--all", "--clean"], { home: d.home, env: bad.env, setup: d, clean });
+  // What braid clean itself does first with BRAID.md.
+  const out: string = await say(async (root) => {
+    mainBranch(root);
+    return { at: new Date().toISOString(), folders: [], homes: [] };
+  });
+  const [, broken = "", fine = ""] = out.split(/^(?:bad|good) \(/m);
+  assert.match(broken, /warning: the dry run of braid clean failed: EISDIR/);
+  assert.match(fine, /leftovers: none \(from a dry run of braid clean just now\)/);
+  await assert.rejects(say(async () => Promise.reject(Object.assign(new TypeError("a bug"), { code: "ERR_INVALID_ARG_TYPE" }))), /a bug/);
 });
 
 test("braid init's and braid board's lines name what is missing, and say nothing about what can't be told", async () => {

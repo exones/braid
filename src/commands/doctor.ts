@@ -121,7 +121,9 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
       report = await (deps.clean ?? dryClean)(p.root, home);
     } catch (error) {
       // What `braid clean` refuses or fails with (GitHub didn't answer, a file it can't read) stays with this project; anything else goes on up.
-      if (!(error instanceof UsageError || error instanceof GitError || error instanceof FormatError || error instanceof LockError)) {
+      // A system call that failed (a BRAID.md that is a folder, or can't be opened) is such a failure too: it carries the call's name.
+      const system = error instanceof Error && typeof (error as NodeJS.ErrnoException).syscall === "string";
+      if (!(system || error instanceof UsageError || error instanceof GitError || error instanceof FormatError || error instanceof LockError)) {
         throw error;
       }
       failed = `${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}`;

@@ -6,7 +6,7 @@
 - `braid doctor` prints these first, then the leftovers and the disk as before. `--json` has both (`setup`, `projects[].setup`). Exit 1 when something needed is missing. Outside a repository it checks the computer.
 - `braid launch` refuses before it changes anything when T3 is missing or too old, or BRAID.md has a placeholder (each call limited to 5 s; what can't be told never blocks). `braid board` prints the missing lines once it runs and starts anyway. `braid init` ends with them.
 - A missing `t3` reads "T3 Code isn't installed, or `t3` isn't on PATH" with the install address, on Windows too, where `cmd.exe` used to report it as "T3 is not running".
-- `braid doctor --all` goes on past a project whose BRAID.md can't be opened (leftover 2026-12-23-f9vi).
+- `braid doctor --all` goes on past a project whose BRAID.md can't be opened, with `--clean` too: a failed system call in the dry run is a warning on that project (leftover 2026-12-23-f9vi).
 - `first-run.yml` runs `braid doctor` on the clean machines and expects exit 1, naming T3 and `gh auth login`.
 
 - After review: the `gh` sign-in is judged for the remote's host and its active account only (`gh auth status --active`; an older `gh` without it is asked again without it, where only success counts and anything else reads can't tell), and reads can't tell when that host can't be known (an SSH alias, another host, a remote that can't be read), never judged on github.com; "T3 isn't running" only on a refused connection; a skipped (unreadable or invalid) Claude `settings.json` reads can't tell; a quoted Windows `PATH` entry counts; a failing setup check no longer ends `braid board`.
