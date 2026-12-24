@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
 
-// 0075/B: lifecycle events on the record branch (`lifecycle/<item>.json` on braid-requests) and the one status function.
+// 0075/B: lifecycle events on the record branch (`lifecycle/<item>.json` on braid-records) and the one status function.
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const life = (await load("../dist/braids/lifecycle.js")) as {
@@ -120,8 +120,8 @@ test("the record: start and accept events in lifecycle/<item>.json beside reques
   assert.equal(w1.pushed, true);
   life.recordEvent(root, "0001/A", { kind: "accepted", at: "2026-11-20T10:00:00Z", head: "f".repeat(40), review: "https://r", thread: "mcp:y" });
   assert.deepEqual(life.loadLifecycle(root).get("0001/A")?.events.map((e) => e.kind), ["started", "accepted"]);
-  assert.equal(git(root, "--git-dir", remote, "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0001/A accepted");
-  const files = git(root, "--git-dir", remote, "ls-tree", "-r", "--name-only", "braid-requests").split("\n");
+  assert.equal(git(root, "--git-dir", remote, "log", "-1", "--format=%s", "braid-records"), "docs(record): 0001/A accepted");
+  const files = git(root, "--git-dir", remote, "ls-tree", "-r", "--name-only", "braid-records").split("\n");
   assert.deepEqual(files.map((f) => f.replace(/q-[a-z0-9]+/, "q-…")).sort(), ["lifecycle/0001-A.json", "requests/q-….json"]);
   // The requests reader skips the lifecycle files: no problems, the same requests.
   const after = requests.loadRecord(root);
@@ -143,7 +143,7 @@ test("two writers, one offline: the events of both are unioned when the offline 
   // b comes back; its next write replays the offline commit over the remote one.
   git(b, "remote", "set-url", "origin", remote);
   life.recordEvent(b, "0003", { kind: "started", at: "2026-11-20T12:00:00Z", thread: null, branch: "braid/0003-y" });
-  const text = git(a, "--git-dir", remote, "show", "braid-requests:lifecycle/0002.json");
+  const text = git(a, "--git-dir", remote, "show", "braid-records:lifecycle/0002.json");
   assert.deepEqual((JSON.parse(text) as { events: { kind: string; at: string }[] }).events.map((e) => `${e.kind} ${e.at.slice(11, 16)}`), ["started 09:00", "started 10:00", "accepted 11:00"]);
   // The merge on its own: each event once, in time order.
   const one = JSON.stringify({ id: "0004", events: [{ kind: "started", at: "2026-11-20T09:00:00Z", thread: null, branch: "x" }] });

@@ -1,5 +1,5 @@
 // `braid times [<id>] [--since <date>]`: how long each item took, from records braid already keeps and no new store:
-// the launch (the `started` event of `braid start` or `braid launch`, the lifecycle file on `braid-requests`),
+// the launch (the `started` event of `braid start` or `braid launch`, the lifecycle file on `braid-records`),
 // the handover (the first review request of the item on the same branch), and the PR's opening and merge (GitHub,
 // one `gh pr list`). It reads only. What no record holds (the go before the launch, review and CI time) isn't shown;
 // a time an item has no record for is named instead of left out.
@@ -12,9 +12,9 @@ import { parse, str } from "./args.js";
 
 export interface TimesOptions {
   readonly gh?: GhRunner;
-  /** The lifecycle record; read from the local `braid-requests` when not given. */
+  /** The lifecycle record; read from the local `braid-records` when not given. */
   readonly lifecycle?: ReadonlyMap<string, Lifecycle>;
-  /** The requests (any state); read from the local `braid-requests` when not given. */
+  /** The requests (any state); read from the local `braid-records` when not given. */
   readonly requests?: readonly Pick<Request, "id" | "at" | "pr">[];
 }
 

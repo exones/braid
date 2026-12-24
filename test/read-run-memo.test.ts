@@ -28,13 +28,13 @@ const git = (cwd: string, ...args: string[]): string => {
   return r.stdout.trim();
 };
 
-const spec = { branch: "braid-requests", folders: ["requests"], lock: "requests", what: "x", noun: "y" };
+const spec = { branch: "braid-records", folders: ["requests"], lock: "requests", what: "x", noun: "y" };
 const repoWith = (name: string): string => {
   const root = join(scratch, name);
   mkdirSync(root);
   git(root, "init", "-q", "-b", "main");
   git(root, "commit", "-q", "--allow-empty", "-m", "one");
-  git(root, "branch", "braid-requests");
+  git(root, "branch", "braid-records");
   return root;
 };
 
@@ -51,7 +51,7 @@ test("tips are read once in a read-only run, and again after a command that may 
     const head = git(root, "rev-parse", "HEAD");
     git(root, "commit", "-q", "--allow-empty", "-m", "two");
     const moved = git(root, "rev-parse", "HEAD");
-    gitio.gitSync(root, ["update-ref", "refs/heads/braid-requests", moved, head]);
+    gitio.gitSync(root, ["update-ref", "refs/heads/braid-records", moved, head]);
     const after = gitbranch.tips(root, spec);
     assert.notEqual(after.local, first.local);
     assert.equal(after.local, moved);

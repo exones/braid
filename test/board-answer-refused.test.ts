@@ -75,7 +75,7 @@ for (const options of [[], ["Now", "Later"]]) {
       assert.equal(await submit("demo", asked.handle, "text", typed, () => {}, typed), false);
       const html = card();
       assert.equal(boxOf(html), typed, html);
-      assert.match(html, /role="alert"[^>]*>Not sent: your answer would be published on braid-requests and name this machine&#x27;s user or host name \(robinvale\) and an IP address \(10\.0\.0\.12\): write &quot;the user&quot; or &quot;the PC&quot; or &quot;a phone&quot; instead; nothing was recorded/);
+      assert.match(html, /role="alert"[^>]*>Not sent: your answer would be published on braid-records and name this machine&#x27;s user or host name \(robinvale\) and an IP address \(10\.0\.0\.12\): write &quot;the user&quot; or &quot;the PC&quot; or &quot;a phone&quot; instead; nothing was recorded/);
       assert.deepEqual([recordOf().state, recordOf().events.length, Rec.loadRecord(w.root).requests.length], ["open", 1, tip], "nothing recorded");
       const changed = "Tomorrow, ask the user first";
       assert.equal(await submit("demo", asked.handle, "text", changed, () => {}, changed), true);
@@ -97,7 +97,7 @@ test("a lone option letter is sent on, whatever its option says", async () => {
   const act = (body: object): Promise<any> => Board.answerAction(() => new Map(), w.root, () => Promise.resolve({ status: 0, stdout: "", stderr: "" }), undefined, undefined, { thread: () => Promise.resolve(null) })({ handle: asked.handle, ...body });
   const closing = () => Rec.closing(Rec.loadRecord(w.root).requests.find((r: any) => r.code === asked.code));
   const first = closing();
-  await assert.rejects(act({ text: "ask robinvale", change: first.at }), /your answer would be published on braid-requests and name this machine's user or host name \(robinvale\)/);
+  await assert.rejects(act({ text: "ask robinvale", change: first.at }), /your answer would be published on braid-records and name this machine's user or host name \(robinvale\)/);
   assert.deepEqual(closing(), first, "nothing recorded");
   assert.equal((await act({ facts: true })).ok, true);
   assert.equal((await act({ text: "b", change: first.at })).answer, "B. nobody");
@@ -137,7 +137,7 @@ for (const where of ["the board", "the command line"]) {
       }
       return Promise.resolve({ status: 1, stdout: "", stderr: "no such thread" });
     };
-    const tip = (): string => git(w.root, "rev-parse", "refs/heads/braid-requests");
+    const tip = (): string => git(w.root, "rev-parse", "refs/heads/braid-records");
     for (const [name, ending] of CLOSED) {
       const asked = Rec.openRequest(w.root, { id: "0001", kind: "question", text: "When?", at: "2026-12-20T10:00:00.000Z", thread });
       const recordOf = () => Rec.loadRecord(w.root).requests.find((r: any) => r.code === asked.code);
@@ -148,7 +148,7 @@ for (const where of ["the board", "the command line"]) {
           : Cmd.answerOrChange(w.root, w.root, [asked.handle, text, "--change"], { ...w.opts, env: {}, t3 });
       const before = { tip: tip(), record: recordOf(), owed: Rec.owed(recordOf(), "asker") };
       for (const planted of ["ask robinvale", "see C:\\Users\\someone\\notes.txt"]) {
-        await assert.rejects(answer(planted), /answer would be published on braid-requests and name .*; nothing (was recorded|changed)$/, `${name}: ${planted}`);
+        await assert.rejects(answer(planted), /answer would be published on braid-records and name .*; nothing (was recorded|changed)$/, `${name}: ${planted}`);
       }
       assert.deepEqual({ tip: tip(), record: recordOf(), owed: Rec.owed(recordOf(), "asker") }, before, `${name}: nothing written, no wake owed that wasn't`);
       assert.deepEqual(sent, [], `${name}: no wake sent`);

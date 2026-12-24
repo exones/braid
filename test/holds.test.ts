@@ -65,7 +65,7 @@ const holdsAt = (root: string, plans: unknown[], now = NOW): Map<string, any> =>
 const commitsOn = (root: string, ref: string): number => Number(spawnSync("git", ["rev-list", "--count", ref], { cwd: root, encoding: "utf8" }).stdout.trim() || "0");
 /** A braid's hold file on the record branch (0162/C): its events, the last one the hold now. */
 const published = (root: string, braid: string): any => {
-  const r = spawnSync("git", ["show", `braid-requests:holds/${braid}.json`], { cwd: root, encoding: "utf8" });
+  const r = spawnSync("git", ["show", `braid-records:holds/${braid}.json`], { cwd: root, encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : null;
 };
 const byBraid = (root: string) => new Map(loadPauses(root).pauses.map((p: any) => [p.braid, p]));
@@ -103,7 +103,7 @@ test("a braid's hold records its words, who, since and what it waits for; --by u
   const root = project();
   const out = pauseCommand(root, ["0062", "--hold", "  my own   hold ", "--thread", CO, "--by", "user", "--waits-for", "the user's go"], { now: NOW });
   assert.match(out, /^0062 held: Held/);
-  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  // The hold is a record on braid-records (0162/C), not in .braid/pauses.json.
   assert.equal(stored(root).length, 0);
   const r = published(root, "0062").events.at(-1).hold;
   assert.deepEqual(
@@ -122,11 +122,11 @@ test("a braid's hold records its words, who, since and what it waits for; --by u
 test("a programme's hold is one line of its plan over every open braid, with no record on any; a braid's own hold stays; its go clears only the programme's (0180)", async () => {
   const root = project();
   pauseCommand(root, ["0062", "--hold", "own", "--thread", CO], { now: NOW });
-  const [records, plan] = [commitsOn(root, "braid-requests"), commitsOn(root, "pm/p")];
+  const [records, plan] = [commitsOn(root, "braid-records"), commitsOn(root, "pm/p")];
   const HOLD = ["--programme", "p", "--hold", "freeze for now", "--waits-for", "the T3 restart", "--by", "user"];
   const out = pauseCommand(root, HOLD, { now: NOW, ...quiet });
   assert.equal(out, "p held (“freeze for now”; waits for the T3 restart): 0061, and every braid added later\nat the front of its line when their step ends: 0061\n0062: keeps its own hold (“own”)\n");
-  assert.deepEqual([commitsOn(root, "pm/p") - plan, commitsOn(root, "braid-requests") - records], [1, 0], "one commit on the plan's branch, none on the record branch");
+  assert.deepEqual([commitsOn(root, "pm/p") - plan, commitsOn(root, "braid-records") - records], [1, 0], "one commit on the plan's branch, none on the record branch");
   assert.deepEqual([...byBraid(root).keys()], ["0062"], "no record on a braid of the programme");
   const held = holdsAt(root, readPlansSync(root));
   assert.deepEqual([...held.keys()].sort(), ["0061", "0062"], "0063 is done: not held");

@@ -1,6 +1,6 @@
 // The `messages` table (0132/D): one row per message between agent threads. Two sources: T3 thread messages that carry a
 // sending thread (`senderThreadId` in the message's payload, `creationSource: "mcp"`, measured 2026-12-05), and braid
-// requests, answers and forwards read from the `braid-requests` branch. A request and the T3 message that carries it (the
+// requests, answers and forwards read from the `braid-records` branch. A request and the T3 message that carries it (the
 // wake or hand-off text names the request's code or two words) are one row. The text is read only to classify it and
 // measure its length, then dropped: the row holds ids, roles, labels, a length and the woken run's token counts.
 // The woken cost is the receiver's calls from the message until its run ends (the run's `completed_at`); a message whose run
@@ -63,7 +63,7 @@ export function classify(text: string): MessageKind {
 export interface MessagesOptions {
   readonly t3Path?: string;
   readonly now?: Date;
-  /** A checkout whose `braid-requests` branch holds the requests; none: the request half is skipped. */
+  /** A checkout whose `braid-records` branch holds the requests; none: the request half is skipped. */
   readonly root?: string | null;
   /** The requests to read instead of loading them from `root` (tests). */
   readonly requests?: readonly Request[];

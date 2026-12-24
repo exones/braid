@@ -72,12 +72,12 @@ test("an answer to a closed code is refused, naming its state and who closed it;
   const w = world();
   const code = codeOf(R.askCommand(w.root, ["--context", "Why.", "0002", "Which name?"]));
   R.answerCommand(w.root, w.root, [code, "--file", file(w.root, "beta")]);
-  const before = git(w.root, "rev-parse", "refs/heads/braid-requests");
+  const before = git(w.root, "rev-parse", "refs/heads/braid-records");
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--file", file(w.root, "gamma")]), new RegExp(`braid answer: ${nameOf(w.root, code)} \\(0002\\) is already answered by the user at \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}Z; nothing changed`));
   assert.throws(() => R.withdrawCommand(w.root, [code, "--why", "late"]), /is already answered by the user/);
-  assert.equal(git(w.root, "rev-parse", "refs/heads/braid-requests"), before, "no write");
+  assert.equal(git(w.root, "rev-parse", "refs/heads/braid-records"), before, "no write");
   assert.deepEqual(record(w.root, code).events.map((e) => e.event), ["opened", "answered", "reminded"]);
-  assert.throws(() => R.answerCommand(w.root, w.root, ["q-zzzz"]), /no request q-zzzz on braid-requests; nothing changed/);
+  assert.throws(() => R.answerCommand(w.root, w.root, ["q-zzzz"]), /no request q-zzzz on braid-records; nothing changed/);
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--by", "pm"]), /--by is for an id/);
 });
 
@@ -108,11 +108,11 @@ test("an id with two open requests names both codes and changes nothing; withdra
   const w = world();
   const mine = codeOf(R.askCommand(w.root, ["--context", "Why.", "0002", "Coordinator asks"]));
   const pms = codeOf(R.askCommand(w.root, ["--context", "Why.", "0002", "PM asks", "--by", "pm", "--thread", "mcp:launch:pm0000001"]));
-  const before = git(w.root, "rev-parse", "refs/heads/braid-requests");
+  const before = git(w.root, "rev-parse", "refs/heads/braid-records");
   for (const run of [() => R.answerCommand(w.root, w.root, ["0002"]), () => R.withdrawCommand(w.root, ["0002", "--why", "x"])]) {
     assert.throws(run, new RegExp(`0002 has 2 open requests: ${nameOf(w.root, mine)} \\(the coordinator's question\\), ${nameOf(w.root, pms)} \\(the PM's question\\); give the name, or --by coordinator\\|pm; nothing changed`));
   }
-  assert.equal(git(w.root, "rev-parse", "refs/heads/braid-requests"), before, "no write");
+  assert.equal(git(w.root, "rev-parse", "refs/heads/braid-records"), before, "no write");
   assert.throws(() => R.withdrawCommand(w.root, [mine]), /usage: braid withdraw/);
   assert.match(R.withdrawCommand(w.root, ["0002", "--by", "pm", "--why", "the  user answered in chat"]), new RegExp(`^${nameOf(w.root, pms)} 0002: withdrawn: the user answered in chat\\n$`));
   assert.match(R.withdrawCommand(w.root, [mine, "--why", "no longer needed"]), new RegExp(`^${nameOf(w.root, mine)} 0002: withdrawn: no longer needed`));

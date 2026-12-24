@@ -139,11 +139,11 @@ function origin(name: string): { root: string; remote: string; trace: string } {
   const root = repo(name);
   git(root, "remote", "add", "origin", remote);
   git(root, "push", "-q", "origin", "main");
-  git(root, "branch", "braid-requests");
-  git(root, "push", "-q", "origin", "braid-requests");
+  git(root, "branch", "braid-records");
+  git(root, "push", "-q", "origin", "braid-records");
   return { root, remote, trace: join(scratch, `${name}-trace.txt`) };
 }
-const spec = { branch: "braid-requests", folders: ["requests"], lock: "requests", what: "x", noun: "y" };
+const spec = { branch: "braid-records", folders: ["requests"], lock: "requests", what: "x", noun: "y" };
 const networkStarts = (trace: string): number => (existsSync(trace) ? readFileSync(trace, "utf8").split("\n").filter((l) => /^git (-c \S+ )?(ls-remote|fetch)/.test(l)).length : 0);
 
 test("a branch fetched less than 30 s ago is not fetched again; --fresh and a deleted tracking ref fetch", () => {
@@ -159,10 +159,10 @@ test("a branch fetched less than 30 s ago is not fetched again; --fresh and a de
     now += 31_000;
     fetchcache.fetchBranchCached(root, spec, 30_000);
     assert.equal(networkStarts(trace), 3, "past 30 s it fetches");
-    git(root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
+    git(root, "update-ref", "-d", "refs/remotes/origin/braid-records");
     assert.equal(fetchcache.fetchBranchCached(root, spec, 30_000).state, "present");
     assert.equal(networkStarts(trace), 4, "a recorded fetch whose tracking ref is gone is not trusted");
-    assert.notEqual(git(root, "rev-parse", "refs/remotes/origin/braid-requests"), "");
+    assert.notEqual(git(root, "rev-parse", "refs/remotes/origin/braid-records"), "");
   } finally {
     delete process.env["BRAID_TRACE_PROCESSES"];
   }
@@ -258,7 +258,7 @@ test("prefetchTips gives the tips of both branches with one process, as two sepa
   git(root, "branch", "braid-inbox");
   git(root, "push", "-q", "origin", "braid-inbox");
   git(root, "commit", "-q", "--allow-empty", "-m", "two");
-  git(root, "branch", "-f", "braid-requests");
+  git(root, "branch", "-f", "braid-records");
   const inbox = { branch: "braid-inbox", folders: ["ideas"], lock: "inbox", what: "i", noun: "e" };
   const apart = { requests: gitbranch.tips(root, spec), inbox: gitbranch.tips(root, inbox) };
   gitio.setReadRun(true);

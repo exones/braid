@@ -47,15 +47,15 @@ function project(name: string): { root: string; origin: string } {
   return { root, origin };
 }
 
-const SPEC = { branch: "braid-requests", lock: "requests.lock", what: "the request record" };
+const SPEC = { branch: "braid-records", lock: "requests.lock", what: "the request record" };
 
 test("fetchBranch: present, absent, offline and no remote, with one fetch", () => {
   const { root, origin } = project("fetch");
-  git(root, "push", "-q", "origin", "main:refs/heads/braid-requests");
+  git(root, "push", "-q", "origin", "main:refs/heads/braid-records");
   const spec = gitbranch.REQUESTS ?? SPEC;
   assert.deepEqual(gitbranch.fetchBranch(root, spec), { state: "present" });
-  assert.equal(git(root, "rev-parse", "refs/remotes/origin/braid-requests"), git(root, "rev-parse", "main"), "the tracking ref was made");
-  git(root, "push", "-q", "origin", ":refs/heads/braid-requests");
+  assert.equal(git(root, "rev-parse", "refs/remotes/origin/braid-records"), git(root, "rev-parse", "main"), "the tracking ref was made");
+  git(root, "push", "-q", "origin", ":refs/heads/braid-records");
   assert.deepEqual(gitbranch.fetchBranch(root, spec), { state: "absent" }, "a branch the remote doesn't have");
   git(root, "remote", "set-url", "origin", join(scratch, "no-such-remote.git"));
   const off = gitbranch.fetchBranch(root, spec);
@@ -68,7 +68,7 @@ test("fetchBranch: present, absent, offline and no remote, with one fetch", () =
 
 test("fetchBranch starts one git process for a present branch and for an absent one", () => {
   const { root } = project("fetch-count");
-  git(root, "push", "-q", "origin", "main:refs/heads/braid-requests");
+  git(root, "push", "-q", "origin", "main:refs/heads/braid-records");
   const seen: string[] = [];
   const gitio: any = null;
   void gitio;
@@ -78,7 +78,7 @@ test("fetchBranch starts one git process for a present branch and for an absent 
   process.env["BRAID_TRACE_PROCESSES"] = file;
   try {
     gitbranch.fetchBranch(root, spec);
-    git(root, "push", "-q", "origin", ":refs/heads/braid-requests");
+    git(root, "push", "-q", "origin", ":refs/heads/braid-records");
     gitbranch.fetchBranch(root, spec);
   } finally {
     delete process.env["BRAID_TRACE_PROCESSES"];

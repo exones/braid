@@ -21,7 +21,7 @@ const list = (root: string): string => {
   assert.equal(r.status, 0, r.stderr);
   return r.stdout;
 };
-const tip = (root: string): string => spawnSync("git", ["rev-parse", "braid-requests"], { cwd: root, encoding: "utf8" }).stdout.trim();
+const tip = (root: string): string => spawnSync("git", ["rev-parse", "braid-records"], { cwd: root, encoding: "utf8" }).stdout.trim();
 const good = (held: string[] = []): any => ({
   sig: { pauses: new Map(held.map((b) => [b, { braid: b }])) },
   start: { main: "main", expected: null },
@@ -36,7 +36,7 @@ test("braid requests shows a request whose condition holds as open and writes no
   assert.match(before, /^[0-9a-f]{40}$/);
   const out = list(w.root);
   assert.match(out, new RegExp(`${nameOf(w.root, code)}.*condition holds: the board wakes the asker`));
-  assert.equal(tip(w.root), before, "nothing was written on braid-requests");
+  assert.equal(tip(w.root), before, "nothing was written on braid-records");
   assert.equal(stateOf(w.root, code), "open");
   const sent: string[] = [];
   const t3 = (_r: string, args: readonly string[]) => (sent.push(args[3] as string), Promise.resolve({ status: 0, stdout: "", stderr: "" }));

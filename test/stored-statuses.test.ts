@@ -10,7 +10,7 @@ import { configureRepo } from "./support/git-setup.ts";
 import { canForceDrop } from "../web/src/dropForce.ts";
 
 // 0162/A: stored statuses in the board's words (Backlog, Planned, Working, Done, Dropped), the older words still read,
-// and the moves made from any checkout: braid backlog, braid drop --why and --undo, recorded on braid-requests.
+// and the moves made from any checkout: braid backlog, braid drop --why and --undo, recorded on braid-records.
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 type Said = { stdout: string; stderr: string };
@@ -123,13 +123,13 @@ test("braid backlog and braid drop record their event, the item reads the new st
   });
   const status = (id: string) => (lists.listBraids(root, noGh).split("\n").find((x) => x.startsWith(id)) ?? "").split(/\s{2,}/)[1];
   const out = moves.backlogCommand(root, ["1"], S);
-  assert.equal(out.stdout, "0001: Planned → Backlog, recorded on braid-requests. The brief catches up at the next commit on its branch: braid edit 0001 --status Backlog\n");
+  assert.equal(out.stdout, "0001: Planned → Backlog, recorded on braid-records. The brief catches up at the next commit on its branch: braid edit 0001 --status Backlog\n");
   assert.equal(out.stderr, "");
   assert.equal(status("0001"), "Backlog");
-  assert.equal(git(root, "--git-dir", remote, "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0001 backlog");
+  assert.equal(git(root, "--git-dir", remote, "log", "-1", "--format=%s", "braid-records"), "docs(record): 0001 backlog");
   assert.match(readFileSync(join(root, "braids/0001-a/brief.md"), "utf8"), /^status: To Do$/m, "no code branch is written");
   // Refusals, each with its reason; nothing is recorded.
-  const before = git(root, "--git-dir", remote, "rev-parse", "braid-requests");
+  const before = git(root, "--git-dir", remote, "rev-parse", "braid-records");
   assert.throws(() => moves.backlogCommand(root, ["0001"], S), /0001 can't move to Backlog: it is already in the backlog; nothing was recorded$/);
   assert.throws(() => moves.backlogCommand(root, ["0002"], S), /0002 can't move to Backlog: it has started: a started item doesn't go back to the backlog \(drop it with braid drop 0002 --why, or let it finish\)/);
   assert.throws(() => moves.backlogCommand(root, ["0003"], S), /0003 can't move to Backlog: it is Done/);
@@ -140,10 +140,10 @@ test("braid backlog and braid drop record their event, the item reads the new st
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "  "], D), /--why must say why/);
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo"], D), /0001 is Backlog, not Dropped: there is no drop to undo/);
   await assert.rejects(() => moves.dropCommand(root, ["0009", "--why", "x"], D), /no braid 0009/);
-  assert.equal(git(root, "--git-dir", remote, "rev-parse", "braid-requests"), before, "no refusal wrote the record");
+  assert.equal(git(root, "--git-dir", remote, "rev-parse", "braid-records"), before, "no refusal wrote the record");
   // A started item can be dropped; it reads Dropped and leaves braid list.
   const dropped = await moves.dropCommand(root, ["2", "--why", "replaced by 0005", "--thread", "mcp:t"], D);
-  assert.match(dropped.stdout, /^0002: Working → Dropped, recorded on braid-requests\./);
+  assert.match(dropped.stdout, /^0002: Working → Dropped, recorded on braid-records\./);
   const event = life.loadLifecycle(root).get("0002")?.events.at(-1);
   assert.deepEqual([event?.kind, event?.why], ["dropped", "replaced by 0005"]);
   assert.equal(status("0002"), undefined, "a dropped braid is left out of braid list");
@@ -155,11 +155,11 @@ test("braid backlog and braid drop record their event, the item reads the new st
 test("the why of a drop is public: a local path, a user's home or a host is refused", async () => {
   const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Planned") });
   for (const why of [`see ${join(root, "notes.txt")}`, "see C:\\Users\\someone\\x.md", "on /home/someone/work", "copied from build-box:/home/x"]) {
-    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], D), /--why would be published on braid-requests and name a local path \(.+\): write a path relative to the repository .*; nothing was recorded/, why);
+    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], D), /--why would be published on braid-records and name a local path \(.+\): write a path relative to the repository .*; nothing was recorded/, why);
   }
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], D), /--why must be one line/);
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], D), /--why is 301 characters/);
-  assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
+  assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-records"]).status, 1, "nothing recorded");
   // A route or a URL is no local path.
   await moves.dropCommand(root, ["0001", "--why", "superseded: see https://example.com/a/b and /api/v1"], D);
 });
@@ -180,7 +180,7 @@ test("braid drop --undo returns a dropped item to Backlog; braid list --dropped 
   assert.match(list, /^ {2}0001\/A {2}Planned/m);
   assert.match(list, /\nDropped: 3 \(braid list --dropped\)\n/);
   const undo = await moves.dropCommand(root, ["0002", "--undo"], D);
-  assert.match(undo.stdout, /^0002: Dropped → Backlog, recorded on braid-requests\. The brief catches up at the next commit on its branch: braid edit 0002 --status Backlog\n$/);
+  assert.match(undo.stdout, /^0002: Dropped → Backlog, recorded on braid-records\. The brief catches up at the next commit on its branch: braid edit 0002 --status Backlog\n$/);
   assert.equal(lists.listDropped(root, noGh), "0001/B  Title 0001/B\n  why: folded into 0001/A\n0003  Title 0003\n  why: no reason recorded\n");
   assert.match(lists.listBraids(root, noGh), /^0002 {2}Backlog {2}Title 0002$/m);
   await moves.dropCommand(root, ["0003", "--undo"], D);
@@ -195,8 +195,8 @@ test("braid check names a brief whose stored status is behind its record; braid 
   const warned = check.checkBraids(root, { record: true });
   assert.deepEqual(warned.errors, []);
   assert.deepEqual(warned.warnings, [
-    "braids/0001-a/brief.md: status Planned is behind the record on braid-requests, where 0001 reads Dropped (braid edit 0001 --status Dropped)",
-    "braids/0002-b/brief.md: status Planned is behind the record on braid-requests, where 0002 reads Backlog (braid edit 0002 --status Backlog)",
+    "braids/0001-a/brief.md: status Planned is behind the record on braid-records, where 0001 reads Dropped (braid edit 0001 --status Dropped)",
+    "braids/0002-b/brief.md: status Planned is behind the record on braid-records, where 0002 reads Backlog (braid edit 0002 --status Backlog)",
   ]);
   assert.deepEqual(check.checkBraids(root).warnings, [], "the board's check doesn't read the record");
   // Catching up writes only the brief: the record already says so.
@@ -204,12 +204,12 @@ test("braid check names a brief whose stored status is behind its record; braid 
   assert.equal(edit.editItem(root, ["0002", "--status", "Backlog"]).stdout, "Updated 0002\n");
   assert.deepEqual(check.checkBraids(root, { record: true }).warnings, []);
   // Planning a backlogged item records `planned` too, so the record doesn't keep it in the backlog.
-  assert.equal(edit.editItem(root, ["0002", "--status", "Planned"]).stdout, "Updated 0002; recorded Planned on braid-requests\n");
+  assert.equal(edit.editItem(root, ["0002", "--status", "Planned"]).stdout, "Updated 0002; recorded Planned on braid-records\n");
   assert.equal(life.loadLifecycle(root).get("0002")?.events.at(-1)?.kind, "planned");
   assert.deepEqual(check.checkBraids(root, { record: true }).warnings, []);
   assert.match(lists.listBraids(root, noGh), /^0002 {2}Planned/m);
   // What the record would read otherwise is refused with the command that moves it.
-  assert.throws(() => edit.editItem(root, ["0001", "--status", "Working"]), /0001 reads Dropped on the record \(braid-requests\), so --status Working wouldn't show: braid drop 0001 --undo first; nothing changed/);
+  assert.throws(() => edit.editItem(root, ["0001", "--status", "Working"]), /0001 reads Dropped on the record \(braid-records\), so --status Working wouldn't show: braid drop 0001 --undo first; nothing changed/);
   assert.throws(() => edit.editItem(root, ["0002", "--status", "Dropped"]), /drop it with braid drop 0002 --why "<reason>"/);
   assert.match(readFileSync(join(root, "braids/0001-a/brief.md"), "utf8"), /^status: Dropped$/m, "a refused edit writes nothing");
 });
@@ -235,7 +235,7 @@ test("braid drop refuses an item with a running agent or an open PR, naming them
   const t3Down = (): Promise<{ status: number; stdout: string; stderr: string }> => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is down" });
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "not needed"], { gh: () => ok([]), t3: t3Down }), /0001 can't be checked for work under way: T3 could not be read.*--force; nothing was recorded/);
   await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "not needed"], openPr), /0002 has work under way: PR #7 of 0002 is open\. Stop it first, or drop it anyway with --force/);
-  assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
+  assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-records"]).status, 1, "nothing recorded");
   assert.match((await moves.dropCommand(root, ["0001", "--why", "not needed", "--force"], { gh: noGh, t3: t3Down })).stdout, /^0001: Working → Dropped/);
   assert.match((await moves.dropCommand(root, ["0002", "--why", "not needed", "--force"], openPr)).stdout, /^0002: Working → Dropped/);
   await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo", "--force"], D), /usage: braid drop/);

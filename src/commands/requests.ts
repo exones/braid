@@ -782,7 +782,7 @@ function waitEnding(root: string, r: Request, text: string | undefined, opts: Re
 
 /**
  * `braid answer`: records the answer on the request record, with who answered (`--from`, the user by
- * default; a wait: `waitEnding`) and the PM's reason. It writes only to braid-requests, never to a braid branch, so a PR head stays
+ * default; a wait: `waitEnding`) and the PM's reason. It writes only to braid-records, never to a braid branch, so a PR head stays
  * where it was. `--log` is the old name of `--file`.
  */
 export function answerCommand(root: string, _cwd: string, args: readonly string[], opts: RequestOptions = {}): string {

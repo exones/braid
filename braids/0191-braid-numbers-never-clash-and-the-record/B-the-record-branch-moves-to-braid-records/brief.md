@@ -81,3 +81,11 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
   Proof: the CI runs of the PR's head, linked in report.md, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `BranchSpec.old`: the earlier name, set only on `REQUESTS`. One fetch asks for both names by the pattern `braid-re*s`; the one `for-each-ref` that names the tips also counts the old tips against the new ones (`%(ahead-behind:<sha>)`, the shas from the ref files), so "nothing to take in" costs no process.
+2. Reads (`currentFilesG`) lay late commits on top, with the record's own merge; `tipsKey` puts them in every cache key.
+3. Writes: `baseG` is the one place that looks at the old branch. The base is the old tip when there is no new branch, else `rebaseG`'s with each late tip merged in (`takeInG`). `rebaseG` replays only the new branch's own commits (`--first-parent`) and takes in again what a local merge had taken in.
+4. The name in `src/`, `scripts/`, tests and docs; `braid new` prints `reservedElsewhere` from the record it read for its last line.
+5. Proof: `test/record-move.test.ts` (the move, writes around it with the bad case, going back, no write to the old branch), the process counts of 0097/C repeated on a moved project, the fixture of `process-budget.test.ts` moved too. CI on the draft PR.

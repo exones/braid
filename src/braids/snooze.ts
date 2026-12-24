@@ -2,7 +2,7 @@
 // so the server, the CLI and the page share it: the file format, its merge, the one rule that says whether a request is snoozed
 // now, and the times the menu offers. The record's reads and writes are in src/braids/snoozes.ts.
 //
-// One JSON file per question (`snoozes/<code>.json`) or programme (`snoozes/pm-<slug>.json`) on `braid-requests`, beside the holds:
+// One JSON file per question (`snoozes/<code>.json`) or programme (`snoozes/pm-<slug>.json`) on `braid-records`, beside the holds:
 // its `events` list only grows. A user's event snoozes until a time, or (`until: null`) brings it back; the board's `told` event
 // records that it told a thread about one snooze. Whether a snooze is over is read from the clock at each read: nothing runs then.
 

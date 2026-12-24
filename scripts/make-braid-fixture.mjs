@@ -6,7 +6,7 @@
 // The result is a clone (`<folder>/repo`) of a local bare repository (`<folder>/origin.git`, the clone's `origin`),
 // so `origin/*` branches exist as in a real project. Scale 1 holds: 450 braids (about half with 2 to 6 strands),
 // logs and reports, 1500 entries on `braid-inbox` (500 ideas, 1000 leftovers), about 1000 request records and 560
-// lifecycle records on `braid-requests`, and braid 0150 with six strands on their own branches with a history each
+// lifecycle records on `braid-records`, and braid 0150 with six strands on their own branches with a history each
 // (the item `braid status 0150` reads the most). `--scale 0.05` makes a small one for the CI process-budget test.
 // Everything is written through one `git fast-import`, so the same seed gives the same commit ids.
 import { spawnSync } from "node:child_process";
@@ -194,7 +194,7 @@ export function generateFixtureStream(options = {}) {
   for (let i = 0; i < leftoverCount; i++) entry("leftovers", i);
   commit("refs/heads/braid-inbox", "chore: the fixture's inbox", inboxFiles);
 
-  // ---- braid-requests: request records and lifecycle records.
+  // ---- braid-records: request records and lifecycle records. The record as it was before it moved (0191/B) stays on braid-requests.
   const reqFiles = [];
   const seen = new Set();
   for (let i = 0; i < requestCount; i++) {
@@ -214,6 +214,7 @@ export function generateFixtureStream(options = {}) {
     }
   }
   commit("refs/heads/braid-requests", "chore: the fixture's request records", reqFiles);
+  commit("refs/heads/braid-records", "chore: the first record written after the move", reqFiles.slice(0, 1).map(([file, text]) => [file, `${text}\n`]), `:${lastOf.get("refs/heads/braid-requests")}`);
 
   out.push("done\n");
   return out.map((p) => (typeof p === "string" ? p : p)).join("");

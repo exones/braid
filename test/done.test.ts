@@ -13,7 +13,7 @@ const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { reco
 
 /** The lifecycle file of an item on the remote record branch, parsed; null when there is none. */
 const lifecycleOf = (w: ReturnType<typeof world>, id: string): { id: string; events: { kind: string; head?: string; review?: string; thread?: string | null; pr?: number; merge?: string | null }[] } | null => {
-  const r = spawnSync("git", ["--git-dir", w.remote, "show", `braid-requests:lifecycle/${id.replace("/", "-")}.json`], { encoding: "utf8" });
+  const r = spawnSync("git", ["--git-dir", w.remote, "show", `braid-records:lifecycle/${id.replace("/", "-")}.json`], { encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : null;
 };
 
@@ -27,7 +27,7 @@ test("a story's open PR is accepted with an event on the record branch; its head
   const life = lifecycleOf(w, "0002");
   assert.equal(life?.id, "0002");
   assert.deepEqual(life?.events.map((e) => [e.kind, e.head, e.review, e.thread]), [["accepted", head, "https://x/6#c", "mcp:launch:abcdef0123"]]);
-  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0002 accepted");
+  assert.equal(git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "braid-records"), "docs(record): 0002 accepted");
   assert.equal(w.merges.length, 0);
   // Again at the same head: nothing new is recorded.
   assert.match(await acceptCommand(w.root, ["0002", "--head", head], w.opts), /0002 is already accepted at [0-9a-f]{40}\n/);

@@ -1,6 +1,6 @@
 // 0162/E: the board's lane moves. Each action (queue, unqueue, order, backlog, drop, undrop) runs the command of its name on a
 // temporary repository: the queue is one commit to pm/<slug> (changing only the queue lines), a backlog or drop is an event on
-// braid-requests, and a refusal or a failed write is a message with nothing changed, so the page puts the card back.
+// braid-records, and a refusal or a failed write is a message with nothing changed, so the page puts the card back.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -126,7 +126,7 @@ test("backlog moves a Planned braid to Backlog, drop needs a why, undrop moves i
   const p = programme();
   const a = act(p);
   const b = (await a["backlog"](body({ id: "0005" }))) as any;
-  assert.match(b.text, /^0005: Planned → Backlog, recorded on braid-requests/);
+  assert.match(b.text, /^0005: Planned → Backlog, recorded on braid-records/);
   await assert.rejects(() => Promise.resolve(a["backlog"](body({ id: "0005" }))), /already in the backlog/);
   await assert.rejects(() => a["drop"](body({ id: "0004", why: "  " })), /--why must say why/);
   await assert.rejects(() => a["drop"](body({ id: "0004", why: "line one\nline two" })), /one line/);
@@ -145,7 +145,7 @@ test("a Drop whose reason names a private detail is refused in the page's words,
   try {
     const before = git(p.w.root, "for-each-ref", "--format=%(refname) %(objectname)");
     await assert.rejects(async () => act(p)["drop"](body({ id: "0004", why: "robinvale does it by hand", force: true })), (e: Error) => {
-      assert.equal(e.message, `the reason would be published on braid-requests and name this machine's user or host name (robinvale): write "the user" or "the PC" instead; nothing was recorded`);
+      assert.equal(e.message, `the reason would be published on braid-records and name this machine's user or host name (robinvale): write "the user" or "the PC" instead; nothing was recorded`);
       return true;
     });
     assert.equal(git(p.w.root, "for-each-ref", "--format=%(refname) %(objectname)"), before);

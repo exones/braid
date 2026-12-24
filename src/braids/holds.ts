@@ -1,8 +1,8 @@
 // Holds (docs/cli.md "Holds"): who may not work, and why. Three things hold a braid (0180), and `holdsOf` is the one reader of them:
-// - a hold of its own: one record on `braid-requests` (src/braids/holdrecord.ts), through the pauses store's view (src/braids/pauses.ts);
+// - a hold of its own: one record on `braid-records` (src/braids/holdrecord.ts), through the pauses store's view (src/braids/pauses.ts);
 // - its programme's hold: the `hold:` line of the plan on `pm/<slug>`, one switch over every open braid of it, later ones and a sprinter's
 //   too, with nothing written on them (written by src/board/switch.ts);
-// - Hold all: one switch over every open braid, `holds/all.json` on `braid-requests`.
+// - Hold all: one switch over every open braid, `holds/all.json` on `braid-records`.
 // A braid may be let run despite a switch that stays on (a `despite` release in its own file, later than the switch's hold). What can't
 // be read is held. Everything that must honour a hold (the lanes, the limit pause and resume, the nudge, the reminders, the wake, the
 // take, `braid start`, `launch` and `accept`) reads it here. Before 0180 a programme's hold was one record per braid, tagged with the

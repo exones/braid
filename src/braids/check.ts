@@ -2,7 +2,8 @@ import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
 import { parseBrief, type Status } from "./brief.js";
-import { doneOn, lastMove, loadLifecycle, statusOf } from "./lifecycle.js";
+import { doneOn, lastMove, loadLifecycle, statusOf, type Lifecycle } from "./lifecycle.js";
+import { REQUESTS_BRANCH } from "./requests.js";
 import { checkedFrom, evidenceFrom, impactCheckedFrom, impactProblem, isChecked, isImpactChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
 import { BRAID_FOLDER, fsTree, STRAND_FOLDER, type WorkingFiles } from "./store.js";
@@ -82,7 +83,7 @@ function relatedWarnings(root: string, all: readonly Checked[]): string[] {
  * Validates every brief under `<root>/braids`, like `loadBraids` but without stopping
  * at the first problem. A missing `braids/` folder is a clean result. `tree` is where the
  * files are read from; `related: false` leaves out the `related` warnings, which read every branch; `record: true` adds
- * the briefs behind their record (`behindRecord`), which reads `braid-requests` (`braid check` does; the board reads the record itself),
+ * the briefs behind their record (`behindRecord`), which reads `braid-records` (`braid check` does; the board reads the record itself),
  * and a stored Done of a started item the record has no Done for (`doneNotCarried`). Offline: no GitHub.
  */
 export function checkBraids(
@@ -150,11 +151,11 @@ export function checkBraids(
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...(record ? reservedElsewhere(root, folders) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...(record ? reservedElsewhere(loadLifecycle(root), folders) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
 }
 
 /**
- * A brief whose stored status is behind its record (0162/A): its last move on `braid-requests` (`braid backlog`,
+ * A brief whose stored status is behind its record (0162/A): its last move on `braid-records` (`braid backlog`,
  * `braid drop` and its undo, `braid edit --status`) reads another status. A warning: the record wins wherever the item
  * is read, and the brief catches up at the next commit on its branch. A `started` event isn't such a move.
  */
@@ -167,7 +168,7 @@ function behindRecord(root: string, briefs: readonly Checked[]): string[] {
       return [];
     }
     const reads = statusOf(status, l, null).status;
-    return reads === status ? [] : [`${name}: status ${status} is behind the record on braid-requests, where ${id} reads ${reads} (braid edit ${id} --status ${reads})`];
+    return reads === status ? [] : [`${name}: status ${status} is behind the record on ${REQUESTS_BRANCH}, where ${id} reads ${reads} (braid edit ${id} --status ${reads})`];
   });
 }
 
@@ -184,20 +185,19 @@ function doneNotCarried(root: string, briefs: readonly Checked[]): string[] {
     if (status !== "Done" || doneOn(l) || !(l?.events.some((e) => e.kind === "started") ?? false)) {
       return [];
     }
-    return [`${name}: status Done, but the record on braid-requests has no Done for ${id}: if its PR merged, braid edit ${id} --status Done records it; a finished item without a merge is dropped (braid drop ${id} --why "<reason>")`];
+    return [`${name}: status Done, but the record on ${REQUESTS_BRANCH} has no Done for ${id}: if its PR merged, braid edit ${id} --status Done records it; a finished item without a merge is dropped (braid drop ${id} --why "<reason>")`];
   });
 }
 
 /**
  * A braid folder whose number `braid new` reserved for another folder (0191/A): it was taken without a reservation (offline, `--no-fetch`),
- * and someone else got the same number. A number with no reservation, as all from before 0191, isn't judged.
+ * and someone else got the same number. `braid check` and the next `braid new` say so. A number with no reservation, as all from before 0191, isn't judged.
  */
-function reservedElsewhere(root: string, folders: readonly string[]): string[] {
-  const life = loadLifecycle(root);
+export function reservedElsewhere(life: ReadonlyMap<string, Lifecycle>, folders: readonly string[]): string[] {
   return folders.flatMap((folder) => {
     const number = folder.slice(0, 4);
     const holders = (life.get(number)?.events ?? []).flatMap((e) => (e.kind === "reserved" ? [e.folder] : []));
-    return holders.length === 0 || holders.includes(folder) ? [] : [`braids/${folder}: braid number ${number} is reserved on braid-requests for ${holders.join(", ")}: one of the two needs another number before both merge`];
+    return holders.length === 0 || holders.includes(folder) ? [] : [`braids/${folder}: braid number ${number} is reserved on ${REQUESTS_BRANCH} for ${holders.join(", ")}: one of the two needs another number before both merge`];
   });
 }
 

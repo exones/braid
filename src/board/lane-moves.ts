@@ -1,6 +1,6 @@
 // The board's lane moves (0162/E): Queue, Unqueue, the line's order (drag and drop), To backlog, Drop and Undo drop. Each runs the
 // command of the same name (src/commands/queue.ts, moves.ts), so a drop on the page and the command on a terminal make the same
-// change by the same code: one commit to `pm/<slug>` for the queue, an event on `braid-requests` for a backlog, drop or undo. A
+// change by the same code: one commit to `pm/<slug>` for the queue, an event on `braid-records` for a backlog, drop or undo. A
 // refusal, or a write that can't be made (no network, a tip that kept moving), comes back as a message the page shows; nothing
 // changed then, so the page puts the card back.
 import type { Action } from "../commands/board.js";

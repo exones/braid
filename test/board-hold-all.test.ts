@@ -403,10 +403,10 @@ test("a hold's `sending` left by a board that stopped mid-send, or by a holder t
   let root = project();
   let t3 = snapshot("a", ["co-a", "work-a"]);
   await press(root, t3, { all: true, words: "stop" });
-  // What the board did for a hold is kept on the machine, beside the hold record on braid-requests (0162/C).
+  // What the board did for a hold is kept on the machine, beside the hold record on braid-records (0162/C).
   const stuck = { targets: [{ thread: "co-a", kind: "coordinator", item: "0061" }, { thread: "work-a", kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "pausing", answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: null, sending: true } };
   // It belongs to the hold's run: the time of its first event on the record branch.
-  const run = JSON.parse(spawnSync("git", ["show", "braid-requests:holds/0061.json"], { cwd: root, encoding: "utf8" }).stdout).events[0].at;
+  const run = JSON.parse(spawnSync("git", ["show", "braid-records:holds/0061.json"], { cwd: root, encoding: "utf8" }).stdout).events[0].at;
   writeFileSync(deliveryFile(root), JSON.stringify({ "0061": { ...stuck, run } }));
   t3 = snapshot("a", []);
   assert.notEqual((await boardOf(root, t3, later(1))).holdAll.on.state, "held");
@@ -626,7 +626,7 @@ test("an unreadable hold file: Go, Go all, the resumes and Hold all refuse and c
   for (const bad of ["[{ not json", '{"a":1}', '[{"braid":"0061","provider":"x"}]']) {
     const root = project();
     holdAll(root, ["0061"], { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
-    // The hold is on braid-requests (0162/C); an unreadable .braid/pauses.json still makes every hold unknown.
+    // The hold is on braid-records (0162/C); an unreadable .braid/pauses.json still makes every hold unknown.
     const good = existsSync(pausesFile(root)) ? readFileSync(pausesFile(root), "utf8") : "[]";
     writeFileSync(pausesFile(root), bad);
     assert.equal(knownPauses(root).pauses, null);
@@ -996,7 +996,7 @@ test("a failed read of the holds right after a release in another process is rea
   const root = held61();
   const { primeHolds: real } = await load("../dist/braids/holdrecord.js");
   let fail = false;
-  const ref = join(root, ".git", "refs", "heads", "braid-requests");
+  const ref = join(root, ".git", "refs", "heads", "braid-records");
   const prime = async (r: string): Promise<void> => {
     if (!fail) {
       return real(r);

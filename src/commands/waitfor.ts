@@ -1,7 +1,7 @@
 // `braid wait` (0162/B, 0171): the mid-way wait, one verb for its three cases. `--for pm` (the PM's go, a slot) puts the braid in its
 // programme's line (0171, decision 6): it leaves Working and takes no slot. `--for <braid>` (another braid: what `braid ask <n> --to
 // <braid> --done-when braid:<braid>` writes) and `--until <time>` (a time: what `braid ask <n> --to self --done-when time:<iso>` writes)
-// are real waits: the braid stays Working, takes its slot, and the board's card says what on; each is one record on `braid-requests`.
+// are real waits: the braid stays Working, takes its slot, and the board's card says what on; each is one record on `braid-records`.
 // `braid wait <n> --lift` ends a wait for the PM's go recorded before 0171; `braid wait` alone lists the open waits.
 // `braid wait <n>` with none of these flags is the braid-branch CI wait, now `braid ci <n>` (src/commands/wait.ts).
 import { loadRequests } from "../braids/requests.js";
