@@ -337,7 +337,7 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
     `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
     ...(out.text === undefined ? [] : [out.text]),
     ...unreachedLines(out),
-    ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
+    ...gone.flatMap(limitStays),
   ];
   return noGo(out, `${lines.join("\n")}\n`);
 }
@@ -476,7 +476,12 @@ async function releaseClaimed(root: string, braid: string, only: boolean, option
   const run = options.t3 ?? runT3;
   const t3 = await snapshot(root, options);
   const sent = await sendGo(run, root, [gone], null, t3.status.state === "ok" ? t3 : undefined, null, null, [], stillHeld(root, [gone], readPlansSync(root), now), options.gh, false, only ? [] : placed);
-  return noGo(sent, `${said}${sentLines(sent)}`);
+  return noGo(sent, `${said}${sentLines(sent)}${limitStays(gone).map((l) => `${l}\n`).join("")}`);
+}
+
+/** A release leaves the usage-limit pause that was under the hold; its line says so. */
+function limitStays(p: Pause): string[] {
+  return p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`];
 }
 
 /** What a go sent: where the braids stand in the line, how many threads were told, who stays held and who couldn't be reached. */
