@@ -42,6 +42,7 @@ import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRun
 import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
+import { signedSend } from "../board/signed-send.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
 import { tidier } from "../board/tidy.js";
 import { sweeper } from "../board/sweep.js";
@@ -1808,7 +1809,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
   const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
   const queue = queuesWhile(() => (signedIn?.client() ?? null) !== null, queues);
-  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
+  const notices = noticeGate(t3, { clicked: signedSend(() => signedIn?.client() ?? null, t3), warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const worklist = run.worklist ?? (run.t3 === undefined ? { store: worklistStore(), runs: t3RunsSource } : null);
   const swamped = worklist === null ? undefined : (thread: string): string | null => {
     const view = queue();
