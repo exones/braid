@@ -3,6 +3,7 @@
 // file's lock, so what opens after a look is told by a message of its own.
 import { factsIn, holdsOf, programmeHold } from "../braids/holds.js";
 import { readablePauses } from "../braids/pauses.js";
+import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
 import { inState, messagesIn, openNews, parseThreshold, readThreshold, thresholdFile, worklistStore, writeThreshold, type Entry, type Worklist, type WorklistStore } from "../board/worklist.js";
 import { stable } from "../usage/t3db.js";
@@ -45,6 +46,15 @@ function heldNow(root: string, who: NonNullable<Worklist["who"]>, now: Date): bo
     }
     const facts = factsIn(root, []);
     return facts.all !== null || programmeHold(who.who, pauses, plans, facts, now) !== null;
+  } catch {
+    return null;
+  }
+}
+
+/** The running programme this thread is the PM of; null when none, or the plans can't be read. */
+export function programmeOfPm(root: string, thread: string): string | null {
+  try {
+    return readPlansSync(root).find((r) => planRuns(r.plan) && r.plan.thread !== null && stable(r.plan.thread) === stable(thread))?.slug ?? null;
   } catch {
     return null;
   }
@@ -162,7 +172,8 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
       marked = open.length;
       return open.map((e) => ({ kind: "state", run: e.run, state: "done", at }));
     });
-    return `${count(marked, "entry").replace("entrys", "entries")} marked done; ${inState(list, "open").length} still open\n`;
+    const news = openNews(list).length;
+    return `${count(marked, "entry").replace("entrys", "entries")} marked done; ${messagesIn(list, "open").length} still open${news === 0 ? "" : `, ${news} news`}\n`;
   }
   const first = store.read(thread);
   if (positionals.length > 0) {
@@ -185,7 +196,10 @@ export function worklistCommand(root: string, args: readonly string[], o: Workli
   for (const e of open.filter((x) => !x.restored)) {
     taken.set(e.taken, (taken.get(e.taken) ?? 0) + 1);
   }
-  const held = list.who === null ? false : (o.held ?? heldNow)(root, list.who, now);
+  // A list that holds only news has no note of the board's to say whose it is.
+  const slug = list.who === null && news.length > 0 ? programmeOfPm(root, thread) : null;
+  const who = list.who ?? (slug === null ? null : { role: "pm" as const, who: slug });
+  const held = who === null ? false : (o.held ?? heldNow)(root, who, now);
   const lines = [
     `${stamp(now)}: ${open.length} open${news.length === 0 ? "" : `, ${news.length} news`}`,
     ...(taken.size === 0 ? [] : [`Taken from the queue: ${[...taken].sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => `${n} at ${when(t)}`).join(", ")}`]),

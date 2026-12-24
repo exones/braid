@@ -8,6 +8,7 @@ import { t3QueueSource, waitingIn, type QueueSource } from "../usage/t3queue.js"
 import { parse } from "./args.js";
 import { str } from "./edit.js";
 import { hostThread, pmOfBraid } from "./requests.js";
+import { programmeOfPm } from "./worklist.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 
 const USAGE = "usage: braid news <braid> <text> | braid news <braid> --file <path>|-";
@@ -43,5 +44,6 @@ export function newsCommand(root: string, cwd: string, args: readonly string[], 
   const list = store.changeNow(pm, (had) => newsLines(had, { thread, braid, about: braid, text }, now));
   const view = (o.queue ?? t3QueueSource())();
   const work = openWork(list, waitingIn(view, pm), now);
-  return `News of ${braid} left in the PM's worklist; nobody is woken. The PM has ${workText(work, now)}${view === null ? " (its queue couldn't be read)" : ""}, and ${openNews(list).length} news.\n`;
+  const untold = programmeOfPm(root, pm) === null ? " No running programme here names that thread as its PM, so the board may not tell it: it sees the news when it next runs braid worklist." : "";
+  return `News of ${braid} left in the PM's worklist; nobody is woken. The PM has ${workText(work, now)}${view === null ? " (its queue couldn't be read)" : ""}, and ${openNews(list).length} news.${untold}\n`;
 }

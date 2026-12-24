@@ -41,7 +41,7 @@ function fakeT3() {
   const add = (run: string, message: Record<string, unknown>, o: { minute?: number; position?: number; run?: Record<string, unknown> } = {}) => {
     n += 1;
     db.prepare("INSERT INTO orchestration_v2_projection_runs VALUES (?, ?, ?, 'queued', ?, ?)").run(run, TH, n, at(o.minute ?? 0).toISOString(), JSON.stringify({ userMessageId: `m-${run}`, queuePosition: o.position ?? n * 10, explicitQueue: true, startedAt: null, ...o.run }));
-    db.prepare("INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?)").run(`m-${run}`, TH, JSON.stringify({ attachments: [], ...message }));
+    db.prepare("INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?)").run(`m-${run}`, TH, JSON.stringify({ attachments: [], creationSource: "mcp", role: "user", streaming: false, ...message }));
   };
   const agent = (run: string, o: Parameters<typeof add>[2] = {}, more: Record<string, unknown> = {}) => add(run, { createdBy: "agent", senderThreadId: "mcp:sender", text: `state of ${run}`, ...more }, o);
   const status = (run: string): string => (db.prepare("SELECT status FROM orchestration_v2_projection_runs WHERE run_id = ?").get(run) as any).status;
@@ -157,7 +157,7 @@ test("above the threshold every plain agent's message is in the file and gone fr
   accounted(t3, b, ids(12));
   assert.equal(b.store.read(TH).entries.get("a3").text, "state of a3");
   assert.equal(notes(t3).length, 1);
-  assert.ok(b.warns.some((w) => w.includes("stays in the queue")));
+  assert.ok(b.warns.some((w) => w.includes("stays in the queue and wasn't moved to the worklist")));
   await b.refresh(2);
   assert.equal(t3.sends(), 1, "nothing more is sent");
 });
@@ -929,7 +929,7 @@ test("braid news: one open entry per braid, the newest; two braids leave two; no
   const run = (...args: string[]) => newsCommand(w.root, w.root, args, { store, env: {}, queue: () => null });
   const out: string = run("0001", "made-up: first");
   run("0001", "made-up: second");
-  assert.match(out, /nobody is woken\. The PM has 0 open, .*and 1 news\./);
+  assert.match(out, /nobody is woken\. The PM has 0 open, .*and 1 news\. No running programme here names that thread/);
   assert.deepEqual(texts(store.read(TH)), ["made-up: second"]);
   leave(store, "0002", "0002", 0, "made-up: other braid");
   assert.deepEqual(texts(store.read(TH)), ["made-up: other braid", "made-up: second"]);
@@ -1018,6 +1018,13 @@ test("the board's next message to the thread ends with the news, which then gets
 
 test("a message of the board's that carries the user's answer passes the worklist messages, and no other of the board's", async () => {
   for (const note of [W.WORKLIST_MESSAGE, W.NEWS_MESSAGE]) {
+    // The last case: ten agents' messages, so no sweep, the worklist message, then the answer passed on by the board.
+    const t10 = fakeT3();
+    ids(10).forEach((r) => t10.agent(r));
+    t10.add("note", { createdBy: "agent", text: note });
+    t10.add("wake", { createdBy: "agent", text: "Wake: a-b-1234 answered by the user: yes. Recap it in one line, then act." });
+    await userFirst(() => t10.client, t10.view)({ root: "r", good: good() }, T0, () => {});
+    assert.deepEqual(t10.waiting(), ["wake", ...ids(10), "note"]);
     for (const pause of [false, true]) {
       const t3 = fakeT3();
       if (pause) {
@@ -1109,4 +1116,137 @@ test("the user's answer to a request the PM only forwarded is news for the PM; a
     assert.equal(/answered by the user: Half-up \(the asker coord-thread-1111 has it too\)/.test(texts(store.read(TH)).join()), news, kind);
     assert.ok(Rec.answerWoken(Rec.loadRecord(w.root).requests[0], "follower"), kind);
   }
+});
+
+test("only what is positively an agent's plain message is moved: each field missing or unknown keeps it in the queue", async () => {
+  const t3 = fakeT3();
+  const odd: [string, Record<string, unknown>, Record<string, unknown>?][] = [
+    ["no-writer", { createdBy: undefined }],
+    ["robot", { createdBy: "robot" }],
+    ["system", { createdBy: "system" }],
+    ["no-source", { creationSource: undefined }],
+    ["web", { creationSource: "web" }],
+    ["provider", { creationSource: "provider" }],
+    ["no-role", { role: undefined }],
+    ["assistant", { role: "assistant" }],
+    ["no-streaming", { streaming: undefined }],
+    ["streaming", { streaming: true }],
+    ["held", {}, { queueHeld: true }],
+    ["held-unknown", {}, { queueHeld: "yes" }],
+    ["explicit-unknown", {}, { explicitQueue: "no" }],
+  ];
+  odd.forEach(([run, message, more]) => t3.agent(run, more === undefined ? {} : { run: more }, message));
+  ids(11).forEach((r) => t3.agent(r));
+  t3.agent("not-held", { run: { queueHeld: false, explicitQueue: undefined } });
+  const b = boardOver(t3);
+  await b.refresh(0);
+  assert.deepEqual(Object.keys(b.states()).sort(), [...ids(11), "not-held"].sort());
+  assert.deepEqual(odd.map(([run]) => t3.status(run)), odd.map(() => "queued"));
+});
+
+test("two notices of one send about the same request both stay through a later edit; a later one about it replaces them", async () => {
+  const t3 = fakeT3();
+  let said: any = null;
+  const run = async (_root: string, args: readonly string[], input?: string) => {
+    const out = await t3.client.callTool("t3_thread_send", { threadId: args[2], message: input ?? args[3] });
+    return { status: 0, stdout: JSON.stringify(out), stderr: "" };
+  };
+  const gate = noticeGate(run, { flushAfterMs: 0, windowMs: 0, queue: { view: t3.view, mcp: () => t3.client, memory: { read: () => said, write: (_r: string, _t: string, m: any) => void (said = m) } } });
+  const tell = async (min: number, ...notices: [string, string][]) => {
+    for (const [about, text] of notices) {
+      await gate.run("r", ["thread", "send", TH, text], undefined, { about });
+    }
+    await gate.flush(at(min));
+  };
+  const waitingText = () => t3.view().get(TH).messages[0].text;
+  await tell(1, ["q-1", "first"], ["q-1", "second"]);
+  await tell(2, ["q-2", "unrelated"]);
+  assert.equal(waitingText(), "first\nsecond\nunrelated");
+  await tell(3, ["q-1", "newer"]);
+  assert.equal(waitingText(), "unrelated\nnewer");
+});
+
+test("two projects: the page's answer for the first still reaches its PM as news after the second was refreshed; a thread nobody watches gets the message, not on its way", async () => {
+  const store = newStore();
+  const news = newsBox(store, () => true);
+  await news.watch({ root: "first", good: pmGood() }, T0, () => {});
+  await news.watch({ root: "second", good: { ...pmGood(), board: { braids: [], programmes: [{ slug: "other", thread: "mcp:other-pm", section: "running", braids: [], branch: "pm/other" }] } } }, T0, () => {});
+  const sent: string[] = [];
+  const gate = noticeGate(async (_root: string, args: readonly string[]) => (sent.push(args[2] as string), { status: 0, stdout: "", stderr: "" }), { news, flushAfterMs: 0 });
+  await gate.direct("r", ["thread", "send", TH, "an answer"], undefined, { news: { about: "x", braid: "0001" } });
+  assert.deepEqual([sent, texts(store.read(TH))], [[], ["an answer"]]);
+  let asked = 0;
+  await gate.run("r", ["thread", "send", "mcp:unwatched", "another"], undefined, { news: { about: "y", braid: "0001" }, check: { due: async () => (asked++, true), lost: () => {} } });
+  assert.equal(asked, 0, "its check, which counts it as on its way, is asked only at the send");
+});
+
+test("an answer the asking thread didn't get, and the PM's own answer the user changed, are messages to the PM", async () => {
+  for (const [why, states] of [["archived", new Map([["coord-thread-1111", "archived"]])], ["changed", new Map()]] as const) {
+    const w = pmWorld();
+    const store = newStore();
+    const g = await gateOver(store);
+    Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding rule?", "--thread", "coord-thread-1111", "--to", "pm"], w.opts);
+    const code = Rec.loadRecord(w.root).requests[0].code as string;
+    Cmd.forwardCommand(w.root, [code, "--note", "your call"]);
+    if (why === "changed") {
+      Cmd.answerCommand(w.root, w.root, [code, "Down.", "--from", "pm", "--reason", "made up"], { ...w.opts, env: {} });
+      await Cmd.answerOrChange(w.root, w.root, [code, "Half-up.", "--change"], { ...w.opts, env: {} });
+    } else {
+      Cmd.answerCommand(w.root, w.root, [code, "Half-up."], { ...w.opts, env: {} });
+    }
+    const good_ = { sig: { pauses: new Map() }, start: { main: "main", expected: null }, github: { status: { state: "ok" }, prs: new Map() }, t3: { states } };
+    await waker(g.run)({ root: w.root, good: good_ }, new Date(), () => {});
+    await g.gate.flush(new Date());
+    assert.ok(g.sent.some((s) => s.thread === TH), `${why}: ${JSON.stringify(g.sent)}`);
+    assert.deepEqual(texts(store.read(TH)), [], why);
+  }
+});
+
+test("no news message goes to a PM that is held, or stopped on a usage limit", async () => {
+  const pm = (hold: unknown, failures?: Map<string, unknown>): any => ({
+    board: { braids: [], programmes: [{ slug: "demo", thread: TH, section: "running", braids: [], branch: "pm/demo", hold, pmState: null, handling: [], asks: [], forwards: [] }] },
+    t3: { status: { state: "ok" }, threads: new Map(), states: new Map([[TH, "idle"]]), coordinators: new Map(), idleCoordinators: new Map() },
+    sig: { requests: new Map(), open: [], waits: [], ...(failures === undefined ? {} : { failures }) },
+  });
+  for (const stopped of [pm({ reason: "held" }), pm(null, new Map([[TH, { kind: "limit" }]]))]) {
+    const t3 = fakeT3();
+    const b = boardOver(t3);
+    leave(b.store, "0001", "0001", 0);
+    await b.refresh(200, stopped);
+    assert.equal(t3.sends(), 0);
+    await b.refresh(201, pm(null));
+    assert.equal(t3.sends(), 1);
+  }
+});
+
+test("a sweep that finds a news message waiting leaves one worklist message, which says nothing untrue of the moved ones", async () => {
+  const t3 = fakeT3();
+  const b = boardOver(t3);
+  leave(b.store, "0001", "0001", 0);
+  await b.refresh(121, good({ state: "idle" }));
+  ids(12).forEach((r) => t3.agent(r, { minute: 122 }));
+  await b.refresh(123);
+  assert.equal(notes(t3).length, 1);
+  assert.doesNotMatch(t3.view().get(TH).messages.find((m: any) => m.run === notes(t3)[0]).text, /needs no answer/);
+});
+
+test("braid worklist: done counts news apart, and a list of only news says that the thread is held", () => {
+  const w = world();
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "pm/demo", "origin/main");
+  mkdirSync(join(w.worker, "pm"), { recursive: true });
+  writeFileSync(join(w.worker, "pm/demo.md"), ["---", "programme: demo", "title: Demo", "goal: A demo programme", `thread: ${TH}`, "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "---", "", "# Demo", ""].join("\n"));
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(w.worker, "push", "-q", "origin", "pm/demo");
+  git(w.root, "fetch", "-q", "origin");
+  const store = newStore();
+  leave(store, "0001", "0001", 0);
+  leave(store, "0002", "0002", 0);
+  const held: string[] = [];
+  const list: string = worklistCommand(w.root, [], { store, env: OWN, held: (_r: string, who: any) => (held.push(`${who.role} ${who.who}`), true) });
+  assert.match(list, /This thread is held/);
+  assert.deepEqual(held, ["pm demo"]);
+  const [first] = W.openNews(store.read(TH));
+  assert.equal(worklistCommand(w.root, ["done", first.id], { store, env: OWN }), "1 entry marked done; 0 still open, 1 news\n");
 });

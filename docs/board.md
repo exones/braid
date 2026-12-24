@@ -135,6 +135,7 @@ When more agents' messages than the threshold (10) wait in a PM's or coordinator
 2. **Save.** Every message before it that may be moved is written to the file and flushed to disk. Nothing behind it is touched, whatever its time says.
 3. **Remove.** Those are cancelled in T3, at most 4 at once and 25 per refresh, the rest at the next refreshes. T3's database says what became of each: cancelled, so open in the file; started meanwhile, so the agent has it. A stop at any point loses nothing: a message is in the queue, with the agent, or in the file, for a moment in both.
 
+- **Only what is positively an agent's plain message is moved:** T3 gives `createdBy` `agent`, `creationSource` `mcp`, `role` `user`, not streaming and not held in its queue. A field that is missing or says anything else keeps the message in the queue.
 - **Never moved:** your own messages, the board's (its hold and release messages among them), helpers' reports, notifications, scheduled messages, and those with an attachment or a wanted output. One with a field braid doesn't know stays too, and the log names the field once.
 - **Moved** is only a plain text message that an agent's thread sent. That can be an agent's own message that says hold or Go: the worklist message and `braid worklist` therefore tell the reader to look for those first and follow the newest.
 - **One board at a time** sweeps a thread, under a lock of its own; another leaves the thread to a later refresh.
@@ -148,7 +149,9 @@ When more agents' messages than the threshold (10) wait in a PM's or coordinator
 - "a thread waits in T3" (the request is on the board for you);
 - your answer to a request the PM only forwarded, when the asking thread gets it. A handover's answer stays a message (it may be your merge). A changed autonomy line stays a message too: the PM has to act on it.
 
-The board leaves its own notices there only while it is signed in to T3, reads its database and watches that PM's thread; otherwise it sends them as before. Its next message to the thread ends with `and N news: braid worklist`. News that no such line named and the thread hasn't looked at for 2 hours gets one message of its own (`From the board: news that needs no answer waits in your worklist. …`), when the thread is idle, not held, paused or on a usage limit, and no worklist message waits. It counts as the worklist message, so at most two of the board's messages wait. News is not open work: it raises no alarm and no mark, and the threshold doesn't count it.
+The board leaves its own notices there only while it is signed in to T3, reads its database and watches that PM's thread; otherwise it sends them as before. Its next message to the thread ends with `and N news: braid worklist`. News that no such line named and the thread hasn't looked at for 2 hours gets one message of its own (`From the board: something waits for you in your worklist. …`), when the thread is idle, not held, paused or on a usage limit, and no worklist message waits. It counts as the worklist message, so at most two of the board's messages wait. News is not open work: it raises no alarm and no mark, and the threshold doesn't count it.
+
+After going back to an older braid, a worklist message that still waits names a command that version may not have: the text is in `~/.braid/worklists/`.
 
 The threshold is one setting for the machine, and `off` moves nothing ([the CLI](cli.md#the-worklist)); a sweep under way is still finished. The files: [the worklists](braids-format.md#the-worklists). Signed out of T3, or while its database can't be read, nothing is moved and what is open can still be read. The board asks T3's database for this as it does for the queues (`src/usage/t3queue.ts`, temporary, D0110.1).
 

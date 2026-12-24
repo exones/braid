@@ -467,8 +467,8 @@ const FIRST_LINE = "From the board: too many messages waited in your queue, so t
 export const WORKLIST_MESSAGE = `${FIRST_LINE}
 First look for a hold or a Go in what it lists and follow the newest. Then handle the rest, newest state per braid first, and end your turn; what comes later is for your next turn. An older message never overrules a newer one: before a merge or an answer, check the PR's head or the request as it is now. Mark what you dealt with: braid worklist done <ids>`;
 
-const NEWS_LINE = "From the board: news that needs no answer waits in your worklist. Run: braid worklist";
-/** The message for news alone, with the same instructions: it may be the one that stays when a sweep comes. */
+const NEWS_LINE = "From the board: something waits for you in your worklist. Run: braid worklist";
+/** The message for news, with the same instructions and true of moved messages too: it may be the one that stays when a sweep comes. */
 export const NEWS_MESSAGE = `${NEWS_LINE}${WORKLIST_MESSAGE.slice(FIRST_LINE.length)}`;
 
 /** Whether a text is one of the worklist messages'. */

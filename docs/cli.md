@@ -293,7 +293,7 @@ $ braid news 0042 "PR #7 is green; the review runs."
 News of 0042 left in the PM's worklist; nobody is woken. The PM has 3 open, 2 new and 1 done in the last hour, the oldest since 13:20, and 1 news.
 ```
 
-What needs an answer, a merge or a free slot stays a message or `braid ask`. When the PM hears of news: [the board](board.md#the-worklist). The text stays on this machine.
+When no running programme names the PM's thread, the command says that the board may not tell it: the news is then seen at its next `braid worklist`. What needs an answer, a merge or a free slot stays a message or `braid ask`. When the PM hears of news: [the board](board.md#the-worklist). The text stays on this machine.
 
 ## Snooze
 

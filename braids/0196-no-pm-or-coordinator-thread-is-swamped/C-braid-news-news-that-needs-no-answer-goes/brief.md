@@ -46,6 +46,8 @@ Expected size: about 150 lines in 5 files, half of them tests.
   Proof: the list in report.md; one test per changed sender, failing on main.
 - [x] A wake with the user's answer passes a worklist message, and stays behind a pause
   Proof: a test with an agent's message, the worklist message, an agent's message and the wake; it fails without the change.
+- [x] Only what is positively an agent's plain message is moved to a worklist
+  Proof: a test with one message per field missing or unknown, none moved, and normal ones moved; it fails without the check.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/cli.md, docs/board.md and the help text).
 - [x] The worker gate from BRAID.md passes, as the PC's rules of the day allow

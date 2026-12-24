@@ -117,7 +117,7 @@ export function queueSweeper(o: SweepOptions): Waker {
     const many = limit !== null && waiting.filter(sweepable).length > limit;
     const odd = waiting.find((m) => m.writer === "agent" && m.odd !== null);
     if (odd !== undefined) {
-      say(`an agent's message with \`${odd.odd}\` stays in the queue: only plain text is moved to the worklist`, `odd ${odd.odd ?? ""}`);
+      say(`an agent's message stays in the queue and wasn't moved to the worklist: T3 gives its \`${odd.odd}\` as not that of a plain message. The thread reads it as usual, nothing to do; if no message is ever moved, T3 has changed and braid needs an update`, `odd ${odd.odd ?? ""}`);
     }
 
     /** The lane of messages now, read anew; null when it can't be. */

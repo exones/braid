@@ -13,13 +13,16 @@ export interface NewsBox extends GateNews {
 
 /** `on`: whether the sweep runs now (signed in to T3 and its database read); off, everything is sent as ever. */
 export function newsBox(store: WorklistStore, on: () => boolean): NewsBox {
-  let pms: ReadonlySet<string> = new Set();
+  /** Per project: each refresh reads one, and a click on the page may be about any. */
+  const pms = new Map<string, ReadonlySet<string>>();
+  const takes = (thread: string): boolean => on() && [...pms.values()].some((threads) => threads.has(thread));
   return {
-    watch: async ({ good }) => {
-      pms = new Set(watched(good.board, good.t3, good.sig, null).flatMap((w) => (w.kind === "pm" ? [w.thread] : [])));
+    watch: async ({ root, good }) => {
+      pms.set(root, new Set(watched(good.board, good.t3, good.sig, null).flatMap((w) => (w.kind === "pm" ? [w.thread] : []))));
     },
+    takes,
     async leave(thread, news, text, at) {
-      if (!on() || !pms.has(thread)) {
+      if (!takes(thread)) {
         return false;
       }
       try {

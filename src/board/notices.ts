@@ -125,8 +125,11 @@ export interface GateQueue {
 /** T3's limit of a queued message's text. */
 const MAX_TEXT = 100_000;
 
-/** The old notices and the new, a later one about the same thing replacing the earlier. */
-const mergeItems = (...items: (readonly [string, string])[]): (readonly [string, string])[] => items.reduce<(readonly [string, string])[]>((all, item) => [...all.filter(([about]) => about !== item[0]), item], []);
+/** The waiting message's notices and the new ones, which replace the earlier send's about the same thing; one send's own all stay. */
+const mergeItems = (had: GateMessage["items"], batch: GateMessage["items"]): GateMessage["items"] => {
+  const fresh = new Set(batch.map(([about]) => about));
+  return [...had.filter(([about]) => !fresh.has(about)), ...batch];
+};
 
 /** The run id `t3 thread send --json` answers with; null when it says none. */
 const runOf = (stdout: string): string | null => {
@@ -140,6 +143,8 @@ const runOf = (stdout: string): string | null => {
 
 /** The threads' news (0196/C, src/board/news.ts). */
 export interface GateNews {
+  /** Whether the thread takes news now; asked before a notice's own check, which counts it as on its way. */
+  takes(thread: string): boolean;
   /** Leaves a notice that needs no answer in the thread's worklist; false: it is sent as a message. */
   leave(thread: string, news: NonNullable<T3CallOptions["news"]>, text: string, at: Date): Promise<boolean>;
   /** The line a message to the thread ends with while it has news nothing named; `named` once that message went. */
@@ -244,7 +249,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     const lane = had === null ? [] : (waitingIn(o.queue?.view(true), thread)?.messages.filter((m) => m.lane === "message") ?? []);
     const at = lane.findIndex((m) => m.run === had?.run);
     if (had !== null && at >= 0 && !lane.slice(at + 1).some((m) => m.writer === "other" && !isWorklistText(m.text))) {
-      const items = mergeItems(...had.items, ...batch);
+      const items = mergeItems(had.items, batch);
       const merged = items.map(([, text]) => text).join("\n");
       if (merged.length <= MAX_TEXT) {
         try {
@@ -386,7 +391,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       if (!(await holds(check))) {
         return QUEUED;
       }
-      if (options?.news !== undefined && (await o.news?.leave(s.thread, options.news, s.text, clock())) === true) {
+      if (options?.news !== undefined && o.news?.takes(s.thread) === true && (await o.news.leave(s.thread, options.news, s.text, clock()))) {
         return { status: 0, stdout: "", stderr: "" };
       }
     }
@@ -418,8 +423,11 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     if (lostThread !== undefined) {
       return lostThread;
     }
-    if (options?.news !== undefined && o.news !== undefined && (await holds(check)) && (await o.news.leave(s.thread, options.news, s.text, clock()))) {
-      return { status: 0, stdout: "", stderr: "" };
+    if (options?.news !== undefined && o.news?.takes(s.thread) === true && (await holds(check))) {
+      if (await o.news.leave(s.thread, options.news, s.text, clock())) {
+        return { status: 0, stdout: "", stderr: "" };
+      }
+      check?.lost(); // it couldn't be written: only queued now, not on its way
     }
     const e = queue.get(s.thread) ?? { root, texts: new Map() };
     e.texts.set(s.text, { sent: options?.sent, check, about: options?.about });
