@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/E and 0100/D run; the user: the usage percent, how many slots, and whether 0101 goes in the line"
+next: "0097/U and 0100/D run; then 0135, 0101 (once 0100 is in main); the usage reading is stuck since 09:05"
 digest: "16:20 · #706 and #778 in main and installed · 2 running (0097, 0100) · 7 queued"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1331,3 +1331,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 15:13: 0100/H (#794, braid runs on Node 24 and 26) merged into its braid branch at 89ba0f47; the suite passed on exactly 24.22.0 on both systems. 0100 restarted from hand-off 2026-12-24T141318Z-after-H.md: 0100/D now. For the user at 0100's final PR: the Node 24 check and whether it is required, the 90-minute limit, the range in AGENTS.md. Leftovers g22c (0102), rmok, 6bto, xfbj.
 - 2026-12-24 16:15: the user merged #778 (0097/R, the faster commands) from the board at e7515fbd: main f2293af1, installed here (way back: -Ref 7399a367), no skill changes. requests, status and doctor, not run in the live checks, work on the installed version (exit 0). 0097 restarted: main back into its branch, then 0097/E. 0100 merges main at its next clean point; the sfil-v5 PM told. The Claude usage reading is still stuck at 09:05.
 - 2026-12-24 16:15: the user: "Let's try capping sfil and braid with 2 and 2": the limits stay 2 here and 2 for sfil-v5 (both plans say limit: 2, checked); the other programmes stay held.
+- 2026-12-24 16:21: the user: "A": 0101 (Versions and updates) goes in the line right after 0135. It starts only when 0100 is in main; until then the line goes past it to 0193.
