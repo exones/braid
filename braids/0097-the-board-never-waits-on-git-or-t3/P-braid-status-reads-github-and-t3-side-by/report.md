@@ -2,8 +2,8 @@
 
 ## What changed
 
-- **Side by side.** The commands' read (`status`, `next`, `start`, `launch`, `accept`, `drop`, and `clean` over all braids) runs `gh` without blocking the process, so the T3 read runs meanwhile. In a project with a remote naming GitHub, the first read's two lists (open PRs, all PRs) are asked together. One list read now serves both ways: `readGithub` (blocking, as before) and `readGithubBeside`, with the same cache, notes and rate-limit words. `accept` keeps its one retry of a timed-out read.
-- **No burst of `t3` processes.** After a signed-in read that was tried and failed, these commands, `clean` and `list --open` start at most 20 `t3` processes, `accept`'s two tries together. Order: the command's own item, then the running threads, then the newest records. A listed thread the list shows not working is answered by its row. A thread left unasked is unread: `accept`, `drop` and `clean` refuse or keep as they do today for an unread thread, the others say how many weren't asked, `status` shows `?` for a braid with an unasked thread, `list --open` marks it not stale, and `status` then records no alarms.
+- **Side by side.** The commands' read (`status`, `next`, `start`, `launch`, `accept`, `drop`, and `clean` over all braids) runs `gh` without blocking the process, so the T3 read runs meanwhile. In a project with a remote naming GitHub, the first read's two lists (open PRs, all PRs) are asked together. One list read now serves both ways: `readGithub` (blocking, as before) and `readGithubBeside`, with the same cache, notes and rate-limit words. `accept` keeps its one retry of a timed-out read; the list of all PRs is retried only if that of the open ones answered.
+- **No burst of `t3` processes.** After a signed-in read that was tried and failed, these commands, `clean` and `list --open` start at most 20 `t3` processes, `accept`'s two tries together. Order: the command's own item, then the running threads, then the newest records. A listed thread the list shows not working is answered by its row. T3 answering without listing the project is no failed read, so no limit then. A thread left unasked is unread: `accept` and `drop` refuse (`drop` says how many weren't asked, and to try again once the sign-in answers), `clean` treats T3 as not read and, while any thread is unasked, keeps every worktree and branch it would otherwise remove unless that thread's records name another folder and branch (so under the limit `clean --yes` removes little), the others say how many weren't asked, `status` shows `?` for a braid with an unasked thread (an unasked running thread nothing places counts for the command's own braid), `list --open` marks it not stale, and `status` then records no alarms.
 - Docs: `docs/cli.md`, `docs/decisions.md` (D0097.2).
 
 ## Which commands gained
@@ -15,16 +15,47 @@
 
 ## Validation
 
-No test ran on this computer (the PM's rule). Type check and build passed. CI is the proof:
+No test ran on this computer (the PM's rule). Type check and build passed. CI is the proof.
 
-- Red on the old source: [run 51524595937](https://github.com/exones/braid/actions/runs/51524595937) (throwaway draft PR #790, the new tests on `e203ae95`). **Result not yet read.**
-- Green on this code: the CI runs of this PR's head. **Not yet read.**
-- New tests: `test/beside-reads.test.ts`. No existing test changed.
+**Red on the old source** (read): [run 51524595937](https://github.com/exones/braid/actions/runs/51524595937), job `verify (ubuntu-latest)`, throwaway draft PR #790 with the first version of `test/beside-reads.test.ts` on `e203ae95`: 2645 tests, 2632 pass, 9 fail, 4 skipped. All 9 failures are in the new file, and they are the ones expected to be red; the two expected to pass (the `gh` call counts, and the single call without a GitHub remote) passed. The Windows job was not read.
+
+| Failed test | Message |
+|---|---|
+| status, next, launch and accept ask T3 before GitHub has answered | `braid status 0001: gh pr list` waited in vain: `GitHub can't be read (gh failed: fake: the other program was not asked)` |
+| GitHub or T3 failing while the other still runs | `Github.readGithubBeside is not a function` |
+| after a failed signed-in read status asks its braid's threads first | `221 t3 processes` |
+| a working thread status didn't ask about shows as ? | `221 t3 processes` |
+| accept doesn't merge past a working thread it didn't ask about | it refused for another reason: `a review thread for 0001/A is still running (working)` |
+| launch starts at most 20 t3 processes | `31 t3 processes` |
+| clean 0001 --yes starts at most 20 t3 processes | `251 t3 processes` |
+| clean --yes starts at most 20 t3 processes | `251 t3 processes` |
+| a listed thread that doesn't work needs no show under the limit | it asked `show own-…` for the idle listed threads |
+
+**Red on the code before the review fixes** (not yet read): [run 51526555428](https://github.com/exones/braid/actions/runs/51526555428), #790 again with the present test file on the code of `75b87f3`. For the run only, `readGithubBeside` there asks the lists in turn for the one call of the test of side-by-side lists (by the name of its runner), so that test has its red too. Expected to fail: the two `clean` worktree tests and the two parent-checkout tests (both forms), the failing-GitHub count (`accept`, cut off: 4 calls), `drop`'s words, the unlisted project, and the side-by-side lists. Expected to pass: the rest, the two "parent recorded elsewhere" tests among them.
+
+**Green on this code:** the CI runs of this PR's head. **Not yet read.**
+
+No test that was on the braid branch changed; all are in the new `test/beside-reads.test.ts`.
+
+## Review of 75b87f3
+
+[The review](https://github.com/exones/braid/pull/791#issuecomment-8023301398) found no blocking code defect; its points and the coordinator's:
+
+- `clean` ignored unasked threads (the three `held` places and the parent's checkout): fixed in `holder`, which now keeps under an unasked thread; a parent asked late is in the same set.
+- A cut-off GitHub cost 4 list calls under `accept`: now 3.
+- `drop` didn't say how many weren't asked: it does.
+- The limit was armed when T3 didn't list the project: no longer.
+- No test failed for lists asked in turn: one does.
+- An unasked running thread with no title or folder left `status` at `-`: it shows `?` for the command's own braid.
+
+## Decisions
+
+- "No call more than today" (the PM, 2026-12-24, bumpy-robot-irdx): a command, `accept` too, may make at most one `gh` call more, and only when GitHub fails (refused, cut off or signed out). On GitHub the two lists go together, so the list of all PRs has been asked when that of the open ones fails.
+- `clean` keeps by the limit's unasked threads only; a thread T3 gave no answer for without a limit is handled as before.
 
 ## Deviations
 
-- "No call more than today": on GitHub the two lists go together, so when the list of open PRs is refused or cut off, the list of all PRs has already been asked: one call more than before (none in a project with no GitHub remote, and none on success).
-- The limit's code is about 125 added lines without comments outside the GitHub part (about 150 with them), at the brief's "about 120".
+- The limit's code is about 170 added lines without comments outside the GitHub part, over the brief's "about 120".
 
 ## For later items
 
@@ -32,6 +63,7 @@ No test ran on this computer (the PM's rule). Type check and build passed. CI is
 - `hold`, `release` and `resume` have no limit on `t3` processes after a failed signed-in read (`pauses.ts`, once 0097/R is in).
 - Signed out or with `access: cli`, a command still starts one `t3 thread show` per recorded thread: the same burst. A limit there would make `accept` and `clean` refuse more often, so it needs its own decision.
 - `clean <id>` could read GitHub without blocking too.
+- `list --open` reads T3 with no item of its own, so a braid whose only running thread is unasked and unplaced can still be marked stale under the limit.
 
 Needs the user: none
 
@@ -50,11 +82,11 @@ Needs the user: none
 ## Verified
 
 - The type check passes: `npm run typecheck`, exit 0, on this code.
-- The build passes: `npm run build`, exit 0 (before the docs edit; the sources are the same).
+- The build passes: `npm run build`, exit 0, on this code.
+- The first tests fail on the old source as expected (Ubuntu): run 51524595937, the table above.
 
 ## Assumed or not checked
 
-- assumed: every test in `test/beside-reads.test.ts`, red and green: none ran yet.
-- assumed: the `gh` call counts before the change (in the test) are from reading the old source; the red run checks them.
+- assumed: every test in `test/beside-reads.test.ts` passes on this code, and the added and changed ones fail on `75b87f3`: not read yet.
 - assumed: `status` is 2 to 3 s faster (the brief's estimate); nothing was timed.
-- assumed: the fake `gh` (on Windows a copy of `node` as `gh.exe`) behaves in CI as written.
+- assumed: the fake `gh` on Windows (a copy of `node` as `gh.exe`) behaves in CI as written; the Windows run of the old source was not read.

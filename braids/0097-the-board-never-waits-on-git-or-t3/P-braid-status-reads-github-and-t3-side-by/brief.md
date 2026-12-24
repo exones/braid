@@ -37,7 +37,7 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 - The PM, 2026-12-24 (with lucky-monkey-astw): a small strand of 0097 after 0097/N and before 0097/E, because the user said braid's speed bothers them a lot.
 - The PM, 2026-12-24 (ancient-ribbon-0rll, the live check of #750): the limit on the processes belongs to this strand. `main` before 0097/O had the same burst.
 - The rules of 0097/M stay: a command that decides from a PR refuses, changes nothing and names the reset time when GitHub didn't answer; a hold always works and waits at most 5 s.
-- GitHub's hourly limit is shared by all agents: the number of `gh` calls doesn't grow.
+- GitHub's hourly limit is shared by all agents: the number of `gh` calls doesn't grow, except that a command, `accept` too, may make at most one more, and only when GitHub fails (refused, cut off or signed out); the two lists stay side by side (the PM, 2026-12-24, bumpy-robot-irdx).
 - The PM, 2026-12-24: this strand starts before 0097/R (The faster commands go into main without the board's part) is merged and runs beside it, so it no longer depends on it. It stays away from the record writer, which 0097/R is still changing: no edit in `src/braids/gitbranch.ts`, `src/braids/lifecycle.ts`, `src/commands/pauses.ts` or `test/record-trips.test.ts`. If the change needs one of them, stop with a proposal.
 - The braid branch takes `main` in again only after 0097/R is merged. Don't merge `main` into this item's branch.
 
@@ -58,8 +58,8 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 
 - [ ] In `status`, `next`, `launch` and `accept` the T3 read starts before GitHub has answered, and GitHub's answer isn't waited for before T3 is asked
   Proof: a test with a `gh` and a T3 that each answer only once the other was asked: every command finishes; red before the change (shown in CI on the old source, by a throwaway draft PR).
-- [ ] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache
-  Proof: a test that counts them per command against the counts on the old source.
+- [ ] The `gh` calls of each of these commands are no more than before, with a cold and a warm cache; only when GitHub fails (refused, cut off or signed out) may a command, `accept` too, make at most one more
+  Proof: a test that counts them per command against the counts on the old source; for a failing GitHub, the test "a failing GitHub costs at most one gh call more than the lists in turn, refused, cut off or signed out" counts them against the lists asked in turn, as on the old source.
 - [ ] A refused, cut-off or signed-out GitHub gives the same refusals, notes and exit codes as before
   Proof: the refusal tests of 0097/M (`test/lookup-bound.test.ts`) pass unchanged in what they assert; report.md names each test that changed and why.
 - [ ] After a failed signed-in read, no command starts more than about 20 `t3` processes, and no thread left unasked is read as idle or gone
