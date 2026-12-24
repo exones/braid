@@ -4,7 +4,7 @@ title: "A clean by id asks T3 only about its own threads"
 status: Planned
 labels: ["kind:story", "tier:M"]
 dependencies: ['0097/B']
-order: 52
+order: 56
 ---
 
 ## Goal

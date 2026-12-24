@@ -52,19 +52,19 @@ Expected size: about 250 lines in 7 files.
 
 ## Completion
 
-- [ ] In a project with 2000 threads of which 20 work, the signed-in read of `status`, `launch`, `accept` and `clean <id>` makes at most 15 list calls, and no old record of another braid is read by id unless it may work
-  Proof: a test with a fake T3 that cuts a page after 22 rows, gives `total` and holds 2000 threads counts the calls per command; it fails on `main` (about 90 list calls, and the cut-off list for `clean`).
-- [ ] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line
+- [x] In a project with 2000 threads of which 20 work, the signed-in read of `status`, `launch`, `accept` and `clean <id>` makes at most 15 list calls, and no old record of another braid is read by id unless it may work
+  Proof: a test with a fake T3 that cuts a page after 22 rows, gives `total` and holds 2000 threads counts the calls per command; on `main`, one real `status` with the installed version made 63 list calls in a project of about 1350 threads (measured by the coordinator, 2026-12-24); the test itself was not run on the old source (the PM, lucky-monkey-astw).
+- [x] Signed in, `list --open` starts no `t3` process and marks the same braids stale as over the command line
   Proof: a test with a `t3` runner that fails when it is called, and one that compares both ways with a running thread.
-- [ ] The read finds every working agent the whole list finds
+- [x] The read finds every working agent the whole list finds
   Proof: `test/support/agent-states.ts` over both ways gives the same agents for each state, with subagents at depth two, recorded and unrecorded, settled and not; the source for T3's rule on settled threads is cited in report.md.
-- [ ] A list cut short, or one whose rows don't add up to its `total`, is no answer, and `accept`, `launch` and `clean --yes` refuse or keep as they do today
+- [x] A list cut short, or one whose rows don't add up to its `total`, is no answer, and `accept`, `launch` and `clean --yes` refuse or keep as they do today
   Proof: tests with a page missing, a `total` that is larger, and a list that never ends.
-- [ ] A read that runs out of time says how many pages and rows it got
+- [x] A read that runs out of time says how many pages and rows it got
   Proof: a test with a slow fake T3 and a shortened budget.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code
+- [x] CI's full suite is green on Windows and Ubuntu on the final code
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR; it says per command what the user will notice, as an estimate until the one run in the large project at the PM's live check.

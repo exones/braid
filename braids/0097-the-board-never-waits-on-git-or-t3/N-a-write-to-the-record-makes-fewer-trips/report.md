@@ -29,7 +29,7 @@ PR: https://github.com/exones/braid/pull/760
 
 ## Decisions
 
-- D0097.3 in `docs/decisions.md`.
+- D0097.4 in `docs/decisions.md`.
 - `braid wait --lift` retries after a fetch: `src/commands/queue.ts` is a file the brief lists as out of scope (0097/M's, merged before this work), but without the change a write that pushes first would let it say "no open wait" from a stale copy.
 
 ## Validation
@@ -60,14 +60,14 @@ Needs the user: none
 - components: the `braid` CLI and the board write every record branch (`braid-requests`, `braid-inbox`, `pm/<slug>`) through the changed writer.
 - data: no format change. A strand's accept now makes one commit, `docs(record): <id> accepted, done`, where it made up to three.
 - upgrade: data already written loads as before; an older clone and this one can write the same branch, since neither forces a push.
-- docs: `ask`'s `saved on origin` line, the strand accept's one write, the sign-in read of `launch --child`, the writer's description, D0097.3.
+- docs: `ask`'s `saved on origin` line, the strand accept's one write, the sign-in read of `launch --child`, the writer's description, D0097.4.
 - client communication: none for skills; `ask` prints one more line.
 
 ## Verified
 
-- Source, web and tests type-check: `npm run typecheck`, exit 0 on the final source and tests.
+- Source, web and tests type-check: `npm run typecheck`, exit 0 on the final source and tests, after merging the braid branch with 0097/O.
 - The build works: `npm run build`, exit 0.
-- Briefs are valid: `braid check`, "braids OK: 185 braids, 390 strands".
+- Briefs are valid: `braid check`, "braids OK: 186 braids, 391 strands".
 - GitHub documents the refusal `! [rejected] main -> main (non-fast-forward)`: its page "Dealing with non-fast-forward errors", read 2026-12-24.
 
 ## Assumed or not checked
