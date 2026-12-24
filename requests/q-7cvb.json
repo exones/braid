@@ -1,0 +1,27 @@
+{
+  "code": "q-7cvb",
+  "item": "0193/E",
+  "kind": "decision",
+  "text": "Merge PR #789 into the braid branch at over twice its expected size?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0193 (An accepted change stays accepted, and squash merges work), strand 0193/E (Hand-offs and checkpoints are always found and never lost).\n\nPR #789 goes into 0193's braid branch, not into main. It closes the gaps the live check of 0193/A found: a quoted heading no longer hides a checkpoint, a hand-off just pushed from another clone is seen, and a text given to `braid handoff` or `braid log --checkpoint` is kept on disk until it is safe.\n\nWhy it is asked: the change is 383 changed lines by braid's count, over twice the 160 its brief expected, and the preset leaves that to you. Most of it is tests: 189 added lines in the test file, 126 added and 53 removed in four source files, the rest docs. The scope is the brief's four points plus two small fixes from the review; nothing else came in.\n\nChecked: two independent reviews with nothing blocking, the second at this head; the full test suite green on Ubuntu and Windows at the last commit with code; six of the new tests fail without the change on both systems.\n\nUnblocks: 0193/B (braid merges the way the repository allows), then the docs strand and the final PR.",
+  "options": [
+    "Merge it",
+    "Make it smaller first",
+    "Stop here"
+  ],
+  "words": "curly dolphin",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T07:26:17.757Z",
+      "by": "coordinator"
+    }
+  ]
+}
