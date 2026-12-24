@@ -39,7 +39,7 @@ The script copies `.agents/skills/braid` and `.agents/skills/braid-*` from that 
 
 ### The record branch is now braid-records (braid 0191)
 
-The branch that holds requests, holds, snoozes and lifecycles was called `braid-requests`. A project that has it moves with its first record write after the update: no command to run, and nobody has to stop. `braid-records` starts where the old branch ends, and the old branch stays where it is.
+The branch that holds requests, holds, snoozes, lifecycles and hand-offs was called `braid-requests`. A project that has it moves with its first record write after the update: no command to run, and nobody has to stop. `braid-records` starts where the old branch ends, and the old branch stays where it is.
 
 - **A machine, or a board, still on the earlier version** keeps writing `braid-requests`. The updated ones read those commits at once and take them in with their next write, which prints a warning: update braid there. The machine that isn't updated doesn't see what is written on `braid-records`, so update every machine soon, and restart a board you started by hand.
 - **Going back to the earlier version:** `git fetch origin`, then `git push origin origin/braid-records:refs/heads/braid-requests`, and install the earlier version. If the push is refused, a late commit isn't taken in yet: run any braid command that writes the record and push again. After an offline write, run one with `origin` reachable first. Updating again later is the same move.
