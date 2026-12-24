@@ -46,6 +46,14 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
 - The board's own reads and actions (0097/E), the T3 read itself (0097/O), the record's writes (0097/N).
 - Git's part of `status` (about 1.6 s): name what you see in report.md under "For later items", build nothing.
 
+## Plan
+
+1. `src/board/github.ts`: one list read written as steps, driven blocking (`readGithub`, unchanged) or without blocking (`readGithubBeside`); the two lists of a first read go together in the second. `src/board/ghcache.ts`: the same cache for both.
+2. `read` (`coordinate.ts`) uses the non-blocking read; `accept` keeps its retry of a timed-out read.
+3. A limit of 20 `t3` processes armed by a failed signed-in read (`src/board/t3.ts`, `src/t3/read.ts`): own item first, then running threads, then the newest records; an idle listed record is answered by its row; a thread left unasked is unanswered and its braid `unasked`, so the existing rules keep or refuse. `status`, `next`, `launch`, `start`, `drop`, `accept`, `clean` and `list --open` say how many weren't asked. `hold` and `release` (`pauses.ts`, 0097/R's) stay as they are.
+4. `readItem`, `list`, `view`: looked at, changed only where as small.
+5. Tests: fake `gh` and `t3` programs that each wait for the other, the `gh` call counts, the process counts with 220 records and a failing sign-in.
+
 ## Completion
 
 - [ ] In `status`, `next`, `launch` and `accept` the T3 read starts before GitHub has answered, and GitHub's answer isn't waited for before T3 is asked
