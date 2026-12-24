@@ -30,7 +30,8 @@ A user can try after it: release a hold from the command line right after settin
 | A holds, B answers and notices, C board page, D CLI | at once, side by side: their source files don't overlap |
 | E accept, F check and launch, G programme card and metrics, L the last word after a release (added after #689) | on 0187's braid branch, merged in here at c086603e (the PM's go, 2026-12-23), side by side; nothing of 0190 goes into main before #678 |
 | H scratch runs and T3 | after 0097/A and its fix 0097/J are in main |
-| I clean and requests | after 0088 and 0187, and 0097/A with 0097/J for what needs its reads, are in main (0097/C is) |
+| I requests under an open plan | after H and N, beside 0097/N (the PM, bumpy-kitten-1knl) |
+| O clean (split off I on 2026-12-24) | after 0088 is in main |
 | K the board's sign-in token never stays in the address (added after #681) | now, by itself |
 | M main merged in (added 2026-12-23, mighty-candle-8s5v) | now, by itself: E, F, G and L then go into `main` as an early PR |
 | N after the live check of #749 (added 2026-12-24, wild-muffin-igyt) | now, beside H: `main` with 0093 merged in and four small texts, for the same early PR |
@@ -42,7 +43,7 @@ A user can try after it: release a hold from the command line right after settin
 - The coordinators of 0187, 0097, 0088 and 0135 named the files they hold on 2026-12-22. A fix in a held file waits until the holding strand is in main (the PM's rule). Exceptions, as small hunks: src/board/steerer.ts, src/board/demo.ts and src/board/valve.ts (0135/A), src/cli.ts and docs/cli.md (shared by many), and src/board/ in general, which 0097/D merges into last.
 - Related to 0187 (Sweep #2: the small unowned fixes, on its braid branch): its triage rows are settled and not redone. It took tcb5, fdx1, 7o9v and hfh2 from this triage.
 - Related to 0097 (The board never waits on git or t3): it owns every slow T3, git or gh read. H tests its new T3 read and doesn't change its timing.
-- Related to 0088 (braid tidies up after itself in T3): it owns leftover checkouts and 2026-12-22-357t. I merges after it.
+- Related to 0088 (braid tidies up after itself in T3): it owns leftover checkouts and 2026-12-22-357t. O merges after it.
 - Related to 0135 (Work at the pace of the usage): it owns limits and pacing. 2026-12-22-yiof waits for its database version.
 - Related to 0102 (Release candidate): ideas.md feeds its planning. Nothing of it is built here.
 - Closed in the inbox after the plan's approval: only whole entries whose every part is built, a duplicate or obsolete, each with its evidence. A duplicate is closed only while the entry it repeats stays open or is taken here. Ideas, notes and entries owned by another braid stay open.
@@ -60,7 +61,7 @@ A user can try after it: release a hold from the command line right after settin
 - [ ] Every open inbox entry of 2026-12-22 has a verdict with evidence, and the PM has the sorted ideas with a top ten
   Proof: a script compares triage.md with the inbox listing taken at planning (216 ids, none missing); the message to the PM thread.
 - [ ] Every row `fix -> 0190/<letter>` is fixed in its strand, or that strand's report says why not and where it went
-  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 7, G 13, H 4, I 5, K 2, L 1; F 1, G 2 and K 2 came from the review and live check of #681, and L 1 from the review of #689, after the triage). L also fixes the three findings of #689's live check, listed in its brief.
+  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 7, G 13, H 4, I 3, K 2, L 1, O 2; F 1, G 2 and K 2 came from the review and live check of #681, and L 1 from the review of #689, after the triage). L also fixes the three findings of #689's live check, listed in its brief.
 - [ ] The inbox matches triage.md
   Proof: a script compares `braid inbox --no-fetch` with triage.md after the last strand: no closed or fixed entry is open, and every idea still is.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated

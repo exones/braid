@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { acceptCommand, ok, statusCommand, world } from "./support/done-fixtures.ts";
+import { acceptCommand, brief, git, ok, world } from "./support/done-fixtures.ts";
 import { detailOf, listItem, MOCK_TOKEN, startT3Mock, type MockThread } from "./fixtures/t3-mcp-mock.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -18,6 +18,9 @@ const { mainCheckout } = t3Module;
 const { nextCommand }: any = await load("../dist/commands/coordinate.js");
 const { startCommand }: any = await load("../dist/commands/start.js");
 const { dropCommand }: any = await load("../dist/commands/moves.js");
+const { statusCommand }: any = await load("../dist/commands/coordinate.js");
+const { launchCommand }: any = await load("../dist/commands/launch.js");
+const { cleanCommand }: any = await load("../dist/commands/clean.js");
 const { recordReview }: any = await load("../dist/braids/reviews.js");
 const { McpError, mcpClient }: any = await load("../dist/t3mcp/client.js");
 const mcp: any = await load("../dist/board/t3-mcp.js");
@@ -361,7 +364,9 @@ test("the sign-in and the t3 command line give the same snapshot of the same thr
     const prs = async () => new Map([[5, true], [6, false]]);
     let whole: any;
     for (const only of [undefined, "0001/A", "0002", { braid: "0001" }, { braid: "0002" }, { braid: "0003" }]) {
-      const scope = { reviews: records, prs, ...(only === undefined ? {} : { only }) };
+      // The whole read says which braid it is for, as `braid status` does: over the sign-in a recorded thread no list names is asked about only
+      // when it is the command's own (0097/O), and the command line asks about every one.
+      const scope = { reviews: records, prs, ...(only === undefined ? { own: { braid: "0001" } } : { only }) };
       const byCli = await readSnapshot(w.root, { ...scope, run: cliOver(threads), signIn: null });
       const signed = await readSnapshot(w.root, { ...scope, run: () => assert.fail("the sign-in answers"), signIn });
       assert.equal(signed.status.state, "ok");
@@ -434,12 +439,13 @@ test("a thread list that doesn't end after 100 pages is no answer, for every rea
   const used = cli();
   const said: string[] = [];
   assert.equal(await readSignedIn(w.root, {}, async () => cut.client, undefined, (why: string) => void said.push(why)), null);
-  assert.equal(cut.pages(), 100);
+  // The two lists read side by side each run to the limit; the live list after them is never asked.
+  assert.equal(cut.pages(), 200);
   assert.match(said.join(), /the list didn't end after 100 pages/);
   assert.equal((await readSnapshot(w.root, { run: used.run, signIn: async () => endless(w.root).client })).status.state, "ok");
   assert.ok(used.calls[0]?.startsWith("thread list"));
-  // The lists others share: the live one (the board, the stop step), the unsettled one (the tidier), every thread (`braid clean <n>`), the project's.
-  for (const list of [mcp.listLive, mcp.listUnsettled, mcp.listEvery, (c: unknown) => mcp.listProject(c, "p1")]) {
+  // The lists others share: the live one (the board, the stop step), the unsettled one (the tidier, `braid clean <n>`), a command's own.
+  for (const list of [mcp.listLive, mcp.listUnsettled, (c: unknown) => mcp.listAsked(c, "p1")]) {
     await assert.rejects(list(endless(w.root).client), /the list didn't end after 100 pages/);
   }
   // The board reads by the command line and says so; the stop step stops nothing; clean's live list says why it can't be trusted.
@@ -457,17 +463,19 @@ test("a thread list that doesn't end after 100 pages is no answer, for every rea
 
 test("a project of exactly 100 pages is read whole: an agent on the last one is found", async () => {
   const w = world();
-  let page = 0;
+  const pages = new Map<string, number>();
   const client = {
     call: async () => ({}),
-    callTool: async (tool: string) => {
+    callTool: async (tool: string, args: any) => {
       if (tool === "t3_project_list") {
         return { projects: [{ id: "p1", workspaceRoot: mainCheckout(w.root) }] };
       }
       if (tool === "t3_thread_read") {
         return { thread: { status: "running", pendingRequestCount: 0 } };
       }
-      page += 1;
+      const list = JSON.stringify({ ...args, cursor: undefined });
+      const page = (pages.get(list) ?? 0) + 1;
+      pages.set(list, page);
       return page === 100 ? { threads: [row("last", "🔨 proj 0002 worker: story")], nextCursor: null } : { threads: [row(`t${page}`, "x", "completed")], nextCursor: page };
     },
   };
@@ -572,7 +580,7 @@ test("an unanswered thread in the item's checkout holds the drop of the strand a
   await assert.rejects(listed("🔨 proj 0007 worker: x", null)("0005/A"), refusedOver("0005/A"), "its row names no folder");
 });
 
-test("in a project of hundreds of threads a command makes one call per 100 threads and one per running or unlisted thread", async () => {
+test("in a project of hundreds of threads a command makes one call per page of its lists and one per running or unlisted thread", async () => {
   const w = world();
   const rows = [...Array.from({ length: 440 }, (_, i) => row(`old-${i}`, `🔨 proj ${String(5000 + i)} worker: x`, "completed", i % 2 === 0 ? { settled: true } : { relationshipToParent: "subagent" })), ...many()];
   for (let i = 1; i < 41; i += 2) {
@@ -584,9 +592,219 @@ test("in a project of hundreds of threads a command makes one call per 100 threa
     const signIn = async () => mcpClient(mock.url, () => MOCK_TOKEN);
     await nextCommand(w.root, ["0001"], { ...w.opts, t3: () => assert.fail("no command line"), signIn });
     const count = (name: string) => mock.requests.filter((r) => r.params["name"] === name).length;
-    assert.deepEqual([count("t3_project_list"), count("t3_thread_list"), count("t3_thread_read")], [1, 5, 10], "450 threads, 10 running, 20 recorded children finished");
+    assert.deepEqual([count("t3_project_list"), count("t3_thread_list"), count("t3_thread_read")], [1, 9, 10], "450 threads, 10 running, 20 recorded children finished: 3 pages and the first again, twice, and one live page");
   } finally {
     await mock.close();
+  }
+});
+
+// 0097/O: a command asks for the threads it needs, not every thread the project had.
+
+/** A thread of the mock's world: completed, unsettled, top-level; `minute` places it in the newest-first lists. */
+const thread = (threadId: string, title: string, minute: number, extra: Record<string, unknown> = {}): Row => ({ ...row(threadId, title, "completed", extra), projectId: "p1", updatedAt: new Date(Date.UTC(2026, 11, 1) + minute * 60_000).toISOString() });
+const agentFolder = (folder: string) => ({ worktreePath: join(process.env.BRAID_WORKTREES_DIR as string, "proj", folder) });
+/** Pages cut by size, of different lengths, as T3 cuts them. */
+const cutPages = (from: number): number => [22, 18, 25, 19][from % 4] as number;
+
+async function mockWorld(root: string, threads: readonly object[], pageRows: ((from: number) => number) | null = cutPages) {
+  const mock = await startT3Mock();
+  mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: mainCheckout(root) }], threads: threads as never };
+  mock.switches.pageRows = pageRows;
+  const of = (name: string) => mock.requests.filter((r) => r.params["name"] === name).map((r) => r.params["arguments"] as any);
+  return { mock, signIn: async () => mcpClient(mock.url, () => MOCK_TOKEN), lists: () => of("t3_thread_list"), reads: () => of("t3_thread_read").map((a) => a.threadId as string) };
+}
+test("in a project of 2000 threads of which 20 work, status, launch, accept and clean <id> ask for at most 15 list pages and read no old record of another braid", async () => {
+  const w = world();
+  const child = (settled: boolean) => ({ relationshipToParent: "subagent", settled });
+  // 82 threads are no subagent; 57 are unsettled; 20 work (8 of them top-level); the rest are finished subagents, settled.
+  const threads = [
+    ...Array.from({ length: 8 }, (_, i) => thread(`top-run-${i}`, "x", 5000 + i, { status: "running", detail: agentFolder("elsewhere") })),
+    ...Array.from({ length: 74 }, (_, i) => thread(`top-${i}`, "x", 3000 + i, { settled: true })),
+    ...Array.from({ length: 12 }, (_, i) => thread(`sub-run-${i}`, "x", 4000 + i, { ...child(false), status: "running", detail: agentFolder("elsewhere") })),
+    ...Array.from({ length: 37 }, (_, i) => thread(`sub-open-${i}`, "x", 2000 + i, child(false))),
+    ...Array.from({ length: 1869 }, (_, i) => thread(`old-${i}`, "x", i, child(true))),
+  ];
+  // `launch` reads T3 for a strand ready to start, whose brief and BRAID.md name a model.
+  const put = (path: string, text: string) => {
+    mkdirSync(join(w.root, path, ".."), { recursive: true });
+    writeFileSync(join(w.root, path), text);
+  };
+  put("braids/0001-alpha/B-second/brief.md", brief("0001/B", "To Do").replace("labels: []", "labels: ['kind:task', 'tier:M']"));
+  put("BRAID.md", "---\nmain: main\nci: [verify]\nmodels:\n  worker:\n    task: claude_ok / claude-sonnet-5-5 / effort=medium\n---\n");
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "a strand to launch");
+  git(w.root, "push", "-q", "origin", "braid/0001-alpha", "HEAD:refs/heads/main");
+  git(w.root, "fetch", "-q", "origin");
+  for (let i = 0; i < 200; i++) {
+    recordReview(w.root, "0009", `old-${i}`, undefined, null, "worker");
+  }
+  const used = cli();
+  const src = { ...w.opts, t3: used.run };
+  const commands: [string, (signIn: unknown) => Promise<unknown>][] = [
+    ["status", (signIn) => statusCommand(w.root, ["0001"], { ...src, signIn })],
+    ["launch", (signIn) => launchCommand(w.root, ["0001/B", "--role", "worker"], { caches: fileURLToPath(new URL("./fixtures/limits", import.meta.url)), now: () => new Date("2026-11-21T18:05:00.000Z"), src: { ...src, signIn }, gh: src.gh })],
+    ["accept", (signIn) => acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], { ...src, signIn })],
+    ["clean", (signIn) => cleanCommand(w.root, ["0001"], { ...src, signIn, live: () => Promise.resolve({ threads: [] }) }, process.env)],
+  ];
+  for (const [name, run] of commands) {
+    const t3 = await mockWorld(w.root, threads);
+    try {
+      // What the command then does with its item is not this test's; the reads are made before it.
+      await run(t3.signIn).catch(() => {});
+      assert.ok(t3.lists().length > 0, `${name} read the lists`);
+      assert.ok(t3.lists().length <= 15, `${name}: ${t3.lists().length} list pages`);
+      assert.deepEqual(t3.reads().filter((id) => id.startsWith("old-")), [], name);
+      assert.deepEqual(used.calls, [], `${name}: no command line`);
+    } finally {
+      await t3.mock.close();
+    }
+  }
+});
+
+test("the signed-in read finds what the command line finds: subagents at depth two, recorded or not, settled or not, and settled threads that started again", async () => {
+  const w = world();
+  const child = (settled: boolean, parent: string) => ({ relationshipToParent: "subagent", parentThreadId: parent, settled });
+  const waits = (childThreadId: string) => [{ kind: "subagent", childThreadId, description: "a child" }];
+  const threads = [
+    // A settled top-level thread that runs again, and a coordinator that is idle.
+    thread("again", "🔨 proj 0002 worker: story", 1, { status: "running", settled: true, detail: agentFolder("0002") }),
+    thread("coord", "🧵 proj 0001 coordinator: x", 2, { settled: true }),
+    // A working subagent of a settled parent, and its own child, one of each recorded.
+    thread("mid", "x", 3, { ...child(true, "coord"), status: "waiting", pendingBackgroundTasks: waits("deep"), detail: agentFolder("0001-A") }),
+    thread("deep", "x", 4, { ...child(false, "mid"), status: "running", detail: agentFolder("0001-A") }),
+    // Settled and recorded, with a command still pending: in none of the lists, so read by its id.
+    thread("kept", "x", 5, { ...child(true, "coord"), pendingBackgroundTasks: [{ kind: "command", description: "a long command" }], detail: agentFolder("0001-A") }),
+    thread("done", "x", 6, { ...child(true, "coord"), detail: agentFolder("0001-A") }),
+  ];
+  for (const id of ["mid", "kept", "done"]) {
+    recordReview(w.root, "0001/A", id, undefined, null, "review");
+  }
+  const t3 = await mockWorld(w.root, threads);
+  try {
+    const signed = await readSnapshot(w.root, { run: () => assert.fail("no command line"), signIn: t3.signIn, own: { braid: "0001" } });
+    const run = async (_root: string, args: readonly string[]) =>
+      args[1] === "list" ? ok(threads.filter((t) => t["relationshipToParent"] !== "subagent").map((t) => listItem(t as never))) : ok({ thread: detailOf(threads.find((t) => t.threadId === args[2]) as never) });
+    const cliRead = await readSnapshot(w.root, { run, signIn: null });
+    const agents = (t: any) => [...t.threads].map(([item, list]: any) => [item, list.map((x: any) => x.id).sort()]).sort();
+    assert.deepEqual(agents(signed), agents(cliRead));
+    assert.deepEqual(agents(signed), [["0001/A", ["kept", "mid"]], ["0002", ["again"]]]);
+    assert.ok(signed.idleCoordinators.has("0001"));
+    assert.ok(t3.reads().includes("kept"), "read by its id");
+  } finally {
+    await t3.mock.close();
+  }
+});
+
+test("a thread that moves to the front of a list, or leaves it, while its pages are read is not lost", async () => {
+  const w = world();
+  const threads = Array.from({ length: 60 }, (_, i) => thread(`t-${i}`, "x", 100 - i, { status: "running" }));
+  for (const change of ["moves", "leaves"] as const) {
+    const t3 = await mockWorld(w.root, threads.map((t) => ({ ...t })));
+    try {
+      const client = await t3.signIn();
+      let done = false;
+      const changing = {
+        ...client,
+        callTool: async (tool: string, args: any) => {
+          // Before the second page: a thread of the third one moves to the front, or one of the first leaves.
+          if (!done && args.cursor !== undefined) {
+            done = true;
+            const world = t3.mock.switches.world!;
+            if (change === "moves") {
+              Object.assign(world.threads[50] as object, { updatedAt: new Date(Date.UTC(2027, 0, 1)).toISOString() });
+            } else {
+              world.threads.splice(1, 1);
+            }
+          }
+          return client.callTool(tool, args);
+        },
+      };
+      const ids = (await mcp.listLive(changing)).map((r: any) => r.threadId);
+      const expected = threads.map((t) => t.threadId).filter((id) => change === "moves" || id !== "t-1");
+      assert.deepEqual(expected.filter((id) => !ids.includes(id)), [], change);
+    } finally {
+      await t3.mock.close();
+    }
+  }
+});
+
+/** A signed-in T3 whose lists hold 60 threads, 20 a page; `answer` changes what a page says. */
+const broken = (root: string, answer: (page: { threads: Row[]; nextCursor: number | null; total: number }, from: number) => object) => ({
+  call: async () => ({}),
+  callTool: async (tool: string, args: any) => {
+    if (tool === "t3_project_list") {
+      return { projects: [{ id: "p1", workspaceRoot: mainCheckout(root) }] };
+    }
+    const from: number = args.cursor ?? 0;
+    const threads = Array.from({ length: Math.min(20, 60 - from) }, (_, i) => row(`t-${from + i}`, "x", "completed"));
+    return answer({ threads, nextCursor: from + 20 < 60 ? from + 20 : null, total: 60 }, from);
+  },
+});
+
+test("a list with a page missing, or a total that is larger than its rows, is no answer: accept goes by the command line and refuses when that gives none", async () => {
+  const w = world();
+  const cases = {
+    missing: broken(w.root, (p, from) => ({ ...p, nextCursor: from === 0 ? 40 : p.nextCursor })),
+    larger: broken(w.root, (p) => ({ ...p, total: 61 })),
+    endless: broken(w.root, (p) => ({ ...p, nextCursor: 20 })),
+  };
+  for (const [name, client] of Object.entries(cases)) {
+    await assert.rejects(mcp.listAsked(client, "p1"), name === "endless" ? /the list didn't end/ : /the list's rows don't add up/, name);
+    const down = async () => ({ status: 1, stdout: "", stderr: "Error: down" });
+    await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story")], { ...w.opts, t3: down, signIn: async () => client }), /a running worker can't be ruled out/, name);
+  }
+});
+
+test("a signed-in read that runs out of time says how many pages and rows it got", async () => {
+  const w = world();
+  const fast = broken(w.root, (p) => p);
+  const slow = { ...fast, callTool: async (tool: string, args: any) => (tool === "t3_thread_list" && (await wait(200)), fast.callTool(tool, args)) };
+  const said: string[] = [];
+  assert.equal(await readSignedIn(w.root, {}, async () => slow, 500, (why: string) => void said.push(why)), null);
+  assert.match(said.join(), /^no answer within 0\.5 s; got \d+ list pages, \d+ of \d+ rows$/);
+});
+
+test("the board's list of settled threads, which is only shown, is taken as it came though its total changes on every read", async () => {
+  const w = world();
+  // The braid's coordinator is the oldest of 30 settled threads, so on the list's second page.
+  const threads = [thread("coord", "🧵 proj 0001 coordinator: x", 0, { settled: true }), ...Array.from({ length: 29 }, (_, i) => thread(`old-${i}`, "x", 1 + i, { settled: true }))];
+  const t3 = await mockWorld(w.root, threads);
+  try {
+    let reads = 0;
+    const client = await t3.signIn();
+    const changing = {
+      ...client,
+      callTool: async (tool: string, args: any) => {
+        const out: any = await client.callTool(tool, args);
+        return tool === "t3_thread_list" && args.settled === true ? { ...out, total: out.total + reads++ } : out;
+      },
+    };
+    let fell = 0;
+    const hub = mcp.boardT3({ client: () => changing, warn: () => {} });
+    const out = await hub.project(w.root).read(async () => {
+      fell += 1;
+      return { status: { state: "ok" }, threads: new Map() };
+    });
+    assert.equal(fell, 0, "the command line was not needed");
+    assert.ok(out.idleCoordinators.has("0001"));
+    assert.equal(reads, 2, "each page once");
+  } finally {
+    await t3.mock.close();
+  }
+});
+
+test("signed in, another braid's sprinter that no list names is read by its id: idle it is its braid's coordinator, archived it is none", async () => {
+  const w = world();
+  const fix = (threadId: string, archived: boolean) => thread(threadId, "x", 1, { relationshipToParent: "subagent", settled: true, archived });
+  recordReview(w.root, "0001", "spr-idle", undefined, null, "sprinter");
+  recordReview(w.root, "0002", "spr-gone", undefined, null, "sprinter");
+  const t3 = await mockWorld(w.root, [fix("spr-idle", false), fix("spr-gone", true)]);
+  try {
+    const out = await readSnapshot(w.root, { run: () => assert.fail("no command line"), signIn: t3.signIn });
+    assert.deepEqual([out.idleCoordinators.has("0001"), out.idleCoordinators.has("0002")], [true, false]);
+    assert.deepEqual(t3.reads().sort(), ["spr-gone", "spr-idle"]);
+  } finally {
+    await t3.mock.close();
   }
 });
 

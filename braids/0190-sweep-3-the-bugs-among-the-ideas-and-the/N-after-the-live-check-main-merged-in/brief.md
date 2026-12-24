@@ -54,11 +54,11 @@ One commit per step, a test per fault, typecheck, then push and mark ready; CI p
 
 ## Completion
 
-- [ ] `main` at 704b19bf4 is merged in and nothing of either side is lost
+- [x] `main` at 704b19bf4 is merged in and nothing of either side is lost
   Proof: `git merge-base --is-ancestor 704b19bf4 HEAD` succeeds; report.md lists the conflicted file and the four source files 0093 changed, with what was kept of each side; 0093's tests pass in CI unchanged.
-- [ ] Faults 1, 2 and 3 are gone
+- [x] Faults 1, 2 and 3 are gone
   Proof: a test per fault on the rendered text (once, the banner's words, the braid's number in the wake); the wake's also covers a plain go text. Each names the wording the old code gave.
-- [ ] Releasing the own hold of a braid that is Done tells its coordinator nothing, or the report says why it takes more than a condition
+- [x] Releasing the own hold of a braid that is Done tells its coordinator nothing, or the report says why it takes more than a condition
   Proof: a test for the command and for the board's Go with a braid that became Done under its hold; one that is not Done still gets its go.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

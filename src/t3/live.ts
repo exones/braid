@@ -1,7 +1,7 @@
 // The checkouts of every live T3 thread, subagents included at any depth, for `braid clean` (0085/B): T3's own live list
 // (`t3_thread_list` with `allProjects`, `includeSubagents` and the live statuses) over the stored sign-in, each thread's
 // worktree from the row or from `t3_thread_read`. The `t3` command line lists no subagents, so without the sign-in there is no answer.
-import { LIST_CUT_OFF, LIVE_STATUSES, listEvery } from "../board/t3-mcp.js";
+import { LIST_CUT_OFF, LIST_UNEVEN, LIVE_STATUSES, listLive, listUnsettled } from "../board/t3-mcp.js";
 import { McpError, mcpClient, type McpClient } from "../t3mcp/client.js";
 import { keyringStore, T3Off, type SecretStore } from "./secret.js";
 import { readSettings, type T3Settings } from "./settings.js";
@@ -54,7 +54,7 @@ export async function liveThreads(client: McpClient): Promise<Live> {
   return { threads };
 }
 
-/** Every thread T3 knows (subagents included, any status) as list rows, or why it can't be read this way. */
+/** The threads of every project that may work (the unsettled and the live ones, subagents included) as list rows, or why they can't be read this way. */
 export type ListThreads = (signal?: AbortSignal) => Promise<readonly Json[] | { readonly why: string }>;
 
 /** Why the list failed, in braid's own words: T3's text could name a path or an address, so of a refusal only its code is said. */
@@ -70,6 +70,9 @@ function listWhy(error: unknown): string {
   }
   if (error.code === LIST_CUT_OFF) {
     return "T3's thread list was cut off: too many pages";
+  }
+  if (error.code === LIST_UNEVEN) {
+    return "T3's thread list didn't add up: rows are missing";
   }
   if (error.kind === "unreachable") {
     // The client's own words: "no answer within <n> ms" or "T3 is unreachable (<code>)".
@@ -94,7 +97,7 @@ const askingTwice = (client: McpClient): McpClient => ({
     }),
 });
 
-/** `listEvery` over the stored sign-in (0159/H); with `access: cli`, signed out, an empty list or any failure it says which (0097/J), and the caller asks thread by thread. */
+/** `listUnsettled` and `listLive` over the stored sign-in (0159/H, 0097/O); with `access: cli`, signed out, an empty list or any failure it says which (0097/J), and the caller asks thread by thread. */
 export function signedInThreads(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings; readonly timeoutMs?: number } = {}): ListThreads {
   return async (signal) => {
     try {
@@ -111,7 +114,8 @@ export function signedInThreads(options: { readonly store?: SecretStore; readonl
       // 15 s a call, not 30: a call may be made twice, and a page then costs at most what one try did.
       // The caller's limit cancels it: after that no page and no second try is sent.
       const client = askingTwice(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 15_000, ...(signal === undefined ? {} : { signal }) }));
-      const rows = await listEvery(client);
+      const unsettled = await listUnsettled(client);
+      const rows = [...new Map([...unsettled, ...(await listLive(client))].map((r) => [r["threadId"], r])).values()];
       return rows.length === 0 ? { why: "T3's thread list is empty" } : rows;
     } catch (error) {
       return { why: listWhy(error) };
