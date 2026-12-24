@@ -3,7 +3,7 @@ id: '0097/G'
 title: "braid clean says what it is doing and stops a stuck step"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0097/B']
+dependencies: ['0097/B', '0097/U']
 order: 55
 ---
 

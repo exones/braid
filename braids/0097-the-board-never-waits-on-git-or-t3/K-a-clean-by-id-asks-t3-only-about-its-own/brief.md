@@ -3,7 +3,7 @@ id: '0097/K'
 title: "A clean by id asks T3 only about its own threads"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0097/B']
+dependencies: ['0097/B', '0097/U']
 order: 56
 ---
 
