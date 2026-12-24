@@ -31,9 +31,10 @@ A slip on the way: my first conflict resolution was a `node -e` script that ran 
 
 ## Validation
 
-`npm run typecheck` passes. No test ran on this PC; CI's full suite is the proof of the new and changed tests.
+`npm run typecheck` passes. No test ran on this PC; CI's full suite passed on both systems at 5bf7646eb (under Verified).
 
 For later items:
+- A test of 0093/D can fail by chance: `test/board-t3-requests.test.ts`, "a T3 question that names a private detail is recorded with a neutral line", searches the sent texts for the planted word `zebra`, and a request's random name can hold it. It failed this way on Windows in run 51474950160 (`grumpy-zebra-c8vt`), at 5bf7646eb; the same commit passed in run 51474976045.
 - A hold text still being sent when a Done braid is released can still be followed by a go: `lateGo` (`src/board/released.ts`) skips only Dropped braids, and the board uses it after such a send (`goAfter`, `src/board/steerer.ts`). Older than this item; found by reading the code, not reproduced.
 Needs the user: none
 
@@ -49,7 +50,10 @@ Needs the user: none
 - The type check passes: `npm run typecheck` exits 0, `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit` with no output.
 - The changed test files parse: `node --check` on each.
 
+- CI's full suite passed on both systems at 5bf7646eb: run 51474976045 (#749, same commit), both jobs green. Each job's fast-path step printed "Full suite". Node tests: Ubuntu 2373, 2369 passed, 0 failed, 4 skipped; Windows 2373, 2372 passed, 0 failed, 1 skipped. Pester: Ubuntu 193 passed, 0 failed, 2 skipped; Windows 195 passed, 0 failed.
+- The tests of this item passed in that run on both systems: the three named "0190/N", and the updated expectations (no Node test failed). 0093's tests passed, and `test/private-text.test.ts`, `test/board-t3-requests.test.ts` and `test/board-answer-refused.test.ts` are as on 704b19bf4 (`git diff 704b19bf4 HEAD --stat` on them is empty).
+- The other run of that commit, 51474950160 (#758): Ubuntu passed; Windows had one failure in 2373, the chance failure named under For later items.
+
 ## Assumed or not checked
 
-- assumed: the tests for faults 1 to 4 (`test/board-switch-ui.test.ts`, `test/board-release-last-word.test.ts`) and the updated expectations pass, and 0093's tests pass unchanged: not run here, CI runs them.
 - not checked: the two page changes in a browser; no build or board ran on this PC.
