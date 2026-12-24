@@ -6,6 +6,7 @@ PR: https://github.com/exones/braid/pull/778
 
 - The finished strands 0097/L, H, M and N, with 0097/Q, go into `main` as they are on the braid branch, without 0097/D (The board's event loop never blocks).
 - Nothing of 0097/D goes into `main` before its load box is met: besides its code, its log, `report.md` and `run/` are taken out of 0097's folder on this branch. Its `brief.md` stays, as it was on this branch (an older copy is in `main` already). E0 has neither, so the braid branch keeps its own files.
+- Those removed files are still in the history of the PR's first commit, `799e8ddca`, so a merge commit brings them into `main`'s history. 0097/D's code is in no commit of the PR.
 - **E0 is `8c34ba2735dc6a703bb3694afd6e5cffadc75b8b`**: the braid branch at `326a163ce` as one commit on `428c2fc4c`, with 0097/D (`32b2a5c12`) taken out. Its only parent is `428c2fc4c`. It must stay unchanged: no amend, no squash, and the PR goes in with a merge commit.
 - `4388807c2` merges E0 into this branch, which holds `main` with 0193/A (#773).
 - `release` (and `resume <n>`, `--programme`, `--all-holds`) fetches `origin` before it says there is nothing to lift, or refuses for that, as D0097.4 says; before, a clone that hadn't seen a new hold said `was not paused` and the hold stayed. `main` does the same today (found by the live check). When the fetch fails, the command line says the answer is as of the last fetch (`src/commands/pauses.ts`; a test with two clones in `record-trips`).
@@ -37,7 +38,7 @@ Counts are from tests, on small generated projects; none is a time.
 
 A command that decides from a PR refuses and changes nothing (`docs/braids-format.md`, lifecycle). Checked in the code against `main`:
 
-- New with this PR: `queue <n>` and `queue --take`; `wait <n> --for pm` (the same check as `queue`); `release <n>`, with `--only`, `--programme` and `--all`; `start` without `--force` (`start.ts`); `launch --role worker` (`launch.ts`, and the line refusal in `queue.ts`); `launch --role sprinter` when the PR list or an earlier fix's PR can't be read (`fastLaneCheck`); `backlog` and a held card's To backlog (`findItem`, `moves.ts`); a card's move to Queue; the board's Go (`holding.ts`) and Start (`startAction`, `board.ts`).
+- New with this PR: `queue <n>` and `queue --take`; `wait <n> --for pm` (the same check as `queue`); `release <n>`, with `--only`, `--programme` and `--all`, and `braid resume <n>`, `resume --programme` and `resume --all-holds`, which run the same code (not `resume --limit`); `start` without `--force` (`start.ts`); `launch --role worker` (`launch.ts`, and the line refusal in `queue.ts`); `launch --role sprinter` when the PR list or an earlier fix's PR can't be read (`fastLaneCheck`); `backlog` and a held card's To backlog (`findItem`, `moves.ts`); a card's move to Queue; the board's Go (`holding.ts`) and Start (`startAction`, `board.ts`).
 - On `main` already: `launch --role review` (its `gh pr view`), `handover`, `facts`, `recap`.
 - On `main` when the PR list fails, and with this PR also when a single lookup goes unanswered: `accept`, `clean`, `edit --status Done`, `drop` without `--force`.
 - `handover` and `facts` now name a rate limit's reset.
@@ -103,6 +104,8 @@ All in `src/braids/gitbranch.ts`, after merging `main` into this branch:
 ## For later items
 
 - The strands' own lists stand (their reports).
+- Not covered by the new fetch: a refusal that asks which hold to lift, when a programme hold or Hold all covers the braid, still comes from the clone's copy. A `release --programme` run next reads the same copy, so a braid's own hold that is only on `origin` could be missed there (by reading; the review found no check of it; the same on `main`).
+- The fetch before "not held" in `--programme` and `--all-holds` has no test; the two new cases cover `release <n>`.
 
 Needs the user: none
 
@@ -112,7 +115,7 @@ Needs the user: none
 - data: no format change. A strand's accept makes one record commit; every record commit has a `Braid-Write:` line.
 - upgrade: nothing to migrate.
 - docs: listed above.
-- client communication: while GitHub doesn't answer, `queue`, `wait <n> --for pm`, `release`, `start`, `launch`, `backlog`, `drop`, `accept`, `clean`, `edit --status Done` and the board's Go and Start refuse (see "Refusals"); a hold goes on. `release` with nothing to lift now fetches first. `braid new` prints no "Open braids" line.
+- client communication: while GitHub doesn't answer, `queue`, `wait <n> --for pm`, `release`, `resume` (not `resume --limit`), `start`, `launch`, `backlog`, `drop`, `accept`, `clean`, `edit --status Done` and the board's Go and Start refuse (see "Refusals"); a hold goes on. `release` with nothing to lift now fetches first. `braid new` prints no "Open braids" line.
 
 ## Verified
 
