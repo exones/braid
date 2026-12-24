@@ -4,7 +4,7 @@
 
 - **The hourly clean's switch** (`src/board/sweep.ts`): `on` counts only as an unindented key between the `---` lines of `BRAID.md`. An example, a code block, a comment, a nested map or a block of text turns nothing on. `off`, an unknown value and a misspelt key count wherever they did. `braid doctor` uses the same reading; its "not on" text now says "in BRAID.md's front matter".
 - **The line about a gone folder with its own commit** (`src/braids/remove-worktree.ts`): it now ends `pruning leaves commit <short id> on no branch`, also in the cleanup request (no path).
-- **A checkout moved by hand to beside its old place** keeps git's record, braid's record and the branch, and the line names the folder and says to run `git worktree repair` in it. Only the folders directly beside the recorded place are read (their `.git` file), never a link.
+- **A checkout moved by hand to beside its old place** keeps git's record, braid's record and the branch. The line names the folder, says it may have been moved or copied there, keeps the reason the record is also needed (a commit, staged changes, an unfinished operation, submodule git folders, a lock), and offers `git worktree repair` in it, not `prune`. Only the folders directly beside the recorded place are read (their `.git` file), never a link.
 - **The same folder is no longer an orphan** (`src/braids/leftovers.ts`): without this, the run that tells the user to repair the moved folder could also list or remove it as an orphan folder.
 
 ## Why
@@ -14,8 +14,8 @@ The live check of the early PR #706 found that an example below the front matter
 ## Validation
 
 - `npm run typecheck` passed (tests included in the type check). No test ran on this computer and the local gate is only the type check; CI's run is the proof.
-- Red proof: draft PR #787 holds only the test files on the old code. Its CI result is not read yet.
-- New and changed tests: `test/board-sweep.test.ts` ("clean-sweep: on counts only as a top-level key of the front matter; an off anywhere still wins"), `test/doctor.test.ts` (the hourly sweep line), `test/clean-gone.test.ts` ("a recorded checkout moved by hand keeps git's record, …" for the commit id; "a checkout moved by hand to beside its old place with only an unstaged change …" for the moved folder). A deleted folder still losing its records is held by the existing "a checkout whose folder is gone and whose work is safe loses its records".
+- Red proof: draft PR #787 holds only the test files on the old code. Its CI result is not read yet. It does not have the orphan assertion or review round 1's test: those have no run on the old code.
+- New and changed tests: `test/board-sweep.test.ts` ("clean-sweep: on counts only as a top-level key of the front matter; an off anywhere still wins"), `test/doctor.test.ts` (the hourly sweep line), `test/clean-gone.test.ts` ("a recorded checkout moved by hand keeps git's record, …" for the commit id; "a checkout moved by hand to beside its old place with only an unstaged change …" for the moved folder, and "a checkout moved to beside with work of its own is named with the reason, …" for a commit, staged changes and a lock, added in review round 1). A deleted folder still losing its records is held by the existing "a checkout whose folder is gone and whose work is safe loses its records".
 
 ## Docs
 
@@ -25,6 +25,7 @@ The live check of the early PR #706 found that an example below the front matter
 ## Anything open
 
 - A folder moved anywhere else than beside its old place can't be seen; the docs say so.
+- Review suggestions not taken (review of e9af51ff): a moved checkout of an unfinished item's child can end with a line that names neither the move nor the folder, because `clean` asks about the gone folder only when nothing else keeps it, and the folder is no longer listed as an orphan (the folder itself stays); with two copies beside only the first is named; a failing `git rev-list` reads as a commit on no branch (it errs to keeping).
 
 For later items: none
 
