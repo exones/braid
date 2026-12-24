@@ -1,0 +1,21 @@
+{
+  "code": "q-l5xz",
+  "item": "0097",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid, braid 0097 (The board never waits on git or t3): hand-off 2026-12-24T113401Z-after-T.md is written after 0097/T was merged. A fresh coordinator session is needed; it goes on with the proof of 0097/E and, once #778 is merged, takes main back.",
+  "words": "wooden bucket",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T11:34:06.186Z",
+      "by": "coordinator"
+    }
+  ]
+}
