@@ -64,7 +64,7 @@ Expected size: about 250 lines in 7 files. If a safe limit on the processes take
   Proof: the refusal tests of 0097/M (`test/lookup-bound.test.ts`) pass unchanged in what they assert; report.md names each test that changed and why.
 - [ ] After a failed signed-in read, no command starts more than about 20 `t3` processes, and no thread left unasked is read as idle or gone
   Proof: tests with 220 recorded threads and a sign-in that fails, for `status`, `accept`, `launch` and both forms of `clean`: they count the processes, and a working thread among those not asked keeps its folder, blocks the merge and shows as unread; the count is red before the change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
