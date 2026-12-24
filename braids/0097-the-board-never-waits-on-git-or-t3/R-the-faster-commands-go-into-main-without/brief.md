@@ -1,0 +1,68 @@
+---
+id: '0097/R'
+title: "The faster commands go into main without the board's part"
+status: Planned
+labels: ["kind:story", "tier:M"]
+dependencies: ['0097/L', '0097/H', '0097/M', '0097/N', '0097/Q']
+order: 52
+---
+
+## Goal
+
+The user and the agents get the finished speed work on braid's commands now, before the board's part of 0097 may go into `main`. One early PR into `main` carries four finished strands:
+
+- 0097/L (queue, release and hold look up only the PRs they need)
+- 0097/H (an ordinary braid ask and handover start fewer processes)
+- 0097/M (Everyday reads stop waiting for what they don't need)
+- 0097/N (A write to the record makes fewer trips to GitHub), with the fix for a write that was lost when two clones made the same change in the same second
+
+It carries nothing of 0097/D (The board's event loop never blocks), which waits for its load measurement by the user's word (humble-tiger-7wib).
+
+Expected size: about 4000 lines in 80 files against `main`, nearly all of it reviewed in #725, #731, #740 and #760. New work: about 150 lines, where the four strands touch 0097/D.
+
+## Start here
+
+- 0097/D is merge 32b2a5c12 (#676) on the braid branch: `git diff 32b2a5c12^1 32b2a5c12` is all it changed. The files it added: `src/braids/offthread.ts`, `offthread-worker.ts`, `snooze-worker.ts`, `src/board/loop-delay.ts`, `test/board-loop.test.ts`, `test/board-offthread.test.ts`.
+- A trial on 2026-12-24, before 0097/Q: taking it out of the braid branch conflicts in 9 places of 6 files: `src/board/holding.ts` (2), `programme.ts`, `switch.ts`, `src/braids/gitio.ts`, `src/commands/board.ts` (3) and `docs/board.md`.
+- 0097/D's report.md says what each of its parts does; the reports of the four strands and of 0097/Q say what their rules are.
+
+## Change
+
+- Build the branch in this order. **T** is the braid branch's tip and **M0** the commit of `main` it holds (`git merge-base origin/main <braid branch>`); the item branch is cut from M0 and holds 0097's folder on top.
+  1. On the item branch, `git merge --squash T`: the files are then those of the braid branch.
+  2. Before committing, take 0097/D out: `git revert -m 1 --no-commit 32b2a5c12` (commit first on a local scratch branch if git refuses, and never push that one). Resolve by what each side is for.
+  3. Commit the result as **one** commit, **E0**. No pushed commit holds 0097/D's code.
+  4. Everything after that, review fixes too, is its own commit after E0. Write E0's sha into report.md.
+- What of 0097/D the four strands use is decided one by one: keep the strand's rule, with what `main` has in place of 0097/D's helper. If a rule can't hold without a part of 0097/D, stop with a proposal; bring no part of it in silently.
+- Leave out 0097/D's docs, help lines and tests. A test that covers both keeps the half that is still true.
+- **Taking `main` back** is prepared here and done by the coordinator after the merge: on the braid branch `git merge -s ours E0`, then `git merge origin/main`. The first records E0 as merged and keeps 0097/D; the second brings only what came after E0. This needs E0 pushed and unchanged: no amend, no squash. Both steps were tried on objects before 0097/Q: no conflict, against 6 files without the first step.
+- The PR text says per command what the user will feel (`ask`, `answer`, `handover`, `queue`, `release`, `hold`, `new`, `list --open`, a reviewer's `launch`, `accept --merge`, and the board's Hold), and says plainly which speeds are not measured. A count from a test is given as a count, never as seconds.
+
+## Already decided
+
+- The PM, 2026-12-24: one early PR right after 0097/Q and before 0097/P, as a strand of its own with a review and full CI; built so that taking `main` back into the braid branch is easy; its text names what the user would feel per command and which speeds are not measured.
+- A few single timings before and after, on a scratch project, belong to the PM's live check, not to this strand.
+- The PR goes into `main` and is merged only on the PM's go.
+- The safety of the record's writes was reviewed on its own for 0097/N. `gitio.ts` conflicts here, so the review looks at that file and at the write path again.
+
+## Out of scope
+
+- New speed work, also where the code invites it; name it in report.md under "For later items".
+- 0097/P, 0097/E, 0097/G and 0097/K.
+
+## Completion
+
+- [ ] The PR holds the four strands and 0097/Q whole, and nothing of 0097/D
+  Proof: report.md lists every file where `git diff T E0` is more or less than 0097/D's own diff turned around, with the reason; none of 0097/D's added files or names (`offthread`, `snooze-worker`, `loop-delay`) is left in `src`, `test` or the docs.
+- [ ] The tests of the four strands and of 0097/Q pass without 0097/D
+  Proof: CI's full suite on the PR; report.md names every test that differs from the braid branch, and why. No test of these strands is missing or weaker.
+- [ ] After E0 is recorded as merged, `main` comes back into the braid branch without a conflict from this PR, and 0097/D stays whole there
+  Proof: a trial with `git merge-tree` and `git commit-tree` on objects only: the conflict count, and the tree after merging E0 is the same as T's; both in report.md.
+- [ ] The PR text and report.md say per command what the user will feel and what isn't measured
+  Proof: both texts; each count names the test it comes from.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged; none describes 0097/D's work as present.
+- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI runs of the PR's head, linked in report.md.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

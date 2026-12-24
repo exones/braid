@@ -3,7 +3,7 @@ id: '0097/P'
 title: "braid status reads GitHub and T3 side by side"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0097/M', '0097/O', '0097/Q']
+dependencies: ['0097/M', '0097/O', '0097/Q', '0097/R']
 order: 52
 ---
 
