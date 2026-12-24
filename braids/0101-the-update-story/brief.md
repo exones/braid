@@ -3,7 +3,7 @@ id: '0101'
 title: "Versions and updates"
 status: Planned
 labels: ["kind:goal"]
-dependencies: []
+dependencies: ['0100']
 related: ['0100', '0102', '0191', '0189', '0094', '0193', '0097', '0088']
 delivery: epic
 ---
