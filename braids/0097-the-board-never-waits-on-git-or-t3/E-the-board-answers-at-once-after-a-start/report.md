@@ -1,14 +1,14 @@
 # 0097/E: The board answers at once after a start and on a refused action
 
-Status on 2026-12-24: **built; one load run done, a second one is to come.** The first run met boxes 1 and 2 and missed box 3 (ratio 0.99). The PM decided that the board replies once the answer is recorded and tells the agent right after, and that we measure again. That is built; **it has not been measured.** Boxes 1 and 2 are unticked until the second run judges all three by `run/before-2.md`. Everything timed was, and will be, shown on a GitHub runner with made-up data and a stand-in for T3, **not on the user's computer**; the check there stays an open point.
+Status on 2026-12-25: **built and measured twice; the second run is the last. Boxes 1 and 2 are met. "An accepted answer takes at most half" can't be decided** (ratio 0.55, A's own starts spread 0.06, so 0.5 lies within it) and stays unticked; nothing more was built or tuned. All of it was shown on a GitHub runner with made-up data and a stand-in for T3, **not on the user's computer and not with the real `t3` command**; the check there stays an open point.
 
 ## Boxes
 
-| Completion box | State | Proof |
+| Completion box | Verdict | Numbers or proof |
 | --- | --- | --- |
-| First minute: `/`, `/api/projects`, `/api/all` within 1 s, reading shown | **to be measured again** | first run: B p99 384, 413 and 423 ms in the first minute; 93, 99 and 108 ms steady; oldest data on B 31.4 s (limit 60 s). The test fails without the change |
-| Refused `answer` and `merge` within 1 s | **to be measured again** | first run: B at most 70 ms of 8 and 117 ms of 8 (A: 1.7 to 2.4 s and 2.6 to 2.8 s); test `board-action-refusals` |
-| Accepted `answer` at most half | **open** | first run missed: median 5767 ms (B) against 5847 ms (A), ratio 0.99; the reply now comes before the send, not measured |
+| First minute: `/`, `/api/projects`, `/api/all` within 1 s, reading shown | **met** | B p99 241, 243 and 287 ms in the first minute; 60, 72 and 87 ms steady; every answer 200; oldest data 32.6 s (limit 60 s). The test fails without the change |
+| Refused `answer` and `merge` within 1 s | **met** | B at most 102 ms of 8 and 114 ms of 8 (A: 1.6 to 2.3 s and 2.5 to 3.0 s); test `board-action-refusals` |
+| Accepted `answer` at most half | **can't decide** | median 2877 ms (B, 8 counted) against 5199 ms (A, 8 counted), ratio 0.55, A/A spread 0.06 |
 | `backlog` over the sign-in, no synchronous git or gh | met | tests `backlog-signed`, `board-action-threads`; fail without the change |
 | Completed child with background work counts as running | met | test `board-first-read-children`; fails without the change |
 | No action hangs on a lock the board holds | met | 13 waiters and repeated writes, `board-action-threads`; the 13 fail without the change |
@@ -16,27 +16,54 @@ Status on 2026-12-24: **built; one load run done, a second one is to come.** The
 
 **Fails without the change** (on a GitHub runner, [run 51662404641](https://github.com/exones/braid/actions/runs/51662404641), control 31 of 31): per box the test, what was taken out and the failing assertion are in [`run/results/fails-before.md`](run/results/fails-before.md). Where a test can't load on the base, the head with just that behaviour taken out stands for "main". One proof was changed: the child's test uses its own two states on the shared T3 mock, not `test/support/agent-states.ts`.
 
+## Second load run (the one that judges)
+
+[Run 51673096000](https://github.com/exones/braid/actions/runs/51673096000): A `fe591352f` (the base plus step timings), B `8cab5d2da`, four starts each beside three gates, 6 minutes a run, pass rule [`run/before-2.md`](run/before-2.md), committed before the run and unchanged. Every run had 720 answers per path, all 200. The known bad case showed (2691 ms). Every B start had answers saying a project was still on its first read (174, 174, 166, 156). Readiness of both sides, and the run's validity: [`run/results-2/readiness.md`](run/results-2/readiness.md); all figures: `summary.txt` and `tables.txt` there; every row: `rows.json.gz`.
+
+### The first answers after a start
+
+B's first answer on each path came after 0.42 to 0.56 s in all four starts, and B had no answer over 1 s on any page path, at any time. A's `/api/projects` and `/api/all` first answered after 40 to 44 s, and A's pages also stalled for up to 3.7 s during the queue move.
+
+**The first read itself is no faster.** B answers without the cards of a project still being read: its last such answer was asked at 38.5 to 43 s, about when A's first answer arrived.
+
+### An accepted answer
+
+All 16 accepted answers counted: each had exactly one send, its side's way, and exactly one "sent" mark.
+
+| Median (range), 8 answers a side | A | B |
+| --- | --- | --- |
+| click to reply | 5199 ms (5048–8259) | 2877 ms (1597–4052) |
+| record step | 1879 ms (1621–3696) | 2007 ms (889–2943) |
+| send step (`answer wake`: the send and its "sent" mark) | 3301 ms (3147–4529) | 3196 ms (2904–3513) |
+| click until the agent is told (the send arrives at T3's side) | 3152 ms (2929–5677) | 3033 ms (1847–4372) |
+
+- **The verdict.** A's medians per start are 5365, 5086, 5048 and 5100 ms, a spread of 0.06 of its median. The ratio 0.55 is 0.05 from 0.5, inside that spread, so the rule says it can't be decided. The point estimate is above half: halving was not shown. By these figures B would be at half with a median of 2599 ms, and clearly so (outside the spread) at about 2290 ms.
+- **What B's reply holds:** the record step, then 0.7 to 1.1 s more before the reply (each answer's reply time less its record step): the checks before the send.
+- **The agent is told no later than before.**
+- **Answers over 1 s while a send ran after its reply:** none, for any of the 8.
+- **Double sends or double marks:** none among the 16 accepted answers.
+
 ## The reply before the send
 
 The `answer` action records the answer, checks what it can without sending (held, archived, no thread), starts the send and replies `telling: true` (`startPageWake`, `src/board/wake.ts`). The page reads "✓ <what> — recorded", "Telling the asking thread." (drawing on made-up data: `mockups/answer-telling.png`). A send that fails is on the record as before: "answer not delivered" with **Retry**, under Decided and in the Requests tab, also when the user has moved on. Its words no longer appear in the line under the buttons. An answer that can't be recorded is refused as before; nothing is sent. 73 lines added and 16 removed in product code; the record's format is unchanged.
 
-**"The agent gets the answer exactly once": held in these cases.**
+**"The agent gets the answer exactly once".** It can arrive twice in three rare cases, which **the PM accepted on 2026-12-24** (brave-lemon-7d5y). It is never lost: it stays on the record as owed until a send of it is delivered; after a day of failed sends the board stops trying by itself, and Retry sends it. A retry key that would rule out the duplicates is leftover 2026-12-24-cbf8.
 
-- A refresh while the send runs sends nothing: the guard is taken before the reply (test).
-- A board stopped before the send was delivered: the answer is owed on the record, written in the same write as the answer, and the next board sends it (test).
-- An answer changed while the first send still runs: it goes after it, once, as a change (test). The reply doesn't wait. Dismiss on an answered request is refused, so it can't cross.
+It arrives once in these cases (tests):
 
-**Not ruled out, the remaining cases (read from the code, not tested):**
+- A refresh while the send runs sends nothing: the guard is taken before the reply.
+- A board stopped before the send was delivered: the answer is owed on the record, written in the same write as the answer, and the next board sends it.
+- An answer changed while the first send still runs: it goes after it, once, as a change. The reply doesn't wait. Dismiss on an answered request is refused, so it can't cross.
 
-1. A send with no reply, or no clear one (an MCP call that got no answer, a timed-out `t3 thread send`), is recorded as failed and tried again, so it **may arrive twice**. This is as on `main` after a timeout.
-2. A board stopped after T3 took the send and before the "sent" mark was written sends it again at its next start.
+It can arrive twice in these (read from the code, not tested):
+
+1. A send with no reply, or no clear one (an MCP call that got no answer, a timed-out `t3 thread send`), is recorded as failed and tried again. This is as on `main` after a timeout.
+2. A board stopped after T3 took the send and before the "sent" mark was written sends it again at its next start. `main` has this window too, but **this change makes it worse in one way**: it can now fall after the page already showed the answer as recorded, where on `main` the user was still waiting for the reply.
 3. A second board of the same project that reads the record in that same window sends it too.
-
-Cases 2 and 3 exist on `main` as well; there the window is the same, and only the reply came later. Ruling them out would need T3 to refuse a second copy of a message, which braid can't do on its own.
 
 **With `--no-pause`** nothing runs at a refresh, so an answer a stopped board left owed, or a failed one, waits for Retry or for a board with its pause on. As on `main`.
 
-## First load run
+## First load run (before the reply change)
 
 [Run 51638775790](https://github.com/exones/braid/actions/runs/51638775790): A `fe591352f` (the base plus step timings), B `2190c94a5`, four starts each beside three gates, 6 minutes a run, pass rule `run/before.md` (unchanged). Every run had 720 answers per path, all 200, three gates and CPU at 97 to 100 %. The known bad case showed (2929 ms). Every B start had answers saying a project was still on its first read (180, 180, 168, 170), so the cold phase was measured. Readiness of both sides: `run/results/readiness.md`; all figures: `run/results/summary.txt` and `tables.txt`; every row: `rows.json.gz` there.
 
@@ -125,7 +152,7 @@ The T3 snapshot handed to a thread is plain data; a test copies one made by the 
 
 ## Validation
 
-`npm run typecheck` passes on the pushed head. No test, gate, load run or measurement was run on the user's computer, by the task's limits. The fails-without-the-change run and the first load run ran on a GitHub runner; CI on the pushed head runs the suites.
+`npm run typecheck` passes. No test, gate, load run or measurement was run on the user's computer, by the task's limits. The fails-without-the-change run and both load runs ran on GitHub runners. CI at `8cab5d2da`, the measured head, is green on Ubuntu and Windows (as the coordinator read it); the commits after it change only `braids/`.
 
 ## Docs
 
@@ -134,7 +161,7 @@ The T3 snapshot handed to a thread is plain data; a test copies one made by the 
 
 ## Open
 
-- **The second load run** (`run/before-2.md`, tools adapted, `run/load.yml` needs the final head in `SIDE_B`). There is no third.
+- **Box 3** is open: can't decide, at ratio 0.55. There is no third run.
 - The same timings on the user's computer, where a process start costs about 8 times as much.
 - A refused `merge` is answered from the read only while it is under 60 s old: where reads take longer than that, it takes the full check.
 - A project still on its first read shows no readiness problems until that read ends.
@@ -142,7 +169,9 @@ The T3 snapshot handed to a thread is plain data; a test copies one made by the 
 - A thread that dies keeps its pause claim busy for 10 minutes. Each moved action now also loads its modules in a new thread, a cost not measured.
 - `merge`, `start`, `promote`, `open`, `answer`, `retry` and `snooze` stay on the board's thread. `retry` still waits for its send before replying.
 
-For later items: a queue move takes about 1.5 s longer in its thread (measured above); a board's first read takes about 42 s beside three gates on the runner, about 21 s of it reading done dates for one made-up project (from the board's read timings); and `src/braids/worklist.ts` has a lock pair of the same kind (synchronous and asynchronous in one process), not reached by these actions.
+For later items: a queue move takes about 1.1 s longer in its thread (below); a board's first read takes about 40 s beside three gates on the runner, about 21 s of it, in the first run's board timings, reading done dates for one made-up project; and `src/braids/worklist.ts` has a lock pair of the same kind (synchronous and asynchronous in one process), not reached by these actions.
+
+**The queue move got slower:** in the second run median 4.67 s on B (4.40 to 4.92) against 3.53 s on A (3.45 to 4.14); in the first 5.17 s against 3.63 s. Inferred: the new thread and its module loading. In exchange the pages stay answered during it. The PM agreed to it as it is.
 
 Needs the user: none.
 
@@ -158,20 +187,19 @@ Needs the user: none.
 ## Verified
 
 - The type check passes: `npm run typecheck`, exit 0.
-- Five of this strand's test files (31 tests) pass on Ubuntu, and the box tests and the reply's tests fail without their change: run 51662404641, `run/results/fails-before.md`. The existing tests changed for the early reply had not run when this was written.
-- The first minute, the steady state and the refusals before the reply change (`2190c94a5`): run 51638775790, `run/results/summary.txt` and `tables.txt`.
-- An accepted answer was not halved then: the same files.
-- The sides were alike and the runs ran: `run/results/readiness.md`.
+- CI is green on Ubuntu and Windows at `8cab5d2da`, as the coordinator read it.
+- The box tests and the reply's tests fail without their change: run 51662404641, `run/results/fails-before.md`.
+- The three timed boxes on the measured head, on the runner: run 51673096000, `run/results-2/`.
+- The sides were alike and the runs valid: `run/results-2/readiness.md`.
 
 ## Assumed or not checked
 
-- not checked: any timing of the reply change; the second load run is to come.
-- not checked: CI on Windows for the pushed head, and the whole suite on either system (the coordinator reads CI).
-- not checked: the three remaining duplicate cases; they are read from the code.
+- not checked: the user's computer, where a process start costs about 8 times as much.
+- not checked: the real T3 and the real `t3` command line; the load runs had a stand-in and a stub.
+- not checked: the three duplicate cases; they are read from the code.
 - not checked: the page's wiring of the reading line (`App.tsx`) and of the new line in a browser; the picture is a drawing, not a screenshot.
-- assumed: a worker thread's real `gh` behaves as on the board's thread; the load run used a stub `gh`.
+- assumed: a worker thread's real `gh` behaves as on the board's thread; the load runs used a stub `gh`.
 - inferred: no action is left with a synchronous `git` call on the board's thread; the test spies on `answer`, `merge`, `order`, `queue`, `start`, `hold` and `go`, several of them only as far as a refusal.
-- inferred: the cause of the slower queue move, and the send time box 3 would need.
+- inferred: the cause of the slower queue move, and that the 0.7 to 1.1 s before B's reply is spent in the checks before the send.
+- inferred: with a real `t3 thread send` slower than the stub's, A's answer would be slower and B's reply not, so the ratio would be lower. How slow the real one is wasn't measured here.
 - not checked: that the wait's end of 60 s is reached by an action; only `locked` itself has that test.
-- not checked: the real T3 and the real `t3` command line; the load run had a stand-in and a stub.
-- not checked: the user's computer.

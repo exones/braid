@@ -60,9 +60,9 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
 
 ## Completion
 
-- [ ] In the first minute after a board start, `/`, `/api/projects` and `/api/all` answer within 1 s, and a project still on its first read is shown as reading
+- [x] In the first minute after a board start, `/`, `/api/projects` and `/api/all` answer within 1 s, and a project still on its first read is shown as reading
   Proof: a test starts a board whose feeds never finish their first read and gets each answer within 1 s with the project marked as reading; it fails on main (awaits). Load run on a GitHub runner beside three gates, on made-up data: several starts each side in one job, probed every 500 ms from the moment the board listens, with matching readiness tables; p99 of each path within 1 s on this branch, in the first minute and in steady state.
-- [ ] A refused `answer` (already answered) and `merge` (PR not open) answer within 1 s
+- [x] A refused `answer` (already answered) and `merge` (PR not open) answer within 1 s
   Proof: tests with a snapshot that decides; in the load run, the same two refusals timed on both sides, each within 1 s on this branch; background.md's 32 s and 45 s are the user's computer, named for context only.
 - [ ] An accepted `answer` takes at most half of today's time on the same load
   Proof: the step timings before and after in report.md, five answers each side in the load run, each side with its own scratch record branch and matching readiness tables; the before side measured there is the reference (22 to 27 s was the user's computer).
