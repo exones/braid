@@ -207,7 +207,8 @@ export interface Sources {
 }
 
 /** What an action does with the JSON body of its request; its result is the JSON reply. */
-export type Action = (body: unknown, board?: () => Promise<BoardData | null>) => unknown;
+/** `known`: the last good read, at once (no wait for a first one): a refusal it already knows is made without reading anything (0097/E). */
+export type Action = (body: unknown, board?: () => Promise<BoardData | null>, known?: () => Good | undefined) => unknown;
 
 /** The request header that carries the session token. */
 export const TOKEN_HEADER = "x-braid-token";
@@ -225,13 +226,14 @@ export const mergeMessage = (pr: number, head: string): string => `Merge #${pr} 
  * sends that thread `Merge #<n> at <head>, from the board.` with `t3 thread send`.
  */
 export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
-  return async (body) => {
+  return async (body, _board, known) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     if (typeof b["id"] !== "string" || typeof b["head"] !== "string" || !MERGE_BODY.test(b["head"])) {
       throw new UsageError("merge needs { id, head }: the item and the head commit the confirmation showed");
     }
     const id = normaliseId(b["id"]);
     const shown = b["head"];
+    refuseKnownClosedPr(known?.(), id, shown);
     const { github, t3: read, sig } = await step("merge", "read", () => readInputs(src));
     // The review itself: a question asked after it hides it from the card, not from the Questions panel's Merge.
     const review = openItemRequests(sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
@@ -258,6 +260,22 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
     }
     return { ok: true, id, pr: merge.pr, head: current, message };
   };
+}
+
+/**
+ * The refusal the board's last read already knows: the PR of the item's review request, or the one at the confirmed head, is merged
+ * or closed. Anything it can't decide (no read, GitHub unread, a PR it doesn't know, checks, a moved head) goes on to the full check.
+ */
+function refuseKnownClosedPr(good: Good | undefined, id: string, shown: string): void {
+  if (good === undefined || good.github.status.state !== "ok") {
+    return;
+  }
+  const review = openItemRequests(good.sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
+  const prs = [...good.github.prs.values()];
+  const pr = review?.kind === "review" && review.pr !== undefined ? prs.find((p) => p.number === review.pr) : prs.find((p) => p.head?.startsWith(shown) === true);
+  if (pr !== undefined && pr.state !== "open") {
+    throw new UsageError("Merge: the PR isn't open");
+  }
 }
 
 const jsonOf = (text: string): Record<string, unknown> | null => {
@@ -688,7 +706,7 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  * writes nothing; `{ handle, text, change: <that answer's time, facts.closed.at> }` records the new one, refused when a newer one came meanwhile.
  */
 export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined, reads: Partial<FactReads> = {}): Action {
-  return async (body) => {
+  return async (body, _board, known) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
     if (b["facts"] === true && typeof b["handle"] === "string") {
@@ -712,12 +730,27 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
       // Before anything is read or written; the page keeps the typed text in its box and shows why.
       checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
     }
+    if (change === undefined) {
+      refuseKnownClosed(known?.(), b["handle"].trim());
+    }
     const handle = b["handle"];
     const done = await step("answer", "record", () => boardAnswer(root, handle, close === null ? { text: b["text"] as string } : { close }, change));
     const r = done.request;
     const wake = await step("answer", "wake", () => wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read()));
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
   };
+}
+
+/** An answer of a request the board's last read lists as decided, and not as open, is refused at once, in the words of the full check. */
+function refuseKnownClosed(good: Good | undefined, handle: string): void {
+  const named = (r: { readonly handle: string; readonly code: string }): boolean => r.handle === handle || r.code === handle;
+  const done = good?.board.decided.find(named);
+  if (done === undefined || good?.board.questions.some(named) === true) {
+    return;
+  }
+  const state = done.outcome === "dismissed" ? "withdrawn" : "answered";
+  const what = done.outcome === null ? `: ${done.answer}` : "";
+  throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
 }
 
 /** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
@@ -793,8 +826,8 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
     const a = own.action(name);
     return a === undefined || (name !== "resume" && name !== "hold")
       ? a
-      : async (body, board) => {
-          const out = await a(body, board);
+      : async (body, board, known) => {
+          const out = await a(body, board, known);
           steer.poke();
           return out;
         };
@@ -905,7 +938,7 @@ const hostOk = (listener: Listener, host: string | undefined): boolean =>
   host !== undefined && (listener.kind === "local" ? host === listener.origin().slice("http://".length) : listener.hosts().includes(host.toLowerCase()));
 
 /** The project an action names: its `Sources` and its snapshot; a string is the refusal. */
-type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Promise<BoardData | null> } | string;
+type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Promise<BoardData | null>; readonly known: () => Good | undefined } | string;
 
 /**
  * Runs `POST /api/action/<name>`: on the local listener only the page this run opened may call it; on the Tailscale listener,
@@ -974,7 +1007,7 @@ async function postAction(req: IncomingMessage, url: URL, listener: Listener, pi
     return json(404, { error: `no action ${name}` });
   }
   try {
-    return json(200, await action(body, target.board));
+    return json(200, await action(body, target.board, target.known));
   } catch (error) {
     if (error instanceof UsageError || error instanceof PublicTextError) {
       return json(400, { error: error.message });
@@ -1378,6 +1411,7 @@ export function startBoardWith(
         await entry.feed.ready(false);
         return entry.feed.good()?.board ?? null;
       },
+      known: () => entry.feed.good(),
     };
   };
   let timer: NodeJS.Timeout | undefined;
