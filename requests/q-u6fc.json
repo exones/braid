@@ -1,0 +1,23 @@
+{
+  "code": "q-u6fc",
+  "item": "0193",
+  "kind": "review",
+  "text": "review PR #773 at ee5cf8f",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0193 (An accepted change stays accepted, and squash merges work). This is its first, early pull request into main, #773. It holds one finished part, 0193/A (Hand-offs and pause checkpoints leave the PR alone), and no skill files.\n\nWhat it does: a change that waits for its merge was reviewed at one commit. When its coordinator then wrote a hand-off, or a pause asked for a checkpoint, that commit landed on the pull request, and the finished change had to be reviewed and accepted again. Now both are written to the record branch, so the pull request keeps the commit that was reviewed. No check is loosened.\n\nChecked: independent reviews with nothing blocking, the last at this commit; the full test suite green on Ubuntu and Windows together with today's main; the PM's live check passed at this commit. The live check found four smaller gaps in the same code; they are planned as 0193/E (Hand-offs and checkpoints are always found and never lost), before the braid's final pull request.\n\nNot tried yet: a real coordinator writing a hand-off on the running board.\n\nMerging it unblocks part of 0194 (Answers can be changed, and the board restarts sessions itself), which also needs the skill text of 0193/C (Skills: one call for a hand-off), the next early pull request.",
+  "words": "tidy garden",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:773",
+  "pr": 773,
+  "head": "ee5cf8f1fbba8addfe50945ece016444b082d127",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T03:01:16.885Z",
+      "by": "coordinator"
+    }
+  ]
+}
