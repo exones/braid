@@ -7,8 +7,8 @@ limit: 9
 state: running
 hold:
 
-next: "live check of #773 (0193/A early); 0191 final PR; 0088/S for #706; 07:00 four slots and recap"
-digest: "03:12 · 8 PRs merged tonight · installed 428c2fc4 · 8 running · 0 held · 0 wait for the user"
+next: "0191 final PR and its live check; 0088/S for #706; 07:00 four slots and recap"
+digest: "04:01 · 10 PRs merged tonight · installed 428c2fc4 · 8 running · 0 held · 0 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1270,3 +1270,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 03:36: PM: busy-lion-d95v A (0193/A, Hand-offs and pause checkpoints leave the PR alone, over twice its size: accepted, nothing outside the brief); it goes to main first as #773 without skill files, head ee5cf8f1, live check running. 0193/C's own early PR names its skill files and is the user's. 0088/S runs. The SFIL PM was told how to use `braid clean --yes` safely until 0088/S is installed (tell it then); no `.braid-probe` folder found here.
 - 2026-12-24 03:45: 0196/C (braid news) merged into its braid branch, with the two gaps of #759's live check closed. For the 07:00 recap: noisy-camel-i76n (0196/D, the line on the programme card: A a sentence, recommended by the coordinator and the PM; B pills; the PM looked at the rendered mockups, both draw well; file ~/.braid/artifacts/agento/0196/D-mockup.html), forward it then; 0196's skill lines for `braid news` (the user's go, after 0196's final PR is installed).
 - 2026-12-24 04:01: live check of #773 (0193/A, early) passed at ee5cf8f1; merge when Windows CI is green. Its findings are 0193/E (Hand-offs and checkpoints are always found and never lost); leftover xcky (an email address isn't refused in public text). 0100/C (The CLI says at start which Node it needs) merged into its braid branch; 0100 continues in a fresh session (hand-off 2026-12-24T0300Z-after-C.md), 0100/B next. For the recap: may braid also support Node 24 (the Node tests pass there on both systems; Pester, the package check and the installer not tried)? Until decided 26.13 or newer within 26.
+- 2026-12-24 04:01: #773 (0193/A, Hand-offs and pause checkpoints leave the PR alone, early) merged into main by the PM at ee5cf8f1 (tidy-garden-u6fc A). Not installed yet: with the next install.
