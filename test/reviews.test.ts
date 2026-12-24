@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // Reviewers are T3 subagents (0039): `braid review` records their child threads, the board and `braid status` count a recorded
 // running thread as the item's reviewer, and `braid clean` removes a finished child's checkout after the merge.
@@ -229,6 +230,8 @@ async function mergedWithChildren(names: string[], register: Record<string, stri
     git(folder, "checkout", "-q", "--detach", "HEAD");
     folders[name] = folder;
   }
+  // T3's database has each recorded child as a stopped subagent.
+  useStore(Object.entries(register).map(([name, id]) => ({ id, folder: folders[name] as string, parent: "coord" })));
   return { ...r, folders, pr: merged(6, "braid/0001/B-second") };
 }
 
@@ -239,6 +242,8 @@ test("a record without a folder (T3 gave none when it was made, or an old one) f
   for (const i of [1, 2, 3, 4, 5]) {
     recordReview(root, "0001/B", child(i));
   }
+  const sub = { parent: "coord" };
+  useStore([{ id: child(1), folder: folders["aaa"] as string, ...sub }, { id: child(2), folder: folders["bbb"] as string, run: "running", ...sub }, { id: child(3), folder: foreign, ...sub }, { id: child(4), folder: folders["bbb"] as string }, { id: child(5), folder: null, deleted: true }]);
   const shown = {
     [child(1)]: { status: "completed", relationshipToParent: "subagent", worktreePath: folders["aaa"], branch: "t3/aaa", pendingRequestCount: 0 },
     [child(2)]: { status: "running", relationshipToParent: "subagent", worktreePath: folders["bbb"], branch: "t3/bbb", pendingRequestCount: 0 },
@@ -266,7 +271,7 @@ test("a record without a folder (T3 gave none when it was made, or an old one) f
   assert.deepEqual(loadReviews(root).map((r) => r.thread), [child(2), child(3), child(4)]);
 });
 
-test("clean removes a reviewer's checkout and t3/ branch by its stored folder, even when T3 doesn't know the thread; it keeps a running one and a folder of another repository", async () => {
+test("clean removes a reviewer's checkout and t3/ branch by its stored folder, even when T3's lists don't show the thread; it keeps a running one and a folder of another repository", async () => {
   const { root, env, folders, pr, wt } = await mergedWithChildren(["aaa", "bbb"], { aaa: child(1), bbb: child(2) });
   // A checkout of another repository, given by T3 as this reviewer's folder.
   const other = join(wt, "other");
@@ -561,6 +566,7 @@ test("clean removes a merged item's worker child checkout, t3/ branch and record
   const { root, env, folders, pr } = await mergedWithChildren(["aaa"]);
   const folder = folders["aaa"] as string;
   recordReview(root, "0001/B", child(1), undefined, { folder, branch: "t3/aaa" }, "worker");
+  useStore([{ id: child(1), folder, parent: "coord" }]);
   const src = { gh: () => ok([pr]), t3: t3({ [child(1)]: kid({ status: "completed", worktreePath: folder, branch: "t3/aaa" }) }) };
   const out = await cleanCommand(root, ["--yes"], src, env);
   assert.match(out, /removed 0001\/B: worker thread .*t3-aaa and branch t3\/aaa/);
@@ -605,6 +611,8 @@ test("clean keeps a recorded folder or branch that a running thread or the calle
     const t = shown[args[2] ?? ""];
     return Promise.resolve(t === undefined ? unknown : ok({ thread: t }));
   };
+  const kids = ["aaa", "bbb", "ccc"].map((name, i) => ({ id: child(i + 1), folder: folders[name] as string, parent: "coord" }));
+  useStore([...kids, { id: "coordinator-1", folder: folders["aaa"] as string, run: "running" }, { id: "other-2", folder: join(scratch, "elsewhere"), run: "running" }]);
   const out = await cleanCommand(folders["ccc"] as string, ["0001/B", "--yes"], { gh: () => ok([pr]), t3: live }, env);
   assert.match(out, /skip 0001\/B: review thread .*t3-aaa.*: running thread coordinator-1 uses the checkout/);
   assert.match(out, /removed 0001\/B: review thread .*t3-bbb.*; kept branch t3\/bbb: running thread other-2 uses the branch/);
@@ -697,18 +705,19 @@ test("wap4: an old record whose folder is another record's is never removed, tho
   assert.notEqual(git(root, "branch", "--list", "t3/aaa"), "");
 });
 
-test("9ufl: an old record whose folder is an idle thread's checkout in T3's list is never removed, though T3 has forgotten its child", async () => {
+test("9ufl: an old record whose folder is an idle thread's checkout is never removed, though T3 has forgotten its child", async () => {
   const { root, env, folders, pr } = await mergedWithChildren(["par"]);
   const par = folders["par"] as string;
   git(par, "checkout", "-q", "t3/par");
   recordReview(root, "0001/B", child(1), undefined, { folder: par, branch: "t3/par" });
-  // The child is gone from T3; its parent, the coordinator, is idle and listed with its checkout.
-  const src = { gh: () => ok([pr]), t3: t3({}, [], [{ threadId: "coord-1", status: "idle", title: "a coordinator", worktreePath: par, branch: "t3/par" }]) };
+  // The child is gone from T3; its parent, the coordinator, is idle: T3 lists it with no folder, and only its database names the checkout.
+  useStore([{ id: "coord-1", folder: par }]);
+  const src = { gh: () => ok([pr]), t3: t3({}, [], [{ threadId: "coord-1", status: "idle", title: "a coordinator" }]) };
   const dry = await cleanCommand(root, [], src, env);
   assert.doesNotMatch(dry, /would remove 0001\/B: review thread/);
-  assert.match(dry, /skip 0001\/B: review thread .*t3-par and branch t3\/par \(PR #6 merged\): T3 lists it as the checkout of thread coord-1/);
+  assert.match(dry, /skip 0001\/B: review thread .*t3-par and branch t3\/par \(PR #6 merged\): T3's database has it as the checkout of thread coord-1/);
   const out = await cleanCommand(root, ["--yes"], src, env);
-  assert.match(out, /skip 0001\/B: review thread .*t3-par.*: T3 lists it as the checkout of thread coord-1/);
+  assert.match(out, /skip 0001\/B: review thread .*t3-par.*: T3's database has it as the checkout of thread coord-1/);
   assert.ok(existsSync(par), out);
   assert.notEqual(git(root, "branch", "--list", "t3/par"), "");
 });

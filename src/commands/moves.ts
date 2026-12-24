@@ -1,5 +1,5 @@
 // `braid backlog <id>`, `braid drop <id> --why "<reason>"` and `braid drop <id> --undo` (0162/A): the moves that change
-// where an item stands from any checkout. Each is an event on the record branch `braid-requests` (src/braids/lifecycle.ts),
+// where an item stands from any checkout. Each is an event on the record branch `braid-records` (src/braids/lifecycle.ts),
 // which wins over the brief's older stored status at once; the brief catches up at the next commit on its own branch
 // (`braid edit <id> --status <new>`), and `braid check` names a brief that is behind. No code branch is written.
 import { checkPublicText } from "../braids/private-text.js";

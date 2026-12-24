@@ -1,15 +1,21 @@
-// A data branch (`braid-inbox`, `braid-requests`): read without a checkout, and written with Git's
+// A data branch (`braid-inbox`, `braid-records`): read without a checkout, and written with Git's
 // low-level commands (fast-import, update-ref), so no checkout, index or current branch ever changes.
 // A write builds on what this clone last saw of origin and pushes at once, as a fast-forward, never forced: it lands only on a tip the
 // write has seen. A refused push is fetched and redone on top; so is a change that would write nothing or that refuses, so neither is
 // said from a stale copy (0097/N). Offline, the commit stays on the local branch and the next write pushes it. When the fetch itself fails,
 // a refusal or "nothing to do" can only come from the old copy: it says so, and why the fetch failed.
+//
+// A branch that got a new name (`BranchSpec.old`, 0191/B) moves by itself: the first write under the new name starts at the old
+// branch's tip. That write fetches first, as a clone that has nothing under the new name has nothing to build on. Commits the old branch
+// gets later (a braid from before the move, or this clone's own unpushed ones) come in with the next fetch that happens anyway, are read at
+// once (`currentFilesG`) and merged in by the next write (`baseG`), so what was taken in is an ancestor of the new branch: Git's history is
+// the only state. The old branch is only read, never written or deleted.
 import { randomBytes } from "node:crypto";
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { FETCH_LIMIT_MS, FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
-import { originUrlByFiles } from "./repo.js";
+import { commitByFiles, originUrlByFiles, refAbsentByFiles } from "./repo.js";
 import { forgetOldCopy, noteOldCopy } from "../trace/nochange.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
@@ -32,10 +38,16 @@ export interface BranchSpec {
    * local file wins.
    */
   readonly merge?: (path: string, ours: string, theirs: string) => string;
+  /** The name the branch had before (0191/B): read, and taken in by the next write, but never written. */
+  readonly old?: string;
+  /** The files whose text no write needs (long, and ever more of them): the asynchronous write doesn't load them, and reads one on demand. */
+  readonly onDemand?: (path: string) => boolean;
 }
 
 const local = (b: BranchSpec): string => `refs/heads/${b.branch}`;
 const tracking = (b: BranchSpec): string => `refs/remotes/${REMOTE}/${b.branch}`;
+/** The refs of the branch's old name, origin's first; none without one. */
+const oldRefs = (b: BranchSpec): readonly string[] => (b.old === undefined ? [] : [`refs/remotes/${REMOTE}/${b.old}`, `refs/heads/${b.old}`]);
 
 type Options = { input?: string; env?: NodeJS.ProcessEnv; timeout?: number };
 
@@ -200,11 +212,31 @@ export type FetchResult = { readonly state: "present" | "absent" } | { readonly 
 const cutOff = (r: GitStepOut): boolean => r.timedOut === true || (r.error as (Error & { code?: unknown }) | undefined)?.code === "ETIMEDOUT";
 const overLimit = (): string => `didn't finish within ${remoteLimit / 1000} s`;
 
+/** The narrowest pattern with one `*` that both names match: `braid-re*s`. */
+function patternOf(a: string, b: string): string {
+  const most = Math.min(a.length, b.length);
+  let head = 0;
+  while (head < most && a[head] === b[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (tail < most - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) {
+    tail++;
+  }
+  return `${a.slice(0, head)}*${a.slice(a.length - tail)}`;
+}
+
+/** Whether the ref files show a tracking ref of the branch or of its old name: what a fetch that found the branch leaves. */
+export const trackedByFiles = (root: string, b: BranchSpec): boolean => [tracking(b), ...oldRefs(b).slice(0, 1)].some((ref) => commitByFiles(root, ref) !== null);
+
 /** One fetch of the branch into its tracking ref. `LC_ALL=C`: Git's words for a branch the remote doesn't have are matched. */
-function* fetchOnceG(b: BranchSpec): Gen<FetchResult> {
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" }, timeout: remoteLimit });
+function* fetchOnceG(b: BranchSpec, root: string): Gen<FetchResult> {
+  // With an old name, one fetch asks for both by a pattern: a fetch that names a branch the remote doesn't have fails as a whole.
+  const name = b.old === undefined ? b.branch : patternOf(b.branch, b.old);
+  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+refs/heads/${name}:refs/remotes/${REMOTE}/${name}`], { env: { LC_ALL: "C" }, timeout: remoteLimit });
   if (f.status === 0) {
-    return { state: "present" };
+    // A pattern that matches nothing is no error, so the tracking refs say whether there is a branch under either name.
+    return { state: b.old !== undefined && [tracking(b), ...oldRefs(b).slice(0, 1)].every((ref) => refAbsentByFiles(root, ref)) ? "absent" : "present" };
   }
   if (cutOff(f)) {
     return { state: "offline", why: `git fetch ${overLimit()}`, late: true };
@@ -222,7 +254,7 @@ function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
   // One round trip (0152/F): the fetch tells an absent branch by Git's own message, where `ls-remote` then `fetch` was two.
-  return yield* fetchOnceG(b);
+  return yield* fetchOnceG(b, root);
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -272,6 +304,27 @@ export function filesAt(root: string, b: BranchSpec, commit: string): Map<string
   return drive(root, filesAtG(b, commit));
 }
 
+/** A commit a branch has of its own; `mergedIn`: the old branch's tip it took in. */
+interface OwnCommit {
+  readonly commit: string;
+  readonly mergedIn?: string;
+}
+
+/**
+ * The commits on `localCommit` that `remote` lacks, oldest first, to be replayed. Of a branch with an old name only its own: what a merge took in
+ * from the old branch, and what the old branch's tips (`old`) hold, is taken in again on the new base instead (`takeInG`).
+ */
+function* ownCommitsG(b: BranchSpec, localCommit: string, remote: string, old: readonly string[]): Gen<OwnCommit[]> {
+  if (b.old === undefined) {
+    return (yield* pendingCommitsG(localCommit, remote)).map((commit) => ({ commit }));
+  }
+  const out = yield* mustG(["rev-list", "--reverse", "--first-parent", "--parents", localCommit, `^${remote}`, ...old.map((o) => `^${o}`)]);
+  return out.split(/\r?\n/).filter((line) => line !== "").map((line) => {
+    const [commit = "", , mergedIn] = line.split(" ");
+    return { commit, ...(mergedIn === undefined ? {} : { mergedIn }) };
+  });
+}
+
 function* pendingCommitsG(localCommit: string, remote: string): Gen<string[]> {
   return (yield* mustG(["rev-list", "--reverse", localCommit, `^${remote}`])).split(/\s+/).filter((c) => c !== "");
 }
@@ -281,14 +334,20 @@ export function pendingCommits(root: string, localCommit: string, remote: string
   return drive(root, pendingCommitsG(localCommit, remote));
 }
 
-function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
+/** A file a commit adds or changes: its blob, and the one its parent has (null when it adds the file). */
+interface FileChange {
+  readonly blob: string;
+  readonly was: string | null;
+}
+
+function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, FileChange>> {
   const out = yield* mustG(["diff-tree", "-r", "-z", "--no-commit-id", "--root", commit, "--", ...b.folders]);
   const parts = out.split("\0");
-  const map = new Map<string, string>();
+  const map = new Map<string, FileChange>();
   for (let i = 0; i + 1 < parts.length; i += 2) {
-    const m = /^:\d+ (\d+) \w+ (\w+) [AMT]/.exec(parts[i] ?? "");
-    if (m !== null && m[1] !== "000000") {
-      map.set(parts[i + 1] ?? "", m[2] ?? "");
+    const m = /^:(\d+) (\d+) (\w+) (\w+) [AMT]/.exec(parts[i] ?? "");
+    if (m !== null && m[2] !== "000000") {
+      map.set(parts[i + 1] ?? "", { blob: m[4] ?? "", was: m[1] === "000000" ? null : (m[3] ?? null) });
     }
   }
   return map;
@@ -296,24 +355,89 @@ function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
 
 /** The branch's files a commit adds or changes: path to blob. */
 export function changesOf(root: string, b: BranchSpec, commit: string): Map<string, string> {
-  return drive(root, changesOfG(b, commit));
+  return new Map([...drive(root, changesOfG(b, commit))].map(([path, c]) => [path, c.blob]));
 }
 
-function* tipsG(b: BranchSpec): Gen<Tips> {
-  // One process for both: the board reads this on every page load.
-  const out = yield* mustG(["for-each-ref", "--format=%(refname) %(objectname)", local(b), tracking(b)]);
-  const sha = (ref: string): string | null => out.split("\n").map((l) => l.trim()).find((l) => l.startsWith(`${ref} `))?.slice(ref.length + 1) ?? null;
-  return { local: sha(local(b)), remote: sha(tracking(b)) };
+/** A tip of the branch's old name: origin's, or the local one when it differs. */
+interface OldTip {
+  readonly commit: string;
+  /** It is origin's tip: someone pushed it. */
+  readonly pushed: boolean;
+  /** The branch's remote-tracking ref contains it. */
+  readonly inRemote: boolean;
+  /** The local branch contains it; not asked, and true, when `inRemote` is. */
+  readonly inLocal: boolean;
 }
 
-type Tips = { readonly local: string | null; readonly remote: string | null };
+interface Tips {
+  readonly local: string | null;
+  readonly remote: string | null;
+  /** The tips of the branch's old name, when there are any. */
+  readonly old?: readonly OldTip[];
+}
+
+/** The old branch's tips that neither side of the branch contains yet: a reader lays them on top, the next write takes them in. */
+const lateOf = (t: Tips): readonly OldTip[] => (t.old ?? []).filter((o) => !o.inLocal && !o.inRemote);
+
+/** What a cache of the branch's content is keyed by: every commit the content comes from, late ones on the old branch included. */
+export const tipsKey = (t: Tips): string => [t.local ?? "-", t.remote ?? "-", ...lateOf(t).map((o) => o.commit)].join(" ");
+
+/** Whether `head` contains `commit`; `counted` holds Git's `<ahead> <behind>` of `commit` against each commit it was asked about. */
+function* containsG(head: string | null, commit: string, counted: ReadonlyMap<string, string>): Gen<boolean> {
+  if (head === null || head === commit) {
+    return head !== null;
+  }
+  const known = counted.get(head);
+  return known === undefined ? yield* isAncestorG(commit, head) : known.startsWith("0 ");
+}
+
+/**
+ * The tips of these branches with one `git for-each-ref`: the board reads them on every page load. While a branch's old name is still there the
+ * same process says whether its tips are in the new branch (`ahead-behind`, against the commits the ref files name just before). Only a Git
+ * before 2.41, refs kept another way or a ref that moved in between costs a `merge-base` for it. `worktrees`: also the worktree that has the local branch checked out.
+ */
+function* listedG(root: string, specs: readonly BranchSpec[], worktrees = false): Gen<(Tips & { readonly worktree?: string })[]> {
+  const heads = [...new Set(specs.flatMap((b) => (oldRefs(b).every((ref) => refAbsentByFiles(root, ref)) ? [] : [local(b), tracking(b)].flatMap((ref) => commitByFiles(root, ref) ?? []))))];
+  const ask = (against: readonly string[]): string[] => [
+    "for-each-ref",
+    `--format=${["%(refname)", "%(objectname)", worktrees ? "%(worktreepath)" : "", ...against.map((h) => `%(ahead-behind:${h})`)].join("%00")}`,
+    ...specs.flatMap((b) => [local(b), tracking(b), ...oldRefs(b)]),
+  ];
+  const first = heads.length === 0 ? null : yield* gitG(ask(heads));
+  const counted = first?.status === 0;
+  const rows = (counted ? first.stdout : yield* mustG(ask([]))).split("\n").map((line) => line.trim().split("\0"));
+  const out: (Tips & { readonly worktree?: string })[] = [];
+  for (const b of specs) {
+    const row = (ref: string): string[] | undefined => rows.find((r) => r[0] === ref);
+    const mine = row(local(b));
+    const tip = { local: mine?.[1] ?? null, remote: row(tracking(b))?.[1] ?? null };
+    const old: OldTip[] = [];
+    for (const [i, ref] of oldRefs(b).entries()) {
+      const at = row(ref);
+      const commit = at?.[1];
+      if (at === undefined || commit === undefined || old.some((o) => o.commit === commit)) {
+        continue;
+      }
+      const against = new Map(counted ? heads.map((h, n) => [h, at[3 + n] ?? ""] as const) : []);
+      const inRemote = yield* containsG(tip.remote, commit, against);
+      old.push({ commit, pushed: i === 0, inRemote, inLocal: inRemote || (yield* containsG(tip.local, commit, against)) });
+    }
+    const worktree = mine?.[2] ?? "";
+    out.push({ ...tip, ...(old.length === 0 ? {} : { old }), ...(worktree === "" ? {} : { worktree }) });
+  }
+  return out;
+}
+
+function* tipsG(root: string, b: BranchSpec): Gen<Tips> {
+  return (yield* listedG(root, [b]))[0] ?? { local: null, remote: null };
+}
 
 const tipMemo = new Map<string, { readonly writes: number; readonly tips: Tips }>();
 
 /** The local branch and its remote-tracking ref, as they are now. In a read-only run, the answer of the same question before, unless a command that may write has run since (0152/I). */
 export function tips(root: string, b: BranchSpec): Tips {
   if (!isReadRun()) {
-    return drive(root, tipsG(b));
+    return drive(root, tipsG(root, b));
   }
   const key = `${root}\0${b.branch}`;
   const known = tipMemo.get(key);
@@ -321,7 +445,7 @@ export function tips(root: string, b: BranchSpec): Tips {
     return known.tips;
   }
   const writes = gitWrites();
-  const value = drive(root, tipsG(b));
+  const value = drive(root, tipsG(root, b));
   tipMemo.set(key, { writes, tips: value });
   return value;
 }
@@ -343,25 +467,29 @@ export function prefetchTips(root: string, specs: readonly BranchSpec[]): void {
     return;
   }
   const writes = gitWrites();
-  const r = git(root, ["for-each-ref", "--format=%(refname) %(objectname)", ...missing.flatMap((b) => [local(b), tracking(b)])]);
-  if (r.status !== 0) {
+  let listed: readonly Tips[];
+  try {
+    listed = drive(root, listedG(root, missing));
+  } catch {
     return;
   }
-  const lines = r.stdout.split("\n").map((l) => l.trim());
-  const sha = (ref: string): string | null => lines.find((l) => l.startsWith(`${ref} `))?.slice(ref.length + 1) ?? null;
-  for (const b of missing) {
-    tipMemo.set(`${root}\0${b.branch}`, { writes, tips: { local: sha(local(b)), remote: sha(tracking(b)) } });
-  }
+  missing.forEach((b, i) => {
+    const found = listed[i];
+    if (found !== undefined) {
+      tipMemo.set(`${root}\0${b.branch}`, { writes, tips: found });
+    }
+  });
 }
 
 /** `tips` without blocking the process. */
 export function tipsAsync(root: string, b: BranchSpec): Promise<Tips> {
-  return driveAsync(root, tipsG(b));
+  return driveAsync(root, tipsG(root, b));
 }
 
 /**
  * How the two refs relate: one commit to read when one contains the other (or only one exists), or both
- * with the files the local-only commits add or change, when they have diverged.
+ * with the files the local-only commits add or change, when they have diverged. Late commits on the branch's old name aren't in
+ * it: `currentFiles` lays them on top.
  */
 export type Reading = { readonly commit: string | null } | { readonly commit: string; readonly ours: string; readonly pending: ReadonlySet<string> };
 
@@ -391,36 +519,78 @@ export function readingAsync(root: string, b: BranchSpec, t: Tips): Promise<Read
   return driveAsync(root, readingG(b, t));
 }
 
+/** The best commits both `commit` and any of `heads` contain; none for histories started apart. */
+function* sharedG(commit: string, heads: readonly string[]): Gen<string[]> {
+  const r = yield* gitG(["merge-base", "--all", commit, ...heads]);
+  return r.status === 0 ? r.stdout.split(/\s+/).filter((c) => c !== "") : [];
+}
+
+function* filesOfAllG(b: BranchSpec, commits: readonly string[]): Gen<Map<string, string>[]> {
+  const out: Map<string, string>[] = [];
+  for (const commit of commits) {
+    out.push(yield* filesAtG(b, commit));
+  }
+  return out;
+}
+
+/**
+ * What the old branch changed since the commits it shares with the branch (`shared`), to put on top of `theirs`: its file as it is, or, when
+ * the branch changed it too, both merged as a replay merges them. `shared` must be in the history of both `commit` and `theirs`: then each side's
+ * file has every event of theirs, whichever of several it is.
+ */
+function* lateChangesG(b: BranchSpec, commit: string, theirs: ReadonlyMap<string, string>, shared: readonly string[]): Gen<Map<string, Content>> {
+  const before = yield* filesOfAllG(b, shared);
+  const changes = new Map<string, Content>();
+  for (const [path, blob] of yield* filesAtG(b, commit)) {
+    const other = theirs.get(path);
+    if (blob === other || before.some((files) => files.get(path) === blob)) {
+      continue;
+    }
+    const both = b.merge !== undefined && other !== undefined && !before.some((files) => files.get(path) === other);
+    changes.set(path, both ? { text: b.merge(path, yield* mustG(["cat-file", "blob", blob]), yield* mustG(["cat-file", "blob", other])) } : { blob });
+  }
+  return changes;
+}
+
 function* currentFilesG(b: BranchSpec, at: Tips): Gen<Map<string, string>> {
   const r = yield* readingG(b, at);
-  if (r.commit === null) {
-    return new Map();
-  }
-  const files = yield* filesAtG(b, r.commit);
+  const files = r.commit === null ? new Map<string, string>() : yield* filesAtG(b, r.commit);
   if ("ours" in r) {
     const mine = yield* filesAtG(b, r.ours);
-    // A file the remote changed too is merged as the next write's replay merges it, so a read shows both sides.
-    const mb = b.merge === undefined ? null : yield* gitG(["merge-base", r.ours, r.commit]);
-    const old = mb !== null && mb.status === 0 ? yield* filesAtG(b, mb.stdout.trim()) : new Map<string, string>();
+    // A file the remote changed too is merged, so a read shows both sides as the next write's replay does. Taking `mine` whole over a shared
+    // commit's file is safe: it is the local tip's file, and the tip was built on every commit it shares.
+    const before = b.merge === undefined ? [] : yield* filesOfAllG(b, yield* sharedG(r.ours, [r.commit]));
     for (const path of r.pending) {
       const blob = mine.get(path);
       if (blob === undefined) {
         continue;
       }
       const other = files.get(path);
-      if (b.merge !== undefined && other !== undefined && other !== blob && other !== old.get(path)) {
+      if (b.merge !== undefined && other !== undefined && other !== blob && !before.some((old) => old.get(path) === other)) {
         files.set(path, yield* hashG(b.merge(path, yield* mustG(["cat-file", "blob", blob]), yield* mustG(["cat-file", "blob", other]))));
       } else {
         files.set(path, blob);
       }
     }
   }
+  // Commits on the old name that no write has taken in yet count at once; before the first write under the new name they are the whole record.
+  const heads = [at.local, at.remote].filter((c): c is string => c !== null);
+  for (const { commit } of lateOf(at)) {
+    const shared = heads.length === 0 ? [] : yield* sharedG(commit, heads);
+    if (!shared.includes(commit)) {
+      for (const [path, content] of yield* lateChangesG(b, commit, files, shared)) {
+        files.set(path, "blob" in content ? content.blob : yield* hashG(content.text));
+      }
+    }
+    heads.push(commit);
+  }
   return files;
 }
 
 /**
  * The branch's files from the refs, path to blob: the descendant's, or when they have diverged the
- * remote's with the files the local-only commits add or change on top, as the next write replays them.
+ * remote's with the files the local-only commits add or change on top, as the next write replays them; then the
+ * late commits on the branch's old name, as the next write takes them in.
  */
 export function currentFiles(root: string, b: BranchSpec, at: Tips = tips(root, b)): Map<string, string> {
   return drive(root, currentFilesG(b, at));
@@ -451,7 +621,7 @@ export interface WriteResult {
   /** The new commit; null when the change had no files. */
   readonly commit: string | null;
   readonly pushed: boolean;
-  /** Why the commit stays local, when it does. */
+  /** Why the commit stays local, when it does (`pushed` false), and that another machine still writes the branch's old name, when the write took such commits in. */
   readonly warning: string | null;
   /** The commit stayed local after a push that may have arrived, or may still arrive: origin can't be said to lack it. */
   readonly unsure?: true;
@@ -462,8 +632,9 @@ export interface WriteResult {
 /** The view of the branch at a commit. Under the blocking driver a view reads on demand; under the async one every file is read first (one process), so `change` never runs `git`. */
 function* viewAtG(root: string, b: BranchSpec, commit: string | null): Gen<BranchView> {
   const map = commit === null ? new Map<string, string>() : yield* filesAtG(b, commit);
-  const loaded = (yield { kind: "load", blobs: [...new Set(map.values())] }) as Map<string, string> | undefined;
-  const text = (blob: string): string | null => (loaded === undefined ? must(root, ["cat-file", "blob", blob]) : (loaded.get(blob) ?? null));
+  const later = new Set([...map].flatMap(([path, blob]) => (b.onDemand?.(path) === true ? [blob] : [])));
+  const loaded = (yield { kind: "load", blobs: [...new Set(map.values())].filter((blob) => !later.has(blob)) }) as Map<string, string> | undefined;
+  const text = (blob: string): string | null => (loaded === undefined || later.has(blob) ? must(root, ["cat-file", "blob", blob]) : (loaded.get(blob) ?? null));
   // What `readMany` read, kept for the view's life: what a write's `peek` reads, its change doesn't read again (0097/H).
   const batched = new Map<string, string>();
   return {
@@ -568,10 +739,10 @@ function* encodingG(env: NodeJS.ProcessEnv): Gen<string> {
 const data = (text: string): string => `data ${Buffer.byteLength(text)}\n${text}\n`;
 
 /**
- * A new commit on `parent` with `changes` applied: its blobs, trees and commit are written by one
+ * A new commit on `parent` with `changes` applied, with `mergedIn` as its second parent when given: its blobs, trees and commit are written by one
  * `git fast-import`, with no index and no ref. It is the commit `git commit-tree -m` would make.
  */
-function* commitOnG(parent: string | null, changes: ReadonlyMap<string, Content>, message: string, env: NodeJS.ProcessEnv = {}): Gen<string> {
+function* commitOnG(parent: string | null, changes: ReadonlyMap<string, Content>, message: string, env: NodeJS.ProcessEnv = {}, mergedIn?: string): Gen<string> {
   const who = yield* whoG(env);
   const encoding = who.encoding;
   const files = [...changes].map(([path, c]) => ("blob" in c ? `M 100644 ${c.blob} ${path}\n` : `M 100644 inline ${path}\n${data(c.text)}`));
@@ -580,6 +751,7 @@ function* commitOnG(parent: string | null, changes: ReadonlyMap<string, Content>
     `commit ${BUILD_REF}\nmark :1\nauthor ${who.author}\ncommitter ${who.committer}\n${encoding}`,
     data(message.endsWith("\n") ? message : `${message}\n`),
     parent === null ? "" : `from ${parent}\n`,
+    mergedIn === undefined ? "" : `merge ${mergedIn}\n`,
     ...files,
     `\nget-mark :1\nreset ${BUILD_REF}\n\ndone\n`,
   ].join("");
@@ -591,35 +763,53 @@ function* hashG(text: string): Gen<string> {
 }
 
 /**
- * The base for a new commit: the remote tip with the local commits it lacks replayed on top (their files
- * and messages, author kept). A file the remote changed too is merged with `b.merge` when given.
+ * `base` with a commit of the old branch taken in: a merge whose second parent is that commit, so the old branch is an ancestor from then on.
+ * `base` itself when it contains the commit already; the commit when it contains `base` (the project went back to the old name for a while).
  */
-function* rebaseG(b: BranchSpec, l: string | null, r: string | null): Gen<string | null> {
+function* takeInG(b: BranchSpec, base: string, commit: string): Gen<string> {
+  const shared = yield* sharedG(commit, [base]);
+  if (shared.includes(commit)) {
+    return base;
+  }
+  if (shared.includes(base)) {
+    return commit;
+  }
+  const changes = yield* lateChangesG(b, commit, yield* filesAtG(b, base), shared);
+  return yield* commitOnG(base, changes, ownMessage(`docs(record): take in ${b.old ?? "the old branch"}`), {}, commit);
+}
+
+/**
+ * The remote tip with the local commits it lacks replayed on top (their files and messages, author kept). A commit's file is taken whole only
+ * where the new base has the very file the commit was made on (its parent's); any other is merged with `b.merge` when given. A commit both sides
+ * share says nothing here: a later local merge may have brought it in, and the replayed commit then lacks its events.
+ * `old`: the old branch's tips the remote lacks (`ownCommitsG`).
+ */
+function* rebaseG(b: BranchSpec, l: string | null, r: string | null, old: readonly string[]): Gen<string | null> {
   if (l === null || r === null || l === r) {
     return r ?? l;
   }
   // One process for the usual case, a local branch that is only behind.
-  const pending = yield* pendingCommitsG(l, r);
+  const pending = yield* ownCommitsG(b, l, r, old);
   if (pending.length === 0) {
     return r;
   }
   if (yield* isAncestorG(r, l)) {
     return l;
   }
-  // Unrelated histories (two branches started apart, one offline) have no common commit.
-  const mb = b.merge === undefined ? null : yield* gitG(["merge-base", l, r]);
-  const since = mb !== null && mb.status === 0 ? mb.stdout.trim() : null;
   let base = r;
-  for (const commit of pending) {
+  for (const { commit, mergedIn } of pending) {
+    if (mergedIn !== undefined) {
+      base = yield* takeInG(b, base, mergedIn);
+      continue;
+    }
     const [name = "", email = "", date = "", ...message] = (yield* mustG(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%B", commit])).split("\0");
     const blobs = yield* changesOfG(b, commit);
-    const changes = new Map<string, Content>([...blobs].map(([path, blob]) => [path, { blob }]));
+    const changes = new Map<string, Content>([...blobs].map(([path, { blob }]) => [path, { blob }]));
     if (b.merge !== undefined) {
       const theirs = yield* filesAtG(b, base);
-      const old = since === null ? new Map<string, string>() : yield* filesAtG(b, since);
-      for (const [path, blob] of blobs) {
+      for (const [path, { blob, was }] of blobs) {
         const other = theirs.get(path);
-        if (other !== undefined && other !== blob && other !== old.get(path)) {
+        if (other !== undefined && other !== blob && other !== was) {
           changes.set(path, { text: b.merge(path, yield* mustG(["cat-file", "blob", blob]), yield* mustG(["cat-file", "blob", other])) });
         }
       }
@@ -627,6 +817,29 @@ function* rebaseG(b: BranchSpec, l: string | null, r: string | null): Gen<string
     base = yield* commitOnG(base, changes, message.join("\0").trim(), { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_AUTHOR_DATE: date });
   }
   return base;
+}
+
+/**
+ * The base for a new commit: `rebaseG`'s, with the old branch's commits it lacks taken in. This is the one place a write looks at the old
+ * branch. `takenIn`: the warning when origin's old branch got commits after the move. The move itself warns of nothing, and neither does a
+ * step back to the old name and forward again in a clone that has fetched the record first: the base is then the old tip. Without that
+ * fetch, what was written under the old name comes in only after a later one, and the write that takes it in warns.
+ */
+function* baseG(b: BranchSpec, l: string | null, r: string | null, old: readonly OldTip[]): Gen<{ readonly base: string | null; readonly takenIn: string | null }> {
+  const missing = old.filter((o) => !o.inRemote);
+  let base = yield* rebaseG(b, l, r, missing.map((o) => o.commit));
+  const isLocal = base === l;
+  let warn = false;
+  for (const o of missing) {
+    // Local commits that were replayed left behind what they had taken in.
+    if (isLocal && o.inLocal) {
+      continue;
+    }
+    const next: string = base === null ? o.commit : yield* takeInG(b, base, o.commit);
+    warn ||= o.pushed && !o.inLocal && next !== base && next !== o.commit;
+    base = next;
+  }
+  return { base, takenIn: warn ? `commits made on ${b.old ?? ""} after the move to ${b.branch} were taken in: another machine still writes ${b.old ?? ""}; update braid there` : null };
 }
 
 function* moveLocalG(b: BranchSpec, commit: string, old: string | null): Gen<void> {
@@ -653,19 +866,17 @@ const checkedOut = (b: BranchSpec, path: string): GitError =>
  * The two tips for a write, with one process, refusing the write while a worktree has the branch checked out:
  * moving it would leave that worktree showing newer files as staged deletions.
  */
-function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly worktree?: string }> {
-  const out = yield* mustG(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(worktreepath)", local(b), tracking(b)]);
-  const rows = out.split("\n").map((l) => l.trim().split("\0"));
-  const row = (ref: string) => rows.find((r) => r[0] === ref);
-  const mine = row(local(b));
-  if (mine !== undefined && (mine[2] ?? "") !== "") {
+function* writeTipsG(root: string, b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly worktree?: string }> {
+  const at: Tips & { readonly worktree?: string } = (yield* listedG(root, [b], true))[0] ?? { local: null, remote: null };
+  // The local branch is someone's checkout: the write goes on the remote tip and leaves the branch where it is.
+  const beside = (worktree: string) => ({ ...at, local: null, old: (at.old ?? []).map((o) => ({ ...o, inLocal: false })), worktree });
+  if (at.worktree !== undefined) {
     if (remoteOnly) {
-      // The local branch is someone's checkout: the write goes on the remote tip and leaves the branch where it is.
-      return { local: null, remote: row(tracking(b))?.[1] ?? null, worktree: mine[2] as string };
+      return beside(at.worktree);
     }
-    throw checkedOut(b, mine[2] as string);
+    throw checkedOut(b, at.worktree);
   }
-  if (mine === undefined) {
+  if (at.local === null) {
     // A worktree on the branch before its first commit (`switch --orphan`) has no ref to list.
     const list = yield* gitG(["worktree", "list", "--porcelain"]);
     for (const block of list.status === 0 ? list.stdout.split(/\r?\n\r?\n/) : []) {
@@ -673,13 +884,13 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
       const path = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
       if (path !== undefined && lines.includes(`branch ${local(b)}`)) {
         if (remoteOnly) {
-          return { local: null, remote: row(tracking(b))?.[1] ?? null, worktree: path };
+          return beside(path);
         }
         throw checkedOut(b, path);
       }
     }
   }
-  return { local: mine?.[1] ?? null, remote: row(tracking(b))?.[1] ?? null };
+  return at;
 }
 
 /**
@@ -687,9 +898,9 @@ function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly w
  * process moves the ref, or writes the same object), so the remote is asked once, after the first one. When it answers, the fetch is run again;
  * when it doesn't, it is offline (or isn't set), and no connection is waited for more than twice (0191/A).
  */
-function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
+function* fetchForWriteG(b: BranchSpec, root: string): Gen<FetchResult> {
   for (let tries = 1; ; tries++) {
-    const f = yield* fetchOnceG(b);
+    const f = yield* fetchOnceG(b, root);
     if (f.state !== "offline") {
       return f;
     }
@@ -707,6 +918,14 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
 /** A write that must reach the remote when the fetch keeps failing in this clone: the remote is there, so this isn't offline. */
 const fetchStuck = (b: BranchSpec, why: string): GitError =>
   new GitError(`${b.what} can't be brought up to date: ${why.startsWith("git fetch didn't") ? "git fetch ran out of time" : `git fetch failed ${FETCH_TRIES} times`}, though ${REMOTE} answers: ${why}. Run the command again; if git names a .lock file and no git process is running, remove that file first. Nothing was changed.`);
+
+/** `fetchForWriteG` for a caller that must not go on from what this clone last saw while `origin` answers: it stops as such a write would. */
+export function fetchForCertain(root: string, b: BranchSpec): void {
+  const fetched = drive(root, fetchForWriteG(b, root));
+  if (fetched.state === "offline" && fetched.reached === true) {
+    throw fetchStuck(b, fetched.why);
+  }
+}
 
 /** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
@@ -782,6 +1001,13 @@ const BROKEN = /hung up|unexpected disconnect|early EOF|RPC failed|Connection (?
 /** Whether a push's `--porcelain` output says the remote took `ref`, whatever the push answered after. */
 const tookIt = (stdout: string, ref: string): boolean => stdout.split(/\r?\n/).some((line) => /^[ +*=]\t/.test(line) && line.includes(`:${ref}\t`));
 
+/**
+ * The message of a new record commit, which makes it its own (0097/N): two clones making the same change on the same tip in the same second,
+ * under one identity, would otherwise make one commit, and the second would take the first's push for its own. So finding the id on origin
+ * proves this write.
+ */
+const ownMessage = (message: string): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
+
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   // What this write knows of origin: null until it has had to fetch, then `fetchForWriteG`'s last answer. While it is null the write
@@ -790,11 +1016,11 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
   /** Pushes that didn't land, the one from a clone that was only behind too. */
   let refused = 0;
   for (;;) {
-    const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
-    // Fetch first where this clone has nothing to build on, and for a branch someone has checked out: it is written only while origin
-    // still has it, which a push can't tell (it would create a deleted branch again).
+    const { local: l, remote, old = [], worktree } = yield* writeTipsG(root, b, options.checkedOut === "remote");
+    // Fetch first where this clone has nothing to build on (so the write that moves the record does, 0191/B), and for a branch someone
+    // has checked out: it is written only while origin still has it, which a push can't tell (it would create a deleted branch again).
     if (fetched === null && (remote === null || worktree !== undefined)) {
-      fetched = yield* fetchForWriteG(b);
+      fetched = yield* fetchForWriteG(b, root);
       continue;
     }
     if (worktree !== undefined && fetched !== null && (fetched.state !== "present" || remote === null)) {
@@ -806,7 +1032,8 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     }
     // A branch deleted on the remote is pushed again from the local copy, or the last fetched one.
     const absent = fetched?.state === "absent";
-    const base = yield* rebaseG(b, l ?? (absent ? remote : null), absent ? null : remote);
+    const { base, takenIn } = yield* baseG(b, l ?? (absent ? remote : null), absent ? null : remote, old);
+    const warned = (why: string | null): string | null => (why === null || takenIn === null ? (why ?? takenIn) : `${why}; ${takenIn}`);
     let next: BranchChange;
     try {
       next = change(yield* viewAtG(root, b, base));
@@ -818,7 +1045,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
         }
         throw error;
       }
-      fetched = yield* fetchForWriteG(b);
+      fetched = yield* fetchForWriteG(b, root);
       continue;
     }
     if (next.files.size === 0) {
@@ -829,13 +1056,10 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
         }
         return { commit: null, pushed: false, warning: null };
       }
-      fetched = yield* fetchForWriteG(b);
+      fetched = yield* fetchForWriteG(b, root);
       continue;
     }
-    // Every commit of a write is its own (0097/N): two clones making the same change on the same tip in the same second, under one identity,
-    // would otherwise make one commit, and the second would take the first's push for its own. So finding this id on origin proves this write.
-    const message = `${next.message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
-    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), message);
+    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), ownMessage(next.message));
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
     if (fetched?.state === "offline") {
@@ -846,23 +1070,23 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
         throw new NotPushedError(b, failedFetch(fetched));
       }
       yield* moveLocalG(b, commit, l);
-      return { commit, pushed: false, warning: push ? localOnly(b, failedFetch(fetched)) : null };
+      return { commit, pushed: false, warning: warned(push ? localOnly(b, failedFetch(fetched)) : null) };
     }
     // A record branch holds no LFS files, so LFS's pre-push has nothing to verify or upload: GIT_LFS_SKIP_PUSH skips its lock check (set per URL or not) and leaves the project's other hooks alone.
     const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" }, timeout: remoteLimit });
     if (pushed.status === 0) {
       if (worktree !== undefined) {
         yield* gitG(["update-ref", tracking(b), commit]);
-        return { commit, pushed: true, warning: null, worktree };
+        return { commit, pushed: true, warning: warned(null), worktree };
       }
       yield* movePushedG(b, commit, l);
-      return { commit, pushed: true, warning: null };
+      return { commit, pushed: true, warning: warned(null) };
     }
     const raced = lostRace(pushed.stdout, local(b));
     // Not refused, and cut off, broken off, or answered "done" and then failed: the commit may be on origin, or still arrive there.
     const unsure = !raced && (cutOff(pushed) || BROKEN.test(pushed.stderr) || tookIt(pushed.stdout, local(b)));
     // Whatever the push answered, or didn't, the commit may be on origin: look before it is made again or called failed.
-    const looked: FetchResult = yield* fetchForWriteG(b);
+    const looked: FetchResult = yield* fetchForWriteG(b, root);
     if (looked.state === "offline") {
       if (options.mustPush === true && looked.reached === true && !unsure) {
         throw fetchStuck(b, looked.why);
@@ -872,15 +1096,15 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
         throw new NotPushedError(b, why, worktree, unsure);
       }
       yield* moveLocalG(b, commit, l);
-      return { commit, pushed: false, warning: localOnly(b, why), ...(unsure ? { unsure } : {}) };
+      return { commit, pushed: false, warning: warned(localOnly(b, why)), ...(unsure ? { unsure } : {}) };
     }
     const now: string | null = looked.state === "present" ? yield* refCommitG(tracking(b)) : null;
     if (now !== null && (yield* isAncestorG(commit, now))) {
       if (worktree === undefined) {
         yield* moveLocalG(b, commit, l);
-        return { commit, pushed: true, warning: null };
+        return { commit, pushed: true, warning: warned(null) };
       }
-      return { commit, pushed: true, warning: null, worktree };
+      return { commit, pushed: true, warning: warned(null), worktree };
     }
     // Origin has something this commit wasn't built on: it is made again, whatever words the refusal had.
     const moved: boolean = now !== null && !(yield* isAncestorG(now, commit));
@@ -896,7 +1120,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       throw new NotPushedError(b, why, worktree, late);
     }
     yield* moveLocalG(b, commit, l);
-    return { commit, pushed: false, warning: localOnly(b, why), ...(late ? { unsure: true as const } : {}) };
+    return { commit, pushed: false, warning: warned(localOnly(b, why)), ...(late ? { unsure: true as const } : {}) };
   }
 }
 

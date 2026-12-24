@@ -1,12 +1,14 @@
 // `braid pause <number>` and `braid resume <number>`: the coordinator (or the PM) records that a braid waits for a
 // provider's usage window, and clears it. The store is src/braids/pauses.ts; the values come from `braid limits`.
 import { finished } from "../braids/brief.js";
-import { markNoChange } from "../trace/nochange.js";
+import { markNoChange, noteOldCopy } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
 import { limitsHere } from "../braids/machine-limits.js";
 import { threadShort } from "../braids/logs.js";
+import { fetchProblem } from "../braids/numbers.js";
+import { REQUESTS } from "../braids/requests.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
 import { claimOwed, clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
@@ -321,7 +323,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   }
 }
 
-async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => void): Promise<string> {
+async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => void, looked = false): Promise<string> {
   const run = options.t3 ?? runT3;
   // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
   const t3 = await snapshot(root, options);
@@ -334,6 +336,10 @@ async function goAllClaimed(root: string, options: PauseOptions, unclaim: () => 
   // The line first, while they are still held (0190/L).
   const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, readPlansSync(root), now)?.programme == null).map((p) => p.braid), options.gh);
   if (!goAll(root).on) {
+    if (!looked) {
+      lookAtOrigin(root);
+      return goAllClaimed(root, options, unclaim, true);
+    }
     return owedLine(root, "no hold made by Hold all; nothing changed\n", null, options, unclaim);
   }
   const still = stillHeld(root, under, readPlansSync(root), now);
@@ -518,7 +524,7 @@ async function releaseProgrammeCommand(root: string, slug: string, first: string
   }
 }
 
-async function programmeReleased(root: string, slug: string, first: string | undefined, usage: string, options: PauseOptions, unclaim: () => void): Promise<string> {
+async function programmeReleased(root: string, slug: string, first: string | undefined, usage: string, options: PauseOptions, unclaim: () => void, looked = false): Promise<string> {
   const front = first === undefined ? undefined : braidOf(root, first, usage);
   readablePauses(root);
   const run = options.t3 ?? runT3;
@@ -526,6 +532,10 @@ async function programmeReleased(root: string, slug: string, first: string | und
   const t3 = await snapshot(root, options);
   const out = releaseProgramme(root, slug, { t3, first: front, gh: options.gh, now: options.now ?? new Date() });
   if (out === null) {
+    if (!looked) {
+      lookAtOrigin(root);
+      return programmeReleased(root, slug, first, usage, options, unclaim, true);
+    }
     if (front !== undefined) {
       throw new UsageError(`${slug} is not held; nothing changed (braid queue ${front} --at 1 puts ${front} first in its line)`);
     }
@@ -537,6 +547,25 @@ async function programmeReleased(root: string, slug: string, first: string | und
   return noGo(sent, `${said}${sentLines(sent)}`);
 }
 
+/**
+ * A release says there is nothing to lift, or refuses for that, only of the holds as origin has them (D0097.4): one fetch of `origin`, where
+ * the record and the plans' branches are. When it fails, the command line ends by saying the answer is as of the last fetch.
+ */
+function lookAtOrigin(root: string): void {
+  const problem = fetchProblem(root);
+  if (problem !== null) {
+    noteOldCopy(REQUESTS.branch, problem.why);
+  }
+}
+
+/** `lookAtOrigin` where the clone shows nothing for this release of one braid to lift: no hold over it, or with `--only` no switch. */
+function lookUnlessHeld(root: string, braid: string, only: boolean, now: Date = new Date()): void {
+  const plans = readPlansSync(root);
+  if (!holdsAt(root, plans, [braid], now).has(braid) || (only && switchesOver(root, braid, plans, now) === null)) {
+    lookAtOrigin(root);
+  }
+}
+
 /** `braid resume <number>` and `braid resume --programme <slug>`: as `braid release`, and a limit pause too. */
 export async function resumeHoldCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
   const { positionals, values } = parse("braid resume", args, { programme: { type: "string" }, first: { type: "string" } });
@@ -545,7 +574,12 @@ export async function resumeHoldCommand(root: string, args: readonly string[], o
   if (positionals.length !== (programme === undefined ? 1 : 0) || (first !== undefined && programme === undefined)) {
     throw new UsageError(RESUME_USAGE);
   }
-  return programme === undefined ? releaseBraid(root, braidOf(root, positionals[0], RESUME_USAGE), false, options) : releaseProgrammeCommand(root, programme, first, RESUME_USAGE, options);
+  if (programme !== undefined) {
+    return releaseProgrammeCommand(root, programme, first, RESUME_USAGE, options);
+  }
+  const braid = braidOf(root, positionals[0], RESUME_USAGE);
+  lookUnlessHeld(root, braid, false, options.now);
+  return releaseBraid(root, braid, false, options);
 }
 
 /** The failure lines of a go (each thread not told, the coordinator that was told instead) and the board FYI that makes them visible (0156). */
@@ -565,7 +599,7 @@ function noGo(reply: { readonly told: readonly unknown[]; readonly failed: reado
   return text;
 }
 
-const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (the programme\'s one hold, over every open braid of it, later ones too)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public (braid-requests, pm/<slug>): a local path, this machine\'s user or host name, a Tailscale name or an IP address is refused.';
+const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (the programme\'s one hold, over every open braid of it, later ones too)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public (braid-records, pm/<slug>): a local path, this machine\'s user or host name, a Tailscale name or an IP address is refused.';
 const RELEASE_USAGE = "usage: braid release <number>  (lifts the braid's hold; a limit pause it covered stays until its resume)\n   or: braid release <number> --only  (its programme, or Hold all, stays held; only this braid runs, until the next hold)\n   or: braid release --programme <slug> [--first <number>]  (ends the programme's hold, with that braid first in its line; a braid's own hold stays)\n   or: braid release --all  (Go all: ends Hold all and leaves every other hold)";
 
 /**
@@ -625,6 +659,7 @@ export async function releaseCommand(root: string, args: readonly string[], opti
     throw new UsageError(RELEASE_USAGE);
   }
   const braid = braidOf(root, positionals[0], RELEASE_USAGE);
+  lookUnlessHeld(root, braid, only, options.now);
   const record = readablePauses(root).find((p) => p.braid === braid);
   if (record !== undefined && reasonOf(record) === "limit" && !only && switchesOver(root, braid, readPlansSync(root), options.now) === null) {
     markNoChange();

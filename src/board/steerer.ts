@@ -14,7 +14,7 @@
 // No LLM sits in the path and no thread is started (0074/C). With several boards on one machine, a tick acts only for the keys whose
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
-// `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+// `braid-records` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
 import { existsSync } from "node:fs";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";

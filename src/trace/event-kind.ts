@@ -31,6 +31,8 @@ export function eventKindOf(argv: readonly string[]): string | null {
       return first;
     case "strand":
       return second === "new" ? "new-strand" : null;
+    case "handoff":
+      return argv.some((a) => a === "--file" || a.startsWith("--file=")) ? "handoff" : null;
     case "pause":
       return argv.includes("--hold") ? "hold" : "pause";
     case "resume":

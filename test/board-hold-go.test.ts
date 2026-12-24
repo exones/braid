@@ -148,7 +148,7 @@ test("the hold and go texts", () => {
   const h = { who: "user", words: "Freeze for the restart", waitsFor: "the T3 restart" };
   assert.equal(
     holdText({ kind: "worker", item: "0061/A" }, "0061", h),
-    "Hold from the user: braid 0061 is held (“Freeze for the restart”; waits for the T3 restart). Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line `Held: 0061/A <head>` (your head commit) as the last line of your message. Until Go, note any wake and end the turn.",
+    "Hold from the user: braid 0061 is held (“Freeze for the restart”; waits for the T3 restart). Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line `Held: 0061/A <head>` (your head commit) as the last line of your message. If your item's PR is handed over, commit nothing, only `braid log --checkpoint`. Until Go, note any wake and end the turn.",
   );
   assert.match(holdText({ kind: "coordinator", item: "0061" }, "0061", { ...h, who: "pm", waitsFor: null }, true), /^Hold from the PM: braid 0061 is held \(“Freeze for the restart”\)\. The board stopped your running turn and tasks: don't restart them until Go\. .*Start, launch and merge nothing.*`Held: 0061`/);
   assert.match(pmHoldText(["0061", "0062"], "p", h), /^Hold from the user: programme p and braids 0061, 0062 are held .*start no planned row until Go.*No reply is needed\.$/);

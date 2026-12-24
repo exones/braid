@@ -1,6 +1,6 @@
 // `braid snooze` and the board's `snooze` action (0183/C, docs/cli.md "Snooze", docs/board.md "Snooze"): the user puts off one
 // question, or a whole programme, until a time, or brings it back. A snooze is the user's alone: an agent records one only when the
-// user said so. Recorded on `braid-requests` (src/braids/snoozes.ts); the board tells the askers once (src/board/snoozetell.ts).
+// user said so. Recorded on `braid-records` (src/braids/snoozes.ts); the board tells the askers once (src/board/snoozetell.ts).
 import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";
 import { handleOf, isWait, loadRecord, loadRecordAsync, programmeOf, REQUESTS, type Request } from "../braids/requests.js";
 import { parseUntil, untilProblem, untilWords } from "../braids/snooze.js";

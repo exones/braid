@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { acceptCommand, git, load, ok, scratch, statusCommand, world } from "./support/done-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0097/P: the commands ask GitHub and T3 side by side, with no more `gh` calls than before, and after a failed signed-in read
 // start at most 20 `t3` processes, without reading a thread they didn't ask about as idle or gone.
@@ -408,6 +409,8 @@ for (const args of [["0001", "--yes"], ["--yes"]]) {
       const other = { id: "0002", thread: parent, at: "2026-12-01T00:00:00.000Z", folder: join(scratch, `else-${tag}`), branch: "other" };
       mkdirSync(join(w.root, ".braid"), { recursive: true });
       writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify(elsewhere ? [child, other] : [child]));
+      // T3's database knows both, the parent in another folder: `clean` keeps a folder for a recorded child it lacks (0088/K).
+      useStore([{ id: parent, folder: other.folder }, { id: child.thread, folder: shared, parent }]);
       // The read asks about the child, then `clean` asks again before it judges the checkout: the limit is used up right there.
       const budget: { left: number | null } = { left: null };
       let childShows = 0;
@@ -454,6 +457,12 @@ test("clean --yes leaves the open cleanup request as it is while a thread is una
   git(p.w.root, "worktree", "add", "-q", "-B", "braid/0001/A-first", tree, "origin/braid/0001/A-first");
   writeFileSync(join(tree, "scratch.txt"), "x");
   const open = (): string[] => Requests.loadRecord(p.w.root).requests.filter((r: any) => r.key === "cleanup" && r.state === "open").map((r: any) => `${r.code}\n${r.context}`);
+  // T3's database has every recorded thread, or `clean` keeps the folder for that alone (0088/K). The thread of the working checkout has stopped here: a
+  // running child keeps the item's branch without asking the user (0088/K), and the first run is to open the request. It gets an id of this project: the
+  // process remembers a thread it saw finished by its id, and the other projects' "working" must still be asked about.
+  p.records[0]!.thread = `stopped-${p.tag}`;
+  writeFileSync(join(p.w.root, ".braid", "reviews.json"), JSON.stringify(p.records));
+  useStore(p.records.map((r: any) => ({ id: r.thread, folder: r.folder ?? join(scratch, "elsewhere") })));
   const options = { ...p.src, live: () => Promise.resolve({ threads: [] }) };
   await Clean.cleanCommand(p.w.root, ["--yes"], { ...options, signIn: () => Promise.resolve(null) });
   const before = open();
@@ -494,4 +503,45 @@ test("a listed thread that doesn't work needs no show under the limit, and signe
   const said = await statusCommand(out.w.root, ["0001"], { ...out.src, signIn: () => Promise.resolve(null) });
   assert.equal(out.calls.length, 221);
   assert.doesNotMatch(said, NOT_ASKED);
+});
+
+test("under the limit a listed thread that is about to work is still shown: T3 may say it has no such thread (0088/R)", async () => {
+  const p = crowded(5);
+  const thread = `own-${p.tag}-0`;
+  const rows = [{ threadId: thread, status: "queued", pendingBackgroundTasks: [] }];
+  const listed = (root: string, args: readonly string[]) => (args[1] === "list" ? (p.calls.push("list "), Promise.resolve(ok(rows))) : p.t3(root, args));
+  await statusCommand(p.w.root, ["0001"], { ...p.src, t3: listed });
+  assert.ok(p.calls.length <= 20, `${p.calls.length} t3 processes`);
+  assert.ok(p.calls.includes(`show ${thread}`), p.calls.join(", "));
+});
+
+test("clean --yes asks a thread a second time only within the limit, and keeps its checkout when it can't (0088/G, 0097/P)", async () => {
+  const w = world();
+  merge(w);
+  const tag = projects++;
+  const shared = folder("child");
+  git(w.root, "worktree", "add", "-q", "--detach", shared, "origin/braid/0001/A-first");
+  const child = { id: "0001/A", thread: `again-${tag}`, at: "2026-12-01T00:00:00.000Z", folder: shared, branch: null };
+  const reviews = join(w.root, ".braid", "reviews.json");
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  writeFileSync(reviews, JSON.stringify([child]));
+  // T3's database has the child as a stopped subagent, so nothing but the unanswered second ask keeps the folder.
+  const parent = `parent-${tag}`;
+  useStore([{ id: parent, folder: join(scratch, `else-${tag}`) }, { id: child.thread, folder: shared, parent }]);
+  // The read's `show` of the child is the last process the limit allows.
+  const budget: { left: number | null } = { left: null };
+  let childShows = 0;
+  const t3 = async (_root: string, a: readonly string[]): Promise<Result> => {
+    if (a[1] === "list") {
+      return ok([]);
+    }
+    childShows += 1;
+    budget.left = 0;
+    return ok({ thread: { status: "completed", worktreePath: shared } });
+  };
+  const said = await Clean.cleanCommand(w.root, ["--yes"], { gh: w.opts.gh, t3, t3Budget: budget, signIn: () => Promise.resolve(null), live: () => Promise.resolve({ threads: [] }) });
+  assert.equal(childShows, 1, said);
+  assert.equal(existsSync(shared), true, said);
+  assert.ok(readFileSync(reviews, "utf8").includes(child.thread), said);
+  assert.match(said, /record is kept/);
 });

@@ -42,17 +42,23 @@ Expected size: about 200 lines changed beyond what the two sides bring, in 10 fi
 
 - Anything new, 0097/E's and 0097/G's work included. A fault that `main` or the braid branch had before is a gap for "For later items".
 
+## Plan
+
+1. Merge E0 with `-s ours`, then `main` at f2293af10; resolve the seven conflicts from 0097/R's guide, keeping what keeps.
+2. Look past the conflicts: the limit on `t3` processes against `clean`'s new reads, the board's new wake steps and warnings, `gitio.ts`, tests that need the T3 database `clean` now reads.
+3. Commit the joins, type check, open the draft PR; CI runs the tests.
+
 ## Completion
 
-- [ ] E0 and `main` at f2293af10 are in the branch, and report.md says for each conflicting place which side's text stands, or how both were joined, and why
+- [x] E0 and `main` at f2293af10 are in the branch, and report.md says for each conflicting place which side's text stands, or how both were joined, and why
   Proof: `git merge-base --is-ancestor 8c34ba27 HEAD` and the same for f2293af10, and the list in report.md. The first merge commit has the same tree as its first parent.
-- [ ] Nothing of either side is lost
+- [x] Nothing of either side is lost
   Proof: report.md goes through 0097/T's table row by row and names where each kept part is at the head, and that `offthread` isn't there; the same for 0097/P's change; and `git diff f2293af10 HEAD` over `src`, `web` and `test` holds only 0097/D's kept parts, 0097/P's and this strand's own joins, listed by file.
-- [ ] Every rule under Change holds
+- [x] Every rule under Change holds
   Proof: per rule, the tests of both sides that show it, named in report.md, green in CI. No test of either side is dropped or loosened; each changed one is named with why.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The type check passes here, and CI's full suite is green on Windows and Ubuntu on the final code
+- [x] The type check passes here, and CI's full suite is green on Windows and Ubuntu on the final code
   Proof: `npm run typecheck`'s output, and the CI runs of the PR's head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

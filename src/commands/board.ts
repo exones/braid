@@ -43,11 +43,13 @@ import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblock
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
 import { tidier } from "../board/tidy.js";
+import { sweeper } from "../board/sweep.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 
 export { readStartContext };
 import { t3codeUrl } from "../board/marks.js";
 import { claudeWaitWarnings } from "../braids/claude-settings.js";
+import { diskWatch } from "../board/disk.js";
 import { problemLine, readinessAsync, type Problem } from "../braids/readiness.js";
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
@@ -168,7 +170,7 @@ export interface Sources {
   accepted?(github: Github, lifecycle: ReadSignals["lifecycle"], braids: readonly Braid[]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
-  /** Fetches `braid-requests` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
+  /** Fetches `braid-records` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
   fetchRequests?(): Promise<unknown>;
   /** The plans of the project's programmes (`pm/*` branches); absent: none. A failed read gives none. */
   plans?(): Promise<PlanRead[]>;
@@ -731,6 +733,8 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   const readTree = (): Promise<WorkingFiles> => (working = readWorkingTree(root).then((tree) => (seen = tree)));
   // The last good T3 read, for the answer action, and the last read of the braids, for the facts of a changed answer (GitHub is asked again: a merge a moment ago must show).
   let lastT3: T3 | undefined;
+  // The leftover line and the low-disk warning (0088/H): read in the background at most every 5 minutes, never on the read path.
+  const disk = diskWatch(root);
   let lastBraids: readonly Braid[] | undefined;
   const src: Sources = {
     repo: titleRepoName(root),
@@ -760,7 +764,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     inbox: (fetch) => inboxOfAsync(root, fetch),
     project: () => mainCheckout(root),
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
-    warnings: () => claudeWaitWarnings(root),
+    warnings: () => [...claudeWaitWarnings(root), ...disk()],
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
   const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
@@ -1789,7 +1793,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue, (thread) => (swamped?.(thread) ?? null) !== null), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), ...(worklist === null ? [] : [queueSweeper({ mcp: () => signedIn?.client() ?? null, queue, runs: worklist.runs, store: worklist.store, ...(run.notifier === undefined ? { push: (root, p) => pusherOf(root)(p) } : {}) })]), tidier({ mcp: () => signedIn?.client() ?? null })),
+        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue, (thread) => (swamped?.(thread) ?? null) !== null), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), ...(worklist === null ? [] : [queueSweeper({ mcp: () => signedIn?.client() ?? null, queue, runs: worklist.runs, store: worklist.store, ...(run.notifier === undefined ? { push: (root, p) => pusherOf(root)(p) } : {}) })]), tidier({ mcp: () => signedIn?.client() ?? null }), sweeper({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
         ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),

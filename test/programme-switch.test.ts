@@ -88,7 +88,7 @@ function demo(braids: Record<string, string> = BRAIDS, plan = planText(braids)) 
     opts: { gh, t3: run, now: at(5) },
     queue: (): string[] => file().queue.map((e: any) => e.braid),
     plan: file,
-    commits: () => ({ plan: count("pm/demo"), record: count("braid-requests") }),
+    commits: () => ({ plan: count("pm/demo"), record: count("braid-records") }),
     /** Every ref of the remote and of the repository: what a refusal must leave alone. */
     refs: (): string => `${remote("for-each-ref")}\n${git(w.root, "for-each-ref")}`,
     subject: (branch: string): string => remote("log", "-1", "--format=%s", branch),
@@ -138,7 +138,7 @@ async function boardOf(d: Demo, read: any, now = at(1)): Promise<any> {
 const lanes = (b: any): Record<string, string> => Object.fromEntries(b.braids.filter((c: any) => c.id in BRAIDS).map((c: any) => [c.id, `${c.lane}${c.queue === null ? "" : ` ${c.queue.place}`}`]));
 const cardOf = (b: any, n: string): any => b.braids.find((c: any) => c.id === n);
 
-test("a programme's hold is one commit on pm/<slug> and none on braid-requests; it holds every open braid, one added later and a sprinter's too; a braid's own hold outlives the release", () => {
+test("a programme's hold is one commit on pm/<slug> and none on braid-records; it holds every open braid, one added later and a sprinter's too; a braid's own hold outlives the release", () => {
   const d = demo();
   put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
   put(d.root, "braids/0019-sprint/brief.md", brief("0019", "In Progress"));
@@ -485,10 +485,10 @@ test("upgrade: a braid whose tagged record was released on its own runs despite 
   const d = demo();
   tagHold(d.root, "demo", OPEN, H());
   // `braid resume 0012` of 0.2.0: the event says no more than that it is released, with no mark.
-  const held12 = JSON.parse(d.w.show("braid-requests", "holds/0012.json"));
+  const held12 = JSON.parse(d.w.show("braid-records", "holds/0012.json"));
   held12.events.push({ at: at(1).toISOString(), hold: null });
   Branch.writeBranch(d.root, Rec.REQUESTS, () => ({ files: new Map([["holds/0012.json", `${JSON.stringify(held12)}\n`]]), message: "old release" }));
-  const event = JSON.parse(d.w.show("braid-requests", "holds/0012.json")).events.at(-1);
+  const event = JSON.parse(d.w.show("braid-records", "holds/0012.json")).events.at(-1);
   assert.deepEqual(Object.keys(event).sort(), ["at", "hold"], "the old format");
   put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
   d.edit((t) => t.replace("\nqueue:", "\n  - P9 | 0018 | Later | planned\nqueue:"));
@@ -678,7 +678,7 @@ const oldHoldFile = (root: string, braid: string, events: readonly [string, stri
   const file = { braid, events: events.map(([at, words]) => ({ at, hold: words === null ? null : { words, by: "coordinator", who: "user", thread: "", at } })) };
   Branch.writeBranch(root, Rec.REQUESTS, () => ({ files: new Map([[`holds/${braid}.json`, `${JSON.stringify(file)}\n`]]), message: "old hold" }));
 };
-/** A `.braid/pauses.json` as a braid from before holds were on braid-requests left it. */
+/** A `.braid/pauses.json` as a braid from before holds were on braid-records left it. */
 const oldLocal = (root: string, braids: readonly string[]): void => {
   const records = braids.map((braid) => ({ braid, reason: "hold", words: "stop", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: PM, by: "pm", who: "pm", programme: "demo", at: DAY("07") }));
   mkdirSync(join(root, ".braid"), { recursive: true });

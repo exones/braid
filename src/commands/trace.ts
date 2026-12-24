@@ -163,7 +163,7 @@ ${messages.status === "ok" ? `Collected messages: ${messages.t3} T3, ${messages.
   throw new UsageError(USAGE);
 }
 
-/** The checkout whose braid-requests branch the collector reads; none outside a braid repository. */
+/** The checkout whose braid-records branch the collector reads; none outside a braid repository. */
 function rootOf(cwd: string): string | null {
   try {
     return findRoot(cwd);
