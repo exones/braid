@@ -19,6 +19,24 @@
       "event": "opened",
       "at": "2026-12-24T06:02:00.147Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:39:14.894Z",
+      "by": "user",
+      "text": "A. Measure on a GitHub runner now (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:39:14.894Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:39:14.894Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
