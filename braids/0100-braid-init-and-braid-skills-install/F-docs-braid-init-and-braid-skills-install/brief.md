@@ -21,6 +21,7 @@ Expected size: about 200 lines in 7 files, more removed than added.
 
 - README and getting-started: the short path first, by command; copying the template by hand goes. PowerShell is named only for working on braid itself.
 - `docs/cli.md`, `docs/braids-format.md`, `docs/npm-distribution.md`, `docs/roadmap.md` and the help text agree; `docs/decisions.md` has the decisions with their reasons.
+- getting-started says what an existing project does when `braid check` now refuses its BRAID.md (a missing file or required key, a `<…>` left in it): the impact of 0100/B on projects set up before.
 
 ## Already decided
 
