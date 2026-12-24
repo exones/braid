@@ -139,7 +139,9 @@ test("an answer changed while the first send still runs: the reply doesn't wait,
   await soon(act({ handle: f.code, text: "a" }));
   const changed: any = await soon(act({ handle: f.code, text: "b", change: Rec.closing(f.record()).at }));
   assert.deepEqual([changed.telling, changed.answer, s.sent.length], [true, "B. Banker's", 1]);
-  await f.refresh(s.t3, 30_000);
+  // A refresh meanwhile waits for the running send too, so it is awaited only after the sends end.
+  const refreshed = f.refresh(s.t3, 30_000);
+  await new Promise((done) => setTimeout(done, 2000));
   assert.equal(s.sent.length, 1, "neither is sent beside the running one");
   s.release();
   for (let i = 0; i < 1000 && s.sent.length < 2; i++) {
@@ -147,6 +149,7 @@ test("an answer changed while the first send still runs: the reply doesn't wait,
   }
   s.release();
   await Board.pageWakes();
+  await refreshed;
   await f.refresh(s.t3, 60_000);
   assert.equal(s.sent.length, 2);
   assert.match(s.sent[0] ?? "", /Half-up/);
