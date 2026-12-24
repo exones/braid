@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/E second load run; the launcher fix before the next install; nothing new until the pacing allows it"
+next: "0198 (older Node) ready to merge; 0097/E second load run; nothing else until the pacing allows it"
 digest: "21:30 · 0100 (#802) in main · 1 running (0097) · 8 queued · paced by hand, 1 place, sfil-v5 first"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -104,7 +104,7 @@ rows:
   - P91 | - | A Node version policy: the CLI says at start what it needs (goes into 0100/C) | backlog
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
-  - P94 | 0198 | braid runs in a project that pins an older Node | planned
+  - P94 | 0198 | braid runs in a project that pins an older Node | running
 queue:
   - 0135 2026-12-24T06:01:13.623Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1347,3 +1347,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 21:29: 0100 (braid init and braid skills install) is Done: the user said "A" (merge) to polite-mango-3u7g; #802 merged at d8b92fb6 as 4bdd2fbe by its coordinator. The Node 24 check stays information. Install here after main's CI. 0101 is unblocked, in the line behind 0135; no go while over pace. Leftovers u5wn, 5z2f, 4wua from the live check; a sweep of the 208 open leftovers is due.
 - 2026-12-24 22:14: main at 4bdd2fbe is green on every check; installed here (way back: the installer of f2293af1). The board, doctor and the pacing script work. Fault found: braid refused to run in the project that pins Node 22 (Volta), for about 5 minutes; the launcher now runs Node 26 by its full path, changed by hand, checked in all three projects. The next install overwrites that: fix the installer first (leftover from #802), also before installing on the second machine. brave-lemon-7d5y (0097/E): PM chose A, measure now; an answer can arrive twice in three rare cases, noted. Told 0097 and the sfil-v5 PM the skill change.
 - 2026-12-24 22:18: the user on the launcher fix: "queue the fix at the top slot". P94 · 0198 (braid runs in a project that pins an older Node), a fast-lane story: brief by the PM, no coordinator. At its go: `braid launch 0198 --role sprinter` on braid's next free place. No install anywhere before it is in main. Leftover 69tj goes into it.
+- 2026-12-25 00:11: the pacing script freed a place for braid (14% used, 0.27% an hour, 0.54 lasts to the reset; 0 working on two readings): P94 · 0198 (braid runs in a project that pins an older Node) launched as a sprinter, first in the line. 0097's worker may still finish 0097/E when its load run ends; 0097/G waits for the next place.
