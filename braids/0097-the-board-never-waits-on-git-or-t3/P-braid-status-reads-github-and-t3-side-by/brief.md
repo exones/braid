@@ -13,7 +13,9 @@ order: 51
 
 One timed `status 0097` on 2026-12-24, on `main` before 0097/O, took 12.3 s: two `gh pr list` calls one after the other (0.8 s and 2.5 s), then T3 (7.1 s, about 2 to 3 s expected with 0097/O), then Git (about 1.6 s). Side by side should take 2 to 3 s off each `status` (estimate).
 
-Expected size: about 150 lines in 5 files.
+Also, a command that falls back to the `t3` command line no longer starts a burst of processes: in the live check of 0097/O the first `status` after a failed signed-in read started 223 `t3` processes, one per recorded thread. On this computer such a burst can set off the virus protection, which stops the agents.
+
+Expected size: about 250 lines in 7 files. If a safe limit on the processes takes more than about 120 lines, stop and propose a strand of its own.
 
 ## Start here
 
@@ -26,12 +28,14 @@ Expected size: about 150 lines in 5 files.
 
 - `read` asks GitHub without blocking the process, with the same cache, notes, limits and rate-limit text as today, so the T3 read runs meanwhile.
 - When GitHub's first read needs both lists (every PR and the open ones), they are asked at the same time where one doesn't depend on the other's answer. No call more than today.
+- After a failed signed-in read, a command starts at most about 20 `t3` processes in all, a few at a time. `t3 thread list` already names the threads at work in the project, so look first at which recorded threads need their own `t3 thread show` at all (`src/board/t3.ts`: `recorded`, `checkers` and the `pool` of 6; `src/t3/live.ts`; `src/commands/clean.ts`, which asks about old records one by one). A thread left unasked is never read as idle or gone: a command that decides (`accept`, `launch`, `drop`, `clean --yes`) counts it as unread and keeps or refuses as today, and the output says how many weren't asked. The command's own item comes first.
 - Look at `readItem` (`clean <id>`) and at `list`, `list --open` and `view` for the same wait; change them only where it is as small. Say in report.md which commands gained and which were left, with why.
 - Shared: `readGithub` and `withAcceptedPrs`, used by every command that reads PRs, and `readInputs`, shared with the board.
 
 ## Already decided
 
 - The PM, 2026-12-24 (with lucky-monkey-astw): a small strand of 0097 after 0097/N and before 0097/E, because the user said braid's speed bothers them a lot.
+- The PM, 2026-12-24 (ancient-ribbon-0rll, the live check of #750): the limit on the processes belongs to this strand. `main` before 0097/O had the same burst.
 - The rules of 0097/M stay: a command that decides from a PR refuses, changes nothing and names the reset time when GitHub didn't answer; a hold always works and waits at most 5 s.
 - GitHub's hourly limit is shared by all agents: the number of `gh` calls doesn't grow.
 
@@ -48,6 +52,8 @@ Expected size: about 150 lines in 5 files.
   Proof: a test that counts them per command against the counts on the old source.
 - [ ] A refused, cut-off or signed-out GitHub gives the same refusals, notes and exit codes as before
   Proof: the refusal tests of 0097/M (`test/lookup-bound.test.ts`) pass unchanged in what they assert; report.md names each test that changed and why.
+- [ ] After a failed signed-in read, no command starts more than about 20 `t3` processes, and no thread left unasked is read as idle or gone
+  Proof: tests with 220 recorded threads and a sign-in that fails, for `status`, `accept`, `launch` and both forms of `clean`: they count the processes, and a working thread among those not asked keeps its folder, blocks the merge and shows as unread; the count is red before the change.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)

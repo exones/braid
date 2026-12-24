@@ -24,6 +24,8 @@ Expected size: about 80 lines in 5 files.
 - `docs/board.md`, from 0097/L's review: say that `braid status <n>` looks up the PRs of the whole project, also when it shows one braid.
 - `docs/board.md`, "Falling back", from 0097/O's review: a list whose rows don't add up to its total sends the board to the command line, except the settled list, which isn't checked (D0097.3).
 - The one test name that calls the settled list "only shown" (`test/t3-cli-signed-read.test.ts`, 0097/O's review): drop those words; the board messages the idle coordinators in it.
+- `docs/board.md` and D0097.2/D0097.3 in `docs/decisions.md`, from the PM's live check of #750: the price of the settled list that isn't checked is wider than the text says. An idle PM thread or an idle worker can be hidden too, until its next event, a gap in T3's events or a restart.
+- The same check: 15 list calls is no ceiling. The number grows with the unsettled threads of all projects (above 15 from about 110 of them); correct any doc or decision that reads as if it were.
 - List in report.md each doc checked as updated or unchanged.
 
 ## Already decided
