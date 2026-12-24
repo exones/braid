@@ -103,6 +103,8 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 
 /** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
+/** Those of them that T3's list names as live while its own read says it has no such thread (0088/R): such a child isn't known to have stopped, whatever T3's database says. */
+let disputed: ReadonlySet<string> = new Set();
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
   if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
@@ -535,7 +537,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
   };
   /** T3's database still says whether a child goes on when T3 gives no answer, and then the item's branch stays (0088/K). */
   const noteGoing = (r: ReviewRecord): void => {
-    const goes = childGoesOn((stored ??= readNow()), r.thread);
+    const goes = disputed.has(r.thread) ? DISPUTED : childGoesOn((stored ??= readNow()), r.thread);
     if (goes !== null) {
       going ??= `${childRole(r)} thread ${r.thread} of the item is not known to have stopped: ${goes}`;
     }
@@ -555,7 +557,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     const silent = () => {
       noteGoing(r);
       const folder = r.folder ?? r.kept?.folder;
-      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept${staying(folder)}`);
+      lines.push(`skip ${label}: ${disputed.has(r.thread) ? DISPUTED : "T3 didn't answer for the thread"}, so the record is kept${staying(folder)}`);
       named(folder, "kept");
     };
     if (unanswered.has(r.thread)) {
@@ -703,6 +705,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
 }
 
 const LIVE: ReadonlySet<string> = new Set(LIVE_STATUSES);
+const DISPUTED = "T3 lists the thread as live but says it has no such thread";
 
 /** Whether a PR merged on the clock's local day (or later); false when GitHub gave no merge time. */
 export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
@@ -777,7 +780,11 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
  */
 function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof read>> {
   const ids = w.t3.unanswered ?? [];
-  if (ids.length === 0 || w.t3.status.state !== "ok") {
+  if (w.t3.status.state !== "ok") {
+    return w;
+  }
+  disputed = w.t3.disputed ?? new Set();
+  if (ids.length === 0) {
     return w;
   }
   ids.forEach((id) => unanswered.add(id));
@@ -805,6 +812,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   containsMemo = yes ? null : new Map();
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
+  disputed = new Set();
   stored = null;
   storeSaid = { answered: false, why: null };
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
@@ -919,7 +927,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const locked = listed.filter((t) => t.lock?.startsWith("t3-create-") === true);
   const liveList: Live | undefined = locked.length === 0 ? undefined : await (src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age)))();
   // The threads T3's list named must be in the database read, or it is not the one T3 uses.
-  readStored = () => readStoredThreads(first?.t3.states?.keys());
+  readStored = () => readStoredThreads([...(first?.t3.states?.keys() ?? []), ...disputed]);
   out.unlockable = (path) => liveList !== undefined && !("why" in liveList) && first?.t3.status.state === "ok" && !liveList.threads.some((l) => l.folder !== null && norm(l.folder) === norm(path));
   lockKept = (path) => {
     const lock = locked.find((t) => norm(t.path) === norm(path))?.lock;

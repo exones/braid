@@ -56,6 +56,12 @@ It ran on 0097/O's code, which lacks this braid's strands. The right column is t
 - Which finished threads let go of a folder (0088/L).
 - The random leak-check red on Ubuntu (leftover 2026-12-23-gkvd).
 
+## Plan
+
+1. Tests first, one per case in `test/clean-other-users.test.ts`, by the command line and over the sign-in where the case has both, each ending with its control in the same scene.
+2. The two readers of T3 (`readFresh`, `readSignedIn`) note a thread whose list row is live and whose read says "no such thread"; the snapshot counts it as unanswered, so `drop` refuses and clean takes T3 as not read. Clean also counts such a recorded child as going on.
+3. The word of the 0093/D test, the docs, a red run of the test files alone on the old code.
+
 ## Completion
 
 - [ ] None of the four cases loses its folder, by id or over the whole project, and each control goes

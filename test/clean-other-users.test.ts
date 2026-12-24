@@ -8,11 +8,13 @@ import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fi
 import { useStore, type StoredThread } from "./support/t3-store.ts";
 
 // 0088/P: the seven ways in which a live check of `braid clean --yes` saw it remove a folder it must keep, each in the check's shape: real worktrees, a T3
-// whose thread list names no folder, and T3's database. By id and over the whole project.
+// whose thread list names no folder, and T3's database. By id and over the whole project. At the end, 0088/R: the four cases in which T3's sources disagree.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { recordReview, loadReviews }: any = await load("../../dist/braids/reviews.js");
 const { worktreeKept, publicWhy }: any = await load("../../dist/braids/remove-worktree.js");
+const { McpError }: any = await load("../../dist/t3mcp/client.js");
+const { mainCheckout }: any = await load("../../dist/board/t3.js");
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, statusCheckRollup: [], mergedAt: "2026-11-14T00:00:00Z" });
 const BY_ID = ["0001/A", "--yes"];
 const WHOLE = ["--yes"];
@@ -243,4 +245,144 @@ test("7: such a link in a submodule keeps the worktree", () => {
   link(t.empty, w.item, "lib", "newdir", "link");
   assert.match(worktreeKept(w.root, w.item) ?? "", /submodule lib has uncommitted changes or untracked files/);
   t.whole();
+});
+
+// 0088/R: T3's sources disagree. Found by the live check of 0097/O, on code that didn't read T3's database.
+
+/** The `t3` command line as it is: its list leaves out subagents, and a thread it doesn't have, or one in `lost`, is "no longer available". */
+const cliOf = (threads: readonly StoredThread[], lost: readonly string[] = []) => (r: string, args: readonly string[]) =>
+  args[1] === "list"
+    ? t3Of(threads.filter((t) => t.parent === undefined))(r, args)
+    : lost.includes(args[2] ?? "") || !threads.some((t) => t.id === args[2])
+      ? Promise.resolve({ status: 1, stdout: "", stderr: `Thread ${args[2]} is no longer available. Thread ids belong to one environment.` })
+      : t3Of(threads)(r, args);
+/** T3 over the sign-in: its lists name subagents too; the threads in `lost` are in them, but reading one says there is none. */
+const signedOver = (root: string, threads: readonly StoredThread[], lost: readonly string[] = []) => async () => ({
+  call: async () => ({}),
+  callTool: async (tool: string, args: any) => {
+    if (tool === "t3_project_list") {
+      return { projects: [{ id: "p1", workspaceRoot: mainCheckout(root) }] };
+    }
+    if (tool === "t3_thread_list") {
+      const rows = threads.map((t) => ({ threadId: t.id, projectId: "p1", title: `thread ${t.id}`, status: t.run ?? "completed", settled: false, updatedAt: "2026-12-20T00:00:00Z", relationshipToParent: t.parent === undefined ? null : "subagent", pendingBackgroundTasks: [] }));
+      return { threads: rows.filter((t) => (args.includeSubagents === true || t.relationshipToParent === null) && (args.statuses === undefined || args.statuses.includes(t.status)) && (args.settled === undefined || args.settled === t.settled)) };
+    }
+    if (tool === "t3_thread_read" && !lost.includes(args.threadId) && threads.some((t) => t.id === args.threadId)) {
+      return JSON.parse((await t3Of(threads)(root, ["thread", "show", args.threadId])).stdout);
+    }
+    throw new McpError("error", `T3 MCP tool ${tool}: no such thread`, "thread_not_found");
+  },
+});
+/** A sign-in that T3 refuses at every call. */
+const refusedSignIn = async () => {
+  const refuse = async () => {
+    throw new McpError("unauthorized", "T3 MCP: HTTP 401", 401);
+  };
+  return { call: refuse, callTool: refuse };
+};
+const noCli = () => assert.fail("no command line");
+const DISPUTED = /T3 lists the thread as live but says it has no such thread/;
+
+/** The dry run and the run of `args` with this T3: `folder` stays in both, its line says why. */
+async function keeps(w: ReturnType<typeof scene>, args: readonly string[], t3: object, folder: string, why: RegExp): Promise<string> {
+  let out = "";
+  for (const a of [args.filter((x) => x !== "--yes"), [...args]]) {
+    out = await cleanCommand(w.root, a, { ...src(w.prs), ...t3 }, w.env);
+    assert.match(lineOf(out, folder), /^(skip|keep) /, `${a.join(" ")}\n${out}`);
+    assert.match(lineOf(out, folder), why, `${a.join(" ")}\n${out}`);
+    assert.ok(existsSync(folder), out);
+  }
+  return out;
+}
+/** The control: the same scene with this T3, in which `folders` go. */
+async function goes(w: ReturnType<typeof scene>, args: readonly string[], t3: object, ...folders: string[]): Promise<string> {
+  const out = await cleanCommand(w.root, [...args], { ...src(w.prs), ...t3 }, w.env);
+  for (const f of folders) {
+    assert.match(lineOf(out, f), /^removed /, out);
+    assert.ok(!existsSync(f), out);
+  }
+  return out;
+}
+
+test("R1: T3 answers neither over the sign-in nor by its command line: an item's worktree a thread runs in stays, and any when its database can't be read either; without a thread it goes", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    const w = scene();
+    const t3 = { signIn: refusedSignIn, t3: () => Promise.resolve(down) };
+    useStore([...w.base, { id: "agent", folder: w.item, run: "running" }]);
+    await keeps(w, args, t3, w.item, /T3's database has it as the checkout of thread agent/);
+    process.env["BRAID_T3_DB"] = join(w.wt, "none.sqlite");
+    await keeps(w, args, t3, w.item, /there is no T3 database/);
+    useStore(w.base);
+    await goes(w, args, t3, w.item);
+    assert.ok(existsSync(w.child), "a recorded child's checkout waits for T3");
+  }
+});
+
+test("R2: T3 refuses the sign-in while its command line works: the item's worktree a listed thread runs in stays, and no record goes; without the thread the worktree goes", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    const w = scene();
+    recordReview(w.root, "0001/A", "bare", undefined, null, "review");
+    const base: StoredThread[] = [...w.base, { id: "bare", parent: "coord", deleted: true }];
+    const threads: StoredThread[] = [...base, { id: "agent", folder: w.item, run: "running" }];
+    useStore(threads);
+    const out = await keeps(w, args, { signIn: refusedSignIn, t3: cliOf(threads) }, w.item, /T3's database has it as the checkout of thread agent/);
+    assert.doesNotMatch(out, /T3 doesn't know the thread/);
+    useStore(base);
+    // Over the refused sign-in the recorded children get no answer: their checkouts and records stay.
+    await goes(w, args, { signIn: refusedSignIn, t3: cliOf(base) }, w.item);
+    assert.ok(existsSync(w.child));
+    assert.deepEqual(loadReviews(w.root).map((r: any) => r.thread).sort(), ["bare", "kid"]);
+  }
+});
+
+test("R3: T3 lists a thread as running and has no such thread by its id: the item's worktree or the recorded child's checkout it is in stays; without it that folder goes", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    for (const signed of [false, true]) {
+      for (const at of ["item", "child"] as const) {
+        const w = scene();
+        const t3 = (threads: readonly StoredThread[], lost: readonly string[] = []) => (signed ? { signIn: signedOver(w.root, threads, lost), t3: noCli } : { t3: cliOf(threads, lost) });
+        const threads: StoredThread[] = [...w.base, { id: "agent", folder: w[at], run: "running" }];
+        useStore(threads);
+        await keeps(w, args, t3(threads, ["agent"]), w[at], at === "item" ? /T3's database has it as the checkout of thread agent/ : /T3 could not be read, so its checkout is kept/);
+        useStore(w.base);
+        await goes(w, args, t3(w.base), w[at]);
+      }
+    }
+  }
+});
+
+test("R3: a recorded child that T3 lists as running or queued and has no thread for by its id keeps its record, and the item's worktree and branch, though T3's database shows it stopped; one that neither knows is gone", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    for (const run of ["running", "queued"]) {
+      const w = scene();
+      recordReview(w.root, "0001/A", "ghost", undefined, null, "review");
+      const ghost: StoredThread = { id: "ghost", folder: w.item, parent: "coord" };
+      useStore([...w.base, ghost]);
+      const out = await keeps(w, args, { signIn: signedOver(w.root, [...w.base, { ...ghost, run }], ["ghost"]), t3: noCli }, w.item, DISPUTED);
+      assert.match(out.split("\n").find((l) => l.includes("review thread ghost: ")) ?? "", DISPUTED, out);
+      assert.ok(loadReviews(w.root).some((r: any) => r.thread === "ghost"), out);
+      assert.equal(gone(w.root, "braid/0001/A-first"), false);
+      useStore([...w.base, { ...ghost, deleted: true }]);
+      const after = await goes(w, args, { signIn: signedOver(w.root, w.base), t3: noCli }, w.item, w.child);
+      assert.match(after, /dropped the record of 0001\/A: review thread ghost: T3 doesn't know the thread/);
+      assert.deepEqual(loadReviews(w.root), []);
+      assert.ok(gone(w.root, "braid/0001/A-first"));
+    }
+  }
+});
+
+test("R4: a running subagent of an unrelated thread, which no record names, keeps the item's worktree or the recorded child's checkout it is in, listed or not; without it that folder goes", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    for (const signed of [false, true]) {
+      for (const at of ["item", "child"] as const) {
+        const w = scene();
+        const t3 = (threads: readonly StoredThread[]) => (signed ? { signIn: signedOver(w.root, threads), t3: noCli } : { t3: cliOf(threads) });
+        const threads: StoredThread[] = [...w.base, { id: "other", folder: w.root }, { id: "stranger", folder: w[at], parent: "other", run: "running" }];
+        useStore(threads);
+        await keeps(w, args, t3(threads), w[at], /T3's database has it as the checkout of thread stranger/);
+        useStore(w.base);
+        await goes(w, args, t3(w.base), w[at]);
+      }
+    }
+  }
 });
