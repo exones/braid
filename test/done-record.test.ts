@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanCommand, git, load, repo, src } from "./support/start-fixtures.ts";
 
-// 0174/A: Done on the record. A `done` event in lifecycle/<item>.json on braid-requests, written by each place that sees a
+// 0174/A: Done on the record. A `done` event in lifecycle/<item>.json on braid-records, written by each place that sees a
 // merge (braid accept: done.test.ts and done-merge.test.ts; braid clean --yes, the board's step, braid edit --status Done: here),
 // read first by `statusOf`; older items still read Done from their merged PR. Temp repositories with a bare origin, fake GitHub.
 
@@ -85,7 +85,7 @@ test("recordDone writes once: a second call over a record that carries Done comm
   assert.notEqual(first.commit, null);
   assert.equal(life.recordDone(r.root, "0002", 6).commit, null);
   assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => [e.kind, e.pr]), [["done", 6]]);
-  assert.equal(git(r.root, "--git-dir", join(r.root, "..", "remote.git"), "log", "-1", "--format=%s", "braid-requests"), "docs(record): 0002 done");
+  assert.equal(git(r.root, "--git-dir", join(r.root, "..", "remote.git"), "log", "-1", "--format=%s", "braid-records"), "docs(record): 0002 done");
 });
 
 test("braid clean --yes records Done for a merged story the record lacks; the dry run writes nothing", async () => {
@@ -96,7 +96,7 @@ test("braid clean --yes records Done for a merged story the record lacks; the dr
   assert.equal(recordOf(r.root, "0002"), undefined);
   resetGithubMemory();
   const out = await cleanCommand(r.root, ["0002", "--yes"], gh, r.env);
-  assert.match(out, /recorded 0002 Done on braid-requests \(PR #7 merged\)/);
+  assert.match(out, /recorded 0002 Done on braid-records \(PR #7 merged\)/);
   const l = recordOf(r.root, "0002");
   assert.deepEqual(l.events.map((e: any) => [e.kind, e.pr]), [["done", 7]]);
   assert.equal(life.statusOf("Working", l, null).status, "Done");
@@ -140,9 +140,9 @@ test("the board's step records Done for a recently merged strand once, and skips
   await run(good(new Map([["0001/A", pr(5, "merged", ago(1))]])));
   assert.deepEqual(recordOf(r.root, "0001/A").events.map((e: any) => [e.kind, e.pr]), [["done", 5]]);
   // The next read sees the record carry it: nothing more.
-  const commits = git(r.root, "rev-list", "--count", "braid-requests");
+  const commits = git(r.root, "rev-list", "--count", "braid-records");
   await run(good(new Map([["0001/A", pr(5, "merged", ago(1))]])));
-  assert.equal(git(r.root, "rev-list", "--count", "braid-requests"), commits);
+  assert.equal(git(r.root, "rev-list", "--count", "braid-records"), commits);
   // A drop after the merge stands: the board doesn't record Done over it (D0162.1), now or at the next refresh.
   life.recordEvent(r.root, "0001/A", { kind: "dropped", at: new Date(Date.now() + 1000).toISOString(), why: "not needed", thread: null });
   await run(good(new Map([["0001/A", pr(5, "merged", ago(1))]])));
@@ -186,7 +186,7 @@ test("braid clean --yes records Done once a later start lifts a backlog move, an
   life.recordEvent(r.root, "0002", { kind: "backlog", at: AT, thread: null });
   life.recordEvent(r.root, "0002", started);
   resetGithubMemory();
-  assert.match(await cleanCommand(r.root, ["0002", "--yes"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]), r.env), /recorded 0002 Done on braid-requests \(PR #7 merged\)/);
+  assert.match(await cleanCommand(r.root, ["0002", "--yes"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]), r.env), /recorded 0002 Done on braid-records \(PR #7 merged\)/);
   assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => e.kind), ["backlog", "started", "done"]);
   // Done with PR 6, moved back to Planned and started again: the old merge makes no Done, the new PR's merge does.
   const s = story();
@@ -196,7 +196,7 @@ test("braid clean --yes records Done once a later start lifts a backlog move, an
   resetGithubMemory();
   assert.doesNotMatch(await cleanCommand(s.root, ["0002", "--yes"], src([merged(6, "braid/0002-story", "2026-12-17T09:00:00Z")]), s.env), /recorded 0002 Done/);
   resetGithubMemory();
-  assert.match(await cleanCommand(s.root, ["0002", "--yes"], src([merged(8, "braid/0002-story", "2026-12-17T12:00:00Z")]), s.env), /recorded 0002 Done on braid-requests \(PR #8 merged\)/);
+  assert.match(await cleanCommand(s.root, ["0002", "--yes"], src([merged(8, "braid/0002-story", "2026-12-17T12:00:00Z")]), s.env), /recorded 0002 Done on braid-records \(PR #8 merged\)/);
   assert.deepEqual(recordOf(s.root, "0002").events.map((e: any) => [e.kind, e.pr]), [["done", 6], ["planned", undefined], ["started", undefined], ["done", 8]]);
   assert.equal(life.statusOf("Working", recordOf(s.root, "0002"), null).status, "Done");
 });
@@ -230,7 +230,7 @@ test("braid edit --status Done after a backlog move and a later start records Do
   life.recordEvent(r.root, "0002", { kind: "backlog", at: AT, thread: null });
   life.recordEvent(r.root, "0002", { kind: "started", at: "2026-12-17T11:00:00.000Z", thread: null, branch: "braid/0002-story" });
   resetGithubMemory();
-  assert.match(editItem(r.root, ["0002", "--status", "Done"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]).gh).stdout, /→ Done, recorded on braid-requests/);
+  assert.match(editItem(r.root, ["0002", "--status", "Done"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]).gh).stdout, /→ Done, recorded on braid-records/);
   assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => e.kind), ["backlog", "started", "done"]);
   assert.equal(porcelain(r.root), "");
 });
@@ -239,7 +239,7 @@ test("braid edit --status Done in the main checkout records Done for a merged st
   const r = story();
   const before = porcelain(r.root);
   const out = editItem(r.root, ["0002", "--status", "Done"], src([merged(7, "braid/0002-story")]).gh);
-  assert.match(out.stdout, /^0002: Planned → Done, recorded on braid-requests; this checkout is on main, not braid\/0002-story, so its brief was left alone/);
+  assert.match(out.stdout, /^0002: Planned → Done, recorded on braid-records; this checkout is on main, not braid\/0002-story, so its brief was left alone/);
   assert.equal(porcelain(r.root), before);
   assert.equal(porcelain(r.root), "");
   assert.equal(life.statusOf("Planned", recordOf(r.root, "0002"), null).status, "Done");
@@ -257,7 +257,7 @@ test("braid edit --status Done on main for a merged story whose branch is delete
   assert.equal(git(r.root, "branch", "-a", "--list", "*0002*"), "", "no branch of 0002 is left");
   resetGithubMemory();
   const out = editItem(r.root, ["0002", "--status", "Done"], src([merged(7, "braid/0002-story")]).gh);
-  assert.match(out.stdout, /recorded on braid-requests; this checkout is on main, not braid\/0002-story, so its brief was left alone/);
+  assert.match(out.stdout, /recorded on braid-records; this checkout is on main, not braid\/0002-story, so its brief was left alone/);
   assert.equal(porcelain(r.root), "");
   assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => e.kind), ["started", "done"]);
 });
@@ -295,7 +295,7 @@ test("braid edit --status Done without a merged PR refuses and names braid drop 
 test("braid edit --status from a checkout not on the item's branch records Backlog and Planned, refuses Working, Dropped and other fields; on its branch it writes the brief", () => {
   const r = repo(true);
   const out = editItem(r.root, ["0001", "--status", "Backlog"], src([]).gh);
-  assert.match(out.stdout, /^0001: Working → Backlog, recorded on braid-requests; this checkout is on main, not braid\/0001-alpha/);
+  assert.match(out.stdout, /^0001: Working → Backlog, recorded on braid-records; this checkout is on main, not braid\/0001-alpha/);
   assert.equal(porcelain(r.root), "");
   assert.equal(life.statusOf("Working", recordOf(r.root, "0001"), null).status, "Backlog");
   assert.throws(() => editItem(r.root, ["0001", "--status", "Dropped"], src([]).gh), /braid drop 0001 --why/);
@@ -303,7 +303,7 @@ test("braid edit --status from a checkout not on the item's branch records Backl
   assert.throws(() => editItem(r.root, ["0001", "--status", "Planned", "--title", "New"], src([]).gh), /set the other fields on that branch/);
   assert.equal(porcelain(r.root), "");
   // A strand not started lives on its braid's branch: from main it is recorded too, the working tree untouched.
-  assert.match(editItem(r.root, ["0001/C", "--status", "Backlog"], src([]).gh).stdout, /^0001\/C: Planned → Backlog, recorded on braid-requests; this checkout is on main, not braid\/0001-alpha/);
+  assert.match(editItem(r.root, ["0001/C", "--status", "Backlog"], src([]).gh).stdout, /^0001\/C: Planned → Backlog, recorded on braid-records; this checkout is on main, not braid\/0001-alpha/);
   assert.equal(porcelain(r.root), "");
   // A planning checkout (plan/…) still writes it, as planning does.
   git(r.root, "checkout", "-q", "-b", "plan/alpha-more");
@@ -345,7 +345,7 @@ test("braid check warns, offline, on a brief stored Done of a started item the r
   // An item from before the record (no started event): not judged.
   assert.deepEqual(warnings(), []);
   life.recordEvent(r.root, "0002", { kind: "started", at: AT, thread: null, branch: "braid/0002-story" });
-  assert.match(warnings().join("\n"), /status Done, but the record on braid-requests has no Done for 0002: if its PR merged, braid edit 0002 --status Done records it; .*braid drop 0002 --why/);
+  assert.match(warnings().join("\n"), /status Done, but the record on braid-records has no Done for 0002: if its PR merged, braid edit 0002 --status Done records it; .*braid drop 0002 --why/);
   life.recordDone(r.root, "0002", 7);
   assert.deepEqual(warnings(), []);
 });

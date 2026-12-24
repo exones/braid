@@ -1,8 +1,9 @@
 // The board's step after a read that records Done (0174/A): a story's, strand's or braid's final PR the read saw merged,
-// whose merge counts (`countedMerge`) and whose record on braid-requests lacks Done, gets its `done` event. The derivation
+// whose merge counts (`countedMerge`) and whose record on braid-records lacks Done, gets its `done` event. The derivation
 // stays pure (D106): like the broke clock and the wakes, the write is a step after it, never part of reading the lanes.
 // Only merges of the last `DONE_RECENT_MS`, and a few per refresh: an older merged item reads Done from its PR as before.
 import { countedMerge, doneBlocked, doneOn, mergedRecently, recordDoneAsync } from "../braids/lifecycle.js";
+import { REQUESTS_BRANCH } from "../braids/requests.js";
 import type { Waker } from "./wake.js";
 
 /** The most `done` writes one refresh makes; the rest wait for the next refresh. */
@@ -38,10 +39,10 @@ export function doneRecorder(): Waker {
           const r = await recordDoneAsync(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
           written.add(key);
           if (r.warning !== null) {
-            warn(`${id}: Done recorded locally, not pushed (${r.warning})`, `done ${id}`);
+            warn(r.pushed ? `${id}: Done recorded; ${r.warning}` : `${id}: Done recorded locally, not pushed (${r.warning})`, `done ${id}`);
           }
         } catch (error) {
-          warn(`${id}: Done couldn't be recorded on braid-requests (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `done ${id}`);
+          warn(`${id}: Done couldn't be recorded on ${REQUESTS_BRANCH} (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `done ${id}`);
         }
       }
     }

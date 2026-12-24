@@ -31,7 +31,7 @@ const t3 = (rows: Row[]) => (_root: string, args: readonly string[]) => {
   return Promise.resolve(args[1] === "list" ? ok(rows) : thread !== undefined ? ok({ thread: { ...thread, worktreePath: null, branch: null, pendingRequestCount: 0 } }) : { status: 1, stdout: "", stderr: `thread ${args[2] ?? ""} not found` });
 };
 
-/** Drops an item as `braid drop` does: its event on braid-requests. */
+/** Drops an item as `braid drop` does: its event on braid-records. */
 const drop = (root: string, id: string, gh: () => unknown) => dropCommand(root, [id, "--why", "not needed", "--force"], { ...src(), gh });
 
 /**

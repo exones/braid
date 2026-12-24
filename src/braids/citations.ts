@@ -9,9 +9,9 @@ import { reasonLine } from "./gitbranch.js";
 import { catBatchSyncChecked, gitSync } from "./gitio.js";
 import { HANDOFFS_FOLDER, REQUESTS } from "./requests.js";
 
-/** The folders of texts: the braids, the programmes' plans, and those of `braid-requests` and `braid-inbox`, as the records define them. */
+/** The folders of texts: the braids, the programmes' plans, and those of `braid-records` and `braid-inbox`, as the records define them. */
 const FOLDERS = ["braids", "pm", ...REQUESTS.folders, ...INBOX_SPEC.folders];
-/** A braid's own texts: its folder, and its hand-offs and checkpoints on `braid-requests`. */
+/** A braid's own texts: its folder, and its hand-offs and checkpoints on `braid-records`. */
 const OWN = new RegExp(`^(?:braids|${HANDOFFS_FOLDER})/(\\d{4})(?!\\d)`);
 /** Blobs per `git cat-file` (3,257 blobs, 62 MB, in this repository on 2026-12-22), so a large project stays under its output limit. */
 const CHUNK = 2000;

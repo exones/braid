@@ -44,17 +44,22 @@ Failure modes to check:
 
 - The merge of a planning PR (0193/D). Any other rule or wording. `AGENTS.md`, `CLAUDE.md`, `BRAID.md`. The skills' larger rework (0092, 0139).
 
+## Plan
+
+- `handoff.md`: name the call in the table and in one paragraph; keep the PM's file rules in their own paragraph; drop the commit and branch from the report line and the request's context.
+- `braid-pm/SKILL.md`: the same report line. `resuming.md`: drop where the file is. `braid-worker/SKILL.md`: the two checkpoint lines 0193/A made untrue. `braid/SKILL.md`: nothing untrue found, so unchanged.
+- `docs/decisions.md`, D0120.1: the report line no longer names the branch.
 ## Completion
 
-- [ ] Every place that describes a coordinator's hand-off names the new call, and no place describes the old way
+- [x] Every place that describes a coordinator's hand-off names the new call, and no place describes the old way
   Proof: `rg` for `handoffs/` and `committed and pushed` in `.agents/skills/`, with each remaining hit explained in report.md.
-- [ ] The changed skill files together have no more words than before
+- [x] The changed skill files together have no more words than before
   Proof: word counts per file before and after.
-- [ ] Each command named in the changed text works as written
+- [x] Each command named in the changed text works as written
   Proof: each command and option checked against 0193/A's code and its tests that ran on CI, named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, on CI
+- [x] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

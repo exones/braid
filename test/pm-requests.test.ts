@@ -393,9 +393,9 @@ test("braid status shows a request to the PM and a hold", async () => {
   const out = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
   assert.match(out, /🧭 The PM is handling: Which name\? \(to the PM 3m ago\)/);
   assert.match(out, /Held: “Freeze”/);
-  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  // The hold is a record on braid-records (0162/C), not in .braid/pauses.json.
   assert.equal(existsSync(join(root, ".braid", "pauses.json")), false);
-  assert.equal(spawnSync("git", ["cat-file", "-e", "braid-requests:holds/0001.json"], { cwd: root }).status, 0);
+  assert.equal(spawnSync("git", ["cat-file", "-e", "braid-records:holds/0001.json"], { cwd: root }).status, 0);
 });
 
 test("T3's thread ids are kept exactly as given: a PM thread whose id matches byte for byte reads as running", async () => {
