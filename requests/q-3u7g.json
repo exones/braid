@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-24T19:56:41.161Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T19:57:25.831Z",
+      "by": "pm",
+      "text": "PM recommends A, merge PR #802 (0100, braid init and braid skills install) at d8b92fb6. Checked: live against the real T3 and GitHub CLI (read-only), independent reviews with nothing blocking, all required checks green, Windows on Node 24 too. The head only adds records to the checked code. It is the user's merge because AGENTS.md (the Node.js range) and three files of the braid skill change (setup and template text). After an install, braid refuses to launch in a project whose BRAID.md is incomplete; the three listed projects are complete. Not tried live: a launch that goes through, a GitHub remote in braid init, installing the skills into the real folders. The macOS run on the last, records-only commit still waits for a machine; the same code passed there before. Two old installer tests are deleted, for versions that are now refused. The Node 24 check: PM recommends keeping it as information for now."
     }
   ]
 }
