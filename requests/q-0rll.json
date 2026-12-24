@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-24T00:44:06.548Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T00:55:24.096Z",
+      "by": "pm",
+      "text": "A. The PM merges #750 at 5c51786f now. Signed-in, read-only runs of this build in the large project: status 13.6 s (83 before), clean dry run 8.1 s (68 before), list --open 11.1 s (about 50 before), status of another braid there 7.9 s; here status 0097 7.0 s, 0097/N rightly shown as running. No \"?\", no note, no fallback.\nFrom the live check, for small corrections in 0097/P or 0097/F, not now: 1) the price of an unchecked settled list is wider than the text says: an idle PM thread or worker can be hidden too, until its next event, a gap in T3's events or a restart; correct docs/board.md and D0097.2. 2) 15 list calls is no ceiling: it grows with the unsettled threads of all projects (above about 110). 3) After a failed read the first status started 223 t3 processes, one per recorded thread: on this PC that is a burst that can trigger the virus protection, so put a limit on it with 0097/P. Evidence: ~/.braid/artifacts/agento/0097/live-check-750.",
+      "reason": "merge it: the live check passed, CI is green and the signed-in runs in the large project took 14, 8 and 11 seconds, instead of holding it for faults that main has too"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T00:55:24.097Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
