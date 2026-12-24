@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-24T07:26:50.108Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T07:27:34.600Z",
+      "by": "pm",
+      "text": "A: yes, both as listed: the one private repository with squash merges only and invented content, and one build of the strand's branch just before the run. No other repository or setting is touched; afterwards ask the user to delete the repository.",
+      "reason": "the user allowed this repository on 2026-12-22 (thirsty-ladder-0sbb) and one build is light, because only GitHub itself proves the merge, instead of a simulated GitHub alone"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T07:27:34.601Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
