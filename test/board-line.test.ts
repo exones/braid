@@ -109,7 +109,7 @@ test("Go of a braid held in the line keeps its place: no line commit, the coordi
   const before = p.commits();
   const out = await goAct(p, { braid: "0004" });
   assert.deepEqual([p.queueOf(), p.commits()], [["0003", "0004"], before]);
-  assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. It is back in the queue of pm/demo at place 2. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
+  assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. Braid 0004 is back in the queue of pm/demo at place 2. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.match(textTo(p, PM), /braid 0004 is released from the hold; the board has told their threads\. The queue of pm\/demo: 0004 keeps place 2\. Go on with them in your order\./);
   assert.equal(out.text, "0004 is back in the queue at place 2");
 });
@@ -121,7 +121,7 @@ test("Go of a braid held from Working puts it at the front, one commit; a braid 
   const before = p.commits();
   await goAct(p, { braid: "0001" });
   assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0003"], 1]);
-  assert.equal(textTo(p, "co-0001"), "Go from the user: braid 0001's hold is released. It is back in the queue of pm/demo at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
+  assert.equal(textTo(p, "co-0001"), "Go from the user: braid 0001's hold is released. Braid 0001 is back in the queue of pm/demo at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.match(textTo(p, PM), /The queue of pm\/demo changed: 0001 is at place 1\./);
   await goAct(p, { braid: "0005" });
   assert.equal(textTo(p, "co-0005"), "Go from the user: braid 0005's hold is released. Go on where you left off.");
@@ -324,7 +324,7 @@ test("a held braid that joins the line is told nothing", async () => {
   assert.equal(p.sends.length, 0);
 });
 
-test("a Go never queues a finished braid: a held Done or Dropped one has its hold cleared and gets no go (0097/M)", async () => {
+test("a Go never queues a finished braid: a held Done or Dropped one has its hold cleared and is told nothing (0097/M, 0190/N)", async () => {
   for (const status of ["Done", "Dropped"]) {
     const p = programme();
     finish(p, status);
@@ -333,6 +333,8 @@ test("a Go never queues a finished braid: a held Done or Dropped one has its hol
     assert.deepEqual([p.queueOf(), out.line], [[], undefined], status);
     assert.equal(out.text, `0004 is ${status.toLowerCase()}: its hold is cleared, nothing to start`);
     assert.deepEqual([heldNow(p), textTo(p, "co-0004")], [[], ""], status);
+    // 0190/N: it got "Go on where you left off." before; a finished braid has nothing to go on with.
+    assert.deepEqual([p.sends, out.finished], [[], ["0004"]], status);
   }
 });
 
@@ -367,7 +369,7 @@ test("Queue on a Held card releases the hold and puts the braid at the end of th
   hold(p.w.root, "0001");
   const out = await heldAct(p, "queue", { id: "0001" });
   assert.deepEqual([p.queueOf(), heldNow(p)], [["0003", "0001"], []]);
-  assert.match(textTo(p, "co-0001"), /hold is released\. It is back in the queue of pm\/demo at place 2\./);
+  assert.match(textTo(p, "co-0001"), /hold is released\. Braid 0001 is back in the queue of pm\/demo at place 2\./);
   assert.match(textTo(p, PM), /braid 0001 is released from the hold/);
   assert.match(out.text, /^0001 released\./);
 });

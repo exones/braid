@@ -39,7 +39,8 @@ Expected size: 13 entries, about 14 h of work by triage.md's estimates.
 
 ## Already decided
 
-- Starts: After 0187 (Sweep #2: the small unowned fixes) is in main: 0187/D (Board leftovers) holds programme.ts, metrics-page.ts and Hold.tsx.
+- Starts: now. 0187's braid branch (Sweep #2: the small unowned fixes, #678) is merged into this braid branch at c086603e, before #678 is in `main`; its changes to programme.ts, metrics-page.ts and Hold.tsx are here, so line numbers in triage.md have moved a little.
+- 0190/E, F, G and L run side by side: G alone writes src/braids/holds.ts, src/board/model.ts, src/board/programme.ts and web/. docs/board.md is shared with L: only the sections your entries name.
 - See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
 - xqn5(2): closing still works; it only prints a warning with the unfinished rows (D0086.8).
 - g718 is inferred from code: show it in a programme-nudge test first; if it can't happen, say so in the report and don't change the code.
@@ -50,15 +51,21 @@ Expected size: 13 entries, about 14 h of work by triage.md's estimates.
 
 - Entries not listed above. Skills, AGENTS.md, CLAUDE.md, BRAID.md and presets. Any loosened check.
 
+## Plan
+
+1. Tests first (red on the old code): the g718 nudge/activity case, sprinter states, the hold without a time, the release count, the close warning, the metrics labels, tile and baseline, the two-lines-one-question card.
+2. Fix, one commit per group: sprinters (43a9); hold times (7yuk, ojzo, time.ts in Hold/HoldAll/MetricsKit/autonomy); kkky; xqn5; g718; metrics (8e2n); wording (arz2, lzvx); vs93.
+3. docs/board.md (Limits, Times, Long threads, sprinters), worker gate, report, PR.
+
 ## Completion
 
-- [ ] Each listed entry is fixed, or the report says why not and where it goes
+- [x] Each listed entry is fixed, or the report says why not and where it goes
   Proof: report.md maps all 13 ids to a commit, or to a reason and a new verdict.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+  Proof: the CI run at the last commit that changes code, linked in report.md.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -6,7 +6,7 @@ import { backlogCommand, recordHeldBacklog } from "../commands/moves.js";
 import { dropFromLine, queueHeld } from "../commands/queue.js";
 import { UsageError } from "../commands/usage-error.js";
 import { goBraid, holdsAt, stillHeld } from "../braids/holds.js";
-import type { Pause } from "../braids/pauses.js";
+import { claimOwed, type Pause } from "../braids/pauses.js";
 import { knowsHeads, recordsFor, sendGo } from "./holding.js";
 import { readPlansSync } from "./plans.js";
 import type { BoardData } from "./model.js";
@@ -41,12 +41,17 @@ interface Lift {
 
 /** Releases the hold and sends the texts, as Go does; `backlog` words them for a braid that went to the backlog, and says who sent it there. */
 async function release(root: string, braid: string, lift: Lift, backlog: false | { readonly who: "user" | null }) {
-  const gone = goBraid(root, braid, readPlansSync(root));
-  if (gone === null) {
-    throw new UsageError(`${braid} is not held any more; its place was written`);
+  const claim = claimOwed(root, [braid]);
+  try {
+    const gone = goBraid(root, braid, readPlansSync(root));
+    if (gone === null) {
+      throw new UsageError(`${braid} is not held any more; its place was written`);
+    }
+    // Its programme may still hold it: then nobody is told to go.
+    return await sendGo(lift.t3, root, [gone], null, lift.snapshot, lift.data, null, [], stillHeld(root, [gone], readPlansSync(root)), lift.gh, backlog);
+  } finally {
+    claim.done();
   }
-  // Its programme may still hold it: then nobody is told to go.
-  return sendGo(lift.t3, root, [gone], null, lift.snapshot, lift.data, null, [], stillHeld(root, [gone], readPlansSync(root)), lift.gh, backlog);
 }
 
 /** Held card → Queue: into the line at `at` (or the end, or where it already is), then released. */
