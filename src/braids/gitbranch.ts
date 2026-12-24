@@ -785,6 +785,13 @@ const BROKEN = /hung up|unexpected disconnect|early EOF|RPC failed|Connection (?
 /** Whether a push's `--porcelain` output says the remote took `ref`, whatever the push answered after. */
 const tookIt = (stdout: string, ref: string): boolean => stdout.split(/\r?\n/).some((line) => /^[ +*=]\t/.test(line) && line.includes(`:${ref}\t`));
 
+/**
+ * The message of a new record commit, which makes it its own (0097/N): two clones making the same change on the same tip in the same second,
+ * under one identity, would otherwise make one commit, and the second would take the first's push for its own. So finding the id on origin
+ * proves this write.
+ */
+const ownMessage = (message: string): string => `${message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
+
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   // What this write knows of origin: null until it has had to fetch, then `fetchForWriteG`'s last answer. While it is null the write
@@ -835,10 +842,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       fetched = yield* fetchForWriteG(b);
       continue;
     }
-    // Every commit of a write is its own (0097/N): two clones making the same change on the same tip in the same second, under one identity,
-    // would otherwise make one commit, and the second would take the first's push for its own. So finding this id on origin proves this write.
-    const message = `${next.message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
-    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), message);
+    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), ownMessage(next.message));
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
     if (fetched?.state === "offline") {
