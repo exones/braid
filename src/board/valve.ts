@@ -196,7 +196,8 @@ export interface Watched {
 }
 
 const LIVE = new Set(["queued", "preparing", "starting", "running", "waiting"]);
-const busy = (state: string | undefined): boolean => state !== undefined && LIVE.has(state);
+/** Whether a thread's T3 status says a turn runs or is about to. */
+export const busy = (state: string | undefined): boolean => state !== undefined && LIVE.has(state);
 
 /** Why a braid's coordinator isn't at a safe moment; `requests`: whether its own open requests count. */
 function coordinatorUnsafe(card: BraidCard, thread: string, t3: T3, sig: Signals, requests: boolean): string | null {

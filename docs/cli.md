@@ -8,7 +8,7 @@ braid finds the repository from the current folder: the nearest folder upwards t
 
 These are the commands `braid help` lists, in its order.
 
-**Thread ids.** `braid ask`, `handover`, `answer`, `review`, `pause`, `start`, `long`, `launch`, `wait`, `queue`, `hold`, `accept`, `backlog`, `drop`, `programme` and `title` check the id given with `--thread` (`launch`: `--child` and `--thread`, each one given) before they write anything. `braid log` checks it too but only warns: the id just names its log file, so the entry is written anyway, and an id that couldn't be checked says nothing. The host's own `T3CODE_THREAD_ID` passes as it is, and that id with a prefix up to a `:` cut off or added (`mcp:`, `mcp:launch:`, `thread:`) exits 1 with `did you mean <full id>?`. Any other id is looked up with `t3_thread_read` over the [T3 sign-in](board.md) (`braid t3 login`; milliseconds): one read, and, for an unknown id T3 suggests nothing for, up to two more of its longer forms, all within 0.7 s. An id T3 doesn't have exits 1, naming the full id when T3 has it in another form, else `T3 has no thread <id>`. Without an answer (signed out, `access: cli`, T3 not reachable or too slow) the id is taken as given, with a warning for a bare uuid, which may be an `mcp:` id cut short, saying why it couldn't be checked. The `t3` command line isn't asked: it takes a second or two. Known limit: a secret store that hangs (a locked keyring) can't be cancelled, so the command goes on after 0.7 s but its process may not exit until the store answers.
+**Thread ids.** `braid ask`, `handover`, `answer`, `review`, `pause`, `start`, `long`, `launch`, `wait`, `queue`, `hold`, `accept`, `backlog`, `drop`, `programme`, `title` and `worklist` check the id given with `--thread` (`launch`: `--child` and `--thread`, each one given) before they write anything. `braid log` checks it too but only warns: the id just names its log file, so the entry is written anyway, and an id that couldn't be checked says nothing. The host's own `T3CODE_THREAD_ID` passes as it is, and that id with a prefix up to a `:` cut off or added (`mcp:`, `mcp:launch:`, `thread:`) exits 1 with `did you mean <full id>?`. Any other id is looked up with `t3_thread_read` over the [T3 sign-in](board.md) (`braid t3 login`; milliseconds): one read, and, for an unknown id T3 suggests nothing for, up to two more of its longer forms, all within 0.7 s. An id T3 doesn't have exits 1, naming the full id when T3 has it in another form, else `T3 has no thread <id>`. Without an answer (signed out, `access: cli`, T3 not reachable or too slow) the id is taken as given, with a warning for a bare uuid, which may be an `mcp:` id cut short, saying why it couldn't be checked. The `t3` command line isn't asked: it takes a second or two. Known limit: a secret store that hangs (a locked keyring) can't be cancelled, so the command goes on after 0.7 s but its process may not exit until the store answers.
 
 | Command | What it does |
 | --- | --- |
@@ -82,6 +82,7 @@ These are the commands `braid help` lists, in its order.
 | `braid wait <number> --lift [--by pm\|coordinator]` | End a wait for the PM's go recorded before 0171 (a queued record on `braid-requests`) as met (the go came without a launch), by the coordinator unless `--by pm`. `braid launch` of a worker, reviewer or researcher on the braid lifts it too (printing `lifted the queue of <n>: …` on stderr). Nothing open: says so and changes nothing. |
 | `braid wait` | The open waits, oldest first, for the PM's digest: `Item  Waits on  Since  Until  Thread  What` (waits on the PM's go, `braid <n>` or `until <time>`; a passed until time marked `(passed)`; the whole thread id, so it can be copied into `--thread`), then `N waiting, M for the PM's go.` |
 | `braid requests [<name>] [--closed [--since <YYYY-MM-DD>]] [--fresh]` | Fetch the [request record](braids-format.md#the-request-record) (not again when the last fetch of `braid-requests` was less than 30 s ago, `.braid/fetch-cache.json`; `--fresh` fetches now) and list the open requests: name (the handle), item, kind, age, `about <braid|strand|row>` and `before start` when set, what it unblocks and the act word (`blocks 0072/B, 0072/C · decide`; `do` for an action, `merge` for a review, `FYI` for an FYI), `from the PM` for the PM's own, `to the PM`, `forwarded by the PM` or `to braid <number>`, `done when <condition>` other than answered, `expected by <time>` when an estimate is set, and text, with its options under it as `A. …` lines and `context stored` when it has context. A request whose "done when" holds is still listed as open, with `condition holds: the board wakes the asker`; a read closes nothing, only the running board's tick records the ending (and sends the wake). A request's name is read loosely, in any case and punctuation: the handle `yellow-bear-7f3k`, `yellow bear 7f3k`, `7f3k` or `q-7f3k` name any request, `yellow bear` alone an open one; a name that matches several is refused with their handles ([the request record](braids-format.md#the-request-record)). With a name: that request with its options, its context, its fields and every event (time, who, text, the PM's reason). `--closed`: the closed requests, newest first: name, item, kind, state, when, who closed it, the request and its answer or reason (`--since`: closed that day or later). GitHub's pull requests may be up to 30 s old (a short cache in `.braid/github-cache.json`, shared by the worktrees of a project); `--fresh` reads GitHub now. Writing and deciding commands (`accept`, `launch`, `clean --yes`, `next`, `start`, answering a wait) never read the cache. |
+| `braid worklist [<id>...] [--all] [--thread <id>]` / `done <id>...` / `threshold [<n>\|off]` | The agents' messages the board took from a PM's or coordinator's full queue ([The worklist](#the-worklist)). |
 | `braid long <id\|pm/slug> <duration\|time> ["<what>"] --thread <id>` | Declare a long job ([Long runs](#long-runs)). |
 | `braid note <text> --from <source>` | Capture a leftover on the `braid-inbox` branch and push it (source: `0012/A`, `review 0012/A`, `PR #12` or `user`; `--ref <url>` repeats; `--file -`). The branch is public: a text or `--ref` that names a [private detail](braids-format.md#public-text) is refused, naming the words, and nothing is noted. |
 | `braid note --idea <text>` | Capture an idea on the `braid-inbox` branch and push it (`from: user` unless `--from`; `--file -`). |
@@ -249,6 +250,37 @@ A pause holds a whole braid, never one strand. It has one of two reasons: a prov
 ```
 
 A damaged or unreadable `pauses.json` (or one with a record that can't be read) is unknown, never "no hold", for the holds on `braid-requests` too: `braid status` says so in a `note:` line, `braid pause` and `braid resume` refuse and leave the file as it is, `braid start` and `braid accept` treat the braid as held, and the board releases and sends nothing there ([the board](board.md#an-unreadable-hold-file)). Repair the file; deleting it releases every hold.
+
+## The worklist
+
+When too many agents' messages wait in a PM's or coordinator's thread, the running board moves them to the thread's worklist (0196/B; [how](board.md#the-worklist)). `braid worklist` reads it, for the T3 thread it runs in or for `--thread <id>`:
+
+```text
+$ braid worklist
+2026-12-23 14:05:09: 3 open
+Taken from the queue: 3 at 2026-12-23 14:02:31
+2 more are on their way: run it once more.
+First look for a hold or a Go in all of it, the older and the shortened ones too, and follow the newest before you handle anything else.
+
+Braid 0042
+[3f9a1c] sent 2026-12-23 14:01:12 by thread:…
+    PR #7 is green at abc1234.
+[b07e55] older, sent 2026-12-23 13:20:40 by thread:…
+    PR #7 is open, checks pending.
+
+Braid 0043
+[91d2aa] sent 2026-12-23 13:58:03 by thread:…
+    0043/B is merged.
+```
+
+- The braid with the newest message comes first, and in each braid the newest message; the others are marked `older`, since a newer state overrules them. The braid is the sender's; for a PM's list, a sender braid doesn't know counts for the first braid of the project its text names.
+- Holds and Gos come first: an agent's own hold or Go can be among the messages moved, so the list says to look for them before anything else.
+- A thread held on record is told so: `This thread is held: read and note, act on nothing until Go.`
+- The texts stop at 24,000 characters, the newest of each braid first; a message past that shows its first line (at most 160 characters), its length and `braid worklist <id>`, which prints it in full.
+- `braid worklist done <id>...` marks what was dealt with, by the ids shown. An unknown id, or one still on its way, is refused and nothing changes.
+- `--all` lists the entries that are done, were read from the queue after all, or were cancelled by their sender too. They are removed after 7 days; an open one never is.
+- Run by the thread's own agent, it also notes that the agent looked, so only what opens later gets a new message. A look with another thread's `--thread` notes nothing.
+- `braid worklist threshold` prints the machine's threshold, `threshold <n>` (1 to 1000) sets it and `threshold off` stops the moves. It is kept in `~/.braid/worklist.json` for every project; with no file it is 10, and a file braid can't read counts as off and is named by the command and the board's log.
 
 ## Snooze
 

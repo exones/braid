@@ -1237,6 +1237,7 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
+      {(braid.swamped ?? null) !== null && <Warn>{braid.swamped}</Warn>}
       <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
         {asksHow(braid) && <span onClick={(e) => e.stopPropagation()} className="contents"><ContinueButton braid={braid} /></span>}
         <MoveButtons braid={braid} />
@@ -2605,6 +2606,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
       {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
+      {(p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />
