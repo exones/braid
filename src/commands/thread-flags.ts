@@ -1,7 +1,7 @@
 // The options whose value a command records as a thread (0152/B: in a module of its own, so the CLI can tell without
 // loading the T3 sign-in and its client that no command argument names a thread).
 
-/** The options of each command whose value is recorded as a thread; the first one given is checked. */
+/** The options of each command whose value is recorded as a thread; each one given is checked. */
 export const THREAD_FLAGS: Readonly<Record<string, readonly string[]>> = {
   ask: ["--thread"],
   handover: ["--thread"],
@@ -21,6 +21,7 @@ export const THREAD_FLAGS: Readonly<Record<string, readonly string[]>> = {
   drop: ["--thread"],
   programme: ["--thread"],
   title: ["--thread"],
+  worklist: ["--thread"],
 };
 
 /** Whether the command's arguments name one of its thread options (`--thread x` or `--thread=x`); if not there is nothing to check. */

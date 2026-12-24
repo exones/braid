@@ -939,7 +939,7 @@ function BraidResume({ id, pause }: { id: string; pause: PauseView }) {
       title={ask ? `Ask ${who} to resume ${id}?` : `Resume ${id} now?`}
       sub={retry ? `Resume pending since ${clock(r?.failedSince ?? p.at, now)}` : `Paused since ${clock(p.at, now)}`}
       rows={rows}
-      foot={ask ? `${who === "the PM" ? "The PM" : "The coordinator"} gets one message naming the paused braid and the command that resumes it. A send T3 can't take is retried at each refresh.` : "Each thread gets its resume text by code, the same path as the board's timer and braid resume --limit. A thread T3 can't reach stays pending and is retried at each refresh."}
+      foot={ask ? `${who === "the PM" ? "The PM" : "The coordinator"} gets one message naming the paused braid and the command that resumes it. A send T3 can't take is tried again at each refresh; a thread T3 says it can't find is given up after three tries, until the board restarts.` : "Each thread gets its resume text by code, the same path as the board's timer and braid resume --limit. A thread T3 can't reach stays pending and is tried again at each refresh; one T3 says it can't find is given up after three tries, until the board restarts (braid resume --limit still sends)."}
       confirm={ask ? `Ask ${who}` : retry ? "Retry now" : "Resume now"}
       body={{ braid: id }}
     />
@@ -1002,7 +1002,7 @@ function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: Program
         ["Paused braids", resume.braids.join(", ")],
         ["Sends to", "the PM, one message"],
       ]}
-      foot="The PM resumes each with braid resume <number> --limit, in its order. A send T3 can't take is retried at each refresh."
+      foot="The PM resumes each with braid resume <number> --limit, in its order. A send T3 can't take is tried again at each refresh; a thread T3 says it can't find is given up after three tries, until the board restarts."
       confirm="Ask the PM"
       body={{ programme: slug }}
     />
@@ -1085,14 +1085,14 @@ function StartedLine({ braid }: { braid: TaggedCard }) {
     // A braid queued after its programme was held says so (0180): it was added since.
     const since = braid.queue?.since ?? null;
     const w = braid.heldWith;
-    return w !== undefined && since !== null && Date.parse(since) > Date.parse(w.since) ? <div className="mt-1 text-xs text-slate-600">New · added {clock(since, new Date())}, after the hold</div> : null;
+    return w !== undefined && w.since !== null && since !== null && Date.parse(since) > Date.parse(w.since) ? <div className="mt-1 text-xs text-slate-600">New · added {clock(since, new Date())}, after the hold</div> : null;
   }
   const progress = braid.total === 0 ? "Started" : `Started ${braid.done}/${braid.total}`;
   const w = braid.heldWith;
   if (w !== undefined) {
     // Under a hold (0180): when it stopped, and what lets it go on.
     const at = braid.queue?.since ?? w.since;
-    return <div className="mt-1 text-xs text-slate-600">{progress} · stopped for {w.by === "all" ? "Hold all" : "the hold"} at {clock(at, new Date())}{w.programme === null ? " · goes on after Go all" : ""}</div>;
+    return <div className="mt-1 text-xs text-slate-600">{progress} · stopped for {w.by === "all" ? "Hold all" : "the hold"}{at === null ? "" : ` at ${clock(at, new Date())}`}{w.programme === null ? " · goes on after Go all" : ""}</div>;
   }
   return (
     <div className="mt-1 text-xs text-slate-600">
@@ -1237,6 +1237,7 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
+      {(braid.swamped ?? null) !== null && <Warn>{braid.swamped}</Warn>}
       <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
         {asksHow(braid) && <span onClick={(e) => e.stopPropagation()} className="contents"><ContinueButton braid={braid} /></span>}
         <MoveButtons braid={braid} />
@@ -2605,6 +2606,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
       {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
+      {(p.swamped ?? null) !== null && <Warn>{p.swamped}</Warn>}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />
@@ -2642,9 +2644,10 @@ function ProgrammeSnoozed({ p }: { p: TaggedProgramme }) {
   );
 }
 
-const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", waiting: "bg-slate-500", done: "bg-green-600" } as const;
-const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", waiting: "text-slate-600", done: "text-slate-500" } as const;
-const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "waiting" ? `⏳ ${s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
+const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", waiting: "bg-slate-500", held: "bg-sky-600", done: "bg-green-600" } as const;
+const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", waiting: "text-slate-600", held: "text-sky-800", done: "text-slate-500" } as const;
+/** `short`: the details show the hold's or wait's words under the title, so the state beside them is one word. */
+const sprinterWord = (s: SprinterItem, short = false): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "waiting" ? `⏳ ${short ? "waiting" : s.detail}` : s.state === "held" ? `⏸ ${short ? "held" : s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
 /** "1 waits for your merge" in the section's head, or nothing. */
 const toMerge = (list: readonly SprinterItem[]): string | null => {
   const n = list.filter((s) => s.state === "merge").length;
@@ -2692,7 +2695,7 @@ function SprinterThread({ project, s, big = false }: { project: string; s: Sprin
  * collapsed by default to one line (🏃 Sprinters, the count, and how many wait for your merge); opened, one entry per item.
  * The card and the details share the open state, remembered in this browser per programme.
  */
-function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?: boolean }) {
+export function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?: boolean }) {
   const [state, setState] = useRemembered(`braid.programmes.sprinters.${p.key}`, "closed");
   const list = p.sprinters;
   if (list.length === 0) {
@@ -2727,7 +2730,7 @@ function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?
                   <span className="block text-xs text-slate-500">{s.detail}</span>
                 </span>
               </button>
-              <span className={`flex-none text-xs ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s)}</span>
+              <span className={`flex-none text-xs ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s, true)}</span>
               <SprinterThread project={p.project} s={s} big />
             </div>
           ) : (
@@ -3040,7 +3043,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
               {p.error === null && <DetailHead>Last digest · parallel limit · hold</DetailHead>}
               {p.error === null && (
                 <p>
-                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.queued} waiting for the PM · {p.hold === null ? "no hold" : `held since ${clock(p.hold.since, new Date())}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
+                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.queued} waiting for the PM · {p.hold === null ? "no hold" : `held ${p.hold.since === null ? "since: not recorded" : `since ${clock(p.hold.since, new Date())}`}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
                 </p>
               )}
               <p className="mt-3 inline-block rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600">Plan file pm/{p.slug}.md on {p.branch}</p>

@@ -10,7 +10,7 @@ import { actOf, age, askerOf, BRAID_TO, handleOf, isQueued, isT3Request, isTimed
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
-import { despiteHold, heldItself, NO_FACTS, switchOver, type HoldFacts } from "../braids/holds.js";
+import { despiteHold, heldItself, NO_FACTS, NO_TIME, switchOver, type HoldFacts } from "../braids/holds.js";
 import { clock, heldMark, holdingOf, limitNeed, pauseView, phaseOf, stalledSince, stalledText, switchHolder, type HeldMark, type Holding, type PauseView } from "./pause.js";
 import { isStale } from "../braids/stale.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
@@ -236,7 +236,8 @@ export interface HeldWith {
   readonly programme: string | null;
   /** Hold all is on, over the programme's hold too. */
   readonly all: boolean;
-  readonly since: string;
+  /** Since when (ISO); null when the hold says no time. */
+  readonly since: string | null;
   readonly who: string;
   readonly words: string | null;
   readonly waitsFor: string | null;
@@ -297,6 +298,8 @@ export interface BraidCard {
   readonly long: readonly LongTurn[];
   /** The size valve's mark (src/board/valve.ts) when the coordinator's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** "Too much for one thread" (src/board/sweep-queue.ts), while the coordinator's open work stays high; absent otherwise. */
+  readonly swamped?: string | null;
   /** Started, nothing of it running, and waiting on purpose (0145, the badge of 0162/D): on a Working card, or kept as a line on a card that needs you; null otherwise. */
   readonly waitsOn: WaitsView | null;
   /** In the Queued lane, held from it or not: its place in its programme's line (the plan file's `queue:`); null when it isn't in a line. */
@@ -668,7 +671,7 @@ function switchOf(number: string, lane: Lane, sig: Signals, t3: T3): Pick<BraidC
   }
   return {
     heldWith: {
-      by: p.via, programme: p.programme ?? null, all: p.via === "all" || p.heldAll !== undefined, since: p.at, who: switchHolder(p), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null,
+      by: p.via, programme: p.programme ?? null, all: p.via === "all" || p.heldAll !== undefined, since: p.run === NO_TIME ? null : p.at, who: switchHolder(p), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null,
       stopping: lane === "In Progress" && mine?.via !== undefined && t3.status.state === "ok",
       ...((p.targets ?? []).length === 0 ? {} : { holding: holdingOf(p) }),
     },
@@ -1304,7 +1307,9 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const unqueued: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting" && c.need.kind !== "review") ? "Waiting" : "Held") : (lift?.lane ?? base);
   const slot = queueSlotOf(braid.number, sig);
   const lane = queuedLane(unqueued, self.status, slot, runsOrUnknown(braid.number, gh, t3), pausedBraid(braid.number, sig));
-  const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
+  // The items whose PM line the card can show, in the order `braidPmLine` takes them: the waits badge names the same request.
+  const pmItems = [{ id: braid.number, pm: asked.pm }, ...strands].filter((x) => atPm(x.pm)).map((x) => x.id);
+  const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot, pmItems);
   const running = strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0;
   return { ...stale,
     ...switchOf(braid.number, lane, sig, t3),
@@ -1325,7 +1330,8 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     need: top === undefined || headed === null ? null : { ...headed, who: top.who, more: candidates.length - 1 - folded.length },
     ask: null,
     running,
-    activity: ACTIVITY.find((a) => strands.some((s) => s.activity === a) || own?.activity === a || lift?.activity === a) ?? null,
+    // The braid's own PR (an early one) with checks pending is work of it too: it keeps the PM from a nudge (g718).
+    activity: ACTIVITY.find((a) => strands.some((s) => s.activity === a) || own?.activity === a || lift?.activity === a || (a === "checks" && pr?.state === "open" && pr.checks === "pending")) ?? null,
     done: counted.filter((s) => s.lane === "Done").length,
     total: counted.length,
     strands,
@@ -1418,7 +1424,7 @@ function toldSince(number: string, slot: QueueSlot, t3: T3): boolean {
  * (0162/D). Null when it isn't started, is Done, Held or Queued, something of it runs (but for `line`), T3 can't be read (so what runs
  * can't be told), or it waits for none of these. The one place a Working card's reason is decided.
  */
-export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals, slot: QueueSlot | null = null): WaitsView | null {
+export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals, slot: QueueSlot | null = null, pmItems: readonly string[] = []): WaitsView | null {
   if (lane === "Done" || lane === "Held" || lane === "To Do" || lane === "Queued" || t3.status.state !== "ok") {
     return null;
   }
@@ -1443,8 +1449,11 @@ export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: S
   if (queued !== undefined) {
     return view("pm-go", "PM's go", queued, queued.queue?.until ?? null);
   }
-  // Still with the PM: not forwarded, and not escalated to the user by its timeout or a gone PM.
-  const toPm = openItemRequests(sig).find((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && !("via" in routeOf(r, now, t3, pausedBraid(number, sig))));
+  // Still with the PM: not forwarded, and not escalated to the user by its timeout or a gone PM. The one the card's PM line shows
+  // (`asksOf`, `braidPmLine`): of the first item in `pmItems` (the braid, then its strands in run order), the last request of that item.
+  const withPm = openItemRequests(sig).filter((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && snoozedNow(r, sig) === null && !("via" in routeOf(r, now, t3, pausedBraid(number, sig))));
+  const first = pmItems.find((id) => withPm.some((r) => r.id === id)) ?? withPm.at(-1)?.id;
+  const toPm = withPm.filter((r) => r.id === first).at(-1);
   if (toPm !== undefined) {
     return { ...view("pm", "the PM", toPm), ...(toPm.kind === "review" && toPm.pr !== undefined ? { words: `PR #${toPm.pr} handed to the PM` } : {}) };
   }
