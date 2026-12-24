@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "install 4bdd2fbe once main is green; 0097/E second load run; nothing new until the pacing allows it"
+next: "0097/E second load run; the launcher fix before the next install; nothing new until the pacing allows it"
 digest: "21:30 · 0100 (#802) in main · 1 running (0097) · 8 queued · paced by hand, 1 place, sfil-v5 first"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1344,3 +1344,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 20:46: the user wants the pacing run as a lasting experiment: "I need you to have current working method, use it for sufficiently long time, estimate if it works, if not try changing etc. until you find something that works", and "it's better we finish close to 95%". Method 2 in use: forecast over 95% one place fewer, under 90% one more. The script saves each 30 minutes with what other rules would allow; the PM judges daily at 09:00, keeps a method at least 2 days and logs each change. No braid of its own; the results go to 0135. First full test week 2026-12-31 to 2027-01-07.
 - 2026-12-24 20:47: the user on the pacing experiment: "the goal is to finish week at 95% otherwise choose any method that works (first the simplest ones)". The PM picks and changes the method; only the end of the week judges it.
 - 2026-12-24 21:29: 0100 (braid init and braid skills install) is Done: the user said "A" (merge) to polite-mango-3u7g; #802 merged at d8b92fb6 as 4bdd2fbe by its coordinator. The Node 24 check stays information. Install here after main's CI. 0101 is unblocked, in the line behind 0135; no go while over pace. Leftovers u5wn, 5z2f, 4wua from the live check; a sweep of the 208 open leftovers is due.
+- 2026-12-24 22:14: main at 4bdd2fbe is green on every check; installed here (way back: the installer of f2293af1). The board, doctor and the pacing script work. Fault found: braid refused to run in the project that pins Node 22 (Volta), for about 5 minutes; the launcher now runs Node 26 by its full path, changed by hand, checked in all three projects. The next install overwrites that: fix the installer first (leftover from #802), also before installing on the second machine. brave-lemon-7d5y (0097/E): PM chose A, measure now; an answer can arrive twice in three rare cases, noted. Told 0097 and the sfil-v5 PM the skill change.
