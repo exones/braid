@@ -15,7 +15,6 @@ const D: any = await load("../../dist/commands/doctor.js");
 const { skillsCommand }: any = await load("../../dist/commands/skills.js");
 const { launchCommand }: any = await load("../../dist/commands/launch.js");
 const { memoryStore, NoSecretStore }: any = await load("../../dist/t3/secret.js");
-const { checkBraids }: any = await load("../../dist/braids/check.js");
 const { readinessAsync, problemLine }: any = await load("../../dist/braids/readiness.js");
 const { statusCommand }: any = await load("../../dist/commands/coordinate.js");
 const { t3RunnerWith }: any = await load("../../dist/board/t3.js");
@@ -90,7 +89,7 @@ test("everything present reads fine", async () => {
 test("git, gh and its sign-in: missing and unreadable", async () => {
   assert.equal(of(await machine({}, { "git --version": { missing: true } }), "git").state, "missing");
   assert.equal(of(await machine({}, { "git --version": { status: 1, stderr: "boom" } }), "git").state, "unknown");
-  const noGh = await machine({}, { "gh --version": { missing: true } });
+  const noGh = await machine({}, { "gh --version": { missing: true }, "gh auth status": { missing: true } });
   assert.match(of(noGh, "gh").note, /cli\.github\.com/);
   assert.equal(of(noGh, "gh-auth").state, "unknown");
   assert.equal(of(await machine({}, { "gh --version": { status: null, timedOut: true } }), "gh").state, "unknown");
@@ -382,7 +381,11 @@ test("doctor, status, check and the board agree on whether BRAID.md is ready", a
     writeFileSync(join(w.root, "BRAID.md"), md);
     const doctor = of(await S.projectChecks(w.root, deps()), "braid-md").state === "fine";
     const status = !/placeholders left/.test(await statusCommand(w.root, ["0002"], src()));
-    const check = !checkBraids(w.root).errors.some((e: string) => e.startsWith("BRAID.md"));
+    // The command, not checkBraids: `braid check` adds BRAID.md's errors to what that returns.
+    const home = folder("check");
+    const ran = spawnSync(process.execPath, [cli, "check"], { cwd: w.root, encoding: "utf8", env: { ...process.env, ...w.env, HOME: home, USERPROFILE: home }, timeout: 60_000 });
+    assert.equal(ran.error, undefined);
+    const check = !/BRAID\.md: placeholders left/.test(ran.stderr);
     const board = !(await readinessAsync(w.root, null)).map(problemLine).some((l: string) => l.includes("BRAID.md"));
     assert.deepEqual([doctor, status, check, board], [ready, ready, ready, ready]);
   }
