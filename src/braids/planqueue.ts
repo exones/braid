@@ -1,6 +1,6 @@
 // The queue (0162/B): one ordered list, `queue:` in a programme's plan file on `pm/<slug>`. Every change to it (`braid queue`,
 // `unqueue`, `--order`, `--take`, a start, the board's drag and drop) is one commit to `pm/<slug>` that changes only the `queue:`
-// lines, pushed at once through `writeBranch` (fetch, commit on the tip, push, redo on a moved tip). The PM keeps `pm/<slug>`
+// lines, pushed at once through `writeBranch` (commit on the tip last seen, push, fetch and redo on a moved tip). The PM keeps `pm/<slug>`
 // checked out in its own worktree, so the write goes on `origin/pm/<slug>` and leaves that branch and worktree alone; the plan
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
 import { gitAsync, gitSync } from "./gitio.js";

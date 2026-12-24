@@ -354,12 +354,12 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
     const dir = join(root, folder);
     mkdirSync(dir, { recursive: true });
     writeBrief(join(dir, "brief.md"), `${folder}/brief.md`, { ...fields, id: number }, "");
-    return { number, folder, unreserved: got.unreserved };
+    return { number, folder, unreserved: got.unreserved, unsure: "unsure" in got && got.unsure === true };
   };
   // Under the record's lock two runs in one clone see each other's folders, also without a remote.
   const made = repository ? lockedBranch(root, REQUESTS, create) : create();
   if (made.unreserved !== null) {
-    warnings.push(`warning: number ${made.number} isn't reserved on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
+    warnings.push(`warning: number ${made.number} ${made.unsure === true ? "may not be reserved" : "isn't reserved"} on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
   } else if (notFetched !== null) {
     warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }

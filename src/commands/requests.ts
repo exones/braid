@@ -1,6 +1,6 @@
 // `braid handover`, `braid ask`, `braid answer`, `braid withdraw` and `braid requests`: the coordinator
 // records that it needs someone (a request), and closes it again. The record is src/braids/requests.ts.
-import { markNoChange } from "../trace/nochange.js";
+import { markNoChange, noteOldCopy } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { threadShort } from "../braids/logs.js";
 import { braidAt, loadKnownBraids } from "../braids/branches.js";
@@ -32,6 +32,7 @@ import { recapCommand } from "./facts.js";
 import { programmeSnoozedLine } from "./snoozed-line.js";
 import { viewSnoozes, type SnoozesRead } from "../braids/snoozes.js";
 import type { BranchView } from "../braids/gitbranch.js";
+import type { SignIn } from "../t3/live.js";
 
 /** Refuses a command's texts that name a private detail, before anything is written (0093/B). A lone option letter names nothing, so it always passes. */
 const publicText = (root: string, fields: readonly PublicField[], nothing = "nothing changed"): void => checkPublicText(root, REQUESTS_BRANCH, fields, nothing);
@@ -40,6 +41,8 @@ const publicText = (root: string, fields: readonly PublicField[], nothing = "not
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
 
 export interface RequestOptions {
+  /** Where `braid ask` prints what it can say before it reads GitHub; without it that is part of what it returns. */
+  readonly say?: (text: string) => void;
   readonly gh?: GhRunner;
   /** The clock, for ages; replaced in tests. */
   readonly now?: () => Date;
@@ -188,7 +191,7 @@ export function itemId(root: string, raw: string | undefined, command: string): 
  * T3 again. When T3 has no folder for it yet, or can't be read, the thread is recorded without one and `braid clean` asks T3 later.
  * A checkout that isn't the child's own (`notOwn`, or a research child's) is not recorded as one; the thread is, so the board still sees it.
  */
-export async function reviewCommand(root: string, args: readonly string[], opts: RequestOptions & { readonly t3?: T3Runner } = {}): Promise<string> {
+export async function reviewCommand(root: string, args: readonly string[], opts: RequestOptions & { readonly t3?: T3Runner; readonly signIn?: SignIn | null } = {}): Promise<string> {
   const { positionals, values } = parse("braid review", args, { thread: { type: "string" } });
   const thread = str(values, "thread");
   if (positionals.length !== 1 || thread === undefined) {
@@ -199,6 +202,31 @@ export async function reviewCommand(root: string, args: readonly string[], opts:
   const pm = /^pm\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(positionals[0] ?? "");
   const id = pm ? (positionals[0] ?? "") : itemId(root, positionals[0], "braid review");
   return recordChild(root, id, thread, "review", pm, opts);
+}
+
+/**
+ * How a child thread is read: over the stored sign-in first, the `t3` command line when that gives no answer (0097/N). "T3 doesn't know
+ * the thread" is an answer and starts no `t3` process; a refused or unanswered read is not.
+ */
+async function signedFirst(opts: { readonly t3?: T3Runner; readonly signIn?: SignIn | null }): Promise<T3Runner> {
+  // Loaded here: of the request commands only recording a child reads T3 over the sign-in.
+  const { defaultSignIn, signedShowRunner } = await import("../t3/read.js");
+  const commandLine = opts.t3 ?? runT3;
+  const signIn = defaultSignIn(opts.signIn, opts.t3);
+  if (signIn === null) {
+    return commandLine;
+  }
+  // The signed runner asks the command line itself when there is no sign-in: its answer, also "no answer", isn't asked for twice.
+  let asked = 0;
+  const signed = signedShowRunner(signIn, (...call) => {
+    asked += 1;
+    return commandLine(...call);
+  });
+  return async (root, args, input, options) => {
+    const before = asked;
+    const answer = await signed(root, args, input, options);
+    return asked === before && answer.status === null && answer.error !== undefined ? commandLine(root, args, input, options) : answer;
+  };
 }
 
 /**
@@ -235,11 +263,11 @@ async function notOwn(run: T3Runner, root: string, thread: string, parent: strin
   return branch !== null && p?.branch === branch ? { kept: `its parent thread ${parent} has the same checkout or branch` } : null;
 }
 /** Records a child thread of the item with its role and the checkout T3 gives for it (`braid review`, `braid launch --child`). */
-export async function recordChild(root: string, id: string, thread: string, role: ChildRole, pm: boolean, opts: RequestOptions & { readonly t3?: T3Runner; readonly pmThread?: string } = {}): Promise<string> {
+export async function recordChild(root: string, id: string, thread: string, role: ChildRole, pm: boolean, opts: RequestOptions & { readonly t3?: T3Runner; readonly signIn?: SignIn | null; readonly pmThread?: string } = {}): Promise<string> {
   const at = (opts.now ?? (() => new Date()))();
   // A researcher and a sprinter are launched `shared`: T3 gives the parent's checkout as its folder, which is not the child's to remove.
   const shared = role === "research" || role === "sprinter";
-  const run = opts.t3 ?? runT3;
+  const run = await signedFirst(opts);
   const where = await showThread(run, root, thread);
   const folder = pm ? null : (where?.worktreePath ?? null);
   const branch = where?.branch ?? null;
@@ -511,16 +539,27 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   }
   // "…opened, replacing calm-heron-q2ra": the open wait this wait withdrew (a question withdraws nothing).
   const replacing = opened.replaced.length === 0 ? "" : `, replacing ${opened.replaced.join(", ")}`;
+  // Said only once the push is on origin, and at once: what follows reads GitHub (0097/N).
+  const saved = opened.pushed
+    ? "saved on origin\n"
+    : opened.unsure === true
+      ? "not known to be on origin: the push was cut off and may have arrived, or may still arrive; the request is on this machine\n"
+      : "not saved on origin yet: the request is only on this machine\n";
+  const tell = (first: string): string => {
+    opts.say?.(first);
+    return opts.say === undefined ? first : "";
+  };
   if (self) {
-    return `${opened.handle} ${id}: timed wait opened${replacing}, waiting until ${clock(doneWhen.slice(5), at)} (the board's wake ends it; nobody is asked): ${text}\n${warned(opened.warning)}`;
+    return `${tell(`${opened.handle} ${id}: timed wait opened${replacing}, waiting until ${clock(doneWhen.slice(5), at)} (the board's wake ends it; nobody is asked): ${text}\n${saved}`)}${warned(opened.warning)}`;
   }
   const asked = { code: opened.code, id, kind: kind as Kind, doneWhen, ...(route.to === undefined ? {} : { to: route.to }) };
+  const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
+  const first = tell(`${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${saved}`);
   // A look request blocks nothing, so it reads no braid, no PR and no record again (0097/C).
   const gist = asked.kind === "look" ? actWord(asked, new Date()) : blocksLine(root, asked, opts.gh ?? runGh, seen.read(), opened.replaced);
-  const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
   const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
   const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
-  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read()?.snoozes)}${warned(opened.warning)}`;
+  return `${first}${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read()?.snoozes)}${warned(opened.warning)}`;
 }
 
 const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
@@ -533,6 +572,24 @@ const forwardable = (r: Request): boolean => askerOf(r) === "coordinator" && !is
  * listed and refused); with none to forward, one that says why. Undefined when the item has none open.
  */
 function forwardTarget(root: string, raw: string): { id: string; open: Request | undefined } {
+  try {
+    // One to forward in the record here: the write checks it against origin, so no fetch of its own (0097/N).
+    const here = forwardHere(root, raw);
+    if (here.open !== undefined && forwardable(here.open)) {
+      return here;
+    }
+  } catch (error) {
+    if (!(error instanceof UsageError)) {
+      throw error;
+    }
+  }
+  // "Nothing to forward", "several" and "no such request" are only said of the record as origin has it.
+  current(root);
+  return forwardHere(root, raw);
+}
+
+/** `forwardTarget` from the record as this checkout has it. */
+function forwardHere(root: string, raw: string): { id: string; open: Request | undefined } {
   if (!idLike(raw)) {
     const code = namedCode(root, raw, "braid forward");
     const r = loadRecord(root).requests.find((x) => x.code === code) ?? fail(`braid forward: no request ${code}; nothing changed`);
@@ -542,7 +599,6 @@ function forwardTarget(root: string, raw: string): { id: string; open: Request |
     return { id: r.id, open: r };
   }
   const id = itemId(root, raw, "braid forward");
-  fetchBranch(root, REQUESTS);
   const own = loadRequests(root).filter((r) => r.id === id && askerOf(r) === "coordinator");
   const waiting = own.filter(forwardable);
   if (waiting.length > 1) {
@@ -553,7 +609,7 @@ function forwardTarget(root: string, raw: string): { id: string; open: Request |
 }
 
 /** `braid forward <name|code>|<id> [--note <text>]`: the PM hands a request on to the user; it reaches the user (on the braid's card, or for a braid a programme runs as the PM asking in the programme's Needs you) at once, and is pushed, while the braid is paused or held only after `braid resume`. */
-export function forwardCommand(root: string, args: readonly string[], opts: RequestOptions = {}): string {
+export function forwardCommand(root: string, args: readonly string[], opts: RequestOptions = {}, again = false): string {
   const { positionals, values } = parse("braid forward", args, { note: { type: "string" } });
   if (positionals.length !== 1) {
     throw new UsageError("usage: braid forward <name|code>|<id> [--note <text>]");
@@ -570,7 +626,14 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
     return `${id}: the ${kindWord(open.kind)} request is ${whose}; nothing changed\n`;
   }
   const given = note === undefined || note === "" ? undefined : note;
-  const done = forwardRequest(root, id, (opts.now ?? (() => new Date()))().toISOString(), given, open.code);
+  const done = forwardRequest(root, id, (opts.now ?? (() => new Date()))().toISOString(), given, open.code, idLike(positionals[0] ?? ""));
+  if (done.request === null) {
+    // It changed on origin since this checkout read it; the write fetched, so say what stands there now.
+    if (again) {
+      throw new UsageError(`${id}: the request changed while it was forwarded; run braid forward again; nothing changed`);
+    }
+    return forwardCommand(root, args, opts, true);
+  }
   return `${id}: ${kindWord(open.kind)} request forwarded to the user${given === undefined ? "" : `: ${given}`}\n${programmeSnoozedLine(root, id)}${warned(done.warning)}`;
 }
 
@@ -611,10 +674,18 @@ function digitCode(root: string, raw: string): string | null {
   if (!/^\d{4}$/.test(raw)) {
     return null;
   }
-  fetchBranch(root, REQUESTS);
+  current(root);
   const { requests } = loadRecord(root);
   const code = `q-${raw}`;
   return requests.some((r) => r.code === code) && !requests.some((r) => r.id.slice(0, 4) === raw) && braidOf(root, raw) === undefined ? code : null;
+}
+
+/** The record as origin has it, for what is said before any write; when it can't be fetched the command says its answer is from the old copy. */
+function current(root: string): void {
+  const fetched = fetchBranch(root, REQUESTS);
+  if (fetched.state === "offline") {
+    noteOldCopy(REQUESTS.branch, fetched.why);
+  }
 }
 
 const fail = (message: string): never => {
@@ -631,7 +702,7 @@ function codeOf(root: string, raw: string, command: string): string | null {
   if (code !== null) {
     return code;
   }
-  fetchBranch(root, REQUESTS);
+  current(root);
   return matched(loadRecord(root).requests, raw, command);
 }
 
@@ -650,8 +721,8 @@ function matched(requests: readonly Request[], raw: string, command: string): st
 
 /**
  * The code of a full handle (`yellow-bear-5asx`) the record at the local refs already has, or null. A handle's code is never
- * used again, so it names the same request as the record on origin, and the write that follows fetches and checks its state:
- * no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
+ * used again, so it names the same request as the record on origin, and the write that follows checks its state against origin
+ * (a push lands only on a tip it has seen, and a refusal is said only after a fetch, 0097/N): no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
  * from the lifecycle files, which should be fresh. A wait is left to it too: what refuses or ends a wait reads its state first,
  * and one closed elsewhere must be refused as closed.
  */
@@ -696,7 +767,7 @@ function target(root: string, raw: string, values: Parameters<typeof str>[0], co
   const by = str(values, "by") === undefined && slug === null ? undefined : askerFlag(values, slug !== null);
   const id = slug === null ? (/^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(raw) ? normaliseId(raw) : itemId(root, raw, command)) : `pm/${slug}`;
   // Someone else may have opened or closed one: read the record as it is on origin.
-  fetchBranch(root, REQUESTS);
+  current(root);
   const open = loadRequests(root).filter((r) => r.id === id && (by === undefined || askerOf(r) === by));
   if (open.length > 1) {
     // Only the name tells them apart, unless one asker has exactly one open.
@@ -1000,15 +1071,24 @@ async function changeCommand(root: string, args: readonly string[], opts: Answer
   let r = local();
   if (r === undefined || r.state === "open") {
     // It may have been closed elsewhere since this checkout last read the record.
-    fetchBranch(root, REQUESTS);
+    current(root);
     r = local();
   }
   if (r === undefined) {
     return fail(`${command}: no request ${code} on ${REQUESTS.branch}; nothing changed`);
   }
   const ending = changeEnding(from, text, reason, command);
-  // Refused before GitHub and T3 are asked; the write checks it again.
-  ending(r);
+  // Refused before GitHub and T3 are asked, but of the record as origin has it; the write checks it again.
+  try {
+    ending(r);
+  } catch (error) {
+    if (!(error instanceof UsageError)) {
+      throw error;
+    }
+    current(root);
+    r = local() ?? r;
+    ending(r);
+  }
   const reads = factReads(root, opts);
   await answerFacts(r, reads);
   const recorder = str(values, "thread") ?? hostThread(opts);

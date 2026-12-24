@@ -231,7 +231,7 @@ const numberOfPath = (path: string): number | null => {
  * why it can't be reserved, when that is known before (null: try). Call it holding the record's lock (`lockedBranch`), and create the
  * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is.
  */
-export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null } {
+export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null; readonly unsure?: true } {
   const pick = (paths: Iterable<string>): string => folderOf(nextNumber({ ...taken, numbers: new Set([...taken.numbers, ...[...paths].flatMap((p) => numberOfPath(p) ?? [])]) }));
   if (unreserved !== null) {
     return { folder: pick(currentFiles(root, REQUESTS).keys()), unreserved };
@@ -256,7 +256,7 @@ export function reserveNumber(root: string, taken: Taken, folderOf: (number: str
       throw error;
     }
     // The last pick stays: if the push did arrive and only its answer was lost, the number is reserved for this very folder.
-    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why };
+    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why, ...(error.unsure ? { unsure: true as const } : {}) };
   }
 }
 
@@ -292,6 +292,19 @@ function doneChange(id: string, pr: number, w: DoneWrite): (view: BranchView) =>
     const event: LifeEvent = { kind: "done", at: new Date().toISOString(), pr, merge: w.merge ?? null, thread: w.thread ?? null };
     return { files: new Map([[path, serialiseLifecycle({ id, events: [...(old?.events ?? []), event] })]]), message: `docs(record): ${id} done` };
   };
+}
+
+/**
+ * A merged strand's `accepted` and `done` as one change of its lifecycle file (0097/N), for the write that also closes its requests:
+ * `accepted` null when it is recorded already; `done` as `recordDone` would judge it. No files when neither is due; `done`: whether it is written.
+ */
+export function acceptedDoneChange(view: BranchView, id: string, accepted: LifeEvent | null, pr: number, w: DoneWrite): { readonly files: Map<string, string>; readonly done: boolean } {
+  const path = lifecyclePath(id);
+  const text = view.read(path);
+  const old = (text === null ? null : parseLifecycle(path, text))?.events ?? [];
+  const events = accepted === null ? old : [...old, accepted];
+  const due = doneChange(id, pr, w)({ ...view, read: (p) => (p === path ? serialiseLifecycle({ id, events }) : view.read(p)) }).files;
+  return due.size > 0 ? { files: new Map(due), done: true } : { files: new Map(accepted === null ? [] : [[path, serialiseLifecycle({ id, events })]]), done: false };
 }
 
 /**

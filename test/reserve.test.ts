@@ -287,14 +287,19 @@ for (const what of ["ref", "object"] as const) {
   const why = what === "ref" ? "another process holding the record's tracking ref" : "an object that can't be written";
   // A failed fetch, one `ls-remote`, then the fetch again: `git fetch --all` first, the record's own fetch after it.
   const cases: [which: string, from: number, to: number, connections: number][] = [
+    // The record is fetched only after a refused push (0097/N): origin moves once just before alice's push.
     ["the record's own fetch", 2, 2, 4],
     // Both: `git fetch --all` fails five times, the record's own fetch twice.
-    what === "ref" ? ["git fetch --all", 1, 1, 4] : ["both, seven times in a row", 1, 9, 10],
+    what === "ref" ? ["git fetch --all", 1, 1, 3] : ["both, seven times in a row", 1, 9, 10],
   ];
   for (const [which, from, to, connections] of cases) {
     test(`${why} while origin answers is no offline, the number is reserved: ${which}`, () => {
       const w = world(true);
       const made = busy(w, what, from, to);
+      if (which === "the record's own fetch") {
+        const moved = slashed(join(w.origin, "..", "moved-once"));
+        prePush(w.alice, `[ -f '${moved}' ] && exit 0\n: > '${moved}'\no='${slashed(w.origin)}'\nc=$(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@e GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@e git --git-dir="$o" commit-tree -p braid-requests -m moved 'braid-requests^{tree}') && git --git-dir="$o" update-ref refs/heads/braid-requests "$c"\nexit 0`);
+      }
       const r = braid(w.alice, "new", "Login page");
       assert.doesNotMatch(r.stderr, /isn't reserved/);
       // Only a `git fetch --all` that never got through is named; the number is reserved all the same.

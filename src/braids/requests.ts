@@ -471,7 +471,7 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
  * `replaced`: the handles of those withdrawn. `peek` sees the branch as fetched, for what the caller would otherwise
  * read again after the write (0097/C).
  */
-export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
+export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly pushed: boolean; readonly unsure?: true; readonly warning: string | null } {
   let code = "";
   let words: string | undefined;
   let replaced: string[] = [];
@@ -492,7 +492,7 @@ export function openRequest(root: string, request: NewRequest, peek?: (view: Bra
     files.set(pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) })));
     return { files, message: `docs(requests): ${request.id} ${request.kind} ${code}` };
   });
-  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, warning: result.warning };
+  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, pushed: result.pushed, ...(result.unsure === true ? { unsure: true as const } : {}), warning: result.warning };
 }
 
 /**
@@ -640,14 +640,17 @@ export function closeRequest(root: string, id: string, by: Asker | undefined, en
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
-  const result = writeRecord(root, (view) => {
-    const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
-      files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
-    }
-    return { files, message: `docs(requests): ${id} closed` };
-  });
+  const result = writeRecord(root, (view) => ({ files: closedFiles(view, closes, end, at), message: `docs(requests): ${id} closed` }));
   return { found: result.commit !== null, warning: result.warning };
+}
+
+/** The files that close every open request `closes` picks in a write's view, as `closeRequest` writes them; also for a write that records more with them. */
+export function closedFiles(view: BranchView, closes: (r: Request) => boolean, end: Ending | ((r: Request) => Ending), at: string = new Date().toISOString()): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
+    files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
+  }
+  return files;
 }
 
 /**
@@ -663,6 +666,7 @@ export function liftQueue(root: string, number: string, who: Who, text: string, 
   const lifted: string[] = [];
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
+    lifted.length = 0;
     for (const r of viewAll(view).requests.filter(lifts)) {
       lifted.push(handleOf(r));
       files.set(pathOf(r.code), serialise(withEvent(r, { event: "met", at: at.toISOString(), by: who, text })));
@@ -956,12 +960,17 @@ function markJob(code: string, event: RequestEvent, reader: Reader, of?: string)
   };
 }
 
-/** Hands a request of the item to the user (`braid forward`): the one `code` names, else the oldest that isn't a wait, with a `forwarded` event and the note. Null when it isn't open. */
-export function forwardRequest(root: string, id: string, at: string, note: string | undefined, code?: string): { readonly request: Request | null; readonly warning: string | null } {
+/**
+ * Hands a request of the item to the user (`braid forward`): the one `code` names, else the oldest that isn't a wait, with a `forwarded`
+ * event and the note. Null when it isn't open or is forwarded already; with `sole` (the request was picked by the item's id) also when the
+ * item has more than one still to forward. All checked inside the write.
+ */
+export function forwardRequest(root: string, id: string, at: string, note: string | undefined, code?: string, sole = false): { readonly request: Request | null; readonly warning: string | null } {
   let out: Request | null = null;
   const result = writeRecord(root, (view) => {
-    const old = viewAll(view).requests.find((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r) && (code === undefined || r.code === code));
-    if (old === undefined) {
+    const waiting = viewAll(view).requests.filter((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r) && r.forwarded === undefined);
+    const old = waiting.find((r) => code === undefined || r.code === code);
+    if (old === undefined || (sole && waiting.filter((r) => r.to === "pm").length > 1)) {
       out = null;
       return { files: new Map(), message: "" };
     }
