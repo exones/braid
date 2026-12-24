@@ -1,0 +1,27 @@
+{
+  "code": "q-lwoq",
+  "item": "0193/B",
+  "kind": "decision",
+  "text": "May 0193/B create the allowed squash-only repository, and run one build here for its proof?",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0193 (An accepted change stays accepted, and squash merges work), strand 0193/B (braid merges the way the repository allows). It starts after 0193/E is merged.\n\nThe user allowed one private, throwaway GitHub repository for its proof (thirsty-ladder-0sbb). You asked for a word before anything acts on real settings. This is the whole of it:\n\n- Create one private repository, name `braid-squash-proof`, on the user's account, with invented content only: no secrets, no collaborators, commits with a noreply address.\n- On it: allow only squash merges (merge commits and rebase off), set once and read back. No branch rules: those cases are tested with a simulated GitHub.\n- No CI workflow in it, or one trivial one if the check for green checks needs it.\n- In it: open a planning PR, a strand PR, a final PR and a story PR, and merge them with braid at pinned heads. First show that the braid from main is refused there.\n- No other repository's settings are touched, braid's own included. The user deletes the repository afterwards; the sign-in here can't.\n\nOne exception to the limits on this computer is needed: a single `npm run build` of the strand's branch, just before that run, because the proof uses that build. No tests, no type check, no gate. The scratch run uses a scratch home folder, no real T3 and no board.\n\nWith B, the strand is built and tested against a simulated GitHub, and the real run waits until builds are allowed here. Unblocks: 0193/B's real run, then the docs strand and the final PR.",
+  "options": [
+    "Yes, both as listed",
+    "Code first, real run later",
+    "Change something"
+  ],
+  "words": "warm pickle",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T07:26:50.108Z",
+      "by": "coordinator"
+    }
+  ]
+}
