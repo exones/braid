@@ -60,19 +60,19 @@ Failure modes to cover with tests:
 
 ## Completion
 
-- [ ] After a hand-off and after a pause checkpoint, a handed-over PR can be merged at the same head, for a story and for a goal's final PR
+- [x] After a hand-off and after a pause checkpoint, a handed-over PR can be merged at the same head, for a story and for a goal's final PR
   Proof: an end-to-end test in a scratch repository with a local bare remote and a fake GitHub: accept, hand over, `braid handoff --file`, `braid log --checkpoint`, then the PR branch's tip is unchanged, the review request is still open and `braid accept --merge` at that head succeeds. Known bad case, in the same test file: the same steps with the hand-off committed on the branch, as today, ends in a withdrawn handover and a refused merge.
-- [ ] The size valve starts the fresh session from a hand-off on the record branch
+- [x] The size valve starts the fresh session from a hand-off on the record branch
   Proof: a valve test where the only newer hand-off is on the record branch, which the old read can't see; the older place still works in a second test.
-- [ ] `braid handoff <n>` prints the newest hand-off of both places
+- [x] `braid handoff <n>` prints the newest hand-off of both places
   Proof: tests with a hand-off in either place and in both.
-- [ ] Each failure mode above has a test
+- [x] Each failure mode above has a test
   Proof: the test names in report.md's Verified section.
-- [ ] A request write starts no more git processes than before
+- [x] A request write starts no more git processes than before
   Proof: the count test from 0097/C still passes, unchanged, on CI (0097/C is in `main`).
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, on CI
+- [x] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

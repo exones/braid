@@ -5,7 +5,7 @@ A hand-off, and the checkpoint of an item whose PR waits for its merge, are now 
 ## What changed
 
 - `braid handoff <number> --file <path>|- [--moment <word>] [--thread <id>]` writes `handoffs/<number>/<UTC time>-<moment>.md` on the record branch, adds the opening lines, pushes and prints the name. `braid handoff <number>` prints the newest of that folder and the braid's own `handoffs/`, then each item's newest checkpoint, Done or not: none is saved where no command prints it. When the record can't be fetched or read, a first line says so and what was read instead.
-- `braid log <id> --checkpoint` goes there too while the PR of the item, or of the branch checked out here, waits: an open review request or an `accepted` event at the head its branch still has, and not Done; read from the record and Git, both fetched. So a strand's log on the braid branch can't move the final PR's head, and a fix round after the head moved is not refused. When origin can't be fetched, a review request or acceptance on the record is taken to stand: `--commit` is refused, naming the failed fetch, and the entry stays staged. `--commit` without it is refused then and says why.
+- `braid log <id> --checkpoint` goes there too while the PR of the item, or of the branch checked out here, waits: an open review request or an `accepted` event at the head its branch still has, and not Done; read from the record and Git, both fetched. `--commit` without `--checkpoint` is refused then and says why. So a strand's log on the braid branch can't move the final PR's head, and a fix round after the head moved is not refused. When origin can't be fetched, a review request or acceptance on the record is taken to stand: `--commit` is refused, naming the failed fetch, and the entry stays staged.
 - A text refused as private, or one whose write fails with an error, is kept in `.braid/unsent/`; the message names the words, the file and the command that sends it again, without a `--moment` or `--thread` that was refused. A `--thread` refused before the command runs keeps the piped text too.
 - The size valve's ask names the call, and its check for a newer hand-off reads both places. The worker's pause and hold texts say that an item whose PR is handed over commits nothing.
 - For 0194/D: `newestHandoff` and `handoffThread` in `src/braids/handoffs.ts` give the newest hand-off and the thread that wrote it.
@@ -23,9 +23,14 @@ A hand-off, and the checkpoint of an item whose PR waits for its merge, are now 
 
 ## Validation
 
-No test, build, type check or gate ran on the computer (the PM's limit of 2026-12-24); CI proves all of it. The Completion boxes that only CI can prove are unticked until its result.
+No test, build, type check or gate ran on the computer (the PM's limit of 2026-12-24); CI ran all of it at the final code commit 8f252cb6, green on both systems; the numbers are under Verified.
 
-For later items: none. The skills still tell coordinators to commit a hand-off; 0193/C changes them.
+The skills still tell coordinators to commit a hand-off; 0193/C changes them.
+
+For later items:
+- `braid log --commit` still goes through while a PR waits when the record branch itself can't be read (a damaged ref, not a failed fetch): braid sees no review request or acceptance then.
+- No test covers `braid log --commit` in a repository without a remote, nor with an unreachable origin and nothing on the record; both should go on as before.
+
 Needs the user: none
 
 ## Impact
@@ -38,9 +43,10 @@ Needs the user: none
 
 ## Verified
 
-Read, not run, on the computer; each test runs in both `verify` checks of the PR.
+CI's [run at 8f252cb6](https://github.com/exones/braid/actions/runs/51486339038), the last commit with code. The log of each job shows every test named below run and passed.
 
-- The first version (0996dbf4, before the review's fixes) passes on Ubuntu: [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51483871364/job/159102814755). The fixes after it, and Windows, are not proved by that run.
+- The gate, type check and full suites: [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51486339038/job/159111011750) passed with the type check, 2358 Node tests (2354 passed, 0 failed, 4 skipped) and 195 Pester tests (193 passed, 0 failed, 2 skipped); [verify (windows-latest)](https://github.com/exones/braid/actions/runs/51486339038/job/159111011190) passed with the type check, 2358 Node tests (2357 passed, 0 failed, 1 skipped) and 195 Pester tests (all passed).
+- A request write starts no more Git processes than before: "one write to the record starts eight git processes, with either driver" and "ask and answer start no git process they don't need" in `test/requests-record.test.ts`, and the budgets in `test/process-budget.test.ts`; neither file is changed by this PR.
 - A handed-over PR still merges at its head, story and final PR: `test/handoffs.test.ts`, "after a hand-off and a pause checkpoint a story's PR / a goal's final PR that was handed over still merges at the reviewed head"; the known bad case: "the known bad case: the hand-off committed on the PR's branch ends the handover and the merge is refused".
 - The valve: `test/board-valve.test.ts`, "the only newer hand-off is on the record branch: …" and "a newer hand-off in the braid's own folder, as written before, still starts the fresh session".
 - Both places: "braid handoff prints the newest of both places: only on the branch, only on the record, and in both".
@@ -59,6 +65,4 @@ Read, not run, on the computer; each test runs in both `verify` checks of the PR
 
 ## Assumed or not checked
 
-- assumed: the type check and every test named above pass; nothing ran before CI.
-- assumed: a request write starts no more Git processes than before; `test/requests-record.test.ts` and `test/process-budget.test.ts` are unchanged and CI runs them.
 - not checked: a real coordinator writing its hand-off with the new call on the running board.
