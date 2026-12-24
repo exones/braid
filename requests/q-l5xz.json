@@ -23,6 +23,12 @@
       "by": "pm",
       "text": "2026-12-24T15:35:20.579Z",
       "reason": "the fresh session starts when #778 is merged; nothing runs until then"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-24T15:14:04.917Z",
+      "by": "coordinator",
+      "text": "replaced by a request that names the hand-off after 0097/R"
     }
   ]
 }
