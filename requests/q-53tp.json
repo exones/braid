@@ -1,0 +1,23 @@
+{
+  "code": "q-53tp",
+  "item": "0197",
+  "kind": "review",
+  "text": "review PR #756 at 6b3478a",
+  "context": "Project braid (the CLI and board that run work as braids). Braid 0197 (The private-details check covers every public write and lets ordinary text pass) is a small fast-lane fix after 0093, which added the check that keeps local paths, user and host names and network addresses out of the public record branches.\n\nPR #756 into main closes the gaps 0093 left:\n- a strand's title, a changed title and a thread value are now checked before anything is written;\n- short web routes and code with a double colon are no longer refused;\n- a home path split by a line break is refused;\n- braid handover and braid accept exit with 1 on this refusal instead of 5.\n\nTo decide with the merge (security): the check lets a little more through than main does, as the brief asks. A single folder name directly under the Linux home, media or private folder now passes when no further slash follows on its line, unless it is this machine's user or host name. So a person's name alone there passes, also a first and last name. A shortened network address without any digit passes too. Anything with a further folder is still refused.\n\nChecked: three independent reviews. The first found a real leak (folder names with a space, quote or bracket), which was fixed; the last two found nothing blocking. The full CI suite is green on Windows and Ubuntu at the last code commit; the final commit changes only the braid's brief and report and passed the short check. Not checked: nobody tried it live, the new tests were compared with main by reading and small probes and not run there, and no test covers that a real lock error still exits 5.\n\nThe merge finishes the braid. No other braid waits on it.",
+  "words": "thirsty table",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Af55a1ed0-fd43-4f4c-b52b-99e0c05201d8%3Adelegate-task%3A6c9abf0c-c4fe-4345-9241-79e9d4b88e1e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:756",
+  "pr": 756,
+  "head": "6b3478a33955462a2797f0c7baa3c5b6b05a64dd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T00:44:46.428Z",
+      "by": "coordinator"
+    }
+  ]
+}
