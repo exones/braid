@@ -535,21 +535,32 @@ const recordsOf = (root: string, path: string): string[] => worktreeRecords(comm
 
 /**
  * By normalised folder: the branch a worktree is on that git lists as detached, because a rebase, or a bisect that moved HEAD, took it off the branch until it
- * ends (0088/S). `git branch -D` refuses such a branch too.
+ * ends (0088/S). `git branch -D` refuses such a branch too. `unread`: a folder whose branch can't be told, because a file that would name it can't be read.
  */
-export function branchesAside(root: string): Map<string, string> {
-  const out = new Map<string, string>();
+export function branchesAside(root: string): { readonly branches: ReadonlyMap<string, string>; readonly unread: string | null } {
+  const branches = new Map<string, string>();
+  let unread: string | null = null;
   for (const { record, folder } of worktreeRecords(commonDirOf(root))) {
     for (const [file, name] of [["rebase-merge/head-name", /^refs\/heads\/(.+)$/m], ["rebase-apply/head-name", /^refs\/heads\/(.+)$/m], ["BISECT_START", /^(?:refs\/heads\/)?(.+)$/m]] as const) {
-      const branch = isFile(join(record, file)) ? name.exec(readFileSync(join(record, file), "utf8"))?.[1]?.trim() : undefined;
+      let text: string;
+      try {
+        text = readFileSync(join(record, file), "utf8");
+      } catch (error) {
+        // Not there, or gone just now: no such operation.
+        if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+          unread ??= folder;
+        }
+        continue;
+      }
+      const branch = name.exec(text)?.[1]?.trim();
       // A bisect that began detached names its commit.
       if (branch !== undefined && !/^[0-9a-f]{40,64}$/.test(branch)) {
-        out.set(norm(folder), branch);
+        branches.set(norm(folder), branch);
         break;
       }
     }
   }
-  return out;
+  return { branches, unread };
 }
 
 /** The commit a checkout is on now, by `git`; by its record for a half-deleted one and one whose folder is gone; empty when it can't be read. */
@@ -884,9 +895,8 @@ export const STORE_DECIDED = "T3's database alone decided";
 const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
 
 /** The reason of the lock of the worktree at `path`, or null when it has none. */
-function lockReason(root: string, path: string): string | null {
+function lockReason(root: string, path: string, text = git(root, ["worktree", "list", "--porcelain"]).stdout): string | null {
   const p = norm(path);
-  const text = git(root, ["worktree", "list", "--porcelain"]).stdout;
   for (const block of text.split(/\r?\n\r?\n/)) {
     const m = /^worktree (.+)$/m.exec(block);
     if (m !== null && norm(m[1] ?? "") === p) {
@@ -990,8 +1000,12 @@ export function removeWorktree(root: string, path: string, safe: readonly string
     return { removed: false, why };
   }
   if (gone) {
-    const left = t3CreateLock(root, path);
-    return left !== null && !unlock ? { removed: false, why: lockedWhy(left) } : dropGoneRecord(root, path);
+    const list = git(root, ["worktree", "list", "--porcelain"]);
+    if (list.status !== 0) {
+      return { removed: false, why: `${BUSY}: git's list of worktrees can't be read (${first(list)}), so a lock on its record can't be ruled out` };
+    }
+    const left = lockReason(root, path, list.stdout);
+    return left !== null && /^t3-create-/.test(left) && !unlock ? { removed: false, why: lockedWhy(left) } : dropGoneRecord(root, path);
   }
   if (!present(path)) {
     return { removed: false, why: `${BUSY}: its folder left its place while it was checked` };

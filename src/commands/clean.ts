@@ -191,10 +191,12 @@ function worktrees(root: string): Worktree[] {
   return onBranches(root, parseWorktrees(git(root, ["worktree", "list", "--porcelain"]).stdout));
 }
 
+/** `branchesAside`, asked only when a worktree is detached. */
+const asideOf = (root: string, trees: readonly Worktree[]): ReturnType<typeof branchesAside> => (trees.some((t) => t.branch === null) ? branchesAside(root) : { branches: new Map(), unread: null });
+
 /** The worktrees with the branch of one git lists as detached while a rebase or bisect of the branch isn't finished in it (0088/S): the branch is the worktree's, and stays with it. */
-function onBranches(root: string, trees: Worktree[]): Worktree[] {
-  const aside = trees.some((t) => t.branch === null) ? branchesAside(root) : new Map<string, string>();
-  return aside.size === 0 ? trees : trees.map((t) => (t.branch === null ? { ...t, branch: aside.get(normPath(t.path)) ?? null } : t));
+function onBranches(root: string, trees: Worktree[], { branches } = asideOf(root, trees)): Worktree[] {
+  return branches.size === 0 ? trees : trees.map((t) => (t.branch === null ? { ...t, branch: branches.get(normPath(t.path)) ?? null } : t));
 }
 
 function parseWorktrees(text: string): Worktree[] {
@@ -277,9 +279,14 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
   if (list.status !== 0) {
     return { status: 1, stdout: "", stderr: `the worktree list can't be read (${failureReason({ stderr: list.stderr ?? "", ...(list.error === undefined ? {} : { error: list.error.message }), status: list.status })}), so a checkout of it can't be ruled out; kept` };
   }
-  const where = onBranches(root, parseWorktrees(list.stdout)).find((t) => t.branch === branch);
+  const trees = parseWorktrees(list.stdout);
+  const aside = asideOf(root, trees);
+  const where = onBranches(root, trees, aside).find((t) => t.branch === branch);
   if (where !== undefined) {
     return { status: 1, stdout: "", stderr: `checked out in worktree ${where.path}, kept` };
+  }
+  if (aside.unread !== null) {
+    return { status: 1, stdout: "", stderr: `the branch a rebase or bisect in worktree ${aside.unread} is of can't be read, so it may be this one; kept` };
   }
   const d = git(root, ["update-ref", "-d", `refs/heads/${branch}`, expected]);
   if (d.status !== 0) {

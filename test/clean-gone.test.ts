@@ -13,6 +13,8 @@ import { useStore } from "./support/t3-store.ts";
 const { recordReview, loadReviews }: any = await load("../../dist/braids/reviews.js");
 const { loadRecord }: any = await load("../../dist/braids/requests.js");
 const { publicWhy, setRetryPauseForTest, worktreeKept }: any = await load("../../dist/braids/remove-worktree.js");
+const { spyOnGit }: any = await load("../../dist/braids/gitio.js");
+const { deleteBranchAt }: any = await load("../../dist/commands/clean.js");
 setRetryPauseForTest(0);
 
 const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
@@ -128,9 +130,10 @@ test("git's record of an item's gone worktree stays with its branch while its in
 });
 
 test("a gone checkout under T3's creation lock goes once a live check ruled out a thread, and stays without one, with work in its record or under another lock", async () => {
-  const cases: [name: string, lock: string, live: object, work: boolean, why: RegExp | null][] = [
+  const cases: [name: string, lock: string, live: object | ((kid: string) => object), work: boolean, why: RegExp | null][] = [
     ["ruled out", "t3-create-x", { threads: [] }, false, null],
     ["not ruled out", "t3-create-x", { why: "braid isn't signed in to T3" }, false, /: busy, retry later: locked by T3's creation \(t3-create-x\), and no live check ruled out a thread in it/],
+    ["a thread names it", "t3-create-x", (kid) => ({ threads: [{ id: "new", folder: kid }] }), false, /: busy, retry later: locked by T3's creation \(t3-create-x\), and no live check ruled out a thread in it/],
     ["work", "t3-create-x", { threads: [] }, true, /git's record of it has commits on no branch and no remote/],
     ["another lock", "on a USB disk", { threads: [] }, false, /git's record of it is locked \(`git worktree unlock` first\)/],
   ];
@@ -143,7 +146,7 @@ test("a gone checkout under T3's creation lock goes once a live check ruled out 
       git(w.root, "worktree", "lock", "--reason", lock, w.kid);
       rmSync(w.kid, { recursive: true, force: true });
       for (const a of [args, [...args, "--yes"]]) {
-        const out = await run(w, a, { live: () => Promise.resolve(live) });
+        const out = await run(w, a, { live: () => Promise.resolve(typeof live === "function" ? live(w.kid) : live) });
         if (why === null) {
           assert.match(out, a === args ? /^would drop the record of 0001\/A: review thread kid: /m : /^dropped the record of 0001\/A: review thread kid: /m, `${name}\n${out}`);
         } else {
@@ -154,6 +157,60 @@ test("a gone checkout under T3's creation lock goes once a live check ruled out 
       assert.equal(listed(w, "t3-kid"), why !== null, name);
     }
   }
+});
+
+test("when git's list can't be read for the lock of a gone worktree, its records and branch stay", async () => {
+  const w = scene();
+  for (const f of [w.kid, w.item]) {
+    git(w.root, "worktree", "lock", "--reason", "t3-create-x", f);
+    rmSync(f, { recursive: true, force: true });
+  }
+  // Without its HEAD the repository is none to git: gone for the first list after a record's index was compared, back for the next call.
+  const head = join(w.root, ".git", "HEAD");
+  let armed = false;
+  let failed = 0;
+  const back = (): void => {
+    if (existsSync(`${head}.aside`)) {
+      renameSync(`${head}.aside`, head);
+    }
+  };
+  spyOnGit((args: readonly string[]) => {
+    back();
+    if (armed && args[0] === "worktree" && args[1] === "list") {
+      renameSync(head, `${head}.aside`);
+      armed = false;
+      failed += 1;
+    } else if (args.includes("diff-index")) {
+      armed = true;
+    }
+  });
+  let out: string;
+  try {
+    out = await run(w, [...BY_ID, "--yes"], { live: () => Promise.resolve({ why: "braid isn't signed in to T3" }) });
+  } finally {
+    spyOnGit(undefined);
+    back();
+  }
+  assert.equal(failed, 2, out);
+  for (const line of [`skip ${KID}`, "skip 0001/A: worktree "]) {
+    assert.match(lineOf(out, line), /: busy, retry later: git's list of worktrees can't be read \(.*\), so a lock on its record can't be ruled out$/, out);
+  }
+  assert.deepEqual(records(w), ["kid"], out);
+  assert.ok(listed(w, "t3-kid") && listed(w, "0001-A") && !gone(w.root, "braid/0001/A-first"), out);
+});
+
+test("a branch stays while the file that names the branch of a rebase can't be read", () => {
+  const w = scene([]);
+  git(w.root, "worktree", "add", "-q", "--detach", w.kid, TIP);
+  git(w.root, "branch", "done", TIP);
+  const tip = git(w.root, "rev-parse", "done");
+  // A folder in the file's place: there, and no file to read.
+  const file = join(w.root, ".git", "worktrees", "t3-kid", "rebase-merge", "head-name");
+  mkdirSync(file, { recursive: true });
+  assert.match(deleteBranchAt(w.root, "done", tip).stderr, /can't be read, so it may be this one; kept$/);
+  assert.equal(gone(w.root, "done"), false);
+  rmSync(dirname(file), { recursive: true });
+  assert.equal(deleteBranchAt(w.root, "done", tip).status, 0, "the control: no such file is no rebase");
 });
 
 test("a gone worktree in a rebase, or a bisect that moved HEAD, keeps its branch with git's record", async () => {
