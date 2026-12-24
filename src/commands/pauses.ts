@@ -463,12 +463,12 @@ async function releaseClaimed(root: string, braid: string, only: boolean, option
     // Whether anything holds it: an outdated local record holds nothing, so clearing it sends no text and moves nothing in the line.
     const hold = holdsAt(root, readPlansSync(root), [braid], now).get(braid);
     const held = hold !== undefined;
-    if (hold !== undefined && hold.via === undefined && reasonOf(hold) === "hold") {
-      // Its place in the line and its go text are decided from its PRs: refused before the hold is lifted.
-      liveDeciding(root, loadKnownBraids(root, braid), options.gh ?? runGh);
-    }
     // Freed by this release: its place in the line is written first, while it is still held (0190/L).
     placed = held && switchesOver(root, braid, readPlansSync(root), now) === null ? lineFirst(root, [braid], options.gh) : [];
+    if (placed.length === 0 && hold !== undefined && hold.via === undefined && reasonOf(hold) === "hold") {
+      // No place to write: its go text is still decided from its PRs, so it is refused before the hold is lifted.
+      liveDeciding(root, loadKnownBraids(root, braid), options.gh ?? runGh);
+    }
     const cleared = goBraid(root, braid, readPlansSync(root));
     if (cleared !== null && !held) {
       return `${braid} was not held: an old record that held nothing is cleared; nothing was sent\n`;

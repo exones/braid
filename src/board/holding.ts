@@ -21,6 +21,7 @@ import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
 import { backlogText, GO_HEAD, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
 import { dropFromLine, placeForGo, type GoPlace } from "../commands/queue.js";
+import { Unanswered } from "./ghfailure.js";
 import { runGh, type GhRunner } from "./github.js";
 import { sureOf, type T3, type T3Runner } from "./t3.js";
 
@@ -370,10 +371,12 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
           // The page asks which is meant ({ only } or { programme, first }); a plain Go never guesses (0180).
           throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
         }
-        // Refused before the line is written or the hold lifted.
-        decidable(root, [target.braid], gh);
         // Placed only when this Go frees it: another hold over it keeps it where it is.
         const placed = switchesOver(root, target.braid, plans, at) === null ? lineFirst(root, [target.braid], gh) : [];
+        // Nothing to place: its PRs still decide what it is told. A place's own read has refused already.
+        if (placed.length === 0) {
+          decidable(root, [target.braid], gh);
+        }
         const gone = goBraid(root, target.braid, plans);
         if (gone === null) {
           throw new UsageError(`Go: ${target.braid} is not held`);
@@ -410,12 +413,15 @@ export function knowsHeads(root: string, braids: readonly string[], t3: T3 | und
 
 /**
  * The line written while the braids are still held (0190/L), so whoever sees a hold gone reads their places too. A line that can't
- * be read or written never stops the go.
+ * be read or written never stops the go; GitHub not answering for a braid to place refuses it, with nothing lifted (0097/M).
  */
 export function lineFirst(root: string, braids: readonly string[], gh?: GhRunner): readonly GoPlace[] {
   try {
     return braids.length === 0 ? [] : placeForGo(root, braids, gh === undefined ? {} : { gh });
-  } catch {
+  } catch (error) {
+    if (error instanceof Unanswered) {
+      throw error;
+    }
     return [];
   }
 }
