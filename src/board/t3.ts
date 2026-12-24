@@ -7,7 +7,6 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { runProcess, type ProcessError } from "../braids/offthread.js";
 import { childRole, dropEndedChecks, loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import type { NoticeCheck } from "./notices.js";
 import { callFailure, CALL_TIMEOUT_MS, SLOW_CALL_TIMEOUT_MS } from "./timeout.js";
@@ -179,9 +178,9 @@ function t3Command(): string {
 }
 
 /** `t3` run with a call timeout of `timeoutMs`. */
-export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, told) =>
+export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, options) =>
   new Promise((done) => {
-    const signal = told?.signal;
+    const signal = options?.signal;
     if (signal?.aborted === true) {
       done(CANCELLED);
       return;
@@ -190,19 +189,15 @@ export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input,
     // A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids.
     const win = process.platform === "win32";
     const quote = (s: string) => (/[^\w./:=@\\-]/.test(s) ? `"${s}"` : s);
-    const file = win ? "cmd.exe" : command;
-    const words = win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args];
-    const options = { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win } as const;
-    const ended = (error: ProcessError | null, stdout: string, stderr: string): void => {
-      const code = error !== null && typeof error.code === "number" ? error.code : error === null ? 0 : null;
-      done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
-    };
-    if (signal === undefined) {
-      runProcess(file, words, options, input ?? "", ended);
-      return;
-    }
-    // Only the commands cancel a read (`accept`, `next`), and they start their processes from this thread.
-    const child = execFile(file, words, { ...options, signal }, (error, stdout, stderr) => ended(error as ProcessError | null, stdout, stderr));
+    const child = execFile(
+      win ? "cmd.exe" : command,
+      win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args],
+      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win, ...(signal === undefined ? {} : { signal }) },
+      (error, stdout, stderr) => {
+        const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
+        done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
+      },
+    );
     child.stdin?.on("error", () => {});
     child.stdin?.end(input ?? "");
   });
