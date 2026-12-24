@@ -7,7 +7,7 @@ limit: 4
 state: running
 hold:
 
-next: "#706 gets main and 0088/U, a new live check, then the user; 0190 waits for it; the second machine"
+next: "#778: CI, then the user; #706: update, live check, then the user; 0100/H; 0190 waits for #706"
 digest: "07:45 · 0191 done · 4 running, 1 finishing a step · 5 queued · 0 held · 2 wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1298,3 +1298,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-24 07:46: 0101's planning PR #792 merged into its braid branch (357913a). It starts with 0101/A once the user queues it and 0100 is in main, best also after 0097/R and 0193. 0196/D's pictures come from the live check of 0196's final PR (no build here). The user said merge for #706 at ac4742ea from the board (grumpy-castle-gxit), but it conflicts with main: 0088 updates it with main and 0088/U; asked in chat whether I may merge the new head on that yes once review, CI and the live check pass; no answer yet, so not merged.
 - 2026-12-24 07:58: live check of #778 (0097/R, joined with 0191) launched at 01ed269b, record writes only, beside CI. Then its merge is the user's: a merge commit, no squash; it changes 0191/B's rule (only a clone's first write fetches first).
 - 2026-12-24 08:08: live check of #778 at 01ed269b passed (record writes after the join; 26 braid runs, 298 git processes). Not run: start, handover, a full list --open, new with origin unreachable. Next: CI on both systems, its handover, then the user's merge (merge commit).
+- 2026-12-24 08:16: happy-castle-fdje A: the second machine's braid updated through T3 from 65fa4db9 to fba8207d (26 s, nothing stopped, no board task there; agreed with 0041's coordinator because of a proof run). It runs on Node 24.22.3 there: told 0100/H. The user asked about the board's slots (pace, shadow) against the limit of 4: explained; leftovers lgji (another project's launch shows this project's title) and gl1e (1 slot right after a reset; the word slots) from 0135, to look at before 0135/C.
