@@ -59,7 +59,7 @@ Failure modes to check:
   Proof: each command and option checked against 0193/A's code and its tests that ran on CI, named in report.md.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, on CI
+- [x] The worker gate from BRAID.md passes, on CI
   Proof: both `verify` runs on the PR's code commit, linked in report.md, with their type check and test counts; the gate isn't run on this computer while the limit below holds.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

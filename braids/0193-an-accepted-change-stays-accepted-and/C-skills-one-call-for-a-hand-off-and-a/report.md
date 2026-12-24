@@ -28,7 +28,7 @@ Words, counted by splitting on white space:
 
 ## Validation
 
-No test, build, type check or gate ran on this computer (the PM's limit of 2026-12-24). The gate box stays open until both `verify` runs of this PR are green.
+No test, build, type check or gate ran on this computer (the PM's limit of 2026-12-24). CI ran all of it at 1651fdc2, the last commit that changes a skill or a doc, green on both systems; the numbers are under Verified.
 
 Decisions: the call is named without `--thread`, because it takes T3's own thread id when none is given.
 For later items: none
@@ -42,6 +42,9 @@ Needs the user: process: this changes skill text that every coordinator, PM and 
 
 ## Verified
 
+- The gate, type check and full suites, in [CI's run at 1651fdc2](https://github.com/exones/braid/actions/runs/51493308680):
+  - [verify (ubuntu-latest)](https://github.com/exones/braid/actions/runs/51493308680/job/159134163295) passed with the type check, 2461 Node tests (2457 passed, 0 failed, 4 skipped) and 195 Pester tests (193 passed, 0 failed, 2 skipped).
+  - [verify (windows-latest)](https://github.com/exones/braid/actions/runs/51493308680/job/159157659958) passed with the type check, 2461 Node tests (2460 passed, 0 failed, 1 skipped) and 195 Pester tests (all passed). This is the job's one rerun: the [first attempt](https://github.com/exones/braid/actions/runs/51493308680/job/159134163561) failed one test, `test/worklist.test.ts:810` ("the command marks entries done while the board writes: no line of either is lost"), a known race in code this PR doesn't touch (leftover 2026-12-22-v55a, fixed in #779).
 - No text still describes the old way: a search of `.agents/skills/` for `handoffs/`, `committed and pushed`, `commit and push` and `hand-off written` leaves these hits:
   - `handoff.md`, the PM's table row and the PM's restart message (`pm/<slug>/handoffs/`): the PM's hand-offs, which stay.
   - `handoff.md` and `braid-pm/SKILL.md`, `hand-off written (<n> <title>): <file>`: the new report line.
@@ -59,4 +62,3 @@ Needs the user: process: this changes skill text that every coordinator, PM and 
 - inferred: an accepted hand-off piped through `--file -`. The test pipes a text that is then refused and kept whole; the accepted ones are read from a file, and both go through the same `input` function.
 - inferred: `--moment wait` works as `limit` does; no test uses that word, and `checkMoment` accepts any short word but `checkpoint`.
 - not checked: a real coordinator following the new text.
-- not checked: the gate and both `verify` runs of this PR, which CI runs.
