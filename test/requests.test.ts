@@ -107,7 +107,7 @@ test("ask opens a request that every worktree shares; a new ask leaves it open; 
   assert.match(asked, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name should it have\?/);
   const handle = /^(\S+)/.exec(asked)?.[1] ?? "";
   const code = `q-${handle.slice(-4)}`;
-  assert.ok(git(w.root, "ls-tree", "-r", "--name-only", "origin/braid-requests").split("\n").includes(`requests/${code}.json`), "pushed to the record's branch");
+  assert.ok(git(w.root, "ls-tree", "-r", "--name-only", "origin/braid-records").split("\n").includes(`requests/${code}.json`), "pushed to the record's branch");
   assert.equal(existsSync(join(w.other, ".braid")), false, "nothing is kept in the worktree");
   const listed = (await requestsCommand(w.other, [], { gh: w.gh, now: () => new Date("2026-11-15T12:30:00Z") })) as string;
   assert.equal(listed, `${handle}  0001/A  decision  30m  blocks 0001/A · decide  Which name should it have?\n    context stored: braid requests <name> prints it\n`);

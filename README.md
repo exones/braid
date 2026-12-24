@@ -110,7 +110,7 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## Quick start
 
-You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+, Git and the GitHub CLI (`gh`, signed in: `braid` and its skills open, check and merge PRs with it). The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162); one older than programme autonomy refuses a plan with `autonomy:`, so update all of them before [setting it](docs/getting-started.md#updating-to-the-programme-autonomy-release-braid-0173)):
+You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+, Git and the GitHub CLI (`gh`, signed in: `braid` and its skills open, check and merge PRs with it). The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162); one older than programme autonomy refuses a plan with `autonomy:`, so update all of them before [setting it](docs/getting-started.md#updating-to-the-programme-autonomy-release-braid-0173); one from before the record branch became `braid-records` doesn't see the requests and holds written there, see [the move](docs/getting-started.md#the-record-branch-is-now-braid-records-braid-0191)):
 
 ```powershell
 git clone https://github.com/exones/braid.git
@@ -131,7 +131,7 @@ The details, including Backlog.md import and choosing a preset, are in [getting 
 ```powershell
 braid list               # braids and their strands, with status and run order
 braid view 0002          # one braid: fields, report, logs, strands and its brief
-braid new 'Search page'  # a new braid with the next free number
+braid new 'Search page'  # a new braid; its number is reserved on origin when it can be reached
 braid status 0008        # each strand: lane, branch, PR, CI checks, agent thread
 braid board              # the board in your browser
 ```

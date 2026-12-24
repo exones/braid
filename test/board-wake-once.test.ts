@@ -61,7 +61,7 @@ function setup() {
   /** Makes every write to the record refuse, until the returned function is called. */
   const block = (): (() => void) => {
     const wt = join(mkdtempSync(join(scratch, "wt-")), "requests");
-    git(w.root, "worktree", "add", "-q", wt, "braid-requests");
+    git(w.root, "worktree", "add", "-q", wt, "braid-records");
     return () => void git(w.root, "worktree", "remove", "--force", wt);
   };
   return { w, ask, answer, record, block };

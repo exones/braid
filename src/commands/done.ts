@@ -807,8 +807,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   })].join(" ") + (logFile === "-" ? " (with the same log text on standard input)" : "");
   /** Everything after a strand's merge, each step named when it fails (lkh2). */
   const merged = (pr: number, a: Acceptance): { warn: string; entry: string } => {
-    const warned = afterMerge(pr, "recording the acceptance on braid-requests", finish, () => recordAccepted(root, t, a));
-    const done = afterMerge(pr, "recording Done on braid-requests", finish, () => recordMerged(run, root, t, pr, who));
+    const warned = afterMerge(pr, `recording the acceptance on ${REQUESTS_BRANCH}`, finish, () => recordAccepted(root, t, a));
+    const done = afterMerge(pr, `recording Done on ${REQUESTS_BRANCH}`, finish, () => recordMerged(run, root, t, pr, who));
     const entry = log === null ? "" : afterMerge(pr, `writing the braid log entry on ${t.braidBranch}`, finish, () => strandLog(root, t, number, log, a.head, acceptedLine(a)));
     return { warn: warned + done.line, entry };
   };
@@ -845,7 +845,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       // The acceptance as recorded, so an entry written by this rerun says what the first run would have.
       const line = acceptedLineOf({ id: t.id, head: at, review: recorded.review, thread: recorded.thread ?? "user", programme: recorded.programme });
       // Done first: a missing braid branch or a dirty checkout never leaves it unrecorded.
-      const done = afterMerge(found.number, "recording Done on braid-requests", finish, () => recordMerged(run, root, t, found.number, who));
+      const done = afterMerge(found.number, `recording Done on ${REQUESTS_BRANCH}`, finish, () => recordMerged(run, root, t, found.number, who));
       const missing = log !== null && !afterMerge(found.number, `reading ${t.braidBranch} for the log entry`, finish, () => loggedOnOrigin(root, t, w.braid.folder, at));
       const entry = !missing ? "" : afterMerge(found.number, `writing the braid log entry on ${t.braidBranch}`, finish, () => {
         onBraidBranch(root, t, `${t.id}'s log entry was not written`);
@@ -855,7 +855,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (its log entry is on the braid branch)"}\n${done.line}`;
       }
-      return `${t.id} is already accepted at ${at}${done.wrote ? "; Done recorded on braid-requests" : ""}\n${done.line}${entry}`;
+      return `${t.id} is already accepted at ${at}${done.wrote ? `; Done recorded on ${REQUESTS_BRANCH}` : ""}\n${done.line}${entry}`;
     }
     if (log !== null) {
       onBraidBranch(root, t);
@@ -874,7 +874,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n${done.line}`;
       }
-      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
+      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on ${REQUESTS_BRANCH}\n${done.line}`;
     }
     throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }
@@ -905,7 +905,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   if (merge) {
     mergePr(run, root, pr, `${t.id} is accepted at ${pr.headRefOid.slice(0, 7)}, but PR #${pr.number} not merged`);
-    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${afterMerge(pr.number, "recording Done on braid-requests", finish, () => recordMerged(run, root, t, pr.number, who)).line}`;
+    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${afterMerge(pr.number, `recording Done on ${REQUESTS_BRANCH}`, finish, () => recordMerged(run, root, t, pr.number, who)).line}`;
   }
   return out;
 }
