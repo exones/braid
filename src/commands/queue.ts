@@ -7,7 +7,9 @@
 // The coordinator's wait for the PM's go (a slot) is a place in the line since 0171: `braid wait <n> --for pm` (and the old
 // `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
 // `braid-records`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
-import { age, isQueued, isWait, liftQueue, loadRequests, type Request, type Who } from "../braids/requests.js";
+import { fetchBranch } from "../braids/gitbranch.js";
+import { noteOldCopy } from "../trace/nochange.js";
+import { age, isQueued, isWait, liftQueue, loadRequests, REQUESTS, type Request, type Who } from "../braids/requests.js";
 import { loadLifecycle } from "../braids/lifecycle.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
@@ -16,7 +18,7 @@ import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
-import { live, recordStatuses } from "./braids.js";
+import { liveDeciding, recordStatuses } from "./braids.js";
 import { runGh, type GhRunner } from "../board/github.js";
 import { BY_COORDINATOR, BY_GO, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
 import { dependencyBlock, statusWord, type Status } from "../braids/brief.js";
@@ -106,7 +108,16 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
       throw new UsageError(PM_WAIT_USAGE);
     }
     const by = liftedBy(values);
-    const out = liftQueue(root, number, by, `lifted by the ${by === "pm" ? "PM" : "coordinator"}`, now);
+    const lift = () => liftQueue(root, number, by, `lifted by the ${by === "pm" ? "PM" : "coordinator"}`, now);
+    let out = lift();
+    if (out.lifted.length === 0) {
+      // "No open wait" is only said of the record as origin has it (0097/N).
+      const fetched = fetchBranch(root, REQUESTS);
+      if (fetched.state === "offline") {
+        noteOldCopy(REQUESTS.branch, fetched.why);
+      }
+      out = lift();
+    }
     return out.lifted.length === 0 ? `${number} has no open wait for the PM's go; nothing changed\n` : `Lifted the wait of ${number} for the PM's go (by the ${by === "pm" ? "PM" : "coordinator"}): ${out.lifted.join(", ")}.\n${warned(out.warning)}`;
   }
   if (str(values, "by") !== undefined) {
@@ -248,9 +259,17 @@ function edit(root: string, slug: string, op: QueueOp, opts: RequestOptions = {}
  * would find the braid again outside the line. Every line write goes through `edit`, so this is the one place.
  */
 export function liftInLine(root: string, slug: string, braids: readonly string[], who: Who): void {
-  for (const n of new Set(braids)) {
+  // One read of the requests for the whole line; only a braid with an open wait is written.
+  let requests: ReturnType<typeof loadRequests> = [];
+  try {
+    requests = loadRequests(root);
+  } catch (error) {
+    process.stderr.write(`warning: waits for the PM's go couldn't be read (${error instanceof Error ? error.message : String(error)})\n`);
+  }
+  const waiting = new Set(requests.filter((r) => isQueued(r)).map((r) => r.id.slice(0, 4)));
+  for (const n of new Set(braids.filter((b) => waiting.has(b)))) {
     try {
-      liftQueue(root, n, who, `in the line of pm/${slug}`);
+      liftQueue(root, n, who, `in the line of pm/${slug}`, new Date(), requests);
     } catch (error) {
       process.stderr.write(`warning: the wait of ${n} for the PM's go couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid wait ${n} --lift\n`);
     }
@@ -292,7 +311,7 @@ function lines(root: string, slug: string | undefined, now: Date): string {
 
 /** Whether the braid may join a line (0171, decision 1): Planned or started (Working), as every reader sees it (the record, the PRs, the stored status). */
 function queueableCheck(root: string, number: string, gh: GhRunner): { readonly title: string; readonly started: boolean } {
-  const braid = live(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
+  const braid = liveDeciding(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
@@ -470,7 +489,7 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
     if (mine.length === 0) {
       continue;
     }
-    const known = live(root, mine.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh);
+    const known = liveDeciding(root, mine.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh);
     const word = (status: Status): string => statusWord(status) ?? status;
     // A finished braid never goes (back) to the line: it gets today's Go (0171, decision 1).
     const over = new Set(known.filter((b) => word(b.brief.status) === "Done" || word(b.brief.status) === "Dropped").map((b) => b.number));
@@ -548,7 +567,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
   if (p.plan.queue.length === 0 && old(p.plan).length === 0) {
     return { stdout: "", stderr: `the line of pm/${p.slug} is empty; nothing taken\n` };
   }
-  const check = startableCheck(root, opts);
+  const check = startableCheck(root, aboutOf(p.plan), opts);
   let first: QueueEntry | undefined;
   let skipped: Skipped[] = [];
   let rest: Request[] = [];
@@ -591,7 +610,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
  */
 function takeNamed(root: string, id: string, slug: string | undefined, opts: QueueOptions): Said {
   const p = programmeOf(root, id, slug);
-  const check = startableCheck(root, opts);
+  const check = startableCheck(root, aboutOf(p.plan), opts);
   const now = (opts.now ?? (() => new Date()))();
   const n = isRow(id) ? (p.plan.rows.find((r) => r.row === id)?.braid ?? null) : id;
   if (n === null) {
@@ -619,11 +638,31 @@ function takeNamed(root: string, id: string, slug: string | undefined, opts: Que
   return { stdout: `${n}\n`, stderr: `took ${n} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${n} --at 1\n${goOf(n, check.braid(n), p.slug, `it is out of the line of pm/${p.slug}`)}${behindNote(w, p.slug)}` };
 }
 
-/** Why a braid of the line can't start now, or null when it can, and the braid as every reader sees it: read once, then a lookup per braid. */
-function startableCheck(root: string, opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
+/** The braids a take can decide about or print: the programme's rows and the braids in its line. */
+const aboutOf = (plan: Plan): string[] => [...plan.rows, ...plan.queue].flatMap((e) => (e.braid === null ? [] : [e.braid]));
+
+/**
+ * Why a braid of the line can't start now, or null when it can, and the braid as every reader sees it: `about` and what they
+ * depend on are read once. A braid the plan got after that read is read when it is asked about.
+ */
+function startableCheck(root: string, about: readonly string[], opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const limited = (opts.limited ?? (() => coordinatorLimited(root)))();
-  const braids = live(root, loadKnownBraids(root), opts.gh ?? runGh);
-  return startableWhy(braids, holdsAt(root, readPlansSync(root), braids.map((b) => b.number), (opts.now ?? (() => new Date()))()), limited);
+  const known = loadKnownBraids(root);
+  const wanted = new Set(about);
+  const read = (): ReturnType<typeof startableWhy> => {
+    const deps = known.filter((b) => wanted.has(b.number)).flatMap((b) => b.brief.dependencies.map((d) => d.slice(0, 4)));
+    const braids = liveDeciding(root, known.filter((b) => wanted.has(b.number) || deps.includes(b.number)), opts.gh ?? runGh);
+    return startableWhy(braids, holdsAt(root, readPlansSync(root), braids.map((b) => b.number), (opts.now ?? (() => new Date()))()), limited);
+  };
+  let checked = read();
+  const fresh = (braid: string): ReturnType<typeof startableWhy> => {
+    if (!wanted.has(braid)) {
+      wanted.add(braid);
+      checked = read();
+    }
+    return checked;
+  };
+  return { why: (braid, row) => fresh(braid).why(braid, row), braid: (braid) => fresh(braid).braid(braid) };
 }
 
 /** The checks of `--take` over braids already read (their statuses live) and the holds over them; the queue wake names the first braid they pass. */
@@ -703,7 +742,7 @@ export function lineRefusal(root: string, number: string, gh: GhRunner): string 
   if (at === null) {
     return null;
   }
-  const b = live(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
+  const b = liveDeciding(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
   const s = b === undefined ? undefined : (statusWord(b.brief.status) ?? b.brief.status);
   if (s !== "Working") {
     return null;

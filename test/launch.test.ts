@@ -432,8 +432,8 @@ test("a launch of an item that is not ready names a command that accepts --force
   await assert.rejects(run(root, ["0001/C", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts), /0001\/C is not ready: .* \(braid start 0001\/C --no-worktree --force starts it anyway\)/);
   const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "other", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
   await assert.rejects(run(root, ["9999", "--role", "review", "--pr", "7"], { ...opts, gh: () => ok(pr) }), /no .*9999/);
-  const { itemBranch } = (await load("../../dist/commands/pr-ref.js")) as { itemBranch: (root: string, id: string, command: string) => Promise<string> };
-  await assert.rejects(itemBranch(root, "9999", "facts"), (error: Error) => error.message.includes("braid facts takes") && !error.message.includes("braid braid") && !error.message.includes("pr takes"));
+  const { itemBranch } = (await load("../../dist/commands/pr-ref.js")) as { itemBranch: (root: string, id: string, command: string) => string };
+  assert.throws(() => itemBranch(root, "9999", "facts"), (error: Error) => error.message.includes("braid facts takes") && !error.message.includes("braid braid") && !error.message.includes("pr takes"));
 });
 
 test("braid launch --help prints its help line, and an unreadable brief names its file instead of an unexpected failure", () => {

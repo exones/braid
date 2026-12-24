@@ -60,7 +60,14 @@ function demo(): string {
 }
 
 const GH = { status: { state: "ok" }, prs: new Map() };
-const noGh = () => ({ status: 1, stdout: "", stderr: "offline" });
+// GitHub answers, with no PR: a release decides from that answer, and is refused without one (0097/M).
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
+const offline = () => ({ status: 1, stdout: "", stderr: "offline" });
+/** `gh` that fails only its `n`th call, as a rate limit or a timeout would, and answers every other. */
+const failsOnce = (n: number) => {
+  let calls = 0;
+  return () => (++calls === n ? offline() : noGh());
+};
 
 /** 0011's coordinator is idle. */
 const snapshot = () => ({
@@ -137,7 +144,7 @@ function elsewhere(root: string, o: { pause?: boolean; die?: boolean; boardGo?: 
         const wait = new Int32Array(new SharedArrayBuffer(4));
         while (!existsSync(${JSON.stringify(file("resume"))})) Atomics.wait(wait, 0, 0, 20);
       }
-      return { status: 1, stdout: "", stderr: "no gh" };
+      return { status: 0, stdout: "[]", stderr: "" };
     };
     if (${o.boardGo === true}) await goAction(${JSON.stringify(root)}, run, () => undefined, () => new Date(), gh)({ braid: "0011" });
     else await releaseCommand(${JSON.stringify(root)}, ["0011"], { t3: run, gh });
@@ -484,7 +491,7 @@ test("0190/N: releasing the own hold of a braid that is Done tells nobody to go 
       assert.deepEqual(owedGoes(root), [], what);
       if (!viaBoard) {
         // The old output of a Done braid said only "sent the go text to 0 threads".
-        const why = /finished \(Done or Dropped\), so nobody is told to go on: 0011/;
+        const why = /0011 is done: its hold is cleared, nothing to start/;
         (status === "Done" ? assert.match : assert.doesNotMatch)(said, why);
       }
       if (status === "Done") {
@@ -495,4 +502,81 @@ test("0190/N: releasing the own hold of a braid that is Done tells nobody to go 
       }
     }
   }
+});
+
+test("0097/M and 0190/L: a release GitHub doesn't answer for lifts nothing and leaves no go claimed or newly owed", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  const root = demo();
+  const b = board(root);
+  hold(root);
+  await b.tick();
+  const owed = owedGoes(root);
+  const line = git(root, "rev-parse", "origin/pm/demo");
+  b.sends.length = 0;
+  const refused = /GitHub could not be read.*; nothing changed/;
+  await assert.rejects(releaseCommand(root, ["0011"], { t3: b.run, gh: offline }), refused);
+  await assert.rejects(goAction(root, b.run, () => snapshot(), () => at(0), offline)({ braid: "0011" }), refused);
+  assert.deepEqual(owedGoes(root), owed);
+  assert.equal(git(root, "rev-parse", "origin/pm/demo"), line);
+  await b.tick();
+  assert.deepEqual(b.sends, [], "still held");
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+test("0097/M and 0190/L: a second release GitHub doesn't answer for keeps the lost go owed and unclaimed", async () => {
+  const root = await owedAfterKill();
+  // Which goes are owed; the killed process's own claim is not part of it.
+  const due = (): string[] => owedGoes(root).map((o: any) => `${o.braid} ${o.thread}`).sort();
+  const owed = due();
+  assert.notDeepEqual(owed, []);
+  const b = board(root);
+  await assert.rejects(releaseCommand(root, ["0011"], { t3: b.run, gh: offline }), /GitHub could not be read.*; nothing changed/);
+  assert.deepEqual([b.sends, due()], [[], owed]);
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
+  assert.deepEqual(owedGoes(root), []);
+});
+
+const { loadPauses }: any = await load("../../dist/braids/pauses.js");
+
+test("0097/M and 0190/L: GitHub silent only for the line's own read refuses one braid's release, though it answers next", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  const root = demo();
+  const b = board(root);
+  hold(root);
+  await b.tick();
+  const state = () => [git(root, "rev-parse", "origin/pm/demo"), loadPauses(root).pauses, owedGoes(root)];
+  const before = state();
+  b.sends.length = 0;
+  const refused = /GitHub could not be read.*; nothing changed/;
+  // The line's read is the first call of both.
+  await assert.rejects(releaseCommand(root, ["0011"], { t3: b.run, gh: failsOnce(1) }), refused);
+  await assert.rejects(goAction(root, b.run, () => undefined, () => at(0), failsOnce(1))({ braid: "0011" }), refused);
+  assert.deepEqual(state(), before);
+  await b.tick();
+  assert.deepEqual(b.sends, [], "no go text");
+  await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
+});
+
+test("0097/M and 0190/L: GitHub silent only for the line's own read refuses Go all, though it answers next", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  const root = demo();
+  const b = board(root);
+  await holdCommand(root, ["--all", "stop", "--thread", "thread-of-the-user"], { t3: b.run, gh: noGh });
+  await b.tick();
+  const state = () => [git(root, "rev-parse", "origin/pm/demo"), loadPauses(root).pauses, owedGoes(root)];
+  const before = state();
+  b.sends.length = 0;
+  const refused = /GitHub could not be read.*; nothing changed/;
+  // The first call asks which braids are open, or decides; the second is the line's read.
+  await assert.rejects(releaseCommand(root, ["--all"], { t3: b.run, gh: failsOnce(2) }), refused);
+  await assert.rejects(goAction(root, b.run, () => undefined, () => at(0), failsOnce(2))({ all: true }), refused);
+  assert.deepEqual(state(), before);
+  await b.tick();
+  assert.deepEqual(b.sends.filter((s) => s.input.startsWith("Go from ")), [], "no go text");
+  await releaseCommand(root, ["--all"], { t3: b.run, gh: noGh });
+  assert.match(last(b.sends), QUEUED);
 });
