@@ -48,6 +48,8 @@ export interface FakePr {
   state: "OPEN" | "MERGED" | "CLOSED";
   checks: string;
   mergeable: string;
+  /** The commit a merge made, as `gh pr view` names it. */
+  mergeCommit?: string;
 }
 
 const put = (dir: string, path: string, text: string) => {
@@ -130,10 +132,28 @@ export function world(preset = "", ci = "[verify]") {
   const rollup = (p: FakePr) => p.checks === "NONE" ? [] : [{ name: "verify", conclusion: p.checks === "PENDING" ? "" : p.checks, status: p.checks === "PENDING" ? "IN_PROGRESS" : "COMPLETED" }];
   /** Commits whose `verify` check passed, as `gh api .../check-runs` reports it. */
   const green = new Set<string>();
+  /** The repository's merge settings and the base's rules, as `gh` gives them; null when it can't read them. */
+  const repo: { settings: Record<string, boolean> | null; rules: unknown[] | null } = { settings: { mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true }, rules: [] };
+  const ruleReads: string[] = [];
+  const unreadable = { status: 1, stdout: "", stderr: "HTTP 403" };
   const gh = (_r: string, args: readonly string[]) => {
+    if (args[0] === "repo") {
+      return repo.settings === null ? unreadable : ok(repo.settings);
+    }
+    if (args[0] === "api" && /\/rules\/branches\//.test(args[1] ?? "")) {
+      ruleReads.push(args[1] ?? "");
+      return repo.rules === null ? unreadable : ok(repo.rules);
+    }
+    const pulls = /commits\/([0-9a-f]+)\/pulls/.exec(args[1] ?? "")?.[1];
+    if (args[0] === "api" && pulls !== undefined) {
+      return ok(prs.filter((p) => p.mergeCommit === pulls).map((p) => ({ merged_at: "2026-12-01T00:00:00Z", merge_commit_sha: p.mergeCommit, base: { ref: p.base }, head: { sha: headOf(p.branch) } })));
+    }
     if (args[0] === "api") {
       const sha = /commits\/([0-9a-f]+)\/check-runs/.exec(args[1] ?? "")?.[1] ?? "";
       return ok({ check_runs: green.has(sha) ? [{ name: "verify", status: "completed", conclusion: "success" }] : [] });
+    }
+    if (args[1] === "list" && args.includes("number,headRefName,baseRefName")) {
+      return ok(prs.filter((p) => p.state === "OPEN").map((p) => ({ number: p.number, headRefName: p.branch, baseRefName: p.base })));
     }
     if (args[1] === "list") {
       // `--head` and `--state merged` ask for a PR by its branch, as the head-branch lookup does (0187/A): hidden PRs still answer.
@@ -151,7 +171,7 @@ export function world(preset = "", ci = "[verify]") {
     }
     if (args[1] === "view") {
       views.push(p.number);
-      return ok({ mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null, number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
+      return ok({ mergeCommit: p.mergeCommit === undefined ? null : { oid: p.mergeCommit }, mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null, number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
     }
     if (args[1] === "comment") {
       comments.push(`${p.number}: ${args[args.indexOf("--body") + 1]}`);
@@ -162,9 +182,22 @@ export function world(preset = "", ci = "[verify]") {
       if (args[args.indexOf("--match-head-commit") + 1] !== headOf(p.branch)) {
         return { status: 1, stdout: "", stderr: "head moved" };
       }
+      const method = args.find((a) => a === "--merge" || a === "--squash" || a === "--rebase") as "--merge" | "--squash" | "--rebase";
+      const setting = { "--merge": "mergeCommitAllowed", "--squash": "squashMergeAllowed", "--rebase": "rebaseMergeAllowed" }[method];
+      if (repo.settings !== null && repo.settings[setting] !== true) {
+        return { status: 1, stdout: "", stderr: `GraphQL: ${method.slice(2)} merges are not allowed on this repository. (mergePullRequest)` };
+      }
       git(worker, "fetch", "-q", "origin");
       git(worker, "checkout", "-q", "-B", p.base, `origin/${p.base}`);
-      git(worker, "merge", "-q", "--no-ff", "-m", `Merge PR #${p.number}`, `origin/${p.branch}`);
+      if (method === "--merge") {
+        git(worker, "merge", "-q", "--no-ff", "-m", `Merge PR #${p.number}`, `origin/${p.branch}`);
+      } else if (method === "--squash") {
+        git(worker, "merge", "-q", "--squash", `origin/${p.branch}`);
+        git(worker, "commit", "-q", "-m", `squash PR #${p.number}`);
+      } else {
+        git(worker, "cherry-pick", `origin/${p.base}..origin/${p.branch}`);
+      }
+      p.mergeCommit = git(worker, "rev-parse", "HEAD");
       git(worker, "push", "-q", "origin", p.base);
       p.state = "MERGED";
       return ok("");
@@ -191,6 +224,8 @@ export function world(preset = "", ci = "[verify]") {
     worker,
     prs,
     merges,
+    repo,
+    ruleReads,
     hidden,
     views,
     headLists,

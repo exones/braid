@@ -3,7 +3,8 @@
 // GitHub's check runs from the branch tip down to the newest commit that changes anything outside `braids/` and
 // `epics/` (the CI commit). A project's CI may skip `braids/`-only pushes or not; every commit above the CI commit
 // tests the same code, so a check is answered by the newest commit in that range that has a run for it; braid
-// branches get no push CI, so when none has and the CI commit is a merge, its second parent answers. A run
+// branches get no push CI, so when none has and the CI commit is a merge, its second parent answers; a CI commit with
+// one parent (a squash or rebase merge, 0193/B) is answered by the head of the PR it came from. A run
 // CANCELLED on a commit that has a newer commit above it (a newer push cancels older runs) stays pending, not failing,
 // for the 5-minute start limit, since the newer commit may still start its run; after that, or when nothing is newer,
 // it fails. The exit code is the answer:
@@ -97,6 +98,24 @@ function openPrNote(root: string, run: GhRunner, branch: string, answered: reado
   }
 }
 
+/**
+ * The head of the merged PR a commit of `branch` came from, or null when GitHub names none (yet) and undefined when it can't be read:
+ * the PR whose merge commit it is, else (a commit of a rebase merge below its last one) a PR merged into `branch`.
+ */
+function headOfPr(root: string, run: GhRunner, branch: string, sha: string): string | null | undefined {
+  const r = run(root, ["api", `repos/{owner}/{repo}/commits/${sha}/pulls`]);
+  if (r.error !== undefined || r.status !== 0) {
+    return undefined;
+  }
+  try {
+    const prs = (JSON.parse(r.stdout) as { merged_at?: string | null; merge_commit_sha?: string | null; base?: { ref?: string }; head?: { sha?: string } }[]).filter((p) => typeof p.merged_at === "string");
+    const from = prs.find((p) => p.merge_commit_sha === sha) ?? prs.find((p) => p.base?.ref === branch);
+    return from?.head?.sha ?? null;
+  } catch {
+    return undefined;
+  }
+}
+
 const realSleep =(ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function waitCommand(root: string, args: readonly string[], opts: WaitOptions = {}): Promise<WaitResult> {
@@ -144,9 +163,29 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
   let unread = false;
   // The tip first, the CI commit next: the newest commit with a run for a check answers it. Braid branches get no
   // push CI, so a merge CI commit has no run of its own: its second parent answers (the merged strand's head, whose
-  // PR run tested it merged onto the braid branch; or main's tip, which has its push run).
+  // PR run tested it merged onto the braid branch; or main's tip, which has its push run). A squash or rebase commit
+  // has no second parent: the head of its PR answers, asked of GitHub only when the commits above have no answer.
   const second = git(root, ["rev-parse", "--verify", "-q", `${sha}^2`]);
-  const range = [...found.skipped, sha, ...(second.status === 0 && second.stdout.trim() !== "" ? [second.stdout.trim()] : [])];
+  const parent2 = second.status === 0 ? second.stdout.trim() : "";
+  const range = [...found.skipped, sha, ...(parent2 !== "" ? [parent2] : [])];
+  /** The PR head, once found; until then asked once per poll (a merge's PR may not be listed at once). */
+  let prHead: string | null = null;
+  let asked: boolean;
+  function* answering(): Generator<string> {
+    yield* range;
+    if (parent2 !== "") {
+      return;
+    }
+    if (prHead === null && !asked) {
+      asked = true;
+      const head = headOfPr(root, run, branch, sha);
+      unread ||= head === undefined;
+      prHead = head ?? null;
+    }
+    if (prHead !== null && !range.includes(prHead)) {
+      yield prHead;
+    }
+  }
   /** The commits that answered, as short shas; the CI commit when nothing has a run yet. */
   const at = (state: readonly { sha: string }[]) => [...new Set(state.map((s) => s.sha.slice(0, 7)))].join(", ") || short;
   /** `ci: all`: the names the answering commit reported so far, and when the set last grew (the first run's start, else when this call first saw it). */
@@ -155,12 +194,13 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
   for (;;) {
     const rollups = new Map<string, ReturnType<typeof commitChecks>>();
     unread = false;
+    asked = false;
     // `ci: all`: the newest commit in the range with any run answers, with every check it reports.
     let reported = names;
     let firstStart = Number.NaN;
     if (all) {
       reported = [];
-      for (const c of range) {
+      for (const c of answering()) {
         const rollup = commitChecks({ root, run }, c);
         rollups.set(c, rollup);
         unread ||= rollup === null;
@@ -178,7 +218,9 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
     const read = reported.map((n) => {
       // A commit above that could not be read may hold the real answer: what is found below it is not final.
       let blind = false;
-      for (const [i, c] of range.entries()) {
+      let i = -1;
+      for (const c of answering()) {
+        i += 1;
         if (!rollups.has(c)) {
           rollups.set(c, commitChecks({ root, run }, c));
         }
