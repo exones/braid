@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-24T11:33:19.517Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T11:33:59.220Z",
+      "by": "pm",
+      "text": "A: measure on a GitHub runner, before and after in one job, with a probe from the board's first moment and timed actions. The user already chose the runner for this braid's load measurement (tiny-otter-i79b).\nConditions:\n1. The goal in the box stays (pages within 1 s at p99 with three gates, the first minute after a start included); only where it is measured changes. The box and the final PR say plainly: shown on a GitHub runner, not on the user's computer, where a process start costs about 8 times as much. The check on the user's computer is a named open point for the user in the final PR, not a silent leftover.\n2. Fix the pass rule before the run, as in 0097/T. Any extra timer or log runs on both sides or on neither, so the doubt about 0097/T's one better value doesn't come back.\n3. If the first minute misses 1 s on the runner, tell me with the numbers before building a further strand.\n0097/T's result is accepted: the kept half stays in the braid branch as an indication, not a proof, and the final PR says that too. #778 is with the user; write 0097/E's brief meanwhile, launch no worker for it before main is back in the braid branch.",
+      "reason": "A, because the user already chose the runner for this braid's load runs and this PC takes none, instead of waiting for a quiet computer (B) or giving up the measurement (C)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T11:33:59.221Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
