@@ -48,17 +48,17 @@ Expected size: about 700 lines in 12 files, tests included.
 
 ## Completion
 
-- [ ] The path works from an empty folder on Windows, macOS and Linux without PowerShell
+- [x] The path works from an empty folder on Windows, macOS and Linux without PowerShell
   Proof: the three `first run` jobs green on the PR's head, their logs showing the PATH without pwsh, the scratch home and each command's output; known bad case: one run on a throwaway commit with the `braid init` step removed fails at `braid check` or `braid status`, linked in the report.
-- [ ] `braid skills install` installs for the agents present only, and never replaces a folder it didn't install
+- [x] `braid skills install` installs for the agents present only, and never replaces a folder it didn't install
   Proof: tests on a scratch home: one agent, several, none; a foreign folder refused before anything is copied; a stale stamped skill removed; a skills folder stamped by the old script updated.
-- [ ] `braid init` writes only true values, and a second run changes nothing
+- [x] `braid init` writes only true values, and a second run changes nothing
   Proof: tests on scratch repositories: empty without a commit, npm with and without a real test script, workflows present, `develop` as local HEAD with `main` as GitHub's default (stand-in `gh`), each combination of AGENTS.md and CLAUDE.md, a filled BRAID.md left byte for byte the same.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
