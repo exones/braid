@@ -424,6 +424,24 @@ test("with the fetch failing, the command line ends a 'nothing to do' with the s
   assert.match(r.stderr, /note: origin couldn't be read, so what is said above is as of the last fetch: /);
 });
 
+test("in a project with no origin, a refusal says nothing of a fetch", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "remove", "origin");
+  assert.throws(() => B.writeBranch(w.a, R.REQUESTS, needs("requests/q-none.json", "refuses")), { message: "no such request here" });
+});
+
+test("a fetch that fails before a write that then reaches origin leaves no closing note", () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  uploadpack(w.a, "away.sh", ["exit 1"]);
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const r = spawnSync(process.execPath, [cli, "answer", "0001", "Yes"], { cwd: w.a, encoding: "utf8" });
+  assert.match(r.stdout, /answered by the user: Yes/);
+  assert.doesNotMatch(r.stderr, /as of the last fetch/);
+  assert.match(git(w.origin, "log", "-1", "--format=%s", "braid-requests"), /^docs\(requests\): /);
+});
+
 // ---- the board's writer (no blocking calls) ----
 
 const note = () => ({ files: new Map([["requests/note.txt", "seen\n"]]), message: "test: note" });

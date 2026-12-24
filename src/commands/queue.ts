@@ -113,7 +113,7 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
       // "No open wait" is only said of the record as origin has it (0097/N).
       const fetched = fetchBranch(root, REQUESTS);
       if (fetched.state === "offline") {
-        noteOldCopy(fetched.why);
+        noteOldCopy(REQUESTS.branch, fetched.why);
       }
       out = lift();
     }

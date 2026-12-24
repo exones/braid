@@ -684,7 +684,7 @@ function digitCode(root: string, raw: string): string | null {
 function current(root: string): void {
   const fetched = fetchBranch(root, REQUESTS);
   if (fetched.state === "offline") {
-    noteOldCopy(fetched.why);
+    noteOldCopy(REQUESTS.branch, fetched.why);
   }
 }
 

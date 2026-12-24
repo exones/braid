@@ -411,7 +411,9 @@ function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread
     });
     return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: done && r.commit !== null };
   } catch (error) {
-    throw new UsageError(`PR #${pr} is merged, but ${t.id}'s acceptance couldn't be recorded: ${error instanceof Error ? error.message : String(error)} Run this again to record it (without --head and --merge): ${again}`);
+    // The writer's own "Nothing was changed." would read as if the merge hadn't happened.
+    const reason = (error instanceof Error ? error.message : String(error)).replace(/\s*Nothing was changed\.$/, "");
+    throw new UsageError(`PR #${pr} is merged, but the record wasn't changed: ${t.id}'s acceptance couldn't be recorded. ${reason} Run this again to record it (without --head and --merge): ${again}`);
   }
 }
 

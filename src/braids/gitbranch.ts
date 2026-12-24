@@ -10,7 +10,7 @@ import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { FETCH_LIMIT_MS, FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
-import { noteOldCopy } from "../trace/nochange.js";
+import { forgetOldCopy, noteOldCopy } from "../trace/nochange.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
 export const REMOTE = "origin";
@@ -813,7 +813,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     } catch (error) {
       // A refusal ("already answered", "no such request") is only said of what origin has now.
       if (fetched !== null) {
-        if (push && fetched.state === "offline" && error instanceof Error) {
+        if (push && fetched.state === "offline" && fetched.why !== `no remote ${REMOTE}` && error instanceof Error) {
           error.message += ` (as of the last fetch: ${failedFetch(fetched)})`;
         }
         throw error;
@@ -825,7 +825,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       // So is "nothing to do".
       if (fetched !== null) {
         if (push && fetched.state === "offline") {
-          noteOldCopy(failedFetch(fetched));
+          noteOldCopy(b.branch, failedFetch(fetched));
         }
         return { commit: null, pushed: false, warning: null };
       }
@@ -888,13 +888,23 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     if ((raced || moved) && ++refused < TRIES) {
       continue;
     }
-    const why = unsure ? `${pushFailure(pushed, raced)}, and ${REMOTE} doesn't show it yet, so it may still arrive there` : pushFailure(pushed, raced);
+    // A push built on a tip origin has left can't land any more: the last try is given up, not still on its way.
+    const late = unsure && !moved;
+    const failure = pushFailure(pushed, raced);
+    const why = late ? `${failure}, and ${REMOTE} doesn't show it yet, so it may still arrive there` : unsure ? `${failure} and ${REMOTE} has moved on, so it was given up` : failure;
     if (worktree !== undefined || options.mustPush === true) {
-      throw new NotPushedError(b, why, worktree, unsure);
+      throw new NotPushedError(b, why, worktree, late);
     }
     yield* moveLocalG(b, commit, l);
-    return { commit, pushed: false, warning: localOnly(b, why), ...(unsure ? { unsure } : {}) };
+    return { commit, pushed: false, warning: localOnly(b, why), ...(late ? { unsure: true as const } : {}) };
   }
+}
+
+function said(b: BranchSpec, result: WriteResult): WriteResult {
+  if (result.pushed) {
+    forgetOldCopy(b.branch);
+  }
+  return result;
 }
 
 /**
@@ -904,12 +914,12 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
  * pushed: the commit goes on the local branch, and the next write pushes it. Call it holding `lockedBranch`.
  */
 export function writeBranchUnlocked(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): WriteResult {
-  return drive(root, writeBranchG(root, b, change, options));
+  return said(b, drive(root, writeBranchG(root, b, change, options)));
 }
 
 /** `writeBranchUnlocked` without blocking the process. Call it holding `lockedBranchAsync`. */
 export function writeBranchUnlockedAsync(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): Promise<WriteResult> {
-  return driveAsync(root, writeBranchG(root, b, change, options));
+  return driveAsync(root, writeBranchG(root, b, change, options)).then((result) => said(b, result));
 }
 
 /** `writeBranchUnlocked` holding the branch's lock. */

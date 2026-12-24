@@ -43,14 +43,17 @@ PR: https://github.com/exones/braid/pull/760
 - `npm run typecheck` (source, web and tests) passed; `npm run build` passed; `braid check` OK.
 - No test, gate or Pester run was made on this computer (the user's rule). CI's full suite is the test run.
 - Probe PRs, throwaway, to be closed unmerged:
-  - #761 `probe/0097-n-tests-on-old-source`: the new tests on the old `src/` and `web/`. Expected to fail: in `test/record-trips.test.ts` the three "one push and no fetch" tests, the lost answer, the four limit tests (fetch, `ls-remote`, push, cut-off push) and the cut-off reservation, the changed-answer, lifted-wait and forward-by-code tests, and both `ask` tests; in `test/record-trips-commands.test.ts` the one-write and stopped-run tests, and the "signed in" and "doesn't know" tests of `review` and `launch --child`; and the updated process counts in `requests-record`, `ask-handover-processes`, `process-budget`, `reserve` and the `saved on origin` lines in `requests-answer`, `requests-unblocks`, `board-no-false-stalls`.
-  - #762 `probe/0097-n-no-refetch`: a refused push is redone without a fetch. Expected to fail: the two-writer tests where one clone is behind, and the race tests of `reserve.test.ts`.
-  - #763 `probe/0097-n-no-look`: no look at origin after a push that failed without being refused. Expected to fail: the lost answer, the cut-off push and the cut-off reservation.
+  - #761 `probe/0097-n-tests-on-old-source`: the branch's tests on `src/` and `web/` of the merge base with the braid branch. The exact names expected to fail are in the worker's final report of the probe round.
+  - #762 `probe/0097-n-no-refetch`: a refused push is redone without a fetch.
+  - #763 `probe/0097-n-no-look`: no look at origin after a push that failed without being refused, and no `Braid-Write:` value, so the same-second tests are red too.
 - Docs updated: `docs/braids-format.md`, `docs/cli.md`, `docs/decisions.md` (D0097.4, and D0097.1's "the write fetches"), `docs/board.md` (`review` reads over the sign-in). Unchanged, checked for what this changes: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, `docs/agents-md.md`, `docs/ci-plan-only.md`.
 
 ## Open
 
-- CI on `d7f945abf`, Ubuntu: 3 of 2504 failed ([run](https://github.com/exones/braid/actions/runs/51478058212)): the same-commit write above, the old two-commit expectation in `done-merge.test.ts` and a missing `git-pin` import, all fixed since. CI on the new head, Windows, and the three probes are not in this report yet. The probes are still on the old code.
+- CI so far, Ubuntu:
+  - `d7f945abf`, 3 of 2504 failed ([run](https://github.com/exones/braid/actions/runs/51478058212)): the same-commit write (a real lost write, fixed by `Braid-Write:`), `done-merge.test.ts` still expecting two record commits, and a test file without the `git-pin` import.
+  - `a0222807c`, 1 of 2521 failed ([run](https://github.com/exones/braid/actions/runs/51479717334)): `record-trips-commands.test.ts` still expected the old words for an acceptance that couldn't be recorded.
+  - Windows, the final head and the three probes are not in this report yet.
 
 For the live check: GitHub's own wording when two writers race (`lostRace`) is only known from documented and recorded texts. Whatever the wording, a fetch that shows origin moved redoes the write, so a miss in the wording costs nothing but is worth seeing once.
 

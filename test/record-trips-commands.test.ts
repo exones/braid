@@ -49,7 +49,11 @@ test("a run stopped after the merge says so, and running accept again records wh
     }
     return out;
   };
-  await assert.rejects(acceptCommand(w.root, merge(head), { ...w.opts, gh: stopping }), /PR #5 is merged, but 0001\/A's acceptance couldn't be recorded: .*Run braid accept 0001\/A again/s);
+  await assert.rejects(acceptCommand(w.root, merge(head), { ...w.opts, gh: stopping }), (error: Error) => {
+    assert.match(error.message, /^PR #5 is merged, but the record wasn't changed: 0001\/A's acceptance couldn't be recorded\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review https:\/\/x\/pr\/5#c1$/s);
+    assert.doesNotMatch(error.message, /Nothing was changed/);
+    return true;
+  });
   assert.equal(w.merges.length, 1);
   git(w.root, "worktree", "remove", "--force", blocker);
   await acceptCommand(w.root, ["0001/A", "--review", "https://x/pr/5#c1"], w.opts);
