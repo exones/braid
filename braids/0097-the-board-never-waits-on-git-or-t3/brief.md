@@ -37,6 +37,7 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/M, Everyday reads stop waiting for what they don't need, and 0097/N, A write to the record makes fewer trips to GitHub: added by the PM on 2026-12-23 (windy-basket-sg8b), because the user said "braid speed bothers me a lot". They run after 0097/H and before 0097/K, 0097/G and 0097/E.
 - 0097/O, A signed-in T3 read ends in seconds in a large project: added on the PM's order of 2026-12-23. It runs next, before 0097/N, 0097/G and 0097/E, is cut from `main` and goes into `main` early.
 - 0097/P, braid status reads GitHub and T3 side by side: added on the PM's order of 2026-12-24 (leftover 2026-12-24-jx7u). 0097/Q, Take in main with 0190's releases and accepts: added by the coordinator on 2026-12-24, because the merge conflicts in product code. 0097/R, The faster commands go into main without the board's part: added on the PM's order of 2026-12-24, an early PR of 0097/L, H, M and N without 0097/D. The order from here: 0097/N, 0097/Q, 0097/R, 0097/P, 0097/E, 0097/G, 0097/K once 0088's part is in `main`, 0097/F.
+- 0097/S, The board under load, measured on a GitHub runner: added on 2026-12-24 for the user's answer tiny-otter-i79b. It runs beside 0097/R's review and before 0097/E.
 - 0097/F, docs.
 
 ## Already decided
@@ -47,7 +48,9 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - Related to 0088 (braid tidies up after itself in T3, on `braid/0088-braid-tidies-up-after-itself-in-t3`), agreed with its coordinator on 2026-12-22. 0097 owns how processes are spawned and awaited. 0088/A adds `-c core.fsmonitor=false` to gitio's shared argument list, and every new runner or spawn site 0097 adds goes through that list. Whichever braid merges into `main` second keeps the setting on every git spawn. 0088/B was dropped, so d1zk comes here (0097/D). 0088/D later adds a prune step to `braid clean`: 0088's coordinator merges `main` in first and keeps the step inside 0097/B's scope and timeout rules.
 - Related to 0186 (longer T3 limits for accept, next, start and launch, merged 2026-12-22 as 5621d7b): 0097/A keeps those limits as the CLI fallback's.
 - Leftovers jni7, zqfe, d1zk, 5phl were routed here by 0170/A; f9y0, sqmn and idea sbie by the PM on 2026-12-22, and pruw by 0187's coordinator, who leaves f9y0, sqmn and pruw out of its sweep.
-- Moved from 0097/D (The board's event loop never blocks) word for word by the user on 2026-12-23 (humble-tiger-7wib), because load runs are stopped on the PC; "this branch" is then the braid branch. Nothing of 0097/D goes into `main` before this box is met, also not in an early PR. It is the box "With three gates running, the board's event-loop delay stays under 200 ms …" under Completion.
+- Moved from 0097/D (The board's event loop never blocks) word for word by the user on 2026-12-23 (humble-tiger-7wib), because load runs are stopped on the PC; "this branch" is then the braid branch. Nothing of 0097/D goes into `main` before this box is met, also not in an early PR. Its words changed on 2026-12-24, see the next point.
+- The user, 2026-12-24 (tiny-otter-i79b): the load is measured on a GitHub runner with made-up data. The PM, 2026-12-24 (quick-robot-cp2y), set the new words of that box under Completion; humble-tiger-7wib's rule now holds for the new box: nothing of 0097/D goes into `main` before it is met.
+- A later check that holds nothing back, named in 0097/S's report and in the braid's: with three gates running on the user's computer and on a copy of the real data, the loop's delay stays under 200 ms and `/`, `/api/projects`, `/api/all` and `/api/metrics` answer within 1 s, each at p99, over 15 minutes. It runs when the user allows heavy runs there again.
 
 ## Out of scope
 
@@ -59,8 +62,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
 
 - [ ] With three gates running, the board's `/`, `/api/projects` and `/api/all` answer within 1 s at p99, including the first minute after a board start, and the board's data is never older than 60 s
   Proof: 0097/D's and 0097/E's load runs, with their readiness tables, in their reports.
-- [ ] With three gates running, the board's event-loop delay stays under 200 ms at p99, and `/`, `/api/projects`, `/api/all` and `/api/metrics` answer within 1 s at p99, over 15 minutes of real 30 s refreshes
-  Proof: an isolated board on a copy of the real projects' data (as 0141 did; never the user's service), on main and on this branch, same data, same three gates (`npm run verify` in three separate scratch checkouts), each run 15 minutes, with a readiness table per side (CPU load band, gates running, refreshes seen, T3 signed in); request latencies by a probe every 2 s and the loop-delay lines from the log. A known bad case first: the probe sees a deliberate 2 s blocking step.
+- [ ] On one GitHub runner, beside three gates and on the same made-up data, the braid with 0097/D is not worse than without it: neither the event loop's delay nor the answer time of `/`, `/api/projects`, `/api/all` and `/api/metrics`, each at p99, and at least one of the five is better
+  Proof: 0097/S's report, with matching readiness tables. Each side runs twice for 15 minutes, in turn. A value counts as better or worse only when both runs of one side lie outside both of the other's, by more than the runs without 0097/D differ from each other. If nothing is worse and nothing is clearly better, the box stays open and the PM is asked again.
 - [ ] A refused board action answers within 1 s; an accepted `answer` finishes at least twice as fast as today's 22 to 27 s on the same load
   Proof: 0097/E's measurement against background.md's numbers.
 - [ ] `braid accept`, `next`, `start`, `launch`, `drop` and `status` read T3 in seconds when signed in, and make no T3 call after their limit

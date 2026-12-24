@@ -30,7 +30,8 @@ Expected size: about 500 lines in 7 files, all under this item's `run/` folder a
 
 ## Already decided
 
-- The user, 2026-12-24 (tiny-otter-i79b): measure on a GitHub runner now, with made-up data. The agreed box in 0097's brief changes; its new words are settled with the PM.
+- The user, 2026-12-24 (tiny-otter-i79b): measure on a GitHub runner now, with made-up data. The agreed box in 0097's brief has its new words from the PM (quick-robot-cp2y): with 0097/D none of the five values is worse and at least one is better. If nothing is worse and nothing is clearly better, the box stays open and the coordinator asks the PM.
+- The PM, 2026-12-24: the old limits (200 ms for the loop, 1 s for the pages, each at p99, on a copy of the real data on the user's computer) stay as a named later check that holds nothing back. report.md names it under "For later items".
 - The user, 2026-12-23: no load run on the user's computer. That holds for trying these tools too.
 - A result is a result: worse or "can't decide" is reported as it is, and no run is repeated until it fits. A run that broke off is named with its reason.
 
