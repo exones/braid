@@ -64,7 +64,7 @@ const run = async (root: string, args: string[], opts: object) => {
 };
 const events = (root: string) => {
   try {
-    return (JSON.parse(git(root, "show", "origin/braid-requests:lifecycle/0001-B.json")) as { events: { kind: string }[] }).events;
+    return (JSON.parse(git(root, "show", "origin/braid-records:lifecycle/0001-B.json")) as { events: { kind: string }[] }).events;
   } catch {
     return [];
   }

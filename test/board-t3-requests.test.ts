@@ -343,5 +343,5 @@ test("a T3 question that names a private detail is recorded with a neutral line 
   // None of these is a word of src/braids/words.ts, so no request name can hold one.
   const words = /quillfen|robinvale|marlow|ts\.net|10\.0\.0\.12/i;
   assert.doesNotMatch(s.sent.map((m) => m.text).join("\n"), words);
-  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-requests"), words, "nothing of them on the public branch, in a file or a commit message");
+  assert.doesNotMatch(git(w.remote, "log", "-p", "--format=%B", "braid-records"), words, "nothing of them on the public branch, in a file or a commit message");
 });

@@ -1,4 +1,4 @@
-// 0183/C: a snooze is the user's, until a time, of one question or a whole programme. Its record is `snoozes/` on braid-requests:
+// 0183/C: a snooze is the user's, until a time, of one question or a whole programme. Its record is `snoozes/` on braid-records:
 // read in another checkout after a fetch, both devices' events kept with the newest counting, kept when an older braid writes, and a
 // file that can't be read (or comes from a newer braid) shows the question. Times mean 09:00 local, over a weekend and a clock change.
 // The board tells each asker once, over a failed send and a restart; `braid snooze` and the board's action refuse what isn't one.
@@ -95,7 +95,7 @@ test("the asker's message is the brief's words", () => {
 
 // --- The record, on two clones of one test repository (never the user's).
 
-const fetched = (root: string): void => void git(root, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
+const fetched = (root: string): void => void git(root, "fetch", "-q", "origin", "+refs/heads/braid-records:refs/remotes/origin/braid-records");
 const lastIn = (root: string, of: string): any => Snoozes.loadSnoozes(root).last.get(of) ?? null;
 const open = (root: string, extra: object = {}): { code: string; handle: string } => Rec.openRequest(root, { id: "0001", kind: "question", text: "Which index first?", at: hours(-1).toISOString(), thread: ASKER, ...extra });
 
@@ -281,14 +281,14 @@ test("the board's snooze action: a question or a programme, until an ISO time or
   assert.deepEqual(await act({ handle: q.handle, until: hours(24).toISOString() }), { ok: true, of: q.handle, until: hours(24).toISOString(), warning: null });
   assert.equal(lastIn(w.root, q.code)?.via, "board");
   assert.deepEqual(await act({ programme: "p", lift: true }), { ok: true, of: "pm/p", until: null, warning: null });
-  const before = git(w.root, "rev-parse", "braid-requests").trim();
+  const before = git(w.root, "rev-parse", "braid-records").trim();
   await assert.rejects(act({ handle: q.handle, until: hours(-1).toISOString() }), /Snooze: it is in the past; nothing changed/);
   await assert.rejects(act({ handle: q.handle, until: hours(24 * 400).toISOString() }), /more than a year away/);
   await assert.rejects(act({ programme: "nope", until: hours(5).toISOString() }), /pm\/nope is not a programme/);
   await assert.rejects(act({ programme: "../x", until: hours(5).toISOString() }), /snooze needs/);
   await assert.rejects(act({ handle: q.handle }), /snooze needs/);
   await assert.rejects(act({ handle: "no-such-zz99", until: hours(5).toISOString() }), /Snooze/);
-  assert.equal(git(w.root, "rev-parse", "braid-requests").trim(), before, "nothing written");
+  assert.equal(git(w.root, "rev-parse", "braid-records").trim(), before, "nothing written");
 });
 
 test("braid ask and forward (and handover, through the same line) say when the programme is snoozed, and until when", () => {
