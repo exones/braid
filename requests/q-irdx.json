@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-24T06:20:38.839Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:21:03.969Z",
+      "by": "pm",
+      "text": "A: accept one extra call. At most one, also under accept, and only when GitHub fails; the brief's box says so in the same words.",
+      "reason": "one extra call only when GitHub fails, because it costs nothing in the normal case and is easy to undo, instead of making every read of the lists wait"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:21:03.971Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
