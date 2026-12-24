@@ -113,3 +113,54 @@ test("braid forward takes a request's name, and refuses an id with several to fo
   assert.match(Cmd.forwardCommand(w.root, ["0001"]), /forwarded to the user/);
   assert.deepEqual(forwarded(), [true, true]);
 });
+
+test("braid ask --to pm finds the PM in an open plan's brief, and no longer once the planning PR merged", () => {
+  const w = world();
+  const planned = brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`);
+  const commit = (text: string, message: string): void => {
+    writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), text);
+    git(w.root, "commit", "-q", "-am", message);
+  };
+  const ask = (text: string): string => Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, "--to", "pm"], w.opts);
+  // The braid branch holds the Outline; the planning branch has the PM's line.
+  git(w.root, "checkout", "-q", "-b", "plan/alpha", "main");
+  commit(planned, "docs: plan");
+  git(w.root, "checkout", "-q", "braid/0001-alpha");
+  assert.match(ask("Approve the plan?"), /question request to the PM opened/);
+  assert.equal(Rec.loadRequests(w.root)[0].pm, PM);
+  // Merged into the braid branch, the braid's own brief decides again: a line taken out there stays out.
+  git(w.root, "merge", "-q", "--no-ff", "-m", "docs: merge the plan", "plan/alpha");
+  commit(brief("0001", "In Progress"), "docs: the PM leaves");
+  assert.throws(() => ask("Still there?"), /--to pm needs the PM's thread/);
+});
+
+test("braid ask finds the open plan's PM from the plan/ checkout too, and keeps the host's thread for the PM's own request", () => {
+  const w = world();
+  const HOST = "22222222-aaaa-4bbb-8ccc-333333333333";
+  const commit = (text: string, message: string): void => {
+    writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), text);
+    git(w.root, "commit", "-q", "-am", message);
+  };
+  // The braid branch is ahead on an Outline, so its copy replaces the working tree's brief in the plan/ checkout.
+  commit(brief("0001", "In Progress", "\nOutline.\n"), "docs: outline");
+  git(w.root, "checkout", "-q", "-b", "plan/alpha", "main");
+  commit(brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`), "docs: plan");
+  const ask = (text: string, extra: string[], env: NodeJS.ProcessEnv): { thread: string; pm?: string } => {
+    Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, ...extra], { ...w.opts, env });
+    return Rec.loadRequests(w.root).find((r: any) => r.text === text);
+  };
+  assert.equal(ask("Approve the plan?", ["--to", "pm"], {}).pm, PM);
+  assert.equal(ask("Go?", ["--by", "pm"], { T3CODE_THREAD_ID: HOST }).thread, HOST);
+  assert.equal(ask("And now?", ["--by", "pm"], {}).thread, PM);
+});
+
+test("braid forward by id lists every request that is already the user's", () => {
+  const w = world();
+  writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
+  const ask = (text: string) => handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, "--to", "pm"], w.opts));
+  const first = ask("Which name?");
+  const second = ask("Which colour?");
+  Cmd.forwardCommand(w.root, [first]);
+  Cmd.forwardCommand(w.root, [second]);
+  assert.equal(Cmd.forwardCommand(w.root, ["0001"]), `0001: 2 requests are already the user's: ${first} (the coordinator's question), ${second} (the coordinator's question); nothing changed\n`);
+});

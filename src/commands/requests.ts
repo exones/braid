@@ -3,7 +3,7 @@
 import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { threadShort } from "../braids/logs.js";
-import { braidAt, loadKnownBraids } from "../braids/branches.js";
+import { braidAt, loadKnownBraids, openPlanCopies } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
@@ -97,14 +97,30 @@ function braidHere(root: string, number: string): Braid | undefined {
   }
 }
 
-/** The PM's thread named by the braid's brief (`PM-run (thread <id>)`), or null. */
+/** The PM's thread for the braid: the one it has on record (`recordedPm`), else the one an open plan's brief names; or null. */
 export function pmOfBraid(root: string, id: string): string | null {
+  return recordedPm(root, id) ?? pmOfPlan(root, id.slice(0, 4));
+}
+
+/** The PM's thread named by the braid's brief (`PM-run (thread <id>)`) or its sprinter's launch record, or null. */
+function recordedPm(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
   if (braid === undefined) {
     return null;
   }
   // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
   return PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? null;
+}
+
+/** The line an open plan's brief has, which the braid branch gets only when the planning PR merges. */
+function pmOfPlan(root: string, number: string): string | null {
+  for (const copy of openPlanCopies(root, number, mainBranch(root))) {
+    const pm = PM_RUN.exec(copy.brief.body)?.[1];
+    if (pm !== undefined) {
+      return pm;
+    }
+  }
+  return null;
 }
 
 /**
@@ -483,9 +499,10 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError("--to self is a timed wait: give --done-when time:<iso>; nothing opened");
   }
   const route = by === "pm" ? {} : self ? { to: "self" } : addressee(root, values, id);
-  // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's.
+  // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's,
+  // and an open plan's only when there is no host thread.
   // A programme request from a plain terminal takes the PM its plan names, or nobody would ever be woken.
-  const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts) ?? planThread(root, slug)) : (thread ?? hostThread(opts));
+  const asking = by === "pm" ? (thread ?? (slug === null ? recordedPm(root, id) : null) ?? hostThread(opts) ?? (slug === null ? pmOfPlan(root, id.slice(0, 4)) : planThread(root, slug))) : (thread ?? hostThread(opts));
   // Only a real wait (`--to <number>`, `--to self`) needs none: a `--done-when braid:` request without `--to` still asks someone.
   if (context === undefined && !isWait(route)) {
     throw new UsageError(needsContext("braid ask"));
@@ -554,6 +571,11 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
   if (!forwardable(open)) {
     const whose = isTimedWait(open) ? "a timed wait" : open.to !== undefined && BRAID_TO.test(open.to) ? `for braid ${open.to}'s coordinator` : `already the user's${open.forwarded === undefined ? "" : " (forwarded)"}`;
     markNoChange();
+    // By id, every request that is the user's already is named, not just one (0190/I).
+    const theirs = idLike(positionals[0] ?? "") ? loadRequests(root).filter((r) => r.id === id && askerOf(r) === "coordinator" && !isWait(r) && !forwardable(r)) : [];
+    if (theirs.length > 1) {
+      return `${id}: ${theirs.length} requests are already the user's: ${theirs.map(listed).join(", ")}; nothing changed\n`;
+    }
     return `${id}: the ${kindWord(open.kind)} request is ${whose}; nothing changed\n`;
   }
   const given = note === undefined || note === "" ? undefined : note;

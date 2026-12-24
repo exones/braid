@@ -794,6 +794,14 @@ test("0182: releasing a braid whose old local record holds nothing only clears t
   const said = await Pauses.releaseCommand(d.root, ["10"], d.opts);
   assert.match(said, /0010 was not held/);
   assert.deepEqual([d.sends, line(), Store.loadPauses(d.root).pauses], [[], before, []]);
+
+  // A limit pause such a record kept comes back with the clearing, and the release says so.
+  oldLocal(d.root, ["0010"]);
+  const file = join(d.root, ".braid", "pauses.json");
+  const limit = { braid: "0010", reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 98, resetsAt: DAY("20"), resumeAt: DAY("20"), task: null, thread: "", by: "board", at: DAY("06") };
+  writeFileSync(file, JSON.stringify(JSON.parse(readFileSync(file, "utf8")).map((r: any) => ({ ...r, limit }))));
+  assert.match(await Pauses.releaseCommand(d.root, ["10"], d.opts), /0010 was not held: .*\n0010 stays paused for claude until its resume\n$/);
+  assert.deepEqual(Store.loadPauses(d.root).pauses.map((p: any) => [p.braid, p.reason, p.provider]), [["0010", "limit", "claude"]]);
 });
 
 test("kkky(5): releasing everything or one braid tells a never started braid's coordinator to start nothing", async () => {

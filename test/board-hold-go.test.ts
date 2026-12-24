@@ -275,7 +275,8 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   const y = setup();
   setPause(y.root, limit);
   holdBraid(y.root, "0061", { words: "freeze", who: "user", waitsFor: null, thread: "", at: later(1) });
-  await resumeHoldCommand(y.root, ["0061"], { t3: y.t3.run, gh: noGh, now: later(2) });
+  const said = await resumeHoldCommand(y.root, ["0061"], { t3: y.t3.run, gh: noGh, now: later(2) });
+  assert.match(said, /\n0061 stays paused for claude until its resume\n$/);
   assert.equal(y.record().reason, "limit");
   assert.equal(goBraid(y.root, "0061"), null, "a limit pause is no hold");
 });
