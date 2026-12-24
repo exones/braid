@@ -3,7 +3,7 @@ id: '0190/J'
 title: "Docs: Sweep #3: the bugs among the ideas, and the last leftovers"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0190/A', '0190/B', '0190/C', '0190/D', '0190/E', '0190/F', '0190/G', '0190/H', '0190/I', '0190/K', '0190/L', '0190/M', '0190/N']
+dependencies: ['0190/A', '0190/B', '0190/C', '0190/D', '0190/E', '0190/F', '0190/G', '0190/H', '0190/I', '0190/K', '0190/L', '0190/M', '0190/N', '0190/O']
 order: 100
 ---
 
