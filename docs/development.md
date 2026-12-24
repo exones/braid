@@ -38,7 +38,7 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 After `npm run build`, run `node dist/cli.js <command>`, for example `node dist/cli.js help`. The commands and exit codes are in [the CLI reference](cli.md).
 
-One test file: `npm run build`, then `npm run test -- test/<file>.test.ts`. An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). One Pester file: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/<file>.Tests.ps1`, for an agent after `braid gate --` (without `-Path` it runs every Pester suite, which CI does). New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
+One test file: `npm run build`, then `npm run test -- test/<file>.test.ts`. An agent runs only the one it works on, under a gate slot ([The gates](#the-gates)). One Pester file: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/<file>.Tests.ps1`, for an agent after `braid gate --` (`Install-Skills.Tests.ps1` runs the built CLI, so build first; without `-Path` it runs every Pester suite, which CI does). New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`).
 
 ## The gates
 
@@ -56,7 +56,7 @@ CI runs the test suites; agents don't run them on the user's computer (D0192.2).
 
 `npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`) and adds the tooling tests and the package proof:
 
-- `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/`. Among them:
+- `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/`, after the build. Among them:
   - `Test-DocsGate.Tests.ps1`: a disposable repository that must fail for a broken link or anchor, a CR line ending, trailing whitespace and a skill linking outside its folder (a braid skill may link to another braid skill), and a skill naming a repository-only path in backticks (`docs/…`, `src/…`, `scripts/…`, `test/…`, `../../`), and must pass for a broken link under a frozen path.
   - `Install-Policy.Tests.ps1`: real installs that `.npmrc` must refuse, with the scripted package under `test/fixtures/install-policy/`.
   - `Release-Workflow.Tests.ps1`: the trusted-publishing shape of `.github/workflows/release.yml` (see [npm distribution](npm-distribution.md)), with an edited copy per protected property that must fail and a missing or unreadable workflow that must fail too.

@@ -1,6 +1,7 @@
 // `braid skills install` (0100/A): copies the braid skills the package holds into the skills folder of each agent found on this machine
-// and into braid's own folder, by the rules of scripts/Install-Skills.ps1: every target is checked before anything is copied, a folder
-// braid didn't install is left alone without --force, each skill is stamped and swapped in one move, and a stamped skill that is gone is removed.
+// and into braid's own folder: every target is checked before anything is copied, a folder braid didn't install is left alone without
+// --force, each skill is stamped and swapped in one move, and a stamped skill that is gone is removed. scripts/Install-Skills.ps1 installs
+// a Git ref's skills through it (0100/E): --from names their folder, and a stamp a skill there already has (the ref and commit) is kept.
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { UsageError } from "./usage-error.js";
 
 export const STAMP = ".braid-install.json";
 const SKILL_NAME = /^braid(-[a-z0-9-]+)?$/;
-const USAGE = "usage: braid skills install [--target <folder>] [--force]";
+const USAGE = "usage: braid skills install [--from <folder>] [--target <folder>] [--force]";
 
 /** The folder of the installed package: the one that holds package.json, dist/ and .agents/. */
 export const packageRoot = (): string => fileURLToPath(new URL("../../", import.meta.url));
@@ -96,12 +97,15 @@ function removeFolder(root: string, name: string): void {
   rmSync(old, { recursive: true, force: true });
 }
 
-function install(source: string, root: string, name: string, stamp: string): void {
+/** `stamp` null: the skill in `source` has its own. */
+function install(source: string, root: string, name: string, stamp: string | null): void {
   const destination = join(root, name);
   const staging = join(root, `.${name}.new-${randomUUID()}`);
   try {
     cpSync(join(source, name), staging, { recursive: true });
-    writeFileSync(join(staging, STAMP), stamp);
+    if (stamp !== null) {
+      writeFileSync(join(staging, STAMP), stamp);
+    }
     if (!exists(destination)) {
       renameRetry(staging, destination);
       return;
@@ -126,12 +130,16 @@ export function skillsCommand(args: readonly string[], env: NodeJS.ProcessEnv = 
     throw new UsageError(USAGE);
   }
   const given: string[] = [];
+  let from: string | null = null;
   let force = false;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     const value = rest[i + 1];
     if (arg === "--force") {
       force = true;
+    } else if (arg === "--from" && value && !value.startsWith("--")) {
+      from = resolve(value);
+      i++;
     } else if (arg === "--target" && value !== undefined && !value.startsWith("--") && value.split(delimiter).some(Boolean)) {
       given.push(...value.split(delimiter).filter(Boolean));
       i++;
@@ -141,10 +149,10 @@ export function skillsCommand(args: readonly string[], env: NodeJS.ProcessEnv = 
   }
 
   const root = packageRoot();
-  const source = join(root, ".agents", "skills");
-  const skills = existsSync(source) ? readdirSync(source, { withFileTypes: true }).filter((e) => e.isDirectory() && SKILL_NAME.test(e.name)).map((e) => e.name).sort() : [];
+  const source = from ?? join(root, ".agents", "skills");
+  const skills = existsSync(source) && statSync(source).isDirectory() ? readdirSync(source, { withFileTypes: true }).filter((e) => e.isDirectory() && SKILL_NAME.test(e.name)).map((e) => e.name).sort() : [];
   if (skills.length === 0) {
-    throw new UsageError("this braid holds no skills (.agents/skills/braid*); install braid again");
+    throw new UsageError(from === null ? "this braid holds no skills (.agents/skills/braid*); install braid again" : `no braid skills (braid, braid-*) in ${from}; nothing was installed`);
   }
 
   let targets = given;
@@ -171,15 +179,15 @@ export function skillsCommand(args: readonly string[], env: NodeJS.ProcessEnv = 
   }
 
   const version = readVersion();
-  const commit = commitOf(root);
+  const commit = from === null ? commitOf(root) : null;
   const stamp = `${JSON.stringify({ cliVersion: version, ...(commit === null ? {} : { commit }), installedAt: new Date().toISOString() }, null, 2)}\n`;
   const lines: string[] = [];
   for (const target of roots) {
     mkdirSync(target, { recursive: true });
     for (const name of skills) {
-      install(source, target, name, stamp);
+      install(source, target, name, from !== null && existsSync(join(source, name, STAMP)) ? null : stamp);
     }
-    lines.push(`installed ${skills.join(", ")} (braid ${version}) -> ${target}`);
+    lines.push(`installed ${skills.join(", ")}${from === null ? ` (braid ${version})` : ""} -> ${target}`);
   }
   for (const target of roots) {
     for (const entry of readdirSync(target, { withFileTypes: true })) {

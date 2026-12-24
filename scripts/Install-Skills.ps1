@@ -1,13 +1,14 @@
 # Installs the braid skills (.agents/skills/braid and braid-*) from a committed Git ref
 # into each agent host's personal skills folder, so every project can use them.
-# It copies, never links: installed skills change only when this script runs
-# again. Uncommitted edits are never installed, because files come from the ref.
-# Each installed skill gets .braid-install.json naming the ref and commit.
-# An existing folder without that file is not ours and is left alone unless
-# -Force is given; every target is checked before anything is copied. After
-# every target is installed, a stamped braid skill folder that is no longer in
-# the ref is removed; removal goes by the stamp, whatever checkout or fork
-# installed it. The default host folders are Cursor, Codex, Claude, Antigravity
+# The copying is `braid skills install`'s (src/commands/skills.ts), run by the braid
+# this script has just installed, or with -SkipCli by the one on PATH: the script
+# exports the ref's skills, stamps each with .braid-install.json (the ref and the
+# commit) and passes that folder with --from, so whichever braid runs, the ref's
+# files are installed. Installed skills change only when this script runs again;
+# uncommitted edits are never installed. A target folder without the stamp is not
+# ours and is left alone unless -Force is given; the script checks that itself
+# too, before it stops the board. It needs node (the version in package.json),
+# npm and git, and says at the start which one is missing. The default host folders are Cursor, Codex, Claude, Antigravity
 # (~/.gemini/config/skills and the older ~/.gemini/antigravity/skills), Gemini CLI
 # (~/.gemini/skills) and braid's own; -Target replaces them; separate several
 # folders with the path separator (';' on Windows, ':' elsewhere).
@@ -27,7 +28,7 @@
 # braid had disabled is enabled first. After a failure the task is not started,
 # so never on a half-built install, and the error says whether the board still
 # runs or the task is disabled, with the schtasks commands that start it with any
-# braid. Right before `npm install -g`, processes that run the installed
+# braid; it says nothing about a board when there is no task. Right before `npm install -g`, processes that run the installed
 # package's own cli.js (found beside the `braid` on PATH) would keep the package
 # folder in use: one left serving the board after the stop is stopped with its
 # children, any other braid command is waited for (-WaitSeconds, then the install
@@ -130,6 +131,40 @@ function Write-Stopped {
   if ($Lines) { Write-Output ($Lines -join "`n") }
   if ($script:Board -eq 'disabled') {
     Write-Output "the board task is disabled until this script starts it again; if the script is interrupted, start it with: $StartByHand"
+  }
+}
+
+# Whether the board task exists (not off Windows, where there is no schtasks).
+function Test-BoardTask {
+  try {
+    & $SchtasksCommand /query /tn 'braid board' *> $null
+    return $LASTEXITCODE -eq 0
+  } catch {
+    return $false
+  }
+}
+
+# One line per tool the install lacks, with what to install.
+function Get-MissingTool {
+  $range = [string](Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).engines.node
+  $getNode = 'install Node.js 26 from https://nodejs.org/en/download'
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    "node is not on PATH; braid needs Node.js ${range}: $getNode"
+  } else {
+    $found = "$(& node --version)".Trim()
+    $version = $found -replace '^v' -replace '-.*$'
+    $limits = [regex]::Match($range, '^>=([\d.]+) <(\d+)$')
+    $inRange = $limits.Success -and $version -match '^\d+\.\d+\.\d+$' -and
+      [version]$version -ge [version]$limits.Groups[1].Value -and [version]$version -lt [version]"$($limits.Groups[2].Value).0.0"
+    if ($limits.Success -and -not $inRange) {
+      "node is '$found'; braid needs Node.js ${range}: $getNode"
+    }
+  }
+  if (-not $SkipCli -and -not (Get-Command $NpmCommand -ErrorAction SilentlyContinue)) {
+    "npm is not on PATH; it comes with Node.js: $getNode"
+  }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    'git is not on PATH: install Git from https://git-scm.com/downloads'
   }
 }
 
@@ -301,6 +336,12 @@ if ($ListTargets) {
   exit 0
 }
 
+$missing = @(Get-MissingTool)
+if ($missing.Count -gt 0) {
+  $missing | ForEach-Object { [Console]::Error.WriteLine("install-skills: $_") }
+  exit 1
+}
+
 if (-not $Ref) {
   Invoke-Git @('fetch', '--quiet', 'origin', 'main') | Out-Null
   $Ref = 'origin/main'
@@ -346,8 +387,8 @@ try {
     }
     $cliVersion = [string](Get-Content -LiteralPath $packageJson -Raw | ConvertFrom-Json).version
     $stop = Invoke-BoardService -Action stop -Command $BraidCommand
-    if (Test-Disabled $stop) { $script:Board = 'disabled' } elseif ($stop.Code -ne 0) { $script:Board = 'running' }
-    if ($stop.Code -ne 0) { Write-Output "the installed braid could not stop the board task: $($stop.Lines -join ' ')" }
+    if (Test-Disabled $stop) { $script:Board = 'disabled' } elseif ($stop.Code -ne 0 -and (Test-BoardTask)) { $script:Board = 'running' }
+    if ($stop.Code -ne 0 -and $script:Board) { Write-Output "the installed braid could not stop the board task: $($stop.Lines -join ' ')" }
     Write-Stopped $(if ($stop.Code -eq 0) { $stop.Lines })
     $tarballs = Join-Path $work 'tarball'
     New-Item -ItemType Directory -Path $tarballs | Out-Null
@@ -435,35 +476,21 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $export ".agents/skills/$name/$StampName"), "$stampJson`n", [System.Text.UTF8Encoding]::new($false))
   }
 
-  foreach ($rootFull in $roots) {
-    New-Item -ItemType Directory -Force -Path $rootFull | Out-Null
-    foreach ($name in $skills) {
-      $destination = Join-Path $rootFull $name
-      $staging = Join-Path $rootFull ".$name.new-$([guid]::NewGuid().ToString('n'))"
-      Copy-Item -LiteralPath (Join-Path $export ".agents/skills/$name") -Destination $staging -Recurse
-      if (Test-Path -LiteralPath $destination) {
-        $old = Join-Path $rootFull ".$name.old-$([guid]::NewGuid().ToString('n'))"
-        Move-Item -LiteralPath $destination -Destination $old
-        Move-Item -LiteralPath $staging -Destination $destination
-        Remove-Item -LiteralPath $old -Recurse -Force
-      } else {
-        Move-Item -LiteralPath $staging -Destination $destination
-      }
-    }
-    Write-Output "installed $($skills -join ', ') at $($commit.Substring(0, 7)) ($Ref) -> $rootFull"
+  $arguments = @('skills', 'install', '--from', (Join-Path $export '.agents/skills')) + @($roots | ForEach-Object { '--target'; $_ })
+  if ($Force) { $arguments += '--force' }
+  try {
+    $output = @(@(& $BraidCommand @arguments 2>&1) | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+  } catch {
+    $output = @("$_")
+    $code = 1
   }
-
-  foreach ($rootFull in $roots) {
-    $stale = @(Get-ChildItem -LiteralPath $rootFull -Directory -Force |
-        Where-Object { $_.Name -cmatch '^braid(-[a-z0-9-]+)?$' -and $skills -cnotcontains $_.Name } |
-        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName $StampName) -PathType Leaf })
-    foreach ($folder in $stale) {
-      $old = Join-Path $rootFull ".$($folder.Name).old-$([guid]::NewGuid().ToString('n'))"
-      Move-Item -LiteralPath $folder.FullName -Destination $old
-      Remove-Item -LiteralPath $old -Recurse -Force
-      Write-Output "removed $($folder.Name), no longer in $Ref -> $rootFull"
-    }
+  if ($code -ne 0) {
+    $hint = if ($SkipCli) { '; with -SkipCli the installed braid copies the skills: if it is missing or too old, run without -SkipCli' } else { '' }
+    Fail "braid skills install exited ${code}: $($output -join ' ')$hint"
   }
+  Write-Output "skills from $($commit.Substring(0, 7)) (${Ref}):"
+  Write-Output ($output -join "`n")
 
   if ($null -ne $cliVersion) {
     $start = Invoke-BoardService -Action start -Command $BraidCommand
