@@ -42,19 +42,27 @@ Expected size: about 400 lines in 8 files, tests included.
 
 - Choosing models by price or tier; changing models after the first setup; T3's version (0100/D).
 
+## Plan
+
+1. The one approved read of `orchestrator_capabilities` (done, see the log).
+2. `src/t3/models.ts`: the read over the sign-in and the line per provider; `init` picks the provider and fills each role.
+3. `src/braids/braid-md.ts`: required keys and placeholders, shared by `init`, `braid check` and readiness.
+4. From 0100/A: fallback provider, optional placeholders, UTF-16; `braid autonomy <preset>`.
+5. Tests with a stand-in T3; fixtures with `braids/` get a BRAID.md; docs.
+
 ## Completion
 
 - [ ] `braid init` writes models T3 can run, for one provider, for several, and for none
   Proof: tests with a stand-in T3 giving a made-up answer with the same fields, never the real one; every line written is read back by the parser `braid launch` uses; a disabled provider is never offered.
 - [ ] Signed out, it finishes, opens no browser and names both ways on
   Proof: tests for signed out, T3 not running and no secret store.
-- [ ] The real call works
+- [x] The real call works
   Proof: the log entry of the one call on T3 0.1.17: the number of providers and the fields used, no token and no account name.
 - [ ] A placeholder or a missing BRAID.md fails `braid check`, and a complete one passes
   Proof: tests: the unfilled template (passes its gate and models today, 0188/A), each required key, `merge-gate` with `<pr>` accepted; this repository's own BRAID.md passes in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -1,0 +1,57 @@
+# 0100/B braid init fills the models from T3, and no placeholder passes
+
+## What changed
+
+- `braid init` fills the models from T3's own providers: one `orchestrator_capabilities` call over braid's sign-in (`src/t3/models.ts`), without `refresh` or `search`. It offers providers with `canRunChildTask`, asks one question when there are several (`--provider <name>` answers it), writes the favourite model, else the first listed, with T3's default options, and shows the lines before writing. The reviewer and `steering.fallback` get a second provider when there is one.
+- Signed out, T3 not running, `access cli` or no secret store: the models stay placeholders; it names `braid t3 login` then `braid init`, and `--model`.
+- With `--model`, `steering.fallback` takes another provider when T3 lists one.
+- `braid check` and the "not ready" lines refuse a `<…>` in BRAID.md's front matter (`<pr>` and `<sha>` in `merge-gate` are real values); with `braids/`, a missing BRAID.md, front matter or required key is an error; a UTF-16 file is named as not UTF-8 (`src/braids/braid-md.ts`).
+- Optional keys' placeholders are listed apart from "Still to fill in".
+- `braid autonomy <preset>` shows a preset with no braid.
+- The `models` line parser keeps a `/` inside a model id in the spaced form (`p / vendor/model / k=v`).
+- Test fixtures that had `braids/` and no complete BRAID.md got one. The comment in `first-run.yml` that said `braid check` passes without BRAID.md is updated.
+
+## Why
+
+So the models after `braid init` are ones the user's T3 can run, and no agent runs a placeholder as the gate.
+
+## Validation
+
+CI on the PR; locally only the type check.
+
+## Open
+
+- With several providers and `--yes` or no terminal, init leaves the models and asks for `--provider`: it never picks one itself.
+- A second account of the same kind of agent counts as a second provider only when T3 has no other kind.
+
+## Docs
+
+- Updated: docs/cli.md, docs/getting-started.md, docs/autonomy.md, docs/board.md, docs/decisions.md, the CLI help (`src/cli.ts`).
+- Unchanged, checked: README.md, docs/development.md, docs/braids-format.md, docs/roadmap.md, docs/npm-distribution.md.
+
+Decisions: the reviewer's provider prefers another kind of agent over another account of the same; `--provider` is refused together with `--model`.
+
+For later items:
+- The board's read of `models.coordinator` (`src/board/inputs.ts`) needs options and a model id without `/`; a model with no options in T3 gives no expected model there. It could use `readModelLines`.
+
+Needs the user: none
+
+## Impact
+
+- components: the `braid` CLI (`init`, `check`, `autonomy`, the `models` line parser) and the board's "not ready" lines. `parseModelLine` is read by `readModelLines` (launch, limits, pauses, pace); spaced and compact lines read as before, and a mixed line such as `p / m/k=v` would now read `m/k=v` as the model.
+- upgrade: a project with `braids/` and no complete BRAID.md, or with a `<…>` in its front matter, now fails `braid check` (also in its CI) and shows "not ready". `checkBraids` is unchanged, so `import-backlog` is not affected.
+- install: none beyond the CLI itself.
+- docs: see above.
+- client communication: README unchanged; running coordinators need no news (no skill changed).
+
+## Verified
+
+- The one real call answered in the expected form (11 providers): log-2026-12-24-f3d6d441.md, `Measured:`.
+- The type check passes: `npm run typecheck`, exit 0, no errors.
+
+## Assumed or not checked
+
+- assumed: all tests, old and new, pass: none ran locally; CI is the proof.
+- assumed: the T3 of the real call is 0.1.17, as the PM measured on 2026-12-23; the call gave no version.
+- not checked: a real `braid init` against a real T3 (the PM's live check).
+- not checked: no favourite model was in the real answer; the field is as T3's source at v0.1.17 has it.
