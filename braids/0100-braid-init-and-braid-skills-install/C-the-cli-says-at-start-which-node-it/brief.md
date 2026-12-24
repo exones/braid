@@ -32,6 +32,12 @@ Expected size: about 80 lines in 5 files.
 
 - Changing `engines`, supporting Node 24 or 27, checking T3's version (0100/D).
 
+## Plan
+
+- `src/node-check.ts`: compares `process.version` with `engines.node`, writes the line, exits 1; `src/cli.ts` imports it first. A module of its own raises the startup-module ceiling by one.
+- `first-run.yml`: job `node floor` (matrix 18, 22, 24). One throwaway branch from the base: the full suite on Node 24, and the same job without the check.
+- Unit test of the range reader; docs: cli.md (exit codes), development.md.
+
 ## Completion
 
 - [ ] On Node 18, 22 and 24 `braid --version`, `braid list` and `braid board` print the one line and exit 1; on Node 26 nothing changes
