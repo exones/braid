@@ -1,0 +1,19 @@
+{
+  "code": "q-bxvg",
+  "item": "0100",
+  "kind": "question",
+  "text": "CI on #751 (0100/A First run); a second wake in case the PR watch misses it",
+  "words": "bumpy ladder",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "self",
+  "doneWhen": "time:2026-12-24T02:05:39.213Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T01:20:39.239Z",
+      "by": "coordinator"
+    }
+  ]
+}
