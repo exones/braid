@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-24T06:40:52.470Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-24T06:42:41.044Z",
+      "by": "pm",
+      "text": "A: take the proposed box. Keep the 200 ms and 1 s limits on the real data as a named later check, in the report too.",
+      "reason": "a comparison on one runner, because the user chose the runner with made-up data and fixed limits mean nothing on a smaller machine, instead of limits meant for the user's computer"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-24T06:42:41.045Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
