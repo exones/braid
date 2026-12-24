@@ -148,7 +148,7 @@ When the worker reports the item PR open (CI is not awaited):
 
 ## Capture
 
-- Before your first capture in a session, run `braid inbox --no-fetch`. If `braid` has no `inbox` command, follow [setup problems](references/setup.md) (an old `braid` is updated the way it is installed).
+- Before your first capture in a session, run `braid inbox --no-fetch`. If `braid` has no `inbox` command, follow [setup problems](references/setup.md).
 - Write each leftover as the workflow says (title, what, where, why, `--from`, `--ref`), through `braid note --file -`; it commits and pushes to `braid-inbox` itself.
 - The user's side observation while an item runs: capture it at once, a new idea as the `braid-idea` skill writes one, or a leftover when it is about the work at hand.
 

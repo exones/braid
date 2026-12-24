@@ -124,8 +124,34 @@ test("skills install: the old script's stamped folders are updated, a stale stam
   assert.deepEqual(left.filter((n) => n.startsWith(".")), []);
 });
 
+test("skills install --from: that folder's braid skills are installed, each with its own stamp when it has one", () => {
+  const home = folder("home");
+  const from = folder("from");
+  const own = '{ "ref": "origin/main", "commit": "abc" }\n';
+  put(from, "braid/SKILL.md", "another version");
+  put(from, "braid/.braid-install.json", own);
+  put(from, "braid-new/SKILL.md", "new");
+  put(from, "other/SKILL.md", "not braid");
+  put(home, "t/braid-worker/.braid-install.json", "{}");
+  skillsCommand(["install", "--from", from, "--target", join(home, "t")], noAgents, home);
+  assert.deepEqual(readdirSync(join(home, "t")).sort(), ["braid", "braid-new"]);
+  assert.equal(read(home, "t/braid/SKILL.md"), "another version");
+  assert.equal(read(home, "t/braid/.braid-install.json"), own);
+  // Braid's own commit says nothing about files from elsewhere.
+  assert.deepEqual(Object.keys(JSON.parse(read(home, "t/braid-new/.braid-install.json")) as object), ["cliVersion", "installedAt"]);
+});
+
+test("skills install --from: a folder without braid skills is refused and nothing changes", () => {
+  const home = folder("home");
+  put(home, "t/braid/.braid-install.json", "{}");
+  for (const from of [folder("empty"), join(home, "absent"), join(home, "t", "braid", ".braid-install.json")]) {
+    assert.throws(() => skillsCommand(["install", "--from", from, "--target", join(home, "t")], noAgents, home), /no braid skills .* nothing was installed/);
+  }
+  assert.deepEqual(readdirSync(join(home, "t")), ["braid"]);
+});
+
 test("skills install: wrong arguments are refused", () => {
-  for (const args of [[], ["remove"], ["install", "--target"], ["install", "--target", ""], ["install", "--nope"]]) {
+  for (const args of [[], ["remove"], ["install", "--target"], ["install", "--target", ""], ["install", "--from"], ["install", "--from", ""], ["install", "--nope"]]) {
     assert.throws(() => skillsCommand(args, noAgents, folder("home")), /usage: braid skills install/);
   }
 });

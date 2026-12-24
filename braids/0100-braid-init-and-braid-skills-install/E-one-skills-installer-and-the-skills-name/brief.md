@@ -38,17 +38,24 @@ Expected size: about 150 changed lines in 5 files, more removed than added.
 - The stamp loses the commit the PM checks after an install: the script passes it on.
 - Tests write into the real home: they use a scratch home only (it happened on 2026-12-07).
 
+## Plan
+
+1. `braid skills install --from <folder>`: installs the braid skills of that folder instead of the package's own, and keeps a `.braid-install.json` a skill there already has. Tests in `test/init-skills.test.ts`.
+2. `scripts/Install-Skills.ps1`: exports the ref's skills and writes their stamps as today, then calls `braid skills install --from <export> --target <each folder>` with the braid it just installed (with `-SkipCli`: the installed one); its copying, swapping and removing go. The files come from the ref, so no braid's own skills can be installed by mistake. The check for foreign folders before the board is stopped stays. At the start: node (the version), npm, git. Board lines only when the task exists.
+3. Pester: the running braid is the built CLI, so `verify:full` builds before the Pester suites. New tests: a second ref installed with the CLI step, a failing skills step, each missing tool, no board task, and the comparison with the old script (taken from the commit before this change) on two scratch homes.
+4. Skills: `references/setup.md`, `assets/braid-md.md`, one line in `SKILL.md`. Docs: cli.md, getting-started.md, board.md, development.md, decisions.md, the help text.
+
 ## Completion
 
-- [ ] The script installs exactly the files, stamps and folders it did, through `braid skills install`
+- [x] The script installs exactly the files, stamps and folders it did, through `braid skills install`
   Proof: the Pester suite in CI; a comparison of both scripts' results on a scratch home for the same ref, equal except the time in the stamp.
-- [ ] Without node, npm or git it stops at once with one line naming what to install
+- [x] Without node, npm or git it stops at once with one line naming what to install
   Proof: a Pester test each; today it takes 68 s and talks about a board task (0188/A).
-- [ ] The setup text and the template hold nothing that init does by code, and the braid skill has fewer words
+- [x] The setup text and the template hold nothing that init does by code, and the braid skill has fewer words
   Proof: word counts before and after in report.md; the docs gate passes; the template still produces a BRAID.md that `braid check` accepts once filled (0100/A's job).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, and CI is green on the final code
+- [x] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -1,10 +1,14 @@
 #Requires -Version 7.6
 # scripts/Install-Skills.ps1 against a disposable repository and disposable
 # target folders under $TestDrive. The installer is run as a separate pwsh
-# process because it ends with exit.
+# process because it ends with exit. The braid it calls to copy the skills is this
+# checkout's built one, so `npm run build` comes first (npm run verify:full does it).
 
 BeforeAll {
   $script:Installer = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../scripts/Install-Skills.ps1'))
+  $script:RealRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+  $script:BuiltCli = Join-Path $script:RealRoot 'dist/cli.js'
+  if (-not (Test-Path -LiteralPath $script:BuiltCli -PathType Leaf)) { throw 'dist/cli.js is missing: run npm run build first' }
 
   function Invoke-RepoGit {
     param([Parameter(Mandatory = $true)][string[]]$GitArguments)
@@ -32,6 +36,7 @@ BeforeAll {
     $targets = $script:TargetA + [System.IO.Path]::PathSeparator + $script:TargetB
     $arguments = @('-NoProfile', '-File', $script:Installer, '-RepositoryRoot', $Root, '-Target', $targets) + $Extra
     if (-not $Cli) { $arguments += '-SkipCli' }
+    if ($Extra -notcontains '-BraidCommand') { $arguments += @('-BraidCommand', $script:BuiltBraid) }
     $lines = @(& pwsh @arguments 2>&1)
     return [pscustomobject]@{ Code = $LASTEXITCODE; Text = (($lines | ForEach-Object { "$_" }) -join "`n") }
   }
@@ -51,6 +56,8 @@ Describe 'Install-Skills.ps1' {
     $script:Repo = Join-Path $work 'repo'
     $script:TargetA = Join-Path $work 'hosts/a'
     $script:TargetB = Join-Path $work 'hosts/b'
+    $script:BuiltBraid = Join-Path $TestDrive 'built-braid.ps1'
+    Set-Content -LiteralPath $script:BuiltBraid -Value "& node '$($script:BuiltCli)' @args; exit `$LASTEXITCODE"
     New-Item -ItemType Directory -Path $script:Repo | Out-Null
     Invoke-RepoGit @('init', '-q', '-b', 'main')
     Invoke-RepoGit @('config', 'user.email', 'fixture@example.invalid')
@@ -228,6 +235,60 @@ Describe 'Install-Skills.ps1' {
     foreach ($path in $expected) { Test-Path -LiteralPath $path | Should -BeFalse -Because "$path was created" }
   }
 
+  It 'has the same default folders as braid skills install on a machine with every agent' {
+    $fakeHome = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    foreach ($folder in @('.cursor', '.codex', '.claude', '.gemini/antigravity', '.gemini/tmp')) {
+      New-Item -ItemType Directory -Force -Path (Join-Path $fakeHome $folder) | Out-Null
+    }
+    $oldProfile = $env:USERPROFILE; $oldHome = $env:HOME
+    try {
+      $env:USERPROFILE = $fakeHome; $env:HOME = $fakeHome
+      $listed = @(& pwsh -NoProfile -File $script:Installer -ListTargets)
+      $output = @(& node $script:BuiltCli skills install 2>&1 | ForEach-Object { "$_" })
+      $code = $LASTEXITCODE
+    } finally {
+      $env:USERPROFILE = $oldProfile; $env:HOME = $oldHome
+    }
+    $code | Should -Be 0 -Because ($output -join "`n")
+    $installed = @(Get-ChildItem -LiteralPath $fakeHome -Recurse -Force -Directory -Filter 'braid' |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName '.braid-install.json') } | ForEach-Object { $_.Parent.FullName })
+    @($installed | Sort-Object) | Should -Be @($listed | Sort-Object)
+  }
+
+  It 'stops at once with one line when <Case>' -ForEach @(
+    @{ Case = 'node is missing'; Tools = @{ npm = '11.0.0'; git = 'git' }; Says = 'node is not on PATH; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from https://nodejs\.org' }
+    @{ Case = 'node is too old'; Tools = @{ node = 'v26.12.9'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v26\.12\.9'; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from" }
+    @{ Case = 'node is too new'; Tools = @{ node = 'v27.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v27\.0\.0'; braid needs" }
+    @{ Case = 'npm is missing'; Tools = @{ node = 'v26.13.0'; git = 'git' }; Says = 'npm is not on PATH; it comes with Node\.js: install Node\.js 26 from' }
+    @{ Case = 'git is missing'; Tools = @{ node = 'v26.13.0'; npm = '11.0.0' }; Says = 'git is not on PATH: install Git from https://git-scm\.com' }
+  ) {
+    # A PATH that holds only these stand-ins; each prints its text.
+    $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Path $bin | Out-Null
+    foreach ($tool in $Tools.Keys) {
+      if ($IsWindows) {
+        Set-Content -LiteralPath (Join-Path $bin "$tool.cmd") -Value "@echo $($Tools[$tool])"
+      } else {
+        $file = Join-Path $bin $tool
+        [System.IO.File]::WriteAllText($file, "#!/bin/sh`necho '$($Tools[$tool])'`n")
+        & chmod +x $file
+      }
+    }
+    $pwsh = [System.Environment]::ProcessPath
+    $oldPath = $env:PATH
+    try {
+      $env:PATH = $bin
+      $lines = @(& $pwsh -NoProfile -File $script:Installer -RepositoryRoot $script:Repo -Target $script:TargetA 2>&1 | ForEach-Object { "$_" })
+      $code = $LASTEXITCODE
+    } finally {
+      $env:PATH = $oldPath
+    }
+    $code | Should -Be 1
+    $lines.Count | Should -Be 1 -Because ($lines -join "`n")
+    $lines[0] | Should -Match "^install-skills: $Says"
+    Test-Path -LiteralPath $script:TargetA | Should -BeFalse
+  }
+
   It 'with -Ref origin/main fetches first and installs the remote head, not a stale origin/main' {
     $other = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
     & git clone -q (Join-Path (Split-Path -Parent $script:Repo) 'origin.git') $other
@@ -303,6 +364,7 @@ if ($args[0] -eq 'board') {
   if ($env:STUB_START_PRINTS) { Write-Output $env:STUB_START_PRINTS }
   exit ([int]$env:STUB_START_CODE)
 }
+if ($args[0] -eq 'skills') { if ($env:STUB_SKILLS_FAIL) { Write-Output $env:STUB_SKILLS_FAIL; exit 4 }; & node $env:STUB_BUILT_CLI @args; exit $LASTEXITCODE }
 if ($args[0] -eq 'wait') { if ($env:STUB_SHIM -and (Select-String -Quiet -Pattern 'volta run' -LiteralPath $env:STUB_SHIM)) { exit 126 }; exit ([int]$env:STUB_WAIT_CODE) }
 Write-Output $env:STUB_BRAID_PRINTS
 exit 0
@@ -310,6 +372,9 @@ exit 0
       $env:STUB_LOG = $script:StubLog
       $env:STUB_BRAID_PRINTS = 'braid 0.9.0'
       $env:STUB_FAIL = ''
+      $env:STUB_BUILT_CLI = $script:BuiltCli
+      $env:STUB_SKILLS_FAIL = ''
+      $env:STUB_NO_TASK = ''
       $env:STUB_WAIT_CODE = '2'
       $env:STUB_SHIM = ''
       $env:STUB_STOP_CODE = '0'
@@ -317,7 +382,7 @@ exit 0
       $env:STUB_STOP_PRINTS = ''
       $env:STUB_BUILT_PRINTS = ''
       $script:StubSchtasks = Join-Path $TestDrive 'schtasks-stub.ps1'
-      Set-Content -LiteralPath $script:StubSchtasks -Value 'Add-Content -LiteralPath $env:STUB_LOG -Value ("schtasks " + ($args -join " ")); exit 0'
+      Set-Content -LiteralPath $script:StubSchtasks -Value 'if ($args[0] -eq "/query") { exit $(if ($env:STUB_NO_TASK) { 1 } else { 0 }) }; Add-Content -LiteralPath $env:STUB_LOG -Value ("schtasks " + ($args -join " ")); exit 0'
       # The process seams keep every test away from this machine's processes. The list comes from STUB_PROCESSES (JSON),
       # from the second listing on from STUB_LATER if set; a stopped id is logged and gone from the next listing. The stop
       # of an id in STUB_STOP_FAILS throws.
@@ -344,18 +409,20 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       $env:STUB_START_PRINTS = ''
       $env:STUB_START_CODE = '0'
       Write-RepoFile 'package.json' "{ `"name`": `"@exones/braid`", `"version`": `"0.9.0`" }`n"
+      # What the script looks for in a ref: that its braid can copy the skills.
+      Write-RepoFile 'src/commands/skills.ts' "arg === `"--from`"`n"
       Invoke-RepoGit @('add', '-A')
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
     AfterEach {
-      foreach ($name in @('STUB_PROCESSES', 'STUB_LATER', 'STUB_STOP_FAILS', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+      foreach ($name in @('STUB_BUILT_CLI', 'STUB_SKILLS_FAIL', 'STUB_NO_TASK', 'STUB_PROCESSES', 'STUB_LATER', 'STUB_STOP_FAILS', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     }
 
     It 'builds, packs and globally installs the ref, checks the version and stamps it' {
       $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $log = @(Get-Content -LiteralPath $script:StubLog)
-      $log.Count | Should -Be 8
+      $log.Count | Should -Be 9
       $log[0] | Should -Be 'braid board service stop --if-installed'
       $log[1] | Should -Match '^npm ci @ source$'
       $log[2] | Should -Match '^npm run build @ source$'
@@ -363,7 +430,8 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       $log[4] | Should -Match '^npm install -g .+exones-braid-0\.9\.0\.tgz @ '
       $log[5] | Should -Be 'braid --version'
       $log[6] | Should -Be 'braid wait 9999'
-      $log[7] | Should -Be 'braid board service start --if-installed'
+      $log[7] | Should -Match '^braid skills install --from .+ --target .+ --target '
+      $log[8] | Should -Be 'braid board service start --if-installed'
       (Get-Installed $script:TargetA 'braid/.braid-install.json' | ConvertFrom-Json).cliVersion | Should -Be '0.9.0'
     }
 
@@ -402,6 +470,174 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
     }
 
+    It 'says the new CLI is installed and the board task is disabled when the skills step fails' {
+      $env:STUB_STOP_PRINTS = $script:Stopped
+      $env:STUB_SKILLS_FAIL = 'the skills step said why'
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match 'braid skills install exited 4: the skills step said why'
+      $result.Text | Should -Match "the new braid CLI is installed; the board task is disabled and will not start by itself.*$([regex]::Escape($script:ByHand))"
+      $result.Text | Should -Not -Match 'SkipCli'
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match 'service (start|restart)|^schtasks' }).Count | Should -Be 0
+      Test-Path -LiteralPath $script:TargetA | Should -BeFalse
+    }
+
+    It 'says to run without -SkipCli and changes nothing when the installed braid <Case>' -ForEach @(
+      @{ Case = 'has no skills command'; Prints = 'error: unknown command: skills' }
+      @{ Case = 'has skills install without --from'; Prints = 'error: usage: braid skills install [--target <folder>] [--force]' }
+    ) {
+      (Invoke-Install).Code | Should -Be 0
+      Write-RepoFile '.agents/skills/braid-demo/SKILL.md' "v2`n"
+      Invoke-RepoGit @('commit', '-q', '-am', 'v2')
+      $env:STUB_SKILLS_FAIL = $Prints
+      $result = Invoke-Install -Extra $script:Stubs
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match "^install-skills: braid skills install exited 4: $([regex]::Escape($Prints)); with -SkipCli .*run without -SkipCli$"
+      Get-Installed $script:TargetA 'braid-demo/SKILL.md' | Should -Be "v1`n"
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -notmatch '^braid skills install ' }).Count | Should -Be 0
+    }
+
+    It 'refuses a ref whose braid has no skills install --from before anything changes: <Case>' -ForEach @(
+      @{ Case = 'no skills command'; Source = $null }
+      @{ Case = 'skills install without --from'; Source = "arg === `"--target`"`n" }
+    ) {
+      (Invoke-Install -Cli -Extra $script:Stubs).Code | Should -Be 0
+      Remove-Item -LiteralPath $script:StubLog
+      Write-RepoFile '.agents/skills/braid-demo/SKILL.md' "old`n"
+      if ($Source) { Write-RepoFile 'src/commands/skills.ts' $Source } else { Invoke-RepoGit @('rm', '-q', 'src/commands/skills.ts') }
+      Invoke-RepoGit @('commit', '-q', '-am', 'an old ref')
+      $commit = (& git -C $script:Repo rev-parse HEAD).Trim()
+
+      $env:STUB_STOP_PRINTS = $script:Stopped
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match "^install-skills: origin/main \($($commit.Substring(0, 7))\) is too old for this script .*nothing was changed\. Check that commit out and run its own scripts/Install-Skills\.ps1 -Ref $commit$"
+      # Neither npm nor braid nor schtasks ran: the board task and the CLI are as they were.
+      Test-Path -LiteralPath $script:StubLog | Should -BeFalse
+      foreach ($root in @($script:TargetA, $script:TargetB)) { Get-Installed $root 'braid-demo/SKILL.md' | Should -Be "v1`n" }
+    }
+
+    It 'says nothing about a board when there is no board task' {
+      $env:STUB_STOP_CODE = '1'
+      $env:STUB_STOP_PRINTS = 'braid is not installed'
+      $env:STUB_NO_TASK = '1'
+      $env:STUB_FAIL = 'ci'
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match 'npm ci exited 3: npm said why'
+      $result.Text | Should -Not -Match 'board|not installed'
+    }
+
+    It 'installs the skills of the ref, not those of an earlier install or of the braid that copies them' {
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Be 0 -Because $result.Text
+      Write-RepoFile '.agents/skills/braid-demo/SKILL.md' "v2`n"
+      Write-RepoFile '.agents/skills/braid-demo/new.md' "new`n"
+      Invoke-RepoGit @('rm', '-q', '.agents/skills/braid-demo/assets/t.md')
+      Invoke-RepoGit @('add', '-A')
+      Invoke-RepoGit @('commit', '-q', '-m', 'v2')
+      $commit = (& git -C $script:Repo rev-parse HEAD).Trim()
+
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Be 0 -Because $result.Text
+      $result.Text | Should -Match "skills from $($commit.Substring(0, 7)) \(origin/main\):"
+      foreach ($root in @($script:TargetA, $script:TargetB)) {
+        @(Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object { [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/') } | Sort-Object) |
+          Should -Be @(@('braid/.braid-install.json', 'braid/SKILL.md', 'braid-demo/.braid-install.json', 'braid-demo/new.md', 'braid-demo/SKILL.md') | Sort-Object)
+        Get-Installed $root 'braid/SKILL.md' | Should -Be "coordinator`n"
+        Get-Installed $root 'braid-demo/SKILL.md' | Should -Be "v2`n"
+        (Get-Installed $root 'braid-demo/.braid-install.json' | ConvertFrom-Json).commit | Should -Be $commit
+      }
+    }
+
+    # 0100/E: the script at $before still copied the skills itself. Both scripts install this checkout's HEAD into a scratch
+    # home of their own, seeded alike; the homes must then hold the same folders, bytes and stamps, but for the stamps' time.
+    # Remove it when the script is meant to install something else than it did then.
+    It 'leaves the same home as the script that copied the skills itself, <Case>' -ForEach @(
+      @{ Case = 'with the CLI'; WithCli = $true }
+      @{ Case = 'with -SkipCli'; WithCli = $false }
+    ) {
+      $before = '428c2fc4c20857053437664a44cdcadefc1f4087'
+      $oldScript = Join-Path $TestDrive 'Install-Skills.before.ps1'
+      & git -C $script:RealRoot cat-file blob "${before}:scripts/Install-Skills.ps1" > $oldScript 2> $null
+      if ($LASTEXITCODE -ne 0) {
+        # The release workflow checks out one commit; CI on a pull request has the history and compares.
+        if ((& git -C $script:RealRoot rev-parse --is-shallow-repository) -ne 'true') { throw "commit $before is not in this clone, which is not shallow" }
+        Set-ItResult -Skipped -Because "this clone is shallow and has no commit $before, whose script is compared"
+        return
+      }
+      Get-Content -LiteralPath $oldScript -Raw | Should -Match 'Copy-Item .+ -Destination \$staging'
+
+      # What pwsh itself writes into a home, different in each run: its startup profile, its module analysis cache (on a
+      # timer) and its telemetry id. These names in its cache folder are left out, and nothing else.
+      $cache = if ($IsWindows) { 'AppData/Local/Microsoft/PowerShell' } else { '.cache/powershell' }
+      $ownFile = "^$([regex]::Escape($cache))/(StartupProfileData-[A-Za-z]+|ModuleAnalysisCache(-[0-9A-Fa-f]+)?|telemetry\.uuid)$"
+      function Get-HomeState {
+        param([string]$Root)
+        foreach ($item in Get-ChildItem -LiteralPath $Root -Recurse -Force) {
+          $name = [System.IO.Path]::GetRelativePath($Root, $item.FullName).Replace('\', '/')
+          if ($item.PSIsContainer) { "$name/"; continue }
+          if ($name -cmatch $ownFile) { continue }
+          $bytes = [System.IO.File]::ReadAllBytes($item.FullName)
+          $text = [System.Text.Encoding]::Latin1.GetString($bytes)
+          if ($item.Name -eq '.braid-install.json') {
+            # Only a time written by this run is left out, so a stamp without one differs.
+            $text = $text -replace '"installedAt": "20\d\d-\d\d-\d\dT[\d:.]+Z"', '"installedAt": "now"'
+          }
+          "$name $([Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::Latin1.GetBytes($text))))"
+        }
+      }
+
+      $env:STUB_BRAID_PRINTS = "braid $((& git -C $script:RealRoot show HEAD:package.json | Out-String | ConvertFrom-Json).version)"
+      $kept = @{}; foreach ($name in @('HOME', 'USERPROFILE', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
+      $states = foreach ($installer in @($oldScript, $script:Installer)) {
+        $scratch = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        foreach ($seed in @(
+            @('.claude/skills/braid/gone.md', 'an older file'), @('.claude/skills/braid/.braid-install.json', '{}'),
+            @('.claude/skills/braid-old/SKILL.md', 'left the ref'), @('.claude/skills/braid-old/.braid-install.json', '{}'),
+            @('.claude/skills/braid-mine/SKILL.md', 'not stamped'), @('.cursor/skills/other/SKILL.md', 'another skill'))) {
+          $path = Join-Path $scratch $seed[0]
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+          [System.IO.File]::WriteAllText($path, $seed[1])
+        }
+        try {
+          $env:HOME = $scratch; $env:USERPROFILE = $scratch
+          # The scratch home has no Git settings, so the checkout is named safe here.
+          $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'safe.directory'; $env:GIT_CONFIG_VALUE_0 = '*'
+          $arguments = @('-NoProfile', '-File', $installer, '-RepositoryRoot', $script:RealRoot, '-Ref', 'HEAD') + $script:Stubs
+          if (-not $WithCli) { $arguments += '-SkipCli' }
+          $output = @(& pwsh @arguments 2>&1 | ForEach-Object { "$_" })
+          $code = $LASTEXITCODE
+        } finally {
+          foreach ($name in $kept.Keys) { [Environment]::SetEnvironmentVariable($name, $kept[$name]) }
+        }
+        $code | Should -Be 0 -Because ($output -join "`n")
+        [pscustomobject]@{ Root = $scratch; Lines = @(Get-HomeState $scratch | Sort-Object) }
+      }
+      $then, $now = $states
+      foreach ($folder in @('.cursor/skills', '.codex/skills', '.claude/skills', '.gemini/config/skills', '.gemini/antigravity/skills', '.gemini/skills', '.braid/skills')) {
+        @($then.Lines -like "$folder/braid-worker/SKILL.md *").Count | Should -Be 1 -Because "the old script installed into $folder"
+      }
+      # Every difference is named, not only the first.
+      @(Compare-Object $then.Lines $now.Lines | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join "`n" | Should -BeNullOrEmpty
+      Write-Host "compared $($then.Lines.Count) files and folders of the script at $($before.Substring(0, 7)) with this one's, ${Case}: equal"
+
+      # The comparison sees another file in pwsh's cache folder, one changed byte and one changed stamp field.
+      $extra = Join-Path $now.Root "$cache/StartupProfileData-NonInteractive.txt"
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $extra) | Out-Null
+      [System.IO.File]::WriteAllText($extra, 'extra')
+      @(Get-HomeState $now.Root) -like "$cache/StartupProfileData-NonInteractive.txt *" | Should -Not -BeNullOrEmpty
+      Remove-Item -LiteralPath $extra
+      $whole = @(Get-HomeState $now.Root)
+      foreach ($file in @('.claude/skills/braid/SKILL.md', '.claude/skills/braid/.braid-install.json')) {
+        $path = Join-Path $now.Root $file
+        $text = [System.IO.File]::ReadAllText($path)
+        [System.IO.File]::WriteAllText($path, $text.Replace($(if ($file -like '*.json') { '"HEAD"' } else { 'braid' }), 'changed'))
+        @(Compare-Object $whole @(Get-HomeState $now.Root)).Count | Should -Be 2 -Because "$file changed"
+        [System.IO.File]::WriteAllText($path, $text)
+      }
+    }
+
     It 'says the board is still running when a braid without stop never stopped it' {
       $env:STUB_STOP_CODE = '1'
       $env:STUB_STOP_PRINTS = $script:Unknown
@@ -420,32 +656,6 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'could not stop the board task: .*port 8765 is still held'
       $result.Text | Should -Match 'the board task is disabled and will not start by itself'
-    }
-
-    It 'installs a ref without stop and start as before: install, then restart' {
-      $env:STUB_STOP_CODE = '1'
-      $env:STUB_STOP_PRINTS = $script:Unknown
-      $env:STUB_BUILT_CODE = '1'
-      $env:STUB_BUILT_PRINTS = $script:Unknown
-      $env:STUB_START_CODE = '1'
-      $env:STUB_START_PRINTS = $script:Unknown
-      $result = Invoke-Install -Cli -Extra $script:Stubs
-      $result.Code | Should -Be 0 -Because $result.Text
-      $log = @(Get-Content -LiteralPath $script:StubLog)
-      @($log | Where-Object { $_ -match '^npm install -g ' }).Count | Should -Be 1
-      $log[-1] | Should -Be 'braid board service restart --if-installed'
-      @($log | Where-Object { $_ -match '^schtasks' }).Count | Should -Be 0
-    }
-
-    It 'enables a disabled task before restarting it when a rollback installs a braid without start' {
-      $env:STUB_STOP_PRINTS = $script:Stopped
-      $env:STUB_START_CODE = '1'
-      $env:STUB_START_PRINTS = $script:Unknown
-      $result = Invoke-Install -Cli -Extra $script:Stubs
-      $result.Code | Should -Be 0 -Because $result.Text
-      $log = @(Get-Content -LiteralPath $script:StubLog)
-      $log[-2] | Should -Be 'schtasks /change /tn braid board /enable'
-      $log[-1] | Should -Be 'braid board service restart --if-installed'
     }
 
     It 'stops the board with the built braid before the global install when the installed one cannot' {
@@ -707,10 +917,11 @@ exit 0
       $result.Text | Should -Match 'no package.json'
     }
 
-    It 'leaves npm and braid alone with -SkipCli and records no CLI version' {
+    It 'runs no npm with -SkipCli, only the installed braid''s skills install, and records no CLI version' {
       $result = Invoke-Install -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
       $result.Code | Should -Be 0 -Because $result.Text
-      Test-Path -LiteralPath $script:StubLog | Should -BeFalse
+      @(Get-Content -LiteralPath $script:StubLog).Count | Should -Be 1
+      Get-Content -LiteralPath $script:StubLog | Should -Match '^braid skills install --from '
       (Get-Installed $script:TargetA 'braid/.braid-install.json' | ConvertFrom-Json).PSObject.Properties.Name | Should -Not -Contain 'cliVersion'
     }
   }
