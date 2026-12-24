@@ -1,5 +1,7 @@
 // What BRAID.md's front matter must hold, said once for `braid init`, `braid check` and the "not ready" lines (0100/B):
-// the required keys, and the `<…>` placeholders the packaged template leaves where init knows no value.
+// the required keys, and the `<…>` placeholders left where a value isn't filled in. Another `<…>` inside a value is part of a
+// command, such as `--filter <name>` (0100/G).
+import { readFileSync } from "node:fs";
 import type { WorkingFiles } from "./store.js";
 
 /** The front matter keys a project's BRAID.md must have. */
@@ -27,10 +29,47 @@ function uncommented(value: string): string {
   return quoted === undefined ? value.replace(/(^|\s)#.*$/, "") : quoted + value.slice(quoted.length).replace(/\s#.*$/, "");
 }
 
-/** `<…>` with no space just inside, so a shell's `< in >` isn't one. */
-const PLACEHOLDER = /<(?![\s=<])[^<>]+(?<!\s)>/;
+/** Each outermost `<…>`: the template's `merge-gate` text holds `<pr>` and `<sha>` of its own. */
+function bracketed(text: string): string[] {
+  const found: string[] = [];
+  const open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "<") {
+      open.push(i);
+    } else if (text[i] === ">") {
+      const start = open.pop();
+      if (start !== undefined && open.length === 0) {
+        found.push(text.slice(start, i + 1));
+      }
+    }
+  }
+  return found;
+}
 
-/** The dotted keys whose value still holds a `<…>`, in the file's order. `<pr>` and `<sha>` in `merge-gate` are real values. */
+let written: readonly string[] | undefined;
+
+/** The `<…>` texts the packaged template writes in its front matter; read from the template, so a new one counts too. */
+function templateTexts(): readonly string[] {
+  written ??= bracketed(frontOf(readFileSync(new URL("../../.agents/skills/braid/assets/braid-md.md", import.meta.url), "utf8")) ?? "");
+  return written;
+}
+
+const unquoted = (text: string): string => text.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+
+/**
+ * Whether a value, or an item of its `[…]` list, is nothing but one `<…>`; in `models`, what follows the `;` doesn't count.
+ * No space just inside, so a shell's `< in >` isn't one.
+ */
+function onlyPlaceholder(value: string, model: boolean): boolean {
+  let text = unquoted(value);
+  if (model) {
+    text = unquoted(text.split(/;(?![^<>]*>)/)[0] ?? "");
+  }
+  const items = /^\[(.*)\]$/.exec(text)?.[1]?.split(/,(?![^<>]*>)/) ?? [text];
+  return items.map(unquoted).some((item) => /^<(?![\s=<]).+(?<!\s)>$/.test(item) && bracketed(item)[0] === item);
+}
+
+/** The dotted keys whose value is still a placeholder, or holds one of the template's, in the file's order. */
 export function placeholders(front: string): string[] {
   const path: { indent: number; key: string }[] = [];
   const left = new Set<string>();
@@ -39,7 +78,7 @@ export function placeholders(front: string): string[] {
       continue;
     }
     const m = /^([ \t]*)([\w-]+):(?:[ \t]+(.*)|[ \t]*)$/.exec(line);
-    let value = line;
+    let value = line.replace(/^\s*-\s+/, "");
     if (m !== null) {
       const indent = (m[1] ?? "").length;
       while (path.length > 0 && (path[path.length - 1]?.indent ?? 0) >= indent) {
@@ -49,11 +88,8 @@ export function placeholders(front: string): string[] {
       value = m[3] ?? "";
     }
     const key = path.map((p) => p.key).join(".");
-    let text = uncommented(value);
-    if (key === "merge-gate") {
-      text = text.replace(/<(pr|sha)>/g, "$1");
-    }
-    if (PLACEHOLDER.test(text)) {
+    const text = uncommented(value);
+    if (onlyPlaceholder(text, key.startsWith("models.")) || templateTexts().some((t) => text.includes(t))) {
       left.add(key);
     }
   }

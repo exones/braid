@@ -37,9 +37,15 @@ Expected size: about 60 lines in 4 files.
   Proof: a test with exactly these lines, which fails before the change; CI.
 - [ ] Every placeholder the packaged template writes is still refused by name
   Proof: a test that reads the packaged template and leaves one placeholder in at a time, so a new form in the template is covered too; CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes, and CI is green on the final code
   Proof: the gate's output in report.md's Verified section and the CI run linked there.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `placeholders()`: a value or list item that is only one `<…>`, or a text of the packaged template (read from it) anywhere; drop the `merge-gate` exception.
+2. Tests in test/init-models.test.ts: the three command lines, and one template placeholder at a time.
+3. Update the help text, docs and decisions; type check; PR.

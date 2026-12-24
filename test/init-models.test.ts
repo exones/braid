@@ -19,6 +19,8 @@ const { memoryStore }: any = await load("../../dist/t3/secret.js");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { readModelLines }: any = await load("../../dist/braids/limits.js");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const { frontOf, placeholders }: any = await load("../../dist/braids/braid-md.js");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { readiness }: any = await load("../../dist/braids/readiness.js");
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -272,12 +274,50 @@ test("braid check: with braids/, BRAID.md and each required key must be there; a
     ['merge-gate: "<optional: for example python gate.py --pr <pr> --sha <sha>>"', "merge-gate"],
     ['review-bots: "<optional: review bots>"', "review-bots"],
     ["docs:\n  internal:\n    - <docs for its developers>", "docs.internal"],
-    ["run: npm start -- <port>", "run"],
+    ['ci:\n  checks: [build, "<another check>"]', "ci.checks"],
+    ['run: "<how to start the app>"', "run"],
+    ["models:\n  reviewer: <a model>; skill braid-reviewer\nother:", "models.reviewer"],
   ] as const) {
     put(root, "BRAID.md", COMPLETE.replace("models:", `${line}\nmodels:`));
     const r = braid(root, "check");
     assert.equal(r.status, 2, key);
     assert.ok(r.stderr.includes(`placeholders left: ${key};`), r.stderr);
+  }
+});
+
+// Lines from a real project's BRAID.md: the `<…>` in them is filled in by the agent that runs the command (0100/G).
+const COMMANDS = [
+  'test: "dotnet test src/App.sln --filter <name>"',
+  'run: "dotnet run; live checks: pwsh scripts/check.ps1 <flow>, see docs/development.md"',
+  "run: npm start -- <port>",
+];
+
+test("a <name> inside a command is no placeholder, for braid check and braid init", async () => {
+  for (const line of COMMANDS) {
+    const root = repo();
+    mkdirSync(join(root, "braids"));
+    put(root, "BRAID.md", COMPLETE.replace("models:", `${line}\nmodels:`));
+    const r = braid(root, "check");
+    assert.equal(r.status, 0, `${line}: ${r.stderr}`);
+    const { out } = await init(root, t3([alpha]));
+    assert.doesNotMatch(out, /Still to fill in|fill in or delete the line/, line);
+  }
+});
+
+test("every placeholder the packaged template writes is refused by name, alone and inside a command", () => {
+  const template = readFileSync(new URL("../.agents/skills/braid/assets/braid-md.md", import.meta.url), "utf8");
+  const front: string = frontOf(template);
+  // One level of nesting: the merge-gate text holds <pr> and <sha>.
+  const found = [...front.matchAll(/<(?:[^<>]|<[^<>]*>)+>/g)];
+  assert.ok(found.length > 15, `the template's placeholders: ${found.length}`);
+  for (const one of found) {
+    let n = 0;
+    const only = front.replace(/<(?:[^<>]|<[^<>]*>)+>/g, (text) => (n++ === found.indexOf(one) ? text : "x"));
+    const key = [...front.slice(0, one.index).concat(one[0]).matchAll(/^[ \t]*([\w-]+):/gm)].at(-1)?.[1] ?? "";
+    const left: string[] = placeholders(only);
+    assert.equal(left.length, 1, one[0]);
+    assert.ok(left[0]?.split(".").includes(key), `${one[0]}: ${left[0]}`);
+    assert.deepEqual(placeholders(`run: make ${one[0]} now`), ["run"], one[0]);
   }
 });
 
