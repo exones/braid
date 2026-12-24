@@ -8,8 +8,6 @@ export interface GitOut {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
-  /** Killed at its time limit. */
-  readonly timedOut?: boolean;
 }
 
 /** Told of every `git` process started here (its arguments), for tests. */
@@ -109,7 +107,7 @@ async function inTurn<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Runs `git` in `root` without blocking; never rejects. `input` goes to its standard input. */
-export function gitAsync(root: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string, timeout = 60_000): Promise<GitOut> {
+export function gitAsync(root: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitOut> {
   if (!READ_ONLY.has(args[0] ?? "")) {
     writes += 1;
   }
@@ -122,9 +120,9 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
           runProcess(
             "git",
             [...CONFIG, ...args],
-            { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
+            { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
             input,
-            (error, stdout, stderr) => done({ status: error === null ? 0 : typeof error.code === "number" ? error.code : null, stdout, stderr, ...(error?.killed === true ? { timedOut: true } : {}) }),
+            (error, stdout, stderr) => done({ status: error === null ? 0 : typeof error.code === "number" ? error.code : null, stdout, stderr }),
           );
         }),
     ),

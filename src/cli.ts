@@ -178,7 +178,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     case "inbox":
       return (await import("./commands/inbox.js")).inboxCommand(root, args);
     case "ask": {
-      const out = (await import("./commands/requests.js")).askCommand(root, args, { say: (text) => void process.stdout.write(text) });
+      const out = (await import("./commands/requests.js")).askCommand(root, args);
       // 0162/B: a wait on another braid and a timed wait are braid wait now; the old forms still work and name it.
       const note = (await import("./commands/waitfor.js")).oldAskWait(args);
       return note === null ? out : { stdout: out, stderr: `${note}\n` };

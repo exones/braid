@@ -295,19 +295,6 @@ function doneChange(id: string, pr: number, w: DoneWrite): (view: BranchView) =>
 }
 
 /**
- * A merged strand's `accepted` and `done` as one change of its lifecycle file (0097/N), for the write that also closes its requests:
- * `accepted` null when it is recorded already; `done` as `recordDone` would judge it. No files when neither is due; `done`: whether it is written.
- */
-export function acceptedDoneChange(view: BranchView, id: string, accepted: LifeEvent | null, pr: number, w: DoneWrite): { readonly files: Map<string, string>; readonly done: boolean } {
-  const path = lifecyclePath(id);
-  const text = view.read(path);
-  const old = (text === null ? null : parseLifecycle(path, text))?.events ?? [];
-  const events = accepted === null ? old : [...old, accepted];
-  const due = doneChange(id, pr, w)({ ...view, read: (p) => (p === path ? serialiseLifecycle({ id, events }) : view.read(p)) }).files;
-  return due.size > 0 ? { files: new Map(due), done: true } : { files: new Map(accepted === null ? [] : [[path, serialiseLifecycle({ id, events })]]), done: false };
-}
-
-/**
  * Records that the item is Done from its merged PR #`pr` (0174/A), one call that checks and writes under the record's
  * lock: a record that carries Done already, or whose last move stands against it (`doneBlocked`), is left alone
  * (`commit` null). The caller has checked that the merge counts (`countedMerge`).

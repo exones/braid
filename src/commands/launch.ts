@@ -22,7 +22,6 @@ import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import { t3Note, type T3Runner } from "../board/t3.js";
-import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { askPace, recordPaceChild } from "../pace/launch.js";
@@ -51,8 +50,6 @@ export interface LaunchOptions {
   readonly src?: Sources;
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
-  /** The stored T3 sign-in for `--child`; unset: the stored one with the real `t3`, none with a test's runner. */
-  readonly signIn?: SignIn | null;
   /** Where `trace.json` is read (default `~/.braid`). */
   readonly traceHome?: string;
   /** Where the machine thresholds, `pace.json` and the acting leases are read (default `~/.braid`). */
@@ -90,7 +87,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError("braid launch --role sprinter --child needs --thread <the PM's thread id> (the cap counts by it); nothing was recorded");
     }
     const childId = itemId(root, positionals[0], "braid launch");
-    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(opts.signIn === undefined ? {} : { signIn: opts.signIn }), ...(pmThread === undefined ? {} : { pmThread }) });
+    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) });
     recordThread(() => launchedRow(root, childId, child, role as ChildRole, (opts.now ?? (() => new Date()))()), opts.traceHome);
     if (role === "worker" || role === "review") {
       recordPaceChild(childId, role === "worker" ? "worker" : "reviewer", child, (opts.now ?? (() => new Date()))(), opts.home ?? opts.traceHome);
