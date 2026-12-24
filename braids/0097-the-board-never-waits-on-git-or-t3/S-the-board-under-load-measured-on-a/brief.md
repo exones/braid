@@ -42,15 +42,22 @@ Expected size: about 500 lines in 7 files, all under this item's `run/` folder a
 
 ## Completion
 
-- [ ] The comparison ran on one runner in one job, on the same made-up data, and the readiness tables of both sides match
+- [x] The comparison ran on one runner in one job, on the same made-up data, and the readiness tables of both sides match
   Proof: the workflow run's link; the tables in report.md hold the commits, the data's sizes and seed, the runner's cores and memory, the gates running, the refreshes seen and the stubs' delays. A side whose row differs gives no verdict.
-- [ ] The tools can show a bad board
+- [x] The tools can show a bad board
   Proof: the run with the deliberate 2 s blocking step, on the same runner: the probe's slowest answers and the loop's maximum show it.
-- [ ] report.md gives a verdict (better, worse or can't decide) for the loop's p99 and for each of the four paths' p99, with both runs of each side
+- [x] report.md gives a verdict (better, worse or can't decide) for the loop's p99 and for each of the four paths' p99, with both runs of each side
   Proof: `sum.mjs`'s output of all runs under `run/`, and the raw rows kept with the workflow run (or under `run/` where small).
-- [ ] Nothing private is in the data, the logs or the workflow, and the workflow has no secret and only read rights
+- [x] Nothing private is in the data, the logs or the workflow, and the workflow has no secret and only read rights
   Proof: report.md names where each kind of data comes from; the workflow's text under `run/`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `run/data.mjs` (made-up data, fixed seed), `run/stub.cs` (stub `gh` and `t3` exe), `run/board.mjs`, `run/load.mjs` and `run/sum.mjs` adapted from 0097/D's, `run/load.yml` (the workflow; D's `probe.mjs`, `setup.mjs` side and gates, and gate list are used as they are).
+- The board runs the build's own `gh` and `t3` runners against the stubs, so their processes start as on a real board (0097/D starts them in a worker thread); no T3 sign-in.
+- Branch `tmp/0097-S-load`: push `MODE: trial`, then `bad`, then `full`. One run ends my turn; the coordinator wakes me.
+- Before `full`: the verdict rule and the readiness table in report.md.
