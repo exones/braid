@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-24T07:19:08.232Z",
       "reason": "the live check of #706 runs at ac4742ea"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T06:01:00.117Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #706 at ac4742ea06c7030286f2a3f6c9361f68a5bf5665 · the hourly clean is off by default; a small fix follows (an example line clean-sweep: on in BRAID.md would turn it on)"
     }
   ]
 }
