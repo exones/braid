@@ -140,6 +140,7 @@ test("a BRAID.md with either form still loads: braid check is clean, braid limit
     const h = fresh("home");
     const env = { ...process.env, HOME: h, USERPROFILE: h };
     mkdirSync(join(root, "braids"), { recursive: true });
+    writeFileSync(join(root, "BRAID.md"), `---\ngate: x\nmain: main\nci: none\n${MODELS}\n${limits}\n---\n`);
     spawnSync("git", ["init", "-q", "-b", "main"], { cwd: root });
     const check = spawnSync(process.execPath, [cli, "check"], { cwd: root, encoding: "utf8", env });
     assert.equal(check.status, 0, `${name}: ${check.stdout}${check.stderr}`);

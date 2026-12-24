@@ -1,6 +1,6 @@
 // `braid launch <id> --role worker|review|research`: what a coordinator does before `delegate_task`, in one call: the limits check
 // for the role's model, a worker's branch (no worktree), and the `delegate_task` input printed as JSON. With `--child <thread id>` it
-// records the child `delegate_task` returned. It prints; it never calls T3 to launch.
+// records the child `delegate_task` returned. It prints and launches nothing through T3: it only asks `t3` for its version (0100/D).
 import { finished } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
@@ -59,6 +59,8 @@ export interface LaunchOptions {
   readonly home?: string;
   /** Whether a lease holder's pid runs (tests). */
   readonly alive?: (pid: number) => boolean;
+  /** Why nothing may start here (`braid doctor`'s quick checks); none when absent. */
+  readonly preflight?: (root: string) => Promise<readonly string[]>;
 }
 
 export interface LaunchResult {
@@ -121,6 +123,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     if (refusal !== null) {
       throw new UsageError(refusal);
     }
+  }
+  const refused = (await opts.preflight?.(root)) ?? [];
+  if (refused.length > 0) {
+    throw new UsageError(`braid launch: ${refused.join("; ")}; nothing was started (braid doctor checks the rest)`);
   }
   const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
 

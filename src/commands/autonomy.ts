@@ -1,7 +1,7 @@
 // `braid autonomy <number>` and `braid autonomy --list`: which preset a braid runs on and its text.
 // It reads as the base of the item's PR has it (`judgedPreset`). Agents read a preset only through this
 // command, so the shipped ones need no copy in the skills.
-import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDefault, resolvePreset } from "../braids/autonomy.js";
+import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, PRESET_NAME, projectDefault, resolvePreset } from "../braids/autonomy.js";
 import type { Brief } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
@@ -11,7 +11,19 @@ import { refNamesByFiles } from "../braids/repo.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { mainBranch } from "./start.js";
 
-const USAGE = "usage: braid autonomy <id>  (a braid or strand id like 0008 or 0008/A), or braid autonomy --list";
+const USAGE = "usage: braid autonomy <id>  (a braid or strand id like 0008 or 0008/A), braid autonomy <preset>, or braid autonomy --list";
+
+/** A preset shown by its name, as this checkout has it: it needs no braid, so a user can read one before the first. */
+function show(root: string, name: string): string {
+  const presets = availablePresets(root);
+  const source = presets.get(name);
+  if (source === undefined) {
+    throw new UsageError(`no autonomy preset ${name}; available here: ${[...presets.keys()].join(", ")}`);
+  }
+  parsePreset(source.text, source.from === "shipped" ? `shipped preset ${name}` : source.from, name);
+  const textFrom = source.from === "shipped" ? "shipped with braid" : SHIPPED_PRESETS.has(name) ? `${source.from} (replaces the shipped one)` : source.from;
+  return `Preset: ${name}\nText from: ${textFrom}\n\n${normal(source.text)}\n`;
+}
 
 function list(root: string): string {
   const fallback = projectDefault(root) ?? DEFAULT_PRESET;
@@ -47,6 +59,10 @@ export function autonomyCommand(root: string, args: readonly string[], now: Date
   }
   if (args.length !== 1 || (args[0] ?? "").startsWith("-")) {
     throw new UsageError(USAGE);
+  }
+  // An id starts with its number; a preset's name starting with a letter can't be one.
+  if (PRESET_NAME.test(args[0] ?? "") && /^[a-z]/.test(args[0] ?? "")) {
+    return show(root, args[0] ?? "");
   }
   const id = normaliseId(args[0] ?? "");
   const number = id.slice(0, 4);

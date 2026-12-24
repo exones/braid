@@ -1,6 +1,7 @@
 // Is a folder a working braid project? One function says what is wrong and what to do, so the board and
 // `braid status` can tell an empty board from a project that isn't set up. Nothing is stored: it is computed at each read.
 import type { Github } from "../board/github.js";
+import { braidMdProblems } from "./braid-md.js";
 import { checkBraids } from "./check.js";
 import { fsTree, type WorkingFiles } from "./store.js";
 import { readWorkingTree } from "./worktree.js";
@@ -16,19 +17,6 @@ export interface Problem {
   readonly reason: string;
   /** What to do about it. */
   readonly todo: string;
-}
-
-/** The front matter keys a project's BRAID.md must have. */
-export const REQUIRED_KEYS = ["gate", "main", "ci", "models"] as const;
-
-/** The top-level keys of BRAID.md's front matter, or why it can't be read. Nested keys (under `models:`) are not looked at. */
-function braidMdKeys(source: string): Set<string> | string {
-  const text = source.replace(/^\uFEFF/, "");
-  const front = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
-  if (front === undefined) {
-    return "its front matter (the --- block at the top) is missing or not closed";
-  }
-  return new Set([...front.matchAll(/^([a-z][a-z_]*):/gm)].map((m) => m[1] ?? ""));
 }
 
 /**
@@ -55,19 +43,10 @@ export function readiness(folder: string, github: Github | null, files: WorkingF
     }
   });
   attempt("braid-md", "BRAID.md", () => {
-    const md = files.exists("BRAID.md") ? files.read("BRAID.md") : null;
-    if (md === null) {
-      problems.push({ key: "braid-md", reason: "BRAID.md is missing", todo: `add BRAID.md with front matter ${REQUIRED_KEYS.join(", ")}` });
-      return;
-    }
-    const keys = braidMdKeys(md);
-    if (typeof keys === "string") {
-      problems.push({ key: "braid-md", reason: `BRAID.md is unreadable: ${keys}`, todo: "fix the front matter of BRAID.md" });
-      return;
-    }
-    const missing = REQUIRED_KEYS.filter((k) => !keys.has(k));
-    if (missing.length > 0) {
-      problems.push({ key: "braid-md", reason: `BRAID.md has no ${missing.join(", ")} in its front matter`, todo: `add ${missing.join(", ")} to BRAID.md` });
+    // One line: the first of BRAID.md's problems, the rest show once it is fixed.
+    const [first] = braidMdProblems(files, true);
+    if (first !== undefined) {
+      problems.push({ key: "braid-md", ...first });
     }
   });
   if (files.exists("braids")) {

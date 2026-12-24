@@ -174,7 +174,7 @@ test("a refresh inside the share window reads t3 once; fresh=1 reads again", asy
 
 test("without T3 the board still works and says so", async () => {
   const cases: [T3Run, RegExp][] = [
-    [() => Promise.resolve({ status: null, stdout: "", stderr: "", error: new Error("ENOENT") }), /not installed/],
+    [() => Promise.resolve({ status: null, stdout: "", stderr: "", error: new Error("ENOENT") }), /T3 Code isn't installed, or `t3` isn't on PATH/],
     [() => Promise.resolve({ status: 1, stdout: "", stderr: "connect ECONNREFUSED\nmore" }), /T3 is not running \(connect ECONNREFUSED\)/],
     [() => Promise.resolve({ status: 0, stdout: "nope", stderr: "" }), /unreadable/],
   ];

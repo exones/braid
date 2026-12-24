@@ -1,0 +1,214 @@
+# The path a stranger takes (0100/A): the packed braid installed on a clean machine without PowerShell, `braid skills install`,
+# `git init`, `braid init` and a first braid, on Windows, macOS and Linux. It is separate from ci.yml and its jobs are not among
+# BRAID.md's ci.checks. The action pins are those of ci.yml. The packed braid is built on 26 and walked on 26, and on Ubuntu
+# on 24 too.
+# `node floor` (0100/C): on a Node.js outside package.json's engines, every command stops with one line; on 24 it runs.
+name: First run
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['epics/**', 'braids/**']
+  pull_request:
+    paths-ignore: ['epics/**', 'braids/**']
+
+permissions:
+  contents: read
+
+jobs:
+  first-run:
+    name: first run (${{ matrix.os }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        # The empty value makes the entry below a job of its own: without it, GitHub adds `node` to the Ubuntu job on 26.
+        node: [""]
+        include:
+          - os: ubuntu-latest
+            node: "24"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          check-latest: true
+          cache: npm
+
+      - name: Pack braid
+        run: |
+          set -euxo pipefail
+          # --ignore-scripts: .npmrc refuses the macOS-only fsevents install script, and the build doesn't need it.
+          npm ci --ignore-scripts
+          npm run build
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Setup Node.js ${{ matrix.node }} for the walk
+        if: matrix.node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          package-manager-cache: false
+
+      - name: Walk the first run on a scratch home without PowerShell
+        run: |
+          set -euo pipefail
+          # Paths the shell uses, and the same in the form native programs read (they differ on Windows only).
+          native() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+          posix() { if command -v cygpath >/dev/null; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+          work="$(posix "$RUNNER_TEMP")/first run"
+          tarball="$(ls "$(posix "$RUNNER_TEMP")"/pack/*.tgz)"
+          mkdir -p "$work/home" "$work/npm" "$work/cache" "$work/my project"
+
+          # PATH without PowerShell: a folder that holds it is replaced by links to everything else in it (dropped on Windows).
+          clean=""
+          shadows=0
+          IFS=':' read -r -a dirs <<< "$PATH"
+          for dir in "${dirs[@]}"; do
+            if [ -e "$dir/pwsh" ] || [ -e "$dir/pwsh.exe" ] || [ -e "$dir/powershell.exe" ]; then
+              if command -v cygpath >/dev/null; then continue; fi
+              shadows=$((shadows + 1))
+              shadow="$work/path-$shadows"
+              mkdir -p "$shadow"
+              for file in "$dir"/*; do
+                case "${file##*/}" in pwsh | powershell) ;; *) ln -s "$file" "$shadow/" ;; esac
+              done
+              dir="$shadow"
+            fi
+            clean="${clean:+$clean:}$dir"
+          done
+          export PATH="$clean"
+          hash -r
+          if command -v pwsh || command -v powershell; then echo "PowerShell is still on PATH" >&2; exit 1; fi
+
+          export HOME="$work/home"
+          export USERPROFILE="$(native "$work/home")"
+          export APPDATA="$(native "$work/home/appdata")"
+          export LOCALAPPDATA="$(native "$work/home/localappdata")"
+          export XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share" XDG_STATE_HOME="$work/home/.local/state" XDG_CACHE_HOME="$work/home/.cache"
+          export npm_config_prefix="$(native "$work/npm")" npm_config_cache="$(native "$work/cache")"
+          if command -v cygpath >/dev/null; then bin="$work/npm"; else bin="$work/npm/bin"; fi
+          export PATH="$bin:$PATH"
+          echo "PATH=$PATH"
+          echo "HOME=$HOME"
+
+          node --version
+          set -x
+          # The settings folder an installed Claude Code leaves in the home folder.
+          mkdir "$HOME/.claude"
+          npm install -g "$(native "$tarball")"
+          command -v braid
+          braid --version
+          braid skills install
+          ls "$HOME/.claude/skills" "$HOME/.braid/skills"
+
+          cd "$work/my project"
+          git init -b main
+          braid init --yes --gate "node --version" --model "codex / gpt-6-luna / effort=low" | tee "$work/init.txt"
+          if grep "Still to fill in" "$work/init.txt"; then echo "init left values unfilled" >&2; exit 1; fi
+          cat BRAID.md AGENTS.md CLAUDE.md .gitignore
+          braid new "Say hello"
+          braid brief 0001 Goal --text "A file that says hello."
+          braid brief 0001 Completion --text=$'- [ ] hello.txt says hello\n  Proof: the file in the repository.'
+          braid check
+          braid status 0001 | tee "$work/status.txt"
+          # npm's other Windows launcher, the one cmd and PowerShell users get.
+          if command -v cygpath >/dev/null; then cmd //c braid.cmd status 0001; fi
+          set +x
+          # The board's and status's own word on whether the project is set up. GitHub is expected: no remote yet.
+          if grep '^not ready:' "$work/status.txt" | grep -v '^not ready: GitHub'; then
+            echo "the project is not ready" >&2
+            exit 1
+          fi
+          grep -q '^0001 ' "$work/status.txt"
+          # What a stranger hears on a clean machine (0100/D): no T3 and no GitHub sign-in yet, so doctor exits 1 and names both.
+          code=0
+          braid doctor > "$work/doctor.txt" || code=$?
+          cat "$work/doctor.txt"
+          test "$code" = 1
+          grep -q "T3 Code isn't installed" "$work/doctor.txt"
+          grep -q "gh auth login" "$work/doctor.txt"
+
+  node-floor:
+    name: node floor (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["18", "22", "24.21.0", "24"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          check-latest: true
+          cache: npm
+
+      - name: Pack braid
+        run: |
+          set -euxo pipefail
+          npm ci --ignore-scripts
+          npm run build
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          # The repository's package.json would turn npm caching on, with the old npm; nothing to cache here.
+          package-manager-cache: false
+
+      - name: ${{ matrix.node == '24' && 'The commands run' || 'Every command stops with one line' }}
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/home" npm_config_prefix="$RUNNER_TEMP/npm"
+          mkdir -p "$HOME"
+          # From outside the checkout: its .npmrc sets engine-strict, which a user's install doesn't.
+          cd "$RUNNER_TEMP"
+          npm install -g "$(ls "$RUNNER_TEMP"/pack/*.tgz)"
+          export PATH="$RUNNER_TEMP/npm/bin:$PATH"
+          node --version
+          # In the checkout, which is a braid project: before 0100/C `list` ran here.
+          cd "$GITHUB_WORKSPACE"
+          if [ "${{ matrix.node }}" = 24 ]; then
+            braid --version
+            braid list >"$RUNNER_TEMP/out"
+            head -n 5 "$RUNNER_TEMP/out"
+            exit 0
+          fi
+          expected="braid needs Node.js 24 (24.22.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download"
+          failed=0
+          for command in --version list board; do
+            code=0
+            # The time limit: a `board` that does start would serve until the job's own limit.
+            timeout 30 braid "$command" >"$RUNNER_TEMP/out" 2>"$RUNNER_TEMP/err" || code=$?
+            echo "braid $command: exit $code"
+            head -n 5 "$RUNNER_TEMP/out" "$RUNNER_TEMP/err"
+            if [ "$code" != 1 ] || [ -s "$RUNNER_TEMP/out" ] || [ "$(cat "$RUNNER_TEMP/err")" != "$expected" ]; then
+              echo "::error::braid $command did not stop with the one line"
+              failed=1
+            fi
+          done
+          exit $failed
