@@ -843,7 +843,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     }
     const raced = lostRace(pushed.stdout, local(b));
     // Whatever the push answered, or didn't, the commit may be on origin: look before it is made again or called failed.
-    const looked: FetchResult = yield* fetchForWriteG(b);
+    const looked: FetchResult = raced ? yield* fetchForWriteG(b) : { state: "present" };
     if (looked.state === "offline") {
       const unsure = !raced && (cutOff(pushed) || BROKEN.test(pushed.stderr));
       if (options.mustPush === true && looked.reached === true && !unsure) {
