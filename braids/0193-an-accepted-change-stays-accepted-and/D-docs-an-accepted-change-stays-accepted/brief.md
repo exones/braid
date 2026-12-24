@@ -3,7 +3,7 @@ id: '0193/D'
 title: "Docs: An accepted change stays accepted, and squash merges work"
 status: Planned
 labels: ["kind:task", "tier:L", "ask:process"]
-dependencies: ['0193/A', '0193/B', '0193/C']
+dependencies: ['0193/A', '0193/B', '0193/C', '0193/E']
 order: 40
 ---
 
@@ -15,7 +15,7 @@ Expected size: about 70 lines in 7 files.
 
 ## Start here
 
-- `git diff origin/main...HEAD` on the braid branch, from its first strand, and the reports of 0193/A, 0193/B and 0193/C.
+- `git diff origin/main...HEAD` on the braid branch, from its first strand, and the reports of 0193/A, 0193/B, 0193/C and 0193/E.
 
 ## Change
 
