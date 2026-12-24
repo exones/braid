@@ -28,6 +28,12 @@
       "by": "pm",
       "text": "2026-12-24T06:14:59.577Z",
       "reason": "the user chooses the form in the morning; the PM looks at the mockups first and brings them with the 07:00 recap"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T06:01:10.964Z",
+      "by": "pm",
+      "text": "the PM saw both forms rendered and recommends A, the sentence: it says whose messages they are"
     }
   ]
 }
