@@ -1,0 +1,25 @@
+{
+  "code": "q-5l6h",
+  "item": "0100",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Programme pm/autonomous-dev-machine, braid 0100 (braid init and braid skills install). Strand 0100/E (One skills installer, and the skills name the new commands) is merged into the braid branch; its coordinator's context is over the limit for a strand border. The hand-off is committed on the braid branch (3a73523d6). A fresh coordinator session continues from it: next is 0100/G (A command with a <name> in BRAID.md is no placeholder), then 0100/D (braid doctor and the checks before a start) once PR 706 is in main, then the docs strand 0100/F. Nothing runs until the fresh session starts.",
+  "options": [
+    "A: start the fresh session",
+    "B: wait"
+  ],
+  "words": "funny puppy",
+  "by": "coordinator",
+  "thread": "mcp:fcd959b7-d17f-418f-bf87-f64d6ffe9fb1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T05:28:37.713Z",
+      "by": "coordinator"
+    }
+  ]
+}
