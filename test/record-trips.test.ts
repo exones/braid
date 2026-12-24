@@ -27,6 +27,9 @@ const G: any = await load("../dist/braids/gitio.js");
 const life: any = await load("../dist/braids/lifecycle.js");
 const Cmd: any = await load("../dist/commands/requests.js");
 const Queue: any = await load("../dist/commands/queue.js");
+const Holds: any = await load("../dist/braids/holds.js");
+const Pauses: any = await load("../dist/commands/pauses.js");
+const NoChange: any = await load("../dist/trace/nochange.js");
 
 const git = (cwd: string, ...args: string[]): string => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8" });
@@ -422,6 +425,32 @@ test("with the fetch failing, the command line ends a 'nothing to do' with the s
   const r = spawnSync(process.execPath, [cli, "wait", "0001", "--lift", "--by", "pm"], { cwd: w.a, encoding: "utf8" });
   assert.match(r.stdout, /has no open wait/);
   assert.match(r.stderr, /note: origin couldn't be read, so what is said above is as of the last fetch: /);
+});
+
+const releaseWith = {
+  gh: () => ({ status: 0, stdout: "[]", stderr: "" }),
+  t3: async () => ({ status: 1, stdout: "", stderr: "no T3 here" }),
+  signIn: async () => null,
+};
+
+test("release fetches before it says there is nothing to lift: a hold only origin has is lifted", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0002"));
+  catchUp(w.b);
+  Holds.holdBraid(w.b, "0001", { words: "stop", who: "user", waitsFor: null, thread: "", at: new Date("2026-11-23T11:00:00.000Z") });
+  const said = await Pauses.releaseCommand(w.a, ["0001"], releaseWith);
+  assert.match(said, /^0001 resumed: cleared /);
+  assert.equal(JSON.parse(git(w.origin, "show", "braid-requests:holds/0001.json")).events.at(-1).hold, null);
+});
+
+test("release with the fetch failing says its 'was not paused' is as of the last fetch", async () => {
+  const w = world();
+  R.openRequest(w.a, q("0001"));
+  git(w.a, "remote", "set-url", "origin", join(scratch, "gone.git"));
+  NoChange.forgetOldCopy(R.REQUESTS.branch);
+  assert.equal(await Pauses.releaseCommand(w.a, ["0001"], releaseWith), "0001 was not paused; nothing changed\n");
+  assert.match(NoChange.oldCopyNote() ?? "", /as of the last fetch: /);
+  NoChange.forgetOldCopy(R.REQUESTS.branch);
 });
 
 test("in a project with no origin, a refusal says nothing of a fetch", () => {
