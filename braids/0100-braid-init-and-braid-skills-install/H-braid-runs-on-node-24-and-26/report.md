@@ -37,7 +37,7 @@ No suite is skipped. The skipped tests are the same number on 24 and 26 on each 
 
 ## Anything open
 
-- **CI on this head is expected to be red, from the merge and not from Node.js.** `test/board-sweep.test.ts:332` (from 0088) adds `clean-sweep: on` at the top of the BRAID.md template, and the template on the braid branch (from 0100) has its own `clean-sweep:` placeholder line further down, which counts instead. Not fixed here: a test and a template this strand didn't touch.
+- **Fixed: `test/board-sweep.test.ts:332` (from 0088) was red after the merge.** The BRAID.md template on the braid branch (from 0100) has a `clean-sweep:` placeholder line, which counted instead of the `on` line the test adds at the top. The test now takes a text's own `clean-sweep:` line out first; the template and the sweep are unchanged.
 - **npm 11.3.0 and the install policy.** On exactly 24.2.0 with its own npm, four tests in `test/pester/Install-Policy.Tests.ps1` fail (unreviewed postinstall, `allowScripts` false, git dependency, remote dependency): that npm doesn't enforce those `.npmrc` keys ([run 51530383362](https://github.com/exones/braid/actions/runs/51530383362)). They are about the npm braid is developed with, so they are unchanged and don't move the floor. The full floor run took npm 11.21.3.
 - **On 24.2.0 the test runner loses results.** With `--test-force-exit`, tests registered after a top-level `await` can be dropped from the report, because the file's `after` hook runs first: the run looks green with six results missing. Latest 24 reports all. The floor run on the merged code therefore used `node --test` without force exit, with the `after` hooks of `test/cli.test.ts` and `test/trace-events.test.ts` turned into exit hooks in that run only.
 - No CI job runs the floor itself. A later change that needs a newer 24 goes unnoticed, as the two fixes above would have.
@@ -78,7 +78,7 @@ Needs the user: none
 ## Assumed or not checked
 
 - CI on the final head: not waited for.
-- inferred: `board-sweep.test.ts:332` fails on every Node.js version, from the duplicate `clean-sweep` key; it was run on 24.2.0 only.
+- The fixed `board-sweep` test: left to the PR's CI.
 - Not run: the worker gate and any test locally (the PM's temporary rule for this machine).
 - Pester and the package proof on the merged code: left to the PR's CI.
 - Windows on 24 on the merged code: not run; the coordinator arranges it.
