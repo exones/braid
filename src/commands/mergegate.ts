@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { noFsmonitorEnv } from "../braids/gitio.js";
 import { UsageError } from "./usage-error.js";
 
 export type GateScope = "strand" | "main";
@@ -72,7 +73,7 @@ function execGate(command: string, cwd: string, limitMs: number): Promise<GateRe
       }
     };
     // A POSIX child gets its own process group, so the timeout can end it and its descendants together.
-    const child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(command, { cwd, shell: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: noFsmonitorEnv() });
     const keep = (d: Buffer) => {
       output = (output + d.toString("utf8")).slice(-64 * 1024);
     };

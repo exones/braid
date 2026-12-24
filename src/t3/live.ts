@@ -121,7 +121,7 @@ export function signedInThreads(options: { readonly store?: SecretStore; readonl
 }
 
 /** The live list over the stored sign-in; with `access: cli`, signed out or unreachable it says why there is no answer. */
-export function signedInLive(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings } = {}): LiveCheckouts {
+export function signedInLive(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings; readonly timeoutMs?: number } = {}): LiveCheckouts {
   return async () => {
     try {
       if ((options.settings ?? readSettings)().access === "cli") {
@@ -131,7 +131,7 @@ export function signedInLive(options: { readonly store?: SecretStore; readonly s
       if (entry === null || Date.parse(entry.expiresAt) <= Date.now()) {
         return { why: "braid isn't signed in to T3 (`braid t3 login`), and only the sign-in lists subagent threads" };
       }
-      return await liveThreads(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: 30_000 }));
+      return await liveThreads(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: options.timeoutMs ?? 30_000 }));
     } catch (error) {
       return { why: `T3's live thread list couldn't be read (${error instanceof Error ? error.message.split("\n")[0] : String(error)})` };
     }

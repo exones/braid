@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { cleanCommand, git, gone, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore } from "./support/t3-store.ts";
 
 // 0159/B: the branch and folder guards of `braid clean`: a branch a worktree has checked out is kept (xv4b), an unpushed submodule tag keeps its
 // folder (qaam), a recorded worker child's item branch goes with its checkout (7uiu), `braid clean <id>` says what it skips (hnu4), a real git
@@ -109,6 +110,7 @@ test("7uiu: a recorded worker child's item branch goes with its checkout, with n
   git(root, "worktree", "add", "-q", "--detach", child, "braid/0001/A-first");
   git(child, "switch", "-q", "braid/0001/A-first");
   recordReview(root, "0001/A", "w1", undefined, { folder: child, branch: "braid/0001/A-first" }, "worker");
+  useStore([{ id: "coord", folder: root }, { id: "w1", folder: child, parent: "coord" }]);
   const t3 = (_r: string, args: readonly string[]) =>
     Promise.resolve(
       args[1] === "list"
@@ -139,17 +141,18 @@ test("hnu4: braid clean <number> and <id> print the skip line for an unreadable 
   }
 });
 
-// The sweep of unrecorded `t3-*` checkouts holds every folder T3 lists for a thread, running or not (0159/A's follow-up, leftover zq6u).
+// The sweep of unrecorded `t3-*` checkouts holds every folder a T3 thread has, running or not (0159/A's follow-up, leftover zq6u).
 test("an idle coordinator's merged t3-* checkout is not swept as unrecorded", async () => {
   const { root, env, wt } = await started();
   const home = join(wt, "proj");
   const idle = join(home, "t3-idle");
   git(root, "worktree", "add", "-q", "--detach", idle, "origin/main");
   const t3 = (_r: string, args: readonly string[]) =>
-    Promise.resolve(args[1] === "list" ? ok([{ threadId: "coord-idle", status: "completed", title: "an idle coordinator", worktreePath: idle }]) : ok({ thread: { status: "completed", worktreePath: idle, branch: null, pendingRequestCount: 0 } }));
+    Promise.resolve(args[1] === "list" ? ok([{ threadId: "coord-idle", status: "completed", title: "an idle coordinator" }]) : ok({ thread: { status: "completed", worktreePath: idle, branch: null, pendingRequestCount: 0 } }));
+  useStore([{ id: "coord-idle", folder: idle }]);
   const live = () => Promise.resolve({ threads: [] });
   const dry = await cleanCommand(root, [], { gh: () => ok([]), t3, live }, env);
-  assert.match(dry, /keep .*t3-idle: T3 lists it as the checkout of thread coord-idle/);
+  assert.match(dry, /keep .*t3-idle: T3's database has it as the checkout of thread coord-idle/);
   assert.doesNotMatch(dry, /would remove unrecorded T3 checkout .*t3-idle/);
   await cleanCommand(root, ["--yes"], { gh: () => ok([]), t3, live }, env);
   assert.ok(existsSync(idle), "the idle thread's checkout stays");
@@ -197,6 +200,8 @@ test("one thread T3 gives no answer for keeps every folder that rests on no thre
   }
   recordReview(root, "0001/A", "w1", undefined, null, "review");
   recordReview(root, "0001/A", "w2", undefined, { folder: two, branch: null }, "worker");
+  // What T3 holds: w2, at rest in its checkout. Of w1 there is nothing, in the database either.
+  useStore([{ id: "coord", folder: root }, { id: "w2", folder: two, parent: "coord" }]);
   const live = () => Promise.resolve({ threads: [] });
   const t3 = (w1: object) => (_r: string, args: readonly string[]) =>
     Promise.resolve(args[1] === "list" ? ok([]) : args[2] === "w1" ? w1 : args[2] === "w2" ? ok({ thread: { status: "completed", worktreePath: two, branch: null, relationshipToParent: "subagent", pendingRequestCount: 0 } }) : noThread);
@@ -208,7 +213,15 @@ test("one thread T3 gives no answer for keeps every folder that rests on no thre
     assert.ok(existsSync(loose) && existsSync(two), "both checkouts stay");
     assert.deepEqual(reviewsOf(root), ["w1", "w2"]);
   }
+  // T3 says it has no thread w1, whose record names no folder. The database can't show that it stopped, so it may be in any folder of its item: they stay in this
+  // run, and only w1's record goes (0088/K). An unrecorded checkout isn't the item's.
   const out = await cleanCommand(root, ["--yes"], { ...src(prs), live, t3: t3(noThread) }, env);
-  assert.equal(existsSync(loose) || existsSync(two), false, out);
+  assert.equal(existsSync(loose), false, out);
+  assert.match(out, /skip 0001\/A: worker thread w2: .*T3's database can't rule out a thread in it \(it has no thread w1, which is recorded for the item\)/, out);
+  assert.ok(existsSync(two), out);
+  assert.deepEqual(reviewsOf(root), ["w2"]);
   assert.doesNotMatch(out, /could not be read/, out);
+  const next = await cleanCommand(root, ["--yes"], { ...src(prs), live, t3: t3(noThread) }, env);
+  assert.equal(existsSync(two), false, next);
+  assert.deepEqual(reviewsOf(root), []);
 });

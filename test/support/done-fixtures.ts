@@ -1,4 +1,5 @@
 import "./git-pin.ts";
+import "./t3-store.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
