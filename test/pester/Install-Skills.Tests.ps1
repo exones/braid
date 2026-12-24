@@ -255,12 +255,12 @@ Describe 'Install-Skills.ps1' {
     @($installed | Sort-Object) | Should -Be @($listed | Sort-Object)
   }
 
-  It 'stops at once with one line when <Name>' -ForEach @(
-    @{ Name = 'node is missing'; Tools = @{ npm = '11.0.0'; git = 'git' }; Says = 'node is not on PATH; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from https://nodejs\.org' }
-    @{ Name = 'node is too old'; Tools = @{ node = 'v26.12.9'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v26\.12\.9'; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from" }
-    @{ Name = 'node is too new'; Tools = @{ node = 'v27.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v27\.0\.0'; braid needs" }
-    @{ Name = 'npm is missing'; Tools = @{ node = 'v26.13.0'; git = 'git' }; Says = 'npm is not on PATH; it comes with Node\.js: install Node\.js 26 from' }
-    @{ Name = 'git is missing'; Tools = @{ node = 'v26.13.0'; npm = '11.0.0' }; Says = 'git is not on PATH: install Git from https://git-scm\.com' }
+  It 'stops at once with one line when <Case>' -ForEach @(
+    @{ Case = 'node is missing'; Tools = @{ npm = '11.0.0'; git = 'git' }; Says = 'node is not on PATH; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from https://nodejs\.org' }
+    @{ Case = 'node is too old'; Tools = @{ node = 'v26.12.9'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v26\.12\.9'; braid needs Node\.js >=26\.13\.0 <27: install Node\.js 26 from" }
+    @{ Case = 'node is too new'; Tools = @{ node = 'v27.0.0'; npm = '11.0.0'; git = 'git' }; Says = "node is 'v27\.0\.0'; braid needs" }
+    @{ Case = 'npm is missing'; Tools = @{ node = 'v26.13.0'; git = 'git' }; Says = 'npm is not on PATH; it comes with Node\.js: install Node\.js 26 from' }
+    @{ Case = 'git is missing'; Tools = @{ node = 'v26.13.0'; npm = '11.0.0' }; Says = 'git is not on PATH: install Git from https://git-scm\.com' }
   ) {
     # A PATH that holds only these stand-ins; each prints its text.
     $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
@@ -409,6 +409,8 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       $env:STUB_START_PRINTS = ''
       $env:STUB_START_CODE = '0'
       Write-RepoFile 'package.json' "{ `"name`": `"@exones/braid`", `"version`": `"0.9.0`" }`n"
+      # What the script looks for in a ref: that its braid can copy the skills.
+      Write-RepoFile 'src/commands/skills.ts' "arg === `"--from`"`n"
       Invoke-RepoGit @('add', '-A')
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
@@ -480,11 +482,39 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
     }
 
-    It 'says to run without -SkipCli when the installed braid cannot copy the skills' {
-      $env:STUB_SKILLS_FAIL = 'error: unknown command skills'
-      $result = Invoke-Install -Extra @('-BraidCommand', $script:StubBraid)
+    It 'says to run without -SkipCli and changes nothing when the installed braid <Case>' -ForEach @(
+      @{ Case = 'has no skills command'; Prints = 'error: unknown command: skills' }
+      @{ Case = 'has skills install without --from'; Prints = 'error: usage: braid skills install [--target <folder>] [--force]' }
+    ) {
+      (Invoke-Install).Code | Should -Be 0
+      Write-RepoFile '.agents/skills/braid-demo/SKILL.md' "v2`n"
+      Invoke-RepoGit @('commit', '-q', '-am', 'v2')
+      $env:STUB_SKILLS_FAIL = $Prints
+      $result = Invoke-Install -Extra $script:Stubs
       $result.Code | Should -Not -Be 0
-      $result.Text | Should -Match 'unknown command skills; with -SkipCli .*run without -SkipCli'
+      $result.Text | Should -Match "^install-skills: braid skills install exited 4: $([regex]::Escape($Prints)); with -SkipCli .*run without -SkipCli$"
+      Get-Installed $script:TargetA 'braid-demo/SKILL.md' | Should -Be "v1`n"
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -notmatch '^braid skills install ' }).Count | Should -Be 0
+    }
+
+    It 'refuses a ref whose braid has no skills install --from before anything changes: <Case>' -ForEach @(
+      @{ Case = 'no skills command'; Source = $null }
+      @{ Case = 'skills install without --from'; Source = "arg === `"--target`"`n" }
+    ) {
+      (Invoke-Install -Cli -Extra $script:Stubs).Code | Should -Be 0
+      Remove-Item -LiteralPath $script:StubLog
+      Write-RepoFile '.agents/skills/braid-demo/SKILL.md' "old`n"
+      if ($Source) { Write-RepoFile 'src/commands/skills.ts' $Source } else { Invoke-RepoGit @('rm', '-q', 'src/commands/skills.ts') }
+      Invoke-RepoGit @('commit', '-q', '-am', 'an old ref')
+      $commit = (& git -C $script:Repo rev-parse HEAD).Trim()
+
+      $env:STUB_STOP_PRINTS = $script:Stopped
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match "^install-skills: origin/main \($($commit.Substring(0, 7))\) is too old for this script .*nothing was changed\. Check that commit out and run its own scripts/Install-Skills\.ps1 -Ref $commit$"
+      # Neither npm nor braid nor schtasks ran: the board task and the CLI are as they were.
+      Test-Path -LiteralPath $script:StubLog | Should -BeFalse
+      foreach ($root in @($script:TargetA, $script:TargetB)) { Get-Installed $root 'braid-demo/SKILL.md' | Should -Be "v1`n" }
     }
 
     It 'says nothing about a board when there is no board task' {
@@ -523,16 +553,17 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
     # 0100/E: the script at $before still copied the skills itself. Both scripts install this checkout's HEAD into a scratch
     # home of their own, seeded alike; the homes must then hold the same folders, bytes and stamps, but for the stamps' time.
     # Remove it when the script is meant to install something else than it did then.
-    It 'leaves the same home as the script that copied the skills itself, <Name>' -ForEach @(
-      @{ Name = 'with the CLI'; WithCli = $true }
-      @{ Name = 'with -SkipCli'; WithCli = $false }
+    It 'leaves the same home as the script that copied the skills itself, <Case>' -ForEach @(
+      @{ Case = 'with the CLI'; WithCli = $true }
+      @{ Case = 'with -SkipCli'; WithCli = $false }
     ) {
       $before = '428c2fc4c20857053437664a44cdcadefc1f4087'
       $oldScript = Join-Path $TestDrive 'Install-Skills.before.ps1'
       & git -C $script:RealRoot cat-file blob "${before}:scripts/Install-Skills.ps1" > $oldScript 2> $null
       if ($LASTEXITCODE -ne 0) {
-        if ($env:CI) { throw "commit $before is not in this clone: the comparison needs it" }
-        Set-ItResult -Skipped -Because "commit $before is not in this clone"
+        # The release workflow checks out one commit; CI on a pull request has the history and compares.
+        if ((& git -C $script:RealRoot rev-parse --is-shallow-repository) -ne 'true') { throw "commit $before is not in this clone, which is not shallow" }
+        Set-ItResult -Skipped -Because "this clone is shallow and has no commit $before, whose script is compared"
         return
       }
       Get-Content -LiteralPath $oldScript -Raw | Should -Match 'Copy-Item .+ -Destination \$staging'
@@ -553,7 +584,7 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       }
 
       $env:STUB_BRAID_PRINTS = "braid $((& git -C $script:RealRoot show HEAD:package.json | Out-String | ConvertFrom-Json).version)"
-      $kept = @{}; foreach ($name in @('HOME', 'USERPROFILE', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
+      $kept = @{}; foreach ($name in @('HOME', 'USERPROFILE', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')) { $kept[$name] = [Environment]::GetEnvironmentVariable($name) }
       $states = foreach ($installer in @($oldScript, $script:Installer)) {
         $scratch = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         foreach ($seed in @(
@@ -566,6 +597,8 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
         }
         try {
           $env:HOME = $scratch; $env:USERPROFILE = $scratch
+          # PowerShell's own caches differ from run to run; they go outside the compared home.
+          foreach ($folder in @('CACHE', 'CONFIG', 'DATA')) { [Environment]::SetEnvironmentVariable("XDG_${folder}_HOME", "$scratch-xdg/$folder") }
           # The scratch home has no Git settings, so the checkout is named safe here.
           $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'safe.directory'; $env:GIT_CONFIG_VALUE_0 = '*'
           $arguments = @('-NoProfile', '-File', $installer, '-RepositoryRoot', $script:RealRoot, '-Ref', 'HEAD') + $script:Stubs
@@ -582,8 +615,9 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       foreach ($folder in @('.cursor/skills', '.codex/skills', '.claude/skills', '.gemini/config/skills', '.gemini/antigravity/skills', '.gemini/skills', '.braid/skills')) {
         @($then.Lines -like "$folder/braid-worker/SKILL.md *").Count | Should -Be 1 -Because "the old script installed into $folder"
       }
-      ($now.Lines -join "`n") | Should -Be ($then.Lines -join "`n")
-      Write-Host "compared $($then.Lines.Count) files and folders of the script at $($before.Substring(0, 7)) with this one's, ${Name}: equal"
+      # Every difference is named, not only the first.
+      @(Compare-Object $then.Lines $now.Lines | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join "`n" | Should -BeNullOrEmpty
+      Write-Host "compared $($then.Lines.Count) files and folders of the script at $($before.Substring(0, 7)) with this one's, ${Case}: equal"
 
       # The comparison sees one changed byte and one changed stamp field.
       foreach ($file in @('.claude/skills/braid/SKILL.md', '.claude/skills/braid/.braid-install.json')) {
@@ -613,32 +647,6 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'could not stop the board task: .*port 8765 is still held'
       $result.Text | Should -Match 'the board task is disabled and will not start by itself'
-    }
-
-    It 'installs a ref without stop and start as before: install, then restart' {
-      $env:STUB_STOP_CODE = '1'
-      $env:STUB_STOP_PRINTS = $script:Unknown
-      $env:STUB_BUILT_CODE = '1'
-      $env:STUB_BUILT_PRINTS = $script:Unknown
-      $env:STUB_START_CODE = '1'
-      $env:STUB_START_PRINTS = $script:Unknown
-      $result = Invoke-Install -Cli -Extra $script:Stubs
-      $result.Code | Should -Be 0 -Because $result.Text
-      $log = @(Get-Content -LiteralPath $script:StubLog)
-      @($log | Where-Object { $_ -match '^npm install -g ' }).Count | Should -Be 1
-      $log[-1] | Should -Be 'braid board service restart --if-installed'
-      @($log | Where-Object { $_ -match '^schtasks' }).Count | Should -Be 0
-    }
-
-    It 'enables a disabled task before restarting it when a rollback installs a braid without start' {
-      $env:STUB_STOP_PRINTS = $script:Stopped
-      $env:STUB_START_CODE = '1'
-      $env:STUB_START_PRINTS = $script:Unknown
-      $result = Invoke-Install -Cli -Extra $script:Stubs
-      $result.Code | Should -Be 0 -Because $result.Text
-      $log = @(Get-Content -LiteralPath $script:StubLog)
-      $log[-2] | Should -Be 'schtasks /change /tn braid board /enable'
-      $log[-1] | Should -Be 'braid board service restart --if-installed'
     }
 
     It 'stops the board with the built braid before the global install when the installed one cannot' {

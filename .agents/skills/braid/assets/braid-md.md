@@ -49,7 +49,7 @@ models:
 - `autonomy`: the [preset](../references/autonomy.md) braids run on: `careful` (the default), `steady`, `free` or the project's own; a merging preset needs `ci` a list or `all`.
 - `docs`: the docs braid keeps true, `public` and `internal` (default `README.md`, `docs/`); `update`: `strand`, `braid` (default), `both` or `on-demand`.
 - `pm` → `context-reset`: whole hours with `h` (anything else counts as `24h`), after which the PM resets its context, at its first quiet moment, by [a hand-off](../references/handoff.md). For the PM only; coordinators reset daily, and at a strand or wave border when their context is over `limits.border-reset-context` (default 140000 tokens).
-- `models`: a tier key (`S`, `M`, `L`) wins over a kind key (`story`, `task`, `spike`), then the plain `<role>`. `skill <name>` names a skill to use.
+- `models`: `provider / model-id / key=value, ...`, as T3's `orchestrator_capabilities` lists them. A tier key (`S`, `M`, `L`) wins over a kind key (`story`, `task`, `spike`), then the plain `<role>`. `skill <name>` names a skill to use.
 - Real user data: <where the app keeps it>; agents never touch it.
 - Hard limits: <anything agents must never do here, for example publish, touch production, edit generated files>
 - Conventions: <commit style, code layout, test location, anything project-specific>
