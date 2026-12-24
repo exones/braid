@@ -41,7 +41,7 @@ const subscribe = (l: () => void): (() => void) => {
 
 /** Every send, and a clock that runs while one is under way or about to leave. */
 export function useSends(): { sends: readonly Send[]; now: number; stage: (s: Send) => ReturnType<typeof stageOf> } {
-  const sends = useSyncExternalStore(subscribe, () => list);
+  const sends = useSyncExternalStore(subscribe, () => list, () => list);
   const [now, setNow] = useState(() => Date.now());
   const ticking = sends.some((s) => s.phase === "sending" || s.gone !== null);
   useEffect(() => {

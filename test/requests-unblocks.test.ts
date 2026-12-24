@@ -1,4 +1,5 @@
 // 0072/A: a request says what answering it unblocks and whether to decide, do or merge; a code in any letter case is found.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load, world } from "./support/done-fixtures.ts";

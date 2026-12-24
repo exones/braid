@@ -1,6 +1,6 @@
 ---
 gate:
-  worker: npm run verify
+  worker: npm run typecheck
   braid: none
 main: main
 ci:
@@ -46,9 +46,9 @@ models:
 - Read installed skills; don't edit them. Documented setup may install/reuse the shared Node.js toolchain. Tests use temporary skill destinations and toolchain stores, never the real installations.
 - Items are braids in `braids/`, kept with the installed `braid` CLI ([format](docs/braids-format.md)). Edit briefs and reports directly, then run `braid check`.
 - Project facts and hard limits are in [AGENTS.md](AGENTS.md).
-- `gate.worker` is the quick gate a worker runs before any PR it opens, a strand's into its braid branch or a story's into `main`: `npm run verify`. Its [test picker only suggests](docs/development.md#which-tests-the-quick-gate-runs): the worker lists the suggestion first (`npm run verify -- -List`), starts from it, adds the tests its change reaches beyond imports (tests that spawn the built CLI, files read at runtime such as `BRAID.md`, shared data or formats), drops clear misses, runs that set (`npm run verify -- -Tests <files>`) and names in its report what it added or dropped and why. A worker never runs the full suite locally, also when a shared file makes the suggestion every test: CI runs the full suite on every PR and is waited on before any merge. The quick gate usually takes about 2 minutes for a leaf module and 8 to 10 for a hub such as `src/braids/store.ts`.
-- `gate.braid` is `none`: a braid branch's PR into `main` runs no local gate; CI runs the full suite on it.
-- CI (`ci.checks`) is waited on for every PR, a strand's and one into `main`: review findings go back to the worker together with the CI result, and nothing merges before the checks are green.
-- Every test locally, only on request or before a release: `npm run verify:full`.
+- CI runs the tests, this computer doesn't: `gate.worker` is only the type check, `gate.braid` is `none`. The proof is CI's full suite: nothing merges before both `ci.checks` are green on the PR's final code.
+- No agent runs a test suite or a chosen set of test files here. While writing, a worker may run the one test file it works on, one at a time: `npm run build`, then `braid gate -- npm run test -- test/<file>` (in PowerShell write each `--` as `'--'`). [Pester's command](docs/development.md#running-the-cli).
+- A worker opens a draft PR early and batches fixes (a CI run takes 20 to 35 minutes); while working it may read its CI, without polling. Before its final report it marks the PR ready (`gh pr ready <pr>`; a draft can't merge) and ends its run; the coordinator waits for CI.
+- Live checks of the product stay. A speed measurement, or a fault that shows only on this computer, needs a quiet moment agreed with the PM. `npm run verify:full` runs here only when the user asks.
 - Past epics are in `epics/` (read-only); those before 006 are in the Git tag `archive/process-v1`.
 - The braid skills are developed here in `.agents/skills/`. Other projects get them through `scripts/Install-Skills.ps1`.
