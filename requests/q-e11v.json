@@ -1,0 +1,19 @@
+{
+  "code": "q-e11v",
+  "item": "0097",
+  "kind": "question",
+  "text": "0191 in main, so that 0097/R (The faster commands go into main without the board's part) can join the new record branch with the faster record writes",
+  "words": "steady comet",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "0191",
+  "doneWhen": "braid:0191",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T04:49:35.553Z",
+      "by": "coordinator"
+    }
+  ]
+}
