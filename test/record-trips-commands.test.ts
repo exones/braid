@@ -50,7 +50,7 @@ test("a run stopped after the merge says so, and running accept again records wh
     return out;
   };
   await assert.rejects(acceptCommand(w.root, merge(head), { ...w.opts, gh: stopping }), (error: Error) => {
-    assert.match(error.message, /^PR #5 is merged, but the record wasn't changed: 0001\/A's acceptance couldn't be recorded\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review https:\/\/x\/pr\/5#c1$/s);
+    assert.match(error.message, /^PR #5 is merged, but the record wasn't changed: 0001\/A's acceptance couldn't be recorded\. .*Run this again to record it \(without --head and --merge\): braid accept 0001\/A --review "https:\/\/x\/pr\/5#c1"$/s);
     assert.doesNotMatch(error.message, /Nothing was changed/);
     return true;
   });
@@ -60,6 +60,31 @@ test("a run stopped after the merge says so, and running accept again records wh
   assert.equal(w.merges.length, 1, "not merged twice");
   assert.deepEqual(kinds(w), ["accepted", "done"]);
   assert.equal(origin(w, `requests/${code}.json`).events.at(-1).event, "met");
+});
+
+test("a run with --log stopped after the merge finishes on a rerun with one record write and the log entry (0097/N, 0190/E)", async () => {
+  const { w, head, writes } = strand();
+  const entry = slashed(join(w.root, "..", "entry.md"));
+  writeFileSync(entry, "0001/A merged: PR #5.\n");
+  const logged = ["--log", entry, "--thread", "mcp:launch:abcdef01-2345-4678-9abc-def012345678"];
+  const blocker = join(w.root, "..", "record-worktree");
+  const gh = w.opts.gh;
+  const stopping = (root: string, args: readonly string[]) => {
+    const out = gh(root, args);
+    if (args[1] === "merge") {
+      git(w.root, "worktree", "add", "-q", blocker, "braid-requests");
+    }
+    return out;
+  };
+  await assert.rejects(acceptCommand(w.root, [...merge(head), ...logged], { ...w.opts, gh: stopping }), /^UsageError: PR #5 is merged, but the record wasn't changed.*braid accept 0001\/A --review .* --log /s);
+  assert.equal(writes(), 0);
+  git(w.root, "worktree", "remove", "--force", blocker);
+  const out = await acceptCommand(w.root, ["0001/A", "--review", "https://x/pr/5#c1", ...logged], w.opts);
+  assert.match(out, /log entry on braid\/0001-alpha in [0-9a-f]{40}/);
+  assert.equal(writes(), 1);
+  assert.deepEqual(kinds(w), ["accepted", "done"]);
+  const name = git(w.root, "--git-dir", w.remote, "diff", "--name-only", "braid/0001-alpha~1", "braid/0001-alpha");
+  assert.equal(w.show("braid/0001-alpha", name).match(/Accepted: 0001\/A at /g)?.length, 1);
 });
 
 // ---- the child thread over the sign-in ----

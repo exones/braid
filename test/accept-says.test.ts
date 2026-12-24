@@ -207,7 +207,7 @@ test("a rerun records Done before its log-entry checks, and its refusal doesn't 
   writeFileSync(join(w.root, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   git(w.root, "config", "core.hooksPath", ".git/hooks");
   await assert.rejects(acceptCommand(w.root, args, w.opts), (e: Error) => e.name === "UsageError");
-  const done = () => git(w.root, "--git-dir", w.remote, "log", "--format=%s", "braid-requests").split("\n").filter((s) => s === "docs(record): 0001/A done").length;
+  const done = () => git(w.root, "--git-dir", w.remote, "log", "--format=%s", "braid-requests").split("\n").filter((s) => /^docs\(record\): 0001\/A (accepted, )?done$/.test(s)).length;
   assert.equal(done(), 1);
   git(w.root, "checkout", "-q", "main");
   resetGithubMemory();
