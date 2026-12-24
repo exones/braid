@@ -312,14 +312,20 @@ export function pendingCommits(root: string, localCommit: string, remote: string
   return drive(root, pendingCommitsG(localCommit, remote));
 }
 
-function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
+/** A file a commit adds or changes: its blob, and the one its parent has (null when it adds the file). */
+interface FileChange {
+  readonly blob: string;
+  readonly was: string | null;
+}
+
+function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, FileChange>> {
   const out = yield* mustG(["diff-tree", "-r", "-z", "--no-commit-id", "--root", commit, "--", ...b.folders]);
   const parts = out.split("\0");
-  const map = new Map<string, string>();
+  const map = new Map<string, FileChange>();
   for (let i = 0; i + 1 < parts.length; i += 2) {
-    const m = /^:\d+ (\d+) \w+ (\w+) [AMT]/.exec(parts[i] ?? "");
-    if (m !== null && m[1] !== "000000") {
-      map.set(parts[i + 1] ?? "", m[2] ?? "");
+    const m = /^:(\d+) (\d+) (\w+) (\w+) [AMT]/.exec(parts[i] ?? "");
+    if (m !== null && m[2] !== "000000") {
+      map.set(parts[i + 1] ?? "", { blob: m[4] ?? "", was: m[1] === "000000" ? null : (m[3] ?? null) });
     }
   }
   return map;
@@ -327,7 +333,7 @@ function* changesOfG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
 
 /** The branch's files a commit adds or changes: path to blob. */
 export function changesOf(root: string, b: BranchSpec, commit: string): Map<string, string> {
-  return drive(root, changesOfG(b, commit));
+  return new Map([...drive(root, changesOfG(b, commit))].map(([path, c]) => [path, c.blob]));
 }
 
 /** A tip of the branch's old name: origin's, or the local one when it differs. */
@@ -507,7 +513,8 @@ function* filesOfAllG(b: BranchSpec, commits: readonly string[]): Gen<Map<string
 
 /**
  * What the old branch changed since the commits it shares with the branch (`shared`), to put on top of `theirs`: its file as it is, or, when
- * the branch changed it too, both merged as a replay merges them.
+ * the branch changed it too, both merged as a replay merges them. `shared` must be in the history of both `commit` and `theirs`: then each side's
+ * file has every event of theirs, whichever of several it is.
  */
 function* lateChangesG(b: BranchSpec, commit: string, theirs: ReadonlyMap<string, string>, shared: readonly string[]): Gen<Map<string, Content>> {
   const before = yield* filesOfAllG(b, shared);
@@ -528,7 +535,8 @@ function* currentFilesG(b: BranchSpec, at: Tips): Gen<Map<string, string>> {
   const files = r.commit === null ? new Map<string, string>() : yield* filesAtG(b, r.commit);
   if ("ours" in r) {
     const mine = yield* filesAtG(b, r.ours);
-    // A file the remote changed too is merged as the next write's replay merges it, so a read shows both sides.
+    // A file the remote changed too is merged, so a read shows both sides as the next write's replay does. Taking `mine` whole over a shared
+    // commit's file is safe: it is the local tip's file, and the tip was built on every commit it shares.
     const before = b.merge === undefined ? [] : yield* filesOfAllG(b, yield* sharedG(r.ours, [r.commit]));
     for (const path of r.pending) {
       const blob = mine.get(path);
@@ -739,8 +747,10 @@ function* takeInG(b: BranchSpec, base: string, commit: string): Gen<string> {
 }
 
 /**
- * The remote tip with the local commits it lacks replayed on top (their files and messages, author kept). A file
- * the remote changed too is merged with `b.merge` when given. `old`: the old branch's tips the remote lacks (`ownCommitsG`).
+ * The remote tip with the local commits it lacks replayed on top (their files and messages, author kept). A commit's file is taken whole only
+ * where the new base has the very file the commit was made on (its parent's); any other is merged with `b.merge` when given. A commit both sides
+ * share says nothing here: a later local merge may have brought it in, and the replayed commit then lacks its events.
+ * `old`: the old branch's tips the remote lacks (`ownCommitsG`).
  */
 function* rebaseG(b: BranchSpec, l: string | null, r: string | null, old: readonly string[]): Gen<string | null> {
   if (l === null || r === null || l === r) {
@@ -754,8 +764,6 @@ function* rebaseG(b: BranchSpec, l: string | null, r: string | null, old: readon
   if (yield* isAncestorG(r, l)) {
     return l;
   }
-  // Unrelated histories (two branches started apart, one offline) have no common commit.
-  const before = b.merge === undefined ? [] : yield* filesOfAllG(b, yield* sharedG(l, [r]));
   let base = r;
   for (const { commit, mergedIn } of pending) {
     if (mergedIn !== undefined) {
@@ -764,12 +772,12 @@ function* rebaseG(b: BranchSpec, l: string | null, r: string | null, old: readon
     }
     const [name = "", email = "", date = "", ...message] = (yield* mustG(["log", "-1", "--format=%an%x00%ae%x00%aI%x00%B", commit])).split("\0");
     const blobs = yield* changesOfG(b, commit);
-    const changes = new Map<string, Content>([...blobs].map(([path, blob]) => [path, { blob }]));
+    const changes = new Map<string, Content>([...blobs].map(([path, { blob }]) => [path, { blob }]));
     if (b.merge !== undefined) {
       const theirs = yield* filesAtG(b, base);
-      for (const [path, blob] of blobs) {
+      for (const [path, { blob, was }] of blobs) {
         const other = theirs.get(path);
-        if (other !== undefined && other !== blob && !before.some((files) => files.get(path) === other)) {
+        if (other !== undefined && other !== blob && other !== was) {
           changes.set(path, { text: b.merge(path, yield* mustG(["cat-file", "blob", blob]), yield* mustG(["cat-file", "blob", other])) });
         }
       }

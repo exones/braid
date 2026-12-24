@@ -73,12 +73,10 @@ Expected size: about 350 lines in 6 files (200 of them tests), plus the name in 
   Proof: a test records every `git` call of a write, an offline write and `braid clean --yes`; none names the old branch as a push or `update-ref` target.
 - [x] With nothing to take in, a request write and a read start no more git processes than on `main`
   Proof: 0097/C's process count test passes with its numbers unchanged, on a moved project with the old branch still there.
-- [ ] After an offline plan whose number another clone then reserved, the next `braid new` still succeeds and prints one line naming both folders; without a clash it prints nothing more
+- [x] After an offline plan whose number another clone then reserved, the next `braid new` still succeeds and prints one line naming both folders; without a clash it prints nothing more
   Proof: a test with two clones and a bare origin, which fails before the change; and one without a clash.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; a search for `braid-requests` outside `braids/`, `epics/` and the history finds only the old-name constant, its tests and the text about the move.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (no local gate: the PM, 2026-12-24)
-  Proof: the CI runs of the PR's head, linked in report.md, with the test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 

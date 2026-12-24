@@ -4,7 +4,7 @@
 
 - **The name.** The record branch is `braid-records` (`REQUESTS_BRANCH`); `braid-requests` stays only as `OLD_REQUESTS_BRANCH`, set as `old` on the `REQUESTS` spec. `braid-inbox` and the plans' branches have no `old` and run the same steps as before.
 - **The move.** The first write under the new name starts at the old branch's tip. A later commit on the old branch, on `origin` or only here, is laid on top by every read (`currentFilesG`) and merged in by the next write (`takeInG`: old tip as second parent, a file changed on both sides through the record's own merge). `baseG` in `src/braids/gitbranch.ts` is the one place a write looks at the old branch.
-- **Redoing an offline merge.** `rebaseG` replays only the new branch's own commits (`--first-parent`) and takes in again what a local merge had taken in, also when the old branch is gone by then.
+- **Redoing an offline merge.** `rebaseG` replays only the new branch's own commits (`--first-parent`) and takes in again what a local merge had taken in, also when the old branch is gone by then. A replayed commit's file is taken whole only where the new base has the very file that commit was made on (its parent's, which `git diff-tree` prints anyway); any other is merged. This changes the replay for every branch with a `merge`, which is only this one, and starts two processes fewer than the comparison with a shared commit it replaces.
 - **No extra process.** One fetch asks for both names by the pattern `braid-re*s` (a fetch that names a missing branch fails as a whole). The one `git for-each-ref` that names the tips also counts the old tips against the new ones (`%(ahead-behind:<sha>)`; the shas come from the ref files).
 - **Caches.** Every cache of the record in a process is keyed by `tipsKey`, which holds the late commits too, so a move of only the old branch is read.
 - **The warning.** A write that merges in commits pushed to the old branch after the move says once that another machine still writes `braid-requests`. The move itself, this clone's own unpushed old commits, and going back and forward again warn of nothing.
@@ -28,7 +28,7 @@ The branch holds holds, snoozes and lifecycles too, and machines, boards and age
   - the very first write starts at the old branch's newest tip. Without the fetch it starts at the last fetched one, and commits made before the move are then taken in with the warning meant for later ones;
   - going back: "run any braid command that writes the record and push again" (`docs/getting-started.md`) works because that write fetches.
   Not affected: what reads after a fetch of their own (`braid start` on a hold, the board), and the redo after a refused push, which fetches both names. In the code: `fetchOnceG` brings both names, `listedG` says which old tips are missing, `baseG` takes them in; `writeBranchG` only calls `baseG` and adds its warning.
-- `test/board-t3-requests.test.ts:343` fails now and then: it forbids the word "zebra" in output that also holds random request names, and "zebra" is one of `src/braids/words.ts`' words (`orange-zebra-bg26` in CI run 51470810357). A test word outside that list fixes it; not touched here.
+- `test/board-t3-requests.test.ts:343` fails now and then, in two of the three Ubuntu runs above: it forbids the word "zebra" in output that also holds random request names, and "zebra" is one of `src/braids/words.ts`' words (`orange-zebra-bg26` in run 51470810357, `thirsty-zebra-8zvc` in 51477616325). A test word outside that list fixes it; not touched here.
 
 Needs the user: none
 
@@ -42,22 +42,29 @@ Needs the user: none
 
 ## Verified
 
-The CI run below ([51470810357](https://github.com/exones/braid/actions/runs/51470810357)) is of `e757f48c`: this PR's code with one line of `braid new` left out on purpose, to see its test fail. Windows: 2332 tests, 2330 passed, 1 failed (the intended one), 1 skipped; Pester 195 passed. Ubuntu: 2326 passed, 4 skipped, 2 failed (the intended one, and the "zebra" test under "For later items"). The final code's run is the one on the PR's [checks page](https://github.com/exones/braid/pull/757/checks).
+Three CI runs, each with one thing on purpose:
+
+- [51470810357](https://github.com/exones/braid/actions/runs/51470810357) (`e757f48c`): `braid new`'s clash line left out. Windows: 2330 of 2332 passed, 1 failed (the clash test), 1 skipped; Pester 195 passed. Ubuntu: 2326 passed, 4 skipped, 2 failed (the clash test, and the "zebra" test under "For later items").
+- [51476513738](https://github.com/exones/braid/actions/runs/51476513738) (`a7d4c0d0`): the line in place. Ubuntu: 2328 of 2332 passed, 0 failed, 4 skipped.
+- [51477616325](https://github.com/exones/braid/actions/runs/51477616325) (`045d908b`): the test of the review's finding, without its fix. Windows: 2333 of 2336 passed, 2 failed (that test, for a lifecycle and a hold file), 1 skipped. Ubuntu: 2329 passed, 4 skipped, 3 failed (the same two, and the "zebra" test).
+
+"In that run" below is the first one. The final code's run is on the PR's [checks page](https://github.com/exones/braid/pull/757/checks); `braid accept` refuses the PR unless it is green.
 
 - A project moves with its first write and reads the same before and after: `test/record-move.test.ts`, "a project with braid-requests moves with its first write", passed on both systems in that run.
 - Nothing is lost around the move, and the check can fail: the same file, "nothing is lost when an older braid writes the old branch before, during and after the move, offline too", and "the same writes without taking in the old branch lose events", both passed in that run.
+- An event isn't dropped when an offline write was made before a late commit to the same file that another clone took in: `test/record-move.test.ts`, "an offline write made before a late commit to the same … file keeps it", for a lifecycle file and a hold's release. Red without the fix in run 51477616325 on both systems: the late event is missing in both clones.
 - A late commit is read after a fetch, taken in with one warning, and no cache hides it: "a late commit on the old branch is read after a fetch", passed in that run.
 - A hold written on the old branch stops `braid start` before any write takes it in: "a hold an older braid writes after the move stops braid start after a fetch", passed in that run.
 - Going back and forward again: "going back is one push", passed in that run.
 - The old branch is never a push or `update-ref` target, and a new project never gets it: "braid never writes or deletes the old branch", passed in that run.
 - No more git processes than on `main`: `test/requests-record.test.ts`, "one write to the record starts eight git processes" and "ask and answer start no git process they don't need", each also "with the old branch still there", passed in that run with the numbers unchanged.
-- `braid new`'s clash line comes from this change: `test/reserve.test.ts`, "the next braid new names a folder here whose number another clone reserved since", failed in that run on both systems with the line left out (expected the warning, got an empty string).
+- `braid new`'s clash line comes from this change: `test/reserve.test.ts`, "the next braid new names a folder here whose number another clone reserved since", failed in that run on both systems with the line left out (expected the warning, got an empty string), and passed on both in run 51477616325 with the line in place.
 - The name: `git grep -n braid-requests` outside `braids/`, `epics/` and the decisions history finds only the constant, the tests and the fixture, the text about the move, and the skills and `AGENTS.md` (0191/C).
 - Plain Git, in scratch clones (Git 2.55): the pattern fetch succeeds against an empty remote and brings both names; `ahead-behind` gives `0 1` for a contained old tip; `fast-import` with a `merge` line writes the merge.
 
 ## Assumed or not checked
 
-- The final code's CI result, with it the clash test passing with its line in place: this report is written before that run ends.
+- The final code's CI result, with it the fix turning the two red tests green: this report is written before that run ends.
 - assumed: `braid new` starts no more git processes. The clash line reads the record the command had already read; no test counts it.
 - inferred: with Git before 2.41, which has no `ahead-behind`, "nothing to take in" costs one `git merge-base` more per old tip. CI and this machine have newer versions.
 - assumed: `ahead-behind` is quick on a record of several thousand commits; not measured.
