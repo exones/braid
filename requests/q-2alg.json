@@ -1,0 +1,27 @@
+{
+  "code": "q-2alg",
+  "item": "0097",
+  "kind": "question",
+  "text": "0097 (The board never waits on git or t3): send four finished speed strands into main early, without the board part?",
+  "context": "Programme: Autonomous dev machine. Braid 0097 makes the board and braid's commands answer fast. Its board part (0097/D, The board's event loop never blocks) may not go into main before a load measurement, and load runs are stopped on the PC. Four finished strands don't depend on it: 0097/L (queue, release and hold look up only the PRs they need), 0097/H (ask and handover start fewer processes), 0097/M (everyday reads stop waiting for what they don't need) and 0097/N (a write to the record makes fewer trips to GitHub, with a fix for a lost write). All four are reviewed, green in CI and merged into the braid branch. A trial shows that leaving 0097/D out conflicts in five source files, so the early PR is a strand of its own with a review and full CI. The answer decides what runs after 0097/Q (Take in main with 0190's releases and accepts), which is running now.",
+  "options": [
+    "A: early PR right after 0097/Q",
+    "B: 0097/P first, then early PR",
+    "C: no early PR"
+  ],
+  "words": "round blanket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T02:03:48.938Z",
+      "by": "coordinator"
+    }
+  ]
+}
