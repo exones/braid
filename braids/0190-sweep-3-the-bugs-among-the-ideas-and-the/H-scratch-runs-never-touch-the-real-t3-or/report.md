@@ -23,6 +23,7 @@ One environment variable, `BRAID_T3`, read in one place (`src/t3/switch.ts`):
 | 2026-12-22-qg04(1), One switch keeps scratch runs away from real T3 | fixed: `off`, for the commands and the board, and the recipe | 082dab0ed; tests 1f70a82f1; docs bf4bd22af |
 | 2026-12-22-uw7l, Test that accepting work uses the fast T3 read | test added | 9a02a31e0 |
 | 2026-12-22-6ubw, Check both ways of reading T3 agree | tests added; they agree, so nothing in `src/t3/read.ts` changed | 9a02a31e0, a8b508dce |
+| 2026-12-23-ted0, A test of the restarted board's owed go failed on Windows (taken in later) | test made steady; the cause is inferred, see "The random red" | 6c02358de |
 
 Checked against a7a7a94f first: `main` had fixed none of the four.
 
@@ -32,7 +33,20 @@ After the review (PR comment 8015007279, nothing blocking), its three suggestion
 - `docs/board.md` says what the T3 button's words mean on a scratch board with an entry of its own: it reads nothing from T3 until `braid t3 login --url <that T3>`. The page itself is unchanged (see "For later items").
 - `docs/development.md` no longer says "Open thread opens nothing": braid's own `open` action is refused, and the page's own links to a thread still open T3. What the links do is unchanged.
 
-The branch also holds 5bf7646eb (0190/N, and `main` with 0093) through a merge commit, 631ca4852; `docs/decisions.md` and `docs/decisions-history.md` keep both sides. Nothing it brings in reaches T3 or the sign-in by a new way.
+The branch also holds, through merge commits:
+
+- 5bf7646eb (0190/N, and `main` with 0093), in 631ca4852; `docs/decisions.md` and `docs/decisions-history.md` keep both sides. Nothing it brings in reaches T3 or the sign-in by a new way.
+- 61f38985b (the braid branch with `main` at ed6c47266: 0097/O and 0197), in 919a9de74. `test/t3-cli-signed-read.test.ts` keeps both sides' tests. The both-ways test now names a braid for the whole read, as `braid status` does: over the sign-in, 0097/O asks by id about a recorded thread that no list names only when it is the command's own; the command line asks about every one.
+
+0097/O adds one new path to the sign-in: `braid list --open` reads T3 over it first (`readThreads`). It opens the store through `keyringStore`, so the switch decides before the secret is read, and its fallback is the same `t3` runner. No product code had to change; the tests in `test/t3-switch.test.ts` now cover this read with the switch unset, off and with an own entry (0b737cb9b).
+
+### The random red (2026-12-23-ted0)
+
+`test/board-release-last-word.test.ts`, "finding 2: the board's Go, killed after it is recorded …", failed twice on Windows with an empty last text. Inferred cause, not reproduced: the killed release leaves its `claim` with its process id, `busy` (`src/braids/pauses.ts`) counts it while any process has that id, for up to 10 minutes, and Windows had given the id to another process. The restarted board then leaves the go for later.
+
+- Only the test changed. The leftover claims must be there, for both threads, and get a process id that no process has, before the board or a second release goes on. This holds for every test that kills a release at its first send.
+- The test that kills a board while its hold text is on its way has the same weakness through the `flight` mark, and gets the same treatment.
+- When the restarted board's last text is wrong, the failure now shows the board's warnings. A plan, a hold file or a Git read that failed for a moment would also leave the text empty, and until now nothing would have shown it. That it was the same test both times, though its neighbours leave the same claim, is not explained by this cause.
 
 ## Why
 
@@ -69,10 +83,11 @@ Needs the user: none
 
 ## Verified
 
-- The worker gate, `npm run typecheck`: exit 0 on the code of 5a64d40f9 (the merge and this round's changes). It runs no tests.
-- 5bf7646eb adds no way around the switch: its added lines in `src` (against a7a7a94f) hold no `spawn`, `execFile`, `fetch(`, keyring or `runT3`, and `keyringStore` is still the only way to the store, called from the same four files.
+- The worker gate, `npm run typecheck`: exit 0 on the code of 6c02358de (the second merge and this round's tests). It runs no tests.
+- Neither merge adds a way around the switch. 5bf7646eb: its added lines in `src` hold no `spawn`, `execFile`, `fetch(`, keyring or `runT3`. 61f38985b: its changes in `src/board/t3-mcp.ts`, `src/board/t3.ts`, `src/t3/live.ts`, `src/t3/read.ts`, `src/commands/braids.ts` and `src/commands/coordinate.ts` read in full; `keyringStore` is still the only way to the store, called from the same four files, and `src/board/t3.ts` the only place that starts `t3`.
 - 0093's private data: a search of this PR's added lines for home folder paths, this computer's user and host name, Tailscale names and IP addresses finds only 127.0.0.1 and the repository's own GitHub address.
-- Full suite on a8b508dce, the code before this round: [run 51467893382](https://github.com/exones/braid/actions/runs/51467893382), `verify:full`. Windows: 2364 tests, 2363 passed, 0 failed, 1 skipped; Pester 175 passed, 0 failed. Ubuntu: 2364 tests, 2360 passed, 0 failed, 4 skipped; Pester 173 passed, 0 failed, 2 skipped. The Completion boxes that need tests rest on this commit and on the probe below.
+- Full suite, green on both systems, on a8b508dce, the code before the two merges and the later changes: [run 51467893382](https://github.com/exones/braid/actions/runs/51467893382), `verify:full`. Windows: 2364 tests, 2363 passed, 0 failed, 1 skipped; Pester 175 passed, 0 failed. Ubuntu: 2364 tests, 2360 passed, 0 failed, 4 skipped; Pester 173 passed, 0 failed, 2 skipped. The Completion boxes that need tests rest on this commit and on the probe below.
+- Full suite on 4247d19cc, after the first merge: [run 51476565538](https://github.com/exones/braid/actions/runs/51476565538). Ubuntu green: 2385 tests, 2381 passed, 0 failed, 4 skipped; Pester 193 passed, 0 failed, 2 skipped. Windows red by the random red above alone: 2385 tests, 2383 passed, 1 failed, 1 skipped; Pester 195 passed, 0 failed.
 - Unset or empty, nothing changes: `test/t3-switch.test.ts`, "unset or empty, braid opens its own entry, reads T3 over it and starts the t3 command line, as before". It also passes on the old code (the probe below).
 - Set, no read, write or delete of braid's entry, no `t3` process and no MCP call to its T3: the five `BRAID_T3 …: no store, no MCP call, no t3 process` tests and "BRAID_T3 own:<name>: …" in the same file.
 - `braid t3 logout` in a scratch setup: "braid t3 logout in a scratch setup leaves braid's sign-in in the store, with off and with an entry of its own". On the old code: `BRAID_T3=off: braid's entry was deleted`.
@@ -82,8 +97,9 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- not checked: the full suite on the merge and this round's changes, with the new test "BRAID_T3 of the shell reaches neither a test nor what it spawns" (`test/git-pin.test.ts`). CI runs it on this push.
-- inferred: that new test fails on the old pin, which passed the variable through. It has no red run.
+- not checked: the full suite on the final code (the second merge and this round's tests). CI runs it on this push; that run is the proof for the final code.
+- inferred: the cause of the random red, from the code. If it was another one, the next failure names the board's warnings.
+- inferred: "BRAID_T3 of the shell reaches neither a test nor what it spawns" (`test/git-pin.test.ts`) fails on the old pin, which passed the variable through. It has no red run.
 - not checked: a live scratch board or a real secret store under the switch. The brief and the coordinator's rules for this computer forbid it; the tests stand in for both.
 - not checked: the probe on Windows. Its job was cancelled once Ubuntu's log was read.
 - assumed: the real `t3 thread list` rows hold the fields the test gives them. The both-ways test uses the shapes of the existing mock (`test/fixtures/t3-mcp-mock.ts`).
