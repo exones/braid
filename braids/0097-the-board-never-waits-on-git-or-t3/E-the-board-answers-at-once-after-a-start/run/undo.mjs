@@ -29,12 +29,15 @@ const VARIANTS = {
     [BOARD, /    const wake = startPageWake\([\s\S]*?const told = asked === "telling"[^\n]*\n/, '    const sent = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());\n    const told = { woken: sent.woken, wake: sent.why };\n'],
   ],
   // A refresh doesn't know that the same answer is being sent.
-  guard: [["src/board/wake.ts", "  if (busy !== undefined) {\n", "  if (busy !== undefined && busy.of !== closing(heard(r))?.at) {\n"]],
+  guard: [["src/board/wake.ts", "  const busy = sending.get(key);\n", "  const busy = Date.now() < 0 ? sending.get(key) : undefined;\n"]],
   // The answer is marked as sent before the send, so a stopped board leaves nothing owed.
   mark: [["src/board/wake.ts", "      starting?.();\n      const out: T3Result", "      starting?.();\n      await mark();\n      const out: T3Result"]],
   // A send that throws isn't recorded as not delivered.
   catch: [["src/board/wake.ts", /, \{ sent, check, about: r\.code \}\)\.catch\(\(error: unknown\) => \([^\n]*\)\);/, ", { sent, check, about: r.code });"]],
 };
+
+// A send still telling the thread reads "sent" again.
+VARIANTS.word = [["src/board/sends.ts", '(s.telling === true ? "recorded" : "sent")', '(s.telling === true ? "sent" : "sent")']];
 
 const [variant, checkout] = process.argv.slice(2);
 for (const [file, from, to] of VARIANTS[variant]) {

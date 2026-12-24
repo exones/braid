@@ -45,6 +45,18 @@ function slow() {
   return { t3, sent, release: (result: any = OK) => (open.shift() ?? assert.fail("no send is open"))(result) };
 }
 
+/** A `t3` that takes every send at once. */
+function quick() {
+  const sent: string[] = [];
+  const t3 = (_root: string, args: readonly string[]) => {
+    if (args[1] === "send") {
+      sent.push(args[3] as string);
+    }
+    return Promise.resolve({ ...OK, stdout: args[1] === "show" ? "{}" : "" });
+  };
+  return { t3, sent };
+}
+
 function setup(...options: string[]) {
   const w = world();
   const flags = options.flatMap((o) => ["--option", o]);
@@ -70,29 +82,28 @@ test("the reply comes once the answer is recorded, while the send still runs; a 
   assert.equal(f.record().state, "answered");
   assert.notEqual(Rec.owed(f.record(), "asker"), null, "owed until the send is delivered");
   assert.equal(Rec.answerWoken(f.record()), false);
-  await f.refresh(s.t3, 30_000);
-  assert.equal(s.sent.length, 1, "the refresh leaves the running send alone");
+  const other = quick();
+  await f.refresh(other.t3, 30_000);
+  assert.equal(other.sent.length, 0, "the refresh leaves the running send alone");
   s.release();
   await Board.pageWakes();
   assert.ok(Rec.answerWoken(f.record()));
-  await f.refresh(s.t3, 60_000);
-  assert.equal(s.sent.length, 1);
+  await f.refresh(other.t3, 60_000);
+  assert.deepEqual([s.sent.length, other.sent.length], [1, 0]);
 });
 
 test("a board stopped between recording and sending: its next start sends the answer, once", async () => {
   const f = setup();
   const stopped = slow();
   await soon(Board.answerAction(reads, f.w.root, stopped.t3, () => NOW)({ handle: f.code, text: "Half-up" }));
+  for (let i = 0; i < 1000 && stopped.sent.length < 1; i++) {
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  assert.equal(stopped.sent.length, 1);
   // The next board is a fresh copy of the wake: no memory of the send the stopped one never finished.
   // Not through `load`, which drops the query and so would give the same copy.
   const after: any = await import(new URL("../dist/board/wake.js?after-stop", import.meta.url).href);
-  const sent: string[] = [];
-  const t3 = (_root: string, args: readonly string[]) => {
-    if (args[1] === "send") {
-      sent.push(args[3] as string);
-    }
-    return Promise.resolve({ ...OK, stdout: args[1] === "show" ? "{}" : "" });
-  };
+  const { t3, sent } = quick();
   const next = (ms: number): Promise<unknown> => after.waker(t3)({ root: f.w.root, good: good() }, later(ms), warn);
   await next(30_000);
   await next(60_000);

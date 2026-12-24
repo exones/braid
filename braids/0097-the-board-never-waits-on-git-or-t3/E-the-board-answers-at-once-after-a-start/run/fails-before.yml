@@ -43,7 +43,7 @@ jobs:
       - name: The copies
         run: |
           mkdir -p "$RUNNER_TEMP/v" results
-          for v in first-read backlog actions child reply guard mark catch; do
+          for v in first-read backlog actions child reply guard mark catch word; do
             git clone -q . "$RUNNER_TEMP/v/$v"
             cp -a node_modules "$RUNNER_TEMP/v/$v/"
             node "$RUN/undo.mjs" "$v" "$RUNNER_TEMP/v/$v"
@@ -73,6 +73,7 @@ jobs:
           t guard guard test/board-answer-reply.test.ts
           t mark mark test/board-answer-reply.test.ts
           t catch catch test/board-answer-reply.test.ts
+          t word word test/board-answer-reply.test.ts
           wait
           for f in "$out"/*.txt; do
             echo "=================== $(basename "$f" .txt)"
