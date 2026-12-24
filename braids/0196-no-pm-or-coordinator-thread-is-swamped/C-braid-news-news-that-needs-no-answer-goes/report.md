@@ -81,6 +81,7 @@ Needs the user: `scope`: the size is past twice the expected ("Size" above); the
 - The new tests fail without their protection, each removed once from the built code: passing the worklist message, the news flag of "a thread waits in T3", of the forwarded answer and of the autonomy line (a news sender then), the handover exception, the PM-thread limit, no second message while one waits, naming after the gate's send, and the wait carried over to newer news.
 - Fix round: each of these was removed or reverted in the built code and its test failed: the check of the field values; keeping one send's notices in an edit; the watched PMs per project; the failed-asker guard; the user-changed-the-PM's-answer guard; no news message to a held or limit-stopped PM; asking whether the thread takes news before the notice's check; the PM's name for a list of only news; `done` counting news apart. The answer passed on behind 10 agents' messages passes since the userfirst change, whose removal was tested before.
 - The values T3 writes: its schema in the installed app (`createdBy` user, agent, system; `creationSource` web, mobile, mcp, provider, server; `role` user, assistant, system; `queueHeld` optional boolean), and one read-only query of the newest 5000 messages, field values and counts only: of those naming a sender thread, 1127 are `agent`/`mcp`/`user` and 19 `agent`/`provider`/`user`.
+- The same with their runs, field values and counts only (3000 messages naming a sender thread, a slower query that finished later): `queueHeld` absent or false and `explicitQueue` absent or true in all; 2906 are `agent`/`mcp`/`user`, 94 `agent`/`provider`/`user`; none was streaming.
 - `braid check`: braids OK.
 
 ## Assumed or not checked
@@ -89,5 +90,4 @@ Needs the user: `scope`: the size is past twice the expected ("Size" above); the
 - not checked: against a live T3 and a real board (the PM's live check).
 - assumed: an agent's message sent another way than `t3_thread_send` (a `creationSource` other than `mcp`) stays in the queue; none was seen.
 - assumed: the `provider` ones are T3's own notices for an agent, not an agent's plain message, so they stay.
-- not measured: `queueHeld` and `explicitQueue` values of real runs; the query that joined them was too slow and was left to end by its limit.
 - assumed: the failed-asker exception holds only when the failure is already on the record. After an ordinary send failure the asking thread's wake may still be queued when the PM's news is written, so the news says it "has it too"; the board's retry brings it.
