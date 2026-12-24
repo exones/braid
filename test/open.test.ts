@@ -247,6 +247,7 @@ test("braid view reads the live copy: braid, strand and plan branches, and not a
 
 test("braid check: a related id found in no source warns with exit 0; one on a branch is fine", () => {
   const root = fixture();
+  writeFileSync(join(root, "BRAID.md"), "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n");
   writeFileSync(join(root, "braids/0002-outline/brief.md"), linked("0002", "Outline", "'0004', '0099'"));
   const r = braid(root, "check");
   assert.equal(r.status, 0, r.stderr);

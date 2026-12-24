@@ -1,15 +1,17 @@
 // `braid init` (0100/A): makes the Git repository it runs in a braid project. It writes BRAID.md from the packaged template with what it can
-// find (values it doesn't know stay placeholders and are listed), braids/, the .gitignore lines and a short `## braid` section in the agents'
+// find (the models from T3's providers, 0100/B; values it doesn't know stay placeholders and are listed), braids/, the .gitignore lines and a short `## braid` section in the agents'
 // files. It commits nothing; run again, it changes no value that is filled in and adds nothing twice.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { REQUIRED_KEYS } from "../braids/readiness.js";
+import { frontOf, optionalKey, placeholders, REQUIRED_KEYS, topKeys } from "../braids/braid-md.js";
+import { parseModelLine, readModelLines } from "../braids/limits.js";
+import { readProviders, secondProvider, type Provider, type Providers } from "../t3/models.js";
 import { packageRoot } from "./skills.js";
 import { UsageError } from "./usage-error.js";
 
-const USAGE = 'usage: braid init [--yes] [--gate <command>] [--model "<provider / model / options>"]';
+const USAGE = 'usage: braid init [--yes] [--gate <command>] [--provider <name> | --model "<provider / model / options>"]';
 const DOCS = "https://github.com/exones/braid/blob/main/docs/getting-started.md";
 
 export const SECTION = [
@@ -28,6 +30,8 @@ export interface InitDeps {
   readonly say: (text: string) => void;
   /** The answer to a question, or null when there is no terminal to ask in. */
   readonly ask: ((question: string) => Promise<string>) | null;
+  /** T3's providers over braid's sign-in. */
+  readonly providers: () => Promise<Providers>;
 }
 
 function git(root: string, ...args: string[]): string | null {
@@ -45,6 +49,7 @@ function ghDefaultBranch(root: string): string | null {
 
 const defaultDeps = (): InitDeps => ({
   ghDefaultBranch,
+  providers: () => readProviders(),
   say: (text) => void process.stdout.write(text),
   ask: process.stdin.isTTY
     ? async (question) => {
@@ -115,10 +120,52 @@ function scalar(value: string): string {
   return /(: |:$| #)|^[\s"'[\]{}>|*&!%@`,?#-]/.test(value) ? (value.includes('"') ? `'${value}'` : `"${value}"`) : value;
 }
 
+/** The model line of a `models.` key, or null when init knows none. */
+type Models = (key: string) => string | null;
+
 interface Known {
   readonly main: string | null;
   readonly gate: string | null;
-  readonly model: string | null;
+  readonly models: Models;
+}
+
+/** The roles a second provider takes: the review, and the steering line for when the first provider is over its limit. */
+const SECOND = /^models\.(reviewer(\.|$)|steering\.fallback$)/;
+
+/** A template line that still wants a model. */
+const MODEL_LINE = /^([ \t]*)([\w-]+):([ \t]+<provider \/ model \/ options[^>\r\n]*>)?/;
+
+/** Each model placeholder with its dotted key, replaced by what `line` returns (the whole line when it returns null). */
+function modelPlaceholders(front: string, line: (key: string, indented: string, skill: string) => string | null): string {
+  const path: { indent: number; key: string }[] = [];
+  return front.replace(/^.*$/gm, (text) => {
+    const m = MODEL_LINE.exec(text);
+    if (m === null) {
+      return text;
+    }
+    const indent = (m[1] ?? "").length;
+    while (path.length > 0 && (path[path.length - 1]?.indent ?? 0) >= indent) {
+      path.pop();
+    }
+    path.push({ indent, key: m[2] ?? "" });
+    const key = path.map((p) => p.key).join(".");
+    if (m[3] === undefined || !key.startsWith("models.")) {
+      return text;
+    }
+    const start = `${m[1] ?? ""}${m[2] ?? ""}:${/^[ \t]+/.exec(m[3])?.[0] ?? " "}`;
+    const skill = /^; skill [\w-]+/.exec(text.slice(m[0].length))?.[0] ?? "";
+    return line(key, start, skill) ?? text;
+  });
+}
+
+/** The keys that still want a model. */
+function wantedModels(front: string): string[] {
+  const keys: string[] = [];
+  modelPlaceholders(front, (key) => {
+    keys.push(key);
+    return null;
+  });
+  return keys;
 }
 
 /** Fills the template's placeholders that init knows a value for, in front matter lines; every other line stays. */
@@ -132,11 +179,11 @@ function fill(front: string, known: Known): string {
     const main = scalar(known.main);
     text = text.replace(/^(main:[ \t]+)<[^\r\n]*>(?=\r?$)/m, (_, key: string) => `${key}${main}`);
   }
-  if (known.model !== null) {
-    const model = known.model;
-    text = text.replace(/^([ \t]+[\w-]+:[ \t]+)<provider \/ model \/ options[^>\r\n]*>(; skill [\w-]+)?[^\r\n]*?(?=\r?$)/gm, (_, key: string, skill: string | undefined) => `${key}${scalar(`${model}${skill ?? ""}`)}`);
-  }
-  return text;
+  // `^` and `$` stop at a CR too, so a CRLF file keeps its line endings.
+  return modelPlaceholders(text, (key, start, skill) => {
+    const model = known.models(key);
+    return model === null ? null : `${start}${scalar(`${model}${skill}`)}`;
+  });
 }
 
 const FRONT = /^(\uFEFF?---\r?\n)([\s\S]*?)(\r?\n---(?:\r?\n|$))/;
@@ -169,34 +216,92 @@ export function newBraidMd(template: string, known: Known, workflows: boolean): 
   return `---\n${front}\n---\n\n# braid for braid agents\n\n${items}\n- What each key above means: ${DOCS}#braidmd\n`;
 }
 
-/** The front matter values that are still placeholders, as dotted keys. */
-export function placeholders(front: string): string[] {
-  const path: { indent: number; key: string }[] = [];
-  const left: string[] = [];
-  for (const line of front.split(/\r?\n/)) {
-    const m = /^([ \t]*)([\w-]+):(.*)$/.exec(line);
-    if (m === null) {
-      continue;
-    }
-    const indent = (m[1] ?? "").length;
-    while (path.length > 0 && (path[path.length - 1]?.indent ?? 0) >= indent) {
-      path.pop();
-    }
-    path.push({ indent, key: m[2] ?? "" });
-    if (/^\s*\[?\s*["']?</.test(m[3] ?? "")) {
-      left.push(path.map((p) => p.key).join("."));
-    }
+/** What BRAID.md still lacks: a required key that isn't there or a value that is a placeholder, and the optional ones apart. */
+function missing(braidMd: string): { required: string[]; optional: string[] } {
+  const front = frontOf(braidMd);
+  if (front === null) {
+    return { required: ["the front matter (the --- block at the top)"], optional: [] };
   }
-  return left;
+  const left = placeholders(front);
+  const keys = topKeys(front);
+  return { required: [...REQUIRED_KEYS.filter((k) => !keys.has(k)), ...left.filter((k) => !optionalKey(k))], optional: left.filter(optionalKey) };
 }
 
-/** What BRAID.md still lacks: a required key that isn't there, or a value that is a placeholder. */
-function missing(braidMd: string): string[] {
-  const front = FRONT.exec(braidMd)?.[2];
-  if (front === undefined) {
-    return ["the front matter (the --- block at the top)"];
+/** `--model` for every role, but the fallback takes another provider when T3 has one: it is for when the first is over its limit. */
+async function modelForAll(model: string, fallback: boolean, held: readonly string[], deps: InitDeps): Promise<Models> {
+  const read = fallback ? await deps.providers() : null;
+  const instance = model.split("/")[0]?.trim() ?? "";
+  const providers = read !== null && "providers" in read ? read.providers : [];
+  const other = secondProvider(providers, [instance, ...held]);
+  if (fallback && other === null) {
+    deps.say("models.steering.fallback gets the same provider as the others; name another one there when you have it.\n\n");
   }
-  return [...REQUIRED_KEYS.filter((k) => !new RegExp(`^${k}:`, "m").test(front)), ...placeholders(front)];
+  return (key) => (key === "models.steering.fallback" ? (other?.line ?? model) : model);
+}
+
+/** The provider that does the work: `wanted` by name, the only one, or the user's answer; null when there is nobody to ask. */
+async function workProvider(providers: readonly Provider[], wanted: string | null, ask: InitDeps["ask"], say: InitDeps["say"]): Promise<Provider | null> {
+  const list = providers.map((p, i) => `  ${i + 1}. ${p.id}${p.name === null || p.name === p.id ? "" : ` (${p.name})`}: ${p.line}`).join("\n");
+  const named = (name: string): Provider | null => {
+    const same = (v: string | null): boolean => v?.toLowerCase() === name.toLowerCase();
+    const byName = providers.filter((p) => same(p.name));
+    return providers.find((p) => same(p.id)) ?? (byName.length === 1 ? (byName[0] ?? null) : null);
+  };
+  if (wanted !== null) {
+    const found = named(wanted);
+    if (found === null) {
+      throw new UsageError(`--provider ${wanted}: T3 has no such provider that can run a task; there is:\n${list}\nnothing was written`);
+    }
+    return found;
+  }
+  if (providers.length === 1) {
+    return providers[0] ?? null;
+  }
+  if (ask === null) {
+    say(`T3 has several providers. Run braid init --provider <name> with the one that does the work:\n${list}\n\n`);
+    return null;
+  }
+  const answer = (await ask(`T3's providers:\n${list}\nWhich one does the work? [1-${providers.length} or name] `)).trim();
+  const found = /^\d+$/.test(answer) ? (providers[Number(answer) - 1] ?? null) : named(answer);
+  if (found === null) {
+    throw new UsageError(`no provider ${answer === "" ? "was picked" : answer}; nothing was written (braid init --provider <name>)`);
+  }
+  return found;
+}
+
+/** The two ways on when T3 gives no models. */
+const WAYS = 'sign in with braid t3 login and run braid init again, or name one: braid init --model "<provider / model / options>"';
+
+/** The providers the project's `coordinator` and `worker` lines already name. */
+function heldProviders(root: string): string[] {
+  try {
+    return readModelLines(root).filter((l) => /^(coordinator|worker)(\.|$)/.test(l.role)).map((l) => l.instanceId);
+  } catch {
+    // No BRAID.md yet, or no models in it.
+    return [];
+  }
+}
+
+/** The models from T3 for the `keys` still to fill, beside the providers `held` already; why there are none, it says. */
+async function modelsFromT3(wanted: string | null, keys: readonly string[], held: readonly string[], ask: InitDeps["ask"], deps: InitDeps): Promise<Models> {
+  const none: Models = () => null;
+  const read = await deps.providers();
+  if ("why" in read) {
+    deps.say(`The models are left to fill in: ${read.why}. Start T3, then ${WAYS}.\n\n`);
+    return none;
+  }
+  if (read.providers.length === 0) {
+    deps.say(`The models are left to fill in: T3 has no provider that can run a task. Turn one on in T3 and run braid init again, or name one: braid init --model "<provider / model / options>".\n\n`);
+    return none;
+  }
+  // Only the second roles left, and the file says who does the work: nothing to ask.
+  const settled = wanted === null && held.length > 0 && keys.every((k) => SECOND.test(k));
+  const work = settled ? (read.providers.find((p) => held.includes(p.id)) ?? read.providers[0] ?? null) : await workProvider(read.providers, wanted, ask, deps.say);
+  if (work === null) {
+    return none;
+  }
+  const review = secondProvider(read.providers, settled ? held : [work.id, ...held]) ?? work;
+  return (key) => (SECOND.test(key) ? review.line : work.line);
 }
 
 /** `text` with `block` added after a blank line, in the file's own line endings. */
@@ -282,14 +387,17 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
   let yes = false;
   let gate: string | null = null;
   let model: string | null = null;
+  let provider: string | null = null;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const value = args[i + 1]?.trim();
     if (arg === "--yes") {
       yes = true;
-    } else if ((arg === "--gate" || arg === "--model") && value && !/^(--|<)|[\r\n]/.test(value)) {
+    } else if ((arg === "--gate" || arg === "--model" || arg === "--provider") && value && !/^(--|<)|[\r\n]/.test(value)) {
       if (arg === "--gate") {
         gate = value;
+      } else if (arg === "--provider") {
+        provider = value;
       } else {
         model = value;
       }
@@ -298,30 +406,47 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
       throw new UsageError(USAGE);
     }
   }
+  // A --model that `braid launch` couldn't read back would be a placeholder by another name.
+  if ((provider !== null && model !== null) || (model !== null && !parseModelLine("role", model)?.model)) {
+    throw new UsageError(USAGE);
+  }
 
   const root = git(cwd, "rev-parse", "--show-toplevel");
   if (root === null || root === "") {
     throw new UsageError("braid init needs a Git repository: run git init here first");
   }
 
-  const known: Known = { main: mainBranch(root, deps), gate: gate ?? gateCommand(root), model };
   const writes: Write[] = [];
   const byHand: ByHand[] = [];
   const found = read(join(root, "BRAID.md"));
   const existing = found?.text ?? null;
+  const template = existing === null ? readFileSync(join(packageRoot(), ".agents", "skills", "braid", "assets", "braid-md.md"), "utf8") : null;
+  const before: Known = { main: mainBranch(root, deps), gate: gate ?? gateCommand(root), models: () => null };
+  // T3 is asked only when a model is still to be written into a file init can write.
+  const wanted = found !== null && !found.utf8 ? [] : wantedModels(template !== null ? (FRONT.exec(newBraidMd(template, before, false))?.[2] ?? "") : (frontOf(existing ?? "") ?? ""));
+  let models: Models = () => null;
+  const held = heldProviders(root);
+  if (model !== null) {
+    models = await modelForAll(model, wanted.includes("models.steering.fallback"), held, deps);
+  } else if (wanted.length > 0) {
+    models = await modelsFromT3(provider, wanted, held, yes ? null : deps.ask, deps);
+  } else if (provider !== null) {
+    deps.say("The models are filled in already (or BRAID.md isn't UTF-8): --provider changes nothing.\n\n");
+  }
+  const known: Known = { ...before, models };
   let braidMd: string;
-  if (existing === null) {
-    const template = readFileSync(join(packageRoot(), ".agents", "skills", "braid", "assets", "braid-md.md"), "utf8");
+  if (template !== null) {
     braidMd = newBraidMd(template, known, hasWorkflows(root));
     writes.push({ file: "BRAID.md", shown: `write BRAID.md:\n${braidMd.trimEnd()}`, content: braidMd });
   } else {
-    const front = FRONT.exec(existing);
-    braidMd = front === null ? existing : `${front[1] ?? ""}${fill(front[2] ?? "", known)}${existing.slice((front[1] ?? "").length + (front[2] ?? "").length)}`;
-    const old = existing.split(/\r?\n/);
+    const text = existing ?? "";
+    const front = FRONT.exec(text);
+    braidMd = front === null ? text : `${front[1] ?? ""}${fill(front[2] ?? "", known)}${text.slice((front[1] ?? "").length + (front[2] ?? "").length)}`;
+    const old = text.split(/\r?\n/);
     const changed = braidMd.split(/\r?\n/).filter((line, i) => line !== old[i]).join("\n");
     if (found?.utf8 === false) {
       byHand.push({ file: "BRAID.md", text: changed === "" ? "(save it as UTF-8: braid reads it as UTF-8)" : `(save it as UTF-8, then set)\n${changed}` });
-    } else if (braidMd !== existing) {
+    } else if (braidMd !== text) {
       writes.push({ file: "BRAID.md", shown: `fill in BRAID.md:\n${changed}`, content: braidMd });
     }
   }
@@ -358,14 +483,19 @@ export async function initCommand(args: readonly string[], cwd: string, deps: In
     deps.say(`written in ${root}: ${[...writes.map((w) => w.file), ...(makeBraids ? ["braids/"] : [])].join(", ")}; nothing committed\n`);
   }
 
-  const left = missing(braidMd);
-  if (left.length > 0) {
-    deps.say(`\nStill to fill in, in BRAID.md:\n${left.map((key) => `  ${key}`).join("\n")}\n`);
+  // A UTF-16 file without a BOM reads as noise: it is named above as not UTF-8, not as a file without front matter.
+  const left = braidMd.includes("\0") ? { required: [], optional: [] } : missing(braidMd);
+  const unfilled = left.required.length + left.optional.length > 0;
+  if (left.required.length > 0) {
+    deps.say(`\nStill to fill in, in BRAID.md:\n${left.required.map((key) => `  ${key}`).join("\n")}\n`);
+  }
+  if (left.optional.length > 0) {
+    deps.say(`\nOptional, in BRAID.md: fill in or delete the line (braid check refuses a placeholder):\n${left.optional.map((key) => `  ${key}`).join("\n")}\n`);
   }
   const steps = [
     ...(byHand.length > 0 ? [`Add by hand what is listed above (${byHand.map((b) => b.file).join(", ")}).`] : []),
     ...(backlog ? ["Run braid import-backlog: this project has backlog/ and no braids/ yet."] : []),
-    ...(left.length > 0 ? ["Fill in what is listed above in BRAID.md."] : []),
+    ...(unfilled ? ["Fill in what is listed above in BRAID.md."] : []),
     "Commit and push to GitHub.",
     "Open this folder as a project in T3.",
     "Run braid board.",

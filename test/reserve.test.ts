@@ -426,6 +426,9 @@ test("braid check warns when a folder's number is reserved for another folder, a
   assert.equal(created(braid(w.alice, "new", "Login page")), "0001");
   assert.equal(created(braid(w.bob, "new", "Billing export", "--no-fetch")), "0001");
   git(w.bob, "fetch", "-q", "origin");
+  for (const root of [w.alice, w.bob]) {
+    writeFileSync(join(root, "BRAID.md"), "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n");
+  }
   const warned = braid(w.bob, "check");
   assert.equal(warned.status, 0, "a warning doesn't fail the check");
   assert.match(warned.stderr + warned.stdout, /braids\/0001-billing-export: braid number 0001 is reserved on braid-requests for 0001-login-page: /);

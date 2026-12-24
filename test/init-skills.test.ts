@@ -150,6 +150,8 @@ async function init(root: string, args: string[] = ["--yes"], more: { gh?: strin
       out += text;
     },
     ask: more.answer === undefined ? null : async () => more.answer ?? "",
+    // No T3 here: the models it fills are init-models.test.ts.
+    providers: async () => ({ why: "braid isn't signed in to T3" }),
   });
   return { code, out };
 }

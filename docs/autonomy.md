@@ -56,7 +56,7 @@ A braid's preset is set only at your request, in the plan you approve or later i
 - braid ships `careful`, `steady` and `free` inside the CLI package.
 - A project adds its own as `autonomy/<name>.md` at the repository root. A project file with a shipped name replaces the shipped preset in that project.
 
-`braid autonomy --list` names the presets available in the project and marks the default. Agents read a preset only through `braid autonomy <number>`, never by opening a file, so the shipped presets need no copy in the skills. A change under `autonomy/` is a `process` fact in `braid facts`, so an agent's change to a preset always reaches you.
+`braid autonomy --list` names the presets available in the project and marks the default, and `braid autonomy <name>` prints one of them, also before the first braid. Agents read a preset only through `braid autonomy <number>`, never by opening a file, so the shipped presets need no copy in the skills. A change under `autonomy/` is a `process` fact in `braid facts`, so an agent's change to a preset always reaches you.
 
 ## `braid autonomy <id>`
 
