@@ -1,0 +1,23 @@
+{
+  "code": "q-6l5t",
+  "item": "0097/R",
+  "kind": "review",
+  "text": "review PR #778 at 4c3ed59",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/R (The faster commands go into main without the board's part).\n\nWhat it is: PR #778 brings the finished speed work of 0097 into main now: `ask`, `answer`, `handover`, `queue`, `release`, `hold`, `new`, `list --open`, `launch`, `review` and `accept` start fewer git, GitHub and T3 calls. The board itself is not faster; that part (0097/D) is not in this PR and waits for its load measurement.\n\nBefore merging, four things to know:\n1. Merge with a merge commit, not a squash: a commit in the history is needed to take main back into 0097's branch.\n2. It changes one rule of 0191 (one record branch, braid-records). There, every record write fetched first. Now a computer that already knows the branch pushes first and fetches only when refused. Effect: right after a write from a machine not yet updated, a command may not see it until the next fetch. Nothing is lost. The PM decided this (rainy-lion-aztx); the merge approves it.\n3. Commands that decide from a PR now refuse and change nothing when GitHub doesn't answer, `queue`, `release`, `start` and `backlog` among them. A hold always goes through.\n4. 0097/D's log, report and scripts are not in the PR's files, but come into main's history with its first commit. None of 0097/D's code does.\n\nChecked: CI's full suite is green on Windows and Ubuntu on the final code, and the short check on the last commit, which changes only braid records. Independent reviews at every code head; the last found nothing blocking. The PM's live check passed at an earlier commit with the same product code. Not measured: any time in seconds.\n\nWhat the answer unblocks: taking main back into 0097's branch, and the finished speed work for everyday use.",
+  "words": "calm muffin",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:778",
+  "pr": 778,
+  "head": "4c3ed59587660140a90816ddc031e12664d0bc7e",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T08:02:29.579Z",
+      "by": "coordinator"
+    }
+  ]
+}
