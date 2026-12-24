@@ -15,7 +15,7 @@
 
 ## Validation
 
-No local test, build or type check: the brief rules them out and this checkout has no installed packages. CI on the PR is the only proof.
+No local test, build or type check: the brief rules them out and this checkout has no installed packages. CI's full suite, green on Windows and Ubuntu at 16aa56c0, is the proof that the tests pass; that they are red without the change was read from `main`'s code, not run.
 
 ## Docs
 
@@ -41,10 +41,21 @@ Needs the user: none
 
 ## Verified
 
-- the change, its docs and tests: this PR's diff. No behaviour was measured locally.
+- the code type-checks and the old and new tests pass on Windows and Ubuntu at 16aa56c0 (`npm run verify:full`): https://github.com/exones/braid/actions/runs/51470547708
+- the 0093 tests are unchanged: `git diff origin/main...16aa56c0 --numstat` gives `130 0 test/private-text.test.ts`, so the diff only adds.
+
+### Red without the change (read, not run)
+
+Each new test in `test/private-text.test.ts`, against `main`'s code (`git show origin/main:<file>`). Nobody ran them there; a test stops at its first failing assertion, so the parts below are read one by one.
+
+- "a bare /home, /media or /private folder ...": fails on `main`. `privateIn` (`src/braids/private-text.ts`) takes every match of `pathsIn` as a path, so `/home/dashboard`, `/media/uploads/`, `/private/members` and `/home/robinvales` are reported where the test expects nothing. Pass on `main` too (guards): the paths with a further folder, `/private/var|tmp|etc`, the machine's names, `file://` and `host:`.
+- "a folder name the path reading stops in ...": fails on `main` only through the routes in prose, which `main` reports as paths. All nine refusals pass on `main` too (guards for what `route()` must not let pass).
+- "a shortened IPv6 address needs a digit": fails on `main` on `db::add, a::b`, which `IPV6` matches and nothing filters out. Pass on `main` too: `fe80::1`, `2001:db8::a`, `a::b1`.
+- "a home path split by a line break ...": fails on `main`. `privateIn` joins no lines, and `pathsIn`'s POSIX pattern (`src/braids/cleanup-request.ts`) needs `/home/` followed by a character that is no space, so the three POSIX splits give nothing. The two `C:\` splits are refused on `main` too, by the drive alone; only the named words differ (`C:\Users\` and `C:\`). `for all Users ...` passes on `main` too.
+- "strand new and edit --title refuse ...": fails on `main`. `newStrand` and `editItem` (`src/commands/edit.ts`) call no check, so nothing is thrown. The clean titles pass on `main` too.
+- "a --thread or --child that names a private detail ...": fails on `main`, where `checkThreadText` doesn't exist. That alone makes the T3 ids that must pass fail there.
+- "every command that stores a --thread ...": fails on `main` for each of the twelve commands, whose expected words `would be published on a public record branch` are nowhere in `main`'s `src/`, and which `src/cli.ts` checks only against T3 (`checkThread`). For `handover --context` and `accept --review`, `main` refuses but exits 5: its `catch` for these commands takes `UsageError` and `GitError`, not the refusal. That no record branch moves and nothing is written holds on `main` for those two as well.
 
 ## Assumed or not checked
 
-- assumed: the code type-checks and the old and new tests pass; only CI will tell.
-- assumed: the new tests are red without the change; they were not run.
 - assumed: a real lock error in `handover` and `accept` still exits 5 (the code catches only `PublicTextError`); no test, since holding the lock means waiting out its time limit.

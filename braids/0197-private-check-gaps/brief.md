@@ -35,7 +35,7 @@ Expected size: about 80 lines of code and 120 of tests.
 
 ## Completion
 
-- [ ] Points 1, 2, 3 and 5 of "Change" hold, and nothing is written on a refusal
+- [x] Points 1, 2, 3 and 5 of "Change" hold, and nothing is written on a refusal
   Proof: one test per command and per pattern, red without the change; the tests of 0093 pass unchanged.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
