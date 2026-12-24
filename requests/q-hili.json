@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-24T06:17:48.870Z",
       "reason": "the user is asleep; forwarded with the 07:00 recap"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-24T06:00:54.650Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #785 at b3ce94a955669c606c1ad56aa9a85dea07e68262 · update both machines soon after each other: an older braid doesn't see new holds or answers and can hand out a number already taken"
     }
   ]
 }
