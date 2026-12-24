@@ -1,0 +1,26 @@
+{
+  "code": "q-d95v",
+  "item": "0193/A",
+  "kind": "question",
+  "text": "0193/A (Hand-offs and pause checkpoints leave the PR alone) is over twice its expected size: merge it into the braid branch?",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P87. PR #767 makes a coordinator's hand-off, and a pause checkpoint while a PR waits for its merge, go to the record branch, so the waiting PR's head no longer moves.\n\nThe brief expected about 400 lines, half of them tests. The PR changes 1071: product code 481 added and 63 removed, tests 472 added, the rest docs and the item's records. The scope is the brief's; nothing outside it was built. The extra comes from three review rounds: a refused text is kept and can be sent again, a checkpoint is judged by the branch it would land on, a failed fetch no longer lets a commit through, and record writes don't load every hand-off.\n\nChecked: the full test suite is green on Ubuntu and Windows at the last code commit (8f252cb), and the reviewer found nothing blocking there. A last commit only ticks boxes in the item's records.\n\nThe project's preset lets the coordinator accept up to twice the size, so this is the PM's to decide. It blocks the merge of 0193/A and the start of 0193/C (Skills: one call for a hand-off).",
+  "options": [
+    "Merge it",
+    "Cut it down first"
+  ],
+  "words": "busy lion",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T02:27:53.369Z",
+      "by": "coordinator"
+    }
+  ]
+}
