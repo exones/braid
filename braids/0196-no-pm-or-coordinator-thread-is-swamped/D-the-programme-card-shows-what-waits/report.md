@@ -54,7 +54,7 @@ Afterwards: in the scratch thread `braid worklist done <ids>` (or `braid worklis
 
 ## Verified
 
-- `npm run typecheck` (it covers `test/`): exit 0 on the final code, after `npm ci --ignore-scripts` in this checkout. CI at bb0d6cc4 failed on two type errors in the new test, written after the earlier local run; both fixed.
+- `npm run typecheck` (`tsconfig.json` includes `src` and `test`, then `web`): exit 0 at e18c24c4f with a clean checkout, after `npm ci --ignore-scripts`; later commits change only this report. CI at bb0d6cc4 failed there on two type errors in the new test: the earlier local run was made before that test file was written.
 - `braid check`: braids OK.
 
 ## Assumed or not checked
