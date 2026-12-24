@@ -462,3 +462,31 @@ test("--only that can't let the braid run says it is still held and how to go on
   writeFileSync(join(root, ".git", "refs", "heads", "braid-requests.lock"), "");
   await assert.rejects(releaseCommand(root, ["0012", "--only"], { t3: b.run, gh: noGh }), /0012: it was not let run and is still held[\s\S]*braid release 0012 --only/);
 });
+
+test("0190/N: releasing the own hold of a braid that is Done tells nobody to go on; one that is not Done gets its go", async () => {
+  const { goAction } = await load("../../dist/board/holding.js");
+  for (const viaBoard of [false, true]) {
+    for (const status of ["Done", "In Progress"]) {
+      const root = demo();
+      const b = board(root);
+      hold(root);
+      await b.tick();
+      assert.match(last(b.sends), /^Hold from /);
+      put(root, "braids/0011-b/brief.md", brief("0011", status));
+      b.sends.length = 0;
+      if (viaBoard) {
+        await goAction(root, b.run, () => snapshot(), () => at(0), noGh)({ braid: "0011" });
+      } else {
+        await releaseCommand(root, ["0011"], { t3: b.run, gh: noGh });
+      }
+      const what = `${viaBoard ? "the board's Go" : "braid release"}, ${status}`;
+      assert.deepEqual(owedGoes(root), [], what);
+      if (status === "Done") {
+        await b.tick();
+        assert.deepEqual(b.sends.filter((s) => /^Go from /.test(s.input)), [], what);
+      } else {
+        assert.match(last(b.sends), QUEUED, what);
+      }
+    }
+  }
+});
