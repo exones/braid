@@ -31,7 +31,7 @@ braid's own section:
 ```markdown
 ## Impact areas
 
-- components: the `braid` CLI, the board, the skills, and the record branches (`braid-requests`, the programmes' `pm/<slug>`).
+- components: the `braid` CLI, the board, the skills, and the record branches (`braid-records`, the programmes' `pm/<slug>`).
 - data: briefs, logs and reports in `braids/`, local state in `.braid/`, the record branches.
 - install: the npm package and `scripts/Install-Skills.ps1`.
 - upgrade: data braid already wrote (briefs, `.braid/` state, the record branches) still loads, here and in other projects. No older braid version needs support: braid is unreleased and installed at its latest everywhere, until versioned releases and an update path exist (0101).
