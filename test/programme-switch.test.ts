@@ -1,6 +1,7 @@
 // 0180/A: a programme's hold is one switch, the `hold:` line of its plan on pm/<slug>: one commit, nothing on its braids, later braids and
 // sprinters held too; the lanes and the line before, during and after it; "only" and "first"; what the command refuses; Hold all as the
 // same switch one level up; the records from before 0180, and plans that can't be read. Each test has its own repository with a remote.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
