@@ -105,6 +105,7 @@ rows:
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | running
 queue:
+  - 0190 2026-12-24T03:17:41.373Z
 autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
