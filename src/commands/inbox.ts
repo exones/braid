@@ -8,6 +8,7 @@ import { entryPath, ENTRY_ID, formatEntry, KINDS, newEntryId, type Entry, type E
 import { UsageError } from "./usage-error.js";
 import { find, parse } from "./edit.js";
 import { input } from "./logs.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { SWEEP_VERBS, sweepCommand } from "./sweep.js";
 
 /** A command's output with warnings for standard error. */
@@ -45,6 +46,7 @@ export function noteCommand(root: string, cwd: string, args: readonly string[]):
     throw new UsageError("--ref must be one line");
   }
   const text = input("braid note", values, cwd, positionals[0]);
+  checkPublicText(root, INBOX_BRANCH, [["the note", text], ["--ref", ref.join("\n")]], "nothing was noted");
   const at = now();
   let id = "";
   const result = writeInbox(root, (current) => {

@@ -63,7 +63,7 @@ PM-run (thread ${PM}): security always ask.
 `));
   const fwd = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Merge it?", "--thread", ASKER, "--kind", "decision", "--to", "pm"]));
   Rec.forwardRequest(w.root, "0001", "2026-11-23T10:00:00Z", "your call");
-  const ask = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Install the runner", "--by", "pm", "--kind", "action", "--thread", PM]));
+  const ask = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Install the build agent", "--by", "pm", "--kind", "action", "--thread", PM]));
   const b = boardOf(w.root, github());
   const pushes = message.pushesOf(b);
   const forwarded = pushes.find((p: any) => p.item.startsWith("0001#"));

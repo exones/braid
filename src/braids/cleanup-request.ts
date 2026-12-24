@@ -87,6 +87,13 @@ function holdsHomes(prefix: string): boolean {
 /** The pattern of a known prefix, either slash. */
 const patternOf = (prefix: string): string => prefix.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
 
+/** A known prefix that holds no home folders, where it ends a folder name and isn't inside a route (`LEFT`). */
+function knownPrefix(p: string): RegExp {
+  // In a private path only a colon ends a name: a comma or bracket may go on it (`pathEnd` then takes it whole).
+  const after = PRIVATE.test(`${p}/x`) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
+  return new RegExp(`${LEFT}${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi");
+}
+
 /**
  * A reason without any local path in it (a git message may quote one). In order: host names go (`HOSTS`); a quoted path goes
  * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), not inside a route (`LEFT`) and only where the prefix ends a folder name, but never
@@ -100,9 +107,7 @@ export function scrub(why: string, prefixes: readonly string[] = []): string {
   let out = why.replace(FILE_HOST, "").replace(HOSTS, "<host>");
   out = out.replace(new RegExp(`(["'\x60])(${anyRoot}[^\\n]*?)\\1(?!\\w)`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);
   for (const p of known.filter((x) => !holdsHomes(x))) {
-    // In a private path only a colon ends a name: a comma or bracket may go on it (`pathEnd` then takes it whole).
-    const after = PRIVATE.test(`${p}/x`) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
-    out = out.replace(new RegExp(`${LEFT}${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
+    out = out.replace(knownPrefix(p), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
   }
   const root = new RegExp(anyRoot, "g");
   let result = "";
@@ -117,6 +122,39 @@ export function scrub(why: string, prefixes: readonly string[] = []): string {
     root.lastIndex = end;
   }
   return result + out.slice(at);
+}
+
+/** The word or path that starts at `at`: up to the closing quote when a quote stands before it, else to a space or a character no path holds, without closing punctuation. */
+function wordAt(text: string, at: number, least: number): string {
+  const quote = text.charAt(at - 1);
+  const line = text.slice(at).split("\n", 1)[0] ?? "";
+  const close = /["'\x60]/.test(quote) ? line.search(new RegExp(`${quote}(?!\\w)`)) : -1;
+  const word = close > 0 ? line.slice(0, close) : (/^[^\s"'\x60<>|*]*/.exec(line)?.[0] ?? "").replace(/[.,;:!?)\]}]+$/, "");
+  return word.length >= least ? word : text.slice(at, at + least);
+}
+
+/**
+ * The local paths of a text and where each starts (0093/B), for the check that refuses a text (src/braids/private-text.ts): what `scrub`
+ * would take out, except a path that starts with `~`, which names neither a person nor a machine. A name with a space in it shows up to the space, unless quoted.
+ */
+export function pathsIn(text: string, prefixes: readonly string[] = []): { readonly path: string; readonly at: number }[] {
+  const known = [...new Set(prefixes)];
+  const holders = known.filter(holdsHomes).map((p) => `${LEFT}${patternOf(p)}(?=[\\\\/])`);
+  const patterns = [FILE_HOST, HOSTS, new RegExp([ROOT, ...holders].join("|"), "g"), ...known.filter((x) => !holdsHomes(x)).map(knownPrefix)];
+  const starts = patterns
+    .flatMap((re) => [...text.matchAll(re)].map((m) => ({ at: m.index, least: m[0].length })))
+    .filter((m) => text.charAt(m.at) !== "~")
+    .sort((a, b) => a.at - b.at || b.least - a.least);
+  const out: { path: string; at: number }[] = [];
+  let end = 0;
+  for (const { at, least } of starts) {
+    if (at >= end) {
+      const path = wordAt(text, at, least);
+      out.push({ path, at });
+      end = at + path.length;
+    }
+  }
+  return out;
 }
 
 export const CLEANUP_KEY = "cleanup";
