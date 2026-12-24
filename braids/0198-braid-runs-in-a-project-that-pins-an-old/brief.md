@@ -50,6 +50,12 @@ Expected size: about 30 lines of script and code and 60 of tests.
 - [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
+## Plan
+
+1. Tests first (Pester for the launchers, `test/node-check.test.ts` for the message), pushed alone to a draft PR so CI shows them red.
+2. `scripts/Install-Skills.ps1`: a Volta launcher is replaced before the version check, always, with the full paths of Node.js and `cli.js`, then proved with a stand-in `node`. Off Windows Volta's link is removed, not written through.
+3. The message sentence, `docs/cli.md` and `docs/getting-started.md`.
+
 ## Autonomy
 
 The project default. No local tests, builds or gates: CI stands in (the user, 2026-12-23: "Ci rule yes"). Don't install braid on this computer, and don't touch its launcher. Temporary rules for this computer: stop no process, no scripts that list or watch all processes, no bursts of commands.

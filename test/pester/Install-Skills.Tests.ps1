@@ -720,21 +720,99 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
     }
 
-    It 'replaces a Volta launcher that hides exit codes with one that runs node directly' {
-      $bin = Join-Path $TestDrive 'volta/bin'
-      $cli = Join-Path $TestDrive 'volta/tools/image/packages/@exones/braid/node_modules/@exones/braid/dist/cli.js'
-      New-Item -ItemType Directory -Force -Path $bin, (Split-Path -Parent $cli) | Out-Null
-      Set-Content -LiteralPath $cli -Value ''
-      $shim = Join-Path $bin 'braid'
-      Set-Content -LiteralPath $shim -Value "#!/bin/bash`nvolta run `"`$(basename `$0)`" `"`$@`""
-      Set-Content -LiteralPath "$shim.cmd" -Value "@echo off`nvolta run %~n0 %*"
-      Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
-      $env:STUB_SHIM = $shim
-      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
-      $result.Code | Should -Be 0 -Because $result.Text
-      $result.Text | Should -Match 'replaced the Volta launcher'
-      (Get-Content -LiteralPath $shim -Raw) | Should -Match 'exec node ".+cli\.js" "\$@"'
-      (Get-Content -LiteralPath "$shim.cmd" -Raw) | Should -Match '(?m)^node ".+cli\.js" %\*'
+    Context 'under Volta' {
+      BeforeEach {
+        # Volta's layout, in a folder with a space: the launchers in bin, the installed package in its image.
+        $script:Volta = Join-Path $TestDrive "vol ta $([guid]::NewGuid().ToString('n'))"
+        $script:Bin = Join-Path $script:Volta 'bin'
+        $script:Cli = Join-Path $script:Volta 'tools/image/packages/@exones/braid/node_modules/@exones/braid/dist/cli.js'
+        New-Item -ItemType Directory -Force -Path $script:Bin, (Split-Path -Parent $script:Cli) | Out-Null
+        Set-Content -LiteralPath $script:Cli -Value 'console.log("ran " + process.argv.slice(2).join(" ")); process.exit(2);'
+        $script:Shim = Join-Path $script:Bin 'braid'
+        Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $script:Bin 'braid-stub.ps1')
+        $script:VoltaArguments = @('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $script:Bin 'braid-stub.ps1')) + $script:Seams
+        # What a project that pins an old Node.js gives a plain `node`.
+        $script:OldNode = Join-Path $TestDrive "old-node-$([guid]::NewGuid().ToString('n'))"
+        New-Item -ItemType Directory -Path $script:OldNode | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $script:OldNode 'node'), "#!/bin/sh`necho v22.19.0`nexit 1`n")
+        if ($IsWindows) {
+          Set-Content -LiteralPath (Join-Path $script:OldNode 'node.cmd') -Value "@echo v22.19.0`r`n@exit /b 1"
+        } else {
+          & chmod +x (Join-Path $script:OldNode 'node')
+        }
+
+        function Set-VoltaShim {
+          Set-Content -LiteralPath $script:Shim -Value "#!/bin/bash`nvolta run `"`$(basename `$0)`" `"`$@`""
+          Set-Content -LiteralPath "$script:Shim.cmd" -Value "@echo off`nvolta run %~n0 %*"
+        }
+
+        # Each written launcher, with the old node first on PATH: braid's own output and exit code.
+        function Test-Launcher {
+          # Git's sh runs the shell launcher on Windows.
+          $sh = if ($IsWindows) { Join-Path $env:ProgramFiles 'Git/bin/sh.exe' } else { '/bin/sh' }
+          $oldPath = $env:PATH
+          try {
+            $env:PATH = "$script:OldNode$([System.IO.Path]::PathSeparator)$oldPath"
+            $runs = @({ & $sh $script:Shim.Replace('\', '/') wait 9999 2>&1 })
+            if ($IsWindows) { $runs += { & "$script:Shim.cmd" wait 9999 2>&1 } } else { $runs += { & $script:Shim wait 9999 2>&1 } }
+            foreach ($run in $runs) {
+              $text = (@(& $run) | ForEach-Object { "$_" }) -join "`n"
+              $code = $LASTEXITCODE
+              $text | Should -Be 'ran wait 9999'
+              $code | Should -Be 2
+            }
+          } finally {
+            $env:PATH = $oldPath
+          }
+        }
+      }
+
+      It 'replaces a launcher that hides exit codes with one that runs braid whatever node is first on PATH' {
+        Set-VoltaShim
+        $env:STUB_SHIM = $script:Shim
+        $result = Invoke-Install -Cli -Extra $script:VoltaArguments
+        $result.Code | Should -Be 0 -Because $result.Text
+        $result.Text | Should -Match 'replaced the Volta launcher'
+        Test-Launcher
+      }
+
+      It 'replaces a launcher that keeps exit codes too, and again its own, with the full path of the selected Node.js' {
+        # A Node.js in a folder with a space, first on PATH while installing.
+        $nodeDir = Join-Path $TestDrive "node dir $([guid]::NewGuid().ToString('n'))"
+        New-Item -ItemType Directory -Path $nodeDir | Out-Null
+        $node = Join-Path $nodeDir $(if ($IsWindows) { 'node.exe' } else { 'node' })
+        Copy-Item -LiteralPath (& node -p 'process.execPath') -Destination $node
+        Set-VoltaShim
+        $oldPath = $env:PATH
+        try {
+          $env:PATH = "$nodeDir$([System.IO.Path]::PathSeparator)$oldPath"
+          $result = Invoke-Install -Cli -Extra $script:VoltaArguments
+        } finally {
+          $env:PATH = $oldPath
+        }
+        $result.Code | Should -Be 0 -Because $result.Text
+        (Get-Content -LiteralPath $script:Shim -Raw) | Should -Match ([regex]::Escape($node.Replace('\', '/')))
+        (Get-Content -LiteralPath "$script:Shim.cmd" -Raw) | Should -Match ([regex]::Escape($node))
+        # Once as installed, once with the stand-in first on PATH.
+        @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -eq 'braid --version' }).Count | Should -Be 2
+        Test-Launcher
+
+        # A later install, with another Node.js selected, replaces this script's own launcher.
+        $result = Invoke-Install -Cli -Extra $script:VoltaArguments
+        $result.Code | Should -Be 0 -Because $result.Text
+        (Get-Content -LiteralPath $script:Shim -Raw) | Should -Not -Match ([regex]::Escape($node.Replace('\', '/')))
+        Test-Launcher
+      }
+
+      It 'removes Volta''s launcher link and does not write through it' -Skip:$IsWindows {
+        $program = Join-Path $script:Bin 'volta-shim'
+        Set-Content -LiteralPath $program -Value 'the program of Volta'
+        New-Item -ItemType SymbolicLink -Path $script:Shim -Target $program | Out-Null
+        $result = Invoke-Install -Cli -Extra $script:VoltaArguments
+        $result.Code | Should -Be 0 -Because $result.Text
+        (Get-Content -LiteralPath $program -Raw).Trim() | Should -Be 'the program of Volta'
+        Test-Launcher
+      }
     }
 
     It 'stops the installed package''s left board and its children, waits for other braid commands, and leaves other processes alone' {
