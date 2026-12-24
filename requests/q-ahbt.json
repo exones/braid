@@ -1,0 +1,21 @@
+{
+  "code": "q-ahbt",
+  "item": "0097",
+  "kind": "action",
+  "text": "0097 (The board never waits on git or t3): start a fresh session from the hand-off",
+  "context": "Programme: Autonomous dev machine. 0097/Q (Take in main with 0190's releases and accepts) is merged into the braid branch and the coordinator's session has grown past the limit for a strand border. The hand-off 2026-12-24T0313Z-after-Q.md is at 10f6ee6a on the braid branch. A fresh session continues from it and starts 0097/R (The faster commands go into main without the board's part). Until then nothing of 0097 runs.",
+  "words": "ancient acorn",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T03:13:22.942Z",
+      "by": "coordinator"
+    }
+  ]
+}
