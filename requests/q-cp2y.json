@@ -1,0 +1,27 @@
+{
+  "code": "q-cp2y",
+  "item": "0097",
+  "kind": "decision",
+  "text": "0097 (The board never waits on git or t3): the new words of the load box, now that it is measured on a GitHub runner",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0097 (The board never waits on git or t3).\n\nWhat it is about: 0097/D made the board's page answer quickly while the machine is busy. It may go into main only after a load measurement. The user chose on 2026-12-24 (tiny-otter-i79b) to do it on a GitHub runner with made-up data, and the agreed box changes for that. This settles the box's new words. The strand that does it is 0097/S.\n\nThe old box: the loop delay stays under 200 ms at p99 and four pages answer within 1 s at p99, on a copy of the real data, on the user's computer. Such limits say nothing on a small rented machine, which is slower under the same load. So the new box compares the braid with and without 0097/D on one runner.\n\nThe proposed box: \"On one GitHub runner, beside three gates and on the same made-up data, the braid with 0097/D is not worse than without it: neither the event loop's delay nor the answer time of /, /api/projects, /api/all and /api/metrics, each at p99, and at least one of the five is better. Each side runs twice for 15 minutes, in turn. A value counts as better or worse only when both runs of one side lie outside both of the other's, by more than the runs without 0097/D differ from each other.\" If nothing is worse and nothing is clearly better, the box stays open and the PM is asked again. The 200 ms and 1 s limits on the user's own data stay as a later check that holds nothing back.\n\nWhat was checked: the measuring tools exist from 0097/D; the two commits differ in the product only by 0097/D.\n\nWhat the answer unblocks: the verdict of 0097/S, and with it 0097's final PR. The work on the tools starts meanwhile.",
+  "options": [
+    "A: take the proposed box",
+    "B: also need the 200 ms and 1 s limits",
+    "C: other words"
+  ],
+  "words": "quick robot",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T06:40:52.470Z",
+      "by": "coordinator"
+    }
+  ]
+}
