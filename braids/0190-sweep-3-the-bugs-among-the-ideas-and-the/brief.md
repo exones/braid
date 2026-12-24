@@ -28,10 +28,12 @@ A user can try after it: release a hold from the command line right after settin
 | Strand | Starts |
 | --- | --- |
 | A holds, B answers and notices, C board page, D CLI | at once, side by side: their source files don't overlap |
-| E accept, F check and launch, G programme card and metrics | after 0187 is in main, side by side |
-| H scratch runs and T3 | after 0097's early PR (0097/A and 0097/B) is in main |
-| I clean and requests | after 0088 and 0097/C are in main |
+| E accept, F check and launch, G programme card and metrics, L the last word after a release (added after #689) | on 0187's braid branch, merged in here at c086603e (the PM's go, 2026-12-23), side by side; nothing of 0190 goes into main before #678 |
+| H scratch runs and T3 | after 0097/A and its fix 0097/J are in main |
+| I clean and requests | after 0088 and 0187, and 0097/A with 0097/J for what needs its reads, are in main (0097/C is) |
 | K the board's sign-in token never stays in the address (added after #681) | now, by itself |
+| M main merged in (added 2026-12-23, mighty-candle-8s5v) | now, by itself: E, F, G and L then go into `main` as an early PR |
+| N after the live check of #749 (added 2026-12-24, wild-muffin-igyt) | now, beside H: `main` with 0093 merged in and four small texts, for the same early PR |
 | J docs | last |
 
 ## Already decided
@@ -58,7 +60,7 @@ A user can try after it: release a hold from the command line right after settin
 - [ ] Every open inbox entry of 2026-12-22 has a verdict with evidence, and the PM has the sorted ideas with a top ten
   Proof: a script compares triage.md with the inbox listing taken at planning (216 ids, none missing); the message to the PM thread.
 - [ ] Every row `fix -> 0190/<letter>` is fixed in its strand, or that strand's report says why not and where it went
-  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 7, G 13, H 4, I 5, K 2; F 1, G 2 and K 2 came from the review and live check of #681, after the triage).
+  Proof: each strand's report.md maps its ids to commits or reasons; the counts match triage.md (A 2, B 4, C 8, D 5, E 4, F 7, G 13, H 4, I 5, K 2, L 1; F 1, G 2 and K 2 came from the review and live check of #681, and L 1 from the review of #689, after the triage). L also fixes the three findings of #689's live check, listed in its brief.
 - [ ] The inbox matches triage.md
   Proof: a script compares `braid inbox --no-fetch` with triage.md after the last strand: no closed or fixed entry is open, and every idea still is.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated

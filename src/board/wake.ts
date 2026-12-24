@@ -26,15 +26,16 @@
 // An answer can be changed (0194/B): the request's newest answer is the one owed. A thread that had the old one is told that it changed,
 // from what to what, and a send of the old one still waiting in the notice gate is dropped. A mark names the answer it is about.
 import type { Status } from "../braids/brief.js";
-import { braidAt, braidAtAsync } from "../braids/branches.js";
+import { braidAt, braidAtAsync, loadKnownBraids } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type HoldFacts } from "../braids/holds.js";
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, cause, changed, closing, conditionEnding, DISMISSED, endings, endRequestAsync, handleOf, heard, heldBack, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, overPm, owed, programmeOf, READERS, REASONS, toldAt, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, cause, changed, closing, conditionEnding, DISMISSED, endings, endRequestAsync, handleOf, heard, heldBack, isT3Request, keptBack, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, overPm, owed, programmeOf, READERS, REASONS, toldAt, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import { planOfBraid } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
+import { stayPut, type Read } from "./released.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
 import type { NoticeCheck, NoticeRunner } from "./notices.js";
@@ -76,10 +77,27 @@ const askingBraid = (r: Pick<Request, "id">): string | null => /^(\d{4})(?:\/|$)
 /** A request's text for a T3 send: it goes through cmd.exe on Windows, so no quote or shell character may reach it; one line, no closing full stop. */
 export const safeText = (text: string): string => text.replace(/["%^&|<>!\r\n]+/g, " ").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
 
+/**
+ * What a wake tells a braid's coordinator that must stay put (never started, or back in its programme's line), else null: the rule
+ * of a release's go texts (src/board/released.ts). Only a coordinator has that state.
+ */
+async function stayFor(root: string, r: Pick<Request, "id" | "by" | "forwarded">, reader: Reader, read: Read | undefined): Promise<string | null> {
+  const braid = askingBraid(r);
+  if (braid === null || askerOf(r) !== (reader === "asker" ? "coordinator" : "pm")) {
+    return null;
+  }
+  try {
+    return await stayPut(root, braid, read ?? { braids: loadKnownBraids(root, braid), prs: new Map() });
+  } catch {
+    // braids that can't be read never stop a wake
+    return null;
+  }
+}
+
 /** What the asking thread is sent. */
-export function wakeMessage(r: Pick<Request, "code" | "words" | "text">, e: Ending): string {
+export function wakeMessage(r: Pick<Request, "code" | "words" | "text">, e: Ending, stay: string | null = null): string {
   const text = safeText(r.text);
-  return `Wake: ${handleOf(r)} is met (${e.text ?? "its condition holds"}): ${text}. Go on where you left off.`;
+  return `Wake: ${handleOf(r)} is met (${e.text ?? "its condition holds"}): ${text}. ${stay ?? "Go on where you left off."}`;
 }
 
 /** Answers recorded before this are never woken: they are older than the answer wake (0072/D). */
@@ -127,13 +145,13 @@ export function answerAge(r: Pick<Request, "events">, reader: Reader, at: Date):
 }
 
 /** What the asking thread is sent when its request was answered elsewhere, or dismissed; `age`: `answerAge`, for one that comes late. */
-export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<RequestEvent, "event" | "by" | "text" | "reason">, age: string | null = null): string {
+export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<RequestEvent, "event" | "by" | "text" | "reason">, age: string | null = null, stay: string | null = null): string {
   if (e.event === "withdrawn" && e.by === "user" && e.text === DISMISSED) {
-    return `Wake: ${handleOf(r)} ${DISMISSED}${age === null ? "" : ` (${age})`}; if you still need it, ask again with what changed.`;
+    return `Wake: ${handleOf(r)} ${DISMISSED}${age === null ? "" : ` (${age})`}; if you still need it, ask again with what changed.${stay === null ? "" : ` ${stay}`}`;
   }
   const said = e.text === undefined ? "" : safeText(e.text);
   const reason = e.reason === undefined ? "" : safeText(e.reason);
-  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. ${age === null ? "Recap it in one line, then act." : `It was ${age}: if you already acted on it, end the turn; else recap it in one line, then act.`}`;
+  return `Wake: ${handleOf(r)} answered by ${ANSWERER[e.by]}${said === "" ? "" : `: ${said}`}${reason === "" ? "" : ` (reason: ${reason})`}. ${age === null ? "Recap it in one line, then act." : `It was ${age}: if you already acted on it, end the turn; else recap it in one line, then act.`}${stay === null ? "" : ` ${stay}`}`;
 }
 
 /** What a reader knows of a request from before its newest answer. */
@@ -165,31 +183,31 @@ const saidOf = (e: Pick<RequestEvent, "text" | "reason">): string => {
 const MERGED = "For anything merged, deleted or sent, say what happened and what putting it right would take, and wait for the user's word.";
 
 /** What the asking thread is sent for an answer that replaces one it had, or that came after the request was withdrawn or met; one line. */
-export function changedWakeMessage(r: Pick<Request, "code" | "words">, e: RequestEvent, before: Before, age: string | null = null): string {
+export function changedWakeMessage(r: Pick<Request, "code" | "words">, e: RequestEvent, before: Before, age: string | null = null, stay: string | null = null): string {
   const now = `${saidOf(e)}${age === null ? "" : ` (${age})`}`;
   if (!before.told) {
-    return `Wake: ${handleOf(r)} answered late by ${ANSWERER[e.by]}${now}. The request was ${before.event.event} at ${minute(before.event.at)}${saidOf(before.event)}, before this answer. Recap it in one line, then act on it. ${MERGED}`;
+    return `Wake: ${handleOf(r)} answered late by ${ANSWERER[e.by]}${now}. The request was ${before.event.event} at ${minute(before.event.at)}${saidOf(before.event)}, before this answer. Recap it in one line, then act on it. ${MERGED}${stay === null ? "" : ` ${stay}`}`;
   }
   const old = before.event.event === "answered" ? `${ANSWERER[before.event.by]} answered${saidOf(before.event)}` : `it was ${DISMISSED}`;
-  return `Wake: the answer to ${handleOf(r)} changed. ${ANSWERER[e.by].replace(/^t/, "T")} now answers${now}. Before, at ${minute(before.event.at)}, ${old}. Stop work that rests on the old answer and undo only what is still yours and unmerged. ${MERGED}`;
+  return `Wake: the answer to ${handleOf(r)} changed. ${ANSWERER[e.by].replace(/^t/, "T")} now answers${now}. Before, at ${minute(before.event.at)}, ${old}. Stop work that rests on the old answer and undo only what is still yours and unmerged. ${MERGED}${stay === null ? "" : ` ${stay}`}`;
 }
 
-/** What a reader of `r` is sent now, from the record as it is. */
-function messageFor(r: Request, reader: Reader, at: Date, went: (at: string) => boolean): string {
+/** What a reader of `r` is sent now, from the record as it is; `stay`: `stayFor`. */
+function messageFor(r: Request, reader: Reader, at: Date, went: (at: string) => boolean, stay: string | null): string {
   const age = answerAge(r, reader, at);
   const e = closing(r);
   const before = knownBefore(r, reader, went);
   if (reader === "follower") {
-    return followerMessage(r, age, before);
+    return followerMessage(r, age, before, stay);
   }
   if (e === null || before === null) {
-    return answerWakeMessage(r, e ?? { event: "answered", by: "user" }, age);
+    return answerWakeMessage(r, e ?? { event: "answered", by: "user" }, age, stay);
   }
   // Changed and changed back before it heard of the first change: it has this answer already.
   if (before.told && before.event.event === "answered" && before.event.text === e.text) {
-    return answerWakeMessage(r, e, age ?? `given ${minute(e.at)}`);
+    return answerWakeMessage(r, e, age ?? `given ${minute(e.at)}`, stay);
   }
-  return changedWakeMessage(r, e, before, age);
+  return changedWakeMessage(r, e, before, age, stay);
 }
 
 /**
@@ -271,7 +289,7 @@ async function followerNow(root: string, r: Request, lifecycle: ReadonlyMap<stri
 }
 
 /** What the follower of a request is told, one line; `age`: `answerAge`, for one that comes late; `before`: the answer this one replaces. */
-export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "events" | "state" | "thread">, age: string | null = null, before: Before | null = null): string {
+export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "events" | "state" | "thread">, age: string | null = null, before: Before | null = null, stay: string | null = null): string {
   const e = closing(r);
   const outcome = outcomeOf(r);
   const who = ANSWERER[e?.by ?? "user"];
@@ -280,7 +298,7 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   // The PM's own answer was never sent to it: it gave it.
   const old = before?.event ?? (overPm(r) ? endings(r).findLast((c) => c.event.by === "pm")?.event : undefined);
   const was = old === undefined ? "" : `, changed from ${old.event === "answered" ? `the answer ${ANSWERER[old.by]} gave at ${minute(old.at)}${saidOf(old)}` : `a dismissal at ${minute(old.at)}`}`;
-  return `${handleOf(r)} ${said}${was} (${asker})${age === null ? "" : `; ${age}`}`;
+  return `${handleOf(r)} ${said}${was} (${asker})${age === null ? "" : `; ${age}`}${stay === null ? "" : `. ${stay}`}`;
 }
 
 
@@ -344,7 +362,7 @@ export interface Told {
  * Sends one reader the wake of an answered or dismissed request and records how it went: the "sent" mark after a delivered
  * send, else the reason ("answer not delivered"). `blocked`: why it isn't to be sent now (archived, paused).
  */
-async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators): Promise<Told> {
+async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators, known?: Read): Promise<Told> {
   const key = keyOf(root, r.code, reader);
   const busy = sending.get(key);
   if (busy !== undefined) {
@@ -353,7 +371,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
     }
     // The answer before this one is on its way: this one goes after it.
     await busy.over;
-    return tell(t3, root, r, reader, at, blocked, warn, coordinators);
+    return tell(t3, root, r, reader, at, blocked, warn, coordinators, known);
   }
   let over = (): void => {};
   sending.set(key, { of: closing(heard(r))?.at, over: new Promise((done) => (over = done)) });
@@ -388,7 +406,9 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
     let why: Reason | null = thread === null ? (reader === "asker" ? REASONS.noThread : REASONS.noCoordinator) : blocked;
     if (why === null && thread !== null) {
       const went = (when: string): boolean => delivered.has(`${key}\n${when}`) || going.has(`${key}\n${when}`);
-      const message = messageFor(now, reader, at, went);
+      // A wake a hold or pause kept back says what the release said: its coordinator may have to stay put (0190/L).
+      const build = async (of: Request): Promise<string> => messageFor(of, reader, at, went, keptBack(of, reader) ? await stayFor(root, of, reader, known) : null);
+      const message = await build(now);
       const sent = async (): Promise<void> => {
         delivered.add(answer);
         going.delete(answer);
@@ -399,7 +419,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         key: answer,
         due: async () => {
           const then = await read();
-          if (then === undefined || answerWoken(then, reader) || messageFor(then, reader, at, went) !== message) {
+          if (then === undefined || answerWoken(then, reader) || (await build(then)) !== message) {
             return false;
           }
           going.add(answer);
@@ -475,6 +495,9 @@ async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, ar
   return out;
 }
 
+/** The braids as this refresh read them. */
+const braidsRead = (good: Good): Read => ({ braids: good.braids, prs: good.github.status.state === "ok" ? good.github.prs : new Map() });
+
 export function waker(t3: NoticeRunner): Waker {
   /** Codes whose condition wake was delivered but whose ending isn't recorded yet. */
   const sent = new Set<string>();
@@ -531,7 +554,7 @@ export function waker(t3: NoticeRunner): Waker {
           if ((await loadRecordAsync(root)).requests.find((x) => x.code === r.code)?.state !== "open") {
             continue;
           }
-          if (!(await send(root, r, wakeMessage(r, e), warn, end))) {
+          if (!(await send(root, r, wakeMessage(r, e, await stayFor(root, r, "asker", braidsRead(good))), warn, end))) {
             continue;
           }
         }
@@ -561,7 +584,7 @@ export function waker(t3: NoticeRunner): Waker {
           continue;
         }
         const blocked = !live(r) ? REASONS.held : state === "archived" ? REASONS.archived : null;
-        await tell(t3, root, r, reader, at, blocked, warn, good.t3);
+        await tell(t3, root, r, reader, at, blocked, warn, good.t3, braidsRead(good));
       }
     }
   };
