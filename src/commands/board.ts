@@ -21,6 +21,7 @@ import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
+import { step } from "../board/action-steps.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
@@ -231,7 +232,7 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
     }
     const id = normaliseId(b["id"]);
     const shown = b["head"];
-    const { github, t3: read, sig } = await readInputs(src);
+    const { github, t3: read, sig } = await step("merge", "read", () => readInputs(src));
     // The review itself: a question asked after it hides it from the card, not from the Questions panel's Merge.
     const review = openItemRequests(sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
     const merge = mergeOf(id, github, sig, read, review);
@@ -250,7 +251,7 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
       throw new UsageError("Merge: no coordinator thread on the review request");
     }
     const message = mergeMessage(merge.pr, current);
-    const sent = await t3(root, ["thread", "send", thread, message]);
+    const sent = await step("merge", "send", () => t3(root, ["thread", "send", thread, message]));
     if (sent.error !== undefined || sent.status !== 0) {
       const first = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
       throw new UsageError(`Not asked: ${first}`);
@@ -711,9 +712,10 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
       // Before anything is read or written; the page keeps the typed text in its box and shows why.
       checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
     }
-    const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close }, change);
+    const handle = b["handle"];
+    const done = await step("answer", "record", () => boardAnswer(root, handle, close === null ? { text: b["text"] as string } : { close }, change));
     const r = done.request;
-    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
+    const wake = await step("answer", "wake", () => wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read()));
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
   };
 }
