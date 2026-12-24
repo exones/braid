@@ -1,0 +1,26 @@
+{
+  "code": "q-77c0",
+  "item": "0097",
+  "kind": "decision",
+  "text": "0097/E (The board answers at once): an accepted answer takes 5.8 s, not half of before. Reply before the agent is told, or accept the miss?",
+  "context": "Programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/E (The board answers at once after a start and on a refused action), PR #801.\n\n**What this is about.** 0097/E had three timed goals. They were measured on a GitHub runner beside three gates, with made-up data and a stand-in for T3, four starts a side, by a rule fixed before the run. Not on the user's computer.\n\n| Goal | Result | Before | With 0097/E |\n| --- | --- | --- | --- |\n| The pages answer within 1 s, first minute included | met | first full answer after 42 to 55 s | p99 at most 423 ms |\n| A refused action answers within 1 s | met | 1.7 to 2.8 s | at most 117 ms |\n| An accepted answer takes at most half the time | missed | 5.85 s | 5.77 s |\n\n**Why it is missed.** Answering a request on the board first records the answer (about 2.2 s), then tells the waiting agent (about 3.6 s), and only then replies to the page. Telling the agent over the T3 sign-in was no faster than over the command line.\n\n**What could fix it (read from the code, not built).** The board could reply once the answer is recorded and tell the agent right after. The record already notes that the agent is still to be told, and the board retries at each refresh, so a failure isn't lost: it shows as \"answer not delivered\" with Retry, as today. Inferred time: about 2.2 s of 5.85 s, a ratio near 0.4, so the goal would be met. Cost: a small code and page change (the page says the agent is being told instead of that it was), a second load run of about an hour on a GitHub runner, and a re-check.\n\n**Also seen.** Moving a card in the queue takes 5.2 s instead of 3.6 s, because it now runs in its own thread. In exchange the pages keep answering during it; before, they stood still for up to 3.6 s. With either answer it is kept and noted for later.\n\n**What the answer unblocks.** The merge of 0097/E into the braid branch, then 0097/G (braid clean says what it is doing and stops a stuck step). A leaves the goal as it is. B changes a Completion box of 0097/E and of 0097.",
+  "options": [
+    "Reply once recorded, measure again",
+    "Accept the miss, reword the box"
+  ],
+  "words": "noisy muffin",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-24T19:24:36.102Z",
+      "by": "coordinator"
+    }
+  ]
+}
