@@ -12,6 +12,7 @@ import { load } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const V: any = await load("../../dist/board/valve.js");
+const H: any = await load("../../dist/braids/handoffs.js");
 
 const CO = "c0007777-aaaa-4bbb-8ccc-333333333333";
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
@@ -124,7 +125,7 @@ interface Rig {
   rec(thread?: string): any;
 }
 
-function rig(root = repo()): Rig {
+function rig(root = repo(), handoffs?: any): Rig {
   const s = sender();
   const m = mcp();
   const handoff = { coordinator: null as string | null, pm: null as string | null };
@@ -146,7 +147,7 @@ function rig(root = repo()): Rig {
         }
         return use;
       };
-      const step = V.valve({ t3: (...a: Parameters<typeof s.t3>) => { r.duringSend?.(); return s.t3(...a); }, ...(r.useClock ? { clock: () => when } : {}), mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
+      const step = V.valve({ t3: (...a: Parameters<typeof s.t3>) => { r.duringSend?.(); return s.t3(...a); }, ...(r.useClock ? { clock: () => when } : {}), mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: handoffs ?? { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
       const { board: b, t3, sig } = board(w);
       await step({ root, good: { board: b, t3, sig } }, when, (line: string) => void warnings.push(line));
     },
@@ -326,6 +327,55 @@ test("no restart without a newer hand-off: the mark stays and says the hand-off 
   await r.run({ items: 3520 }, at(6));
   assert.equal(r.m.calls.length, 0);
   assert.equal(r.s.sent.length, 1, "asked once");
+});
+
+/** A repository with braid 0007 and one hand-off in its own folder, older than the ask, read as the running board reads it (0193/A). */
+function onRecord() {
+  const root = repo();
+  const old = join(root, "braids", "0007-long", "handoffs");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(root, "braids", "0007-long", "brief.md"), "---\nid: '0007'\ntitle: \"Long\"\nstatus: Working\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root });
+  git("config", "user.name", "t");
+  git("config", "user.email", "t@example.com");
+  const put = (name: string) => {
+    writeFileSync(join(old, name), "State: x.\n");
+    git("add", "-A", "braids");
+    git("commit", "-q", "-m", name);
+  };
+  put("2026-12-01T0900Z-after-A.md");
+  const record = (minutes: number, more: object = {}) => H.sendHandoff(root, { number: "0007", moment: "limit", thread: CO, text: "State: x.", at: at(minutes), ...more });
+  return { r: rig(root, V.repoHandoffs), put, record };
+}
+
+test("the only newer hand-off is on the record branch: the fresh session starts from it; an older one on the braid branch or a worker's checkpoint is no newer one", async () => {
+  const { r, put, record } = onRecord();
+  await r.run({ items: 3500 }, T0);
+  assert.equal(r.s.sent.length, 1);
+  assert.match(r.s.sent[0]?.text ?? "", /braid handoff 0007 --moment limit --file - .*commit no file/);
+  assert.equal(r.rec().handoff, "2026-12-01T0900Z-after-A.md");
+  // One written before the ask reaches the braid branch after it.
+  put("2026-12-04T0930Z-daily.md");
+  await r.run({ items: 3520 }, at(3));
+  assert.equal(r.m.calls.length, 0, "older than the ask");
+  assert.notEqual(r.rec().missing, null);
+  record(4, { item: "0007/A", moment: "checkpoint" });
+  await r.run({ items: 3520 }, at(5));
+  assert.equal(r.m.calls.length, 0, "a checkpoint is not the coordinator's hand-off");
+  record(6);
+  await r.run({ items: 3520 }, at(7));
+  assert.equal(r.m.calls.length, 1, "restarted");
+  assert.match(r.m.calls[0]?.args.message, /2026-12-04T100600Z-limit\.md/);
+  assert.equal(r.s.sent.length, 1, "asked once");
+});
+
+test("a newer hand-off in the braid's own folder, as written before, still starts the fresh session", async () => {
+  const { r, put } = onRecord();
+  await r.run({ items: 3500 }, T0);
+  put("2026-12-04T1002Z-limit.md");
+  await r.run({ items: 3520 }, at(3));
+  assert.equal(r.m.calls.length, 1);
+  assert.match(r.m.calls[0]?.args.message, /2026-12-04T1002Z-limit\.md/);
 });
 
 test("a hand-off written during the send is newer than the baseline read before it: the thread is restarted, not marked missing", async () => {

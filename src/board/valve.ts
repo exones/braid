@@ -16,7 +16,7 @@
 // per refresh and never waits: a hold doesn't queue behind it.
 import { gitAsync } from "../braids/gitio.js";
 import { askerOf, handleOf, type Request } from "../braids/requests.js";
-import { newestHandoff } from "../commands/handoff.js";
+import { handoffTime, newestHandoff } from "../braids/handoffs.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { readT3Usage, stable, t3DbPath, type T3Thread } from "../usage/t3db.js";
 import { readLimits } from "../braids/limits.js";
@@ -340,11 +340,11 @@ export function handoffMessage(w: Watched, trigger: Trigger, lim: ValveLimits, c
     trigger === "size"
       ? `your thread is past ${thousands(lim.items)} items, so every wake re-reads a long history`
       : `your context is over ${tokens(lim.context)} tokens and idle for ${minutes(lim.idleMs)} minutes; once its prompt cache expires, an hour after the last activity, the next wake re-reads all of it uncached`;
-  const where = w.kind === "pm" ? `a new file in pm/${w.who}/handoffs/ on the branch pm/${w.who}, named in the plan Resuming note` : `a new file in the braid folder handoffs/ of ${w.who}`;
+  const where = w.kind === "pm" ? `a new file in pm/${w.who}/handoffs/ on the branch pm/${w.who}, named in the plan Resuming note, committed and pushed` : `in one call, braid handoff ${w.who} --moment limit --file - with the text on standard input, which writes and pushes it; commit no file`;
   const then = canRestart
     ? "The board starts your fresh session once the hand-off is on record, so open no fresh-session request for it; tell the PM, if any, only that it was written."
     : "The board cannot start a fresh session here (not signed in to T3), so open the fresh-session request as the reference says.";
-  return `From the board: ${why}. Write your hand-off now, as the hand-off reference of the braid skill says (${where}, committed and pushed), then end your turn. ${then}`;
+  return `From the board: ${why}. Write your hand-off now, as the hand-off reference of the braid skill says (${where}), then end your turn. ${then}`;
 }
 
 /** The fresh session's first message: the hand-off reference's resume text. */
@@ -356,15 +356,7 @@ export function resumeMessage(w: Watched, handoff: string | null): string {
   return `Fresh session for braid ${w.who}. Reread your skills (braid), run braid view ${w.who} and braid handoff ${w.who} (prints the newest hand-off, ${handoff ?? "the newest file"}, from wherever the braid lives, so it works on the main checkout; only that one, not the older ones); continue from its next step; don't redo finished work; ${ask} if anything is unclear.`;
 }
 
-/** The UTC time a hand-off's name starts with (`2026-12-03T1015Z-after-A.md`), in ms; null when it doesn't. */
-export function handoffTime(name: string): number | null {
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):?(\d{2})(?::?(\d{2}))?Z/.exec(name);
-  if (m === null) {
-    return null;
-  }
-  const t = Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4] ?? "00"}Z`);
-  return Number.isNaN(t) ? null : t;
-}
+export { handoffTime };
 
 /** A hand-off written after the ask: another name than the newest at the ask, not dated before the ask's minute. */
 export function isNewer(name: string | null, rec: ValveRecord): boolean {
@@ -382,7 +374,7 @@ export interface Handoffs {
 }
 
 export const repoHandoffs: Handoffs = {
-  coordinator: (root, braid) => Promise.resolve(newestHandoff(root, braid)),
+  coordinator: (root, braid) => Promise.resolve(newestHandoff(root, braid)?.name ?? null),
   async pm(root, ref, slug) {
     const out = await gitAsync(root, ["ls-tree", "--name-only", `${ref}:pm/${slug}/handoffs`]);
     if (out.status !== 0) {
