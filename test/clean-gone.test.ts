@@ -61,13 +61,37 @@ test("a recorded checkout moved by hand keeps git's record, braid's record and i
       assert.deepEqual(records(w), ["kid"], out);
       assert.ok(listed(w, "t3-kid"), out);
       assert.match(lineOf(out, `skip ${KID}`), /: its folder is not at \S*t3-kid \(deleted, or moved by hand\), and git's record of it has commits on no branch and no remote: run `git worktree repair` in the folder/, out);
+      assert.ok(lineOf(out, `skip ${KID}`).includes(`\`git worktree prune\` if nothing of it is needed; pruning leaves commit ${head.slice(0, 9)} on no branch`), out);
     }
     if (args === WHOLE) {
       const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
       assert.match(asked, /^- t3-kid \(0001\/A\): its folder is not at its place \(deleted, or moved by hand\), and git's record of it has commits on no branch and no remote/m);
+      assert.ok(asked.includes(`pruning leaves commit ${head.slice(0, 9)} on no branch`), asked);
     }
     git(moved, "worktree", "repair");
     assert.equal(git(moved, "rev-parse", "HEAD"), head);
+  }
+});
+
+test("a checkout moved by hand to beside its old place with only an unstaged change keeps git's record and braid's, and names the folder", async () => {
+  for (const args of [BY_ID, WHOLE]) {
+    const w = scene();
+    writeFileSync(join(w.kid, "BRAID.md"), "work only here");
+    const moved = join(w.home, "moved");
+    renameSync(w.kid, moved);
+    for (const a of [args, [...args, "--yes"]]) {
+      const out = await run(w, a);
+      assert.deepEqual(records(w), ["kid"], out);
+      assert.ok(listed(w, "t3-kid"), out);
+      assert.match(lineOf(out, `skip ${KID}`), /: its folder is not at \S*t3-kid, and the folder \S*\/moved beside it is linked to git's record of it, so it was moved there: run `git worktree repair` in it/, out);
+    }
+    if (args === WHOLE) {
+      const asked = loadRecord(w.root).requests.find((q: any) => q.key === "cleanup" && q.state === "open")?.context ?? "";
+      assert.match(asked, /^- t3-kid \(0001\/A\): its folder is not at its place, and a folder beside it is linked to git's record of it/m);
+    }
+    git(moved, "worktree", "repair");
+    assert.equal(readFileSync(join(moved, "BRAID.md"), "utf8"), "work only here");
+    assert.match(git(moved, "status", "--porcelain"), /BRAID\.md/);
   }
 });
 

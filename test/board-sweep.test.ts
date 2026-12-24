@@ -389,3 +389,31 @@ test("the counts of a clean run's output: worktrees, orphan folders and artifact
   assert.deepEqual(S.sweepCounts("nothing to clean\n"), { removed: 0, kept: 0 });
   assert.deepEqual(S.sweepCounts("worktrees: 4 would be removed, 6 kept\n"), { removed: 0, kept: 0 }, "a dry run's count is not a sweep's");
 });
+
+// 0088/U: only the front matter turns the sweep on.
+test("clean-sweep: on counts only as a top-level key of the front matter; an off anywhere still wins", async () => {
+  const b = board();
+  const not = [
+    "---\nmain: main\n---\n\n```yaml\nclean-sweep: on\n```\n",
+    "---\nmain: main\n---\n\nclean-sweep: on\n",
+    "---\r\nmain: main\r\n---\r\nclean-sweep: on\r\n",
+    "---\nmain: main\nboard:\n  clean-sweep: on\n---\n",
+    "---\nmain: main\nrun: |\n  clean-sweep: on\n---\n",
+    "---\nmain: main\n# clean-sweep: on\n---\n",
+    "---\nmain: main\nclean-sweep: on\n---\n\nclean-sweep: off\n",
+  ];
+  for (const text of not) {
+    const root = repo();
+    writeFileSync(join(root, "BRAID.md"), text);
+    await b.due(root, 0);
+    assert.equal(b.roots.length, 0, JSON.stringify(text));
+  }
+  const on = ['\uFEFF---\r\nmain: main\r\n"clean-sweep": on\r\n---\r\n', "---\nmain: main\nClean-Sweep : 'on'\n---\n\nclean-sweep: on\n"];
+  let n = 0;
+  for (const text of on) {
+    const root = repo();
+    writeFileSync(join(root, "BRAID.md"), text);
+    await b.due(root, 0);
+    assert.equal(b.roots.length, ++n, JSON.stringify(text));
+  }
+});
