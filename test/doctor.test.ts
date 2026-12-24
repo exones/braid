@@ -128,7 +128,9 @@ test("doctor shows the last artifact entries the prune deleted", async () => {
 test("doctor says that the board's hourly clean is off by default and how to turn it on, or why BRAID.md keeps it off", async () => {
   const w = await withLeftover();
   const say = () => D.doctorCommand(w.root, [], { home: w.h, env: w.env, free: fakeFree(200 * GB), now: () => NOW });
-  assert.match(await say(), /board's hourly clean sweep: off \(the default; clean-sweep: on in BRAID\.md turns it on\)/);
+  assert.match(await say(), /board's hourly clean sweep: off \(the default; clean-sweep: on in BRAID\.md's front matter turns it on\)/);
+  writeFileSync(join(w.root, "BRAID.md"), "---\nmain: main\n---\n\n    clean-sweep: on\n");
+  assert.match(await say(), /board's hourly clean sweep: off \(the default; /);
   writeFileSync(join(w.root, "BRAID.md"), "---\nclean-sweep: on\n---\n");
   assert.doesNotMatch(await say(), /clean sweep: off/);
   writeFileSync(join(w.root, "BRAID.md"), "---\nclean-sweep: off\n---\n");

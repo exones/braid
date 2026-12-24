@@ -46,7 +46,10 @@ Regression tests: an example in a code block and a plain line below the front ma
 
 ## Plan
 
-(the worker writes it here before coding)
+1. `sweepSetting`: `off` and unknown values are read over the whole file as today; `on` counts only from an unindented key line between the front matter's `---` lines. `SWEEP_NOT_ON` says "front matter".
+2. `goneKept`: the commit case of the line ends with the short commit id that pruning would leave on no branch.
+3. `goneKept`: a record that would go stays when a folder directly beside the recorded place has a `.git` file naming it; about 15 lines, so it is done here.
+4. Tests first (`board-sweep`, `clean-gone`, `doctor`), pushed alone to a draft PR on the old code for the red proof; then code and docs. No test runs here; CI runs them.
 
 ## Completion
 
