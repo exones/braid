@@ -398,7 +398,7 @@ function recordMerged(run: GhRunner, root: string, t: Target, pr: number, thread
  * A merged strand's record in one write (0097/N): `accepted` (unless `a` is null: recorded already), `done`, and the requests the accept
  * closes. A write that throws after the merge says so; running accept again records what is missing.
  */
-function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread: string, a: Acceptance | null, holds: (r: Request) => boolean): { line: string; wrote: boolean } {
+function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread: string, a: Acceptance | null, holds: (r: Request) => boolean, again: string): { line: string; wrote: boolean } {
   const merged = { ...mergeOf(run, root, pr), thread };
   const accepted = a === null ? null : acceptedEvent(a);
   let done = false;
@@ -411,7 +411,7 @@ function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread
     });
     return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: done && r.commit !== null };
   } catch (error) {
-    throw new UsageError(`PR #${pr} is merged, but ${t.id}'s acceptance couldn't be recorded: ${error instanceof Error ? error.message : String(error)} Run braid accept ${t.id} again, without --head and --merge.`);
+    throw new UsageError(`PR #${pr} is merged, but ${t.id}'s acceptance couldn't be recorded: ${error instanceof Error ? error.message : String(error)} Run this again to record it (without --head and --merge): ${again}`);
   }
 }
 
@@ -582,8 +582,7 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
  * thread (0194/B): the agent may be merging what the old answer allowed. An answer whose request names no thread holds up nothing.
  * A record that can't be fetched could hide a change made on another machine: refused too.
  */
-function answersHeard(root: string, t: Target): void {
-  const fetched = fetchBranch(root, REQUESTS);
+function answersHeard(root: string, t: Target, fetched = fetchBranch(root, REQUESTS)): void {
   if (fetched.state === "offline") {
     throw new UsageError(`${t.id} not merged: the requests record can't be fetched (${fetched.why}), so an answer changed elsewhere can't be ruled out; run this again; nothing changed`);
   }
@@ -651,13 +650,14 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
-  fetchBranch(root, REQUESTS);
+  const fetched = fetchBranch(root, REQUESTS);
   const held = awaitedOn(root, t.id, seen.holds);
   if (held.length > 0) {
     throw new UsageError(`${t.id} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
   }
   if (merge) {
-    answersHeard(root, t);
+    // The same fetch: nothing happens between the two checks.
+    answersHeard(root, t, fetched);
   }
   if (values["preset"] === true) {
     presetAllows(root, w, t);
@@ -677,6 +677,11 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who, ...(programme === undefined ? {} : { programme }) });
 
   if (t.letter !== null) {
+    // The command that records a merged strand, with what this run was given.
+    const again = ["braid accept", t.id, ...(["review", "log", "thread"] as const).flatMap((k) => {
+      const value = str(values, k);
+      return value === undefined ? [] : [`--${k}`, /\s/.test(value) ? JSON.stringify(value) : value];
+    })].join(" ");
     if (found.state === "open") {
       if (!merge || head === undefined) {
         throw new UsageError(`${t.id} not accepted: PR #${found.number} is open, and a strand is accepted with its merge; run braid accept ${t.id} --head <reviewed sha> --merge, or merge it first; nothing changed`);
@@ -694,7 +699,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       answersHeard(root, t);
       gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `PR #${pr.number} not merged`);
       const a = accepted(pr.headRefOid);
-      const warn = recordStrand(run, root, t, pr.number, who, a, seen.holds).line;
+      const warn = recordStrand(run, root, t, pr.number, who, a, seen.holds, again).line;
       return `${skipped}merged PR #${pr.number} at ${pr.headRefOid}\n${t.id} accepted at ${pr.headRefOid}; Done from the merge\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, pr.number, a)}`;
     }
     if (merge || head !== undefined) {
@@ -703,7 +708,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Merged already (on GitHub, or by a run that stopped after the merge): it is Done; record the acceptance and the log entry.
     const at = view(run, root, found.number).headRefOid;
     if (acceptedAt(root, t, at)) {
-      const done = recordStrand(run, root, t, found.number, who, null, seen.holds);
+      const done = recordStrand(run, root, t, found.number, who, null, seen.holds, again);
       if (!done.wrote) {
         markNoChange();
         return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
@@ -714,7 +719,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       onBraidBranch(root, t);
     }
     const a = accepted(at);
-    const warn = recordStrand(run, root, t, found.number, who, a, seen.holds).line;
+    const warn = recordStrand(run, root, t, found.number, who, a, seen.holds, again).line;
     return `${t.id} accepted at ${at}; Done from the merge of PR #${found.number}\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, found.number, a)}`;
   }
 

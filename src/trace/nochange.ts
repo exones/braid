@@ -14,3 +14,14 @@ export const changedNothing = (): boolean => none;
 export function clearNoChange(): void {
   none = false;
 }
+
+// Also said by the command as a whole (0097/N): a fetch before a refusal or a "nothing to do" failed, so both are from the old copy.
+let oldCopy: string | null = null;
+
+/** Called where an answer comes from the record as last fetched because it couldn't be fetched now; `why`: the fetch's failure. */
+export function noteOldCopy(why: string): void {
+  oldCopy = why;
+}
+
+/** The line the command line ends with then; null when nothing was answered from an old copy (a project without a remote has none). */
+export const oldCopyNote = (): string | null => (oldCopy === null || oldCopy.includes("no remote ") ? null : `note: origin couldn't be read, so what is said above is as of the last fetch: ${oldCopy}`);

@@ -1,6 +1,6 @@
 // `braid handover`, `braid ask`, `braid answer`, `braid withdraw` and `braid requests`: the coordinator
 // records that it needs someone (a request), and closes it again. The record is src/braids/requests.ts.
-import { markNoChange } from "../trace/nochange.js";
+import { markNoChange, noteOldCopy } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { threadShort } from "../braids/logs.js";
 import { braidAt, loadKnownBraids } from "../braids/branches.js";
@@ -216,10 +216,16 @@ async function signedFirst(opts: { readonly t3?: T3Runner; readonly signIn?: Sig
   if (signIn === null) {
     return commandLine;
   }
-  const signed = signedShowRunner(signIn, commandLine);
+  // The signed runner asks the command line itself when there is no sign-in: its answer, also "no answer", isn't asked for twice.
+  let asked = 0;
+  const signed = signedShowRunner(signIn, (...call) => {
+    asked += 1;
+    return commandLine(...call);
+  });
   return async (root, args, input, options) => {
+    const before = asked;
     const answer = await signed(root, args, input, options);
-    return answer.status === null && answer.error !== undefined ? commandLine(root, args, input, options) : answer;
+    return asked === before && answer.status === null && answer.error !== undefined ? commandLine(root, args, input, options) : answer;
   };
 }
 
@@ -534,7 +540,11 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   // "…opened, replacing calm-heron-q2ra": the open wait this wait withdrew (a question withdraws nothing).
   const replacing = opened.replaced.length === 0 ? "" : `, replacing ${opened.replaced.join(", ")}`;
   // Said only once the push is on origin, and at once: what follows reads GitHub (0097/N).
-  const saved = opened.pushed ? "saved on origin\n" : "not saved on origin yet: the request is only on this machine\n";
+  const saved = opened.pushed
+    ? "saved on origin\n"
+    : opened.unsure === true
+      ? "not known to be on origin: the push was cut off and may have arrived, or may still arrive; the request is on this machine\n"
+      : "not saved on origin yet: the request is only on this machine\n";
   const tell = (first: string): string => {
     opts.say?.(first);
     return opts.say === undefined ? first : "";
@@ -574,7 +584,7 @@ function forwardTarget(root: string, raw: string): { id: string; open: Request |
     }
   }
   // "Nothing to forward", "several" and "no such request" are only said of the record as origin has it.
-  fetchBranch(root, REQUESTS);
+  current(root);
   return forwardHere(root, raw);
 }
 
@@ -664,10 +674,18 @@ function digitCode(root: string, raw: string): string | null {
   if (!/^\d{4}$/.test(raw)) {
     return null;
   }
-  fetchBranch(root, REQUESTS);
+  current(root);
   const { requests } = loadRecord(root);
   const code = `q-${raw}`;
   return requests.some((r) => r.code === code) && !requests.some((r) => r.id.slice(0, 4) === raw) && braidOf(root, raw) === undefined ? code : null;
+}
+
+/** The record as origin has it, for what is said before any write; when it can't be fetched the command says its answer is from the old copy. */
+function current(root: string): void {
+  const fetched = fetchBranch(root, REQUESTS);
+  if (fetched.state === "offline") {
+    noteOldCopy(fetched.why);
+  }
 }
 
 const fail = (message: string): never => {
@@ -684,7 +702,7 @@ function codeOf(root: string, raw: string, command: string): string | null {
   if (code !== null) {
     return code;
   }
-  fetchBranch(root, REQUESTS);
+  current(root);
   return matched(loadRecord(root).requests, raw, command);
 }
 
@@ -703,8 +721,8 @@ function matched(requests: readonly Request[], raw: string, command: string): st
 
 /**
  * The code of a full handle (`yellow-bear-5asx`) the record at the local refs already has, or null. A handle's code is never
- * used again, so it names the same request as the record on origin, and the write that follows fetches and checks its state:
- * no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
+ * used again, so it names the same request as the record on origin, and the write that follows checks its state against origin
+ * (a push lands only on a tip it has seen, and a refusal is said only after a fetch, 0097/N): no fetch of its own is needed (0097/C). The PM's own request about an item is left to `codeOf`: whom its answer wakes is read
  * from the lifecycle files, which should be fresh. A wait is left to it too: what refuses or ends a wait reads its state first,
  * and one closed elsewhere must be refused as closed.
  */
@@ -749,7 +767,7 @@ function target(root: string, raw: string, values: Parameters<typeof str>[0], co
   const by = str(values, "by") === undefined && slug === null ? undefined : askerFlag(values, slug !== null);
   const id = slug === null ? (/^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(raw) ? normaliseId(raw) : itemId(root, raw, command)) : `pm/${slug}`;
   // Someone else may have opened or closed one: read the record as it is on origin.
-  fetchBranch(root, REQUESTS);
+  current(root);
   const open = loadRequests(root).filter((r) => r.id === id && (by === undefined || askerOf(r) === by));
   if (open.length > 1) {
     // Only the name tells them apart, unless one asker has exactly one open.
@@ -1053,7 +1071,7 @@ async function changeCommand(root: string, args: readonly string[], opts: Answer
   let r = local();
   if (r === undefined || r.state === "open") {
     // It may have been closed elsewhere since this checkout last read the record.
-    fetchBranch(root, REQUESTS);
+    current(root);
     r = local();
   }
   if (r === undefined) {
@@ -1067,7 +1085,7 @@ async function changeCommand(root: string, args: readonly string[], opts: Answer
     if (!(error instanceof UsageError)) {
       throw error;
     }
-    fetchBranch(root, REQUESTS);
+    current(root);
     r = local() ?? r;
     ending(r);
   }

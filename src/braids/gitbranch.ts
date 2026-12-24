@@ -2,12 +2,15 @@
 // low-level commands (fast-import, update-ref), so no checkout, index or current branch ever changes.
 // A write builds on what this clone last saw of origin and pushes at once, as a fast-forward, never forced: it lands only on a tip the
 // write has seen. A refused push is fetched and redone on top; so is a change that would write nothing or that refuses, so neither is
-// said from a stale copy (0097/N). Offline, the commit stays on the local branch and the next write pushes it.
+// said from a stale copy (0097/N). Offline, the commit stays on the local branch and the next write pushes it. When the fetch itself fails,
+// a refusal or "nothing to do" can only come from the old copy: it says so, and why the fetch failed.
+import { randomBytes } from "node:crypto";
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { FETCH_LIMIT_MS, FETCH_TRIES, fetchPause, GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
+import { noteOldCopy } from "../trace/nochange.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
 export const REMOTE = "origin";
@@ -450,6 +453,8 @@ export interface WriteResult {
   readonly pushed: boolean;
   /** Why the commit stays local, when it does. */
   readonly warning: string | null;
+  /** The commit stayed local after a push that may have arrived, or may still arrive: origin can't be said to lack it. */
+  readonly unsure?: true;
   /** With `checkedOut: "remote"`: the worktree that has the branch checked out, which the write left behind. */
   readonly worktree?: string;
 }
@@ -735,8 +740,8 @@ export class NotPushedError extends GitError {
     b: BranchSpec,
     readonly why: string,
     worktree?: string,
-    /** The push was cut off and origin couldn't be looked at: the commit may be there. */
-    unsure = false,
+    /** The push was cut off or lost its answer: the commit may be on origin, or still arrive there. */
+    readonly unsure = false,
   ) {
     super(`${worktree === undefined ? "" : `${b.branch} is checked out in the worktree ${worktree}, so `}${b.what} is written on ${REMOTE} only, and ${why}. ${unsure ? "Nothing was changed here; look at origin before running it again." : "Nothing was changed."}`);
   }
@@ -774,6 +779,9 @@ function pushFailure(pushed: GitStepOut, raced: boolean): string {
 /** Words of Git for a connection that broke while it sent: the server may have taken the push all the same. */
 const BROKEN = /hung up|unexpected disconnect|early EOF|RPC failed|Connection (?:reset|closed)|Broken pipe/i;
 
+/** Whether a push's `--porcelain` output says the remote took `ref`, whatever the push answered after. */
+const tookIt = (stdout: string, ref: string): boolean => stdout.split(/\r?\n/).some((line) => /^[ +*=]\t/.test(line) && line.includes(`:${ref}\t`));
+
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   // What this write knows of origin: null until it has had to fetch, then `fetchForWriteG`'s last answer. While it is null the write
@@ -805,6 +813,9 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     } catch (error) {
       // A refusal ("already answered", "no such request") is only said of what origin has now.
       if (fetched !== null) {
+        if (push && fetched.state === "offline" && error instanceof Error) {
+          error.message += ` (as of the last fetch: ${failedFetch(fetched)})`;
+        }
         throw error;
       }
       fetched = yield* fetchForWriteG(b);
@@ -813,12 +824,18 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     if (next.files.size === 0) {
       // So is "nothing to do".
       if (fetched !== null) {
+        if (push && fetched.state === "offline") {
+          noteOldCopy(failedFetch(fetched));
+        }
         return { commit: null, pushed: false, warning: null };
       }
       fetched = yield* fetchForWriteG(b);
       continue;
     }
-    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), next.message);
+    // Every commit of a write is its own (0097/N): two clones making the same change on the same tip in the same second, under one identity,
+    // would otherwise make one commit, and the second would take the first's push for its own. So finding this id on origin proves this write.
+    const message = `${next.message}\n\nBraid-Write: ${randomBytes(6).toString("hex")}`;
+    const commit = yield* commitOnG(base, new Map([...next.files].map(([path, text]) => [path, { text }])), message);
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
     if (fetched?.state === "offline") {
@@ -842,10 +859,11 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       return { commit, pushed: true, warning: null };
     }
     const raced = lostRace(pushed.stdout, local(b));
+    // Not refused, and cut off, broken off, or answered "done" and then failed: the commit may be on origin, or still arrive there.
+    const unsure = !raced && (cutOff(pushed) || BROKEN.test(pushed.stderr) || tookIt(pushed.stdout, local(b)));
     // Whatever the push answered, or didn't, the commit may be on origin: look before it is made again or called failed.
     const looked: FetchResult = yield* fetchForWriteG(b);
     if (looked.state === "offline") {
-      const unsure = !raced && (cutOff(pushed) || BROKEN.test(pushed.stderr));
       if (options.mustPush === true && looked.reached === true && !unsure) {
         throw fetchStuck(b, looked.why);
       }
@@ -854,7 +872,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
         throw new NotPushedError(b, why, worktree, unsure);
       }
       yield* moveLocalG(b, commit, l);
-      return { commit, pushed: false, warning: localOnly(b, why) };
+      return { commit, pushed: false, warning: localOnly(b, why), ...(unsure ? { unsure } : {}) };
     }
     const now: string | null = looked.state === "present" ? yield* refCommitG(tracking(b)) : null;
     if (now !== null && (yield* isAncestorG(commit, now))) {
@@ -870,12 +888,12 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     if ((raced || moved) && ++refused < TRIES) {
       continue;
     }
-    const why = pushFailure(pushed, raced);
+    const why = unsure ? `${pushFailure(pushed, raced)}, and ${REMOTE} doesn't show it yet, so it may still arrive there` : pushFailure(pushed, raced);
     if (worktree !== undefined || options.mustPush === true) {
-      throw new NotPushedError(b, why, worktree);
+      throw new NotPushedError(b, why, worktree, unsure);
     }
     yield* moveLocalG(b, commit, l);
-    return { commit, pushed: false, warning: localOnly(b, why) };
+    return { commit, pushed: false, warning: localOnly(b, why), ...(unsure ? { unsure } : {}) };
   }
 }
 

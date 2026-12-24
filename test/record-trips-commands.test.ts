@@ -1,14 +1,16 @@
 // 0097/N: a strand's `accept --merge` makes one record write, and `launch --child` and `review` read the child over the T3 sign-in.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
+import { detailOf, MOCK_TOKEN, startT3Mock, type MockThread } from "./fixtures/t3-mcp-mock.ts";
 import { acceptCommand, git, load, ok, scratch, world } from "./support/done-fixtures.ts";
 
 const R: any = await load("../../dist/braids/requests.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const { launchCommand }: any = await load("../../dist/commands/launch.js");
-const { McpError }: any = await load("../../dist/t3mcp/client.js");
+const { mcpClient }: any = await load("../../dist/t3mcp/client.js");
 
 const slashed = (path: string): string => path.replaceAll("\\", "/");
 const origin = (w: any, path: string): any => JSON.parse(git(w.root, "--git-dir", w.remote, "show", `braid-requests:${path}`));
@@ -50,7 +52,7 @@ test("a run stopped after the merge says so, and running accept again records wh
   await assert.rejects(acceptCommand(w.root, merge(head), { ...w.opts, gh: stopping }), /PR #5 is merged, but 0001\/A's acceptance couldn't be recorded: .*Run braid accept 0001\/A again/s);
   assert.equal(w.merges.length, 1);
   git(w.root, "worktree", "remove", "--force", blocker);
-  await acceptCommand(w.root, ["0001/A"], w.opts);
+  await acceptCommand(w.root, ["0001/A", "--review", "https://x/pr/5#c1"], w.opts);
   assert.equal(w.merges.length, 1, "not merged twice");
   assert.deepEqual(kinds(w), ["accepted", "done"]);
   assert.equal(origin(w, `requests/${code}.json`).events.at(-1).event, "met");
@@ -59,54 +61,61 @@ test("a run stopped after the merge says so, and running accept again records wh
 // ---- the child thread over the sign-in ----
 
 const CHILD = "mcp:launch:cccccccc33333333";
-const THREAD = { worktreePath: join(scratch, "a-child-checkout"), branch: "t3/child", parentThreadId: null, pendingRequestCount: 0 };
+const folder = join(scratch, "a-child-checkout");
+/** A recorded child as T3 keeps it (the shapes of test/fixtures/t3-mcp-mock.ts): a subagent, which `thread list` leaves out. */
+const child = (more: Record<string, unknown> = {}): MockThread => ({ threadId: CHILD, projectId: "p1", title: "x", status: "running", updatedAt: "2026-12-23T10:00:00.000Z", settled: false, relationshipToParent: "subagent", detail: { worktreePath: folder, branch: "t3/child" }, ...more }) as MockThread;
+const THREADS = { live: [child()], archived: [child({ archived: true, settled: true, status: "completed" })], unknown: [] as MockThread[], refused: [child({ readFails: true })] };
+const mock = await startT3Mock();
+after(() => mock.close());
 
-/** A sign-in whose `t3_thread_read` answers as given, and a `t3` command line that counts what it is asked. */
-function reads(signed: "answers" | "unknown" | "unread" | "signed out") {
+/** The `t3` command line's `thread show` over these threads, and what it was asked. */
+function commandLine(threads: readonly MockThread[], down = false) {
   const asked: string[][] = [];
   const t3 = (_root: string, args: readonly string[]) => {
     asked.push([...args]);
-    return Promise.resolve(ok({ thread: THREAD }));
+    if (down) {
+      return Promise.resolve({ status: null, stdout: "", stderr: "", error: new Error("t3 didn't answer") });
+    }
+    const t = threads.find((x) => x.threadId === args[2]);
+    return Promise.resolve(t === undefined ? { status: 1, stdout: "", stderr: `Thread ${args[2]} is no longer available.` } : ok({ thread: detailOf({ ...t, readFails: false }) }));
   };
-  const client = {
-    call: () => Promise.reject(new McpError("error", "not used")),
-    callTool: () =>
-      signed === "answers" ? Promise.resolve({ thread: THREAD }) : Promise.reject(signed === "unknown" ? new McpError("error", "T3 says no", "thread_not_found") : new McpError("unreachable", "T3 says no")),
-  };
-  return { t3, asked, signIn: () => Promise.resolve(signed === "signed out" ? null : client) };
+  return { t3, asked };
 }
 
 const RECORDERS: [name: string, run: (w: any, opts: object) => Promise<string>][] = [
   ["review", (w, opts) => Cmd.reviewCommand(w.root, ["0001/A", "--thread", CHILD], opts)],
   ["launch --child", async (w, opts) => (await launchCommand(w.root, ["0001/A", "--role", "worker", "--child", CHILD], { ...opts, home: w.home, traceHome: w.home })).stdout],
 ];
-const recorded = async (run: (w: any, opts: object) => Promise<string>, how: Parameters<typeof reads>[0]) => {
+const recorded = async (run: (w: any, opts: object) => Promise<string>, threads: MockThread[], signedIn: boolean, down = false) => {
   const w: any = world();
   w.home = join(w.root, "..", "home");
-  const r = reads(how);
-  const out = await run(w, { t3: r.t3, signIn: r.signIn });
+  mock.switches.world = { projects: [{ id: "p1", title: "proj", workspaceRoot: w.root }], threads };
+  const r = commandLine(threads, down);
+  const out = await run(w, { t3: r.t3, signIn: async () => (signedIn ? mcpClient(mock.url, () => MOCK_TOKEN) : null) });
   return { out, asked: r.asked };
 };
 
 for (const [name, run] of RECORDERS) {
-  test(`signed in, ${name} starts no t3 process and records what the command line records`, async () => {
-    const signed = await recorded(run, "answers");
-    const commandLine = await recorded(run, "signed out");
-    assert.deepEqual(signed.asked, []);
-    assert.ok(commandLine.asked.length > 0);
-    assert.equal(signed.out, commandLine.out);
-    assert.match(signed.out, /recorded \(checkout .*a-child-checkout, branch t3\/child\)/);
-  });
+  for (const which of ["live", "archived", "unknown"] as const) {
+    test(`${name}, a ${which} thread: signed in starts no t3 process and records what the command line records`, async () => {
+      const signed = await recorded(run, THREADS[which], true);
+      const cli = await recorded(run, THREADS[which], false);
+      assert.deepEqual(signed.asked, []);
+      assert.ok(cli.asked.length > 0);
+      assert.equal(signed.out, cli.out);
+      assert.match(signed.out, which === "unknown" ? /no checkout yet \(T3 doesn't know the thread/ : /recorded \(checkout .*a-child-checkout, branch t3\/child\)/);
+    });
+  }
 
-  test(`${name}: a sign-in read T3 doesn't answer is asked over the command line`, async () => {
-    const got = await recorded(run, "unread");
-    assert.ok(got.asked.length > 0);
+  test(`${name}: a read T3 refuses over the sign-in is asked over the command line`, async () => {
+    const got = await recorded(run, THREADS.refused, true);
+    assert.equal(got.asked.length, 1);
     assert.match(got.out, /branch t3\/child/);
   });
 
-  test(`${name}: a thread T3 doesn't know is an answer, with no t3 process`, async () => {
-    const got = await recorded(run, "unknown");
-    assert.deepEqual(got.asked, []);
-    assert.match(got.out, /no checkout yet \(T3 doesn't know the thread/);
+  test(`${name}: with no sign-in, a command line that doesn't answer is asked once`, async () => {
+    const got = await recorded(run, THREADS.live, false, true);
+    assert.equal(got.asked.length, 1);
+    assert.match(got.out, /no checkout yet/);
   });
 }

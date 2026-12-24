@@ -8,6 +8,7 @@
 // `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
 // `braid-requests`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
 import { fetchBranch } from "../braids/gitbranch.js";
+import { noteOldCopy } from "../trace/nochange.js";
 import { age, isQueued, isWait, liftQueue, loadRequests, REQUESTS, type Request, type Who } from "../braids/requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
@@ -110,7 +111,10 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
     let out = lift();
     if (out.lifted.length === 0) {
       // "No open wait" is only said of the record as origin has it (0097/N).
-      fetchBranch(root, REQUESTS);
+      const fetched = fetchBranch(root, REQUESTS);
+      if (fetched.state === "offline") {
+        noteOldCopy(fetched.why);
+      }
       out = lift();
     }
     return out.lifted.length === 0 ? `${number} has no open wait for the PM's go; nothing changed\n` : `Lifted the wait of ${number} for the PM's go (by the ${by === "pm" ? "PM" : "coordinator"}): ${out.lifted.join(", ")}.\n${warned(out.warning)}`;
