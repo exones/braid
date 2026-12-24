@@ -4,7 +4,7 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 
 ## Requirements
 
-- Node.js 26 (`>=26.13.0`) to work on braid. braid itself also runs on Node.js 24 (use a current release; 24.18.0 is the lowest that works, and `engines` in `package.json` is `>=24.18.0 <25 || >=26.13.0 <27`), and CI runs every change on both. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
+- Node.js 26 (`>=26.13.0`) to work on braid. braid itself also runs on Node.js 24 (use a current release; 24.20.0 is the lowest that works, and `engines` in `package.json` is `>=24.20.0 <25 || >=26.13.0 <27`), and CI runs every change on both. The CLI checks it at start against `engines` in `package.json` (`src/node-check.ts`, the first import of `src/cli.ts`, so it has to load on old releases).
 - PowerShell 7.6 or newer (`pwsh`).
 - Pester 5.5 or newer for the PowerShell tests: `Install-PSResource -Name Pester -Version 5.7.1 -Scope CurrentUser`. CI installs it when the runner lacks it.
 
@@ -36,7 +36,7 @@ That fallback downloads `https://nodejs.org/dist/v26.13.0/`, checks the archive 
 
 ## Install policy
 
-`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js outside `engines`, an unreviewed dependency install script, a git dependency and a remote URL dependency. The last three rules need npm 11.16 or later, which every Node.js that `engines` allows ships; an older npm installed over it lets those through. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the toolchain script and runs the npm that shipped with the selected Node.js.
+`.npmrc` sets `engine-strict=true`, `strict-allow-scripts=true`, `allow-git=none` and `allow-remote=none`. `npm ci` refuses a Node.js outside `engines`, an unreviewed dependency install script, a git dependency and a remote URL dependency. The rules, and an install from a checkout, need npm 11.18 or later, which every Node.js that `engines` allows ships. `npm run verify` can be launched by an older npm: `scripts/Verify.ps1` uses the same resolution as the toolchain script and runs the npm that shipped with the selected Node.js.
 
 ## Running the CLI
 

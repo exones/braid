@@ -251,7 +251,7 @@ Describe 'the repository install policy' {
     if ($rootManifest.PSObject.Properties.Name -contains 'allowScripts') {
       throw 'root package.json must not declare allowScripts'
     }
-    if ([string]$rootManifest.engines.node -cne '>=24.18.0 <25 || >=26.13.0 <27') {
+    if ([string]$rootManifest.engines.node -cne '>=24.20.0 <25 || >=26.13.0 <27') {
       throw "engines.node is '$($rootManifest.engines.node)'"
     }
 
