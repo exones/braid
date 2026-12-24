@@ -4,9 +4,9 @@
 
 A programme's card now says what is open for its PM, only when that is alarming (the user's choice, D0196.4). Nothing shows while waiting unread and still to do are together at or under the worklist threshold. Above it the card says one sentence; while "too much for one thread" is on, one warning replaces the old amber line until the alarm ends. The phone's card and row say the same; before, they said nothing about it.
 
-- `src/board/worklist.ts`: `threadMarks` gives the old mark and the card's line from one read of the worklist file, counted by `openWork`, as the alarm counts. No line with the threshold `off` or a line of the file that can't be read.
+- `src/board/worklist.ts`: `threadMarks` (in place of `swampMark`) gives the old mark and the card's line from one read of the worklist file, counted by `openWork`, as the alarm counts. No line with the threshold `off` or a line of the file that can't be read.
 - `src/board/sweep-queue.ts` (`markSwamped`), `feed.ts`, `programme.ts` (`CardMail`, `mail`), `src/commands/board.ts` (`Sources.swamped` is now `marks`).
-- `web/src/App.tsx`: `PmMail` on the programme card and on the phone's card and row.
+- `web/src/App.tsx`: `PmMail` on the programme card and on the phone's card and row; the plain sentence has its counts in bold, the warning doesn't, as the mockup.
 - Demo data: one programme above the threshold, one with the alarm on.
 - `mockup.html` shows the chosen form A and the states by the rule.
 
@@ -54,12 +54,12 @@ Afterwards: in the scratch thread `braid worklist done <ids>` (or `braid worklis
 
 ## Verified
 
-- `npm run typecheck`: exit 0 on the final code (after `npm ci --ignore-scripts` in this checkout).
+- `npm run typecheck` (it covers `test/`): exit 0 on the final code, after `npm ci --ignore-scripts` in this checkout. CI at bb0d6cc4 failed on two type errors in the new test, written after the earlier local run; both fixed.
 - `braid check`: braids OK.
 
 ## Assumed or not checked
 
-- not checked: `test/board-pm-mail.test.ts` and the changed line of `test/worklist.test.ts` have run nowhere yet (no local tests on this computer today); this PR's CI is the proof, and the two Completion boxes that rest on it stay unticked.
+- not checked: `test/board-pm-mail.test.ts` and the changed lines of `test/worklist.test.ts` have run nowhere yet (no local tests on this computer today, and CI stopped at the type check); this PR's CI is the proof. The card's Completion box stays unticked until it is green; the gate box is ticked on the type check, its CI test counts still to come.
 - not checked: the card rendered in a browser, the demo included; the user sees it in the live check's pictures.
 - not checked: a live board against T3.
 - assumed: the recipe under "Pictures for the live check" was written from the code and has not been tried.

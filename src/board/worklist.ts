@@ -528,6 +528,3 @@ export function threadMarks(store: WorklistStore, thread: string, queue: ThreadQ
   const waiting = (queue?.messages ?? []).filter((m) => !isNote(m, w)).length;
   return { swamped, mail: { waiting, todo: work.open - waiting, oldest: work.oldest, alarm: w.alarm.on ? { added: work.added, done: work.done } : null } };
 }
-
-/** The card's mark while the alarm is on; null otherwise. */
-export const swampMark = (store: WorklistStore, thread: string, queue: ThreadQueue | undefined, now: Date): string | null => threadMarks(store, thread, queue, now).swamped;

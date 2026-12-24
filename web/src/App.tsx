@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, Tabs, Tooltip } from "radix-ui";
 import { ROLES } from "../../src/braids/roles.ts";
 import { ContextBox, Md } from "./Md.tsx";
@@ -751,12 +751,17 @@ function LongThread({ text }: { text: string }) {
 
 /** A programme card's line about its PM's messages (0196/D): a quiet sentence, or one warning while it is too much for one thread. */
 function PmMail({ mail }: { mail: CardMail }) {
-  const parts = [
-    mail.waiting > 0 ? `${mail.waiting} waiting unread` : null,
-    mail.todo > 0 ? `${mail.todo} still to do` : null,
-    mail.oldest === null ? null : `oldest ${ageOf(Math.max(0, Date.now() - Date.parse(mail.oldest)))} ago`,
-  ].filter((part) => part !== null);
-  const line = parts.length === 0 ? null : `Messages for the PM: ${parts.join(" · ")}`;
+  const counts = [mail.waiting > 0 ? `${mail.waiting} waiting unread` : null, mail.todo > 0 ? `${mail.todo} still to do` : null].filter((count) => count !== null);
+  // The plain sentence has its counts in bold, the warning doesn't (the mockup).
+  const parts: ReactNode[] = mail.alarm === null ? counts.map((count) => <b className="font-semibold text-slate-700">{count}</b>) : counts;
+  if (mail.oldest !== null) {
+    parts.push(`oldest ${ageOf(Math.max(0, Date.now() - Date.parse(mail.oldest)))} ago`);
+  }
+  const line = parts.length === 0 ? null : (
+    <>
+      Messages for the PM: {parts.map((part, i) => <Fragment key={i}>{i > 0 && " · "}{part}</Fragment>)}
+    </>
+  );
   if (mail.alarm === null) {
     return (
       <div data-pm-mail="plain" className="mt-1.5 text-xs leading-snug text-slate-500">

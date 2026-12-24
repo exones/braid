@@ -712,7 +712,7 @@ test("open work that stays high for an hour is pushed once and marked; none whil
   ids(12).forEach((r) => t3.agent(r, { minute: 0 }));
   const b = boardOver(t3);
   const done = (runs: string[], min: number) => worklistCommand("r", ["done", ...runs, "--thread", TH], { store: b.store, env: {}, now: () => at(min) });
-  const mark = (min: number): string | null => W.swampMark(b.store, TH, t3.view().get(TH), at(min));
+  const mark = (min: number): string | null => W.threadMarks(b.store, TH, t3.view().get(TH), at(min)).swamped;
   await b.refresh(0);
   await b.refresh(59);
   assert.equal(b.pushes.length, 0);

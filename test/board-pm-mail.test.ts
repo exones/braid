@@ -112,14 +112,14 @@ test("a worklist file with a line that can't be read gives no line: the count is
   assert.equal(marks(w, 2).mail, null);
 });
 
-/** A programme as the board makes it, with what `markSwamped` puts on it for its PM's thread. */
+/** A programme as the board makes it, with what `markSwamped` puts on it for its PM's thread; no autonomy chip, which needs a browser. */
 function card(mark: object, section = "working"): any {
   const text = ["---", "programme: demo", "title: Demo", "goal: G", `thread: ${PM}`, "state: running", "rows:", "---", ""].join("\n");
   const t3: any = { status: { state: "ok" }, threads: new Map(), states: new Map([[PM, "idle"]]), links: new Map(), coordinators: new Map(), idleCoordinators: new Map() };
   const clock = signals.brokeClock({}, NOW);
   const sig: any = { now: NOW, requests: new Map(), programmes: [], closed: [], pauses: new Map(), alarm: clock.alarm, nudged: clock.nudged };
   const [made] = programme.toProgrammes("repo", [planOf("demo", "pm/demo", text)], [], t3, sig, { status: { state: "ok" } }, []);
-  const board = markSwamped({ braids: [], programmes: [{ ...made, section }] }, t3, sig, () => mark);
+  const board = markSwamped({ braids: [], programmes: [{ ...made, section, autonomy: null }] }, t3, sig, () => mark);
   return { ...board.programmes[0], project: "shop", key: "shop/demo" };
 }
 const wide = (p: any): string => renderToStaticMarkup(h(Tooltip.Provider, null, h(app.ProgrammeCard, { p })));
@@ -142,6 +142,8 @@ test("above it the card, wide and on the phone, says one quiet sentence", () => 
     assert.equal(count(html, 'data-pm-mail="plain"'), 1, html);
     assert.match(words(html), /Messages for the PM: 2 waiting unread · 23 still to do · oldest 8 h ago/);
     assert.ok(!words(html).includes("Too much"), html);
+    assert.match(html, /<b [^>]*>2 waiting unread<\/b>/);
+    assert.match(html, /<b [^>]*>23 still to do<\/b>/);
   }
   for (const html of every(marks(worklist(), 11))) {
     assert.match(words(html), /Messages for the PM: 11 waiting unread · oldest 12 min ago/);
@@ -163,9 +165,9 @@ test("with the alarm on there is one warning, not two, wide and on the phone", (
 test("with the threshold off the card keeps today's line, and the phone none", () => {
   const w = worklist(23, { alarm: true });
   W.writeThreshold(null, w.home);
-  const [desktop, ...phones] = every(marks(w, 2));
-  assert.equal(count(desktop ?? "", "Too much for one thread: 25 open"), 1, desktop);
-  assert.ok(!(desktop ?? "").includes("data-pm-mail"), desktop);
+  const [desktop = "", ...phones] = every(marks(w, 2));
+  assert.equal(count(desktop, "Too much for one thread: 25 open"), 1, desktop);
+  assert.ok(!desktop.includes("data-pm-mail"), desktop);
   for (const html of phones) {
     assert.ok(!html.includes("Too much") && !html.includes("data-pm-mail"), html);
   }

@@ -55,7 +55,7 @@ Expected size: about 120 lines in 5 files, and one mockup page.
   Proof: tests in test/board-pm-mail.test.ts for under, exactly at and above the threshold, few waiting and many still to do, the alarm on (one warning, also back under the threshold), threshold off, an unreadable worklist, and the phone's card and row.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes, as the PC's rules of the day allow
+- [x] The worker gate from BRAID.md passes, as the PC's rules of the day allow
   Proof: the gate's output in report.md's Verified section; while suites run only in CI, the type check here and the PR's CI run with its test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
