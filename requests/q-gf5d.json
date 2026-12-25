@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-25T21:10:40.608Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T21:43:07.248Z",
+      "by": "user",
+      "text": "A. After 2 hours without work, with the addition: the user's answer, or the end of a recorded wait, counts as work on the story.\nThe user: \"Okay, but when that's answered, it's still given a ticket to go. It's just it it's a bit overbooked, meaning that for some time there will be more than number of slots running.\""
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T21:43:07.250Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T21:43:07.250Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
