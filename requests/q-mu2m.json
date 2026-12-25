@@ -1,0 +1,19 @@
+{
+  "code": "q-mu2m",
+  "item": "0097",
+  "kind": "question",
+  "text": "the re-check of PR #804 (0097/G): the one Cursor review place is taken by 0135/C's review",
+  "words": "quick helmet",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "self",
+  "doneWhen": "time:2026-12-25T09:53:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T09:33:15.225Z",
+      "by": "coordinator"
+    }
+  ]
+}
