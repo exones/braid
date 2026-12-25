@@ -3,8 +3,8 @@ The skills now say what a coordinator and a PM do when no place is free: start n
 What changed:
 
 - **`braid/references/limits.md`**, new section "No free place": how it differs from a pause and a hold, what waits and what never does, exit 4 of `braid launch --role worker` (no retry, no wait or question of its own), a braid that is in no line, `--over-places`, and the note when the places aren't known. The file also says that the `session` and `weekly` thresholds are the machine's (`braid limits set`), not `BRAID.md`'s.
-- **`braid/SKILL.md`**: exit 4 beside exit 3 in "Launch a subagent"; "The line" names both launch refusals.
-- **`braid-pm/SKILL.md`**: a bullet "No free place" beside "Auto-advance": what the take's refusal means, the board's `Queue: a place is free on …`, first the reviews, merges and live checks that free places, and `--over-places` only for a braid the user asked for by name. The digest's queued part, the board's nudge and the fast lane follow it.
+- **`braid/SKILL.md`**: exit 4 beside exit 3 in "Launch a subagent"; running the launch again is safe except after exit 4; "The line" names both launch refusals, and the case where the braid is in no line and no go comes.
+- **`braid-pm/SKILL.md`**: "Auto-advance" stops taking once a take of the turn found no free place; a new bullet "No free place" beside it: what the take's refusal means, the board's `Queue: a place is free on …`, first the reviews, merges and live checks that free places, and `--over-places` only for a braid the user asked for by name. The digest's queued part, the board's nudge and the fast lane follow it.
 - **`braid/references/workflow.md`**: the Queued lane and the table of failure modes. **`fast-lane.md`**: a sprinter whose worker gets no place ends its run and tells the PM. **`plan-format.md`**: the places come on top of `limit`.
 
 "Slot" stays the word for the programme's `limit`, "place" is the pace's; no text calls a place a slot.
