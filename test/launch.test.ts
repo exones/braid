@@ -20,7 +20,7 @@ const { loadReviews, childRole, reviewsFile } = (await load("../../dist/braids/r
 };
 
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
-// A braid home of the tests' own (never the real ~/.braid): the pace is off there, so these launches print what they did before 0135.
+// A braid home of the tests' own (never the real ~/.braid): the pace is off there.
 const homes = mkdtempSync(join(tmpdir(), "braid-launch-homes-"));
 after(() => rmSync(homes, { recursive: true, force: true }));
 function home(mode: "off" | "shadow" = "off"): string {
@@ -451,29 +451,24 @@ test("braid launch --help prints its help line, and an unreadable brief names it
   assert.doesNotMatch(bad.stderr, /unexpected failure/);
 });
 
-test("in shadow (0135) a worker or reviewer launch adds one line on standard error and prints the same JSON; with a board acting it reserves a slot, and --child ties it", async () => {
-  const off = project();
-  const before = await run(off.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], off.opts);
-  const shadowed = project();
+test("with the pace on and no free place (0135/C) a launch prints nothing about it, waits for nothing and writes nothing", async () => {
+  const before = project();
+  const plain = await run(before.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], before.opts);
+  const paced = project();
   const h = home("shadow");
-  const opts = { ...shadowed.opts, home: h, alive: () => true };
-  const out = await run(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  mkdirSync(join(h, "acting"), { recursive: true });
+  writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: process.pid, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
+  const file = JSON.stringify({ version: 1, mode: "on", settings: { aimUsed: 95 }, providers: { claude_ok: { places: 1, taken: [{ project: "shop", id: "0009" }], takenAt: NOW.toISOString() } } });
+  writeFileSync(join(h, "pace.json"), file);
+  const opts = { ...paced.opts, home: h };
+  const out = await run(paced.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
   assert.equal(out.code, 0);
-  assert.equal(out.stderr, `${before.stderr}pace: grants: no board acts for claude_ok, so nothing paces it (the launch goes ahead)\n`);
+  assert.equal(out.stderr, plain.stderr);
   // The same input, but for the branch's commit, which each repository has its own of.
   const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
-  assert.deepEqual(strip(out.json), strip(before.json));
-  // A board acts for claude_ok and counted 0 of 1 slot in use: the launch reserves the slot; --child ties it to its thread.
-  mkdirSync(join(h, "acting"), { recursive: true });
-  writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: 1, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
-  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode: "shadow", settings: {}, providers: { claude_ok: { slots: 1, inUse: 0, inUseAt: NOW.toISOString(), reservations: [] } } }));
-  const again = await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
-  assert.match(again.stderr, /pace: would grant: 1 of 1 slots in use on claude_ok\n$/);
+  assert.deepEqual(strip(out.json), strip(plain.json));
   const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/pace", worktreePath: "C:/t3/wt-pace", pendingRequestCount: 0 } }));
-  await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
-  const pace = JSON.parse(readFileSync(join(h, "pace.json"), "utf8"));
-  assert.deepEqual(pace.providers.claude_ok.reservations.map((r: { item: string; child: string | null }) => [r.item, r.child]), [["0001/B", "mcp:child:worker0042"]]);
-  // A researcher takes no slot: no line.
-  const research = await launchCommand(shadowed.root, ["0001/B", "--role", "research", "--question", "q"], opts);
-  assert.doesNotMatch(research.stderr, /pace:/);
+  const child = await launchCommand(paced.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
+  assert.doesNotMatch(child.stdout + child.stderr, /pace/);
+  assert.equal(readFileSync(join(h, "pace.json"), "utf8"), file);
 });

@@ -1,97 +1,76 @@
-// The pace on the acting board (0135, decisions 4, 5 and 7, S2 to S6): once per refresh, for each provider account whose lease
-// this board holds, count the workers and reviewers working on it (from the projects' T3 snapshots), end the reservations that
-// became a working thread, expired, or whose asking thread went idle with no child recorded, run one controller step, and
-// write `pace.json` and the decision log. A board that holds a provider's lease also writes the machine thresholds' seed once
-// (src/braids/machine-limits.ts), never from an empty project list and never while a project can't be read. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent.
+// The pace on the acting board (0135/C): once per refresh, for each provider account whose lease this board holds, keep what was
+// read of its windows, count the places taken over the served projects, run the rule once, write `pace.json` and the decision log,
+// and ask T3 for a new reading when the last one is old (never waiting for it). A board that holds a provider's lease also writes
+// the machine thresholds' seed once (src/braids/machine-limits.ts), never from an empty project list and never while a project
+// can't be read. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent, and no launch reads it.
 import { join } from "node:path";
+import type { Good } from "../board/feed.js";
+import type { LimitsView } from "../board/limits.js";
+import { mainCheckout } from "../board/t3.js";
 import { t3Home } from "../braids/limits.js";
 import { ensureMachineLimits, readMachineLimits, unreadableNote } from "../braids/machine-limits.js";
-import type { T3 } from "../board/t3.js";
-import type { LimitsView } from "../board/limits.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { braidHome } from "../notify/config.js";
-import { readingDrops, step, type WindowMark } from "./controller.js";
 import { logPace, type PaceRow } from "./log.js";
-import { linesOf, paceOf, paceReading, slottedProviders } from "./read.js";
-import { providerState, readPace, updatePace, type ProviderState, type Reservation } from "./state.js";
+import { addSpan, decide, middle, shareOf, type TakenPlace } from "./places.js";
+import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, type PacedWindow, type PaceReading } from "./read.js";
+import { ASK_EVERY_MS, mayAsk, type Refresher } from "./refresh.js";
+import { LOOK_BACK_HOURS } from "./speed.js";
+import { providerState, readPace, updatePace, type ProviderState } from "./state.js";
+import { takenIn, uncountable, type PlaceSource } from "./taken.js";
 
-/** One served project as the tick reads it. */
+/** One served project with its last snapshot, as the tick reads it. */
 export interface PaceProject {
+  readonly name: string;
   readonly root: string;
-  readonly good: { readonly t3: T3; readonly board: { readonly limits?: LimitsView | null } };
+  readonly good: Omit<PlaceSource, "board"> & { readonly sig: Pick<Good["sig"], "now">; readonly board: PlaceSource["board"] & { readonly limits?: LimitsView | null } };
 }
 
 export interface PaceTickOptions {
   readonly home?: string;
   readonly caches?: string;
+  /** Every project the board serves now, also one with no snapshot yet; absent: the ones given. */
+  readonly served?: readonly { readonly name: string }[];
+  /** Asks T3 for a new reading; absent: never asked. */
+  readonly refresh?: Refresher;
   /** Where a failure is told (the board's standard error). */
   readonly warn?: (line: string, once?: string) => void;
 }
 
-/** A reservation's asking thread may still be in the turn that launched: it counts as idle only after this. */
-export const ASKER_GRACE_MS = 2 * 60_000;
+/** A snapshot older than this doesn't count, and the time between two counts further apart belongs to neither. */
+export const COUNT_STALE_MS = 5 * 60_000;
 
-/** Thread ids compared without T3's `thread:` prefix and case. */
-export const threadKey = (id: string): string => id.replace(/^thread:/i, "").toLowerCase();
-
-/** The workers and reviewers working per provider, by thread id; null when a project's T3 snapshot failed (the count is unknown). */
-export function inUseOf(projects: readonly PaceProject[]): Map<string, Set<string>> | null {
-  const by = new Map<string, Set<string>>();
+/** The places taken over the projects, each story or strand once, with the projects that couldn't be counted. */
+export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number): { readonly taken: (TakenPlace & { readonly provider: string | null })[]; readonly unread: string[] } {
+  const taken = new Map<string, TakenPlace & { readonly provider: string | null }>();
+  const counted = new Set<string>();
   for (const p of projects) {
-    if (p.good.t3.status.state !== "ok") {
-      return null;
+    if (uncountable(p.good) !== null || now - p.good.sig.now.getTime() > COUNT_STALE_MS) {
+      continue;
     }
-    for (const threads of p.good.t3.threads.values()) {
-      for (const t of threads) {
-        if ((t.role === "worker" || t.role === "reviewer") && t.provider !== null && t.provider !== undefined) {
-          by.set(t.provider, (by.get(t.provider) ?? new Set()).add(threadKey(t.id)));
-        }
+    counted.add(p.name);
+    const launched = new Set(loadReviews(p.root).filter((r) => childRole(r) === "worker").map((r) => r.id));
+    // One repository may be listed twice, under two names or as a worktree.
+    const checkout = mainCheckout(p.root);
+    for (const t of takenIn(p.name, p.good, launched, linesOf([p.root]))) {
+      const key = `${checkout}\n${t.id}`;
+      if (!taken.has(key)) {
+        taken.set(key, t);
       }
     }
   }
-  return by;
+  return { taken: [...taken.values()], unread: [...new Set([...served, ...projects].map((p) => p.name))].filter((name) => !counted.has(name)) };
 }
 
-/** Every thread the snapshots show working, and every thread they name with its state. */
-function threadStates(projects: readonly PaceProject[]): { working: Set<string>; states: Map<string, string> } {
-  const working = new Set<string>();
-  const states = new Map<string, string>();
-  for (const p of projects) {
-    for (const threads of p.good.t3.threads.values()) {
-      for (const t of threads) {
-        working.add(threadKey(t.id));
-      }
-    }
-    for (const [id, s] of p.good.t3.states ?? []) {
-      states.set(threadKey(id), s);
-      if (s === "running") {
-        working.add(threadKey(id));
-      }
-    }
-  }
-  return { working, states };
+/** The window that decides: the long one that would end highest, else the first long one. */
+export function deciding(windows: readonly PacedWindow[]): PacedWindow | null {
+  const long = windows.filter((w) => w.long);
+  return long.reduce<PacedWindow | null>((a, w) => (a === null || (w.forecast !== null && (a.forecast === null || middle(w.forecast) - w.aim > middle(a.forecast) - a.aim)) ? w : a), null);
 }
 
-/** What happens to a reservation at this tick: kept, or ended and why. */
-export function reservationEnd(r: Reservation, working: ReadonlySet<string>, states: ReadonlyMap<string, string>, now: number, reservationMs: number): "seen-working" | "expired" | "asker-idle" | null {
-  if (r.child !== null && working.has(threadKey(r.child))) {
-    return "seen-working";
-  }
-  if (now - Date.parse(r.at) >= reservationMs) {
-    return "expired";
-  }
-  if (r.child === null && r.thread !== null && now - Date.parse(r.at) >= ASKER_GRACE_MS) {
-    const s = states.get(threadKey(r.thread));
-    if (s !== undefined && s !== "running") {
-      return "asker-idle";
-    }
-  }
-  return null;
-}
-
-const splitItem = (item: string): { braid: string; strand: string | null } => {
-  const [braid = item, strand = null] = item.split("/");
-  return { braid, strand };
-};
+/** The reading is old enough to ask for a new one: over 15 minutes, or from before a window's reset. */
+const old = (reading: PaceReading, now: number): boolean =>
+  reading.measured && reading.ageMinutes !== null && (reading.ageMinutes * 60_000 > ASK_EVERY_MS || reading.windows.some((w) => w.resetsAt !== null && Date.parse(w.resetsAt) <= now));
 
 /** Runs one tick for the providers `acts` says this board holds. Never throws: a failure is warned and the next tick tries again. */
 export function paceTick(projects: readonly PaceProject[], at: Date, acts: (provider: string | null) => boolean, opts: PaceTickOptions = {}): void {
@@ -117,62 +96,115 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
   for (const u of machine.unreadable) {
     warn(unreadableNote(u), `machine-limits unreadable ${u.name} ${u.why}`);
   }
-  let mode;
-  try {
-    mode = readPace(home).mode;
-  } catch (error) {
-    warn(`the pace is off this refresh: ${error instanceof Error ? error.message : String(error)}`, `pace-file ${error instanceof Error ? error.message : ""}`);
-    return;
-  }
-  if (mode === "off") {
-    return;
-  }
-  const counted = inUseOf(projects);
-  const { working, states } = threadStates(projects);
-  const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
   const now = at.getTime();
   const rows: PaceRow[] = [];
+  let ask: string[] = [];
   try {
-    updatePace((pace) => {
-      const ids = [...new Set([...slottedProviders(lines), ...Object.keys(pace.providers)])].filter((id) => acts(id));
-      if (ids.length === 0) {
-        return { pace: null, result: undefined };
+    if (readPace(home).mode === "off") {
+      return;
+    }
+    const { taken, unread } = countPlaces(projects, opts.served ?? [], now);
+    const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
+    const workers = workerProviders(lines);
+    ask = updatePace((pace) => {
+      const ids = [...new Set([...pacedProviders(lines), ...Object.keys(pace.providers)])].filter((id) => acts(id));
+      if (pace.mode === "off" || ids.length === 0) {
+        return { pace: null, result: [] };
       }
       const providers: Record<string, ProviderState> = { ...pace.providers };
+      const due: string[] = [];
       for (const id of ids) {
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
-        const p = paceOf(reading, pace.settings, at);
-        const inUse = counted === null ? null : (counted.get(id)?.size ?? 0);
-        const result = step(was, { gap: p.gap, inUse, readingAt: p.checkedAt === null ? null : Date.parse(p.checkedAt), paused: paused.has(id), now }, pace.settings);
-        const marks: Record<string, WindowMark> = { ...was.marks };
-        for (const w of reading.windows) {
-          marks[w.id] = { used: w.usedPercent, resetsAt: w.resetsAt };
+        const mine = taken.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ project, id: item }) => ({ project, id: item }));
+        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine, unread, runs: workers.includes(id), paused: paused.has(id) }, pace.settings, at);
+        providers[id] = next.state;
+        rows.push(...next.rows);
+        if (pace.settings.refresh && old(reading, now) && mayAsk(was.asked, "board", now)) {
+          due.push(id);
         }
-        for (const window of reading.verdict === "unknown" ? [] : readingDrops(was.marks, marks)) {
-          rows.push({ at: now, provider: id, kind: "reading-drop", window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse, usedBefore: was.marks[window]?.used ?? null, usedAfter: marks[window]?.used ?? null });
-        }
-        if (result.why === "move" || result.why === "start" || result.why === "resume") {
-          const decided = p.windows.find((w) => w.id === p.window);
-          rows.push({ at: now, provider: id, kind: result.why, window: p.window, gap: p.gap, band: p.band, slotsBefore: result.before, slotsAfter: result.after, inUse, budgetUsed: decided?.budgetUsed ?? null, elapsed: decided?.elapsed ?? null });
-        }
-        const kept: Reservation[] = [];
-        for (const r of was.reservations) {
-          const end = reservationEnd(r, working, states, now, pace.settings.reservationMs);
-          if (end === null) {
-            kept.push(r);
-          } else {
-            const { braid, strand } = splitItem(r.item);
-            rows.push({ at: now, provider: id, kind: end, braid, strand, role: r.role, thread: r.thread, slotsAfter: result.after, inUse, waitMs: now - Date.parse(r.at) });
-          }
-        }
-        providers[id] = { ...result.state, resumedAt: result.why === "resume" ? at.toISOString() : result.state.paused ? null : was.resumedAt, inUse, inUseAt: inUse === null ? was.inUseAt : at.toISOString(), gap: p.gap, band: p.band, window: p.window, marks, reservations: kept };
       }
-      return { pace: { ...pace, providers }, result: undefined };
+      return { pace: { ...pace, providers }, result: due };
     }, home);
   } catch (error) {
-    warn(`the pace couldn't be updated this refresh (${error instanceof Error ? error.message : String(error)})`, "pace-update");
+    const why = error instanceof Error ? error.message : String(error);
+    warn(`the pace is off this refresh: ${why}`, `pace ${why}`);
     return;
   }
   logPace(rows, home);
+  const { refresh } = opts;
+  for (const id of refresh === undefined ? [] : ask) {
+    // Not awaited: the reading comes with a later refresh of the board.
+    void refresh?.(id, "board").catch((error: unknown) => warn(`asking T3 for a new usage reading failed (${error instanceof Error ? error.message : String(error)})`, "pace-refresh"));
+  }
+}
+
+interface StepInput {
+  readonly reading: PaceReading;
+  readonly windows: readonly PacedWindow[];
+  readonly taken: readonly TakenPlace[];
+  readonly unread: readonly string[];
+  /** The provider runs workers in one of the projects. */
+  readonly runs: boolean;
+  readonly paused: boolean;
+}
+
+/** One provider's step: what is kept of its windows, its places, and the rows of the log. Pure. */
+export function stepOf(provider: string, was: ProviderState, input: StepInput, settings: Parameters<typeof decide>[1], at: Date): { readonly state: ProviderState; readonly rows: readonly PaceRow[] } {
+  const now = at.getTime();
+  const iso = at.toISOString();
+  const rows: PaceRow[] = [];
+  const row = (event: PaceRow["event"], extra: Partial<PaceRow>): void => void rows.push({ at: now, provider, event, placesBefore: was.places, placesAfter: was.places, ...extra });
+  const windows = { ...was.windows };
+  for (const w of input.windows) {
+    windows[w.window.id] = w.measure;
+    // A session's reset every few hours isn't worth a row.
+    if (w.event !== null && w.long) {
+      row(w.event, { window: w.window.id, usedBefore: w.before, usedAfter: w.window.usedPercent });
+    }
+  }
+  if (!input.runs) {
+    return { state: { ...was, windows }, rows };
+  }
+  // The time since the last count belongs to what was counted then.
+  const lastCount = was.takenAt === null ? Number.NaN : Date.parse(was.takenAt);
+  const wasFull = was.places !== null && was.unread.length === 0 && was.taken.length >= was.places && now > lastCount && now - lastCount <= COUNT_STALE_MS;
+  const kept = now - LOOK_BACK_HOURS * 3_600_000;
+  const full = wasFull ? addSpan(was.full, [lastCount, now], kept) : was.full.filter((s) => s[1] >= kept && s[0] <= now);
+  const long = input.windows.filter((w) => w.long);
+  // A change in the future (the clock was set back) counts as made now.
+  const change = was.change !== null && Date.parse(was.change.at) > now ? { ...was.change, at: iso } : was.change;
+  const shares = long.filter((w) => w.speed.low !== null).map((w) => shareOf(full, w.speed.since, w.speed.until));
+  const made = decide(
+    {
+      places: was.places,
+      taken: input.unread.length > 0 ? null : input.taken.length,
+      changedAt: change === null || change.from === null ? null : Date.parse(change.at),
+      now,
+      paused: input.paused,
+      fresh: input.reading.fresh,
+      windows: long,
+      fullShare: shares.length === 0 ? 0 : Math.min(...shares),
+    },
+    settings,
+  );
+  const by = deciding(input.windows);
+  const numbers = { taken: input.taken.length, window: by?.window.id ?? null, speedLow: by?.speed.low ?? null, speedHigh: by?.speed.high ?? null, forecastLow: by?.forecast?.low ?? null, forecastHigh: by?.forecast?.high ?? null };
+  let { noted } = was;
+  const moved = made.places !== null && made.places !== was.places;
+  if (moved) {
+    row(made.why === "start" ? "start" : "places", { ...numbers, why: made.why, placesAfter: made.places });
+    noted = null;
+  } else if (made.why === "room-free" || made.why === "no-reading") {
+    if (noted !== made.why) {
+      row(made.why, { ...numbers, why: made.why });
+      noted = made.why;
+    }
+  } else if (noted === "no-reading" && input.reading.fresh) {
+    noted = null;
+  }
+  return {
+    state: { places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
+    rows,
+  };
 }

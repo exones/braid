@@ -326,8 +326,8 @@ const TEXT_OK = new Set([
   "limits.provider", "limits.window",
   "prices.model", "prices.since",
   ...["file", "session", "agent", "project", "head", "title", "hint", "role"].map((c) => `cursors.${c}`),
-  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, role, stage) and ids.
-  ...["provider", "window", "band", "kind", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
+  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, event, why, role, stage) and ids.
+  ...["provider", "window", "band", "kind", "event", "why", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
 ]);
 
 function schemaProblems(file: string): string[] {

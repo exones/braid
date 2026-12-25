@@ -64,6 +64,16 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
 - Nothing finer than whole percents exists: T3's cache has none, and Claude's streamed value has two decimals at most (1,874 values).
 - The PM's hand experiment runs on until the user turns braid's own rule on. Its files are the PM's.
 
+## Plan
+
+1. `src/pace/speed.ts` (in place of `window.ts`), pure: a window's readings kept as runs of one whole percent (`[used, first seen, last seen]`, at most 101), the speed as a range from them, the forecast, the times the aim is reached.
+2. `src/pace/places.ts` (in place of `controller.ts`), pure: the rule, and the count of the places taken from one project's snapshot.
+3. `src/pace/state.ts`: `pace.json` with the new settings under new keys (`aimUsed`, `room`, `hours`, `min`, `max`, `refresh`), per provider the places, the last change, what takes them, the runs and the last asking.
+4. `src/pace/refresh.ts`: the one call to T3 for a fresh reading; the acting board starts it from `tick.ts`, "Read again" from the board's action `pace-read`.
+5. `src/trace/db.ts` migration 4 (columns only), `log.ts`; `launch.ts` goes, with everything on the page that waited for a slot.
+6. `view.ts`, `board/pace-view.ts`, `web/src/Pace.tsx`, `Limits.tsx`, `demo-pace.ts`, `commands/pace.ts` as in the approved mockups.
+7. Tests (worked numbers, the rule, the places, a fake T3, the board, the page), docs, screenshots of the demo.
+
 ## Out of scope
 
 - Anything waiting or refused (0135/J). The order of the lanes and the Working count (0135/K). Skills (0135/D).

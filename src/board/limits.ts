@@ -61,7 +61,7 @@ export interface LimitsView {
   readonly note: string | null;
   /** Which board acts for the repository and for each provider account (0074/B); absent when this board pauses nothing. */
   readonly acting?: readonly ActingLine[];
-  /** The pace (0135): the windows, slots and recent decisions per provider; the same numbers as `braid pace`. */
+  /** The pace (0135): the speed, the forecast and the places per provider; the same numbers as `braid pace`. */
   readonly pace?: PaceBoard | null;
 }
 

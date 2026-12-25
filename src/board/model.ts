@@ -21,8 +21,6 @@ import type { QueueEntry } from "../braids/plan.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
 import type { LimitsView } from "./limits.js";
-import type { WaitingLaunch } from "./pace-view.js";
-import type { Band } from "../pace/window.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
@@ -324,14 +322,6 @@ export interface BraidCard {
   readonly heldNote?: { readonly was: string; readonly go: string };
   /** Its open questions (its strands' too) the user snoozed (0183/C), soonest end first: the card keeps the lane it has without them and shows the badge. Absent: none. */
   readonly snoozed?: readonly SnoozedMark[];
-  /** A launch of it waits for a slot (0135, the pace queue; `shadow`: it would have waited). Never on a held or paused braid. */
-  readonly slotWait?: SlotWait;
-}
-
-/** One braid's place in the pace queue, as its card and page say it. */
-export interface SlotWait extends WaitingLaunch {
-  readonly provider: string;
-  readonly band: Band | null;
 }
 
 /** A snoozed question as a card's badge says it: "question snoozed until Mon 28 Dec". */
@@ -1589,7 +1579,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   // A Queued braid whose coordinator's provider (the one BRAID.md's `models.coordinator` names: the limits view lists its roles) is paused for a limit
   // can't start: it reads Held, and the limit's end (the pause's resume) gives it back to the line.
   const limited = limits?.providers.find((p) => p.state === "paused" && p.roles.includes("coordinator"))?.instanceId ?? null;
-  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => withSlotWait(card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card, limits, repo));
+  const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => (card.lane === "Queued" && limited !== null ? { ...card, lane: "Held" as const, heldFrom: "Queued" as const, heldByLimit: limited } : card));
   const programmes = toProgrammes(repo, sig.plans ?? [], cards, t3, full, gh, alarms);
   const tags = programmeOfBraid(programmes);
   // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
@@ -1611,24 +1601,6 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const queueRows = queueRowsOf(sig.plans ?? [], shown);
   const board: BoardData = { repo, lanes: LANES, queueRows, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
-}
-
-/**
- * The pace queue on a card (0135): a launch of the braid waits for a slot. A held or paused braid shows only as held. With nothing of
- * it running, it moves to the Queued lane; a `shadow` wait changes no lane. Real reads name no waiting launch before 0135/C.
- */
-function withSlotWait(card: BraidCard, limits: LimitsView | null, repo: string): BraidCard {
-  if (card.lane === "Done" || card.lane === "Held" || card.pause !== null || card.heldWith !== undefined) {
-    return card;
-  }
-  for (const p of limits?.pace?.providers ?? []) {
-    const w = p.waiting.find((x) => x.braid === card.id && (x.project === null || x.project === repo));
-    if (w !== undefined) {
-      const slotWait = { ...w, provider: p.instanceId, band: p.pace.band };
-      return w.shadow || card.lane === "Waiting" || card.running ? { ...card, slotWait } : { ...card, lane: "Queued", slotWait };
-    }
-  }
-  return card;
 }
 
 /** What a held card with a row in a running plan says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */
