@@ -6,6 +6,20 @@
       "at": "2026-12-25T12:41:40.821Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/J-a-launch-without-a-free-place-waits"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T17:24:22.422Z",
+      "head": "dd30255bb0aa5b14fa1c06ba11b8e77f7e286d0d",
+      "review": "https://github.com/exones/braid/pull/810#issuecomment-8070706088",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-25T17:24:25.391Z",
+      "pr": 810,
+      "merge": "052a4c98a591baebb1d870ea87dd5e72a764a271",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
