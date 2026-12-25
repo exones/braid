@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-25T23:34:40.258Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T23:35:20.100Z",
+      "by": "pm",
+      "text": "Recommended: A. The file only gets extra facts, nothing in it is changed or lost, and without them the board can't say why a story is paused, which you decided it should. It is yours because it touches stored data. The second half of 0135/M waits for it."
     }
   ]
 }
