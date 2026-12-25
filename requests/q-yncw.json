@@ -1,0 +1,25 @@
+{
+  "code": "q-yncw",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Should the board lose its Needs You lane?",
+  "context": "**Where:** project braid, programme autonomous-dev-machine; the board's lanes. No braid exists for it yet.\n\n**What you said:** the Needs You lane is \"a bit useless\": most questions go through the PM, so no braid of yours is ever there, what is shown needs no answer, and you keep it closed.\n\n**Why it is so:**\n\n- A question the PM passes on to you shows on the programme and in the Questions panel. The braid's card stays in its own lane, by design.\n- What is left for the lane is mostly alarms, such as failed checks or a coordinator on another model. Those are for the coordinator or the PM.\n\n**The choices:**\n\n- **Remove the lane:** the Questions panel is the one place for what waits for you, merges included. Each card stays in its real lane, with a mark when you owe it an answer or when something broke. An alarm goes to the coordinator or the PM first. It reaches your Questions panel only when nobody acts on it in time, or at once when the braid has no PM.\n- **Keep it, for your things only:** a card moves there only while a question or merge of yours is open on it. Alarms no longer put a card there.\n- **Leave it as it is.**\n\n**What your answer unblocks:** a braid for it can be planned, with mockups for you before anything is built. Its place in the line is yours to choose.",
+  "options": [
+    "Remove the lane (recommended)",
+    "Keep it, for your things only",
+    "Leave it as it is"
+  ],
+  "words": "wooden guitar",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T21:04:28.254Z",
+      "by": "pm"
+    }
+  ]
+}
