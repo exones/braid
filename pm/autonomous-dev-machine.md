@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#808 (pace, only measuring): small live check runs, then the user; 0202 at the first free agent place"
+next: "#808 (pace, only measuring) waits for the user's merge; 0202 at the first free agent place"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1415,3 +1415,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 20:04: the `t3` command was gone since 19:27 (removed while AVG was uninstalled, so probably by AVG: inferred), so `braid launch` failed in every project. Reported by the release programme's PM. Written back with the desktop app's own content; `t3 --version` and `braid doctor` are fine, no launch tried here. #815 (0135/D) has all checks green; #808 waits only for its Windows tests.
 - 2026-12-25 20:16: 0135 handed over #808 (0135/C with 0135/L) at 0ab70397, gentle-cactus-yw9a: CI green, review nothing blocking. A new clean checker runs the small live check: the count of places, "Read again", a held programme's card, the migration on a copy. Finishing work, so it takes no new place. Then forwarded to the user.
 - 2026-12-25 20:28: the board nudged 0135 about 0135/K, so its coordinator put 0135 back in the line, last. The PM moved it to place 1, as the user had it: 0101 goes "right after 0135" (24 December) and 0201 waits for 0135 in main. Nothing started: both agent places are in use, and 0202 gets the first free one (the user), then 0135/K.
+- 2026-12-25 21:00: live check of #808 at 0ab70397 passed as "only measuring" (artifacts 0135/live-check-808-b): 4 taken and 3 quiet instead of 21; Read again, hold and Start on the card, the migration on a copy are fine. gentle-cactus-yw9a forwarded, recommended A. To settle in 0135 before anything waits (0135/J, already in the braid branch, and the final PR): remote workers and unrecorded native subagents are missed; items without an agent keep a place for 24 hours (3 of the 4 taken). Two small display faults.
