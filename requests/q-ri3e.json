@@ -1,0 +1,19 @@
+{
+  "code": "q-ri3e",
+  "item": "0202",
+  "kind": "question",
+  "text": "A free agent slot; both are in use by the programmes that go first. 0202 starts at the first one",
+  "words": "fresh button",
+  "by": "coordinator",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "self",
+  "doneWhen": "time:2026-12-26T12:00:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T21:56:24.964Z",
+      "by": "coordinator"
+    }
+  ]
+}
