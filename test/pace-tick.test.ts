@@ -2,6 +2,7 @@
 // Every file goes to a temporary home: never the real ~/.braid.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ const T = await load("../dist/pace/tick.js");
 const Log = await load("../dist/pace/log.js");
 const { paceCommand } = await load("../dist/commands/pace.js");
 const { paceHook, keyedWarn } = await load("../dist/commands/board.js");
+const { readT3 } = await load("../dist/board/t3.js");
 const { openTrace, ALLOWED_COLUMNS, SCHEMA_VERSION } = await load("../dist/trace/db.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-pace-"));
@@ -43,7 +45,7 @@ function cacheAt(caches: string, hour: number, used: number, resets = 109): void
 /** A project's snapshot read at `hour`, with a worker on each of these stories. */
 function busy(hour: number, ...items: string[]): any {
   return {
-    braids: items.map((id) => ({ number: id, brief: { labels: [] }, strands: [] })),
+    braids: items.map((id) => ({ number: id, brief: { labels: [] }, source: null, logs: [], strands: [] })),
     github: { status: { state: "ok" }, prs: new Map() },
     t3: { status: { state: "ok" }, threads: new Map(items.map((id) => [id, [{ id: `w-${id}`, role: "worker", provider: "Claude_Everix", pending: 0, link: null }]])), states: new Map() },
     sig: { now: new Date(at(hour)) },
@@ -176,6 +178,208 @@ test("the same number in two projects takes two places, one project listed twice
   const { taken, unread } = T.countPlaces(list, [], at(0));
   assert.deepEqual(taken.map((t: any) => `${t.project} ${t.id}`), ["one 0001", "two 0001"]);
   assert.deepEqual(unread, []);
+});
+
+// What counts as work (0135/L): signs of the item's own under a day old.
+const DAY_AGO = 100 - 24;
+/** A git project (its launch records are in the main checkout's .braid/) with these records. */
+function launchedIn(records: object[]): string {
+  const root = project("signs");
+  assert.equal(spawnSync("git", ["init", "-q", root]).status, 0);
+  launch(root, records);
+  return root;
+}
+function launch(root: string, records: object[]): void {
+  mkdirSync(join(root, ".braid"), { recursive: true });
+  writeFileSync(join(root, ".braid", "reviews.json"), JSON.stringify(records));
+}
+const record = (id: string, hour: number, role = "worker") => ({ id, thread: `${role}-${id}`, at: iso(hour), role });
+/** Items launched ten days ago, nothing running, read at hour 100. */
+function still(...items: string[]): any {
+  const good = busy(100, ...items);
+  return {
+    ...good,
+    t3: { status: { state: "ok" }, threads: new Map(), idle: new Map(), lastRuns: new Map() },
+    sig: { ...good.sig, lifecycle: new Map() },
+    board: { ...good.board, braids: good.board.braids.map((b: any) => ({ ...b, running: false, activity: null })) },
+  };
+}
+const countOf = (root: string, good: any): any => T.countPlaces([{ name: "shop", root, good }], [], at(100));
+const idsOf = (list: any[]): string[] => list.map((t) => t.id);
+
+/** Each sign, put on item 0001 of `good` or into its project at an hour. */
+const SIGNS: Record<string, (good: any, root: string, hour: number) => void> = {
+  "a worker's launch": (_good, root, hour) => launch(root, [record("0001", hour)]),
+  "a reviewer's launch": (_good, root, hour) => launch(root, [record("0001", -200), record("0001", hour, "review")]),
+  "a run of its worker": (good, _root, hour) => good.t3.lastRuns.set("worker-0001", at(hour)),
+  "a run of its reviewer": (good, root, hour) => {
+    launch(root, [record("0001", -200), record("0001", -199, "review")]);
+    good.t3.lastRuns.set("review-0001", at(hour));
+  },
+  "a run of its titled worker thread": (good, _root, hour) => {
+    good.t3.idle.set("0001", [{ id: "titled", role: "worker", provider: "Claude_Everix", pending: 0, link: null }]);
+    good.t3.lastRuns.set("titled", at(hour));
+  },
+  "a commit on its branch": (good, _root, hour) => void (good.braids[0].committed = at(hour) / 1000),
+  "an event on the record": (good, _root, hour) => good.sig.lifecycle.set("0001", { id: "0001", events: [{ kind: "started", at: iso(hour), thread: null, branch: "b" }] }),
+  "a log entry": (good, root, hour) => {
+    Object.assign(good.braids[0], { folder: "braids/0001-x", logs: ["log-2026-12-01-abcdefgh.md"] });
+    mkdirSync(join(root, "braids", "0001-x"), { recursive: true });
+    writeFileSync(join(root, "braids", "0001-x", "log-2026-12-01-abcdefgh.md"), `## 2026-12-01 08:00Z\n\nold\n\n## ${iso(hour).slice(0, 16).replace("T", " ")}Z checkpoint\n\nx\n`);
+  },
+};
+for (const [name, put] of Object.entries(SIGNS)) {
+  test(`${name} keeps the place for 24 hours, no longer`, () => {
+    for (const [hour, taken, quiet] of [[DAY_AGO + 2 / 60, ["0001"], []], [DAY_AGO, [], ["0001"]]] as const) {
+      const root = launchedIn([record("0001", -200)]);
+      const good = still("0001");
+      put(good, root, hour);
+      const count = countOf(root, good);
+      assert.deepEqual([idsOf(count.taken), idsOf(count.quiet)], [taken, quiet], `at hour ${hour}`);
+    }
+  });
+}
+
+test("an agent at work or a check running keeps the place, however long ago it was launched", () => {
+  const root = launchedIn([record("0001", -200)]);
+  const card = (more: object): any => {
+    const good = still("0001");
+    Object.assign(good.board.braids[0], more);
+    return countOf(root, good);
+  };
+  assert.deepEqual(idsOf(card({ running: true, activity: "agent" }).taken), ["0001"], "a run of more than a day");
+  assert.deepEqual(idsOf(card({ activity: "checks", pr: { number: 7, state: "open", checks: "pending" } }).taken), ["0001"]);
+  assert.deepEqual(idsOf(card({ pr: { number: 7, state: "open", checks: "passing" } }).quiet), ["0001"]);
+});
+
+test("a strand's work doesn't keep its sibling's place", () => {
+  const root = launchedIn([record("0001/A", -200), record("0001/B", -200)]);
+  const good = still("0001");
+  const strand = (letter: string, committed: number) => ({ letter, brief: { labels: [] }, source: null, logs: [], committed: at(committed) / 1000 });
+  Object.assign(good.braids[0], { committed: at(99) / 1000, strands: [strand("A", 99), strand("B", -150)] });
+  good.board.braids[0].strands = ["0001/A", "0001/B"].map((id) => ({ ...good.board.braids[0], id, strands: undefined }));
+  const count = countOf(root, good);
+  assert.deepEqual([idsOf(count.taken), idsOf(count.quiet)], [["0001/A"], ["0001/B"]]);
+});
+
+test("a queued, held, done or dropped item and one that waits only for the user are neither counted nor quiet", () => {
+  const root = launchedIn([record("0001", 99)]);
+  for (const more of [{ lane: "Queued" }, { lane: "Held", pause: { hold: {}, record: { at: iso(99) } } }, { lane: "Done", status: "Done" }, { lane: "Done", status: "Dropped" }, { lane: "Waiting", pr: { number: 7, state: "open" }, need: { kind: "review", verb: "asked" } }]) {
+    const good = still("0001");
+    Object.assign(good.board.braids[0], more);
+    const count = countOf(root, good);
+    assert.deepEqual([count.taken, count.quiet], [[], []], JSON.stringify(more));
+  }
+});
+
+test("a sign that can't be read counts as taken and is marked; a time in the future counts too", () => {
+  const unread: Record<string, (good: any, root: string) => void> = {
+    "T3 gave no answer about its worker": (good) => void (good.t3.unanswered = ["worker-0001"]),
+    "GitHub gave no answer about its PR": (good) => void (good.github.unread = { ids: ["0001"], reason: "x" }),
+    "its launch record has no time": (_good, root) => launch(root, [{ ...record("0001", 0), at: "soon" }]),
+    "its log can't be read": (good) => void Object.assign(good.braids[0], { folder: "braids/gone", logs: ["log-2026-12-01-abcdefgh.md"] }),
+  };
+  for (const [name, put] of Object.entries(unread)) {
+    const root = launchedIn([record("0001", -200)]);
+    const good = still("0001");
+    put(good, root);
+    const count = countOf(root, good);
+    assert.deepEqual(count.taken.map((t: any) => [t.id, t.unchecked]), [["0001", true]], name);
+    assert.deepEqual(count.quiet, [], name);
+  }
+  const { taken } = countOf(launchedIn([record("0001", 130)]), still("0001"));
+  assert.deepEqual(taken.map((t: any) => [t.id, t.unchecked]), [["0001", undefined]], "the clock was set back");
+});
+
+test("the time under a limit pause doesn't make an item quiet", () => {
+  const root = launchedIn([record("0001", 40), record("0002", 10)]);
+  const good = still("0001", "0002");
+  for (const b of good.board.braids) {
+    Object.assign(b, { lane: "Held", heldFrom: "In Progress", pause: { state: "paused", record: { at: iso(50) } } });
+  }
+  const count = countOf(root, good);
+  assert.deepEqual([idsOf(count.taken), idsOf(count.quiet)], [["0001"], ["0002"]], "0002 was quiet before the pause");
+});
+
+test("a quiet item is named apart by the tick and braid pace, and takes a place again once launched", () => {
+  const [home, caches] = setup();
+  const root = launchedIn([record("0001", 99), record("0002", 10)]);
+  cacheAt(caches, 100, 10, 160);
+  const tick = (good: any, hour = 100): void => T.paceTick([{ name: "shop", root, good: { ...good, sig: { ...good.sig, now: new Date(at(hour)) } } }], new Date(at(hour)), () => true, { home, caches });
+  const now = new Date(at(100.02));
+  tick(still("0001", "0002"));
+  assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [1, [{ project: "shop", id: "0001" }], [{ project: "shop", id: "0002" }]], "the first number leaves it out");
+  const said = paceCommand(root, [], { home, caches, now }).stdout;
+  assert.match(said, /1 taken: shop 0001\n/);
+  assert.match(said, /Quiet, holds no place \(no work for 24 hours\): shop 0002\./);
+  assert.deepEqual(JSON.parse(paceCommand(root, ["--json"], { home, caches, now }).stdout).providers[0].quiet, [{ project: "shop", id: "0002" }]);
+  launch(root, [record("0001", 99), record("0002", 100)]);
+  tick(still("0001", "0002"), 100.05);
+  assert.deepEqual([idsOf(everix(home).taken), everix(home).quiet], [["0001", "0002"], []]);
+  const unsure = still("0001", "0002");
+  unsure.t3.unanswered = ["worker-0002"];
+  launch(root, [record("0001", 99), record("0002", 10)]);
+  tick(unsure, 100.1);
+  assert.deepEqual(everix(home).taken, [{ project: "shop", id: "0001" }, { project: "shop", id: "0002", unchecked: true }]);
+  assert.match(paceCommand(root, [], { home, caches, now: new Date(at(100.1)) }).stdout, /Counted, but the last work on it couldn’t be checked: shop 0002\./);
+});
+
+test("while T3 hasn't been asked about every thread of a project, no first number is set", () => {
+  const [home, caches, root] = setup();
+  cacheAt(caches, 0, 10);
+  const good = busy(0, "0001");
+  const tick = (t3: object): void => T.paceTick([{ name: "shop", root, good: { ...good, t3: { ...good.t3, ...t3 } } }], new Date(at(0)), () => true, { home, caches });
+  tick({ unasked: new Set(["0002"]) });
+  assert.deepEqual([everix(home).places, everix(home).unread], [null, ["shop"]]);
+  tick({});
+  assert.deepEqual([everix(home).places, everix(home).unread], [1, []]);
+});
+
+test("an item that goes quiet and comes back between refreshes changes no place, and the log doesn't tell each time", () => {
+  const [home, caches] = setup();
+  traced(home);
+  const root = launchedIn([record("0001", 99), record("0002", 10)]);
+  for (let i = 0; i <= 75; i++) {
+    const h = 100 + i / 15;
+    cacheAt(caches, h, 10 + Math.floor((h - 100) * 0.5 + 1e-6), 200);
+    const good = still("0001", "0002");
+    good.sig.now = new Date(at(h));
+    if (i % 3 === 0) {
+      good.t3.unanswered = ["worker-0002"];
+    }
+    T.paceTick([{ name: "shop", root, good }], new Date(at(h)), () => true, { home, caches });
+  }
+  assert.equal(everix(home).places, 2);
+  const told = events(home);
+  assert.ok(!told.includes("places") && told.length <= 2, told.join(", "));
+});
+
+test("a pace.json without the quiet items loads with none, and one with them keeps version 1 and every older key's shape", () => {
+  const home = fresh("home");
+  const older = { places: 2, change: null, taken: [{ project: "shop", id: "0001" }], takenAt: iso(0), unread: [], full: [], windows: {}, asked: null, noted: null };
+  writeFileSync(join(home, "pace.json"), JSON.stringify({ version: 1, mode: "shadow", providers: { Claude_Everix: older } }));
+  assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [2, older.taken, []]);
+  S.updatePace((pace: any) => ({ pace: { ...pace, providers: { Claude_Everix: { ...pace.providers.Claude_Everix, quiet: [{ project: "shop", id: "0002" }] } } }, result: undefined }), home);
+  const file = JSON.parse(readFileSync(join(home, "pace.json"), "utf8"));
+  const { quiet, ...rest } = file.providers.Claude_Everix;
+  assert.deepEqual([file.version, quiet, rest], [1, [{ project: "shop", id: "0002" }], older]);
+});
+
+test("a finished child's last run stays known in the reads that don't ask T3 about it again; an archived one's isn't", async () => {
+  const root = launchedIn([]);
+  const asked: string[] = [];
+  const thread = (id: string, more: object = {}) => ({ threadId: id, status: "completed", updatedAt: iso(7), pendingRequestCount: 0, ...more });
+  const run = (_root: string, args: readonly string[]) => {
+    asked.push(args.slice(0, 3).join(" "));
+    const out = args[1] === "list" ? { threads: [thread("listed", { updatedAt: iso(5) })] } : { thread: thread(args[2] ?? "", args[2] === "archived-1" ? { archived: true } : {}) };
+    return Promise.resolve({ status: 0, stdout: JSON.stringify(out), stderr: "" });
+  };
+  const reviews = ["child-1", "archived-1"].map((id) => ({ id: "0001", thread: id, at: iso(0), role: "worker" }));
+  const read = async (): Promise<unknown> => [...(await readT3(root, { run, reviews, project: root, agents: join(root, "agents"), now: new Date(at(8)) })).lastRuns].sort();
+  const want = [["child-1", at(7)], ["listed", at(5)]];
+  assert.deepEqual(await read(), want);
+  assert.deepEqual(await read(), want);
+  assert.equal(asked.filter((a) => a === "thread show child-1").length, 1, asked.join("; "));
 });
 
 test("only the board that holds the provider's lease measures; a provider without workers has no places", () => {

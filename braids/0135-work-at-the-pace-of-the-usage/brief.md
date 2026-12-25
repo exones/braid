@@ -43,6 +43,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/A | Pace and slots, in shadow: the pace of every window, `braid pace`, the slot controller on the acting board, the machine setting `braid pace off\|shadow\|on`, `braid launch` asking for a slot and printing the would-be verdict, the decision log, the machine-wide thresholds for the pace and the pause | story, L | none |
 | 0135/B | The pace on the board: mockups first (the pace bar per window, slots in use, the queue, a queued card, the programme order, a step-by-step walk-through of how the pacing slows and stops the work), the user approves them, then the bar, the slots and the shadow decisions on the board | story, M, ui | A |
 | 0135/C | Speed, forecast and places (rewritten 2026-12-25): the real speed from the times the percent steps, the forecast at the reset as a range, the number of places by the forecast rule, a fresh reading asked from T3, the new panel; it only measures and shows; early to `main` | story, L, ui | A, B |
+| 0135/L | Only items with recent work take a place (new 2026-12-25, from the live check of #808): work within 24 hours counts, quiet items are named apart; "Read again" shows the new reading at once; goes into `main` with #808 | story, L | C |
 | 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
 | 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
@@ -228,3 +229,18 @@ Expected size: about 4,500 lines, about 3,000 of them built by 2026-12-24.
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+**Trial until 2027-01-01** (the user, 2026-12-25, brown-donkey-fr7z A); it goes before the line above and the preset where they differ. What stays inside this braid the coordinator decides, logs (`Decided:`) and goes on, also a strand's size, optional new fields in a file, and a third fix round. It asks the PM only when it
+
+- touches another braid, a shared file or a shared machine,
+- changes a format or command that others use,
+- goes against a recorded decision,
+- loosens the goal or a Completion box,
+- can't be undone, or concerns security, lost data or anything sent outside,
+- lacks something (data, a machine, access, an environment): the PM may know where it is,
+- would have to go around a check that refuses,
+- still fails after three fix rounds.
+
+Questions only the user can answer (mockups, how something should look or behave) go straight to the user with `braid ask` without `--to pm`, after a look in `docs/decisions.md` for an earlier decision, which the question then names. Plans, and every PR into `main`, go to the PM as before.
+
+The PM's points for 0135 (2026-12-25): tell the PM, without waiting, when 0135/J is merged into the braid's branch; stop and ask the PM before anything turns the pace on for real.

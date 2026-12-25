@@ -157,15 +157,18 @@ const LINES = [{ role: "worker", instanceId: "Claude_Everix", model: "claude-son
 const agent = (role: string, provider: string | null = "Claude_Everix") => ({ id: `${role}-1`, role, provider, pending: 0, link: null });
 /** One item's card as the board derives it: started, with nothing running, unless said otherwise. */
 const card = (id: string, more: object = {}) => ({ id, status: "Working", lane: "In Progress", pr: null, running: false, activity: null, need: null, pause: null, heldFrom: null, strands: [], ...more });
+/** Every item has a commit of an hour before; the signs of work one by one are in pace-tick.test.ts. */
 function snapshot(cards: any[], o: { threads?: [string, any[]][]; idle?: [string, any[]][] } = {}): any {
+  const item = { source: null, logs: [], committed: at(-1) / 1000 };
   return {
-    braids: cards.map((c) => ({ number: c.id, brief: { labels: ["tier:M"] }, strands: c.strands.map((s: any) => ({ letter: s.id.split("/")[1], brief: { labels: [] } })) })),
+    braids: cards.map((c) => ({ ...item, number: c.id, brief: { labels: ["tier:M"] }, strands: c.strands.map((s: any) => ({ ...item, letter: s.id.split("/")[1], brief: { labels: [] } })) })),
     github: { status: { state: "ok" }, prs: new Map() },
     t3: { status: { state: "ok" }, threads: new Map(o.threads ?? []), idle: new Map(o.idle ?? []) },
+    sig: {},
     board: { braids: cards },
   };
 }
-const ids = (good: any, launched: string[] = []) => Taken.takenIn("shop", good, new Set(launched), LINES).map((t: any) => t.id);
+const ids = (good: any, launched: string[] = []) => Taken.takenIn("shop", good, launched.map((id) => ({ id, thread: `w-${id}`, role: "worker", at: new Date(at(-1)).toISOString() })), LINES, at(0), () => []).filter((t: any) => !t.quiet).map((t: any) => t.id);
 const PR = { number: 7, state: "open" };
 const ASKED = { kind: "review", verb: "asked" };
 
@@ -199,11 +202,11 @@ test("on hold, dropped or back in the line takes none; a limit pause keeps the p
   assert.deepEqual(ids(snapshot([card("0001", { heldWith: { programme: "x" } })], busy)), []);
   assert.deepEqual(ids(snapshot([card("0001", { lane: "Queued" })], busy)), []);
   assert.deepEqual(ids(snapshot([card("0001", { lane: "Done", status: "Dropped" })], busy)), []);
-  assert.deepEqual(ids(snapshot([card("0001", { lane: "Held", pause: { state: "paused" }, heldFrom: "In Progress" })], { idle: [["0001", [agent("worker")]]] })), ["0001"]);
+  assert.deepEqual(ids(snapshot([card("0001", { lane: "Held", pause: { state: "paused", record: { at: new Date(at(-1)).toISOString() } }, heldFrom: "In Progress" })], { idle: [["0001", [agent("worker")]]] })), ["0001"]);
 });
 
 test("the provider of a place is its worker's, else the one of its model line", () => {
-  const of = (threads: any[]) => Taken.takenIn("shop", snapshot([card("0001", { pr: PR })], { threads: [["0001", threads]] }), new Set(), LINES)[0].provider;
+  const of = (threads: any[]) => Taken.takenIn("shop", snapshot([card("0001", { pr: PR })], { threads: [["0001", threads]] }), [], LINES, at(0), () => [])[0].provider;
   assert.equal(of([agent("worker", "codex")]), "codex");
   assert.equal(of([]), "Claude_Everix");
 });
@@ -214,6 +217,9 @@ test("a snapshot counts only with T3 and GitHub read; a project without GitHub c
   assert.equal(why({ state: "ok" }, { state: "unavailable", reason: "no remote", absent: true }), null);
   assert.match(why({ state: "unavailable", reason: "down" }, { state: "ok" }), /T3/);
   assert.match(why({ state: "ok" }, { state: "unavailable", reason: "offline" }), /GitHub/);
+  const github = { status: { state: "ok" } };
+  assert.match(Taken.uncountable({ t3: { status: { state: "ok" }, unasked: new Set(["0001"]) }, github }), /every thread/);
+  assert.equal(Taken.uncountable({ t3: { status: { state: "ok" }, unasked: new Set() }, github }), null);
 });
 
 test("the pace's code reads no token table", () => {
