@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user merges #812 (0200); then 0202 starts; #808 takes main in; the user on fewer messages"
+next: "#812 (0200) into main; no agent place now: 0202, 0135/K and #808 wait for one; plan of 0203"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1397,3 +1397,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 19:00: #812 (0200) at 5789ec19, CI green, review clean, not checked live: wild-castle-rndh forwarded to the user with a recommendation to merge.
 - 2026-12-25 19:08: the user on the layout of requests: "what I meant to have this somewhere so that questions go out formatted". Into the brief of 0202: `braid ask` and `braid handover` refuse a long context without labelled parts and show the layout to copy, beside the sentence in the skills.
 - 2026-12-25 19:05: the user: a programme's card "sits in Needs You while there are no requests". Cause: the PM's question about the queued 0196 was opened without --before-start, so the panel folded it under Not active while the card counted it. Asked again as clever-window-vkj8 with --before-start; the board's half (one rule for both) goes into the brief of 0202. T3 Discussions post on message links is out (65794, the user's A). #812: the user said merge; braid accept refused twice because T3 was too slow to read, the sprinter tries again at 19:12 (leftover ghf7). 0202 waits for it.
+- 2026-12-25 19:08: the user puts another programme (a performance programme of the other project) into the pacing: less important than the release programme, "more important than this prograamme". With 2 places in all both are used by those two, so this programme starts nothing new until one is free: 0202 (The question stands above its context) and 0135/K wait. What runs (0135/D, 0200) finishes. PMs told, the pacing script names the order.
