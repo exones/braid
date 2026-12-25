@@ -17,10 +17,11 @@ import { withStatuses } from "../braids/lifecycle.js";
 import { coordinatorLimited, startableWhy } from "../commands/queue.js";
 import { askPlace, markTold, projectName, untold, type GateOptions, type Waiter } from "../pace/gate.js";
 import { linesOf, workerProviders } from "../pace/read.js";
-import { nextStart } from "../pace/taken.js";
-import { childRole, loadReviews } from "../braids/reviews.js";
+import { goingOn, nextStart } from "../pace/taken.js";
+import { loadReviews } from "../braids/reviews.js";
+import { logTimes } from "../braids/stale.js";
 import { planRuns } from "../braids/sprinters.js";
-import type { Braid } from "../braids/store.js";
+import type { Braid, Item } from "../braids/store.js";
 import type { Good } from "./feed.js";
 import { mainCheckout, type T3Runner } from "./t3.js";
 import { safeText, type Waker } from "./wake.js";
@@ -65,10 +66,10 @@ function lineCheck(root: string, good: Pick<Good, "braids" | "sig" | "github">, 
 const hasSlot = (card: Good["board"]["programmes"][number] | undefined): boolean => card !== undefined && (card.limit === null || card.running < card.limit) && card.held === null && !card.paused;
 
 /** The item a braid of the line would start next (`nextStart`), from this refresh's read. */
-function nextOf(root: string): (b: Braid | undefined) => ReturnType<typeof nextStart> {
-  const launched = new Set(loadReviews(root).filter((r) => childRole(r) === "worker").map((r) => r.id));
+function nextOf(root: string, good: Pick<Good, "sig">, at: Date): (b: Braid | undefined) => ReturnType<typeof nextStart> {
+  const src = { records: loadReviews(root), life: good.sig.lifecycle ?? new Map(), now: at.getTime(), logged: (item: Item) => logTimes(root, item) };
   const lines = linesOf([root]);
-  return (b) => (b === undefined ? null : nextStart(b, launched, lines));
+  return (b) => (b === undefined ? null : nextStart(b, goingOn(b, src), lines));
 }
 
 /**
@@ -89,7 +90,7 @@ export function waitersOf(projects: readonly { readonly name: string; readonly r
       return [];
     }
     const check = lineCheck(root, good, limited);
-    const next = nextOf(root);
+    const next = nextOf(root, good, good.sig.now);
     return plans.flatMap(({ slug, plan }) => {
       const waiting = (plan?.queue ?? []).flatMap((e) => {
         const item = e.braid === null || check.why(e.braid, e.row !== undefined) !== null ? null : next(check.braid(e.braid));
@@ -165,7 +166,7 @@ export function queueWaker(t3: T3Runner, limited: (root: string) => boolean = co
         // The reason without the braid's number and the hold's own words.
         return reason === null ? null : safeText(reason.replace(/^\d{4} /, "").replace(/ ?[(:].*$/, ""));
       };
-      const next = paced ? nextOf(root) : null;
+      const next = paced ? nextOf(root, good, at) : null;
       const ready = change.added.filter((id) => {
         const braid = plan.queue.find((e) => entryId(e) === id)?.braid ?? null;
         return next !== null && braid !== null && why(id) === null && next(check.braid(braid)) === null;

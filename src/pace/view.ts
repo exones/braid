@@ -58,6 +58,7 @@ export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, 
   return [...new Set([...pacedProviders(lines), ...Object.keys(pace.providers)])].map((id) => {
     const reading = paceReading(id, lines, machine, pace.settings, now, caches, root);
     const s = providerState(pace, id);
+    const held = takenNow(s, now.getTime());
     const windows = pacedWindows(s, reading, pace.settings, now);
     const runsWorkers = workers.includes(id);
     return {
@@ -70,7 +71,9 @@ export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, 
       acting: live(readLease(join(actingDir(home), `${providerKey(id)}.json`)), now, ACTING_STALE_MS, opts.alive),
       places: runsWorkers ? s.places : null,
       change: runsWorkers ? s.change : null,
-      taken: takenNow(s, now.getTime()),
+      taken: held,
+      // A quiet item launched since the count holds a place.
+      quiet: s.quiet.filter((q) => !held.some((t) => t.project === q.project && t.id === q.id)),
       next: s.next,
       takenAt: s.takenAt,
       unread: s.unread,

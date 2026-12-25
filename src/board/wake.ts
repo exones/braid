@@ -362,18 +362,23 @@ export interface Told {
 
 /**
  * Sends one reader the wake of an answered or dismissed request and records how it went: the "sent" mark after a delivered
- * send, else the reason ("answer not delivered"). `blocked`: why it isn't to be sent now (archived, paused).
+ * send, else the reason ("answer not delivered"). `blocked`: why it isn't to be sent now (archived, paused). `starting`: called
+ * once the wake is this call's or an earlier one's to send, with the guard against a second send already held (0097/E).
  */
-async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators, known?: Read): Promise<Told> {
+async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators, known?: Read, starting?: () => void): Promise<Told> {
   const key = keyOf(root, r.code, reader);
   const busy = sending.get(key);
   if (busy !== undefined) {
     if (busy.of === closing(heard(r))?.at) {
+      starting?.();
       return { woken: false, why: "the wake is being sent" };
     }
     // The answer before this one is on its way: this one goes after it.
+    if (blocked === null && r.thread !== null) {
+      starting?.();
+    }
     await busy.over;
-    return tell(t3, root, r, reader, at, blocked, warn, coordinators, known);
+    return tell(t3, root, r, reader, at, blocked, warn, coordinators, known, starting);
   }
   let over = (): void => {};
   sending.set(key, { of: closing(heard(r))?.at, over: new Promise((done) => (over = done)) });
@@ -429,6 +434,7 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
         },
         lost: () => void going.delete(answer),
       };
+      starting?.();
       const out: T3Result = await t3(root, ["thread", "send", thread, message], undefined, { sent, check, about: r.code }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
       if (out.queued === true) {
         // The thread's notice window (src/board/notices.ts): nothing recorded yet; `sent` records it right after the gate's send,
@@ -464,8 +470,30 @@ async function tell(t3: NoticeRunner, root: string, r: Request, reader: Reader, 
  * nothing owed to it (an acknowledgement): woken false, no why.
  */
 export async function wakePageAnswer(t3: NoticeRunner, root: string, r: Request, at: Date, archived: Archived = () => false, coordinators?: Coordinators): Promise<Told> {
-  const told = (await tellOwed(t3, root, r, at, archived, coordinators)).get("asker");
+  return askers(await tellOwed(t3, root, r, at, archived, coordinators));
+}
+
+const askers = (all: ReadonlyMap<Reader, Told>): Told => {
+  const told = all.get("asker");
   return told === undefined ? { woken: false, why: null } : { woken: told.woken, why: said(told.why) };
+};
+
+/**
+ * `wakePageAnswer` for a reply that doesn't wait for the send (0097/E). `asked` resolves as the asking thread's send starts
+ * ("telling"), or with how it went when nothing is sent to it (held, archived, no thread, nothing owed). `done` resolves once
+ * every owed wake has been tried. Neither rejects: a failure is logged, and the record still owes the wake to a later refresh.
+ */
+export function startPageWake(t3: NoticeRunner, root: string, r: Request, at: Date, archived: Archived = () => false, coordinators?: Coordinators): { readonly asked: Promise<Told | "telling">; readonly done: Promise<void> } {
+  let asked = (_told: Told | "telling"): void => {};
+  const first = new Promise<Told | "telling">((done) => (asked = done));
+  const done = tellOwed(t3, root, r, at, archived, coordinators, (told) => asked(told === "telling" ? told : askers(told))).then(
+    (all) => asked(askers(all)),
+    (error: unknown) => {
+      toLog(`the wake of ${r.code} (${r.id}) failed (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`);
+      asked({ woken: false, why: said(REASONS.failed) });
+    },
+  );
+  return { asked: first, done };
 }
 
 /** The page's Retry: sends every wake the record still owes for `r`, past the retry window too; not woken: the first reason why. */
@@ -477,9 +505,14 @@ export async function retryWakes(t3: NoticeRunner, root: string, r: Request, at:
 type Archived = (thread: string) => Promise<boolean> | boolean;
 
 /** Sends each wake `r` owes now, by reader; a held or paused asking braid's and an archived thread's are recorded, not sent. */
-async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined): Promise<Map<Reader, Told>> {
+async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined, asker?: (told: "telling" | ReadonlyMap<Reader, Told>) => void): Promise<Map<Reader, Told>> {
   const out = new Map<Reader, Told>();
   for (const reader of READERS) {
+    // The asking thread is the first reader: the follower's send doesn't hold the reply.
+    if (reader !== "asker") {
+      asker?.(out);
+    }
+    const starting = reader === "asker" && asker !== undefined ? () => asker("telling") : undefined;
     // A T3 approval or question (0086/K) is the waiting thread's own prompt: nobody is woken by its closing.
     if (owed(r, reader) === null || isT3Request(r)) {
       continue;
@@ -490,9 +523,9 @@ async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, ar
       continue;
     }
     const blocked = (await pausedNow(root, r)) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
-    const told = await tell(t3, root, r, reader, at, blocked, toLog, coordinators);
+    const told = await tell(t3, root, r, reader, at, blocked, toLog, coordinators, undefined, starting);
     // The gate held it back: another send to the thread went first, or the answer changed. Once more, with what holds now.
-    out.set(reader, told.why === QUEUED ? await tell(t3, root, r, reader, at, blocked, toLog, coordinators) : told);
+    out.set(reader, told.why === QUEUED ? await tell(t3, root, r, reader, at, blocked, toLog, coordinators, undefined, starting) : told);
   }
   return out;
 }

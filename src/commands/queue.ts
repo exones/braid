@@ -25,16 +25,17 @@ import { dependencyBlock, finished, statusWord, type Status } from "../braids/br
 import { entryId, isEntry, queueRefusal } from "../braids/plan.js";
 import { outsideRecords, progressOf } from "../board/model.js";
 import { braidOfId } from "../board/waits.js";
-import type { Braid } from "../braids/store.js";
+import type { Braid, Item } from "../braids/store.js";
 import { holdsAt } from "../braids/holds.js";
 import { reasonOf } from "../braids/pauses.js";
 import { limitsCommand } from "./limits.js";
 import type { Plan, PlanRow, QueueEntry } from "../braids/plan.js";
 import { linesOf } from "../pace/read.js";
 import { paceMode } from "../pace/state.js";
-import { nextStart } from "../pace/taken.js";
+import { goingOn, nextStart } from "../pace/taken.js";
 import { logTake, noPlaceWords, projectName, reserveTurn, uncheckedWords, type Ask, type GateOptions, type Reserved } from "../pace/gate.js";
-import { childRole, loadReviews } from "../braids/reviews.js";
+import { loadReviews } from "../braids/reviews.js";
+import { logTimes } from "../braids/stale.js";
 import type { Said } from "./inbox.js";
 
 const USAGE =
@@ -547,11 +548,11 @@ export function coordinatorLimited(root: string): boolean {
 type PlaceOf = (b: Braid | undefined) => (Reserved & { readonly ask: Ask & { readonly programme: string } }) | null;
 
 function placeCheck(root: string, slug: string, gate: GateOptions): PlaceOf {
-  const launched = new Set(loadReviews(root).filter((r) => childRole(r) === "worker").map((r) => r.id));
+  const src = { records: loadReviews(root), life: loadLifecycle(root), now: (gate.now ?? new Date()).getTime(), logged: (item: Item) => logTimes(root, item) };
   const models = linesOf([root]);
   const project = projectName(root, gate.home);
   return (b) => {
-    const next = b === undefined ? null : nextStart(b, launched, models);
+    const next = b === undefined ? null : nextStart(b, goingOn(b, src), models);
     if (b === undefined || next === null) {
       return null;
     }

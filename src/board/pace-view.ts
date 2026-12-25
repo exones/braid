@@ -54,6 +54,8 @@ export interface PaceProviderView {
   readonly places: number | null;
   readonly change: PlacesChange | null;
   readonly taken: readonly TakenPlace[];
+  /** Started items without an agent or a sign of work for a day: they take no place. */
+  readonly quiet: readonly TakenPlace[];
   readonly takenAt: string | null;
   /** The waiting braid the next free place goes to (0135/J); null when none waits. */
   readonly next: TakenPlace | null;
@@ -222,8 +224,8 @@ const COUNT_LOST_MS = 5 * 60_000;
 /** A count older than this is said to be old. */
 export const COUNT_OLD_MS = 2 * 60_000;
 
-/** The lines under the places: what the number doesn't say by itself. */
-export function placesNotes(p: PaceProviderView, now: Date): string[] {
+/** The lines under the places: what the number doesn't say by itself. `page`: the project whose items need no project name. */
+export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null): string[] {
   if (!p.runsWorkers) {
     return [];
   }
@@ -242,6 +244,14 @@ export function placesNotes(p: PaceProviderView, now: Date): string[] {
   }
   if (!p.acting) {
     out.push("No board acts for it, so the places don’t change.");
+  }
+  const names = (items: readonly TakenPlace[]): string => items.map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+  const unchecked = p.taken.filter((t) => t.unchecked === true);
+  if (unchecked.length > 0) {
+    out.push(`Counted, but the last work on it couldn’t be checked: ${names(unchecked)}.`);
+  }
+  if (p.quiet.length > 0) {
+    out.push(`Quiet, holds no place (no work for 24 hours): ${names(p.quiet)}.`);
   }
   return out;
 }

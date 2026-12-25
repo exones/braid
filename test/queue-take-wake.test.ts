@@ -235,11 +235,11 @@ const State: any = await load("../../dist/pace/state.js");
 const Reviews: any = await load("../../dist/braids/reviews.js");
 const PROVIDER = "claude_w";
 /** A home whose acting board counted `taken` places in use of `places`, and a worker model for the repository. */
-function paced(p: ReturnType<typeof programme>, places: number, taken: readonly object[], mode = "on"): string {
+function paced(p: ReturnType<typeof programme>, places: number, taken: readonly object[], mode = "on", when = T0): string {
   put(p.w.root, "BRAID.md", `---\nmain: main\nmodels:\n  worker: ${PROVIDER} / claude-sonnet-5-5 / effort=medium\n---\n`);
   const home = join(dirname(p.w.root), "home");
-  put(home, "pace.json", JSON.stringify({ version: 1, mode, settings: {}, providers: { [PROVIDER]: { places, taken, takenAt: T0.toISOString() } } }));
-  put(home, `acting/provider-${PROVIDER}.json`, JSON.stringify({ key: `provider-${PROVIDER}`, label: PROVIDER, board: "b", pid: process.pid, port: 1, started: T0.toISOString(), heartbeat: T0.toISOString() }));
+  put(home, "pace.json", JSON.stringify({ version: 1, mode, settings: {}, providers: { [PROVIDER]: { places, taken, takenAt: when.toISOString() } } }));
+  put(home, `acting/provider-${PROVIDER}.json`, JSON.stringify({ key: `provider-${PROVIDER}`, label: PROVIDER, board: "b", pid: process.pid, port: 1, started: when.toISOString(), heartbeat: when.toISOString() }));
   return home;
 }
 const FULL = [{ project: "api", id: "0009" }];
@@ -362,6 +362,23 @@ test("--take gives a started braid first, and one whose next step needs no place
   assert.deepEqual(turnsIn(home), []);
 });
 
+test("--take: a quiet item needs a free place to go on, and one worked on in the last 24 hours needs none", () => {
+  // Two days after the fixture's commits, which carry the real time.
+  const later = new Date(Date.now() + 48 * 3_600_000);
+  const went = (hours: number, places: number, mode = "on") => {
+    const p = queued();
+    Q.queueCommand(p.w.root, ["1"], p.opts);
+    Reviews.recordReview(p.w.root, "0001/A", "mcp:child:worker0042", new Date(later.getTime() - hours * 3_600_000).toISOString(), null, "worker");
+    const home = paced(p, places, FULL, mode, later);
+    const out = take(p, { home, now: () => later });
+    return [out.stdout, turnsIn(home), p.queueOf()];
+  };
+  assert.deepEqual(went(25, 1), ["", [], ["0003", "0004", "0001"]], "quiet, no free place: it stays in the line");
+  assert.deepEqual(went(25, 2), ["0001\n", [["0001", "taken"]], ["0003", "0004"]], "quiet, a free place: kept for its launch");
+  assert.deepEqual(went(23, 1), ["0001\n", [], ["0003", "0004"]], "worked on yesterday: as before");
+  assert.deepEqual(went(25, 1, "shadow"), ["0001\n", [], ["0003", "0004"]]);
+});
+
 test("while the places are known no message says a slot is free; the PM whose turn it is gets one, also over a restart and a failed send", async () => {
   const p = programme();
   const home = paced(p, 1, FULL);
@@ -392,13 +409,16 @@ test("who waits for a place: the first startable of a line that needs one, a sta
   const p = queued();
   paced(p, 1, FULL);
   Q.queueCommand(p.w.root, ["1"], p.opts);
-  const waiting = async (card: object = {}) => {
-    const good = { board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false, ...card }], braids: [{ id: "0001", status: "Working", done: 0 }] }, sig: { plans: await Plans.readPlans(p.w.root) }, t3: { states: new Map() }, braids: Branches.loadKnownBraids(p.w.root), github: { prs: new Map() } };
+  const waiting = async (card: object = {}, now = T0) => {
+    const good = { board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false, ...card }], braids: [{ id: "0001", status: "Working", done: 0 }] }, sig: { now, plans: await Plans.readPlans(p.w.root) }, t3: { states: new Map() }, braids: Branches.loadKnownBraids(p.w.root), github: { prs: new Map() } };
     return Qw.waitersOf([{ name: "shop", root: p.w.root, good }, { name: "again", root: p.w.root, good }], () => false).map((w: any) => [w.project, w.braid, w.started, w.provider]);
   };
   assert.deepEqual(await waiting(), [["shop", "0001", true, PROVIDER]]);
   assert.deepEqual(await waiting({ running: 2 }), []);
   assert.deepEqual(await waiting({ paused: true }), []);
+  Reviews.recordReview(p.w.root, "0001/A", "mcp:child:worker0042", T0.toISOString(), null, "worker");
+  assert.deepEqual(await waiting(), [["shop", "0003", false, PROVIDER]], "0001 goes on with its worker");
+  assert.deepEqual(await waiting({}, new Date(Date.now() + 48 * 3_600_000)), [["shop", "0001", true, PROVIDER]], "0001 is quiet: it waits for a place");
   Holds.holdBraid(p.w.root, "0001", HOLD("freeze"));
   Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
   assert.deepEqual(await waiting(), [["shop", "0004", false, PROVIDER]], "a held braid is never started by a free place");

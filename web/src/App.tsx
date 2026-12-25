@@ -22,6 +22,7 @@ import { QuestionsPanel, StaleReadsContext, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
+import { nothingRead, readingLine, stillLoading } from "./reading.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
@@ -3232,6 +3233,10 @@ export function App() {
     return () => removeEventListener(SHOW_REQUESTS_EVENT, show);
   }, []);
   const inbox = mergeInbox(shown);
+  // A project on its first read has nothing to show yet (0097/E).
+  const loading = stillLoading(shown);
+  const firstRead = readingLine(shown);
+  const loaded: typeof all = loading ? { state: "loading" } : all;
   // One project served keeps the page as it was: its notes in the header, its problems in a banner.
   const single = infos.length === 1 ? infos[0] : undefined;
   const notes = shown.flatMap((i) => (i.t3?.state === "unavailable" ? [`T3 unavailable (${i.t3.reason})${several ? ` for ${i.name}` : ""}: no agent states`] : []));
@@ -3307,7 +3312,12 @@ export function App() {
         </header>
         {(limits !== null || t3 != null) && <LimitsStrip view={limits} now={now} onOpen={toggleLimits} lead={t3 == null ? undefined : <T3Button view={t3} remote={remoteNow} now={now} phone />} />}
         {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} project={single?.name ?? null} ask={infos[0]?.name ?? null} titles={(project, id) => (all.state === "ready" ? titleOf(all.data.braids, project, id) : null)} />}
-        {several && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
+        {several && !nothingRead(infos) && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
+        {firstRead !== null && !onMetrics && (
+          <div role="note" aria-label="Projects on their first read" className="border-b border-slate-300 bg-slate-50 px-5 py-2 text-xs text-slate-700">
+            <b>{firstRead.head}</b> {firstRead.rest}
+          </div>
+        )}
         <SignInLine note={signInNote} />
         {single !== undefined && single.problems.length > 0 && (
           <div role="note" aria-label="This project is not ready for braid" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
@@ -3339,9 +3349,9 @@ export function App() {
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />
         ) : route.inbox ? (
-          <Status loaded={all}>{() => <InboxPage inbox={inbox} />}</Status>
+          <Status loaded={loaded}>{() => <InboxPage inbox={inbox} />}</Status>
         ) : (
-          <Status loaded={all}>
+          <Status loaded={loaded}>
             {() =>
               board === null ? null : (
                 <div className="flex items-stretch max-md:flex-col">

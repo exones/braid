@@ -17,7 +17,7 @@ import { UsageError } from "../commands/usage-error.js";
 import { runGh, type GhRunner } from "./github.js";
 import { runningOf } from "./holdall.js";
 import { readPlansSync, type PlanRead } from "./plans.js";
-import type { T3 } from "./t3.js";
+import { sureOf, type T3 } from "./t3.js";
 
 const firstLine = (error: unknown): string => (error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error));
 
@@ -131,10 +131,14 @@ export interface ReleasedProgramme {
   readonly pm: string | null;
 }
 
+/** What a Go or a release says when the snapshot can't say what runs of these braids (`sureOf`): the next read of T3 asks. While T3 can't be read the board keeps its last good snapshot, so the refusal stays until then. */
+export const askAgain = (braids: readonly string[]): string => `T3 has to be asked about every thread of ${braids.join(", ")} first; try again after the next refresh that can read T3`;
+
 /**
  * Releases a programme; null when it isn't held. One commit on `pm/<slug>` clears the `hold:` line: the braids the hold put in the line
  * whose agents still run leave it, the other started ones stay first for the PM's continue, and `first` goes before them. Then the
  * records from before 0180 go. T3 unread: who runs isn't known, so nobody leaves the line.
+ * T3 not asked about every thread of one of the braids (`sureOf`, the running board's snapshot only): refused before anything is written.
  */
 export function releaseProgramme(root: string, slug: string, o: { readonly t3?: T3 | undefined; readonly first?: string | undefined; readonly gh?: GhRunner | undefined; readonly now?: Date } = {}): ReleasedProgramme | null {
   const now = o.now ?? new Date();
@@ -173,7 +177,17 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
       }
     }
     const t3 = o.t3?.status.state === "ok" ? o.t3 : undefined;
-    const runs = (b: string): boolean => t3 !== undefined && runningOf(b, t3).length > 0;
+    const sure = (braids: readonly string[]): void => {
+      const not = t3 === undefined ? [] : [...new Set(braids)].filter((b) => !sureOf(t3, root, b));
+      if (not.length > 0) {
+        throw new UsageError(`programme ${slug}: nothing was released: ${askAgain(not)}`);
+      }
+    };
+    sure([...before.map((p) => p.braid), ...plan.queue.flatMap((e) => (e.braid === null ? [] : [e.braid])), ...(first === undefined ? [] : [first])]);
+    const runs = (b: string): boolean => {
+      sure([b]);
+      return t3 !== undefined && runningOf(b, t3).length > 0;
+    };
     const stopped = before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid);
     // Every braid the release frees is read, so GitHub refuses before anything is written, not under the go texts.
     const freed = planRuns(plan) ? liveDeciding(root, loadKnownBraids(root).filter((b) => before.some((p) => p.braid === b.number)), gh) : [];

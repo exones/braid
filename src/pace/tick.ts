@@ -10,7 +10,8 @@ import type { LimitsView } from "../board/limits.js";
 import { mainCheckout } from "../board/t3.js";
 import { t3Home } from "../braids/limits.js";
 import { ensureMachineLimits, readMachineLimits, unreadableNote } from "../braids/machine-limits.js";
-import { childRole, loadReviews } from "../braids/reviews.js";
+import { loadReviews } from "../braids/reviews.js";
+import { logTimes } from "../braids/stale.js";
 import { braidHome } from "../notify/config.js";
 import { COUNT_STALE_MS, liveClaims, takenNow, turnsAfter, type Waiter } from "./gate.js";
 import { logPace, type PaceRow } from "./log.js";
@@ -19,13 +20,13 @@ import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, ty
 import { ASK_EVERY_MS, mayAsk, type Refresher } from "./refresh.js";
 import { LOOK_BACK_HOURS } from "./speed.js";
 import { providerState, readPace, updatePace, type ProviderState } from "./state.js";
-import { takenIn, uncountable, type PlaceSource } from "./taken.js";
+import { takenIn, uncountable, type CountedItem, type PlaceSource } from "./taken.js";
 
 /** One served project with its last snapshot, as the tick reads it. */
 export interface PaceProject {
   readonly name: string;
   readonly root: string;
-  readonly good: Omit<PlaceSource, "board"> & { readonly sig: Pick<Good["sig"], "now">; readonly board: PlaceSource["board"] & { readonly limits?: LimitsView | null } };
+  readonly good: Omit<PlaceSource, "board"> & { readonly sig: Pick<Good["sig"], "now" | "lifecycle">; readonly board: PlaceSource["board"] & { readonly limits?: LimitsView | null } };
 }
 
 export interface PaceTickOptions {
@@ -41,29 +42,27 @@ export interface PaceTickOptions {
   readonly warn?: (line: string, once?: string) => void;
 }
 
-/**
- * The places taken over the projects, each story or strand once, with the projects that couldn't be counted: a snapshot older than
- * `COUNT_STALE_MS` isn't, and the time between two counts further apart belongs to neither.
- */
-export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number): { readonly taken: (TakenPlace & { readonly provider: string | null })[]; readonly unread: string[] } {
-  const taken = new Map<string, TakenPlace & { readonly provider: string | null }>();
+/** The places taken over the projects, each story or strand once, the started items that are quiet, and the projects that couldn't be counted (a snapshot older than `COUNT_STALE_MS` isn't). */
+export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number): { readonly taken: CountedItem[]; readonly quiet: CountedItem[]; readonly unread: string[] } {
+  const items = new Map<string, CountedItem>();
   const counted = new Set<string>();
   for (const p of projects) {
     if (uncountable(p.good) !== null || now - p.good.sig.now.getTime() > COUNT_STALE_MS) {
       continue;
     }
     counted.add(p.name);
-    const launched = new Set(loadReviews(p.root).filter((r) => childRole(r) === "worker").map((r) => r.id));
     // One repository may be listed twice, under two names or as a worktree.
     const checkout = mainCheckout(p.root);
-    for (const t of takenIn(p.name, p.good, launched, linesOf([p.root]))) {
+    for (const t of takenIn(p.name, p.good, loadReviews(p.root), linesOf([p.root]), now, (item) => logTimes(p.root, item))) {
       const key = `${checkout}\n${t.id}`;
-      if (!taken.has(key)) {
-        taken.set(key, t);
+      const had = items.get(key);
+      if (had === undefined || (had.quiet && !t.quiet)) {
+        items.set(key, t);
       }
     }
   }
-  return { taken: [...taken.values()], unread: [...new Set([...served, ...projects].map((p) => p.name))].filter((name) => !counted.has(name)) };
+  const all = [...items.values()];
+  return { taken: all.filter((t) => !t.quiet), quiet: all.filter((t) => t.quiet), unread: [...new Set([...served, ...projects].map((p) => p.name))].filter((name) => !counted.has(name)) };
 }
 
 /** The window that decides: the long one that would end highest, else the first long one. */
@@ -109,7 +108,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
       return;
     }
     const waiters = mode === "on" ? (opts.waiters?.(projects) ?? []) : [];
-    const { taken, unread } = countPlaces(projects, opts.served ?? [], now);
+    const { taken, quiet, unread } = countPlaces(projects, opts.served ?? [], now);
     const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
     const workers = workerProviders(lines);
     ask = updatePace((pace) => {
@@ -122,8 +121,8 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
       for (const id of ids) {
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
-        const mine = taken.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ project, id: item }) => ({ project, id: item }));
-        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine, unread, runs: workers.includes(id), paused: paused.has(id), waiters: pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null }, pace.settings, at);
+        const mine = (items: readonly CountedItem[]): TakenPlace[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
+        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null }, pace.settings, at);
         providers[id] = next.state;
         rows.push(...next.rows);
         if (pace.settings.refresh && old(reading, now) && mayAsk(was.asked, "board", now)) {
@@ -149,6 +148,7 @@ interface StepInput {
   readonly reading: PaceReading;
   readonly windows: readonly PacedWindow[];
   readonly taken: readonly TakenPlace[];
+  readonly quiet: readonly TakenPlace[];
   readonly unread: readonly string[];
   /** The provider runs workers in one of the projects. */
   readonly runs: boolean;
@@ -215,7 +215,7 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   const claims = input.waiters === null ? [] : liveClaims(was, now).filter((c) => !input.taken.some((t) => t.project === c.project && t.id === c.id));
   const line = input.waiters === null ? { turns: [], next: null } : turnsAfter(was.turns, { places: made.places, taken: takenNow({ taken: input.taken, claims }, now), waiters: input.waiters, stay: input.paused || input.unread.length > 0 }, at);
   return {
-    state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
+    state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
     rows,
   };
 }

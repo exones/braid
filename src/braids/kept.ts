@@ -4,6 +4,7 @@
 // that writes) never loads or saves, except a cache made with `everyRun` (the merged PRs of src/board/accepted-prs.ts). A missing, damaged or unreadable file is read as empty, and an entry that doesn't have the
 // expected shape is dropped. A cache that can't be written is only a missed speed-up. The only way one is wrong is a repository
 // that rewrites its objects in place (`git replace`, grafts); each file can simply be deleted.
+import { tmpOf } from "./tmp.js";
 import { locked, renameRetry } from "./state.js";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -159,7 +160,7 @@ export class KeptMap<V> {
       if (!existsSync(ignore)) {
         writeFileSync(ignore, "*\n");
       }
-      const tmp = `${file}.${process.pid}.tmp`;
+      const tmp = tmpOf(file);
       writeFileSync(tmp, text, "utf8");
       try {
         renameRetry(tmp, file);

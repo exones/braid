@@ -577,6 +577,38 @@ test("with every place taken, a review, a research and a relaunch of an item tha
   }
 });
 
+test("a quiet item waits for a place at its next launch like a new one, with a worker record or an open PR; with a free place it goes", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const lost = project();
+  recordReview(lost.root, "0001/B", "mcp:child:worker0042", hours(25), null, "worker");
+  const h = pacedHome();
+  const file = paceText(h);
+  const refused = await run(lost.root, WORKER, { ...lost.opts, home: h });
+  assert.deepEqual([refused.code, refused.stdout, branchB(lost.root), paceText(h)], [4, "", "", file]);
+  assert.match(refused.stderr, /^no free place on claude_ok: 1 allowed, 1 taken \(shop 0009\)\. Nothing launched\.\n/);
+  for (const mode of ["shadow", "off"]) {
+    const other = project();
+    recordReview(other.root, "0001/B", "mcp:child:worker0042", hours(25), null, "worker");
+    const out = await run(other.root, WORKER, { ...other.opts, home: pacedHome({ mode }) });
+    assert.deepEqual([out.code, out.stderr], [0, ""], mode);
+  }
+  const free = pacedHome({ places: 2 });
+  const out = await run(lost.root, WORKER, { ...lost.opts, home: free });
+  assert.deepEqual([out.code, out.stderr, claimsOf(free)], [0, "", ["0001/B"]]);
+  // No worker on the record here, but its PR is open: the commit on its branch says when it was worked on.
+  for (const [age, code] of [[25, 4], [23, 0]] as const) {
+    const pr = project();
+    git(pr.root, "checkout", "-q", "-b", BRANCH_B, "braid/0001-alpha");
+    const commit = spawnSync("git", ["commit", "-q", "--allow-empty", "-m", "work"], { cwd: pr.root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: hours(age).replace(".000Z", "Z") } });
+    assert.equal(commit.status, 0, commit.stderr);
+    git(pr.root, "push", "-q", "origin", BRANCH_B);
+    git(pr.root, "checkout", "-q", "main");
+    const open = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", headRefName: BRANCH_B, headRefOid: git(pr.root, "rev-parse", BRANCH_B), baseRefName: "braid/0001-alpha", mergedAt: null, statusCheckRollup: [] };
+    const said = await run(pr.root, WORKER, { ...pr.opts, src: src([open]), home: pacedHome() });
+    assert.equal(said.code, code, `${age} hours: ${said.stderr}`);
+  }
+});
+
 test("a count that still shows the braid's finished strand doesn't hold its next one back", async () => {
   const { root, opts } = project();
   const h = pacedHome({ taken: [{ project: projectName(root, home()), id: "0001/A" }] });

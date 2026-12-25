@@ -44,6 +44,7 @@ export interface DemoPlaces {
   readonly places: number;
   readonly taken: readonly TakenPlace[];
   readonly next?: TakenPlace;
+  readonly quiet?: readonly TakenPlace[];
   readonly change?: PlacesChange;
   readonly asked?: Asked;
   readonly changes?: readonly LoggedRow[];
@@ -75,6 +76,7 @@ export function demoProvider(reading: ProviderReading, d: DemoPlaces, now: Date)
     change: d.change ?? null,
     taken: d.taken,
     next: d.next ?? null,
+    quiet: d.quiet ?? [],
     takenAt: now.toISOString(),
     unread: [],
     asked: d.asked ?? null,
@@ -121,7 +123,7 @@ export function demoPace(readings: DemoReadings, mode: PaceMode, now: Date): Pac
       demoProvider(readings.reset, { week: DEMO_WEEK.reset, places: 2, taken: demo("0004/A", "0006"), changes: [row(2, "reset", "new-window", { placesBefore: 2, placesAfter: 2 })] }, now),
       demoProvider(readings.fast, { week: DEMO_WEEK.fast, places: 2, taken: [...demo("0005/A", "0009/A"), api], ...(mode === "on" ? { next: { project: "demo", id: "0035" } } : {}), change: { at: ago(0), from: 3, to: 2, why: "fewer" }, changes: [row(0, "fast", "places", moved("fewer", 3, 2))] }, now),
       demoProvider(readings.stale, { week: DEMO_WEEK.stale, places: 3, taken: demo("0041/A", "0042/A"), asked: { at: ago(0.2), by: "board", done: ago(0.19), why: "no-answer" }, changes: [row(0.6, "stale", "no-reading", { why: "no-reading", placesBefore: 3, placesAfter: 3 })] }, now),
-      demoProvider(readings.room, { week: DEMO_WEEK.room, places: 3, taken: demo("0007/A", "0007/B"), change: { at: ago(0), from: 2, to: 3, why: "more" }, changes: [row(0, "room", "places", moved("more", 2, 3)), row(15, "room", "room-free", { why: "room-free", placesBefore: 2, placesAfter: 2 })] }, now),
+      demoProvider(readings.room, { week: DEMO_WEEK.room, places: 3, taken: demo("0007/A", "0007/B"), quiet: demo("0003/A"), change: { at: ago(0), from: 2, to: 3, why: "more" }, changes: [row(0, "room", "places", moved("more", 2, 3)), row(15, "room", "room-free", { why: "room-free", placesBefore: 2, placesAfter: 2 })] }, now),
     ],
   };
 }

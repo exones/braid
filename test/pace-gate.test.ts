@@ -206,12 +206,26 @@ test("what a braid starts next: nothing with a worker on it, or with only the fi
   const strand = (letter: string, status: string, dependencies: string[] = []) => ({ letter, brief: { status, labels: [], dependencies } });
   const braid = (...strands: object[]) => ({ number: "0001", brief: { status: "Working", labels: [], dependencies: [] }, strands });
   const lines = [{ role: "worker", instanceId: P, model: "m", options: {} }];
-  const next = (b: object, ...launched: string[]) => Taken.nextStart(b, new Set(launched), lines)?.id ?? null;
+  const next = (b: object, ...launched: string[]) => Taken.nextStart(b, (id: string) => launched.includes(id), lines)?.id ?? null;
   assert.equal(next(braid(strand("A", "Done"), strand("B", "Planned"))), "0001/B");
   assert.equal(next(braid(strand("A", "Planned", ["0001/B"]), strand("B", "Planned"))), "0001/B");
   assert.equal(next(braid(strand("A", "Working"), strand("B", "Planned")), "0001/A"), null);
   assert.equal(next(braid(strand("A", "Done"), strand("B", "Dropped"))), null);
   assert.equal(next({ number: "0002", brief: { status: "Planned", labels: [], dependencies: [] }, strands: [] }), "0002");
+});
+
+test("whether an item was worked on in the last 24 hours: its own signs only, and one that can't be read counts", () => {
+  const strand = (letter: string, more: object = {}) => ({ letter, brief: { labels: [] }, logs: [], ...more });
+  const day = 24 * 60;
+  const lately = (more: object = {}, records: object[] = [], source: object = {}, runs: number[] = []): boolean =>
+    Taken.workedLately({ number: "0001", committed: at(0).getTime() / 1000, strands: [strand("A", more), strand("B")] }, "0001/A", { records, life: new Map(), now: at(0).getTime(), logged: () => [], ...source }, runs);
+  const launched = (minute: number, role = "worker", id = "0001/A") => ({ id, thread: "t", role, at: iso(minute) });
+  assert.equal(lately(), false, "a commit elsewhere in the braid isn't its own");
+  assert.deepEqual([lately({}, [launched(1 - day)]), lately({}, [launched(-day)]), lately({}, [launched(-1, "worker", "0001/B")])], [true, false, false]);
+  assert.deepEqual([lately({}, [launched(-1, "review")]), lately({}, [launched(-1, "research")])], [true, false]);
+  assert.deepEqual([lately({ committed: at(1 - day).getTime() / 1000 }), lately({ committed: at(-day).getTime() / 1000 })], [true, false]);
+  assert.equal(lately({}, [], { life: new Map([["0001/A", { id: "0001/A", events: [{ kind: "started", at: iso(-5) }] }]]) }), true);
+  assert.deepEqual([lately({}, [], { logged: () => [at(-5).getTime()] }), lately({}, [], { logged: () => [Number.NaN] }), lately({}, [], {}, [at(-5).getTime()])], [true, true, true]);
 });
 
 test("the log has one row per refusal, start, take over the places and message, with the item in words", () => {

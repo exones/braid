@@ -32,6 +32,7 @@ Expected size: about 350 lines in 9 files.
 - No acting board, no count or an unreadable `pace.json`: the launch goes ahead and says so in one line. An old reading: the places stay, so the check still holds.
 - Log: one row for each refusal, start and message.
 - Shared: `braid launch` and `braid queue --take`, used by every coordinator and PM; the plan file's line.
+- Added 2026-12-25, after the live check of #808: this branch takes in 0135/L, whose rule of what takes a place wins. A quiet item (no agent and no sign of work for 24 hours) needs a free place when it is launched again or is its braid's next step, whether it has a worker record or an open PR.
 
 ## Already decided
 
@@ -57,6 +58,8 @@ Expected size: about 350 lines in 9 files.
   Proof: board tick tests with a fake T3 and two programmes, over a restart of the board too.
 - [x] Without a board, a count or a readable file, launches go ahead and say so
   Proof: one test each.
+- [ ] A quiet item waits for a free place at its launch and at `braid queue --take`, and goes with one; an item worked on in the last 24 hours goes without; `shadow` and `off` stay as before
+  Proof: launch, take and queue-wake tests with a worker's record and with an open PR; CI on both systems.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [x] The worker gate from BRAID.md passes
