@@ -1,0 +1,25 @@
+{
+  "code": "q-7j4r",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "The hourly check for stalled work in the other large programme: every 4 hours?",
+  "context": "Project braid, programme autonomous-dev-machine; about the hourly look round that the PM of the other large programme makes for stalled work. In 7 days it ran 172 times, 148 found nothing and about 5 found a real stall. The board has a check of its own but seems to have missed some of those: a finished run on another computer, a stray hold, agents waiting on a prompt.\nWith A its finds can come up to 4 hours late; it saves 1 to 2% of what PMs and coordinators use, most of it at once. What the answer unblocks: this PM passes it on to that programme's PM.",
+  "options": [
+    "A: every 4 hours, until the board's own check catches the known cases (recommended)",
+    "B: keep it hourly until then",
+    "C: stop it now"
+  ],
+  "words": "fancy rabbit",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:09:15.597Z",
+      "by": "pm"
+    }
+  ]
+}
