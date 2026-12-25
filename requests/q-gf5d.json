@@ -1,0 +1,25 @@
+{
+  "code": "q-gf5d",
+  "item": "0135/M",
+  "kind": "decision",
+  "text": "When nobody works on a story for a while, when may the next story start instead?",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage), strand 0135/M (What holds a place once launches wait).\n\n**This replaces green-lantern-4ap7:** you took that answer back because the question was unclear.\n\n**The idea:** later, when you switch the pace on, braid works on only a few stories at once, for example 2, so that the weekly usage lasts. When 2 are being worked on, a third one waits.\n\n**The problem:** work on a story has pauses. The worker finishes, then some time passes before the reviewer starts, then again before the fixes. In a pause nobody works on it and it uses nothing. Is it still one of the 2, or may the third story start?\n\n**Example, with 2 at once:** the worker of story A finishes at 14:00. Its reviewer starts at 14:40. Story C is waiting.\n\n- **Keep A's turn for 2 hours:** C waits, and A goes on at 14:40. If nobody has come back to A by 16:00, C starts.\n- **Give A's turn away at once:** C starts at 14:00. A's review still goes ahead at 14:40, so 3 are being worked on for a while.\n- **Keep A's turn for 24 hours, as now:** if A is forgotten, C waits until the next day.\n\n**Measured:** 9 of 10 such pauses are shorter than 2 hours.\n\n**The same in every choice:** a review or a fix never has to wait for its turn.\n\n**What your answer unblocks:** 0135/M can be built. Nothing changes until you switch the pace on, and the time can be changed later.",
+  "options": [
+    "After 2 hours without work (recommended)",
+    "At once",
+    "After 24 hours, as now"
+  ],
+  "words": "golden donkey",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T21:10:40.608Z",
+      "by": "pm"
+    }
+  ]
+}
