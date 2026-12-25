@@ -269,7 +269,7 @@ export const cliSweep: SweepRun = (root) =>
         resolve({ ...sweepCounts(stdout), names: sweepNames(stdout), byStore: sweepByStore(stdout) });
         return;
       }
-      const last = stderr.trim().split(/\r?\n/).filter((l) => !/^(still reading|checking |checked |removing |asking |reading |listing )/.test(l)).at(-1);
+      const last = stderr.trim().split(/\r?\n/).filter((l) => !/^(still |checking |checked |removing |asking |reading |listing |deleting |pushing |updating |waiting |measuring )/.test(l)).at(-1);
       resolve({ failed: signal !== null ? `stopped after ${SWEEP_LIMIT_MS / 60_000} minutes` : `exit ${code ?? "?"}${last === undefined ? "" : `: ${last}`}` });
     });
   });

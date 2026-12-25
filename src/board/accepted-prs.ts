@@ -259,7 +259,8 @@ function answerOf(ask: Ask, raw: unknown): PullRequest | null | undefined {
     return mergedOf(ask.key, { status: 0, stdout: JSON.stringify(raw), stderr: "" });
   }
   const nodes = (raw as { nodes?: unknown }).nodes;
-  return Array.isArray(nodes) ? newestMerged(ask.key, { status: 0, stdout: JSON.stringify(nodes), stderr: "" }) : undefined;
+  // A `null` among them is a PR GitHub didn't give (an error stands beside it): no answer.
+  return Array.isArray(nodes) && !nodes.includes(null) ? newestMerged(ask.key, { status: 0, stdout: JSON.stringify(nodes), stderr: "" }) : undefined;
 }
 
 /** The batch's repository object; `gh` exits non-zero when one alias errors (a PR number that isn't there), with the rest in its output. */

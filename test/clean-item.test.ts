@@ -235,7 +235,7 @@ test("a slow read says what it reads and that it is alive: no stretch over about
   await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: slow, live: () => Promise.resolve({ threads: [] }), progress: (l: string) => told.push(l) }, w.env);
   assert.ok(told.some((l) => /^reading T3's threads/.test(l)), told.join(" | "));
   assert.ok(told.some((l) => /^reading GitHub/.test(l)), told.join(" | "));
-  assert.ok(told.some((l) => /^still reading, \d+ s$/.test(l)), `a heartbeat during the slow T3 answer: ${told.join(" | ")}`);
+  assert.ok(told.some((l) => /^still reading.*, \d+ s$/.test(l)), `a heartbeat during the slow T3 answer: ${told.join(" | ")}`);
 });
 
 test("accept's wait for GitHub's mergeability says so before each wait", async () => {
