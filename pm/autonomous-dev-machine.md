@@ -112,6 +112,7 @@ rows:
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
 queue:
+  - 0135 2026-12-25T19:25:47.647Z
   - 0201 2026-12-25T15:40:48.826Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
@@ -120,7 +121,6 @@ queue:
   - 0196 2026-12-24T06:44:17.875Z
   - 0194 2026-12-24T06:01:03.697Z
   - 0088 2026-12-24T08:13:09.833Z
-  - 0135 2026-12-25T19:25:47.647Z
 autonomy: free until 2026-12-24T07:00:00+01:00 then steady
 ---
 # PM plan: Autonomous dev machine
