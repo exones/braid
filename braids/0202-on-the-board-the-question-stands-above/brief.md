@@ -44,7 +44,7 @@ Expected size: about 100 lines of code and 100 of tests.
 - The user, 2026-12-25, on a programme's card under Needs You that said "No open requests": "weird: it sits in Needs You while there are no requests".
 - The PM, 2026-12-25: a refusal by the command instead of only a sentence in the skills, because the programme leans on reliable calls and not on rules agents must remember. It works in every project once braid is installed.
 - The PM, 2026-12-25: a page change that is easy to take back, so pictures in the PR stand in for mockups. The sentence in the skills is part of what the user asked for; the user merges this PR.
-- The PM, 2026-12-25: it starts after #812 (0200, A programme's hold shows on its card) is in `main`.
+- The PM, 2026-12-25: it starts after #812 (0200, A programme's hold shows on its card) is in `main`: it is, as 673ef0d9. Merge `main` in first.
 
 ## Completion
 
@@ -69,4 +69,4 @@ Expected size: about 100 lines of code and 100 of tests.
 
 ## Autonomy
 
-The project default. No local tests, builds or gates beyond what the pictures need: CI stands in (the user, 2026-12-23: "Ci rule yes"). Don't install braid on this computer or touch the running board. Temporary rules for this computer: stop no process but your own, no scripts that list or watch all processes, no bursts of commands.
+The project default. No local tests, builds or gates beyond what the pictures need: CI stands in (the user, 2026-12-23: "Ci rule yes"). Don't install braid on this computer or touch the running board. Stop no process but your own.
