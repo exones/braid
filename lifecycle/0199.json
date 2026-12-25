@@ -12,6 +12,13 @@
       "at": "2026-12-25T13:57:00.786Z",
       "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A712cf9db-2bd3-4f52-973e-adef5d8b7656",
       "branch": "braid/0199-the-user-s-answer-reaches-the-pm-even"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T16:08:47.132Z",
+      "head": "1728b6a9cced527c1b69189d9d283f15a8c2952a",
+      "review": "https://github.com/exones/braid/pull/811#issuecomment-8070707765",
+      "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A712cf9db-2bd3-4f52-973e-adef5d8b7656"
     }
   ]
 }
