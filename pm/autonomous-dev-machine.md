@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "install main when its CI is green; #808 (0135/C) next; 0201 is being planned; 0196: the user's answer is open"
+next: "install main when its CI is green; #808 (0135/C) next; 0201 being planned; the write-up on leaner messages for 0196"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1376,3 +1376,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 14:54: 0097's final PR #809 handed over (bright-rabbit-dkxb) at 47b587c3, only records changed since the live check at 78cf60d6, CI green: forwarded to the user with a recommendation to merge. The coordination research is done (report in the PM's local artifacts): the totals are right, the programme tags and the ratio are not; with the user's definition and right tags the other programme is at 0.72, this one at 0.66 (shown 2.35 and 1.10). The hectic days don't explain it. Two questions to the user: one braid for the measuring (8 fixes), and the savings in coordination into 0196 with fresh PM sessions at 250k.
 - 2026-12-25 14:55: the user on the measuring (shiny-parrot-6o7i): A, one new braid, right after 0200. P97 · 0201 (The usage figures can be trusted), outline with the eight fixes.
 - 2026-12-25 14:56: the user merged #809 from the board (95c5ccbe, 13:55Z): 0097 Done. Sprinters of 0199 and 0200 started; 0135 takes main in for #808. 0201's coordinator (mcp:f46249cf-b396-4b5e-a693-e7c6048dab81) plans; the CLI refuses a place for its row while it is Backlog, so it is queued third once its plan is approved. 0101 not taken: the 3 places are in use (0135/J, 0199, 0200). After the install: open the real board right after its start (0097's last check). To pass on with 0088's Go: 0088/I's condition, 0097/G in main, is met.
+- 2026-12-25 14:57: the user on lowering the coordination cost (soft-penguin-u58h): "I'd need a more deep plan. E.g. indeed this blabbing and acknowledging + each coordinator notifies of every finished strand etc. which is I'm not sure is necessary. I need a write-up in that against best guidelines in 2026 (after opus 5.5 was released)." A researcher writes it: every message kind with counts, the 2026 guidelines, a plan with wordings; 0196 is planned from what the user decides on it, not before.
