@@ -71,8 +71,17 @@ export interface T3Coordinator {
   readonly model: string | null;
 }
 
+/** A recorded thread as T3 answered for it by id while its thread list didn't finish (0097/K); `status` null: no answer. */
+export interface T3AskedById {
+  readonly id: string;
+  readonly role: T3Thread["role"];
+  readonly status: string | null;
+}
+
 export interface T3 {
   readonly status: T3State;
+  /** With `status` unavailable: the recorded threads asked by id, by item key. No lane reads them. */
+  readonly byId?: ReadonlyMap<string, readonly T3AskedById[]>;
   /** Running coordinator threads per braid number (`0006`). */
   readonly coordinators?: ReadonlyMap<string, T3Coordinator>;
   /** Running agents per item key (`0006` or `0006/A`). */

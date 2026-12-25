@@ -93,7 +93,8 @@ test("clean <number> keeps a checkout that a running thread of another braid's o
   const w = await world();
   const live = () => Promise.resolve({ threads: [] });
   recordReview(w.root, "0002", "old-thread", undefined, null, "review");
-  // T3's list doesn't show it (a subagent); `thread show` says it runs in braid 0001's rev1 checkout.
+  useStore([...w.stored, { id: "old-thread", folder: w.one, parent: "coord", run: "running" }]);
+  // T3's list doesn't show it (a subagent); `thread show` says it runs in braid 0001's rev1 checkout, and so does T3's database.
   const t3 = (r: string, args: readonly string[]) =>
     args[1] === "show" && args[2] === "old-thread"
       ? Promise.resolve(ok({ thread: { status: "running", worktreePath: w.one, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }))
@@ -101,37 +102,74 @@ test("clean <number> keeps a checkout that a running thread of another braid's o
   const whole = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env);
   const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
   assert.match(whole, /skip 0001\/A: review thread rev1: .*running thread old-thread uses the checkout/);
-  assert.match(item, /skip 0001\/A: review thread rev1: .*running thread old-thread uses the checkout/);
+  assert.match(item, /skip 0001\/A: review thread rev1: .*T3's database has it as the checkout of thread old-thread/);
   assert.doesNotMatch(item, /would remove 0001\/A: review thread rev1/);
 });
 
-test("clean <number> asks T3 about another braid's old record only when the thread list says it works or doesn't list it", async () => {
-  const w = await world();
+/** Six old records of braid 0002 that name no folder, their threads stopped subagents of the coordinator in T3's database. */
+function oldRecords(w: Awaited<ReturnType<typeof world>>, more: readonly StoredThread[] = []): string[] {
+  const ids = [0, 1, 2, 3, 4, 5].map((i) => `old-${i}`);
+  ids.forEach((id) => recordReview(w.root, "0002", id, undefined, null, "review"));
+  useStore([...w.stored, ...ids.map((id) => ({ id, parent: "coord" })), ...more]);
+  return ids;
+}
+
+test("clean <number> asks T3 about no other braid's records, dry run and --yes, with a thread list and without one", async () => {
   const live = () => Promise.resolve({ threads: [] });
-  for (const id of ["idle-old", "busy-old", "waiting-old", "gone-old", "bare-old"]) {
-    recordReview(w.root, "0002", id, undefined, null, "review");
+  for (const yes of [[], ["--yes"]]) {
+    for (const signedIn of [false, true]) {
+      const w = await world();
+      const old = oldRecords(w);
+      const t = signedT3(w);
+      await cleanCommand(w.root, ["0001", ...yes], { gh: src(w.prs).gh, t3: w.t3, live, ...(signedIn ? { signIn: t.signIn } : {}) }, w.env);
+      const asked = [...w.asked, ...(signedIn ? t.reads() : [])];
+      assert.ok(asked.includes("rev1"), `the control: the item's own records are asked about (${asked.join()})`);
+      assert.deepEqual(asked.filter((id) => old.includes(id) || id === "other-thread"), [], `${yes.join()} signed in: ${signedIn}`);
+    }
   }
-  // T3's list: one thread finished, one running, one finished but with a pending task (working, as `thread show` judges it), one it doesn't list.
-  const threads = () =>
-    Promise.resolve([
-      { threadId: "idle-old", status: "completed", pendingBackgroundTasks: [] },
-      { threadId: "busy-old", status: "running" },
-      { threadId: "waiting-old", status: "completed", pendingBackgroundTasks: [{ kind: "monitor" }] },
-      { threadId: "bare-old", status: "completed" },
-    ]);
-  const t3 = (r: string, args: readonly string[]) =>
-    args[1] === "show" && args[2] === "busy-old"
-      ? (w.asked.push("busy-old"), Promise.resolve(ok({ thread: { status: "running", worktreePath: w.one, branch: null, pendingRequestCount: 0 } })))
-      : w.t3(r, args);
-  const out = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads }, w.env);
-  assert.deepEqual([...new Set(w.asked)].sort(), ["bare-old", "busy-old", "coord", "gone-old", "rev1", "rev2", "waiting-old"]);
-  assert.match(out, /skip 0001\/A: review thread rev1: .*running thread busy-old uses the checkout/);
-  // No list over the sign-in: every old record is asked, as before.
-  w.asked.length = 0;
-  const told: string[] = [];
-  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve({ why: "T3 access is `cli`" }), progress: (l: string) => told.push(l) }, w.env);
-  assert.ok(w.asked.includes("idle-old"), w.asked.join());
-  assert.ok(told.some((l) => /5 old records of other braids, one by one \(no thread list over the sign-in: T3 access is `cli`\)/.test(l)), told.join(" | "));
+});
+
+test("clean <number> keeps a worktree that another braid's thread has, running or idle, by T3's database, and says why when it can't be read; T3's command line answering or down", async () => {
+  const live = () => Promise.resolve({ threads: [] });
+  const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+  for (const run of ["running", "completed"]) {
+    const w = await world();
+    const tree = join(w.wt, "proj", "0001-A");
+    git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+    oldRecords(w, [{ id: "elsewhere", folder: tree, parent: "coord", run }]);
+    recordReview(w.root, "0002", "elsewhere", undefined, null, "worker");
+    for (const t3 of [w.t3, down]) {
+      const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3, live }, w.env);
+      assert.match(out, /skip 0001\/A: worktree .*0001-A and branch .*T3's database has it as the checkout of thread elsewhere/, run);
+      assert.ok(existsSync(tree), out);
+    }
+  }
+  const w = await world();
+  const tree = join(w.wt, "proj", "0001-A");
+  git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+  const before = process.env["BRAID_T3_DB"];
+  try {
+    process.env["BRAID_T3_DB"] = join(dirname(w.wt), "no-such.sqlite");
+    for (const t3 of [w.t3, down]) {
+      const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3, live }, w.env);
+      assert.match(out, /skip 0001\/A: worktree .*0001-A and branch .*T3's database can't (say|rule out)/);
+      assert.ok(existsSync(tree), out);
+    }
+  } finally {
+    process.env["BRAID_T3_DB"] = before;
+  }
+});
+
+test("clean --yes of one item removes its own folders that only its own stopped threads have, with other braids' old records there and no thread list", async () => {
+  const w = await world();
+  const tree = join(w.wt, "proj", "0001-A");
+  git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+  recordReview(w.root, "0001/A", "work1", undefined, { folder: tree, branch: null }, "worker");
+  oldRecords(w, [{ id: "work1", folder: tree, parent: "coord" }]);
+  const out = await cleanCommand(w.root, ["0001", "--yes"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }) }, w.env);
+  assert.match(out, /removed 0001\/A: review thread rev1: checkout .*t3-one/);
+  assert.equal(existsSync(tree), false, out);
+  assert.equal(existsSync(w.one), false, out);
 });
 
 test("the signed-in thread list says why it gives no answer, with no token, address or path in it", async () => {
@@ -280,6 +318,7 @@ test("irv3: clean <number> keeps this braid's item worktree that another braid's
   const tree = join(w.wt, "proj", "0001-A");
   git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
   recordReview(w.root, "0002", "child-of-two", undefined, { folder: tree, branch: null }, "review");
+  useStore([...w.stored, { id: "child-of-two", folder: tree, parent: "coord", run: "running" }]);
   // A subagent's thread: T3's list doesn't show it, `thread show` says it runs in braid 0001's item worktree.
   const t3 = (r: string, args: readonly string[]) =>
     args[1] === "show" && args[2] === "child-of-two"
@@ -288,7 +327,7 @@ test("irv3: clean <number> keeps this braid's item worktree that another braid's
   const live = () => Promise.resolve({ threads: [] });
   const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread child-of-two uses the checkout/;
   assert.match(await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env), held);
-  assert.match(await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env), held);
+  assert.match(await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env), /skip 0001\/A: worktree .*0001-A and branch .*T3's database has it as the checkout of thread child-of-two/);
 });
 
 // 0097/B: signed in, clean reads T3 over the sign-in (one list, then `t3_thread_read` for the item's records and their parents only), and a read
@@ -338,7 +377,8 @@ test("clean <number> signed in reads only the item's records and their parents, 
     return w.t3(r, args);
   };
   const plain = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
-  assert.ok(cli.filter((c) => c.startsWith("thread show old-")).length === 6, "the control: the command line asks about every old record of braid 0002");
+  assert.ok(cli.includes("thread show rev1 --json"), "the control: the command line is asked");
+  assert.deepEqual(cli.filter((c) => c.startsWith("thread show old-")), [], "and about no record of braid 0002");
   cli.length = 0;
   const t = signedT3(w, { idle: ["coord", "rev1", "rev2", ...[0, 1, 2, 3, 4, 5].map((i) => `old-${i}`)] });
   const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, signIn: t.signIn }, w.env);
@@ -385,11 +425,8 @@ test("clean --yes over the sign-in drops a no-folder record only when T3 says th
   assert.doesNotMatch(busy, /dropped the record of 0001\/A: review thread nofolder/);
 });
 
-test("after the T3 limit the thread list over the sign-in asks for no further page", async () => {
+test("after its caller's limit the thread list over the sign-in asks for no further page", async () => {
   const { signedInThreads }: any = await load("../../dist/t3/live.js");
-  const { McpError }: any = await load("../../dist/t3mcp/client.js");
-  const w = await world();
-  recordReview(w.root, "0002", "old", undefined, null, "review");
   // A list that never ends, a page a second: cut off only after 100 pages, unless the caller's limit cancels it.
   let requests = 0;
   const server = createServer((req, res) => {
@@ -400,11 +437,8 @@ test("after the T3 limit the thread list over the sign-in asks for no further pa
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   const store = { read: () => Promise.resolve({ expiresAt: "2999-01-01T00:00:00Z", token: "t", mcpUrl: `http://127.0.0.1:${port}/mcp` }) };
-  // Signed in, but the signed read of the project fails, so the read goes on to the thread list.
-  const signIn = async () => ({ call: async () => ({}), callTool: async () => Promise.reject(new McpError("unreachable", "T3 is unreachable")) });
-  const threads = signedInThreads({ store, settings: () => ({ access: "auto" }) });
   try {
-    await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn, threads, t3Limit: 10_000 }, w.env);
+    await signedInThreads({ store, settings: () => ({ access: "auto" }) })(AbortSignal.timeout(2500));
     const atEnd = requests;
     assert.ok(atEnd > 0, "the control: the list was asked for");
     await new Promise((done) => setTimeout(done, 2500));
@@ -507,6 +541,7 @@ test("signed in, both forms of clean keep this braid's item worktree that anothe
     const tree = join(w.wt, "proj", "0001-A");
     git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
     recordReview(w.root, "0002", "elsewhere", undefined, folder === "recorded" ? { folder: tree, branch: null } : null, "review");
+    useStore([...w.stored, { id: "elsewhere", folder: tree, parent: "coord", run: "running" }]);
     const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
     const base = await signedT3(w).signIn();
     const client = {
@@ -523,7 +558,7 @@ test("signed in, both forms of clean keep this braid's item worktree that anothe
     };
     const run = (args: string[]) => cleanCommand(w.root, args, { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn: async () => client }, w.env);
     const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread elsewhere uses the checkout/;
-    assert.match(await run(["0001", "--yes"]), held, folder);
+    assert.match(await run(["0001", "--yes"]), /skip 0001\/A: worktree .*0001-A and branch .*T3's database has it as the checkout of thread elsewhere/, folder);
     assert.match(await run(["--yes"]), held, folder);
     assert.ok(existsSync(tree), folder);
   }

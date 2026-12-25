@@ -186,11 +186,11 @@ function where(state: Json, detail: Json | null, extra: { questions: readonly Pe
 export const defaultSignIn = (signIn: SignIn | null | undefined, run: unknown, store?: Parameters<typeof storedSignIn>[0]): SignIn | null => (signIn !== undefined ? signIn : run === undefined ? storedSignIn(store) : null);
 
 /**
- * The CLI's T3 read: over the sign-in first (`signIn`, none when absent or null), then `readT3` with the `t3` command line. A read that was
+ * The CLI's T3 read: over the sign-in first (`signIn`, none when absent or null), then `readT3` with the `t3` command line (`listing` says when). A read that was
  * cancelled starts no fallback. `BRAID_T3_TIMING=1` prints how long the read took and by which way; a sign-in that failed says why, once.
  */
-export async function readSnapshot(root: string, options: T3Options & CleanAsk & { readonly signedBudgetMs?: number; readonly signIn?: SignIn | null; readonly fallbackReviews?: () => NonNullable<T3Options["reviews"]> } = {}): Promise<T3> {
-  const { signIn, fallbackReviews, signedBudgetMs, ...rest } = options;
+export async function readSnapshot(root: string, options: T3Options & CleanAsk & { readonly signedBudgetMs?: number; readonly signIn?: SignIn | null; readonly listing?: () => void } = {}): Promise<T3> {
+  const { signIn, listing, signedBudgetMs, ...rest } = options;
   const began = performance.now();
   const timing = process.env["BRAID_T3_TIMING"] === "1";
   const say = (way: string): void => {
@@ -221,8 +221,10 @@ export async function readSnapshot(root: string, options: T3Options & CleanAsk &
       delete options.tally.checks;
     }
   }
-  // The records the t3 command line asks about may be fewer than the signed read takes along (it needs no `show` for an idle one).
-  const out = await readT3(root, fallbackReviews === undefined ? rest : { ...rest, reviews: fallbackReviews() });
+  const reading = readT3(root, rest);
+  // Told once the list is asked, so the list has its place under the limit on `t3` processes before anything asked beside it (0097/K).
+  listing?.();
+  const out = await reading;
   say("the t3 command line");
   return out;
 }

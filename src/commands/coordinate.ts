@@ -1,14 +1,13 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
 import { dependencyBlock, type Status } from "../braids/brief.js";
-import { GIT_MAX_BUFFER, gitSync } from "../braids/gitio.js";
-import { normPath } from "../braids/worktrees.js";
+import { gitSync } from "../braids/gitio.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, join, isAbsolute } from "node:path";
+import { join, isAbsolute } from "node:path";
 import { braidAt, braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
-import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { requireAnswered } from "../board/ghfailure.js";
@@ -23,9 +22,9 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { budgetedT3, notAskedWords, readT3, runT3, runT3Slow, t3For, t3Note, unfinished, working, type T3, type T3Budget, type T3Runner, type T3Tally } from "../board/t3.js";
+import { budgetedT3, CANCELLED, inScope, notAskedWords, pool, readT3, runT3, runT3Slow, showThread, t3For, t3Note, unfinished, type Scope, type T3, type T3AskedById, type T3Budget, type T3Runner, type T3Tally } from "../board/t3.js";
 import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
-import type { ListThreads, SignIn, storedSignIn } from "../t3/live.js";
+import type { SignIn, storedSignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { mainBranch } from "./start.js";
@@ -55,8 +54,6 @@ export interface Sources {
    * The rest of the world's T3 is partial, so no alarms are committed from it.
    */
   readonly agentsOf?: string;
-  /** `readItem`: T3's unsettled and live threads of every project, as list rows (0159/H, 0097/O); absent or null: it asks about each record with `thread show`. */
-  readonly threads?: ListThreads;
   /**
    * `braid next`, `start`, `launch` and `drop`: T3 is read only for the agents of this braid and its strands (0097/A). Like `agentsOf` the
    * world's T3 is partial, so no alarms are committed from it.
@@ -103,9 +100,65 @@ function withinLimit(read: (signal: AbortSignal) => Promise<T3>, ms: number): Pr
   return Promise.race([started, late]).finally(() => clearTimeout(timer));
 }
 
+/** A command line's thread list still pending after this long, or a tenth of the read's limit, has the command's own recorded threads asked by id beside it. */
+const LIST_GRACE_MS = 5000;
+
+/**
+ * The recorded threads of `scope` as T3 answers for each by id, for a thread list the command line may never finish (0097/K). `listing` is told when the
+ * list is about to be asked, `ended` how the read came out; `run` asks about a thread once, so the read takes the answers asked here. `running` settles
+ * once one of them runs.
+ */
+function askById(root: string, scope: Scope, inner: T3Runner, limit: number) {
+  const shows = new Map<string, ReturnType<T3Runner>>();
+  const run: T3Runner = (r, args, input, options) => {
+    if (args[1] !== "show") {
+      return inner(r, args, input, options);
+    }
+    const id = args[2] ?? "";
+    const known = shows.get(id) ?? inner(r, args, input, options);
+    shows.set(id, known);
+    return known;
+  };
+  const found = new Map<string, T3AskedById[]>();
+  let timer: NodeJS.Timeout | undefined;
+  let asks: Promise<unknown> = Promise.resolve();
+  let ran: () => void = () => undefined;
+  const running = new Promise<void>((done) => (ran = done));
+  const ask = (signal: AbortSignal): Promise<unknown> => {
+    // A sprinter is its item's coordinator, no agent of it.
+    const records = loadReviews(root).filter((r) => inScope(scope, r.id) && childRole(r) !== "sprinter");
+    return pool([...new Map(records.map((r) => [r.thread, r])).values()], async (r) => {
+      const where = await showThread((at, args) => (signal.aborted ? Promise.resolve(CANCELLED) : run(at, args, undefined, { signal })), root, r.thread);
+      const status = where?.status?.toLowerCase() ?? null;
+      const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r) as "worker" | "review" | "research"];
+      found.set(r.id, [...(found.get(r.id) ?? []), { id: r.thread, role, status }]);
+      if (status === "running") {
+        ran();
+      }
+    });
+  };
+  return {
+    run,
+    found,
+    running,
+    listing: (signal: AbortSignal): void => {
+      timer = setTimeout(() => (asks = ask(signal)), Math.min(LIST_GRACE_MS, limit / 10));
+      timer.unref();
+    },
+    /** A read with its list needs no more answers; one without waits for those under way. */
+    ended: async (ok: boolean): Promise<void> => {
+      clearTimeout(timer);
+      if (!ok) {
+        await asks;
+      }
+    },
+  };
+}
+
 /**
  * The read for one item's running agents (`Sources.agentsOf`), tried twice, each try within the limit. A `thread show` that didn't answer leaves
  * the question open, so it counts as unread too; the reason names the time both tries took and the part the last one didn't finish.
+ * While the command line's list doesn't finish, the item's recorded threads are asked by id, and one that runs ends the read at once (0097/K).
  */
 async function readAgents(root: string, key: string, reach: ReturnType<typeof t3Reach>, prs: Parameters<typeof readT3>[1], src: Sources): Promise<T3> {
   const since = Date.now();
@@ -114,7 +167,25 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
   const run = src.t3Budget === undefined ? budgetedT3(reach.run, budget) : reach.run;
   for (let attempt = 1; ; attempt += 1) {
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
-    const t3 = await withinLimit((signal) => readSnapshot(root, { ...prs, run, budget, only: key, tally, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
+    const asked = askById(root, key, run, reach.limit);
+    let ran = false;
+    const t3 = await withinLimit((signal) => {
+      // One recorded thread that runs settles the question: the read stops.
+      const enough = new AbortController();
+      const read = readSnapshot(root, { ...prs, run: asked.run, budget, only: key, tally, signal: AbortSignal.any([signal, enough.signal]), listing: () => asked.listing(signal), signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) });
+      const one = asked.running.then((): T3 => {
+        ran = true;
+        enough.abort();
+        return { status: { state: "unavailable", reason: "T3's thread list didn't finish" }, threads: new Map() };
+      });
+      return Promise.race([read, one]);
+    }, reach.limit);
+    // Not waited for: the limit has ended what was still being asked.
+    void asked.ended(true);
+    const byId = asked.found.size === 0 ? {} : { byId: asked.found };
+    if (ran) {
+      return { ...t3, ...byId };
+    }
     const part = unfinished(tally);
     // An agent already found settles the question, whatever else didn't answer.
     if (t3.status.state === "ok" && (part === null || (t3.threads.get(key) ?? []).length > 0)) {
@@ -122,11 +193,11 @@ async function readAgents(root: string, key: string, reach: ReturnType<typeof t3
     }
     // Another try has nothing more to ask with.
     if (t3.notAsked !== undefined) {
-      return { status: { state: "unavailable", reason: notAskedWords(t3.notAsked.length) }, threads: new Map() };
+      return { status: { state: "unavailable", reason: notAskedWords(t3.notAsked.length) }, threads: new Map(), ...byId };
     }
     if (attempt === 2) {
       const why = t3.status.state === "ok" ? "T3 didn't answer a thread show" : t3.status.reason.replace(/; retrying$/, "");
-      return { status: { state: "unavailable", reason: `${why}; 2 tries took ${Math.round((Date.now() - since) / 1000)} s, ${part ?? "a thread show"} didn't finish` }, threads: new Map() };
+      return { status: { state: "unavailable", reason: `${why}; 2 tries took ${Math.round((Date.now() - since) / 1000)} s, ${part ?? "a thread show"} didn't finish` }, threads: new Map(), ...byId };
     }
   }
 }
@@ -260,6 +331,17 @@ export async function read(root: string, number: string, command: string, src: S
   let fromMain = false;
   const budget = src.t3Budget ?? { left: null };
   const run = src.t3Budget === undefined ? budgetedT3(reach.run, budget) : reach.run;
+  const listed = src.t3CacheMs === undefined ? run : cachedT3(run, src.t3CacheMs);
+  // `status` shows what T3 says of the braid's recorded threads when its list doesn't finish (0097/K).
+  const asked = command === "status" ? askById(root, { braid: number }, listed, reach.limit) : undefined;
+  const readProject = async (prs: Parameters<typeof readT3>[1]): Promise<T3> => {
+    const out = await withinLimit(async (signal) => {
+      const t3 = await readSnapshot(root, { run: asked?.run ?? listed, budget, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...partialOf(src), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(asked === undefined ? {} : { own: { braid: number }, listing: () => asked.listing(signal) }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...prs });
+      await asked?.ended(t3.status.state === "ok");
+      return t3;
+    }, reach.limit);
+    return out.status.state === "ok" || asked === undefined || asked.found.size === 0 ? out : { ...out, byId: asked.found };
+  };
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
@@ -268,7 +350,7 @@ export async function read(root: string, number: string, command: string, src: S
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
           ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs }, src)
-          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? run : cachedT3(run, src.t3CacheMs), budget, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...partialOf(src), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(command === "status" ? { own: { braid: number } } : {}), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
+          : (reuse === undefined ? readProject(prs === undefined ? {} : { prs }) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -315,61 +397,23 @@ export async function read(root: string, number: string, command: string, src: S
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
-/** The worktrees of braid `number`: on its braid or item branch, or in a folder named for it (a review checkout). */
-function braidTrees(root: string, number: string): Set<string> {
-  const out = new Set<string>();
-  for (const block of gitSync(root, ["worktree", "list", "--porcelain"], { maxBuffer: GIT_MAX_BUFFER }).stdout.split(/\r?\n\r?\n/)) {
-    const path = /^worktree (.+)$/m.exec(block)?.[1];
-    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? "";
-    if (path !== undefined && (branch.startsWith(`braid/${number}-`) || branch.startsWith(`braid/${number}/`) || basename(path).startsWith(`${number}-`))) {
-      out.add(normPath(path));
-    }
-  }
-  return out;
-}
-
 /**
  * The read of one braid for `braid clean <number>` (0159/F): its own card from its own braid files, its own branches, GitHub's PR states (one list
  * without the check rollup, which clean never looks at), and T3's thread list with a `thread show` for the running threads and the braid's own recorded
- * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder, or whose
- * folder is a worktree of this braid (0170/B), gets a `show` only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
+ * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). No other braid's record is read by T3 (0097/K):
+ * whether another thread has a folder comes from T3's database (`heldByThread`, src/commands/clean.ts). It starts no pause or plan reads and writes nothing
  * (no alarms are committed). The world has one card; `read` stays the read of every other command: project-wide, or limited to one item (`agentsOf`) or one braid (`braidOf`).
  */
 export async function readItem(root: string, number: string, command: string, src: Sources, skipped?: FormatError[], progress: (line: string) => void = () => undefined): Promise<World> {
-  const own = (id: string): boolean => id === number || id.startsWith(`${number}/`);
-  // The braid's own records, and any other braid's record that names no folder (an old one): its folder is only known from T3's answer, and a running thread of another
-  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. A record with a folder
-  // elsewhere needs none; one whose folder is a worktree of this braid does, as the item's worktree and branch are judged by `holder` alone (0170/B, irv3).
-  const all = loadReviews(root);
-  const mine = all.filter((r) => own(r.id));
-  const trees = braidTrees(root, number);
-  const here = (folder: string | undefined): boolean => folder !== undefined && trees.has(normPath(folder));
-  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && ((r.folder === undefined && r.kept === undefined) || here(r.folder) || here(r.kept?.folder)));
+  const mine = loadReviews(root).filter((r) => r.id === number || r.id.startsWith(`${number}/`));
   // T3 is asked first and answers in its own processes while this one reads the braid's files and GitHub's list (both block it for a second or more).
   progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
-  // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.
-  // Without the list (no sign-in), or for a record it doesn't show, the `show` is asked as before.
-  const ask = async (signal: AbortSignal): Promise<ReviewRecord[]> => {
-    if (others.length === 0) {
-      return mine;
-    }
-    const rows = src.threads === undefined ? { why: "not asked for" } : await src.threads(signal);
-    if ("why" in rows) {
-      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in: ${rows.why})`);
-      return [...mine, ...others];
-    }
-    // A row that doesn't say which tasks are pending can't be called idle: its `show` is asked.
-    const idle = new Set(rows.filter((t) => Array.isArray(t["pendingBackgroundTasks"]) && !working(t)).map((t) => t["threadId"]));
-    return [...mine, ...others.filter((r) => !idle.has(r.thread))];
-  };
   const budget = src.t3Budget ?? { left: null };
   const counted = src.t3Budget === undefined ? budgetedT3(src.t3 ?? runT3, budget) : (src.t3 ?? runT3);
   const run = src.t3CacheMs === undefined ? counted : cachedT3(counted, src.t3CacheMs);
   const signIn = defaultSignIn(src.signIn, src.t3, src.signInStore);
-  // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
-  // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
   const t3Read = withinLimit(
-    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), own: { braid: number }, signal, signIn, budget, ...partialOf(src) }),
+    (signal) => readSnapshot(root, { run, reviews: mine, own: { braid: number }, signal, signIn, budget, ...partialOf(src) }),
     src.t3Limit ?? T3_LIMIT_MS,
   );
   let answered = false;
@@ -457,9 +501,12 @@ export function laneWords(card: StrandCard | BraidCard): string {
 function line(names: readonly string[], w: World, card: StrandCard | BraidCard, letter: string | null): string[] {
   const b = branchState(w.refs, w.braid.number, letter);
   const key = letter === null ? w.braid.number : `${w.braid.number}/${letter}`;
-  const threads = w.t3.threads.get(key) ?? [];
+  const byId = w.t3.byId?.get(key) ?? [];
+  // Without the list only what T3 answered by id is known to run.
+  const threads = w.t3.status.state === "ok" ? (w.t3.threads.get(key) ?? []) : byId.filter((t) => t.status === "running");
   // A braid with a thread T3 wasn't asked about shows no "-" for "nothing runs" (0097/P).
-  const thread = w.t3.status.state !== "ok" || (threads.length === 0 && t3For(w.t3, w.braid.number).status.state !== "ok") ? "?" : threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : "-";
+  const unknown = w.t3.status.state !== "ok" || t3For(w.t3, w.braid.number).status.state !== "ok";
+  const thread = threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : unknown ? "?" : "-";
   const where = b.local ? (b.pushed ? "local+pushed" : "local") : b.pushed ? "+pushed" : "-";
   const pr = card.pr === null ? "-" : `#${card.pr.number} ${card.pr.state}`;
   const lane = `${laneWords(card)}${"stale" in card && card.stale === true ? "  stale" : ""}`;
@@ -474,7 +521,8 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const free = letter === null && "despite" in card ? card.despite : undefined;
   const by = (slug: string | null): string => (slug === null ? "Hold all" : `pm/${slug}`);
   const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${h.since === null ? "not recorded" : clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
-  return [head, ...pause, ...over, ...queue, ...requestLines(w, card)];
+  const answered = byId.map((t) => `    ${t.id}  ${t.role} thread, asked by id: ${t.status ?? "no answer"}`);
+  return [head, ...answered, ...pause, ...over, ...queue, ...requestLines(w, card)];
 }
 
 /**
@@ -565,7 +613,7 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   const out = [...readiness(root, w.github).filter((p) => p.key !== "check").map(problemLine), ...pauses, ...line(names, w, w.card, null), ...w.card.strands.flatMap((s) => line(names, w, s, s.id.slice(5)).map((l) => `  ${l}`))];
   // Unreadable GitHub is already the `not ready:` line above (readiness), so no second note.
   if (w.t3.status.state !== "ok") {
-    out.push(`note: T3 could not be read (${w.t3.status.reason}); threads show as ?`);
+    out.push(`note: T3 could not be read (${w.t3.status.reason}); ${w.t3.byId === undefined ? "threads show as ?" : "its thread list is unread: recorded threads are as T3 answered by id, and no other thread is known"}`);
   }
   if (w.t3.notAsked !== undefined) {
     out.push(`note: ${notAskedWords(w.t3.notAsked.length)}; an item whose threads weren't all asked about shows as ?`);
