@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#808 after its CI: small live check, then the user; 0202 at the first free agent place"
+next: "#808 (pace, only measuring): small live check runs, then the user; 0202 at the first free agent place"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1412,3 +1412,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25: the user's idea n3u4: every click on the board takes effect at once, the board does the git work behind it, "robust not to lose answers and not leave them unsent in any case". On planning it right after 0202: "A". P100 · 0204 (Board clicks are instant and never lost) has its outline; its coordinator is launched to plan when 0202 is in main. Its place in the line is the user's.
 - 2026-12-25 19:43: pace tick "a place stayed free": wrong, both are in use (the release programme has a worker on the second computer, the performance programme a reviewer the count does not see); nothing started. Forecast 117% (26 to 208), too wide to act on. main at 673ef0d9: First run failed only because GitHub had no free macOS machine, run again; CI still runs.
 - 2026-12-25 20:04: the `t3` command was gone since 19:27 (removed while AVG was uninstalled, so probably by AVG: inferred), so `braid launch` failed in every project. Reported by the release programme's PM. Written back with the desktop app's own content; `t3 --version` and `braid doctor` are fine, no launch tried here. #815 (0135/D) has all checks green; #808 waits only for its Windows tests.
+- 2026-12-25 20:16: 0135 handed over #808 (0135/C with 0135/L) at 0ab70397, gentle-cactus-yw9a: CI green, review nothing blocking. A new clean checker runs the small live check: the count of places, "Read again", a held programme's card, the migration on a copy. Finishing work, so it takes no new place. Then forwarded to the user.
