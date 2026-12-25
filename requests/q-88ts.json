@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-25T18:25:37.406Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T18:30:18.822Z",
+      "by": "user",
+      "text": "Uninstalled"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T18:30:18.824Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
