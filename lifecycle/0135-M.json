@@ -1,0 +1,11 @@
+{
+  "id": "0135/M",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-25T23:12:17.825Z",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+      "branch": "braid/0135/M-what-holds-a-place-once-launches-wait"
+    }
+  ]
+}
