@@ -1,0 +1,27 @@
+{
+  "code": "q-1bk0",
+  "item": "0135/M",
+  "kind": "decision",
+  "text": "May the pace file get three optional fields: since when and why an item is paused, and that it came back?",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage), strand 0135/M (What holds a place once launches wait), draft PR https://github.com/exones/braid/pull/817.\n\n**What this is about:** you decided that the board says why an item is paused (\"waits for your answer, 3 h\") and when the places are overbooked because an item came back. The board's panel and `braid pace` both read the pace file, which today lists only the items' ids. Three small optional fields would hold what they need:\n\n- **since:** when the paused item was last worked on.\n- **why:** what it waits for: you, the PM, another braid, or a time.\n- **back:** the item came back after it had given its place away.\n\n**What it does to stored data:**\n\n- Nothing is changed or removed, and the file's version stays the same.\n- A file without the fields loads as before.\n- An older braid ignores them and drops them at its next write; the next count puts them back.\n- They hold ids, a time and a fixed word, never the text of a question.\n\n**The other way:** work it out from the decision log. That works only while tracing is on, and it can't say since when an item is paused.\n\n**What was checked:** the first half of the strand is built, and the type check and its own tests pass on the developer's computer. CI is still running.\n\n**What your answer unblocks:** the second half of 0135/M: the reason on the board, the overbooking, and its record while the pace only measures.",
+  "options": [
+    "Add the three fields",
+    "Use the decision log instead",
+    "Leave the reasons out"
+  ],
+  "words": "calm muffin",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T23:34:40.258Z",
+      "by": "coordinator"
+    }
+  ]
+}
