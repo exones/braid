@@ -91,7 +91,7 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
   Proof: tests against a fake T3: success, refusal, no answer, a non-loopback address (no request); the token string is in no output, log row, error or file. Trying it on the real T3 is the PM's live check, not the worker's.
 - [x] The panel matches the approved mockups with the wording above, and `braid pace` says the same
   Proof: screenshots of the five states from the demo, desktop and 390 px; a test that the old words are gone from the page and the command.
-- [ ] A `pace.json` written by today's version loads with its mode, and its old `aim` is not misread
+- [x] A `pace.json` written by today's version loads with its mode, and its old `aim` is not misread
   Proof: a test with a real old file's content; the file is not rewritten when it can't be read.
 - [x] Launches print nothing about the pace and never wait
   Proof: launch tests with the mode `on` and no free place.

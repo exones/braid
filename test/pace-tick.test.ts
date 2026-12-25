@@ -160,6 +160,10 @@ test("a late first number waits its hours too, though the readings already cover
   runFor(dirs, 6.1, 10, fast, items);
   assert.deepEqual([everix(home).places, everix(home).change.why, everix(home).change.at], [3, "start", iso(6.1)]);
   assert.deepEqual(events(home), ["start"]);
+  // Ten hours of readings are kept, but the speed counts from the first number: under four hours, so it isn't known yet.
+  const [seen] = JSON.parse(paceCommand(root, ["--json"], { home, caches, now: new Date(at(10)) }).stdout).providers;
+  assert.deepEqual([seen.windows[0].speed, seen.windows[0].forecast], [null, null]);
+  assert.ok(seen.windows[0].hours > 3.8 && seen.windows[0].hours < 3.95, `${seen.windows[0].hours} hours measured`);
   runFor(dirs, 10.1, 10.4, fast, items);
   const p = everix(home);
   assert.deepEqual([p.places, p.change.from, p.change.why], [2, 3, "fewer"]);
@@ -228,27 +232,32 @@ test("runBoard hands the steerer that hook with the board's own warning", () => 
   assert.match(source, /pace: paceHook\(\{ served: \(\) => servedNow\(\), warn: paceWarn, refresh: asking \}\)/);
 });
 
-// pace.json: a real file of the slots' time (0135/A).
-const OLD = {
-  version: 1,
-  mode: "on",
-  settings: { bands: { under: 5, over: 5, considerablyOver: 15, wildlyUnder: 20 }, periodMs: 900000, floor: 1, aim: 5, staleMs: 5400000, reservationMs: 1200000 },
-  providers: { Claude_Everix: { slots: 3, lastMove: 1766400000000, lastReading: 1766400000000, paused: false, inUse: 2, inUseAt: "2026-12-22T10:40:00.000Z", gap: -7.6, band: "over", window: "seven_day", marks: { seven_day: { used: 33, resetsAt: "2026-12-26T06:00:00.000Z" } }, reservations: [{ item: "0001/A", role: "worker", thread: null, at: "2026-12-22T10:39:00.000Z", child: null, childAt: null }], resumedAt: null } },
-};
+// pace.json as the slots' time (0135/A) left it. fixtures/pace/slots-time.json is a real one, written by the braid installed on
+// 2026-12-25; its mode and its age limit are the defaults, so a hand-written one has others, and an open reservation.
+const REAL_OLD = readFileSync(new URL("./fixtures/pace/slots-time.json", import.meta.url), "utf8");
+const HAND_WRITTEN = (() => {
+  const real = JSON.parse(REAL_OLD);
+  const reservations = [{ item: "0001/A", role: "worker", thread: null, at: "2026-12-25T10:29:00.000Z", child: null, childAt: null }];
+  return JSON.stringify({ ...real, mode: "on", settings: { ...real.settings, staleMs: 5400000 }, providers: { ...real.providers, Claude_Everix: { ...real.providers.Claude_Everix, reservations } } });
+})();
 
-test("a pace.json of the slots' time loads with its mode; its aim of 5 points is not read as 5%", () => {
-  const home = fresh("home");
-  writeFileSync(join(home, "pace.json"), JSON.stringify(OLD));
-  const pace = S.readPace(home);
-  assert.equal(pace.mode, "on");
-  assert.deepEqual(pace.settings, { ...S.DEFAULT_SETTINGS, staleMs: 5400000 });
-  assert.equal(pace.settings.aim, 95);
-  assert.deepEqual(pace.providers.Claude_Everix, S.NEW_PROVIDER);
-  paceCommand(home, ["set", "aim", "90"], { home });
-  const file = JSON.parse(readFileSync(join(home, "pace.json"), "utf8"));
-  assert.deepEqual([file.mode, file.settings.aimUsed, file.settings.aim], ["on", 90, undefined]);
-  assert.equal(S.readPace(home).settings.aim, 90);
-});
+for (const [name, text, mode, staleMs] of [["a real", REAL_OLD, "shadow", 3600000], ["a hand-written", HAND_WRITTEN, "on", 5400000]] as const) {
+  test(`${name} pace.json of the slots' time loads with its mode; its aim of 5 points is not read as 5%`, () => {
+    const home = fresh("home");
+    writeFileSync(join(home, "pace.json"), text);
+    assert.equal(JSON.parse(text).settings.aim, 5);
+    const pace = S.readPace(home);
+    assert.equal(pace.mode, mode);
+    assert.deepEqual(pace.settings, { ...S.DEFAULT_SETTINGS, staleMs });
+    assert.equal(pace.settings.aim, 95);
+    assert.deepEqual(pace.providers, { Claude_Everix: S.NEW_PROVIDER, cursor: S.NEW_PROVIDER });
+    assert.equal(readFileSync(join(home, "pace.json"), "utf8"), text, "reading writes nothing");
+    paceCommand(home, ["set", "aim", "90"], { home });
+    const file = JSON.parse(readFileSync(join(home, "pace.json"), "utf8"));
+    assert.deepEqual([file.mode, file.settings.aimUsed, file.settings.aim], [mode, 90, undefined]);
+    assert.equal(S.readPace(home).settings.aim, 90);
+  });
+}
 
 test("an unreadable or newer pace.json is reported and never rewritten; odd parts read as unset", () => {
   for (const text of ["{not json", JSON.stringify({ version: 9, mode: "on" }), "[]"]) {
