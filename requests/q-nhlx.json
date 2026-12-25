@@ -24,6 +24,12 @@
       "at": "2026-12-25T15:10:15.730Z",
       "by": "pm",
       "text": "I recommend: merge PR #812 at d5ec6f5d. Your two wishes: the hold banners are gone, and a held programme has Start where Hold was, also on the phone. Review and required checks are green; the pictures look right. Not pressed on a real board yet: I do that after the install. It can go before #808 (0135/C, Speed, forecast and places), which then takes main in."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-25T16:49:43.597Z",
+      "by": "coordinator",
+      "text": "main with #811 (0199, The user's answer reaches the PM even when the braid is on hold) was merged into the branch, so the head moved from d5ec6f5d to 5789ec19; handed over again once CI and the re-check are done"
     }
   ]
 }
