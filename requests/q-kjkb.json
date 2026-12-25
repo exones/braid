@@ -1,0 +1,19 @@
+{
+  "code": "q-kjkb",
+  "item": "0200",
+  "kind": "question",
+  "text": "CI on #812 (0200, A programme's hold shows on its card) after main was merged in; the Windows job took an hour last time",
+  "words": "yellow puppy",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
+  "to": "self",
+  "doneWhen": "time:2026-12-25T17:39:48.574Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T16:49:49.596Z",
+      "by": "coordinator"
+    }
+  ]
+}
