@@ -107,6 +107,7 @@ rows:
   - P94 | 0198 | braid runs in a project that pins an older Node | done
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | planned
   - P96 | 0200 | A programme's hold shows on its card, not above the board | planned
+  - P97 | 0201 | The usage figures can be trusted | backlog
 queue:
   - 0199 2026-12-25T13:28:54.648Z
   - 0200 2026-12-25T13:41:44.040Z
@@ -1375,3 +1376,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 14:40: the user, about programmes: "I think hold button should be replaced with start one when it's on hold". Into 0200's brief: one button in one place, Hold on a running programme, Start on a held one. Earlier, on sfil-v5's coordination ratio of 2.32x (7 days): "we are still very high on coordination", a research in a separate agent (outside practice, a look at that PM); its report goes to the user before anything is planned.
 - 2026-12-25 14:50: the user on the metrics: "Reviewers are an integral part of work. As well as researchers and other threads including fast lanes": the coordination ratio is to be PM + coordinators over all other roles (today: over workers only). Over 7 days that gives about 1.0 for sfil-v5 (shown 2.32) and 0.64 here. Also "Propose fixes to measurements etc if something pops up": the research agent proposes, nothing is built before the user has seen the list. Seen: all programmes add up to 176% of the weekly window over 7 days, about 122% looks possible.
 - 2026-12-25 14:54: 0097's final PR #809 handed over (bright-rabbit-dkxb) at 47b587c3, only records changed since the live check at 78cf60d6, CI green: forwarded to the user with a recommendation to merge. The coordination research is done (report in the PM's local artifacts): the totals are right, the programme tags and the ratio are not; with the user's definition and right tags the other programme is at 0.72, this one at 0.66 (shown 2.35 and 1.10). The hectic days don't explain it. Two questions to the user: one braid for the measuring (8 fixes), and the savings in coordination into 0196 with fresh PM sessions at 250k.
+- 2026-12-25 14:55: the user on the measuring (shiny-parrot-6o7i): A, one new braid, right after 0200. P97 · 0201 (The usage figures can be trusted), outline with the eight fixes.
