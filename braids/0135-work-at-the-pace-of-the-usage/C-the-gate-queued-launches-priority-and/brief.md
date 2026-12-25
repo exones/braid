@@ -81,19 +81,19 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
 
 ## Completion
 
-- [ ] Speed and forecast come from the step times, as a range, and match hand-worked cases
+- [x] Speed and forecast come from the step times, as a range, and match hand-worked cases
   Proof: unit tests with worked numbers: two steps and more, one, none, a stop after the last step, a reset, a drop, a gap of 6 hours without readings; the token tables are not read by this code.
-- [ ] The rule changes places only as in the table
+- [x] The rule changes places only as in the table
   Proof: tests per row and per limit: exactly at 95 and 90, less than 4 hours, places standing free, `min` and `max`, a stale reading, a reset, a restart with the count still 0, a limit pause.
-- [ ] A place is one story or strand, whatever agents work on it, over all served projects
+- [x] A place is one story or strand, whatever agents work on it, over all served projects
   Proof: tests: a worker and its reviewer (1), CI running with no agent (1), a PR waiting only for the user (0), the same number in two projects (2), a held item and one back in the line (0).
-- [ ] The board refreshes an old reading by itself with the read-only sign-in, and the token appears nowhere
+- [x] The board refreshes an old reading by itself with the read-only sign-in, and the token appears nowhere
   Proof: tests against a fake T3: success, refusal, no answer, a non-loopback address (no request); the token string is in no output, log row, error or file. Trying it on the real T3 is the PM's live check, not the worker's.
-- [ ] The panel matches the approved mockups with the wording above, and `braid pace` says the same
+- [x] The panel matches the approved mockups with the wording above, and `braid pace` says the same
   Proof: screenshots of the five states from the demo, desktop and 390 px; a test that the old words are gone from the page and the command.
 - [ ] A `pace.json` written by today's version loads with its mode, and its old `aim` is not misread
   Proof: a test with a real old file's content; the file is not rewritten when it can't be read.
-- [ ] Launches print nothing about the pace and never wait
+- [x] Launches print nothing about the pace and never wait
   Proof: launch tests with the mode `on` and no free place.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
