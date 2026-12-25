@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-25T19:15:01.886Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T19:29:58.101Z",
+      "by": "pm",
+      "text": "I recommend A: merge PR #808 at 0ab70397. Live check passed: the count of places is 4 on the real data (it was 21), \"Read again\" and the header's refresh show the new reading at once, a held programme shows its hold and Start on its card, also on the phone, and a copy of the trace database converts with nothing lost. Known gaps, harmless while nothing waits: a worker on another computer, or a coordinator's own subagent, counts only once its PR is open or its launch is recorded. They get settled in 0135 before anything waits for a place."
     }
   ]
 }
