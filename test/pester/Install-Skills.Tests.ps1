@@ -816,16 +816,16 @@ Get-Content -LiteralPath $list -Raw | ConvertFrom-Json | Where-Object { $gone -n
         Test-Path -LiteralPath $script:TargetA | Should -BeFalse
       }
 
-      It 'removes a launcher link to <Name> and does not write through it' -Skip:$IsWindows -ForEach @(
-        @{ Name = 'volta-shim'; Text = 'the program of Volta' }
-        @{ Name = 'another-program'; Text = 'volta run of another program' }
+      It 'removes a launcher link to <ProgramName> and does not write through it' -Skip:$IsWindows -ForEach @(
+        @{ ProgramName = 'volta-shim'; ProgramText = 'the program of Volta' }
+        @{ ProgramName = 'another-program'; ProgramText = 'volta run of another program' }
       ) {
-        $program = Join-Path $script:Bin $Name
-        Set-Content -LiteralPath $program -Value $Text
+        $program = Join-Path $script:Bin $ProgramName
+        Set-Content -LiteralPath $program -Value $ProgramText
         New-Item -ItemType SymbolicLink -Path $script:Shim -Target $program | Out-Null
         $result = Invoke-Install -Cli -Extra $script:VoltaArguments
         $result.Code | Should -Be 0 -Because $result.Text
-        (Get-Content -LiteralPath $program -Raw).Trim() | Should -Be $Text
+        (Get-Content -LiteralPath $program -Raw).Trim() | Should -Be $ProgramText
         Test-Launcher
       }
     }
