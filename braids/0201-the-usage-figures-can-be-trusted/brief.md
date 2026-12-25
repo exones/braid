@@ -1,10 +1,10 @@
 ---
 id: '0201'
 title: "The usage figures can be trusted"
-status: Backlog
+status: Planned
 labels: ["kind:goal"]
 dependencies: []
-related: ["0135", "0200", "0132", "0140", "0141"]
+related: ['0135', '0200', '0132', '0140', '0141']
 delivery: epic
 ---
 
