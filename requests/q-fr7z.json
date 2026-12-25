@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-25T15:46:38.967Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T17:18:56.805Z",
+      "by": "user",
+      "text": "A. (In chat: \"Brown donkey A. But it also means that coordinators will ask me questions directly and not relay via PM, right? This is fine for me, just asking.\")"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T17:18:56.807Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
