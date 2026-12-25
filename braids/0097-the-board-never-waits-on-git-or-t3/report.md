@@ -43,7 +43,7 @@ Already in `main` through early PRs: 0097/A, B, C, H, I, J, L, M, N, O and R. Ne
 
 Decisions: D0097.1 to D0097.7 in `docs/decisions.md`; the user's and the PM's answers are listed by `braid decisions 0097`.
 For later items: none new here; each strand's gaps are leftovers in the inbox.
-Needs the user: 
+Needs the user:
 - `process`: a test file was deleted, see "Tests deleted"; the merge covers it.
 - The merge of the final PR into `main`.
 
