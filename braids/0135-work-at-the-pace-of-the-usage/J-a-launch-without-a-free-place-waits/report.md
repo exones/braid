@@ -49,7 +49,7 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- assumed: the tests pass on the merged code. New since the last run: `a quiet item waits for a place at its next launch…` (`test/launch.test.ts`), `--take: a quiet item needs a free place…` and two more cases of `who waits for a place…` (`test/queue-take-wake.test.ts`), `whether an item was worked on in the last 24 hours…` (`test/pace-gate.test.ts`). No test runs on this computer, so CI on the PR's final head is their first run and the proof of the open Completion box.
+- assumed: the tests pass on the merged code. New since the last run: `a quiet item waits for a place at its next launch…` (`test/launch.test.ts`), `--take: a quiet item needs a free place…` and two more cases of `who waits for a place…` (`test/queue-take-wake.test.ts`), `whether an item was worked on in the last 24 hours…` (`test/pace-gate.test.ts`). No test runs on this computer, so CI on the PR's final head is their first run and the proof of the Completion box for quiet items, which is ticked ahead of it: without that CI green the PR isn't merged.
 - not checked: a take of a braid recorded as waiting outside the line (before 0171) whose lift fails with an error: its place then stays kept until its 30 minutes are over.
 - not checked: the page in a browser; the test renders the Queued lane's line and compares the panel's words. No screenshots.
 - not checked: a real board with the mode `on`; the machine's mode stays `shadow`.

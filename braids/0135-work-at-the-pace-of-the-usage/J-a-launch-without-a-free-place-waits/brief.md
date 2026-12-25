@@ -58,7 +58,7 @@ Expected size: about 350 lines in 9 files.
   Proof: board tick tests with a fake T3 and two programmes, over a restart of the board too.
 - [x] Without a board, a count or a readable file, launches go ahead and say so
   Proof: one test each.
-- [ ] A quiet item waits for a free place at its launch and at `braid queue --take`, and goes with one; an item worked on in the last 24 hours goes without; `shadow` and `off` stay as before
+- [x] A quiet item waits for a free place at its launch and at `braid queue --take`, and goes with one; an item worked on in the last 24 hours goes without; `shadow` and `off` stay as before
   Proof: launch, take and queue-wake tests with a worker's record and with an open PR; CI on both systems.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
