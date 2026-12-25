@@ -11,7 +11,9 @@ import { knowsHeads, recordsFor, sendGo } from "./holding.js";
 import { readPlansSync } from "./plans.js";
 import type { BoardData } from "./model.js";
 import type { GhRunner } from "./github.js";
-import { readT3, runT3, type T3, type T3Runner } from "./t3.js";
+import { runT3, type T3, type T3Runner } from "./t3.js";
+import type { SignIn } from "../t3/live.js";
+import { defaultSignIn, readSnapshot } from "../t3/read.js";
 
 /**
  * The hold of its own that a board move can lift, or null: not held, or held only by a switch (its programme's hold, Hold all), which the
@@ -84,7 +86,7 @@ export async function backlogFromHeld(root: string, braid: string, thread: strin
 const failedNote = (n: number): string => (n === 0 ? "" : ` · ${n} thread${n === 1 ? "" : "s"} could not be told`);
 
 /** `braid backlog <id>`: a held braid goes through `backlogFromHeld` (release, out of the line, backlog), every other item as before. */
-export async function backlogAny(root: string, args: readonly string[], o: { readonly t3?: T3Runner; readonly gh?: GhRunner } = {}): Promise<{ stdout: string; stderr: string }> {
+export async function backlogAny(root: string, args: readonly string[], o: { readonly t3?: T3Runner; readonly gh?: GhRunner; readonly signIn?: SignIn | null } = {}): Promise<{ stdout: string; stderr: string }> {
   // Parsed as `backlogCommand` parses, so both forms of `--thread` are taken; what it would refuse is left to it.
   const { positionals, values } = parse("braid backlog", args, { thread: { type: "string" } });
   const thread = str(values, "thread") ?? null;
@@ -93,7 +95,8 @@ export async function backlogAny(root: string, args: readonly string[], o: { rea
     return backlogCommand(root, args, o.gh === undefined ? {} : { gh: o.gh });
   }
   const run = o.t3 ?? runT3;
-  const t3 = await readT3(root, { run });
+  // Over the sign-in first, as the other commands read (0097/A); a test with its own runner has none.
+  const t3 = await readSnapshot(root, { run, signIn: defaultSignIn(o.signIn, o.t3) });
   const text = await backlogFromHeld(root, id, thread, null, { t3: run, snapshot: t3.status.state === "ok" ? t3 : undefined, data: null, gh: o.gh });
   return { stdout: `${text}\n`, stderr: "" };
 }

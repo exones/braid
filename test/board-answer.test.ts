@@ -56,7 +56,8 @@ test("an option letter records that option as the user's answer and wakes the as
   const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--option", "Half-up", "--option", "Banker's rounding", "--thread", ASKER], w.opts));
   const s = sender();
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ project: "proj", handle: nameOf(w.root, code), text: "b" });
-  assert.deepEqual([out.ok, out.id, out.answer, out.woken, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
+  assert.deepEqual([out.ok, out.id, out.answer, out.telling, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
+  await Board.pageWakes();
   const r = recordOf(w.root, code);
   assert.equal(r.state, "answered");
   assert.deepEqual([Rec.closing(r).event, Rec.closing(r).by, Rec.closing(r).text], ["answered", "user", "B. Banker's rounding"]);
@@ -72,6 +73,7 @@ test("one line of free text is recorded as it is, by the user, as `braid answer`
   const s = sender();
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ project: "proj", handle: code, text: "  Tomorrow, after the review  " });
   assert.equal(out.answer, "Tomorrow, after the review");
+  await Board.pageWakes();
   const e = Rec.closing(recordOf(w.root, code));
   assert.deepEqual([e.event, e.by, e.text], ["answered", "user", "Tomorrow, after the review"]);
   assert.equal(s.sent.length, 1);
@@ -104,8 +106,9 @@ test("the user's answer from the board wakes the asker whoever the request was f
   const s = sender();
   s.failNext(1);
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ handle: code, text: "Yes" });
-  assert.deepEqual([out.woken, recordOf(w.root, code).state], [false, "answered"]);
-  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
+  assert.deepEqual([out.telling, recordOf(w.root, code).state], [true, "answered"]);
+  await Board.pageWakes();
+  assert.equal(Rec.owed(recordOf(w.root, code), "asker").failed.reason, "send failed");
   assert.equal(Rec.answerWoken(recordOf(w.root, code)), false);
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good() }, NOW, warn);
@@ -153,7 +156,8 @@ test("an answer reads no thread list: the board's last read gives the asker's st
   assert.deepEqual(calls, ["thread show archived-child-0000"]);
   await src.t3();
   const listed = await answer("0002", ASKER);
-  assert.equal(listed.woken, true);
+  assert.equal(listed.telling, true);
+  await Board.pageWakes();
   assert.deepEqual(calls, [`thread send ${ASKER}`], "the last read names the thread: no show");
 });
 
@@ -202,6 +206,7 @@ test("the answer action needs the run's token on the local listener and the page
     assert.match(JSON.parse(again.text).error, /already answered by the user/);
     const elsewhere = await call(local, path, { "x-braid-token": started.token }, JSON.stringify({ project: "mail", handle: second, text: "x" }));
     assert.equal(elsewhere.status, 400, "a project the board doesn't serve");
+    await Board.pageWakes();
     assert.equal(s.sent.length, 2);
   } finally {
     await started.close();

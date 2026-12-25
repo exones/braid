@@ -1,6 +1,7 @@
 // A short-lived cache of `gh pr list` answers in `.braid/github-cache.json` (0152/E), for the read commands only.
 // A reader opts in with a maximum age; a command that decides anything (accept, merges, launch, clean, answering a
 // wait) never passes one, so it always reads GitHub. Losing or corrupting the file only costs one fresh read.
+import { tmpOf } from "../braids/tmp.js";
 import { renameRetry } from "../braids/state.js";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -107,7 +108,7 @@ function store(file: string, entries: Store, create = true): void {
     if (!existsSync(ignore)) {
       writeFileSync(ignore, "*\n");
     }
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = tmpOf(file);
     writeFileSync(tmp, JSON.stringify(entries), "utf8");
     try {
       renameRetry(tmp, file);

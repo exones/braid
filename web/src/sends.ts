@@ -85,10 +85,11 @@ export async function submit(project: string, handle: string, press: string, lab
   put(base);
   try {
     const reply = press === "ack" || press === "dismiss" ? await closeRequest(project, handle, press) : await answerRequest(project, handle, text ?? press);
-    const told = press !== "ack" && reply.woken === false ? `Recorded; the asking thread isn't ${press === "dismiss" ? "told" : "woken"} yet: ${reply.wake ?? "unknown"}` : null;
+    const telling = reply.telling === true;
+    const told = telling ? "Telling the asking thread." : press !== "ack" && reply.woken === false ? `Recorded; the asking thread isn't ${press === "dismiss" ? "told" : "woken"} yet: ${reply.wake ?? "unknown"}` : null;
     const note = [told, reply.warning ?? null].filter((n) => n !== null).join(" ");
     alive.delete(key);
-    put({ ...base, phase: "sent", note: note === "" ? null : note });
+    put({ ...base, phase: "sent", note: note === "" ? null : note, ...(telling ? { telling } : {}) });
     return true;
   } catch (e) {
     alive.delete(key);

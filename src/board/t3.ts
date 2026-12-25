@@ -360,6 +360,11 @@ export function askNext(root: string, number: string): void {
   wanted.set(`${root}\0${number}`, null);
 }
 
+/** The braids `askNext` named in this thread that no read has taken yet: an action run in a thread hands them to the board's (src/board/action-thread.ts). */
+export function askedBraids(): string[] {
+  return [...wanted].filter(([, until]) => until === null).map(([key]) => key.split("\0")[1] ?? "");
+}
+
 /** The braids of `root` that `askNext` named for this read. */
 function wantedNow(root: string, now: number): ReadonlySet<string> {
   const out = new Set<string>();

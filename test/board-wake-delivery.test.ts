@@ -54,7 +54,12 @@ function setup() {
   };
   /** `braid answer`, as run in `thread` (default: a terminal, no thread). */
   const answer = (args: string[], thread?: string) => Cmd.answerCommand(w.root, w.root, args, { ...w.opts, env: thread === undefined ? {} : { T3CODE_THREAD_ID: thread } });
-  const press = (body: object) => Board.answerAction(() => new Map(), w.root, t3)(body);
+  /** An answer from the page, with the sends it starts after its reply ended. */
+  const press = async (body: object) => {
+    const out = await Board.answerAction(() => new Map(), w.root, t3)(body);
+    await Board.pageWakes();
+    return out;
+  };
   const run = (at = new Date(), g = good()) => waker(t3)({ root: w.root, good: g }, at, () => {});
   const record = (code: string): any => Rec.loadRecord(w.root).requests.find((r: any) => r.code === code);
   const name = (code: string): string => Rec.handleOf(record(code));
@@ -68,7 +73,7 @@ test("forwarded, then answered on the board: one wake to the asker and one to th
   const code = f.forwarded();
   const out = await f.press({ handle: code, text: "Half-up." });
   await f.run();
-  assert.deepEqual([out.woken, out.wake], [true, null]);
+  assert.deepEqual([out.telling, out.wake], [true, null]);
   assert.deepEqual(f.threads(), [ASKER, PM]);
   assert.equal(f.sent[1]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} has it too)`);
   assert.ok(Rec.answerWoken(f.record(code)) && Rec.answerWoken(f.record(code), "follower"));
@@ -128,8 +133,8 @@ test("a failed send is recorded once with its reason, tried again for a day by a
   const code = f.ask("0002");
   f.failNext(3);
   const out = await f.press({ handle: code, text: "Yes" });
-  assert.equal(out.woken, false);
-  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
+  assert.equal(out.telling, true);
+  assert.deepEqual(f.reasons(code), ["send failed"]);
   await f.run(later(3600_000));
   assert.deepEqual(f.reasons(code), ["send failed"], "the same cause is written once");
   f.failNext(0);
@@ -222,6 +227,7 @@ test("a timed-out send, and one that fails with paths in its words, record only 
     process.stderr.write = ((line: string) => (logged.push(String(line)), true)) as typeof process.stderr.write;
     try {
       await Board.answerAction(() => new Map(), f.w.root, () => Promise.resolve(result))({ handle: code, text: "Yes" });
+      await Board.pageWakes();
     } finally {
       process.stderr.write = write;
     }

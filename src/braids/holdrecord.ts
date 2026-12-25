@@ -348,6 +348,13 @@ export async function primeHolds(root: string): Promise<void> {
   }
 }
 
+/** After a thread of this process wrote the record (src/board/action-thread.ts): a board's kept holds are read again. Unprimed, every read asks Git already. */
+export async function refreshHolds(root: string): Promise<void> {
+  if (cache.get(root)?.primed === true) {
+    await primeHolds(root);
+  }
+}
+
 /** After this process wrote the holds: what it now knows they are (a primed board reads them at once; others read Git again). */
 export function noteHolds(root: string, read: HoldsRead): void {
   const cached = cache.get(root);
