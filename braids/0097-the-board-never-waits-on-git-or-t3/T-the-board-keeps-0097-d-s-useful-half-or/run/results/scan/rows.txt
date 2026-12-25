@@ -1,0 +1,32 @@
+
+A1: loop p50 per minute, median 8 ms; p99 per minute 106 186 95 80 104 87 78 84 72 68 83 80 79 101 93
+  /: p50 7, p90 69, p99 380 ms; over 100 ms 30 of 444
+  /api/projects: p50 10, p90 74, p99 380 ms; over 100 ms 33 of 444
+  /api/all: p50 19, p90 90, p99 480 ms; over 100 ms 40 of 444
+  /api/metrics: p50 21, p90 125, p99 509 ms; over 100 ms 52 of 444
+  gates finished: 1011 s, 1011 s, 1012 s
+  refreshes of alpha 38, median ms: github 1825, t3 14638, braids 733, plans 262, signals 1119, done dates 277, inbox 277, board 41
+
+B1: loop p50 per minute, median 7 ms; p99 per minute 90 92 70 75 83 70 66 80 70 72 58 75 77 78 77
+  /: p50 5, p90 57, p99 310 ms; over 100 ms 24 of 445
+  /api/projects: p50 7, p90 57, p99 311 ms; over 100 ms 25 of 445
+  /api/all: p50 14, p90 74, p99 330 ms; over 100 ms 30 of 445
+  /api/metrics: p50 13, p90 70, p99 330 ms; over 100 ms 29 of 445
+  gates finished: 965 s, 966 s, 975 s
+  refreshes of alpha 39, median ms: github 1820, t3 15232, braids 734, plans 268, signals 1088, done dates 263, inbox 257, board 52
+
+A2: loop p50 per minute, median 8 ms; p99 per minute 91 91 107 68 88 86 89 81 90 148 115 70 92 75 73
+  /: p50 6, p90 53, p99 467 ms; over 100 ms 22 of 444
+  /api/projects: p50 10, p90 61, p99 469 ms; over 100 ms 24 of 444
+  /api/all: p50 19, p90 83, p99 594 ms; over 100 ms 35 of 444
+  /api/metrics: p50 20, p90 94, p99 595 ms; over 100 ms 38 of 444
+  gates finished: 1005 s, 1007 s, 1012 s
+  refreshes of alpha 38, median ms: github 1806, t3 15213, braids 607, plans 273, signals 1150, done dates 288, inbox 250, board 42
+
+B2: loop p50 per minute, median 7 ms; p99 per minute 78 77 93 69 67 91 87 92 77 69 64 76 73 73 75
+  /: p50 5, p90 50, p99 376 ms; over 100 ms 24 of 445
+  /api/projects: p50 7, p90 56, p99 372 ms; over 100 ms 27 of 445
+  /api/all: p50 14, p90 71, p99 376 ms; over 100 ms 36 of 445
+  /api/metrics: p50 14, p90 77, p99 421 ms; over 100 ms 37 of 445
+  gates finished: 973 s, 975 s, 986 s
+  refreshes of alpha 39, median ms: github 1810, t3 15231, braids 767, plans 260, signals 1052, done dates 266, inbox 267, board 49

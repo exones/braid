@@ -88,7 +88,8 @@ test("the board's answer action acknowledges and dismisses: a dismissal wakes at
   assert.deepEqual([acked.ok, acked.woken, acked.wake], [true, false, null]);
   await assert.rejects(act({ handle: question, close: "ack" }), /only an FYI/);
   const dismissed = await act({ handle: question, close: "dismiss" });
-  assert.deepEqual([dismissed.woken, dismissed.wake], [true, null]);
+  assert.deepEqual([dismissed.telling, dismissed.wake], [true, null]);
+  await Board.pageWakes();
   await assert.rejects(act({ handle: question, close: "dismiss" }), /already withdrawn by the user/);
   await refreshes(w.root, s.t3);
   assert.deepEqual(s.sent.map((x) => x.text), [`Wake: ${nameOf(w.root, question)} dismissed by the user without an answer; if you still need it, ask again with what changed.`]);

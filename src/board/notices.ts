@@ -147,6 +147,8 @@ export interface NoticeOptions {
   /** Delay of the fallback flush for a send made outside a refresh; 0: none (tests call `flush`). */
   readonly flushAfterMs?: number;
   readonly warn?: (line: string) => void;
+  /** The runner of `direct` (a user's click): over the sign-in when signed in (src/board/signed-send.ts); absent: the same as `run`'s. */
+  readonly clicked?: T3Runner;
 }
 
 /** What identifies a notice: its text without a percentage (the resume ask embeds the usage reading, which moves between two refreshes). */
@@ -369,7 +371,7 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
         return QUEUED;
       }
     }
-    const r = await t3(root, args, input, options);
+    const r = await (o.clicked ?? t3)(root, args, input, options);
     if (s !== null && r.error === undefined && r.status === 0) {
       lastSent.set(s.thread, clock().getTime());
       missing.delete(s.thread);

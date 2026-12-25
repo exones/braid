@@ -3,7 +3,7 @@ id: '0097/F'
 title: "Docs: The board never waits on git or t3"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L', '0097/M', '0097/N', '0097/O', '0097/P', '0097/Q', '0097/R']
+dependencies: ['0097/A', '0097/B', '0097/C', '0097/D', '0097/E', '0097/G', '0097/H', '0097/I', '0097/J', '0097/K', '0097/L', '0097/M', '0097/N', '0097/O', '0097/P', '0097/Q', '0097/R', '0097/S', '0097/T', '0097/U']
 order: 60
 ---
 
@@ -37,11 +37,17 @@ Expected size: about 80 lines in 5 files.
 
 - Anything a strand left open: it goes to the inbox, not into docs.
 
+## Plan
+
+1. Read every strand's report and compare the braid's docs diff with the code; note what strands already documented.
+2. Fill only the gaps in the Change list, add the two decisions (D0097.6, D0097.7), the roadmap line and the help-text words, drop the two words from the test name.
+3. Type check, `braid check`, report.md, PR into the braid branch.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` that the braid made untrue are updated, and report.md lists each doc checked as updated or unchanged
+- [x] Docs from BRAID.md `docs` that the braid made untrue are updated, and report.md lists each doc checked as updated or unchanged
   Proof: report.md's list, one line per doc in `docs.public` and `docs.internal`.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

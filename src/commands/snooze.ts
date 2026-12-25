@@ -4,7 +4,7 @@
 import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";
 import { handleOf, isWait, loadRecord, loadRecordAsync, programmeOf, REQUESTS, type Request } from "../braids/requests.js";
 import { parseUntil, untilProblem, untilWords } from "../braids/snooze.js";
-import { writeSnooze } from "../braids/snoozes.js";
+import { snoozeOffThread, writeSnooze } from "../braids/snoozes.js";
 import type { Action } from "./board.js";
 import { boardCode, namedCode, programmeBranch } from "./requests.js";
 import { parse, str } from "./edit.js";
@@ -111,7 +111,7 @@ export function snoozeAction(root: string, now: () => Date = () => new Date()): 
       const code = await boardCode(root, handle ?? "", "Snooze");
       target = checked((await loadRecordAsync(root)).requests.find((r) => r.code === code), handle ?? "", "Snooze");
     }
-    const w = writeSnooze(root, "slug" in target ? `pm/${target.slug}` : target.code, until, at.toISOString(), "board");
+    const w = await snoozeOffThread({ told: false, args: [root, "slug" in target ? `pm/${target.slug}` : target.code, until, at.toISOString(), "board"] });
     return { ok: true, of: "slug" in target ? `pm/${target.slug}` : target.handle, until, warning: w.warning };
   };
 }

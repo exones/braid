@@ -631,7 +631,7 @@ test("a signed-in read that runs out of time says how many pages and rows it got
   assert.match(said.join(), /^no answer within 0\.5 s; got \d+ list pages, \d+ of \d+ rows$/);
 });
 
-test("the board's list of settled threads, which is only shown, is taken as it came though its total changes on every read", async () => {
+test("the board's list of settled threads is taken as it came though its total changes on every read", async () => {
   const w = world();
   // The braid's coordinator is the oldest of 30 settled threads, so on the list's second page.
   const threads = [thread("coord", "🧵 proj 0001 coordinator: x", 0, { settled: true }), ...Array.from({ length: 29 }, (_, i) => thread(`old-${i}`, "x", 1 + i, { settled: true }))];
