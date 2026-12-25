@@ -198,7 +198,7 @@ jobs:
             head -n 5 "$RUNNER_TEMP/out"
             exit 0
           fi
-          expected="braid needs Node.js 24 (24.22.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download"
+          expected="braid needs Node.js 24 (24.22.0 or newer) or 26 (26.13.0 or newer); this is $(node --version). Get it from https://nodejs.org/en/download. A version manager (Volta, nvm, fnm) may have picked the version this project pins."
           failed=0
           for command in --version list board; do
             code=0

@@ -40,6 +40,6 @@ const manifest = JSON.parse(readFileSync(fileURLToPath(new URL("../package.json"
   engines: { node: string };
 };
 if (!satisfies(process.version, manifest.engines.node)) {
-  writeSync(2, `braid needs Node.js ${inWords(manifest.engines.node)}; this is ${process.version}. Get it from https://nodejs.org/en/download\n`);
+  writeSync(2, `braid needs Node.js ${inWords(manifest.engines.node)}; this is ${process.version}. Get it from https://nodejs.org/en/download. A version manager (Volta, nvm, fnm) may have picked the version this project pins.\n`);
   process.exit(1);
 }
