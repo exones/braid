@@ -1,0 +1,25 @@
+{
+  "code": "q-u58h",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Put the savings in coordination into 0196, and fresh PM sessions at 250k?",
+  "context": "Project braid, programme autonomous-dev-machine. PMs and coordinators use about 40% of all usage. A study of one programme found that most of the PM's part is re-reading a very large context in many small turns, and that in a sample half the turns only passed something on or acknowledged it.\nProposed for 0196 (No PM or coordinator thread is swamped with messages, in the line): news wakes nobody, and one event gives one message (saves about 5 to 8% of coordination); one command from a green PR to a merged strand, and the regular look round by the board or a small helper (5 to 6%); messages that can wait are collected for an idle coordinator (about 4%). Beside it: a PM starts a fresh session at about 250 thousand tokens of context (6 to 7%), and small work goes to the fast lane or into a running braid (about 4%).\nThe savings are estimates and overlap: together about 20 to 25%. Risks: a problem is noticed later, some knowledge is lost at a fresh start, a merge command must keep today's checks.\nWhat the answer unblocks: the plan of 0196. Changes to skill texts come to you as a merge of their own.",
+  "options": [
+    "A: yes, widen 0196 with them (recommended)",
+    "B: only the PM's fresh session at 250k",
+    "C: change nothing until the measuring is fixed"
+  ],
+  "words": "soft penguin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T13:54:08.361Z",
+      "by": "pm"
+    }
+  ]
+}
