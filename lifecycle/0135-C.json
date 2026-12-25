@@ -6,6 +6,20 @@
       "at": "2026-12-25T09:00:39.738Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/C-the-gate-queued-launches-priority-and"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T12:39:49.938Z",
+      "head": "ea1b24f84183de39c18bf0a48f4de137cca4bc3f",
+      "review": "https://github.com/exones/braid/pull/805#issuecomment-8063682894",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-25T12:39:50.876Z",
+      "pr": 805,
+      "merge": "4152972565a0dc159d6aad7cce000de6b7549bbb",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
