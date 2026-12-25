@@ -1,0 +1,25 @@
+{
+  "code": "q-6f0d",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Fewer messages between agents: how far do we go?",
+  "context": "Project braid, programme autonomous-dev-machine. You asked for a deeper write-up on which messages between PM, coordinators, workers and the board are needed, against the guidance of 2026.\nResult over 7 days in two programmes: about 43% of what coordinators send a PM is news or thanks that asks for nothing (33 to 53%); a coordinator reports 68 to 88% of merged strands to the PM, because the braid skill tells it to, and the PM mostly does nothing with it. Messages from the PM to coordinators cost about twice as much as the other way; about 30% are broadcasts or thanks.\nProposed rule: a message is sent only if it changes what the receiver does next; everything else stands on the board, and the board's code watches for silence. Coordinators name shared files on the board when a strand starts, because twice such news showed that two braids changed the same files.\nExpected: 5 to 9% less use by PMs and coordinators, about a quarter fewer PM wakes, and your answers no longer wait behind news. Risk: an overlap is seen later; two such misses in the trial bring the message back.\nWhat the answer unblocks: the trial, and the plan of 0196 (No PM or coordinator thread is swamped with messages). Skill changes come to you as a merge of their own.",
+  "options": [
+    "A: both directions, a week's trial in this programme from today, then the skills (recommended)",
+    "B: both directions, straight into the skills for every programme",
+    "C: only 0196 as planned: news to the PM wakes nobody"
+  ],
+  "words": "windy helmet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:09:07.137Z",
+      "by": "pm"
+    }
+  ]
+}
