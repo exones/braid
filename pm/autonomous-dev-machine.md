@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#812 (0200) into main; no agent place now: 0202, 0135/K and #808 wait for one; plan of 0203"
+next: "The user on 0202 now or later, pictures (0203), fewer messages, rules for this PC; #808 takes main in"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -106,7 +106,7 @@ rows:
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
   - P94 | 0198 | braid runs in a project that pins an older Node | done
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
-  - P96 | 0200 | A programme's hold shows on its card, not above the board | running
+  - P96 | 0200 | A programme's hold shows on its card, not above the board | done
   - P97 | 0201 | The usage figures can be trusted | queued
   - P98 | 0202 | The question stands above its context, easy to read | planned
   - P99 | 0203 | A request on the board shows its pictures and full text | backlog
@@ -1399,3 +1399,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 19:05: the user: a programme's card "sits in Needs You while there are no requests". Cause: the PM's question about the queued 0196 was opened without --before-start, so the panel folded it under Not active while the card counted it. Asked again as clever-window-vkj8 with --before-start; the board's half (one rule for both) goes into the brief of 0202. T3 Discussions post on message links is out (65794, the user's A). #812: the user said merge; braid accept refused twice because T3 was too slow to read, the sprinter tries again at 19:12 (leftover ghf7). 0202 waits for it.
 - 2026-12-25 19:08: the user puts another programme (a performance programme of the other project) into the pacing: less important than the release programme, "more important than this prograamme". With 2 places in all both are used by those two, so this programme starts nothing new until one is free: 0202 (The question stands above its context) and 0135/K wait. What runs (0135/D, 0200) finishes. PMs told, the pacing script names the order.
 - 2026-12-25 19:12: the plan of P99 · 0203 (A request on the board shows its pictures and full text) read by the PM and forwarded to the user (fancy-river-tncg), because where pictures are kept is stored data and security; recommended A, only on the computer that asked. Its start waits for 0202 and a place.
+- 2026-12-25 19:20: #812 (0200) merged by the user's word as 673ef0d9. Two merge tries failed before because T3 didn't answer: 3,166 thread-list calls in 18 minutes; it ended by itself at 19:06 (leftovers ii1z, fws0, ghf7; the cause isn't settled). Start on a held programme isn't tried live yet: do it at the next install, together with #808.
+- 2026-12-25 19:20: this computer is offboarded from the organisation since 2026-12-23 20:09 (its event log, service and status agree). The temporary rules stay until the user's answer (recommended: lift them carefully, CI keeps the full suites). 0202 waits for the user's answer or a free place.
