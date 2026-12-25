@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-25T11:59:28.961Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T11:59:58.601Z",
+      "by": "pm",
+      "text": "PM recommends A. Both boxes promise a little more than was measured; the code doesn't change. The PM's live check of the final PR counts the git processes of one decision ask in a throwaway clone, so that number becomes a counted one before the merge. A clean with --yes in the large project isn't timed: it would delete there with a braid that isn't merged yet. The final PR shows the old wording and numbers."
     }
   ]
 }
