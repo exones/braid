@@ -1,0 +1,26 @@
+{
+  "code": "q-yw9a",
+  "item": "0135",
+  "kind": "decision",
+  "text": "Merge the early PR #808 into main: speed, forecast and places, measuring only (after the live check)",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). PR #808 into `main`: https://github.com/exones/braid/pull/808, head 0ab70397.\n\n**What this is about:** an early part of the braid, so its numbers can be compared with real use before anything depends on them. It only measures and shows; nothing waits. It holds two strands:\n\n- 0135/C (Speed, forecast and places): how fast the week's usage is really spent, where it stands at the reset, and how many stories or strands fit at once.\n- 0135/L (Only items with recent work take a place): the two fixes asked for by the first live check. Only items with an agent at work, or work in the last 24 hours, are counted, and \"Read again\" shows the new reading at once.\n\n**What changes in stored data at the first start:**\n\n- The trace database goes from version 3 to 4: six new columns, no row changed.\n- The pace file gets new keys and drops the old slots.\n- The way back is a copy of both files from before the install. The first live check tried it and it worked.\n\n**What was checked:**\n\n- The review of everything since the first live check, with `main` and #812 (0200, A programme's hold shows on its card) merged in: nothing blocking.\n- CI is green on this head, on Ubuntu, Windows and macOS.\n\n**What is still to look at live:**\n\n- the count of places, and the items named as quiet;\n- \"Read again\" and the header's refresh;\n- a programme on hold shows its hold on its card, on the phone too, beside the pace panel.\n\n**What your answer unblocks:** the comparison of the forecast with the hand-kept log before the full week that starts on 2026-12-31, and bringing `main` into the braid's branch for 0135/K (One order over Working and Queued).",
+  "options": [
+    "Merge it (the PM merges)",
+    "Change something first",
+    "Leave it open for now"
+  ],
+  "words": "gentle cactus",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T19:15:01.886Z",
+      "by": "coordinator"
+    }
+  ]
+}
