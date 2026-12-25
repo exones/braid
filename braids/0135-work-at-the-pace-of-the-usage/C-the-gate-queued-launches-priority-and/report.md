@@ -5,7 +5,7 @@
 braid measures how fast a provider's usage is really spent, forecasts where it stands at the reset, and derives the number of places (stories or strands worked on at once) that fit. It only measures and shows: nothing waits (0135/J).
 
 - **Speed and forecast** (`src/pace/speed.ts`): a range from the times the used percent stepped; kept in `pace.json` as runs of one whole percent, so it works with tracing off and after a restart.
-- **The rule and the places** (`places.ts`, `taken.ts`, `tick.ts`): as the brief's table. The count reads the acting board's own snapshots of every served project; with one unread, the places stay and the panel says the count may be low.
+- **The rule and the places** (`places.ts`, `taken.ts`, `tick.ts`): as the brief's table. The count reads the acting board's own snapshots of every served project; with one unread, the places stay and the panel says the count may be low. The first number counts as a change: the 4 hours and the measuring start with it, also when the first count came late.
 - **A fresh reading** (`refresh.ts`): the acting board asks the T3 on this machine when a reading is older than 15 minutes; "Read again" asks at once (the board's action `pace-read`).
 - **The panel, the chips, `braid pace` and its log** follow the approved mockups, with "95% reached …" and "Only measuring: nothing waits today".
 - **Gone:** slots, gap, bands, reservations, verdicts at launch, "waiting for a slot" (cards, pill, demo data). `braid launch` neither prints nor writes anything about the pace.
@@ -32,7 +32,7 @@ The user decided on 2026-12-24 and 2026-12-25 that the only question is whether 
 | Too fast, no fresh reading, room left | [199](../../../docs/design/board-screenshots/199-pace-panel-too-fast-stale-and-room.png) |
 | 390 px wide | [200](../../../docs/design/board-screenshots/200-pace-panel-phone.png) |
 
-One difference from the mockups: in a real panel the forecast disappears for 4 hours after a change of places ("Speed not known yet"), and the log line keeps the numbers the change was made on; the demo draws the moment of the change, as the mockups do.
+One difference from the mockups: in a real panel the forecast disappears for 4 hours after the first number and after each change of places ("Speed not known yet"), and the log line keeps the numbers the change was made on; the demo draws the moment of the change, as the mockups do.
 
 ## Docs
 
@@ -59,7 +59,7 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- assumed: the tests pass. None was run here (the project's rule); CI's `verify` on Windows and Ubuntu is their proof and had not finished when this was written. The Completion boxes proved only by tests are therefore not ticked.
+- assumed: the tests pass. None was run here (the project's rule); CI's `verify` on Windows and Ubuntu is their proof and had not finished on this code when this was written. On the head before the review round `verify (ubuntu-latest)` failed 2 of 3,026 tests, both faults of the tests (a name that held the word "pace", a fixed schema number); both are corrected. The Completion boxes proved only by tests are therefore not ticked.
 - not checked: asking the real T3. Its answers are faked in the tests; the real call is the PM's live check. That includes whether the short sign-ins (label `braid-pace`, 5 minutes, one per asking) leave expired entries in T3's list of sessions.
 - not checked: the panel on a phone with a provider that has no cache file. The fix (long words break) is covered by a test of the markup, and the demo has no such provider.
 - not checked: a real `pace.json` and trace database of this machine; the tests use an old file's content and databases of versions 1 to 3.

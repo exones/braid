@@ -89,7 +89,7 @@ export interface PacedWindow {
 export function pacedWindows(state: ProviderState, reading: PaceReading, settings: PaceSettings, now: Date): PacedWindow[] {
   const at = reading.checkedAt === null ? Number.NaN : Date.parse(reading.checkedAt);
   const ms = now.getTime();
-  const after = state.change === null || state.change.from === null ? null : Math.min(ms, Date.parse(state.change.at));
+  const after = state.change === null ? null : Math.min(ms, Date.parse(state.change.at));
   return reading.windows.map((window) => {
     const was = state.windows[window.id];
     const { measure, event } = addReading(was, { used: window.usedPercent, resetsAt: window.resetsAt === null ? null : Date.parse(window.resetsAt), at }, ms);

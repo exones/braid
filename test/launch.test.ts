@@ -467,7 +467,7 @@ test("with the pace on and no free place (0135/C) a launch prints nothing about 
   // The same input, but for the branch's commit, which each repository has its own of.
   const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
   assert.deepEqual(strip(out.json), strip(plain.json));
-  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/pace", worktreePath: "C:/t3/wt-pace", pendingRequestCount: 0 } }));
+  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/one", worktreePath: "C:/t3/wt-one", pendingRequestCount: 0 } }));
   const child = await launchCommand(paced.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
   assert.doesNotMatch(child.stdout + child.stderr, /pace/);
   assert.equal(readFileSync(join(h, "pace.json"), "utf8"), file);

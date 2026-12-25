@@ -143,6 +143,29 @@ test("the first number waits until every served project was read", () => {
   assert.equal(everix(home).places, 2);
 });
 
+test("a late first number waits its hours too, though the readings already cover them, and the speed is measured from it", () => {
+  const dirs = setup();
+  const [home, caches, root] = dirs;
+  traced(home);
+  const fast = (h: number): number => 10 + 2 * h;
+  const items = ["0001", "0002", "0003"];
+  // Six hours of readings while another project of the board can't be read: no number yet.
+  for (let i = 0; i <= 90; i++) {
+    const h = i / 15;
+    cacheAt(caches, h, Math.floor(fast(h) + 1e-6));
+    T.paceTick([{ name: "shop", root, good: busy(h, ...items) }], new Date(at(h)), () => true, { home, caches, served: [{ name: "shop" }, { name: "api" }] });
+  }
+  assert.equal(everix(home).places, null);
+  assert.ok(everix(home).windows.seven_day.runs.length > 10, "the readings are kept meanwhile");
+  runFor(dirs, 6.1, 10, fast, items);
+  assert.deepEqual([everix(home).places, everix(home).change.why, everix(home).change.at], [3, "start", iso(6.1)]);
+  assert.deepEqual(events(home), ["start"]);
+  runFor(dirs, 10.1, 10.4, fast, items);
+  const p = everix(home);
+  assert.deepEqual([p.places, p.change.from, p.change.why], [2, 3, "fewer"]);
+  assert.ok(Date.parse(p.change.at) >= at(10), p.change.at);
+});
+
 test("the same number in two projects takes two places, one project listed twice takes one", () => {
   const [one, two] = [project("one"), project("two")];
   const list = [{ name: "one", root: one, good: busy(0, "0001") }, { name: "two", root: two, good: busy(0, "0001") }, { name: "again", root: one, good: busy(0, "0001") }];

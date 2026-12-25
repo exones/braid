@@ -172,14 +172,14 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   const kept = now - LOOK_BACK_HOURS * 3_600_000;
   const full = wasFull ? addSpan(was.full, [lastCount, now], kept) : was.full.filter((s) => s[1] >= kept && s[0] <= now);
   const long = input.windows.filter((w) => w.long);
-  // A change in the future (the clock was set back) counts as made now.
+  // The first number counts as a change too: the wait and the measuring start with it. One in the future (the clock was set back) counts as made now.
   const change = was.change !== null && Date.parse(was.change.at) > now ? { ...was.change, at: iso } : was.change;
   const shares = long.filter((w) => w.speed.low !== null).map((w) => shareOf(full, w.speed.since, w.speed.until));
   const made = decide(
     {
       places: was.places,
       taken: input.unread.length > 0 ? null : input.taken.length,
-      changedAt: change === null || change.from === null ? null : Date.parse(change.at),
+      changedAt: change === null ? null : Date.parse(change.at),
       now,
       paused: input.paused,
       fresh: input.reading.fresh,
