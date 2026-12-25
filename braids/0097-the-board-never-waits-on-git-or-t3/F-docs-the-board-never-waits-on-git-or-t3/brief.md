@@ -37,11 +37,17 @@ Expected size: about 80 lines in 5 files.
 
 - Anything a strand left open: it goes to the inbox, not into docs.
 
+## Plan
+
+1. Read every strand's report and compare the braid's docs diff with the code; note what strands already documented.
+2. Fill only the gaps in the Change list, add the two decisions (D0097.6, D0097.7), the roadmap line and the help-text words, drop the two words from the test name.
+3. Type check, `braid check`, report.md, PR into the braid branch.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` that the braid made untrue are updated, and report.md lists each doc checked as updated or unchanged
+- [x] Docs from BRAID.md `docs` that the braid made untrue are updated, and report.md lists each doc checked as updated or unchanged
   Proof: report.md's list, one line per doc in `docs.public` and `docs.internal`.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
