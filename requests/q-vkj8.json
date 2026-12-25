@@ -22,6 +22,18 @@
       "by": "pm",
       "about": "0196",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T18:24:11.420Z",
+      "by": "user",
+      "text": "A. Both directions, a week's trial in this programme, then the skills (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T18:24:11.420Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
