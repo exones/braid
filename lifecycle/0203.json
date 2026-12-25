@@ -6,6 +6,12 @@
       "at": "2026-12-25T17:49:44.790Z",
       "thread": "mcp:57c27f8f-c533-46af-9dcc-91fce9aab221",
       "folder": "0203-a-request-on-the-board-shows-its"
+    },
+    {
+      "kind": "dropped",
+      "at": "2026-12-25T18:16:47.983Z",
+      "why": "The user cancelled showing pictures on the board (too much hassle), and that was the core of this braid",
+      "thread": "mcp:57c27f8f-c533-46af-9dcc-91fce9aab221"
     }
   ]
 }
