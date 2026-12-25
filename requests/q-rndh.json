@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-25T17:42:15.769Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T17:43:05.874Z",
+      "by": "pm",
+      "text": "Recommended: merge #812 at 5789ec19. CI green, review clean, not checked live; pictures are in the PR. The phone's Programmes strip got Start too, because a phone shows no programme cards."
     }
   ]
 }
