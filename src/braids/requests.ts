@@ -903,10 +903,19 @@ export function keptBack(r: Pick<Request, "events">, reader: Reader): boolean {
   return false;
 }
 
-/** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
-export function undelivered(r: Pick<Request, "events">): string | null {
+/**
+ * Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be
+ * tried. When a hold keeps one back and the PM has it already (0199), it says so.
+ */
+export function undelivered(r: Pick<Request, "events" | "by">): string | null {
   const asker = owed(r, "asker")?.failed?.reason;
   const follower = owed(r, "follower")?.failed?.reason;
+  if (asker === REASONS.held && askerOf(r) !== "pm" && answerWoken(r, "follower")) {
+    return `${asker}; the PM was told, the asking thread hears it when the braid resumes`;
+  }
+  if (asker === undefined && follower === REASONS.held && askerOf(r) === "pm" && answerWoken(r)) {
+    return `to the coordinator thread: ${follower}; the PM was told, the coordinator hears it when the braid resumes`;
+  }
   return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
 }
 
