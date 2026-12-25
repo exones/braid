@@ -69,10 +69,10 @@ Expected size: about 1,500 lines over 5 strands and docs.
   Proof: 0097/E's load run on a GitHub runner, both sides in one job, for the times; its tests, which fail without the change, for the reply before the send; background.md's 32 to 45 s and 22 to 27 s are the user's computer.
 - [ ] `braid accept`, `next`, `start`, `launch`, `drop` and `status` read T3 in seconds when signed in, and make no T3 call after their limit
   Proof: 0097/A's timings in this repository and in a large project, and its tests.
-- [ ] `braid clean <n> --yes` ends in seconds in a large project
-  Proof: 0097/B's timing.
-- [ ] `braid ask` starts at most half of today's 36 git processes
-  Proof: 0097/C's before and after trace counts, and 0097/H's in a used clone for an ask of a decision (0097/C reached 17 only for `--kind fyi`).
+- [ ] `braid clean <n>` (dry run) ends in seconds in a large project; with `--yes` it says each step and stops a stuck git, T3 or folder-delete step, except the three delete steps of leftover 2026-12-25-srmx
+  Proof: 0097/B's timing (11 s) and the PM's live check of #750 (8.1 s against 68), both before 0097/G and 0097/K; 0097/G's tests for the steps. Reworded after its result by the user (curly-ladder-r7bb, 2026-12-25); before: "`braid clean <n> --yes` ends in seconds in a large project", and `--yes` was never timed there.
+- [ ] `braid ask --kind fyi`, the ask the 36 git processes were counted on, starts at most half of them (17); an ask of a decision starts 19 in the same setup (expected, not counted)
+  Proof: 0097/C's before and after trace counts for fyi; for a decision 0097/H's and 0097/N's traces, and the count in the PM's live check of the final PR. Reworded after its result by the user (curly-ladder-r7bb, 2026-12-25); before: "`braid ask` starts at most half of today's 36 git processes".
 - [ ] `braid new`, `list --open`, a reviewer's `launch` and `queue` wait for nothing they don't use, and a record write with nobody else writing talks to GitHub once, losing nothing when two write at once
   Proof: the tests of 0097/M and 0097/N, and the review of 0097/N that looks only at the safety of the writes.
 - [ ] Docs from BRAID.md `docs` are brought up to date by the docs strand
