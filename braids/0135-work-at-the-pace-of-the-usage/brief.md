@@ -46,7 +46,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/L | Only items with recent work take a place (new 2026-12-25, from the live check of #808): work within 24 hours counts, quiet items are named apart; "Read again" shows the new reading at once; goes into `main` with #808 | story, L | C |
 | 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
-| 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): how long an item keeps its place after its last work (the user decides), work on another computer or by an unrecorded subagent counts, two small faults in the words; before the final PR | story, M | J |
+| 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): an item keeps its place for 2 hours after its last work, an answer counts as work, work this computer can't see counts, the board says why an item is paused and when the places are overbooked; before the final PR | story, M | J |
 | 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
@@ -163,6 +163,8 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 - **braid asks T3 for a fresh reading** when the last is older than 15 minutes, with a sign-in that can only read and lasts 5 minutes.
 - **Order:** 0135/C, J, D, K, E. After 0135/C the coordinator proposes an early PR into `main`, so its forecast can be compared with the PM's hand log before anything waits. The user turns the rule on after seeing that. It is judged by where the full week from 2026-12-31 to 2027-01-07 ends: close to 95%, without reaching the pause at 98%.
 
+**Amended by the user, 2026-12-25** (golden-donkey-gf5d; built by 0135/M): a started item that nobody has worked on for 2 hours lets its place go, and a new one may start. When its answer comes it goes on at once, without waiting, so for a while more items can be at work than there are places ("a bit overbooked"); nothing new starts until the count is under the number again. The answer counts as work.
+
 **What happens when, from 2026-12-25** (replaces both tables above; the mode is `shadow` until the user turns it `on`):
 
 | When | What braid does | What you can do |
@@ -174,6 +176,7 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 | At the limit's threshold | The existing pause of all agents on that provider, unchanged | Wait for the reset, or Resume now |
 | No fresh reading | braid asks T3 for one; until it comes the places stay | Read again |
 | A reset or a restart of the board | The number of places stays; the speed is measured anew after a reset | Nothing |
+| Nobody has worked on an item for 2 hours, for example because it waits for your answer | Its place is free for another; the board says why it is paused | Answer: it goes on at once, even when the places are full |
 | A braid you held | Stays held | Release it when you want |
 | `shadow` / `off` | Only measures and shows / nothing at all | `braid pace on` |
 
