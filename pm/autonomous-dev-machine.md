@@ -112,6 +112,7 @@ rows:
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
+  - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
 queue:
   - 0135 2026-12-25T19:25:47.647Z
   - 0201 2026-12-25T15:40:48.826Z
@@ -1428,3 +1429,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 23:55: the user on golden-donkey-gf5d: "Yes, okay, so you see CI and questions, those are the things that are external ... what will happen if for example user doesn't answer for more than two hours ... And then the new one jumps in, takes a slot. So please think it through very carefully. Maybe you can run a sub agent ... Use Opus High for that." Not recorded as an answer: a researcher (Opus 5.6, high) goes through the cases, compares whole rules and replays the trace; then the user decides. 0135/M waits. Measured meanwhile: 97% of 1,459 reviews start within 10 minutes; long pauses are mostly inside a worker, about half beside a question, 31 of 198 beside CI.
 - 2026-12-26: the researcher on the place rule (artifacts 0135/place-rule): keep 2 hours, plus: the user's answer or the end of a recorded wait counts as work from that moment. Simulated on 14 days, line never empty: week ends at 94% (92-95) with 2 h, 91% with 24 h, 82% with a turn kept for ever; over N about 20% of the time, mostly half an hour, at most 5 at work; the programmes' own limits (2, 2, 1) cap the pile-up. With the user (golden-donkey-gf5d).
 - 2026-12-26: the user's idea q44v: take only what is queued, and check an old plan against today before it starts; when its meaning changed, ask the user. The PM does the check by hand with every Go from now on ("check the plan against main first: still right, adjusted, or ask"). Offered as a braid right after 0205; waits for the user's word.
+- 2026-12-25, late evening: the user on the check of old plans: "Yes for making a braid". P102 · 0206 has its outline; its place is right after 0205, once it is Planned. Takes q44v, rci2 and 2ycf. golden-donkey-gf5d (2 hours, with the addition) is still open: the user's yes was for this braid only. (Some entries above carry a wrong time or the date 2026-12-26: all of them are from 2026-12-25 between 22:00 and 23:00.)
