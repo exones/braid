@@ -95,11 +95,11 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
   Proof: a test with a real old file's content; the file is not rewritten when it can't be read.
 - [ ] Launches print nothing about the pace and never wait
   Proof: launch tests with the mode `on` and no free place.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes the tests cover (tier L): a board restart that lowers the places; two boards of which only one holds the lease; the token in an error text; T3 answering after the time limit; a refresh that makes a board tick slow; the clock or the reset moving back; `pace.json` unreadable or being written by another process; a project missing from the disk.

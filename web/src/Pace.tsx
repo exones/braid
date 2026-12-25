@@ -78,7 +78,7 @@ function Chart({ w, now }: { w: PaceWindowView; now: Date }) {
           <text x={LEFT - 4} y={yOf(v) + 4} textAnchor="end" className="fill-slate-500 text-[11px] max-[480px]:text-[13px]">{v}%</text>
         </g>
       ))}
-      {ticks.map((t, i) => (i === ticks.length - 1 && ticks.length > 1 ? null : <text key={t} x={x(t)} y={169} className={text}>{days === 1 ? dayTime(t).slice(0, 3) : `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`}</text>))}
+      {ticks.map((t, i) => (i === ticks.length - 1 && ticks.length > 1 ? null : <text key={t} x={x(t)} y={169} className={i > 0 && i === ticks.length - 2 ? `${text} max-[480px]:hidden` : text}>{days === 1 ? dayTime(t).slice(0, 3) : `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`}</text>))}
       <line x1={LEFT} x2={RIGHT} y1={yOf(w.aim)} y2={yOf(w.aim)} strokeDasharray="4 3" className="stroke-slate-600" />
       <text x={LEFT + 4} y={yOf(w.aim) + 15} className={dark}>aim {Math.round(w.aim)}%</text>
       <line x1={RIGHT} x2={RIGHT} y1={yOf(100)} y2={yOf(0)} className="stroke-slate-600" />
