@@ -1,0 +1,23 @@
+{
+  "code": "q-nhlx",
+  "item": "0200",
+  "kind": "review",
+  "text": "review PR #812 at d5ec6f5",
+  "context": "Project braid, programme autonomous-dev-machine. 0200 (A programme's hold shows on its card, not above the board) is one PR into main, #812.\n\nWhy: every held programme had its own banner above the lanes, and with four of them held the banners filled the first screen of a phone. The user asked for the board to open on the work, and for Hold to become Start on a held programme.\n\nWhat it does: the per-programme banners are gone. A held programme's card and its details show since when, by whom, the words (cut to two lines until clicked) and what it waits for, with Start in the place of Hold. Start asks first and sends the same request the banner's Release sent. The Hold all banner and the one for a hold file that can't be read stay. Added beyond the brief: a phone shows no programme cards, so a held programme's entry in the phone's Programmes strip has the hold and Start too. Page and docs only, no server or data change.\n\nChecked: CI's full suite is green on Windows and Ubuntu at the head; an independent review found nothing blocking, and its two suggestions are saved as leftovers; pictures on made-up data are in the PR. Not checked live: nobody has pressed Start against a real board or on a real phone.\n\nAlso: #808 (0135/C, speed, forecast and places) changes the same page file and is still open; whichever merges second may need main taken in and a new CI run.\n\nThe answer unblocks: the merge into main, which finishes 0200.",
+  "words": "hungry table",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:812",
+  "pr": 812,
+  "head": "d5ec6f5dc04aa3752eeb6b819b253221dcf29b26",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T15:09:33.818Z",
+      "by": "coordinator"
+    }
+  ]
+}
