@@ -1,0 +1,23 @@
+{
+  "code": "q-uvim",
+  "item": "0198",
+  "kind": "review",
+  "text": "review PR #803 at 2d2ac53",
+  "context": "Project: braid, the command line tool that plans and runs work as braids. Programme: autonomous-dev-machine.\n\nWhat this is: PR #803 is the fix for 0198 (braid runs in a project that pins an older Node). Under the Volta version manager, plain \"node\" is the version the current project pins. In a project that pins Node 22, every braid command stopped with \"braid needs Node.js 24 ...\". The user asked to queue this fix first.\n\nWhat the PR does: the installer script now always writes the braid launchers under Volta with the full path of the Node.js it installed with, and then checks that braid still answers when an unsupported node comes first on PATH. The \"unsupported Node.js\" message says a version manager may have picked the version. Two docs pages are updated. One CI workflow line changes, because it compares that message exactly; the comparison is still exact.\n\nWhat was checked: the full test suite is green on Windows and Ubuntu at a2e2fb9a, and the only later commit changes the item's own records; both required checks are green at the final head 2d2ac530. The launcher tests failed without the change. Independent review: nothing blocking.\n\nNot checked: not checked live. Nothing was installed, and no real Volta was tried, only stand-ins. The first-run CI jobs on Windows and macOS had not finished at the final head; neither is a required check. The Windows one passed at a2e2fb9a and the macOS one at ff00951c, and only a test file and records changed after that.\n\nWhat the merge unblocks: braid can be installed from main again. Until then an install would overwrite the launcher that was repaired by hand.",
+  "words": "golden comet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A9cbb5dc3-3564-4817-b613-890e0013fa04%3Adelegate-task%3A880f6f76-4db7-465a-97d5-6c4b7783f57f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:803",
+  "pr": 803,
+  "head": "2d2ac5301a4a71b9956696431492dcc6e3d531fe",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T00:47:55.895Z",
+      "by": "coordinator"
+    }
+  ]
+}
