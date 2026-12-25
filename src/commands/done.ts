@@ -20,6 +20,7 @@ import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, changed, closedFiles, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, REQUESTS_BRANCH, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
+import type { T3Thread } from "../board/t3.js";
 import { assertReadable, fsTree, loadBraids, LOG_FILE } from "../braids/store.js";
 import { explain, runGh, runGhAsync, runsOf, type GhResult, type GhRunner, type GhRunnerAsync } from "../board/github.js";
 import { timedOut } from "../board/timeout.js";
@@ -320,13 +321,14 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
   if (pr.mergeable !== "MERGEABLE") {
     fail(pr.mergeable === "CONFLICTING" ? `PR #${pr.number} has conflicts` : pr.mergeable === "UNKNOWN" ? "GitHub hasn't computed mergeability yet; try again in a minute" : `GitHub has not worked out whether PR #${pr.number} is mergeable (${pr.mergeable}); retry shortly`);
   }
-  if (w.t3.status.state !== "ok") {
-    fail(`T3 could not be read (${w.t3.status.reason}), so a running worker can't be ruled out`);
-  }
-  // Only agents braid started count; the coordinator's own thread is no agent of any item.
-  const running = (w.t3.threads.get(t.key) ?? [])[0];
+  // Only agents braid started count; the coordinator's own thread is no agent of any item. Without T3's thread list, a recorded one that T3 says runs
+  // is named too (0097/K).
+  const running: Pick<T3Thread, "id" | "role" | "title"> | undefined = (w.t3.threads.get(t.key) ?? [])[0] ?? w.t3.byId?.get(t.key)?.find((x) => x.status === "running");
   if (running !== undefined) {
     fail(`a ${{ worker: "worker", reviewer: "review", researcher: "research" }[running.role]} thread for ${t.key} is still running (${running.id}${running.title === undefined ? "" : `, "${running.title}"`})`);
+  }
+  if (w.t3.status.state !== "ok") {
+    fail(`T3 could not be read (${w.t3.status.reason}), so a running worker can't be ruled out`);
   }
   const at = (path: string) => git(root, ["show", `${pr.headRefOid}:${path}`]);
   const brief = at(`${t.folder}/brief.md`);

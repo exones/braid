@@ -40,7 +40,7 @@ import { readPlans, type PlanRead } from "../board/plans.js";
 import { childGoesOn, folderHeld, readStoredThreads, type OwnChildren, type StoredThreads } from "../t3/thread-folders.js";
 import { LIVE_STATUSES } from "../board/t3-mcp.js";
 import { defaultSignIn, signedShowRunner } from "../t3/read.js";
-import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
+import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 import { commonDir, orphanCandidates, orphanKept, orphanTooNew, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { artifactOwner } from "../braids/artifact-owner.js";
@@ -1036,7 +1036,7 @@ async function cleanRun(root: string, args: readonly string[], src: CleanSources
   const callerT3 = src.t3;
   // A thread's `show` goes over the stored sign-in when there is one (0097/B; the t3 command line takes a second each, a minute or more in a big project); a caller's runner is asked as given.
   const showsOver = defaultSignIn(src.signIn, callerT3, src.signInStore);
-  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(withinTotal(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget)), src.showsLimitMs ?? T3_LIMIT_MS)), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
+  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(withinTotal(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget)), src.showsLimitMs ?? T3_LIMIT_MS)) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--")) || (claim && ids.length > 0)) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes] [--own-artifacts]  (a dry run unless --yes; --sizes measures the kept folders' sizes; --own-artifacts, without a number, records that ~/.braid/artifacts/<repo> is this project's alone, so old artifacts may be pruned)");
