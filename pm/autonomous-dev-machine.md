@@ -109,7 +109,7 @@ rows:
   - P96 | 0200 | A programme's hold shows on its card, not above the board | running
   - P97 | 0201 | The usage figures can be trusted | queued
   - P98 | 0202 | The question stands above its context, easy to read | planned
-  - P99 | - | A request on the board shows its pictures | backlog
+  - P99 | 0203 | A request on the board shows its pictures and full text | backlog
 queue:
   - 0201 2026-12-25T15:40:48.826Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1398,3 +1398,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 19:08: the user on the layout of requests: "what I meant to have this somewhere so that questions go out formatted". Into the brief of 0202: `braid ask` and `braid handover` refuse a long context without labelled parts and show the layout to copy, beside the sentence in the skills.
 - 2026-12-25 19:05: the user: a programme's card "sits in Needs You while there are no requests". Cause: the PM's question about the queued 0196 was opened without --before-start, so the panel folded it under Not active while the card counted it. Asked again as clever-window-vkj8 with --before-start; the board's half (one rule for both) goes into the brief of 0202. T3 Discussions post on message links is out (65794, the user's A). #812: the user said merge; braid accept refused twice because T3 was too slow to read, the sprinter tries again at 19:12 (leftover ghf7). 0202 waits for it.
 - 2026-12-25 19:08: the user puts another programme (a performance programme of the other project) into the pacing: less important than the release programme, "more important than this prograamme". With 2 places in all both are used by those two, so this programme starts nothing new until one is free: 0202 (The question stands above its context) and 0135/K wait. What runs (0135/D, 0200) finishes. PMs told, the pacing script names the order.
+- 2026-12-25 19:12: the plan of P99 · 0203 (A request on the board shows its pictures and full text) read by the PM and forwarded to the user (fancy-river-tncg), because where pictures are kept is stored data and security; recommended A, only on the computer that asked. Its start waits for 0202 and a place.
