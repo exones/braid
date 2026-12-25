@@ -46,6 +46,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/L | Only items with recent work take a place (new 2026-12-25, from the live check of #808): work within 24 hours counts, quiet items are named apart; "Read again" shows the new reading at once; goes into `main` with #808 | story, L | C |
 | 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
+| 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): how long an item keeps its place after its last work (the user decides), work on another computer or by an unrecorded subagent counts, two small faults in the words; before the final PR | story, M | J |
 | 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
