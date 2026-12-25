@@ -127,7 +127,7 @@ export function useFolded(lane: string): [(key: string) => boolean, (key: string
  * The one heading of Queued, Held and Not started: "<project> · <programme>" (or the programme alone), its count, a fold. A held
  * line's heading says what holds it and who joins it when its step ends. Null when the filter leaves no headings.
  */
-export function GroupHeading({ prefix = "", project, programme, count, hold = null, note = null, folded, onToggle, foldedNote = null }: { prefix?: string; project: string; programme: string | null; count: number; hold?: LineHold | null; note?: string | null; folded: boolean; onToggle: () => void; foldedNote?: string | null }) {
+export function GroupHeading({ project, programme, count, hold = null, note = null, folded, onToggle, foldedNote = null }: { project: string; programme: string | null; count: number; hold?: LineHold | null; note?: string | null; folded: boolean; onToggle: () => void; foldedNote?: string | null }) {
   const scope = useContext(GroupContext);
   if (scope.heads === "none") {
     return null;
@@ -136,8 +136,7 @@ export function GroupHeading({ prefix = "", project, programme, count, hold = nu
   const label = scope.heads === "project" ? `${project} · ${name}` : programme === null ? "No programme" : programme;
   return (
     <div data-group={groupKey(project, programme)} className={`mb-2 rounded-lg border px-2 py-1.5 text-[13px] ${hold === null ? "border-slate-200 bg-white" : "border-sky-300 bg-sky-50"}`}>
-      {prefix !== "" && <div className="text-xs font-semibold text-slate-700">{prefix.replace(/ · $/, "")}</div>}
-      <button type="button" aria-expanded={!folded} aria-label={`${prefix}${label}, ${count} card${count === 1 ? "" : "s"}${hold === null ? "" : `, held: ${holdWords(hold)}`}`} onClick={onToggle} className="flex w-full cursor-pointer items-center gap-1.5 text-left max-md:min-h-11">
+      <button type="button" aria-expanded={!folded} aria-label={`${label}, ${count} card${count === 1 ? "" : "s"}${hold === null ? "" : `, held: ${holdWords(hold)}`}`} onClick={onToggle} className="flex w-full cursor-pointer items-center gap-1.5 text-left max-md:min-h-11">
         <span aria-hidden className="text-[10px] text-slate-500">{folded ? "▸" : "▾"}</span>
         {scope.heads === "project" && scope.project !== undefined ? (
           <span className="flex min-w-0 flex-wrap items-center gap-x-1">{scope.project(project)}<span className="text-slate-400">·</span><span className={`font-semibold ${hold === null ? "text-slate-800" : "text-sky-900"}`}>{name}</span></span>

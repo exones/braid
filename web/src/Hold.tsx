@@ -4,7 +4,7 @@
 import { Face, isRowItem, toast, type RowItem } from "./Lanes.tsx";
 import { createContext } from "react";
 import type { TaggedCard, TaggedProgramme } from "./api.ts";
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { Hinted } from "./Hint.tsx";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
@@ -15,7 +15,7 @@ import { RefreshContext } from "./Close.tsx";
 const BUTTON = "flex size-6 items-center justify-center gap-1.5 rounded-md border max-md:size-auto max-md:min-h-11 max-md:min-w-11 max-md:px-4 max-md:text-sm max-md:font-semibold";
 const SKY = "cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700";
 const PLAIN = "cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-600";
-/** A button with words: the banner's Release, the dialog's choices. */
+/** A button with words: the dialog's choices. */
 const WIDE = "flex flex-none items-center gap-1.5 rounded-md border px-3 py-1 text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 max-md:min-h-11";
 
 export const PauseIcon = () => (
@@ -155,6 +155,26 @@ export interface GoSent {
   readonly stillHeld: readonly string[];
 }
 const goSent = new Map<string, GoSent>();
+
+/** The cards whose Go is under way, by `sentKey`: a programme's card and details say so while the dialog is closed too. */
+const starting = new Set<string>();
+const startingListeners = new Set<() => void>();
+export function markStarting(key: string, on: boolean): void {
+  if (on) {
+    starting.add(key);
+  } else {
+    starting.delete(key);
+  }
+  startingListeners.forEach((l) => l());
+}
+const useStarting = (key: string): boolean => {
+  const subscribe = (l: () => void) => {
+    startingListeners.add(l);
+    return () => void startingListeners.delete(l);
+  };
+  const read = () => starting.has(key);
+  return useSyncExternalStore(subscribe, read, read);
+};
 /** How long "Go sent" stays at most when no thread starts working. */
 const GO_SENT_MS = 15 * 60_000;
 /** How long a Go with failed sends stays on the card. */
@@ -179,7 +199,7 @@ const who = (t: { item: string; kind: string }): string => (t.kind === "pm" ? "t
  * Go (▶): one confirmation, then `go` with `{ project, ...body }`. `alt`: a second Go the dialog offers (a braid held with its
  * programme: the programme's Go). A send that failed keeps the dialog open and names who wasn't told.
  */
-export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, face, confirm = "Go" }: { project: string; sentKey: string; tip: string; title: string; sub: string; rows: readonly (readonly [string, ReactNode])[]; body: object; alt?: { readonly label: string; readonly body: object; readonly key: string }; face?: string; confirm?: string }) {
+export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, confirm = "Go" }: { project: string; sentKey: string; tip: string; title: string; sub: string; rows: readonly (readonly [string, ReactNode])[]; body: object; alt?: { readonly label: string; readonly body: object; readonly key: string }; confirm?: string }) {
   const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -188,6 +208,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, f
   const go = async (b: object, key: string) => {
     setBusy(true);
     setError(null);
+    markStarting(key, true);
     try {
       const out = await postGo({ project, ...b });
       goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [], stillHeld: out.stillHeld ?? [] });
@@ -200,18 +221,13 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt, f
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      markStarting(key, false);
       setBusy(false);
     }
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); setFailed(null); }}>
-      {face === undefined ? (
-        <IconButton tip={tip} tone={SKY}><PlayIcon /></IconButton>
-      ) : (
-        <Dialog.Trigger asChild>
-          <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${WIDE} ${SKY}`}><PlayIcon /> {face}</button>
-        </Dialog.Trigger>
-      )}
+      <IconButton tip={tip} tone={SKY}><PlayIcon /></IconButton>
       <Shell title={title} sub={sub}>
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
           {rows.map(([k, v]) => (
@@ -316,7 +332,7 @@ export function GoSentLine({ sent }: { sent: GoSent }) {
 
 /* ---- a programme's hold as one switch (0180/B; mockups in braids/0180-…/A-…/mockups) ---- */
 
-/** Since when a hold is on, as the banner and the dialogs say it: `since 13:05`, with the date on another day; a hold with no time says so. */
+/** Since when a hold is on, as a programme's card and the dialogs say it: `since 13:05`, with the date on another day; a hold with no time says so. */
 const sinceWords = (iso: string | null): string => (iso === null ? "since: not recorded" : `since ${clock(iso, new Date())}`);
 
 /** Every braid and row the lanes show, for the dialogs that name a programme's line. */
@@ -470,7 +486,7 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
   );
 }
 
-/** What the banner's Release says (mockup 2C): who goes on and in what order, who stays held, who is told. */
+/** What Start's question on a programme says (mockup 2C of 0180): who goes on and in what order, who stays held, who is told. */
 export function releaseRows(braids: readonly TaggedCard[], rows: readonly RowItem[], p: Pick<TaggedProgramme, "project" | "slug">): [string, string][] {
   const { running, own, line } = lineOfProgramme(braids, rows, p.project, p.slug);
   const first = line[0];
@@ -485,39 +501,50 @@ export function releaseRows(braids: readonly TaggedCard[], rows: readonly RowIte
   ];
 }
 
-/**
- * One banner per held programme above the lanes (0180, design point 4): since when, by whom, why, what it waits for, and one Release.
- * The project is named when several are shown. Release asks once, as Go does.
- */
-export function ProgrammeBanners({ programmes, tagged }: { programmes: readonly TaggedProgramme[]; tagged: boolean }) {
+/** Start on a held programme: what its question says and what it sends, the release of the programme's hold. */
+export function startQuestion(p: TaggedProgramme & { held: NonNullable<TaggedProgramme["held"]> }, braids: readonly TaggedCard[], rows: readonly RowItem[]) {
+  const h = p.held;
+  return {
+    project: p.project,
+    sentKey: `${p.project}/programme/${p.slug}`,
+    tip: `Start: end the hold of ${p.slug}`,
+    title: `Start ${p.slug}?`,
+    sub: `Held ${sinceWords(h.since)}${h.words === null ? "" : `: “${h.words}”`}.`,
+    rows: releaseRows(braids, rows, p),
+    body: { programme: p.slug },
+    confirm: "Start",
+  };
+}
+
+/** Start (▶), in the place of a held programme's Hold. It asks once, as Go does. */
+export function StartProgramme({ p }: { p: TaggedProgramme }) {
   const { braids, rows } = useContext(LinesContext);
-  const held = programmes.filter((p) => p.held !== null && p.section !== "finished");
+  return p.held === null ? null : <GoButton {...startQuestion({ ...p, held: p.held }, braids, rows)} />;
+}
+
+/**
+ * A held programme's hold, on its card and in its details: since when, by whom, the words and what it waits for. Long words are
+ * cut to two lines until clicked. It says so while a start is under way.
+ */
+export function HeldNote({ p }: { p: TaggedProgramme }) {
+  const busy = useStarting(`${p.project}/programme/${p.slug}`);
+  const [full, setFull] = useState(false);
+  const h = p.held;
+  if (h === null) {
+    return null;
+  }
+  const cut = full ? "block whitespace-pre-line break-words" : "line-clamp-2 break-words";
   return (
-    <>
-      {held.map((p) => {
-        const h = p.held as NonNullable<TaggedProgramme["held"]>;
-        const name = `${tagged ? `${p.project} · ` : ""}${p.slug}`;
-        return (
-          <div key={p.key} role="status" aria-label={`${name} is held`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sky-300 bg-sky-50 px-5 py-2 text-[13px] text-sky-900 max-md:px-3.5">
-            <span className="min-w-0 flex-1">
-              <b className="inline-flex items-center gap-1"><PauseIcon /> {name} is held</b>{h.since === null ? " (start time not recorded)" : ` ${sinceWords(h.since)} by ${h.who}`}
-              {h.words === null ? "" : ` · “${h.words}”`}
-              {h.waitsFor === null ? "" : ` · waits for ${h.waitsFor}`}
-            </span>
-            <GoButton
-              project={p.project}
-              sentKey={`${p.project}/programme/${p.slug}`}
-              tip={`Release ${p.slug}: end its hold`}
-              title={`Release ${p.slug}?`}
-              sub={`Held ${sinceWords(h.since)}${h.words === null ? "" : `: “${h.words}”`}.`}
-              rows={releaseRows(braids, rows, p)}
-              body={{ programme: p.slug }}
-              face="Release"
-              confirm="Release"
-            />
-          </div>
-        );
-      })}
-    </>
+    <div data-programme-held className={`${BOX} border-sky-600 bg-sky-50 text-sky-900`}>
+      <b className="inline-flex items-center gap-1"><PauseIcon /> On hold</b>
+      {h.since === null ? " (start time not recorded)" : ` ${sinceWords(h.since)} by ${h.who}`}
+      {(h.words !== null || h.waitsFor !== null) && (
+        <button type="button" aria-expanded={full} onClick={(e) => { e.stopPropagation(); setFull(!full); }} className="block w-full cursor-pointer text-left max-md:py-2">
+          {h.words !== null && <span className={cut}>“{h.words}”</span>}
+          {h.waitsFor !== null && <span className={cut}>waits for {h.waitsFor}</span>}
+        </button>
+      )}
+      {busy && <b role="status" className="block">Starting…</b>}
+    </div>
   );
 }
