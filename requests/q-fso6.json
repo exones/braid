@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-25T14:39:30.382Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T14:40:06.538Z",
+      "by": "pm",
+      "text": "I recommend A. Know that it changes your decision of 2026-12-20 (D0180.8: Working stays one mixed list across programmes, longest-running first). The numbers are per programme, so a mixed list shows several number 1s. B keeps your decision. The pictures are linked in the request."
     }
   ]
 }
