@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/G; 0135/C (Speed, forecast and places) early to main; 0198 on the second machine"
+next: "0097/K, F and the final PR; 0135/C (Speed, forecast and places) early to main; 0198 on the second machine"
 digest: "10:05 · 0198 (#803) in main and installed · 2 running (0097, 0135) · 7 queued · paced by hand, 4 places"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1357,3 +1357,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 10:05: the user: "1, 2, 3 all A". (1) golden-comet-uvim: #803 merged by the PM at 2d2ac5301 as ad039cb63 (same tree as the PR's head) and installed here; the installer wrote the launchers with the full path of Node 26. Tried in the project that pins Node 22 (PowerShell and Git Bash: version and exit code 2), in dctl-studio and here; board answers, doctor all fine. Way back: the launchers' backup and an install of 4bdd2fbe. main's CI still running. (2) sleepy-tiger-qfi2: 0135's changed plan, the three points and the mockups approved; Go for 0135/C. (3) smooth-basket-t8rp: 0097/E's box and 0097's are reworded, merge into the braid branch after the re-check and CI, then main, then 0097/G has its place. P94 · 0198 is Done; the second machine can be updated after main's CI, asking the other project's coordinators first.
 - 2026-12-25 10:05: 0097/E (The board answers at once after a start and on a refused action, #801) merged into its braid branch after a clean re-check and green CI, box reworded; main (#802, #803) taken in. Fresh session for 0097 from 2026-12-25T090435Z-after-E.md, next 0097/G. Leftovers b12b, hbfz, bq8w, rb8f; hbfz (a wait for the pause lock stands the board still and can lose a go it owes) is a fault to look at in the due sweep.
 - 2026-12-25 10:22: warm-button-8zft (0097/G, #804, 987 lines against about 200): the PM chose A, one PR, the three uncovered steps a leftover. New in it: braid deletes a checked worktree folder itself in a child process; read by the PM: the checks before it are unchanged and links aren't followed. Merge only after a clean review on what clean keeps and green CI with tests for links and unsaved work. The live check before main tries both in a throwaway repository; the final PR says it near the top.
+- 2026-12-25 11:37: 0097/G (braid clean says what it is doing and stops a stuck step, #804) merged into its braid branch as df175428; review, re-check and CI on both systems clean, with tests for links and unsaved work. Fresh session for 0097 from 2026-12-25T103536Z-after-G.md, next 0097/K. Leftovers srmx, s9jl. main at ad039cb6 is green on CI.
