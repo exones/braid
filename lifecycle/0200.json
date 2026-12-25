@@ -12,6 +12,13 @@
       "at": "2026-12-25T13:57:17.764Z",
       "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
       "branch": "braid/0200-a-programme-s-hold-shows-on-its-card-not"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T15:09:19.432Z",
+      "head": "d5ec6f5dc04aa3752eeb6b819b253221dcf29b26",
+      "review": "https://github.com/exones/braid/pull/812#issuecomment-8068292121",
+      "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82"
     }
   ]
 }
