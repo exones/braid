@@ -28,6 +28,24 @@
       "at": "2026-12-25T18:02:50.846Z",
       "by": "pm",
       "text": "I recommend A. The plan is sound and small enough for one PR; mockups come to you before anything is built. A keeps private things in the pictures off the public record; the only loss is that a board on a second computer shows captions instead of pictures."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T18:15:41.209Z",
+      "by": "user",
+      "text": "I cancel showing pictures on the board -- too much hassle"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T18:15:41.210Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T18:15:41.210Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
