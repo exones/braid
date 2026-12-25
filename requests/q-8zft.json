@@ -1,0 +1,27 @@
+{
+  "code": "q-8zft",
+  "item": "0097/G",
+  "kind": "decision",
+  "text": "0097/G (braid clean says what it is doing): keep PR #804 as one, at about five times its expected size?",
+  "context": "Project braid, programme autonomous-dev-machine. Item 0097/G (braid clean says what it is doing and stops a stuck step) makes the cleanup command name each step and give up a stuck one, because a clean once hung for over 30 minutes and left a folder half deleted.\n\nIts PR #804 is open: 987 changed lines, of which about 300 are tests, against about 200 expected. The preset lets the coordinator absorb up to twice the expected size, so this is the PM's to decide. The worker says the brief's list of changes was longer than its estimate; that list did grow with findings from three other checks.\n\nWhat is new in it: braid deletes a checked worktree folder itself, in its own child process, instead of leaving it to git. The type check and the build passed; no test has run yet, CI is their first run. An independent review, deep on whether anything could be deleted that is kept today, has started.\n\nNot covered by the PR: the delete of an orphan folder, the pruning of old artifacts, and the git command still used for worktrees with submodules or a lock can still hang without being stopped.\n\nThe answer unblocks the merge of #804 into the braid branch, once the review and CI are clean, and then 0097/K (A clean by id asks T3 only about its own threads).",
+  "options": [
+    "Keep it as one PR",
+    "Split it",
+    "Keep it, cover the rest too"
+  ],
+  "words": "warm button",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T09:21:45.888Z",
+      "by": "coordinator"
+    }
+  ]
+}
