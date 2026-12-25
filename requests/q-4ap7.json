@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-25T19:32:03.832Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T19:32:34.021Z",
+      "by": "pm",
+      "text": "I recommend 2 hours: 9 of 10 pauses between two pieces of work are shorter, so an item keeps its place through review and fix, and an idle one gives it back the same evening. Easy to change later: it is one number."
     }
   ]
 }
