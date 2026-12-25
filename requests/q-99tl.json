@@ -1,0 +1,19 @@
+{
+  "code": "q-99tl",
+  "item": "0200",
+  "kind": "question",
+  "text": "T3 answers too slowly for braid accept's running-worker check, so the user's requested merge of #812 (0200, A programme's hold shows on its card) is tried again",
+  "words": "golden pickle",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
+  "to": "self",
+  "doneWhen": "time:2026-12-25T18:12:21.015Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T17:57:23.589Z",
+      "by": "coordinator"
+    }
+  ]
+}
