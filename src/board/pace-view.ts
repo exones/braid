@@ -1,330 +1,355 @@
-// The words and numbers of the pace on the board (0135/B, docs/board.md "The pace"): the shapes the server sends and what the
-// page prints from them, as the approved mockups (docs/design/board-mockups/pace-*.html). Pure (no Node.js): the page uses it.
-import { countOf } from "../pace/count.js";
+// The words and numbers of the pace (0135/C, docs/board.md "The pace"): the shapes the server sends and what the page and `braid
+// pace` print from them, as the approved mockups (pace-panel.html in the item's folder). Pure (no Node.js): the page uses it.
 import type { LoggedRow } from "../pace/log.js";
+import { above, middle, roomLeft, type TakenPlace } from "../pace/places.js";
+import type { Asked, AskFailure, PaceMode, PaceSettings, PlacesChange } from "../pace/state.js";
 import type { ChipState } from "./limits.js";
-import type { PaceMode } from "../pace/state.js";
-import type { Band, ProviderPace, WindowPace } from "../pace/window.js";
 
-export interface PaceWindowView extends WindowPace {
+export interface PaceWindowView {
+  readonly id: string;
   readonly label: string;
-  /** Percent of the window used (0 after a passed reset) and left, as T3 shows them. */
+  readonly kind: "session" | "weekly";
+  readonly monthly: boolean;
+  /** Long enough (a day or more) to change the places. */
+  readonly long: boolean;
+  /** Percent used at the last reading, and left. */
   readonly used: number;
   readonly left: number;
   /** The percent left at which agents are paused. */
   readonly thresholdLeft: number;
+  /** ISO; null when T3 shows none. */
+  readonly startsAt: string | null;
   readonly resetsAt: string | null;
+  /** The aim in force: percent used at the reset. */
+  readonly aim: number;
+  /** Percent an hour; null while not known. */
+  readonly speed: { readonly low: number; readonly high: number } | null;
+  /** The hours measured, and those the speed needs. */
+  readonly hours: number;
+  readonly needs: number;
+  /** When the speed will be known (ISO); null once it is, or with no fresh reading. */
+  readonly knownAt: string | null;
+  /** The speed that ends at the aim at the reset. */
+  readonly lasts: number | null;
+  /** Percent used at the reset, and when the aim is reached (ISO; null: not before the reset). */
+  readonly forecast: { readonly low: number; readonly high: number; readonly reachedFrom: string | null; readonly reachedTo: string | null } | null;
+  /** The readings since the window's start: time (ms) and percent used. */
+  readonly line: readonly (readonly [at: number, used: number])[];
 }
-
-export type SlotRole = "worker" | "reviewer";
-/** A launch's place in the queue (0135/C fills it on real data; the demo shows it until then). */
-export type WaitStage = "finishing" | "continuing" | "starting";
-
-export interface WaitingLaunch {
-  readonly braid: string;
-  readonly strand: string | null;
-  readonly title: string;
-  readonly project: string | null;
-  readonly programme: string | null;
-  readonly role: SlotRole;
-  readonly stage: WaitStage;
-  readonly place: number;
-  readonly since: string;
-  /** True in shadow: it would have waited, but it started. */
-  readonly shadow: boolean;
-}
-
-/** Whether a card really waits for a slot: a shadow wait changes nothing on the board but the card's badge and the panel. */
-export const waitsForSlot = (c: { readonly slotWait?: { readonly shadow: boolean } | undefined }): boolean => c.slotWait !== undefined && !c.slotWait.shadow;
 
 export interface PaceProviderView {
   readonly instanceId: string;
-  readonly pace: ProviderPace;
-  /** Minutes since T3 checked; null when never. */
+  /** It runs workers in one of the projects, so it has places. */
+  readonly runsWorkers: boolean;
+  /** False when T3 cannot measure it. */
+  readonly measured: boolean;
+  readonly checkedAt: string | null;
+  /** Minutes since T3 read it; null when never. */
   readonly ageMinutes: number | null;
-  readonly frozen: boolean;
-  readonly slots: number | null;
-  readonly inUse: number | null;
-  readonly inUseAt: string | null;
-  readonly reserved: number;
-  readonly free: number | null;
+  /** The reading is no older than `pace-stale`. */
+  readonly fresh: boolean;
+  /** A board acts for it. */
   readonly acting: boolean;
-  readonly paused: boolean;
-  readonly unslottedShare: number | null;
-  readonly resumedAt: string | null;
+  /** The places; null until the first count. */
+  readonly places: number | null;
+  readonly change: PlacesChange | null;
+  readonly taken: readonly TakenPlace[];
+  /** Started items without an agent or a sign of work for a day: they take no place. */
+  readonly quiet: readonly TakenPlace[];
+  readonly takenAt: string | null;
+  /** The projects the last count couldn't read. */
+  readonly unread: readonly string[];
+  readonly asked: Asked | null;
+  /** The window that changes the places (the long one that would end highest); null without one. */
+  readonly decides: string | null;
   readonly windows: readonly PaceWindowView[];
-  /** The log's recent rows, newest first; empty with tracing off. */
-  readonly decisions: readonly LoggedRow[];
-  readonly waiting: readonly WaitingLaunch[];
+  /** The log's last changes and reasons, newest first; empty with tracing off. */
+  readonly changes: readonly LoggedRow[];
 }
 
 export interface PaceBoard {
   /** Null when `pace.json` can't be read. */
   readonly mode: PaceMode | null;
   readonly error: string | null;
-  readonly settings: { readonly aim: number; readonly staleMs: number; readonly reservationMs: number } | null;
+  readonly settings: PaceSettings | null;
   /** The machine's thresholds (percent left), the same for every project. */
   readonly thresholds: { readonly sessionLeft: number; readonly weeklyLeft: number };
   readonly readAt: string;
-  /** Whether tracing is on (the decisions are kept only then). */
+  /** Whether tracing is on (the changes are kept only then). */
   readonly traced: boolean;
   readonly providers: readonly PaceProviderView[];
 }
 
-export type PaceTone = "under" | "on" | "over" | "far" | "pause";
+/** 0135/C only measures; launches wait from 0135/J on. */
+export const ONLY_MEASURING = "Only measuring: nothing waits today.";
 
-export const toneOfBand = (band: Band): PaceTone => (band === "wildly-under" || band === "under" ? "under" : band === "on" ? "on" : band === "over" ? "over" : "far");
+export type PaceTone = "ok" | "warn" | "over" | "pause" | "plain" | "frozen";
 
-export const BAND_WORDS: Readonly<Record<PaceTone, string>> = { under: "under pace", on: "on pace", over: "over pace", far: "far over pace", pause: "paused" };
+const HOUR = 3_600_000;
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const two = (n: number): string => String(n).padStart(2, "0");
+const hm = (d: Date): string => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
-/** The printed pair: budget used and time gone, rounded, with the gap as their difference, so the line always adds up. */
-export function printed(w: Pick<WindowPace, "budgetUsed" | "elapsed">): { readonly spent: number; readonly gone: number; readonly gap: number } {
-  const spent = Math.round(w.budgetUsed);
-  const gone = Math.round(w.elapsed);
-  return { spent, gone, gap: gone - spent };
-}
-
-const points = (gap: number): string => `${Math.abs(gap)} point${Math.abs(gap) === 1 ? "" : "s"} ${gap > 0 ? "under" : "over"}`;
-
-/** `on pace (2 points under)`, `10 points over`: how a gap reads. The band, when known, decides "on pace", so the words agree with the pill. */
-export const gapWords = (gap: number, band?: Band | null): string =>
-  gap === 0 ? "on pace, exactly on the clock" : (band === undefined || band === null ? Math.abs(gap) <= 5 : band === "on") ? `on pace (${points(gap)})` : points(gap);
+/** `Tue 16:00`, in local time. */
+export const dayTime = (at: string | number): string => {
+  const d = new Date(at);
+  return `${DAYS[d.getDay()] ?? ""} ${hm(d)}`;
+};
+/** `16:00` for today, else `Tue 16:00`. */
+export const whenOf = (at: string | number, now: Date): string => {
+  const d = new Date(at);
+  return d.toDateString() === now.toDateString() ? hm(d) : dayTime(at);
+};
 
 /** What a window is called in a sentence. */
-export const spanOf = (w: Pick<PaceWindowView, "kind" | "monthly">): string => (w.monthly === true ? "month" : w.kind === "weekly" ? "week" : "session");
+export const spanOf = (w: Pick<PaceWindowView, "kind" | "monthly">): string => (w.monthly ? "month" : w.kind === "weekly" ? "week" : "session");
 
-export const percentText = (n: number): string => `${Math.round(n)}%`;
+const same = (low: string, high: string): string => (low === high ? low : `${low} to ${high}`);
+const share = (n: number): string => (n > 100 + 1e-9 ? "over 100" : String(Math.round(n)));
+const rate = (n: number): string => n.toFixed(2);
+/** A setting or an aim without needless decimals. */
+export const points = (n: number): string => String(Number(n.toFixed(2)));
+const minutes = (n: number): string => `${Math.round(n)} minute${Math.round(n) === 1 ? "" : "s"}`;
+const hours = (n: number): string => `${n} hour${n === 1 ? "" : "s"}`;
 
-/** `46% left · used 58% of the week's budget (up to 93%), 48% of the week gone · ` and the gap (drawn bold). */
-export function windowWords(w: PaceWindowView): { readonly lead: string; readonly gap: string } {
-  const p = printed(w);
-  const span = spanOf(w);
-  return { lead: `${percentText(w.left)} left · used ${p.spent}% of the ${span}'s budget (up to ${Math.round(w.aim)}%), ${p.gone}% of the ${span} gone`, gap: gapWords(p.gap, w.band) };
+/** Where the forecast ends: the aim passed, room left, lasting, or not certain. */
+export type Outlook = "used" | "above" | "room" | "lasts" | "maybe";
+export function outlook(w: PaceWindowView, room: number): Outlook | null {
+  if (w.forecast === null) {
+    return null;
+  }
+  const { low, high } = w.forecast;
+  const f = { low, high, reachedFrom: null, reachedTo: null };
+  return w.used >= w.aim ? "used" : above(f, w.aim) ? "above" : roomLeft(f, w.aim, room) ? "room" : middle(f) <= w.aim && high <= 100 ? "lasts" : "maybe";
 }
 
-/** The extra line of a window shorter than a day; null for a longer one. */
-export const shortWords = (w: PaceWindowView): string | null => (!w.short ? null : w.gap > 0 && toneOfBand(w.band) === "under" ? "a short window only slows, never adds slots" : "short window: counts only when over pace");
-
-/** The bar: what is left before the aim (percent of the track), the time left (the marker) and how much of the cushion is left. */
-export function barOf(w: PaceWindowView): { readonly fill: number; readonly marker: number; readonly cushion: number } {
-  const threshold = 100 - w.thresholdLeft;
-  const cushion = threshold <= w.aim ? 0 : Math.min(1, Math.max(0, (threshold - w.used) / (threshold - w.aim)));
-  return { fill: Math.min(100, Math.max(0, 100 - w.budgetUsed)), marker: Math.min(100, Math.max(0, 100 - w.elapsed)), cushion: 100 * cushion };
+/** The hours before the reset at which the aim is reached: `25 to 39`. */
+function earlyBy(w: PaceWindowView): string {
+  const before = (at: string | null): number => (at === null || w.resetsAt === null ? 0 : Math.round((Date.parse(w.resetsAt) - Date.parse(at)) / HOUR));
+  const late = before(w.forecast?.reachedTo ?? null);
+  const early = before(w.forecast?.reachedFrom ?? null);
+  return early < 1 ? "less than an hour" : late === early ? hours(early) : `${late < 1 ? "less than 1" : late} to ${early} hours`;
 }
 
-const minutesText = (ms: number): string => {
-  const min = Math.max(0, Math.round(ms / 60_000));
-  return min < 60 ? `${min} min` : `${Math.round(min / 60)} h`;
+/** The panel's headline for a window. */
+export function headline(p: PaceProviderView, w: PaceWindowView, room: number, now: Date): string {
+  if (p.ageMinutes === null) {
+    return "No usage reading yet";
+  }
+  if (!p.fresh) {
+    return `No usage reading for ${minutes(p.ageMinutes)}`;
+  }
+  if (w.resetsAt === null) {
+    return `T3 shows no reset for this ${spanOf(w)}`;
+  }
+  if (Date.parse(w.resetsAt) <= now.getTime()) {
+    return `A new ${spanOf(w)} began; no usage reading since`;
+  }
+  switch (outlook(w, room)) {
+    case null:
+      return `Speed not known yet: ${points(Math.floor(w.hours * 10) / 10)} of ${points(w.needs)} hours measured`;
+    case "used":
+      return `${points(w.aim)}% is already used, ${hours(Math.round((Date.parse(w.resetsAt) - now.getTime()) / HOUR))} before the reset`;
+    case "above":
+      return `${points(w.aim)}% reached ${earlyBy(w)} before the reset`;
+    case "room": {
+      const { low, high } = w.forecast ?? { low: 0, high: 0 };
+      return `${same(String(Math.round(100 - high)), String(Math.round(100 - low)))}% would be left at the reset`;
+    }
+    case "lasts":
+      return "It lasts until the reset";
+    case "maybe":
+      return "It may not last until the reset";
+  }
+}
+
+const notYet = (w: PaceWindowView, now: Date): string => (w.knownAt === null ? "not known" : `known at ${whenOf(w.knownAt, now)}`);
+
+/** `0.50 to 0.57% an hour`. */
+export const speedWords = (w: PaceWindowView, now: Date): string => (w.speed === null ? notYet(w, now) : `${same(rate(w.speed.low), rate(w.speed.high))}% an hour`);
+export const lastsWords = (w: PaceWindowView): string => (w.lasts === null ? "not known" : `${rate(w.lasts)}% an hour`);
+export function forecastWords(w: PaceWindowView, now: Date): string {
+  const f = w.forecast;
+  if (f === null) {
+    return notYet(w, now);
+  }
+  if (w.used < w.aim && f.reachedFrom !== null && f.reachedTo !== null) {
+    return `${points(w.aim)}% on ${same(dayTime(f.reachedFrom), dayTime(f.reachedTo))}`;
+  }
+  return `${same(share(f.low), share(f.high))}% at the reset`;
+}
+
+/** The last change of places still holds the next one back (`hours`). */
+const justChanged = (p: PaceProviderView, settings: PaceSettings, now: Date): PlacesChange | null =>
+  p.change !== null && p.change.from !== null && now.getTime() - Date.parse(p.change.at) < settings.hours * HOUR ? p.change : null;
+
+/** The pill beside the provider: the change of the last hours, else that nothing changes; null for a provider without places. */
+export function placesPill(p: PaceProviderView, w: PaceWindowView | null, settings: PaceSettings, now: Date): { readonly tone: PaceTone; readonly text: string } | null {
+  if (p.places === null) {
+    return null;
+  }
+  const change = justChanged(p, settings, now);
+  if (change !== null) {
+    return { tone: change.to < (change.from ?? 0) ? "warn" : "ok", text: `${change.from} → ${places(change.to)}` };
+  }
+  const look = w === null || !p.fresh ? null : outlook(w, settings.room);
+  return { tone: look === "lasts" || look === "room" ? "ok" : look === null ? "plain" : "warn", text: "no change" };
+}
+
+export const places = (n: number): string => `${n} place${n === 1 ? "" : "s"}`;
+
+/** A count older than this is said to be old. */
+export const COUNT_OLD_MS = 2 * 60_000;
+
+/** The lines under the places: what the number doesn't say by itself. `page`: the project whose items need no project name. */
+export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null): string[] {
+  if (!p.runsWorkers) {
+    return [];
+  }
+  const out: string[] = [];
+  if (p.places === null) {
+    out.push(p.unread.length > 0 ? `No number of places yet: ${p.unread.join(", ")} can’t be read.` : "No number of places yet: no board has counted what is at work.");
+  } else if (p.taken.length > p.places) {
+    out.push(`${p.taken.length} at work, ${places(p.places)}: nobody is stopped.`);
+  }
+  if (p.unread.length > 0 && p.places !== null) {
+    out.push(`The count may be low: ${p.unread.join(", ")} can’t be read. The places stay.`);
+  }
+  const age = p.takenAt === null ? 0 : now.getTime() - Date.parse(p.takenAt);
+  if (age > COUNT_OLD_MS) {
+    out.push(`Counted ${whenOf(p.takenAt as string, now)}.`);
+  }
+  if (!p.acting) {
+    out.push("No board acts for it, so the places don’t change.");
+  }
+  const names = (items: readonly TakenPlace[]): string => items.map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+  const unchecked = p.taken.filter((t) => t.unchecked === true);
+  if (unchecked.length > 0) {
+    out.push(`Counted, but the last work on it couldn’t be checked: ${names(unchecked)}.`);
+  }
+  if (p.quiet.length > 0) {
+    out.push(`Quiet, holds no place (no work for 24 hours): ${names(p.quiet)}.`);
+  }
+  return out;
+}
+
+const FAILURE: Readonly<Record<AskFailure, string>> = {
+  "no-t3": "but found no T3 running here",
+  "not-this-machine": "but T3’s address isn’t on this machine, so no request was made",
+  "no-sign-in": "but T3 gave no sign-in",
+  refused: "but T3 refused",
+  "no-answer": "and got no answer",
+  "no-new-reading": "but no new reading came",
 };
-export const waitedText = (since: string, now: Date): string => minutesText(now.getTime() - Date.parse(since));
+/** An asking still without an end after this is one that got no answer (the board stopped meanwhile). */
+const ASK_OVER_MS = 60_000;
 
-export const ordinal = (n: number): string => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
+/** What came of asking T3 for a new reading; null when there is nothing to say. */
+export function askedWords(p: PaceProviderView, settings: PaceSettings, now: Date): string | null {
+  if (!p.measured) {
+    return null;
+  }
+  const a = p.asked;
+  const at = a === null ? 0 : Date.parse(a.at);
+  const next = !settings.refresh || !p.acting ? "" : `; it asks again at ${whenOf(at + 15 * 60_000, now)}`;
+  if (a !== null && (p.checkedAt === null || Date.parse(p.checkedAt) < at)) {
+    const asked = `braid asked T3 for a new reading at ${whenOf(a.at, now)}`;
+    if (a.done === null && now.getTime() - at < ASK_OVER_MS) {
+      return `${asked}.`;
+    }
+    if (a.done === null || a.why !== null) {
+      return `${asked} ${FAILURE[a.why ?? "no-answer"]}${next}.`;
+    }
+  }
+  return !settings.refresh && !p.fresh ? "Asking T3 for a new reading is off (braid pace set refresh on)." : null;
+}
 
-export const oldestOf = (waiting: readonly WaitingLaunch[]): string | null => waiting.reduce<string | null>((a, w) => (a === null || w.since < a ? w.since : a), null);
+/** The aim, and why it is lower than the setting. */
+export function aimWords(w: PaceWindowView, settings: PaceSettings): string {
+  const aim = `The aim is ${points(w.aim)}% used at the reset`;
+  return w.aim < settings.aim ? `${aim}, not ${points(settings.aim)}%: agents are paused at ${points(100 - w.thresholdLeft)}%, and the aim stays 3 points under that.` : `${aim}; agents are paused at ${points(100 - w.thresholdLeft)}%.`;
+}
 
-/** A reset "resumed": the slots restarted after a pause within the last quarter of an hour. */
-export const resumedNow = (p: PaceProviderView, now: Date): boolean => p.resumedAt !== null && now.getTime() - Date.parse(p.resumedAt) < 15 * 60_000;
+/** The speed and the forecast of a window in one line: `2.10 to 3.40% an hour · 40 to 52% at the reset`. */
+export const paceLine = (w: PaceWindowView, now: Date): string => [w.speed === null ? `speed ${notYet(w, now)}` : speedWords(w, now), ...(w.forecast === null ? [] : [forecastWords(w, now)])].join(" · ");
 
-/** The age in a sentence: minutes below two hours, else hours. */
-const ageText = (ms: number): string => (ms < 120 * 60_000 ? `${Math.max(0, Math.round(ms / 60_000))} min` : `${Math.round(ms / 3_600_000)} h`);
+/** The one line of a window that changes no places: `31% used · 2.10 to 3.40% an hour · 40 to 52% at the reset`. */
+export const shortLine = (p: PaceProviderView, w: PaceWindowView, now: Date): string =>
+  [`${Math.round(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
 
-/** The limits state of the chip as today's chip words it (`chipNote`). */
+/** The window a provider's panel draws: the one that decides, else its longest. */
+export const mainWindow = (p: PaceProviderView): PaceWindowView | null => p.windows.find((w) => w.id === p.decides) ?? p.windows.find((w) => w.kind === "weekly" || w.monthly) ?? p.windows[0] ?? null;
+
+/** The limits state of the chip as `chipNote` words it. */
 export interface ChipLimits {
   readonly state: ChipState;
   readonly note: string;
 }
 
-/**
- * The chip's tone and pill; null when the provider has no pace. The limits state stays visible: paused, then a frozen reading,
- * then an unknown one, then over (or pausing) and near win over the pace band.
- */
-export function chipPace(p: PaceProviderView | null, mode: PaceMode | null, limits: ChipLimits, now: Date): { readonly tone: PaceTone | "frozen"; readonly note: string | null } | null {
-  if (p === null || mode === null || mode === "off" || p.windows.length === 0) {
+const OUTLOOK_PILL: Readonly<Record<Outlook, { readonly tone: PaceTone; readonly words: (aim: string) => string }>> = {
+  used: { tone: "warn", words: (aim) => `${aim}% used` },
+  above: { tone: "warn", words: (aim) => `${aim}% before the reset` },
+  room: { tone: "ok", words: () => "room left" },
+  lasts: { tone: "ok", words: () => "lasts" },
+  maybe: { tone: "warn", words: () => "may not last" },
+};
+
+/** The chip's tone and pill; null when the provider has no pace. The limits state goes before the forecast: paused, no reading, over (or pausing), near. */
+export function chipPace(p: PaceProviderView | null, board: PaceBoard | null, limits: ChipLimits): { readonly tone: PaceTone; readonly note: string } | null {
+  if (p === null || board === null || board.settings === null || board.mode === null || board.mode === "off") {
+    return null;
+  }
+  const w = mainWindow(p);
+  if (w === null) {
     return null;
   }
   if (limits.state === "paused") {
     // The chip says "paused · resumes …" for a weekly pause too, as drawn.
     return { tone: "pause", note: limits.note.replace(/^weekly · /, "paused · ") };
   }
-  if (p.frozen) {
-    return { tone: "frozen", note: `frozen · reading ${Math.round(p.ageMinutes ?? 0)} min old` };
-  }
-  if (limits.state === "unknown") {
-    return { tone: "frozen", note: limits.note };
+  if (!p.fresh) {
+    return { tone: "frozen", note: `no reading for ${Math.round(p.ageMinutes ?? 0)} min` };
   }
   if (limits.state === "over") {
-    return { tone: "far", note: limits.note };
+    return { tone: "over", note: limits.note };
   }
   if (limits.state === "near") {
-    return { tone: "over", note: "near" };
+    return { tone: "warn", note: "near" };
   }
-  if (p.pace.band === null) {
-    return null;
-  }
-  const shadow = mode === "shadow" ? " · shadow" : "";
-  return { tone: toneOfBand(p.pace.band), note: resumedNow(p, now) ? "resumed" : `${BAND_WORDS[toneOfBand(p.pace.band)]}${shadow}` };
+  const look = outlook(w, board.settings.room);
+  return look === null ? { tone: "plain", note: "speed not known yet" } : { tone: OUTLOOK_PILL[look].tone, note: OUTLOOK_PILL[look].words(points(w.aim)) };
 }
 
-const slotCount = (n: number): string => `${n} slot${n === 1 ? "" : "s"}`;
+/** The chip's words for the places: `2 of 3 places`, `3 at work, 2 places`; null without places. */
+export const chipPlaces = (p: PaceProviderView): string | null =>
+  p.places === null ? null : p.taken.length > p.places ? `${p.taken.length} at work, ${places(p.places)}` : `${p.taken.length} of ${places(p.places)}`;
 
-/** ` (counted 3 h ago)` for an old count; empty with nothing counted. */
-const countedWords = (ageMs: number | null): string => (ageMs === null ? "" : ` (counted ${ageText(ageMs)} ago)`);
+/** What the panel lists of the log: the changes and why nothing changed; the askings are in `braid pace log`. */
+export const LISTED: ReadonlySet<string> = new Set(["start", "places", "new-window", "reading-drop", "room-free", "no-reading"]);
 
-/** The chip's slot words: `4 running · 3 slots`, `1 of 1 slot · 3 waiting`, `0 running` while paused; null with no slots yet. */
-export function chipSlots(p: PaceProviderView, paused: boolean, now: Date): string | null {
-  if (p.slots === null) {
-    return null;
-  }
-  const { running, ageMs } = countOf(p.inUse, p.inUseAt, now);
-  const nobody = p.acting ? "" : " · no board";
-  if (paused) {
-    return running === null ? `running unknown${countedWords(ageMs)}${nobody}` : `${running} running${nobody}`;
-  }
-  const base = running === null ? `${slotCount(p.slots)}, running unknown${countedWords(ageMs)}` : running > p.slots ? `${running} running · ${slotCount(p.slots)}` : `${running} of ${slotCount(p.slots)}`;
-  const waiting = p.waiting.filter((w) => !w.shadow).length;
-  return `${base}${waiting > 0 ? ` · ${waiting} waiting` : ""}${nobody}`;
-}
+const windowSpan = (window: string | null): string => (window === null ? "window" : /month/i.test(window) ? "month" : "week");
 
-/** The panel's words beside the slot squares; a provider no board acts for says so, as `braid pace` does. */
-export function slotWords(p: PaceProviderView, mode: PaceMode, paused: boolean, now: Date): string {
-  const nobody = p.acting ? "" : " No board acts for it: a launch grants.";
-  return `${slotState(p, mode, paused, now)}${nobody}`;
-}
-
-function slotState(p: PaceProviderView, mode: PaceMode, paused: boolean, now: Date): string {
-  if (p.slots === null) {
-    return "No slots yet: no board has paced this provider.";
-  }
-  if (paused) {
-    return "Paused: the slots don't move, and time under a pause doesn't count as waiting.";
-  }
-  const { running, ageMs } = countOf(p.inUse, p.inUseAt, now);
-  if (running === null) {
-    return `${slotCount(p.slots)}; the agents running are unknown${countedWords(ageMs)}.`;
-  }
-  const of = `${running} of ${p.slots} in use`;
-  if (running > p.slots) {
-    return mode === "shadow" ? `Would allow ${p.slots}; ${running} are running. Nothing waits.` : `${slotCount(p.slots)}, ${running} running: nobody is stopped. The next one starts when ${running - p.slots + 1} of them have finished.`;
-  }
-  if (resumedNow(p, now)) {
-    return `${of}: the slots restart from the agents that resumed`;
-  }
-  const waiting = p.waiting.filter((w) => !w.shadow);
-  const oldest = oldestOf(waiting);
-  if (oldest !== null) {
-    return `${of} · ${waiting.length} waiting · oldest ${waitedText(oldest, now)}`;
-  }
-  const reserved = p.reserved > 0 ? ` · ${p.reserved} reserved` : "";
-  const free = p.slots - running - p.reserved;
-  // At a threshold `braid launch` refuses (exit 3), so a spare slot starts nothing.
-  if (free > 0 && !p.frozen && p.windows.some((w) => w.left <= w.thresholdLeft)) {
-    return `${of}${reserved}: the limit is reached and no launch starts until the reset`;
-  }
-  return free > 0 ? `${of}${reserved} · ${free === 1 ? "one spare" : `${free} spare`}: a new launch starts at once` : `${of}${reserved}`;
-}
-
-/** The squares: `used`, `free`, `extra` (running beyond the slots) or `unknown` (no current count). */
-export function slotSquares(p: PaceProviderView, now: Date): ("used" | "free" | "extra" | "unknown")[] {
-  const slots = p.slots ?? 0;
-  const { running } = countOf(p.inUse, p.inUseAt, now);
-  if (running === null) {
-    return Array.from({ length: slots }, () => "unknown" as const);
-  }
-  return Array.from({ length: Math.max(slots, running) }, (_, i) => (i >= slots ? "extra" : i < running ? "used" : "free"));
-}
-
-/** The line under the windows: the aim, the pause and the machine's thresholds. */
-export function aimWords(windows: readonly PaceWindowView[]): string {
-  const w = windows[0];
-  if (w === undefined) {
-    return "";
-  }
-  const left = [...new Set(windows.map((x) => x.thresholdLeft))];
-  const same = left.length === 1;
-  const paused = same ? `${Math.round(100 - (left[0] as number))}% used (${left[0]}% left), the machine's threshold for session and weekly` : windows.map((x) => `${x.label}: ${Math.round(100 - x.thresholdLeft)}% used (${x.thresholdLeft}% left)`).join(", ");
-  return `The bar ends at the aim: ${[...new Set(windows.map((x) => Math.round(x.aim)))].join(" or ")}% used. Agents are paused at ${paused}`;
-}
-
-export const unslottedWords = (share: number): string => `Roles without a slot (coordinators, PMs, checkers, …) spent ${percentText(100 * share)} of this provider's tokens in the last 24 h (shown with tracing on).`;
-
-/** The panel's line under its title: the mode. */
-export function modeWords(mode: PaceMode): string {
-  return mode === "shadow"
-    ? "braid shows what it would do. No launch waits."
-    : mode === "on"
-      ? "A new worker or reviewer with no free slot waits for one (with 0135/C; until then no launch waits)."
-      : "";
-}
-
-export interface DecisionLine {
-  readonly at: number;
-  readonly pill: string;
-  readonly tone: PaceTone | "slot" | "plain";
-  readonly item: { readonly braid: string; readonly strand: string | null; readonly role: string | null } | null;
-  readonly text: string;
-}
-
-const windowSpan = (window: string | null): string => (window === null ? "window" : /month/i.test(window) ? "month" : /seven_day|week/i.test(window) ? "week" : "session");
-
-/** `week: used 58% of its budget, 48% gone · 10 points over`; rows from before migration 3 give the gap only. */
-function paceReason(r: LoggedRow, monthly: boolean): string {
-  if (r.budgetUsed === null || r.elapsed === null) {
-    return r.gap === null ? "" : gapWords(Math.round(r.gap), r.band as Band | null);
-  }
-  const p = printed({ budgetUsed: r.budgetUsed, elapsed: r.elapsed });
-  return `${monthly ? "month" : windowSpan(r.window)}: used ${p.spent}% of its budget, ${p.gone}% gone · ${p.gap === 0 ? "on the clock" : points(p.gap)}${r.band === "considerably-over" ? ": far over" : ""}`;
-}
-
-
-const STAGE_PLACE = (r: LoggedRow): string => (r.rank === null ? "no free slot" : `${ordinal(r.rank)} in line${r.stage === null ? "" : ` (${r.stage})`}`);
-
-/** One log row as the panel prints it. */
-export function decisionLine(r: LoggedRow, mode: PaceMode, reservationMs: number, monthly = false): DecisionLine {
-  const item = r.braid === null ? null : { braid: r.braid, strand: r.strand, role: r.role };
-  const line = (pill: string, tone: DecisionLine["tone"], text: string): DecisionLine => ({ at: r.at, pill, tone, item, text });
-  const running = r.inUse === null ? "" : ` (${r.inUse} running, ${slotCount(r.slotsBefore ?? 0)})`;
-  switch (r.kind) {
-    case "move": {
-      const up = (r.slotsAfter ?? 0) > (r.slotsBefore ?? 0);
-      const moved = `${r.slotsBefore ?? "?"} → ${slotCount(r.slotsAfter ?? 0)}`;
-      return line(mode === "shadow" ? `would go ${moved}` : moved, up ? "under" : r.band === "considerably-over" ? "far" : "over", paceReason(r, monthly));
-    }
+/** One row of the log in plain words; `aim` and `room` are today's. */
+export function changeWords(r: LoggedRow, aim: number, room: number): string {
+  const stay = r.placesAfter === null ? "" : `${places(r.placesAfter)} stay${r.placesAfter === 1 ? "s" : ""}`;
+  switch (r.event) {
     case "start":
-      return line(`${slotCount(r.slotsAfter ?? 0)}`, "plain", "pacing starts from the agents running");
-    case "resume":
-      return line(`${slotCount(r.slotsAfter ?? 0)}`, "plain", "after the pause: the slots restart from the agents running");
-    case "would-queue":
-      return line("would wait", "slot", `no free slot${running}`);
-    case "queued":
-      return line("waiting for a slot", "slot", STAGE_PLACE(r));
-    case "reserved":
-      return line("woken", "plain", `a slot freed${r.rank === null ? "" : `; ${r.rank === 1 ? STAGE_PLACE(r).replace(/^1st/, "first") : STAGE_PLACE(r)}`}${r.waitMs === null ? "" : `, waited ${minutesText(r.waitMs)}`}`);
-    case "served-by-age":
-      return line("served by age", "over", `${r.waitMs === null ? "waited long" : `waited ${minutesText(r.waitMs)}`}, so it went first`);
-    case "granted":
-      return line("granted", "plain", "a slot was free");
-    case "expired":
-      return line("reservation expired", "plain", `granted, but no agent started within ${Math.round(reservationMs / 60_000)} min`);
-    case "asker-idle":
-      return line("reservation ended", "plain", "granted, but the asking thread went idle with no agent started");
+      return `${places(r.placesAfter ?? 0)}: the first number, from what was at work`;
+    case "places": {
+      const why = r.why === "fewer" ? `at this speed ${points(aim)}% is reached before the reset` : r.why === "more" ? `under ${points(aim - room)}% at the reset, and every place was in use` : "the least or the most places were set anew";
+      return `${r.placesBefore ?? "?"} → ${places(r.placesAfter ?? 0)}: ${why}`;
+    }
+    case "new-window":
+      return `new ${windowSpan(r.window)}: the number of places stays as it was`;
     case "reading-drop":
-      return line("reading drop", "plain", `usage fell ${r.usedBefore === null ? "sharply" : `${Math.round(r.usedBefore)}% → ${Math.round(r.usedAfter ?? 0)}%`} with no reset; ${r.slotsBefore === r.slotsAfter ? "slots unchanged until the next reading" : `slots ${r.slotsBefore ?? "?"} → ${r.slotsAfter ?? "?"}`}`);
-    case "no-board":
-      return line("granted", "plain", "no board was acting for the provider");
-    case "unreadable":
-      return line("granted", "plain", "the pace file couldn't be read");
+      return `the reading fell from ${r.usedBefore ?? "?"}% to ${Math.round(r.usedAfter ?? 0)}% with no reset: the speed is measured anew${stay === "" ? "" : `, ${stay}`}`;
+    case "room-free":
+      return "no change: room left, but a place stood free, so one more would not help";
+    case "no-reading":
+      return `no fresh reading${stay === "" ? "" : `: ${stay}`}`;
+    case "asked":
+      return r.why === "read" ? `asked T3 for a new reading: it came after ${Math.round((r.waitMs ?? 0) / 1000)} s` : `asked T3 for a new reading ${FAILURE[r.why as AskFailure] ?? ""}`;
     default:
-      return line("granted", "plain", "the count of running agents was old");
+      return r.event;
   }
-}
-
-/** The recent decisions, newest first, with a "no move" line on top while the reading is frozen. */
-export function decisionLines(p: PaceProviderView, board: PaceBoard): DecisionLine[] {
-  const mode = board.mode ?? "shadow";
-  const lines = p.decisions.map((r) => decisionLine(r, mode, board.settings?.reservationMs ?? 0, p.windows.some((w) => w.id === r.window && w.monthly === true)));
-  if (p.frozen && p.ageMinutes !== null && board.settings !== null) {
-    const at = Date.parse(board.readAt) - p.ageMinutes * 60_000 + board.settings.staleMs;
-    return [{ at, pill: "no move", tone: "pause", item: null, text: `reading ${Math.round(p.ageMinutes)} min old: frozen, slots stay` }, ...lines];
-  }
-  return lines;
 }

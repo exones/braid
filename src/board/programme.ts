@@ -1,7 +1,6 @@
 // Programmes on the board (docs/board.md, "Programmes"): one per `pm/<slug>` plan, derived at each read from the
 // plan's front matter, the braid cards, the programme's open request, T3 and the broke clock. Pure apart from the
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
-import { waitsForSlot } from "./pace-view.js";
 import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
@@ -79,8 +78,6 @@ export interface Programme {
   readonly running: number;
   /** Its braids in the Queued lane (0162/D): the line the runner starts from, a sprinter's item too. */
   readonly queued: number;
-  /** Its braids with a launch waiting for a slot (0135); not counted in `queued`. Absent: none. */
-  readonly slotWaiting?: number;
   /** Its Working braids that wait on purpose (the waits badge, 0145): nothing of them runs, and they stall nothing. */
   readonly waiting: number;
   /** Its braids in the Held lane. */
@@ -316,8 +313,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
-  const slotWaiting = mine.filter(waitsForSlot).length;
-  const queued = mine.filter((c) => c.lane === "Queued" && !waitsForSlot(c)).length;
+  const queued = mine.filter((c) => c.lane === "Queued").length;
   // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
   const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.waitsOn.reason !== "hold" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
@@ -394,7 +390,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
-      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} waiting for the PM` : ""}${slotWaiting > 0 ? ` · ${slotWaiting} waiting for a slot` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
+      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} waiting for the PM` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
       : plan.next === null
         ? `${running} braid${running === 1 ? "" : "s"} running`
         : `Next: ${plan.next}`;
@@ -424,7 +420,6 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     closed,
     running,
     queued,
-    ...(slotWaiting > 0 ? { slotWaiting } : {}),
     waiting,
     onHold,
     need,

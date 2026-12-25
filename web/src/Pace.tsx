@@ -1,212 +1,181 @@
-// The pace on the page (0135/B, docs/board.md "The pace"): the bar, the slots, the recent decisions and a launch waiting for a slot,
-// as the approved mockups (docs/design/board-mockups/pace-*.html). The words and numbers are in src/board/pace-view.ts.
-import { aimWords, barOf, BAND_WORDS, decisionLines, oldestOf, ordinal, slotSquares, slotWords, shortWords, toneOfBand, unslottedWords, waitedText, windowWords, type PaceBoard, type PaceProviderView, type PaceTone, type PaceWindowView, type DecisionLine } from "../../src/board/pace-view.ts";
-import { resetText } from "../../src/board/limits-view.ts";
-import { clock } from "../../src/board/pause.ts";
-import type { TaggedCard } from "./api.ts";
+// The pace on the page (0135/C, docs/board.md "The pace"): the headline, the week's line with its forecast, the places and the last
+// changes, as the approved mockup (pace-panel.html in the item's folder). The words and numbers are in src/board/pace-view.ts.
+import { useContext, useState } from "react";
+import { aimWords, askedWords, changeWords, dayTime, forecastWords, headline, lastsWords, placesNotes, speedWords, type PaceBoard, type PaceProviderView, type PaceTone, type PaceWindowView } from "../../src/board/pace-view.ts";
+import type { PaceSettings } from "../../src/pace/state.ts";
+import { postAction } from "./api.ts";
+import { RefreshContext } from "./Close.tsx";
+import { toast } from "./Lanes.tsx";
 
-const FILL: Readonly<Record<PaceTone, string>> = { under: "bg-teal-600", on: "bg-slate-500", over: "bg-amber-600", far: "bg-red-600", pause: "bg-sky-600" };
-export const PACE_PILL: Readonly<Record<PaceTone | "frozen" | "slot" | "plain", string>> = {
-  under: "bg-teal-100 text-teal-800",
-  on: "bg-slate-100 text-slate-700",
-  over: "bg-amber-100 text-amber-800",
-  far: "bg-red-100 text-red-800",
+export const PACE_PILL: Readonly<Record<PaceTone, string>> = {
+  ok: "bg-teal-100 text-teal-800",
+  warn: "bg-amber-100 text-amber-800",
+  over: "bg-red-100 text-red-800",
   pause: "bg-sky-100 text-sky-800",
-  frozen: "bg-slate-100 text-slate-600",
-  slot: "bg-violet-100 text-violet-800",
   plain: "bg-slate-100 text-slate-700",
+  frozen: "bg-slate-100 text-slate-600",
 };
-export const PACE_CHIP: Readonly<Record<PaceTone | "frozen", string>> = {
-  under: "border-slate-200 bg-white",
-  on: "border-slate-200 bg-white",
-  over: "border-amber-300 bg-amber-50",
-  far: "border-red-300 bg-red-50 text-red-900",
+export const PACE_CHIP: Readonly<Record<PaceTone, string>> = {
+  ok: "border-slate-200 bg-white",
+  plain: "border-slate-200 bg-white",
+  warn: "border-amber-300 bg-amber-50",
+  over: "border-red-300 bg-red-50 text-red-900",
   pause: "border-sky-300 bg-sky-50 text-sky-900",
   frozen: "border-dashed border-slate-300 bg-white text-slate-500",
 };
+const PACE_FILL: Readonly<Record<PaceTone, string>> = { ok: "bg-slate-400", plain: "bg-slate-400", frozen: "bg-slate-300", warn: "bg-amber-600", over: "bg-red-600", pause: "bg-sky-600" };
 
-const Pill = ({ tone, children }: { tone: keyof typeof PACE_PILL; children: React.ReactNode }) => <span className={`rounded-full px-2 text-[11px] font-semibold whitespace-nowrap ${PACE_PILL[tone]}`}>{children}</span>;
-
-/** The bar: what is left before the aim, shrinking from the right; the marker is the time left; the striped stub is the cushion to the pause. */
-export function PaceBar({ w, tone, big = false, dim = false }: { w: PaceWindowView; tone?: PaceTone; big?: boolean; dim?: boolean }) {
-  const b = barOf(w);
-  const h = big ? "h-3.5" : "h-[7px]";
-  return (
-    <span className="flex w-full items-center" data-pace-bar={tone ?? toneOfBand(w.band)}>
-      <span className={`relative flex-none border-l-[3px] border-red-800 ${h} ${big ? "w-[30px]" : "w-3.5"}`} style={{ background: "repeating-linear-gradient(135deg,#fecaca 0 2px,#fff 2px 4px)" }}>
-        <span className="absolute inset-y-0 right-0 bg-red-400/40" style={{ width: `${b.cushion}%` }} />
-      </span>
-      <span className={`relative block flex-1 rounded-r-sm border-l border-slate-600 bg-slate-200 ${h} ${dim ? "opacity-40" : ""}`}>
-        <span data-fill={Math.round(b.fill)} className={`absolute inset-y-0 left-0 rounded-r-sm ${FILL[tone ?? toneOfBand(w.band)]}`} style={{ width: `${b.fill}%` }} />
-        <span data-marker={Math.round(b.marker)} className="absolute -inset-y-[3px] -ml-px w-[3px] rounded-sm bg-slate-900 ring-1 ring-white" style={{ left: `${b.marker}%` }} />
-      </span>
-    </span>
-  );
-}
-
-/** A window on a chip: `Week 46% left` with its pace bar under it. */
-export function ChipWindow({ w, tone, dim }: { w: PaceWindowView; tone: PaceTone | undefined; dim: boolean }) {
+/** A window on a chip: `Week 46% left` with a bar of what is left under it; the tick is where agents are paused. */
+export function ChipWindow({ w, tone }: { w: PaceWindowView; tone: PaceTone }) {
   return (
     <span className="flex w-[100px] flex-col gap-0.5">
       <span className="text-[11px] tabular-nums">
-        {w.kind === "session" ? "Session" : w.kind === "weekly" ? "Week" : "Month"} {Math.round(w.left)}% left
+        {w.monthly ? "Month" : w.kind === "session" ? "Session" : "Week"} {Math.round(w.left)}% left
       </span>
-      <PaceBar w={w} {...(tone === undefined ? {} : { tone })} dim={dim} />
+      <span className="relative block h-[5px] rounded-sm bg-slate-200">
+        <span className={`absolute inset-y-0 left-0 rounded-sm ${PACE_FILL[tone]}`} style={{ width: `${Math.min(100, Math.max(0, w.left))}%` }} />
+        <span className="absolute -inset-y-0.5 w-0.5 rounded-sm bg-slate-700" style={{ left: `${w.thresholdLeft}%` }} />
+      </span>
     </span>
   );
 }
 
-const SQUARE: Readonly<Record<"used" | "free" | "extra" | "unknown", string>> = {
-  used: "border-violet-600 bg-violet-600",
-  free: "border-violet-600",
-  extra: "border-amber-600 bg-amber-600",
-  unknown: "border-dashed border-slate-400",
-};
+const LEFT = 34;
+const RIGHT = 594;
+const DAY = 24 * 3_600_000;
+const yOf = (used: number): number => 150 - used * 1.35;
 
-const Squares = ({ p, now }: { p: PaceProviderView; now: Date }) => (
-  <>
-    {slotSquares(p, now).map((s, i) => (
-      <span key={i} data-slot={s} className={`inline-block h-3.5 w-[22px] rounded-sm border-[1.5px] ${SQUARE[s]}`} />
-    ))}
-  </>
-);
-
-/** One window of the panel: the bar and the line that adds up, its reset and, for a short window, what it does. */
-export function PaceWindowRow({ w, sets, tone, dim, lastRead, now }: { w: PaceWindowView; sets: boolean; tone: PaceTone | undefined; dim: boolean; lastRead: string | null; now: Date }) {
-  const words = windowWords(w);
-  const short = shortWords(w);
+/** The window's line of percent used, the aim, the reset and the forecast's range at the present speed. */
+function Chart({ w, now }: { w: PaceWindowView; now: Date }) {
+  if (w.startsAt === null || w.resetsAt === null) {
+    return null;
+  }
+  const start = Date.parse(w.startsAt);
+  const reset = Date.parse(w.resetsAt);
+  const x = (at: number): number => LEFT + Math.min(1, Math.max(0, (at - start) / (reset - start))) * (RIGHT - LEFT);
+  const line = w.line.filter(([at]) => at >= start);
+  const [at, used] = line[line.length - 1] ?? [Math.min(reset, now.getTime()), w.used];
+  const days = Math.max(1, Math.ceil((reset - start) / DAY / 7));
+  const ticks = Array.from({ length: Math.ceil((reset - start) / (days * DAY)) }, (_, i) => start + i * days * DAY);
+  // Where the forecast at one speed leaves the picture: the reset, or 100% before it.
+  const end = (high: number): readonly [number, number] => (high <= 100 ? [reset, high] : [at + ((100 - used) / (high - used)) * (reset - at), 100]);
+  const cone = (() => {
+    if (w.forecast === null) {
+      return null;
+    }
+    const low = end(w.forecast.low);
+    const high = end(w.forecast.high);
+    const corner = high[1] === 100 && low[1] < 100 ? [[reset, 100] as const] : [];
+    return [[at, used] as const, high, ...corner, low].map(([t, v]) => `${x(t)},${yOf(v)}`).join(" ");
+  })();
+  const text = "fill-slate-500 text-[11px] max-[480px]:text-[17px]";
+  const dark = "fill-slate-700 text-[11px] font-semibold max-[480px]:text-[17px]";
   return (
-    <div className="mt-2 grid grid-cols-[92px_1fr] items-center gap-x-2 gap-y-0.5 text-xs min-[1000px]:grid-cols-[92px_minmax(0,380px)_1fr]" data-pace-window={w.id}>
-      <span>
-        {w.label}
-        {sets && <span className="mt-0.5 block"><Pill tone="plain">sets the pace</Pill></span>}
-      </span>
-      <PaceBar w={w} {...(tone === undefined ? {} : { tone })} big dim={dim} />
-      <span className="min-[1000px]:hidden" />
-      <span className="text-[11px] text-slate-600">
-        {words.lead} · <b>{words.gap}</b>
-        <span className="block text-slate-500">
-          {lastRead ?? resetText(w.resetsAt, w.used === 0 && w.resetsAt === null, now)}
-          {short !== null && ` · ${short}`}
-        </span>
-      </span>
-    </div>
+    <svg viewBox="0 0 604 174" role="img" aria-label={`${Math.round(w.used)}% used; ${forecastWords(w, now)}`} className="mt-1 block w-full" data-pace-chart>
+      {[0, 50, 100].map((v) => (
+        <g key={v}>
+          <line x1={LEFT} x2={RIGHT} y1={yOf(v)} y2={yOf(v)} className="stroke-slate-200" />
+          <text x={LEFT - 4} y={yOf(v) + 4} textAnchor="end" className="fill-slate-500 text-[11px] max-[480px]:text-[13px]">{v}%</text>
+        </g>
+      ))}
+      {ticks.map((t, i) => (i === ticks.length - 1 && ticks.length > 1 ? null : <text key={t} x={x(t)} y={169} className={i > 0 && i === ticks.length - 2 ? `${text} max-[480px]:hidden` : text}>{days === 1 ? dayTime(t).slice(0, 3) : `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`}</text>))}
+      <line x1={LEFT} x2={RIGHT} y1={yOf(w.aim)} y2={yOf(w.aim)} strokeDasharray="4 3" className="stroke-slate-600" />
+      <text x={LEFT + 4} y={yOf(w.aim) + 15} className={dark}>aim {Math.round(w.aim)}%</text>
+      <line x1={RIGHT} x2={RIGHT} y1={yOf(100)} y2={yOf(0)} className="stroke-slate-600" />
+      <text x={RIGHT} y={169} textAnchor="end" className={text}>reset {dayTime(reset)}</text>
+      {cone !== null && <polygon points={cone} data-forecast className="fill-blue-600 opacity-20" />}
+      {cone !== null && <text x={Math.min(x(at) + 10, 430)} y={yOf(used) + 18} className="fill-slate-500 text-[11px] max-[480px]:hidden">forecast at the present speed</text>}
+      <polyline points={line.map(([t, v]) => `${x(t)},${yOf(v)}`).join(" ")} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-blue-600" />
+      <circle cx={x(at)} cy={yOf(used)} r="4.5" strokeWidth="2" className="fill-blue-600 stroke-white" />
+      <text x={x(at) + (x(at) < 130 ? 8 : -8)} y={yOf(used) - 9} textAnchor={x(at) < 130 ? "start" : "end"} className={dark}>{Math.round(used)}% used</text>
+    </svg>
   );
 }
 
-/** Below a provider's windows: the aim, another board's note, the slots, the launches waiting and the recent decisions. */
-export function PaceSection({ p, board, paused, watching, titles, now }: { p: PaceProviderView; board: PaceBoard; paused: boolean; watching: string | null; titles: (braid: string) => string | null; now: Date }) {
-  const mode = board.mode ?? "shadow";
-  const real = p.waiting;
-  const oldest = oldestOf(real);
-  const lines = decisionLines(p, board);
+const Fact = ({ name, children }: { name: string; children: React.ReactNode }) => (
+  <div className="rounded-md bg-slate-50 px-2 py-1">
+    <span className="block text-[11px] text-slate-500">{name}</span>
+    <b className="text-[13px] tabular-nums">{children}</b>
+  </div>
+);
+
+/** Asks T3 for a new reading at once (the board's `pace-read` action). */
+export function ReadAgain({ provider, project }: { provider: string; project: string | null }) {
+  const refresh = useContext(RefreshContext);
+  const [busy, setBusy] = useState(false);
+  const ask = (): void => {
+    setBusy(true);
+    postAction<{ ok: boolean; said: string }>("pace-read", { ...(project === null ? {} : { project }), provider })
+      .then(
+        (r) => {
+          toast(`${provider}: ${r.said}`, !r.ok);
+          refresh();
+        },
+        (err: unknown) => toast(`Read again: ${err instanceof Error ? err.message : "failed"}`, true),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <button type="button" disabled={busy} onClick={ask} title="Ask T3 to read this provider’s usage now" className="cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs hover:border-blue-600 disabled:cursor-default disabled:opacity-60 max-md:min-h-11">
+      {busy ? "Reading…" : "Read again"}
+    </button>
+  );
+}
+
+export type Titles = (project: string, id: string) => string | null;
+
+/** A provider's pace: the window that decides, the places with what takes them, what came of asking T3, and the last changes. */
+export function PaceSection({ p, w, board, settings, watching, page, titles, now }: { p: PaceProviderView; w: PaceWindowView; board: PaceBoard; settings: PaceSettings; watching: string | null; page: string | null; titles: Titles; now: Date }) {
+  const asked = askedWords(p, settings, now);
+  const free = p.places === null ? 0 : Math.max(0, p.places - p.taken.length);
   return (
     <div data-pace={p.instanceId}>
-      {p.windows.length > 0 && <p className="mt-2 text-[11px] text-slate-500">{aimWords(p.windows)} (<code className="rounded bg-slate-100 px-1 font-mono">braid limits set</code>).</p>}
+      <p data-pace-head className="mt-1.5 text-[15px] font-semibold">{headline(p, w, settings.room, now)}</p>
+      <Chart w={w} now={now} />
+      <div className="mt-1.5 grid grid-cols-3 gap-1.5 max-[480px]:grid-cols-1">
+        <Fact name="Speed now">{speedWords(w, now)}</Fact>
+        <Fact name="Lasts until the reset at">{lastsWords(w)}</Fact>
+        <Fact name="Forecast">{forecastWords(w, now)}</Fact>
+      </div>
       {watching !== null && (
         <p data-watching className="mt-2 rounded-md border-l-[3px] border-sky-600 bg-sky-50 px-2 py-1 text-xs text-sky-900">
-          Watching: {watching} moves the slots for {p.instanceId}. This one only shows them.
+          Watching: {watching} measures {p.instanceId} and sets its places. This one only shows them.
         </p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-        <b>Slots</b> <Squares p={p} now={now} /> <span data-slot-words>{slotWords(p, mode, paused, now)}</span>
-      </div>
-      {real.length > 0 && oldest !== null && (
-        <div className="mt-2 text-xs" data-waiting>
-          <b>{mode === "shadow" ? "Would wait for a slot" : "Waiting for a slot"}: {real.length}</b> · oldest {waitedText(oldest, now)} · only workers and reviewers ever wait
-          <table className="mt-1 w-full border-collapse text-xs">
-            <tbody>
-              {real.map((w) => (
-                <tr key={`${w.project}/${w.braid}/${w.strand}`} className="border-t border-slate-100 align-top">
-                  <td className="py-0.5 pr-2">{ordinal(w.place)}</td>
-                  <td className="py-0.5 pr-2"><b>{w.strand === null ? w.braid : `${w.braid}/${w.strand.split("/").at(-1)}`}</b> {w.title} · {w.role}</td>
-                  <td className="py-0.5 pr-2 text-slate-500">{[w.project, w.programme].filter((x) => x !== null).join(" · ")}</td>
-                  <td className="py-0.5 pr-2">{w.stage}</td>
-                  <td className="py-0.5 pr-2">{p.pace.band === null ? "" : <Pill tone={toneOfBand(p.pace.band)}>{BAND_WORDS[toneOfBand(p.pace.band)]}</Pill>}</td>
-                  <td className="py-0.5 whitespace-nowrap">{waitedText(w.since, now)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {p.places !== null && (
+        <div data-places className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          <b className="text-[13px]">Places: {p.places}</b>
+          {p.taken.map((t) => (
+            <span key={`${t.project}/${t.id}`} title={titles(t.project, t.id) ?? undefined} className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5">
+              {t.project === page ? "" : `${t.project} `}{t.id}
+            </span>
+          ))}
+          {Array.from({ length: free }, (_, i) => <span key={i} className="rounded-md border border-dashed border-slate-400 px-1.5 py-0.5 text-slate-500">free</span>)}
         </div>
       )}
-      {p.unslottedShare !== null && <p className="mt-1.5 text-[11px] text-slate-500">{unslottedWords(p.unslottedShare)}</p>}
-      <Decisions provider={p.instanceId} lines={lines} board={board} titles={titles} />
+      {[...placesNotes(p, now, page), ...(asked === null ? [] : [asked]), aimWords(w, settings)].map((line) => <p key={line} className="mt-1 text-xs text-slate-600">{line}</p>)}
+      <Changes p={p} w={w} board={board} settings={settings} />
     </div>
   );
 }
 
-const itemText = (item: NonNullable<DecisionLine["item"]>, title: string | null): React.ReactNode => (
-  <>
-    <b>{item.strand === null ? item.braid : `${item.braid}/${item.strand}`}</b> {title ?? ""} {item.role === null ? "" : `· ${item.role}`}
-  </>
-);
-
-function Decisions({ provider, lines, board, titles }: { provider: string; lines: readonly DecisionLine[]; board: PaceBoard; titles: (braid: string) => string | null }) {
-  return (
-    <div className="mt-2 text-xs" data-decisions>
-      <b>Recent decisions · {provider}</b> {board.mode === "shadow" ? <Pill tone="plain">shadow: nothing waits</Pill> : <Pill tone="slot">on</Pill>}
-      {lines.length === 0 ? (
-        <p className="text-[11px] text-slate-500">{board.traced ? "No decision in the last 24 h." : "The decision log is kept when tracing is on (braid trace on)."}</p>
-      ) : (
-        <table className="mt-1 w-full border-collapse">
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={i} className="border-t border-slate-100 align-top">
-                <td className="py-0.5 pr-2 whitespace-nowrap tabular-nums">{clock(new Date(l.at).toISOString(), new Date(l.at))}</td>
-                <td className="py-0.5 pr-2"><Pill tone={l.tone}>{l.pill}</Pill></td>
-                <td className="py-0.5 pr-2">{l.item === null ? "" : itemText(l.item, titles(l.item.braid))}</td>
-                <td className="py-0.5">{l.text}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {lines.length > 0 && <p className="text-[11px] text-slate-500">The full log: <code className="rounded bg-slate-100 px-1 font-mono">braid pace log</code> (kept when tracing is on).</p>}
-    </div>
-  );
-}
-
-const slotLines = (w: NonNullable<TaggedCard["slotWait"]>, now: Date): [string, string] => [
-  `${ordinal(w.place)} in line · waiting ${waitedText(w.since, now)}`,
-  `${w.provider}${w.band === null ? "" : ` · ${BAND_WORDS[toneOfBand(w.band)]}`} · ${w.stage}`,
-];
-
-/** A card's lines for its launch in the pace queue: violet for a real wait, a badge for a shadow one. */
-export function SlotWaitLines({ braid, now }: { braid: TaggedCard; now: Date }) {
-  const w = braid.slotWait;
-  if (w === undefined) {
+function Changes({ p, w, board, settings }: { p: PaceProviderView; w: PaceWindowView; board: PaceBoard; settings: PaceSettings }) {
+  if (!p.runsWorkers) {
     return null;
   }
-  if (w.shadow) {
-    return <div className="mt-1" data-slot-wait="shadow"><Pill tone="slot">shadow: would have waited for a slot</Pill></div>;
-  }
-  const [place, more] = slotLines(w, now);
-  return (
-    <div className="mt-1 text-xs" data-slot-wait>
-      <Pill tone="slot">⧗ waiting for a slot</Pill>
-      <div className="mt-0.5">{w.strand === null ? "" : <b>{w.strand}: </b>}{place}</div>
-      <div className="text-[11px] text-slate-500">{more}</div>
-    </div>
-  );
-}
-
-/** The card's details: what waits, why and what happens next. */
-export function SlotWaitDetails({ wait, now }: { wait: NonNullable<TaggedCard["slotWait"]>; now: Date }) {
-  if (wait.shadow) {
-    return null;
+  if (p.changes.length === 0) {
+    return <p className="mt-1.5 text-[11px] text-slate-500">{board.traced ? "No change in the last two weeks." : "The changes and why are kept while tracing is on (braid trace on)."}</p>;
   }
   return (
-    <div className="mt-2 rounded-md border border-dashed border-violet-500 bg-violet-50 px-2.5 py-1.5 text-[13px]" data-slot-details>
-      <div>
-        <Pill tone="slot">⧗ waiting for a slot</Pill> <b>{ordinal(wait.place)} in line</b> on {wait.provider}
-        {wait.band === null ? "" : ` (${BAND_WORDS[toneOfBand(wait.band)]})`} · waiting {waitedText(wait.since, now)}
-      </div>
-      <div className="mt-0.5">
-        Wants: a <b>{wait.role}</b>{wait.stage === "finishing" ? " for its open PR" : wait.strand === null ? "" : ` for ${wait.strand}`} · {wait.stage}
-        {wait.programme === null ? "" : ` · programme ${wait.programme}`}
-      </div>
-      <p className="mt-0.5 text-xs text-slate-500">Starts by itself: when a slot frees, the board wakes the coordinator that asked. After 12 h of waiting it goes first. To stop it from starting, hold the braid.</p>
-    </div>
+    <table data-changes className="mt-1.5 w-full border-collapse text-xs">
+      <tbody>
+        {p.changes.map((r) => (
+          <tr key={`${r.at} ${r.event}`} className="border-t border-slate-100 align-top">
+            <td className="py-0.5 pr-3 whitespace-nowrap tabular-nums text-slate-500">{dayTime(r.at)}</td>
+            <td className="w-full py-0.5">{changeWords(r, w.aim, settings.room)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
