@@ -105,6 +105,7 @@ rows:
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
   - P94 | 0198 | braid runs in a project that pins an older Node | done
+  - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | planned
 queue:
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
@@ -1366,3 +1367,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 13:39: the user on the board: curly-ladder-r7bb A, 0097's two boxes are reworded; the final PR shows the old wording and numbers, the live check counts the git processes of one decision ask.
 - 2026-12-25 13:51: two PRs for main: #809 (0097's final PR, adadc2f9, about 4,700 lines, one test file deleted) and #808 (0135/C, early, 649323a1). They share 12 files and conflict in web/src/App.tsx. The PM's order: #809 first (finished, no stored data changed), then #808 takes main in and is checked at its new head. The live check of #809 starts when its review is clean. The pacing went 4 to 3 places at 13:40 (21% used, 1.11% an hour). Leftovers from another project: lwd1 (idle nudge after an unqueue), oi8d (an answer to a PM's request on a held braid isn't delivered); with hbfz they head the due sweep, to propose to the user after 0097.
 - 2026-12-25 14:04: live check of #809 (0097, final) at 78cf60d6: PASS; review clean, CI running. A decision ask starts 25 git processes (19 expected): the box gets the counted number. list --open in the large project 17.1 s in one run (earlier 11.1). Real delete of 0097/F's checkout right, a junction's target and unsaved work safe. After CI a records-only commit with the numbers, then the merge goes to the user.
+- 2026-12-25 14:28: the user on leftover oi8d (an answer to a PM's request on a held braid isn't delivered): "yes it's kinda grave, fix it soon". P95 · 0199 (The user's answer reaches the PM even when the braid is on hold), a fast-lane story, brief by the PM, first in the line; the record of 2026-12-25 confirms the cause (the hold blocks every reader, the PM too). The sprinter starts right after #809 is in main, which changes the same function. Cursor's phone notifications no longer come from braid's reviewers (the user's yes).
