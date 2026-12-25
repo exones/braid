@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/F and the final PR; 0135/C (Speed, forecast and places) early to main"
+next: "live check of #809 (0097, final), the user merges; then #808 (0135/C) takes main in; a sweep of board faults"
 digest: "10:05 · 0198 (#803) in main and installed · 2 running (0097, 0135) · 7 queued · paced by hand, 4 places"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1364,3 +1364,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 13:00: curly-ladder-r7bb (0097: reword two Completion boxes that promise more than was measured: clean --yes in seconds, half of the git processes for every ask) forwarded to the user, the PM recommends A. The live check of the final PR counts the git processes of one decision ask in a throwaway clone. 0097/F (#807) reviewed, CI running.
 - 2026-12-25 13:39: the user on the board: muddy-penguin-0ct5 A, 0135/C (Speed, forecast and places, #805) merges into its braid branch with the two data changes; then the early PR into main with the live check, and 0135/J starts.
 - 2026-12-25 13:39: the user on the board: curly-ladder-r7bb A, 0097's two boxes are reworded; the final PR shows the old wording and numbers, the live check counts the git processes of one decision ask.
+- 2026-12-25 13:51: two PRs for main: #809 (0097's final PR, adadc2f9, about 4,700 lines, one test file deleted) and #808 (0135/C, early, 649323a1). They share 12 files and conflict in web/src/App.tsx. The PM's order: #809 first (finished, no stored data changed), then #808 takes main in and is checked at its new head. The live check of #809 starts when its review is clean. The pacing went 4 to 3 places at 13:40 (21% used, 1.11% an hour). Leftovers from another project: lwd1 (idle nudge after an unqueue), oi8d (an answer to a PM's request on a held braid isn't delivered); with hbfz they head the due sweep, to propose to the user after 0097.
