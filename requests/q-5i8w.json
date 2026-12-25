@@ -1,0 +1,19 @@
+{
+  "code": "q-5i8w",
+  "item": "0135/K",
+  "kind": "question",
+  "text": "0135/M (What holds a place once launches wait) runs first on the one place; then the PM's word",
+  "words": "fancy ribbon",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "self",
+  "doneWhen": "time:2026-12-26T09:53:36.893Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T23:53:36.926Z",
+      "by": "coordinator"
+    }
+  ]
+}
