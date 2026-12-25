@@ -869,7 +869,7 @@ function disposable(root: string, path: string, gitDir: string): string[] | null
 
 /** A folder delete that deleted nothing more for this long is given up; a test changes it, and slows or sticks the delete. */
 export const DELETE_STALL_MS = 120_000;
-let deleteTest: Partial<Pick<DeleteJob, "stallMs" | "pauseMs" | "stuckAfter">> = {};
+let deleteTest: Partial<Pick<DeleteJob, "stallMs" | "pauseMs" | "stuckAfter" | "stuckAt">> = {};
 export function setDeleteForTest(set: typeof deleteTest = {}): void {
   deleteTest = set;
 }

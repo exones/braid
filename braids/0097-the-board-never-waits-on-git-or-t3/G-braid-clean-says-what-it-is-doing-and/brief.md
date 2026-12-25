@@ -44,23 +44,23 @@ Expected size: about 200 lines in 5 files.
 
 ## Completion
 
-- [ ] Every step of a clean is named before it starts, and a slow one is repeated under its own name
+- [x] Every step of a clean is named before it starts, and a slow one is repeated under its own name
   Proof: tests with a slow fake for the T3 read, the folder delete, a branch delete and the record push each see that step's name; none sees `still reading` outside the T3 read.
-- [ ] A git call or record push that hangs ends at its limit, is named, and nothing it was about is lost
+- [x] A git call or record push that hangs ends at its limit, is named, and nothing it was about is lost
   Proof: tests with a hanging git and a hanging push, limit shortened; the item's checkout, branch and record are still there after the hung read, and the next run finishes after the hung push.
-- [ ] A `t3` process still running when clean's T3 read hits its limit is stopped
+- [x] A `t3` process still running when clean's T3 read hits its limit is stopped
   Proof: a test with a T3 runner double that never answers sees its `signal` aborted at the shortened limit; it fails with today's wrappers.
-- [ ] When T3's budget runs out, clean uses the answers it has, asks no thread twice, and names each checkout it keeps because its thread wasn't reached
+- [x] When T3's budget runs out, clean uses the answers it has, asks no thread twice, and names each checkout it keeps because its thread wasn't reached
   Proof: a test with more recorded threads than the shortened budget covers: the answered ones are judged, the rest are named with that reason, and the calls are counted.
-- [ ] A lookup of many branches that answers one of them with `null` and an error counts as unanswered, and `removing <folder>` is printed only for a folder whose checks all passed
+- [x] A lookup of many branches that answers one of them with `null` and an error counts as unanswered, and `removing <folder>` is printed only for a folder whose checks all passed
   Proof: a test with that answer sees clean refuse and remove nothing, and one with a folder kept by a late check sees no `removing` line for it; both fail before the change.
-- [ ] A folder delete that keeps deleting is never stopped; one without progress stops after the limit, and the same command finishes it
+- [x] A folder delete that keeps deleting is never stopped; one without progress stops after the limit, and the same command finishes it
   Proof: tests on a temp repo: a slow delete that outlasts the limit completes; a stuck one stops with the message and the git record kept, and a second clean removes the folder, the record and the local branch. The stop is tried right after `.git` is deleted and in the middle of the folder.
-- [ ] No folder with work is deleted that clean keeps today
+- [x] No folder with work is deleted that clean keeps today
   Proof: the existing tests of `remove-worktree.ts` and clean pass unchanged, except those that name the old progress text; a test shows `.git` is deleted only after every check passed.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
+- [x] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

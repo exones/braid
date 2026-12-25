@@ -376,8 +376,12 @@ export async function readItem(root: string, number: string, command: string, sr
   t3Read.then(() => (answered = true)).catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);
-  progress("reading GitHub's pull requests");
+  // The line is repeated while a step runs, so it names both: T3's read goes on beside this one, which blocks (0097/G).
+  progress("reading GitHub's pull requests and T3's threads");
   const gh1 = readPrStates(root, src.gh ?? runGh, src.githubCacheMs);
+  if (!answered) {
+    progress("reading T3's threads (waiting for its answer)");
+  }
   const { braids, github, t3, sig, start } = await readInputs({
     braids: () => own1,
     github: () => gh1,
@@ -388,14 +392,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life = new Map()) => {
-      const found = withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 });
-      // Named as the step under way while nothing else is left to do but wait (0097/G).
-      if (!answered) {
-        progress("reading T3's threads (waiting for its answer)");
-      }
-      return found;
-    },
+    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);

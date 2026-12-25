@@ -137,13 +137,21 @@ test("a record push that hangs ends at its limit and is named, and the next run 
   assert.ok(!existsSync(w.tree) && gone(w.root, BRANCH), again);
 });
 
-for (const [name, stuckAfter] of [["right after `.git` is deleted", 1], ["in the middle of the folder", 3]] as const) {
+// `temp/` is deleted before `.git`. The last one counts deletions, and stops well after `.git` however many go before it here.
+for (const [name, stuck, gitLeft] of [
+  ["before `.git`, after the files that go first", { stuckAt: "before-git" }, true],
+  ["right after `.git` is deleted", { stuckAt: "after-git" }, false],
+  ["in the middle of the folder", { stuckAfter: 6 }, false],
+] as const) {
   test(`a delete stuck ${name} stops with git's record kept, and the same command finishes it`, async () => {
     const w = await world();
-    setDeleteForTest({ stallMs: 3000, stuckAfter });
+    mkdirSync(join(w.tree, "temp"));
+    writeFileSync(join(w.tree, "temp", "gate.txt"), "scratch");
+    setDeleteForTest({ stallMs: 3000, ...stuck });
     const out = await w.clean();
     assert.match(out, /nothing more of its folder was deleted for 3 s/);
-    assert.ok(existsSync(w.tree) && !existsSync(join(w.tree, ".git")), out);
+    assert.ok(existsSync(w.tree) && !existsSync(join(w.tree, "temp")), out);
+    assert.equal(existsSync(join(w.tree, ".git")), gitLeft, out);
     assert.ok(w.listed(), out);
     assert.ok(!gone(w.root, BRANCH), out);
     setDeleteForTest();
@@ -203,7 +211,7 @@ test("braid's own delete removes a link and never what it points at", () => {
 test("a `t3` call still running when clean's T3 read hits its limit is told to stop", async () => {
   const w = await world();
   const signals: (AbortSignal | undefined)[] = [];
-  const t3 = (_r: string, _args: readonly string[], options?: { signal?: AbortSignal }) => {
+  const t3 = (_r: string, _args: readonly string[], _input?: string, options?: { signal?: AbortSignal }) => {
     signals.push(options?.signal);
     return new Promise<never>(() => undefined);
   };

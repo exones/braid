@@ -14,6 +14,8 @@ export interface DeleteJob {
   /** For tests: a wait before each deletion, and the number of deletions after which the next one never ends. */
   readonly pauseMs?: number;
   readonly stuckAfter?: number;
+  /** For tests: the delete never goes on from just before, or just after, the `.git` file. */
+  readonly stuckAt?: "before-git" | "after-git";
 }
 
 const job = JSON.parse(process.argv[2] ?? "") as DeleteJob;
@@ -34,10 +36,11 @@ const under = (dir: Name, name: Name): Name => (typeof dir === "string" && typeo
 const gone = (error: unknown): boolean => ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
+/** Waits for good where a test says so; the stall timer ends the process. */
+const stick = (stuck: boolean): Promise<unknown> => (stuck ? new Promise<never>(() => undefined) : Promise.resolve());
+
 async function drop(remove: () => Promise<void>): Promise<void> {
-  if (job.stuckAfter !== undefined && deleted >= job.stuckAfter) {
-    await new Promise<never>(() => undefined);
-  }
+  await stick(job.stuckAfter !== undefined && deleted >= job.stuckAfter);
   if (job.pauseMs !== undefined) {
     await wait(job.pauseMs);
   }
@@ -131,12 +134,14 @@ try {
   for (const relative of job.first) {
     await removeFirst(relative);
   }
+  await stick(job.stuckAt === "before-git");
   await drop(() => unlink(join(job.path, ".git"))).catch((error: unknown) => {
     // A folder here is no linked worktree's `.git`; it goes with the rest.
     if (!["EISDIR", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) {
       throw error;
     }
   });
+  await stick(job.stuckAt === "after-git");
   const rules: { file: Name; depth: number }[] = [];
   await remove(job.path, false, rules);
   for (const r of rules.sort((a, b) => b.depth - a.depth)) {
