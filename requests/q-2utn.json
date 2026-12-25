@@ -27,6 +27,24 @@
       "at": "2026-12-25T14:34:23.691Z",
       "by": "pm",
       "text": "I read the plan and recommend: approve. It matches your decisions, finds three causes where the study had one, and proves itself against the study's hand count. Two parts are about stored data, so they are yours: a repair command corrects old programme tags in the usage database, tried on a copy, with a backup and only on a go of its own; and after new price rows an older installed braid can't open that database. Approving starts nothing: it runs after 0135 (Work at the pace of the usage) and 0200 (A programme's hold shows on its card, not above the board)."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T15:37:46.573Z",
+      "by": "user",
+      "text": "A. Approve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T15:37:46.574Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T15:37:46.574Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
