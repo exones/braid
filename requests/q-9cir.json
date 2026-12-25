@@ -1,0 +1,26 @@
+{
+  "code": "q-9cir",
+  "item": "0135/J",
+  "kind": "question",
+  "text": "Merge 0135/J (A launch without a free place waits) into the braid's branch, with three new keys in pace.json",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0135 (Work at the pace of the usage), which keeps the work at a pace at which the week's usage ends close to 95%.\n\nWhat is asked: may PR #810, strand 0135/J (A launch without a free place waits), be merged into the braid's own branch? Not into main. Everything about it is ready; it is asked because it changes stored data, and data changes are always yours.\n\nThe data change: pace.json, the per-machine file with the pace's state, gets three new keys per provider: which launches hold a place, which programme was offered a free place, and which braid is next. Nothing is removed or rewritten. A file without them reads fine, and the version stays 1. The trace database and the plan files keep their format.\n\nWhat the strand does: once the pace is turned on, a new story or strand starts only when a place is free; without one, nothing starts and its braid goes back in the programme's line. Reviews, fix rounds and running work never wait. The mode stays \"only measuring\" until you turn it on, and until then launches and takes behave exactly as today.\n\nChecked: two rounds of independent review, nothing blocking; all 11 checks green on Ubuntu, Windows and macOS. Not checked: the page in a browser, and a real board with the pace on. About 1,500 changed lines, half of them tests, against 350 expected; the scope is what you approved on 25 December.\n\nWhat the answer unblocks: the merge, then 0135/D (The skills: when no place is free). It reaches main only later, with its own live check and your yes. The early PR #808 doesn't contain it.",
+  "options": [
+    "Merge it",
+    "Change something first"
+  ],
+  "words": "grumpy monkey",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:35:32.413Z",
+      "by": "coordinator"
+    }
+  ]
+}
