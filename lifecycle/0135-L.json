@@ -6,6 +6,20 @@
       "at": "2026-12-25T15:16:58.274Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/L-only-items-with-recent-work-take-a-place"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T16:44:23.140Z",
+      "head": "a2b8ef931df4bb2c699f4e6dc7d642b01ca93ce6",
+      "review": "https://github.com/exones/braid/pull/813#issuecomment-8070180119",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-25T16:44:24.831Z",
+      "pr": 813,
+      "merge": "b737890eaaaed998fed424f150876a526f7c32b6",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
