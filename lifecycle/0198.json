@@ -12,6 +12,13 @@
       "at": "2026-12-24T23:11:24.673Z",
       "thread": "thread:delegated-task:command%3Amcp%3A9cbb5dc3-3564-4817-b613-890e0013fa04%3Adelegate-task%3A880f6f76-4db7-465a-97d5-6c4b7783f57f",
       "branch": "braid/0198-braid-runs-in-a-project-that-pins-an-old"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T00:47:40.556Z",
+      "head": "2d2ac5301a4a71b9956696431492dcc6e3d531fe",
+      "review": "https://github.com/exones/braid/pull/803#issuecomment-8051273225",
+      "thread": "thread:delegated-task:command%3Amcp%3A9cbb5dc3-3564-4817-b613-890e0013fa04%3Adelegate-task%3A880f6f76-4db7-465a-97d5-6c4b7783f57f"
     }
   ]
 }
