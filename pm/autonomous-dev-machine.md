@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold:
 
-next: "the user merges #809 (0097, final); then 0199 and 0200 start, #808 (0135/C) takes main in; two questions open"
-digest: "10:05 · 0198 (#803) in main and installed · 2 running (0097, 0135) · 7 queued · paced by hand, 4 places"
+next: "install main when its CI is green; #808 (0135/C) next; 0201 is being planned; 0196: the user's answer is open"
+digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -44,7 +44,7 @@ rows:
   - P26 | 0099 | The machine stays healthy | planned
   - P28 | 0079 | Research: T3 Workflows | done
   - P23 | 0076 | The README leads with programmes and lists what braid does | done
-  - P34 | 0097 | The board never waits on git or t3 | running
+  - P34 | 0097 | The board never waits on git or t3 | done
   - P35 | 0088 | braid tidies up after itself in T3 | running
   - P36 | 0094 | Repeated agent steps done by code | planned
   - P37 | 0095 | A run wrapper that wakes its thread | planned
@@ -105,8 +105,8 @@ rows:
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
   - P94 | 0198 | braid runs in a project that pins an older Node | done
-  - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | planned
-  - P96 | 0200 | A programme's hold shows on its card, not above the board | planned
+  - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | running
+  - P96 | 0200 | A programme's hold shows on its card, not above the board | running
   - P97 | 0201 | The usage figures can be trusted | backlog
 queue:
   - 0101 2026-12-24T15:20:50.521Z
@@ -1375,3 +1375,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 14:50: the user on the metrics: "Reviewers are an integral part of work. As well as researchers and other threads including fast lanes": the coordination ratio is to be PM + coordinators over all other roles (today: over workers only). Over 7 days that gives about 1.0 for sfil-v5 (shown 2.32) and 0.64 here. Also "Propose fixes to measurements etc if something pops up": the research agent proposes, nothing is built before the user has seen the list. Seen: all programmes add up to 176% of the weekly window over 7 days, about 122% looks possible.
 - 2026-12-25 14:54: 0097's final PR #809 handed over (bright-rabbit-dkxb) at 47b587c3, only records changed since the live check at 78cf60d6, CI green: forwarded to the user with a recommendation to merge. The coordination research is done (report in the PM's local artifacts): the totals are right, the programme tags and the ratio are not; with the user's definition and right tags the other programme is at 0.72, this one at 0.66 (shown 2.35 and 1.10). The hectic days don't explain it. Two questions to the user: one braid for the measuring (8 fixes), and the savings in coordination into 0196 with fresh PM sessions at 250k.
 - 2026-12-25 14:55: the user on the measuring (shiny-parrot-6o7i): A, one new braid, right after 0200. P97 · 0201 (The usage figures can be trusted), outline with the eight fixes.
+- 2026-12-25 14:56: the user merged #809 from the board (95c5ccbe, 13:55Z): 0097 Done. Sprinters of 0199 and 0200 started; 0135 takes main in for #808. 0201's coordinator (mcp:f46249cf-b396-4b5e-a693-e7c6048dab81) plans; the CLI refuses a place for its row while it is Backlog, so it is queued third once its plan is approved. 0101 not taken: the 3 places are in use (0135/J, 0199, 0200). After the install: open the real board right after its start (0097's last check). To pass on with 0088's Go: 0088/I's condition, 0097/G in main, is met.
