@@ -28,6 +28,25 @@
       "at": "2026-12-24T23:17:02.528Z",
       "by": "pm",
       "text": "PM recommends A. The same limit is also a Completion box of braid 0097 as a whole, so A rewords both; that makes it your decision. 5.2 s became 2.9 s on the test machine; halving was not shown. The old wording, its verdict and the numbers stay in the report and in the final PR. The re-check of the numbers and CI must still pass before 0097/E merges."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T08:56:18.385Z",
+      "by": "user",
+      "text": "A: reword the box in 0097/E and in 0097, keep the old wording, its verdict and the numbers in the report and the final PR, and merge 0097/E into the braid branch once the re-check and CI are clean. (the user, in chat: \"1, 2, 3 all A\")"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T08:56:18.386Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T08:56:18.386Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
