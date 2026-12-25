@@ -7,6 +7,7 @@
 import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, MODE_WORDS, outlook, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
 import { readMachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
+import { usedWhole } from "../braids/percent.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
 import { DEFAULT_SETTINGS, PACE_MODES, PaceFileError, readPace, SETTING_BOUNDS, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
 import { paceViews } from "../pace/view.js";
@@ -49,7 +50,7 @@ function longWindow(p: PaceProviderView, w: PaceWindowView, settings: PaceSettin
   const forecast = w.forecast === null ? said : look === "above" ? `${said} (${forecastWords(w, now)})` : `${forecastWords(w, now)}: ${said.charAt(0).toLowerCase()}${said.slice(1)}`;
   const reset = w.resetsAt === null ? "no reset shown" : `resets ${whenOf(w.resetsAt, now)}`;
   const age = p.ageMinutes === null ? "no reading" : `reading ${Math.round(p.ageMinutes)} min old`;
-  return [`${p.instanceId}, ${spanOf(w)} (${w.label}): ${Math.round(w.used)}% used, ${reset} (${age})`, line("speed", `${speedWords(w, now)}${measured}${lasts}`), line("forecast", forecast), line("aim", aimWords(w, settings))];
+  return [`${p.instanceId}, ${spanOf(w)} (${w.label}): ${usedWhole(w.used)}% used, ${reset} (${age})`, line("speed", `${speedWords(w, now)}${measured}${lasts}`), line("forecast", forecast), line("aim", aimWords(w, settings))];
 }
 
 function placesLines(p: PaceProviderView, now: Date): string[] {

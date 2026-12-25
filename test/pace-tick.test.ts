@@ -181,7 +181,7 @@ test("the same number in two projects takes two places, one project listed twice
 });
 
 // What counts as work (0135/L): signs of the item's own under a day old.
-const DAY_AGO = 100 - 24;
+const TWO_AGO = 100 - 2;
 /** A git project (its launch records are in the main checkout's .braid/) with these records. */
 function launchedIn(records: object[]): string {
   const root = project("signs");
@@ -229,8 +229,8 @@ const SIGNS: Record<string, (good: any, root: string, hour: number) => void> = {
   },
 };
 for (const [name, put] of Object.entries(SIGNS)) {
-  test(`${name} keeps the place for 24 hours, no longer`, () => {
-    for (const [hour, taken, quiet] of [[DAY_AGO + 2 / 60, ["0001"], []], [DAY_AGO, [], ["0001"]]] as const) {
+  test(`${name} keeps the place for 2 hours, no longer`, () => {
+    for (const [hour, taken, quiet] of [[TWO_AGO + 2 / 60, ["0001"], []], [TWO_AGO, [], ["0001"]]] as const) {
       const root = launchedIn([record("0001", -200)]);
       const good = still("0001");
       put(good, root, hour);
@@ -292,7 +292,7 @@ test("a sign that can't be read counts as taken and is marked; a time in the fut
 });
 
 test("the time under a limit pause doesn't make an item quiet", () => {
-  const root = launchedIn([record("0001", 40), record("0002", 10)]);
+  const root = launchedIn([record("0001", 49), record("0002", 10)]);
   const good = still("0001", "0002");
   for (const b of good.board.braids) {
     Object.assign(b, { lane: "Held", heldFrom: "In Progress", pause: { state: "paused", record: { at: iso(50) } } });
@@ -311,7 +311,7 @@ test("a quiet item is named apart by the tick and braid pace, and takes a place 
   assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [1, [{ project: "shop", id: "0001" }], [{ project: "shop", id: "0002" }]], "the first number leaves it out");
   const said = paceCommand(root, [], { home, caches, now }).stdout;
   assert.match(said, /1 taken: shop 0001\n/);
-  assert.match(said, /Quiet, holds no place \(no work for 24 hours\): shop 0002\./);
+  assert.match(said, /Quiet, holds no place \(no work for 2 hours\): shop 0002\./);
   assert.deepEqual(JSON.parse(paceCommand(root, ["--json"], { home, caches, now }).stdout).providers[0].quiet, [{ project: "shop", id: "0002" }]);
   launch(root, [record("0001", 99), record("0002", 100)]);
   tick(still("0001", "0002"), 100.05);

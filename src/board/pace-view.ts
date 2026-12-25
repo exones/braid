@@ -4,6 +4,8 @@ import type { LoggedRow } from "../pace/log.js";
 import { above, middle, roomLeft, type TakenPlace } from "../pace/places.js";
 import type { Asked, AskFailure, PaceMode, PaceSettings, PlacesChange } from "../pace/state.js";
 import type { ChipState } from "./limits.js";
+import { usedWhole } from "../braids/percent.js";
+import { QUIET_MS } from "../pace/places.js";
 
 export interface PaceWindowView {
   readonly id: string;
@@ -251,7 +253,7 @@ export function placesNotes(p: PaceProviderView, now: Date, page: string | null 
     out.push(`Counted, but the last work on it couldn’t be checked: ${names(unchecked)}.`);
   }
   if (p.quiet.length > 0) {
-    out.push(`Quiet, holds no place (no work for 24 hours): ${names(p.quiet)}.`);
+    out.push(`Quiet, holds no place (no work for ${QUIET_MS / 3_600_000} hours): ${names(p.quiet)}.`);
   }
   return out;
 }
@@ -298,7 +300,7 @@ export const paceLine = (w: PaceWindowView, now: Date): string => [w.speed === n
 
 /** The one line of a window that changes no places: `31% used · 2.10 to 3.40% an hour · 40 to 52% at the reset`. */
 export const shortLine = (p: PaceProviderView, w: PaceWindowView, now: Date): string =>
-  [`${Math.round(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
+  [`${usedWhole(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
 
 /** The window a provider's panel draws: the one that decides, else its longest. */
 export const mainWindow = (p: PaceProviderView): PaceWindowView | null => p.windows.find((w) => w.id === p.decides) ?? p.windows.find((w) => w.kind === "weekly" || w.monthly) ?? p.windows[0] ?? null;

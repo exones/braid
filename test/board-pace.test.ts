@@ -154,7 +154,7 @@ test("the count's notes: a project that can't be read, an old count, no board ac
   assert.match(V.placesNotes({ ...p, acting: false }, now)[0], /^No board acts for it/);
   assert.match(V.placesNotes({ ...p, places: null, unread: ["api"] }, now)[0], /^No number of places yet: api can’t be read\.$/);
   const items = [{ project: "demo", id: "0001/C" }, { project: "api", id: "0002" }];
-  assert.deepEqual(V.placesNotes({ ...p, quiet: items }, now, "demo"), ["Quiet, holds no place (no work for 24 hours): 0001/C, api 0002."]);
+  assert.deepEqual(V.placesNotes({ ...p, quiet: items }, now, "demo"), ["Quiet, holds no place (no work for 2 hours): 0001/C, api 0002."]);
   assert.deepEqual(V.placesNotes({ ...p, taken: [{ ...items[0], unchecked: true }, items[1]] }, now), ["Counted, but the last work on it couldn’t be checked: demo 0001/C."]);
 });
 

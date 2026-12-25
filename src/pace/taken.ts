@@ -1,7 +1,9 @@
 // What takes a place (0135/C), from one project's snapshot. Pure.
 //
 // A place is taken by a story or strand from its first worker's launch until its PR is merged, closed or waits only for the user,
-// while an agent or a check runs for it or a sign of its own work is under 24 hours old (0135/L); without one it is quiet and takes none.
+// while an agent or a check runs for it or a sign of its own work is under 2 hours old (0135/L, 0135/M); without one it is quiet and takes none.
+// An answer to a request of the item or its braid, and the end of a recorded wait, are signs of work. One whose agent this computer has no
+// record of keeps its place for 24 hours.
 // Its reviews, fix rounds and CI use the same place, so a worker and its reviewer never count as two. Coordinators, PMs, researchers
 // and checkers take none, nor does an item on hold, dropped or back in its programme's line.
 import type { Good } from "../board/feed.js";
@@ -9,13 +11,14 @@ import { dependencyBlock, finished, statusWord, type Status } from "../braids/br
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { roleLines, type ModelLine } from "../braids/limits.js";
 import type { Lifecycle } from "../braids/lifecycle.js";
+import { closing, isQueued, isWait, outcomeOf, type Request } from "../braids/requests.js";
 import { childRole, type ReviewRecord } from "../braids/reviews.js";
 import { eventTimes, STALE_MS } from "../braids/stale.js";
 import type { Braid, Item } from "../braids/store.js";
-import type { TakenPlace } from "./places.js";
+import { QUIET_MS, type TakenPlace } from "./places.js";
 
 /** What the count reads of a project's snapshot. */
-export type PlaceSource = Pick<Good, "braids" | "github" | "t3" | "board"> & { readonly sig: Pick<Good["sig"], "lifecycle"> };
+export type PlaceSource = Pick<Good, "braids" | "github" | "t3" | "board"> & { readonly sig: Pick<Good["sig"], "lifecycle" | "closed"> };
 
 /** A started item: it takes a place, or is quiet. */
 export interface CountedItem extends TakenPlace {
@@ -50,10 +53,49 @@ const signsOf = (item: (Item & { readonly committed?: number }) | undefined, own
   ...eventTimes(life),
 ];
 
+/**
+ * When the requests were answered and the waits ended (ms), by the request's item (`0050/G`, or `0050` for the braid's own, which counts
+ * for each of its items): an answer is work (0135/M). A request withdrawn or dismissed is no answer, nor is an acknowledged look, and a
+ * queued record is the line, not a wait that ends. A wait ends when it is recorded met, or when its time passed, also while no board
+ * has recorded it yet. `requests` may be the whole record or the closed ones.
+ */
+export function answeredAt(requests: readonly Request[], now: number): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const r of requests) {
+    if (r.to !== undefined && isQueued({ to: r.to, queue: r.queue })) {
+      continue;
+    }
+    const time = /^time:(.+)$/.exec(r.doneWhen)?.[1];
+    const due = time === undefined ? Number.NaN : Date.parse(time);
+    const end = closing(r);
+    const ended = end === null ? Number.NaN : Date.parse(end.at);
+    const at =
+      r.state === "answered" && outcomeOf(r) !== "acknowledged"
+        ? ended
+        : r.state === "met" && isWait(r)
+          ? Math.min(ended, Number.isNaN(due) ? ended : due)
+          : r.state === "open" && isWait(r) && due <= now
+            ? due
+            : null;
+    if (at !== null) {
+      out.set(r.id, [...(out.get(r.id) ?? []), at]);
+    }
+  }
+  return out;
+}
+
+/** The answers that count for an item: its own and its braid's. */
+const answersOf = (answers: ReadonlyMap<string, readonly number[]>, id: string): readonly number[] => [...(answers.get(id) ?? []), ...(id.includes("/") ? (answers.get(id.slice(0, id.indexOf("/"))) ?? []) : [])];
+
+/** Whether the item's start is on the record (`braid start`, also the one a launch makes). */
+const startedOnRecord = (life: Lifecycle | undefined): boolean => life?.events.some((e) => e.kind === "started") === true;
+
 /** What `workedLately` reads of a project, the same for the board and the commands. */
 export interface WorkSource {
   readonly records: readonly ReviewRecord[];
   readonly life: ReadonlyMap<string, Lifecycle>;
+  /** When its requests were answered and its waits ended (`answeredAt`). */
+  readonly answers: ReadonlyMap<string, readonly number[]>;
   readonly now: number;
   /** The times of an item's log entries. */
   readonly logged: (item: Item) => readonly number[];
@@ -67,19 +109,24 @@ export interface WorkSource {
 export function workedLately(braid: Braid, id: string, src: WorkSource, runs: readonly number[] = []): boolean {
   const item = id === braid.number ? braid : braid.strands.find((s) => `${braid.number}/${s.letter}` === id);
   const recent = (at: number): boolean => !(src.now - at >= STALE_MS);
-  return [...signsOf(item, ownRecords(src.records, id), src.life.get(id)), ...runs].some(recent) || (item !== undefined && src.logged(item).some(recent));
+  return [...signsOf(item, ownRecords(src.records, id), src.life.get(id)), ...answersOf(src.answers, id), ...runs].some(recent) || (item !== undefined && src.logged(item).some(recent));
 }
 
-/** The items of a braid whose worker is still theirs: one is recorded, and the item isn't quiet. */
-export const goingOn = (braid: Braid, src: WorkSource) => (id: string): boolean => src.records.some((r) => r.id === id && childRole(r) === "worker") && workedLately(braid, id, src);
+/** The items of a braid that go on without a free place: a worker is recorded or the start is on the record, and it was worked on in the last 24 hours. */
+export const goingOn = (braid: Braid, src: WorkSource) => (id: string): boolean =>
+  (src.records.some((r) => r.id === id && childRole(r) === "worker") || startedOnRecord(src.life.get(id))) && workedLately(braid, id, src);
 
 /**
  * The started items of one project, those that take a place and the quiet ones. `records` are the project's launch records (`braid launch
  * --child`, `braid review`); `lines` its model lines, for a worker T3 gives no provider for; `logged` gives the times of an item's log
  * entries. The signs of work are the item's own: a launch, a run of its worker or reviewer, a commit on its branch, an event on the
- * record, a log entry. One that can't be read (NaN) counts as recent, and so does one in the future (the clock was set back).
+ * record, a log entry, and an answer of the item or its braid (`answeredAt`). One that can't be read (NaN) counts as recent, and so does
+ * one in the future (the clock was set back). A Working item whose start is on the record counts as started without a launch record or a
+ * thread here; with neither, it keeps its place for 24 hours after its last sign, and without any sign in that time and never an agent
+ * or a PR known here it is left out.
  */
 export function takenIn(project: string, good: PlaceSource, records: readonly ReviewRecord[], lines: readonly ModelLine[], now: number, logged: (item: Item) => readonly number[]): CountedItem[] {
+  const answers = answeredAt(good.sig.closed ?? [], now);
   return good.board.braids.flatMap((b) => {
     // A limit pause (`pause` without `hold`) stops the agents for a while; the work keeps its place.
     if (b.lane === "Done" || b.lane === "Queued" || b.pause?.hold !== undefined || b.heldWith !== undefined || (b.lane === "Held" && (b.pause === null || b.heldFrom === "Queued"))) {
@@ -88,21 +135,26 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
     const braid = good.braids.find((x) => x.number === b.id);
     // The time under a limit pause is no quiet time of the item.
     const until = b.pause === null ? now : Math.min(now, Date.parse(b.pause.record.at) || now);
-    const recent = (at: number): boolean => until - at < STALE_MS;
     const items: readonly (BraidCard | StrandCard)[] = b.strands.length > 0 ? b.strands : [b];
     return items.flatMap((c) => {
       const item = c === b ? braid : braid?.strands.find((s) => `${b.id}/${s.letter}` === c.id);
       const own = ownRecords(records, c.id);
       const worker = (good.t3.threads.get(c.id) ?? []).find((t) => t.role === "worker");
       const idle = (good.t3.idle?.get(c.id) ?? []).filter((t) => t.role === "worker");
-      const started = worker !== undefined || c.pr?.state === "open" || (c.status === "Working" && (idle.length > 0 || own.some((r) => childRole(r) === "worker")));
+      const onRecord = c.status === "Working" && startedOnRecord(good.sig.lifecycle?.get(c.id));
+      const started = worker !== undefined || c.pr?.state === "open" || onRecord || (c.status === "Working" && (idle.length > 0 || own.some((r) => childRole(r) === "worker")));
       const over = c.lane === "Done" || c.pr?.state === "merged" || (c.pr?.state === "closed" && worker === undefined);
       if (!started || over || onlyTheUser(c)) {
         return [];
       }
       const place = { project, id: c.id, provider: worker?.provider ?? idle[0]?.provider ?? workerProvider(lines, item?.brief.labels ?? []) };
+      // Nothing here shows an agent of it: it may run on another computer, or as a subagent nobody recorded.
+      const unseen = onRecord && own.length === 0 && (good.t3.threads.get(c.id) ?? []).length === 0 && (good.t3.idle?.get(c.id) ?? []).length === 0;
+      const window = unseen ? STALE_MS : QUIET_MS;
+      const recent = (at: number): boolean => until - at < window;
       const signs = [
         ...signsOf(item, own, good.sig.lifecycle?.get(c.id)),
+        ...answersOf(answers, c.id),
         ...[...own.map((r) => r.thread), ...idle.map((t) => t.id)].flatMap((id) => good.t3.lastRuns?.get(id) ?? []),
       ];
       if (worker !== undefined || c.running || c.activity !== null || signs.some(recent)) {
@@ -114,6 +166,9 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
         return [{ ...place, quiet: false }];
       }
       const unread = own.some((r) => good.t3.unanswered?.includes(r.thread) === true) || good.github.unread?.ids.includes(c.id) === true || [...signs, ...entries].some(Number.isNaN);
+      if (!unread && unseen && c.pr === null) {
+        return [];
+      }
       return [{ ...place, quiet: !unread, ...(unread ? { unchecked: true as const } : {}) }];
     });
   });

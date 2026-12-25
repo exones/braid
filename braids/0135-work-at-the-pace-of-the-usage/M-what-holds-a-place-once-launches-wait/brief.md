@@ -49,6 +49,12 @@ Expected size: about 500 lines in 18 files, half of them tests.
 - New keys in `pace.json`, new columns in the trace database, a new setting. If one turns out to be needed, stop and propose it.
 - The rule that changes the number of places; the order over Working and Queued, and the cards of the lanes (0135/K). The skills: their text stays true.
 
+## Plan
+
+1. `taken.ts`: 2 hours (`QUIET_MS`, in `places.ts`, which the page can import); `answeredAt` over the record for answers and ended waits; an item with only a start on the record counts for 24 hours. `launch`, `queue --take` and the queue wake pass the answers to `workedLately`.
+2. Small: `actingText` says nothing while a lease isn't taken; used percent as T3 rounds it (`100 - round(100 - used)`).
+3. Why an item is paused, and overbooking: need optional fields in `pace.json` (see the log); wait for the answer, then the words, the log rows, the 7-day line, pictures, report.
+
 ## Completion
 
 - [ ] An item holds a place while an agent or a check runs for it and for 2 hours after its last work, then it is quiet

@@ -5,7 +5,7 @@ import { finished, statusWord } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
 import { gitSync } from "../braids/gitio.js";
-import { liftQueue } from "../braids/requests.js";
+import { liftQueue, loadRecord } from "../braids/requests.js";
 import { lineOf, lineRefusal, pmWaitCommand, unqueueOnStart } from "./queue.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
@@ -25,7 +25,7 @@ import { t3Note, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { claimPlace, noPlaceWords, projectName, releaseClaim, uncheckedWords, type Ask } from "../pace/gate.js";
-import { workedLately } from "../pace/taken.js";
+import { answeredAt, workedLately } from "../pace/taken.js";
 import { loadLifecycle } from "../braids/lifecycle.js";
 import { logTimes } from "../braids/stale.js";
 import { programmeOf, recordThread } from "../trace/record.js";
@@ -183,8 +183,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       const card = cards.find((c) => c.id === id);
       const had = card?.pr?.state === "open" || records.some((x) => x.id === id && childRole(x) === "worker");
       const runs = records.filter((x) => x.id === id && ["worker", "review"].includes(childRole(x))).flatMap((x) => w.t3.lastRuns?.get(x.thread) ?? []);
-      // A quiet item holds no place, so it waits like a new one (0135/L).
-      const again = had && (card?.running === true || workedLately(w.braid, id, { records, life: loadLifecycle(root), now: gate.now.getTime(), logged: (item) => logTimes(root, item) }, runs));
+      // An item not worked on in the last 24 hours holds no place, so it waits like a new one (0135/L). An answer is work (0135/M).
+      const again = had && (card?.running === true || workedLately(w.braid, id, { records, life: loadLifecycle(root), answers: answeredAt(loadRecord(root).requests, gate.now.getTime()), now: gate.now.getTime(), logged: (item) => logTimes(root, item) }, runs));
       const place = claimPlace(ask, over ? "over-places" : again ? "relaunch" : null, gate);
       if (place.kind === "none" && !over && !again) {
         return { stdout: "", stderr: `${warning}${noPlaceWords(ask, place)}. Nothing launched.\n${backInLine(root, number, opts)}`, code: NO_PLACE_EXIT };

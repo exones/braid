@@ -2,6 +2,9 @@
 // the page uses it too. What takes a place is in taken.ts.
 import type { Forecast } from "./speed.js";
 
+/** A started item holds no place once nothing has worked on it for this long (0135/M); the board's 24 hours (`STALE_MS`) stay for its stale mark and for who goes on without a free place. */
+export const QUIET_MS = 2 * 60 * 60_000;
+
 /** A story or strand that takes a place. */
 export interface TakenPlace {
   /** The served project's name, as the board's page names it. */
