@@ -51,15 +51,15 @@ Expected size: about 250 lines in 8 files, tests included.
 
 ## Completion
 
-- [ ] An item counts only with an agent at work or a sign of work within 24 hours, by its own signs
+- [x] An item counts only with an agent at work or a sign of work within 24 hours, by its own signs
   Proof: tests per sign, each just inside and just outside 24 hours, and a strand whose sibling has work while it has none; they fail on the count of 6b20884d.
-- [ ] A Queued, Held, Done or Dropped braid, and an item whose PR waits only for the user, take no place
+- [x] A Queued, Held, Done or Dropped braid, and an item whose PR waits only for the user, take no place
   Proof: a test for each.
-- [ ] An unreadable sign counts as taken and is said; a project T3 wasn't fully asked about sets no first number
+- [x] An unreadable sign counts as taken and is said; a project T3 wasn't fully asked about sets no first number
   Proof: tests of the count, the tick and the panel's words.
-- [ ] A quiet item is named apart in the panel, `braid pace` and `--json`, and takes a place again when it is launched
+- [x] A quiet item is named apart in the panel, `braid pace` and `--json`, and takes a place again when it is launched
   Proof: a tick test over the change, a page test and a command test.
-- [ ] After "Read again" and after the header's refresh, the next answer of the board holds the new reading
+- [x] After "Read again" and after the header's refresh, the next answer of the board holds the new reading
   Proof: a board test with a fake T3 that asks for the page's data right after the action; it fails on 6b20884d.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

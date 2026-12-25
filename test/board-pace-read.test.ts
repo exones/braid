@@ -1,5 +1,6 @@
 // 0135/L: after "Read again", and after the header's refresh, the page's next request gets the new usage reading. The board is a real
 // one over fake `gh` and `t3` runners, with the user's folder and T3's in a scratch folder.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
