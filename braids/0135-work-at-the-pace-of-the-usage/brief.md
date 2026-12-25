@@ -230,17 +230,6 @@ Expected size: about 4,500 lines, about 3,000 of them built by 2026-12-24.
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
 
-**Trial until 2027-01-01** (the user, 2026-12-25, brown-donkey-fr7z A); it goes before the line above and the preset where they differ. What stays inside this braid the coordinator decides, logs (`Decided:`) and goes on, also a strand's size, optional new fields in a file, and a third fix round. It asks the PM only when it
-
-- touches another braid, a shared file or a shared machine,
-- changes a format or command that others use,
-- goes against a recorded decision,
-- loosens the goal or a Completion box,
-- can't be undone, or concerns security, lost data or anything sent outside,
-- lacks something (data, a machine, access, an environment): the PM may know where it is,
-- would have to go around a check that refuses,
-- still fails after three fix rounds.
-
-Questions only the user can answer (mockups, how something should look or behave) go straight to the user with `braid ask` without `--to pm`, after a look in `docs/decisions.md` for an earlier decision, which the question then names. Plans, and every PR into `main`, go to the PM as before.
+**Trial until 2027-01-01** (the user, 2026-12-25), only for what is really local. The coordinator decides, logs (`Decided:`) and goes on when all of this holds: it concerns only this braid's own files, it is easily undone, and the goal and every Completion box stay as strong as they are. Examples: a strand larger than expected without new scope, the order or split of strands, an added small fix strand, the inner shape of the code, another proof that shows the same thing at least as well. Everything else is asked as before, through the PM: stored data (optional new fields too), security, anything outside this braid, a changed format or command, and a still blocking review after two fix rounds. When unsure: ask.
 
 The PM's points for 0135 (2026-12-25): tell the PM, without waiting, when 0135/J is merged into the braid's branch; stop and ask the PM before anything turns the pace on for real.
