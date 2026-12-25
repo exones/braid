@@ -64,7 +64,7 @@ The user looks at the work with `braid board` from their own checkout of `main`.
 | --- | --- | --- |
 | Needs You | a question (`braid ask`), a PR to merge (`braid handover`), failing checks, a stall; the card says which | the user's answer or merge |
 | Working | started items running or waiting on purpose (`braid wait --for <braid>` or `--until`, `braid ask --to pm`, `braid ci`); a slot each | its agents |
-| Queued | a programme's line, Planned or started (`braid queue`, `braid wait --for pm`), numbered; no slot | the PM's go, in order, as slots free |
+| Queued | a programme's line, Planned or started (`braid queue`, `braid wait --for pm`), numbered; no slot | the PM's go, in order, as slots free; with `braid pace on` also a free place, started braids first |
 | Held | a hold (`braid hold`) or a usage limit; no slot | `braid release` or the limit's reset; back where it was, a started braid to its line |
 | Not started | Planned on top, Backlog below | the user (Queue, To backlog, Drop) or, outside a programme, the coordinator's start |
 | Done | merged, and dropped items (a filter) | nothing |
@@ -112,4 +112,5 @@ The user merges, whatever the tier. The coordinator merges in three cases only:
 | A worker proposes growth beyond the mandate | The skill, "Grow and adjust". |
 | CI is red on a braid branch or a final PR | The skill, "Fixes". |
 | A PR's head moved after its recap or review | The skill, "Merge on request"; under a preset, [autonomy](autonomy.md). |
+| `braid launch --role worker` exits 4 (`no free place on …`) | Not an error, not a hold: no retry; [limits](limits.md), "No free place". |
 | A provider crosses its usage threshold | [Provider limits](limits.md): the board pauses that provider's agents at a clean point and resumes them; you follow its messages. |
