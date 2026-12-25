@@ -6,6 +6,12 @@
       "at": "2026-12-25T13:37:36.648Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0200-a-programme-s-hold-shows-on-its-card-not"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-25T13:57:17.764Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
+      "branch": "braid/0200-a-programme-s-hold-shows-on-its-card-not"
     }
   ]
 }
