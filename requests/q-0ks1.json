@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-25T16:09:03.975Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T16:09:34.237Z",
+      "by": "pm",
+      "text": "I recommend: merge PR #811 at 1728b6a9. It fixes what you called grave: your answer reaches the PM at once, also when the braid is on hold. Review and required checks are green, and without the fix its tests fail. Not tried on a real board; I look at it after the install."
     }
   ]
 }
