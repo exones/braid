@@ -1,0 +1,27 @@
+{
+  "code": "q-4ap7",
+  "item": "0135/M",
+  "kind": "decision",
+  "text": "How long does an item keep its place after its last work?",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage), strand 0135/M (What holds a place once launches wait).\n\n**What this is about:** once the pace is switched on, a new story or strand starts only when a place is free; there are 1 to 4 places. Today an item keeps its place for 24 hours after its last work. In the live check, 3 of the 4 items holding a place had no agent at work: their last work was 3 to 5.5 hours old. New work would have waited for items nobody was working on.\n\n**What you approved before:** an item holds its place from its first worker until its PR is merged, closed or waits only for you. The 24 hours came later, from the PM. Any shorter time changes this, so it is your decision.\n\n**What was measured:** 14 days on this computer, 390 items, 1,603 pauses of more than 10 minutes between two pieces of work on the same item. Cursor's reviews are not in the numbers.\n\n- 82% of the pauses were under 1 hour.\n- 90% were under 2 hours.\n- 94% were under 4 hours.\n\n**The choices:**\n\n- **2 hours after the last work:** an item keeps its place between worker, review and fix nearly always, and gives it up when nobody comes back to it.\n- **Only while an agent or a check runs:** the place is free at once, but new work slips in between a worker and its review, so more items are open at the same time.\n- **24 hours, as now:** the simplest, but items nobody works on hold up new work for a day.\n\n**The same in every choice:** finishing never waits. A review, a fix or a restart of an item worked on in the last 24 hours goes ahead without a free place, so for a while more items can be at work than there are places.\n\n**What your answer unblocks:** 0135/M can be built. It comes before the braid's final PR. Nothing waits for a place until you switch the pace on.",
+  "options": [
+    "2 hours after the last work",
+    "Only while something runs",
+    "24 hours, as now"
+  ],
+  "words": "green lantern",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T19:32:03.832Z",
+      "by": "coordinator"
+    }
+  ]
+}
