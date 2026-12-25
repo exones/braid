@@ -6,6 +6,20 @@
       "at": "2026-12-25T10:39:51.237Z",
       "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
       "branch": "braid/0097/K-a-clean-by-id-asks-t3-only-about-its-own"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T11:38:02.040Z",
+      "head": "22229a6173ec7b8b0949fbd7ebb7e5bf0bf6154d",
+      "review": "https://github.com/exones/braid/pull/806#issuecomment-8064152341",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-25T11:38:02.977Z",
+      "pr": 806,
+      "merge": "5ea16e2c8ebb0baa4521c95d9de736d40daaf519",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3"
     }
   ]
 }
