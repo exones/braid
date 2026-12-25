@@ -1,0 +1,21 @@
+{
+  "code": "q-oiss",
+  "item": "0097",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Programme: Autonomous dev machine. Braid 0097 (The board never waits on git or t3): 0097/E (The board answers at once after a start and on a refused action) is merged into the braid branch and main (#802, #803) is taken in. Hand-off 2026-12-25T090435Z-after-E.md; a fresh session is needed, because this thread's context is probably over the 140000-token border (its exact size can't be read). It unblocks 0097/G (braid clean says what it is doing and stops a stuck step), which has its place and is ready to launch.",
+  "words": "tiny river",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T09:04:43.014Z",
+      "by": "coordinator"
+    }
+  ]
+}
