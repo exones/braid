@@ -24,6 +24,25 @@
       "at": "2026-12-25T16:09:34.237Z",
       "by": "pm",
       "text": "I recommend: merge PR #811 at 1728b6a9. It fixes what you called grave: your answer reaches the PM at once, also when the braid is on hold. Review and required checks are green, and without the fix its tests fail. Not tried on a real board; I look at it after the install."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T16:47:25.428Z",
+      "by": "user",
+      "text": "Merge #811 at 1728b6a9cced527c1b69189d9d283f15a8c2952a, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T16:47:25.429Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T16:47:25.429Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
