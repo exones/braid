@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#812 (0200) after its CI; #808 with the corrected count; faster Windows tests; two trials with the user"
+next: "The user merges #812 (0200); then 0202 starts; #808 takes main in; the user on fewer messages"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -108,6 +108,8 @@ rows:
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | running
   - P97 | 0201 | The usage figures can be trusted | queued
+  - P98 | 0202 | The question stands above its context, easy to read | planned
+  - P99 | - | A request on the board shows its pictures | backlog
 queue:
   - 0201 2026-12-25T15:40:48.826Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1390,3 +1392,6 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 18:14: pace 3 -> 2 places in all: 25% used, 0.91% an hour (0.53 lasts), forecast 146% (116 to 176). The other programme keeps its first claim on 2; here #808, 0135/L and 0135/J go on, 0135/K, 0135/D and the next braid need a free place.
 - 2026-12-25 18:30: the user: "Brown donkey A. But it also means that coordinators will ask me questions directly and not relay via PM, right? This is fine for me, just asking." TRIAL "decide inside your braid", 2026-12-25 to 2027-01-01, this programme only, no skill change: the rule goes into each braid's `## Autonomy` (0135 now; 0201 and the next ones with their Go). Rule: decide, log it (`Decided:`), go on. Ask the PM when it touches another braid, a shared file or machine; changes a format or command others use; goes against a recorded decision; loosens the goal or a Completion box; can't be undone, or concerns security, lost data or anything sent outside; something is missing (data, a machine, access, an environment); a check that refuses would have to be gone around; or it still fails after three fix rounds. Questions only the user can answer (mockups, how something should look or behave for them) go straight to the user, not through the PM. The PM marks points in the brief ("Stop and ask the PM", "Tell the PM, don't wait"). Before each merge into main the PM reads `braid decisions`. Baseline, 7 days to 2026-12-25: 93 questions to this PM, 61 answered by it (53 with the coordinator's first option), 29 forwarded. On 2027-01-01: compare, list decisions the PM would have made otherwise, propose the skill change or take the rule out. Stop rule: two harmful local decisions tighten it.
 - 2026-12-25 18:32: the user, after the estimate (questions straight to the user save under 0.5%, local decisions 1 to 2%): "Then leave the question dynamics as it is, but maybe give more autonomy to coordinators in decisions when it's really local. I'm not sure even in this: so far the system has been working very robustly". The trial is NARROWED, this replaces the rule above: a coordinator decides alone only what concerns its braid's own files, is easily undone and leaves the goal and every box as strong as they are (a strand's size without new scope, order and split of strands, a small fix strand, inner shape, an equally good proof). All else as before through the PM: stored data, security, anything outside the braid, formats and commands, two fix rounds without success, and every question for the user. 0135 told; 0201 and the next ones get this text with their Go.
+- 2026-12-25 18:55: the user wants links from the board to open at the exact message in T3. T3 0.1.17 has no such link (its issue 56851, closed as a feature idea). The user: A, plan pictures on the board's requests as a small braid (P99, coordinator mcp:57c27f8f-c533-46af-9dcc-91fce9aab221, planning only); and A, a post in T3's Discussions, the text goes to the user first.
+- 2026-12-25 18:58: the user on requests: "move the question before the context", and the context's parts "are not in bold so it's quite hard to read them". P98 · 0202 (On the board the question stands above its context, and the context is easy to read), a fast-lane story, brief by the PM, with one sentence in the skills; the sprinter starts when #812 is in main. From now the PM lays contexts out in labelled parts; windy-helmet-6f0d (fewer messages) was withdrawn and asked again that way, same question and options.
+- 2026-12-25 19:00: #812 (0200) at 5789ec19, CI green, review clean, not checked live: wild-castle-rndh forwarded to the user with a recommendation to merge.
