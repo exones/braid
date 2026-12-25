@@ -1,0 +1,27 @@
+{
+  "code": "q-tncg",
+  "item": "0203",
+  "kind": "plan",
+  "text": "Approve the plan of 0203 (A request on the board shows its pictures and full text), and choose where the pictures are kept",
+  "context": "**Where:** braid, programme autonomous-dev-machine. A new braid, 0203 (A request on the board shows its pictures and full text), planned as one story with one PR.\n\n**What this is about:** a request on the board holds only text today, so reviewing mockups means searching a T3 thread. After this braid the pictures stand in the request, on the desktop and on the phone, and tap to full screen. A context may be 16,000 characters instead of 4,000. The user sees mockups first; nothing is built before.\n\n**The question for the user:** request texts are public, on the project's record branch. Where are the pictures kept?\n\n- **A, recommended: only on the PC that asked.** The board there shows them, also on a phone over Tailscale, to the same person who may open the board today. The public record holds the caption and a fingerprint of the picture. A board run on a second computer shows the caption and a note.\n- **B: in a private repository.** Every computer of the user sees them. It needs a repository to set up for each project, access on each computer, and pictures stay in its history.\n- **C: on the public record branch.** Works everywhere with no set-up, but anyone can see the pictures, and one that shows something private can't really be taken back.\n\n**What was checked:** the board's code, who may open it, and the length of 596 past contexts (longest 3,468 characters, no pictures). Nothing was run.\n\n**What the answer unblocks:** the plan is pushed. The start waits for the PM's Go, after 0202 (On the board the question stands above its context) is merged.",
+  "options": [
+    "Approve; pictures only on the PC that asked",
+    "Approve; pictures in a private repository",
+    "Approve; pictures on the public record",
+    "Change something"
+  ],
+  "words": "fancy river",
+  "by": "coordinator",
+  "thread": "mcp:57c27f8f-c533-46af-9dcc-91fce9aab221",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T17:50:51.257Z",
+      "by": "coordinator"
+    }
+  ]
+}
