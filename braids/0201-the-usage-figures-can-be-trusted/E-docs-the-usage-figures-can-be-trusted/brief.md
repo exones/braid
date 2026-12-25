@@ -1,0 +1,45 @@
+---
+id: '0201/E'
+title: "Docs: The usage figures can be trusted"
+status: Planned
+labels: ["kind:task", "tier:S"]
+dependencies: ['0201/A', '0201/B', '0201/C', '0201/D']
+order: 90
+---
+
+## Goal
+
+The docs say what the figures mean now, as one whole.
+
+Expected size: about 80 lines in 6 files.
+
+## Start here
+
+- Everything the braid changed, from 0201/A on, and the four reports.
+- `docs/board.md` ("Metrics"), `docs/cli.md` (tracing, `braid stats`), `docs/getting-started.md`, `README.md` (tracing), the help text in `src/cli.ts`.
+- `docs/decisions.md`: D0132.2 (weights), D0132.4 (weekly share), D0132.5, D0132.6 (the comparison), D0132.7 (it calls the reacting share about 1.2 times too high; it was over 3 times for PMs).
+
+## Change
+
+- Bring the docs named in `BRAID.md` up to date for the whole braid: what each figure counts and leaves out, the ratio's definition and the date it changed, how to read it (per week, beside usage by role and per merged strand), `braid trace repair`, points of the weekly allowance over several windows, the weights and their sources.
+- Decision rows for what this braid decided, with the old ones marked as replaced and dated lines in `docs/decisions-history.md`.
+
+## Already decided
+
+- A reader learns in one place what the coordination ratio is and that it also improves when workers waste more.
+- Nothing names another project, its client or its programmes.
+
+## Out of scope
+
+- Skills, `AGENTS.md`, `CLAUDE.md` and `BRAID.md`.
+
+## Completion
+
+- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged; the link check passes.
+- [ ] The help text and the docs use the same words as the page
+  Proof: the texts side by side in report.md.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the type check's output in report.md's Verified section.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
