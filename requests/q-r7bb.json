@@ -1,0 +1,27 @@
+{
+  "code": "q-r7bb",
+  "item": "0097",
+  "kind": "decision",
+  "text": "Two boxes of 0097 (The board never waits on git or t3) promise more than was measured: reword them, or leave them open?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0097 (The board never waits on git or t3) makes the board and the commands stop waiting on slow git and t3 processes. Its last strand, 0097/F (docs), is in review and CI; next is the final PR into main. While gathering the proof for each Completion box I found two that the evidence doesn't fully cover. The other boxes hold.\n\n**1. \"`braid clean <n> --yes` ends in seconds in a large project\".** Only the dry run was ever timed there: 11 s (0097/B), and 8.1 s against 68 in the PM's live check of #750. `--yes` was not timed, and nothing was timed since the later changes to clean (#706, 0097/G, 0097/K).\nProposed: \"`braid clean <n>` (dry run) ends in seconds in a large project; with `--yes` it says each step and stops a stuck git, T3 or folder-delete step, except the three delete steps of leftover srmx\".\n\n**2. \"`braid ask` starts at most half of today's 36 git processes\".** The 36 were counted on an ask of kind fyi, which now starts 17 (limit 18): met. An ordinary ask of a decision should start 19 in a clone of this repository, one over: expected from the traces, not counted. In CI's small project it starts 16.\nProposed: \"`braid ask --kind fyi`, the ask the 36 were counted on, starts at most half of them (17); an ask of a decision starts 19 in the same setup (expected, not counted)\".\n\nThe rewording would come after the results are known, so the final PR would show the old wording and the numbers for both, as for the accepted-answer box. `braid accept` refuses a PR with an unticked box, so leaving them open needs another way in. Measuring first needs runs on the user's computer or in the large project, which are stopped now.\n\nUnblocks: the final PR's text and boxes. Nothing waits on it until 0097/F is merged.",
+  "options": [
+    "Reword both boxes",
+    "Leave both open",
+    "Measure first"
+  ],
+  "words": "curly ladder",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T11:59:28.961Z",
+      "by": "coordinator"
+    }
+  ]
+}
