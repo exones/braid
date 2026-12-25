@@ -2,9 +2,11 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git, load, world } from "./support/done-fixtures.ts";
+import { configureRepo } from "./support/git-setup.ts";
 import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -272,6 +274,68 @@ test("a take keeps the free place for the launch of its braid, so a second take 
   const project = Gate.projectName(p.w.root, home);
   assert.equal(Gate.claimPlace({ provider: PROVIDER, project, item: "0003", programme: "demo", started: false }, null, { home, now: T0 }).kind, "free");
   assert.deepEqual([turnsIn(home), State.readPace(home).providers[PROVIDER].claims.map((c: any) => c.id)], [[], ["0003"]]);
+});
+
+test("two programmes' takes at the same moment: one gets the last place, the other takes nothing and leaves its line as it is", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  const base = dirname(p.w.root);
+  const two = join(base, "pm-two");
+  git(p.w.root, "worktree", "add", "-q", "-b", "pm/two", two, "origin/main");
+  put(two, "pm/two.md", PLAN.replace("programme: demo", "programme: two").replace(/rows:\n[^]*?---/, "rows:\n  - P1 | 0005 | Eps | planned\nqueue:\n  - 0005\n---"));
+  git(two, "add", "-A");
+  git(two, "commit", "-q", "-m", "docs(pm): two plan");
+  git(two, "push", "-q", "-u", "origin", "pm/two");
+  git(p.w.root, "push", "-q", "origin", "HEAD:braid/0001-alpha");
+  // Each PM works in a checkout of its own.
+  const other = join(base, "other");
+  git(base, "clone", "-q", "-b", "braid/0001-alpha", p.w.remote, "other");
+  configureRepo(other, { user: ["t", "t@example.com"] });
+  const home = paced(p, 1, []);
+  put(other, "BRAID.md", `---\nmain: main\nmodels:\n  worker: ${PROVIDER} / claude-sonnet-5-5 / effort=medium\n---\n`);
+  assert.equal(Gate.projectName(other, home), Gate.projectName(p.w.root, home));
+  const file = join(base, "take.mjs");
+  writeFileSync(file, `import { existsSync, writeFileSync } from "node:fs";
+const [, , queue, root, slug, home, now] = process.argv;
+const { queueCommand } = await import(queue);
+writeFileSync(home + "/ready-" + slug, "");
+const until = Date.now() + 30000;
+while (!existsSync(home + "/go") && Date.now() < until);
+const gh = () => ({ status: 0, stdout: "[]", stderr: "" });
+process.stdout.write(JSON.stringify(queueCommand(root, ["--take", "--programme", slug], { gh, now: () => new Date(now), env: {}, limited: () => false, home })));`);
+  const queue = new URL("../dist/commands/queue.js", import.meta.url).href;
+  const one = (root: string, slug: string): Promise<{ stdout: string; stderr: string }> =>
+    new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [file, queue, root, slug, home, T0.toISOString()], { stdio: ["ignore", "pipe", "inherit"] });
+      let out = "";
+      child.stdout.on("data", (d) => (out += String(d)));
+      child.on("error", reject);
+      child.on("close", (code) => (code === 0 ? resolve(JSON.parse(out)) : reject(new Error(`take of ${slug} exited ${code}`))));
+    });
+  const both = Promise.all([one(p.w.root, "demo"), one(other, "two")]);
+  const until = Date.now() + 25_000;
+  while (!["demo", "two"].every((s) => existsSync(join(home, `ready-${s}`))) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  writeFileSync(join(home, "go"), "");
+  const said = await both;
+  const lines = [p.queueOf(), Plan.parsePlan(p.w.show("pm/two", "pm/two.md"), "pm/two.md").queue.map((e: any) => e.braid)];
+  const won = said[0].stdout === "" ? 1 : 0;
+  assert.deepEqual([said[won]?.stdout, said[1 - won]?.stdout], [won === 0 ? "0003\n" : "0005\n", ""], JSON.stringify(said));
+  assert.match(said[1 - won]?.stderr ?? "", /1 allowed, 0 taken, and what is free is kept for .*; nothing taken\n$/);
+  assert.deepEqual([lines[won], lines[1 - won]], [[], [won === 0 ? "0005" : "0003"]]);
+  assert.deepEqual(turnsIn(home), [[won === 0 ? "0003" : "0005", "taken"]]);
+});
+
+test("a take whose worker's provider isn't named goes ahead and says so in one line, only with the mode on", () => {
+  for (const [mode, note] of [["on", "note: the places on the worker's provider aren't known (BRAID.md names no provider for it), so nothing waited for one\n"], ["shadow", ""]] as const) {
+    const p = queued();
+    const home = paced(p, 1, FULL, mode);
+    put(p.w.root, "BRAID.md", "---\nmain: main\n---\n");
+    const out = take(p, { home });
+    assert.equal(out.stdout, "0003\n");
+    assert.ok(out.stderr.startsWith(`${note}took 0003 `), out.stderr);
+  }
 });
 
 test("--take <number> without a free place is refused; with --over-places it goes and tells the coordinator to launch with the flag", () => {

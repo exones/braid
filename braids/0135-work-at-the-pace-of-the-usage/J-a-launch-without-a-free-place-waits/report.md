@@ -5,14 +5,15 @@ What changed:
 - **The gate** (`src/pace/gate.ts`): a launch takes its place under the lock of `pace.json`, before the branch is made. The place is let go when the branch can't be made, or when no worker is counted within 20 minutes.
 - **Who goes ahead without a free place:** every role but a worker, an item the count already shows, an item with a recorded worker or an open PR, and a launch with `--over-places`.
 - **`braid queue --take`**: started braids first, then the line's order. A braid whose next step needs no place (an item of it has a worker, or only the final PR is left) is given out. `--take <number> --over-places` takes one the user asked for by name and tells the coordinator to launch with the same flag.
+- **Two takes at once:** a take keeps its place under the lock of `pace.json` before the braid leaves the line. The one that loses takes nothing, says why and leaves its line as it is. A take whose line change fails, or that ends with another braid, gives the place back.
 - **Turns** (`tick.ts`, `queuewake.ts`): the acting board offers a free place to one programme: started before new, then fewer places in use, then the longest wait. It is kept in `pace.json`, so a restarted board doesn't tell a PM twice. After 30 minutes the next programme is told.
-- **When the places aren't known** (no acting board, no or an old count, a project that can't be read, an unreadable `pace.json`), the launch goes ahead and says so in one line.
+- **When the places aren't known** (no acting board, no or an old count, a project that can't be read, an unreadable `pace.json`), the launch or the take goes ahead and says so in one line. A take does the same when `BRAID.md` names no provider for the worker.
 - **The page:** the panel's line says what the mode does; the Queued lane says why nothing new starts, as in the mockup.
 - **The log:** a row per refusal, start, take over the places and message.
 
 Docs updated: `README.md`, `docs/cli.md` (a new section, Waiting for a place), `docs/board.md`, `docs/braids-format.md`, `docs/decisions.md` (D0135.6), the help in `src/cli.ts` and the usage lines. Checked and unchanged: `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (none names the pace's modes or a launch's exit codes).
 
-Size: about 700 changed lines of source, page and docs and about 510 of tests, over the 350 expected and past twice that with the tests. The scope is the brief's; the growth is the turns, the take's "next step" check and the tests per role, mode and failure.
+Size: about 870 changed lines of source, page and docs and about 610 of tests, over the 350 expected and past twice that; the coordinator accepted it as one PR. The scope is the brief's; the growth is the turns, the take's "next step" check and the tests per role, mode and failure.
 
 Decisions:
 
@@ -38,11 +39,13 @@ Needs the user: none
 
 ## Verified
 
-- The worker gate passes: `braid gate` ran `npm run typecheck` (both TypeScript projects), exit 0, no errors. It runs no tests.
+- The worker gate passes on the final code: `braid gate` ran `npm run typecheck` (both TypeScript projects), exit 0, no errors. It runs no tests.
 - The braids are valid: `braid check` printed `braids OK: 190 braids, 438 strands`.
+- The tests of the six Completion boxes ran and passed on both systems at 60707e2e: [CI run 51788821535](https://github.com/exones/braid/actions/runs/51788821535). Ubuntu: 3055 tests, 3049 passed, 0 failed, 6 skipped. Windows: 3055 tests, 3052 passed, 0 failed, 3 skipped. Each test this item added up to that commit was looked up by name in both logs and shows as passed: 10 in `test/pace-gate.test.ts`, 6 and the 5 cases of unknown places in `test/launch.test.ts`, 6 in `test/queue-take-wake.test.ts`, 1 in `test/board-pace-ui.test.ts`.
 
 ## Assumed or not checked
 
-- assumed: the new and changed tests pass (`test/pace-gate.test.ts`, `test/launch.test.ts`, `test/queue-take-wake.test.ts`, `test/board-pace-ui.test.ts`). No test has run: this computer runs none, by the PM's rule, so CI on the PR is their first run. The Completion boxes they prove stay open until it is green.
+- assumed: the three tests added after that run pass. They are `a take judges under the lock…` (`test/pace-gate.test.ts`), `two programmes' takes at the same moment…` (two processes) and `a take whose worker's provider isn't named…` (both `test/queue-take-wake.test.ts`). No test runs on this computer, so their proof is CI on the PR's final head, as is the proof that the older tests still pass with the changed take.
+- not checked: a take of a braid recorded as waiting outside the line (before 0171) whose lift fails with an error: its place then stays kept until its 30 minutes are over.
 - not checked: the page in a browser; the test renders the Queued lane's line and compares the panel's words. No screenshots.
 - not checked: a real board with the mode `on`; the machine's mode stays `shadow`.

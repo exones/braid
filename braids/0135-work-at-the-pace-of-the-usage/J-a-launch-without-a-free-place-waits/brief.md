@@ -45,17 +45,17 @@ Expected size: about 350 lines in 9 files.
 
 ## Completion
 
-- [ ] With `on` and no free place, a worker launch of a new item starts nothing, leaves no branch or status behind, and its braid is in the line
+- [x] With `on` and no free place, a worker launch of a new item starts nothing, leaves no branch or status behind, and its braid is in the line
   Proof: command tests that compare the repository, the plan file and `pace.json` before and after; they fail without the check.
-- [ ] Reviews, fix rounds, relaunches of an item that has its place, and other roles never wait
+- [x] Reviews, fix rounds, relaunches of an item that has its place, and other roles never wait
   Proof: launch tests per role with every place taken: exit 0 and today's output.
-- [ ] `braid queue --take` takes nothing without a free place and says why; in `shadow` and `off` everything is as today
+- [x] `braid queue --take` takes nothing without a free place and says why; in `shadow` and `off` everything is as today
   Proof: command tests per mode.
-- [ ] Two launches at once take one last place once
+- [x] Two launches at once take one last place once
   Proof: a test with two processes.
-- [ ] A free place goes to a started braid first and to the programme with fewer places in use, and exactly one PM is told
+- [x] A free place goes to a started braid first and to the programme with fewer places in use, and exactly one PM is told
   Proof: board tick tests with a fake T3 and two programmes, over a restart of the board too.
-- [ ] Without a board, a count or a readable file, launches go ahead and say so
+- [x] Without a board, a count or a readable file, launches go ahead and say so
   Proof: one test each.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.

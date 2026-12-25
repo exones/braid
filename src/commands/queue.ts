@@ -33,7 +33,7 @@ import type { Plan, PlanRow, QueueEntry } from "../braids/plan.js";
 import { linesOf } from "../pace/read.js";
 import { paceMode } from "../pace/state.js";
 import { nextStart } from "../pace/taken.js";
-import { askPlace, logTake, noPlaceWords, projectName, takeTurn, uncheckedWords, type Answer, type Ask, type GateOptions } from "../pace/gate.js";
+import { logTake, noPlaceWords, projectName, reserveTurn, uncheckedWords, type Ask, type GateOptions, type Reserved } from "../pace/gate.js";
 import { childRole, loadReviews } from "../braids/reviews.js";
 import type { Said } from "./inbox.js";
 
@@ -540,8 +540,11 @@ export function coordinatorLimited(root: string): boolean {
   }
 }
 
-/** What the places say of a braid of the line (0135/J): null when its next step needs none, or nothing waits (the mode isn't `on`). */
-type PlaceOf = (b: Braid | undefined) => { readonly ask: Ask & { readonly programme: string }; readonly answer: Exclude<Answer, { kind: "off" }> } | null;
+/**
+ * Keeps a place for a braid of the line, and what the places say of it (0135/J): null when its next step needs none, or nothing waits (the
+ * mode isn't `on`). A take that then doesn't take the braid gives the place back (`undo`).
+ */
+type PlaceOf = (b: Braid | undefined) => (Reserved & { readonly ask: Ask & { readonly programme: string } }) | null;
 
 function placeCheck(root: string, slug: string, gate: GateOptions): PlaceOf {
   const launched = new Set(loadReviews(root).filter((r) => childRole(r) === "worker").map((r) => r.id));
@@ -549,25 +552,24 @@ function placeCheck(root: string, slug: string, gate: GateOptions): PlaceOf {
   const project = projectName(root, gate.home);
   return (b) => {
     const next = b === undefined ? null : nextStart(b, launched, models);
-    if (b === undefined || next === null || next.provider === null) {
+    if (b === undefined || next === null) {
       return null;
     }
     const over = new Set(b.strands.filter((s) => finished(statusWord(s.brief.status) ?? s.brief.status)).map((s) => `${b.number}/${s.letter}`));
-    const ask = { provider: next.provider, project, item: next.id, programme: slug, started: progress(b) !== null, finished: over };
-    const answer = askPlace(ask, gate);
-    return answer.kind === "off" ? null : { ask, answer };
+    const ask = { provider: next.provider ?? "the worker's provider", project, item: next.id, programme: slug, started: progress(b) !== null, finished: over };
+    if (next.provider === null) {
+      const mode = paceMode(gate.home);
+      return mode === "off" || mode === "shadow" ? null : { ask, answer: { kind: "unknown", why: "BRAID.md names no provider for it" }, undo: null };
+    }
+    const kept = reserveTurn(ask, gate);
+    return kept.answer.kind === "off" ? null : { ask, ...kept };
   };
 }
 
 const gateOf = (opts: QueueOptions, now: Date): GateOptions => ({ now, ...(opts.home === undefined ? {} : { home: opts.home }) });
 
-/** After a take: its place is kept for the launch; a note when the places weren't known. */
-function placeTaken(at: ReturnType<PlaceOf>, gate: GateOptions): string {
-  if (at?.answer.kind === "free") {
-    takeTurn(at.ask, gate);
-  }
-  return at?.answer.kind === "unknown" ? uncheckedWords(at.ask.provider, at.answer.why) : "";
-}
+/** The note of a take that went ahead without knowing the places. */
+const uncheckedNote = (at: ReturnType<PlaceOf>): string => (at?.answer.kind === "unknown" ? uncheckedWords(at.ask.provider, at.answer.why) : "");
 
 /** One item of the line the take passes over, and why. */
 interface Skipped {
@@ -616,8 +618,21 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
   /** The places' answer for the braid taken, and the first refusal. */
   let place: ReturnType<PlaceOf> = null;
   let full: NonNullable<ReturnType<PlaceOf>> | null = null;
+  /** The places kept while the line was read; the write may read it again and take another braid. */
+  const kept = new Map<string, () => void>();
+  /** Gives back the places of the braids that still stand in the line; one that left it was taken by another take, which has the place now. */
+  const giveBack = (inLine: (n: string) => boolean): void => {
+    for (const [n, undo] of kept) {
+      if (inLine(n)) {
+        undo();
+      }
+    }
+  };
   const noPlace = (n: string): string | null => {
     place = placeFor(check.braid(n));
+    if (place?.undo != null) {
+      kept.set(n, place.undo);
+    }
     if (place?.answer.kind !== "none") {
       return null;
     }
@@ -635,7 +650,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
   let first: QueueEntry | undefined;
   let skipped: Skipped[] = [];
   let rest: Request[] = [];
-  const w = edit(root, p.slug, (plan) => {
+  const op: QueueOp = (plan) => {
     skipped = [];
     first = undefined;
     for (const e of startedFirst(plan.queue)) {
@@ -648,12 +663,20 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
     }
     rest = old(plan);
     return { queue: first === undefined ? plan.queue : plan.queue.filter((e) => e !== first), message: `queue take ${first === undefined ? "none" : entryId(first)}` };
-  }, opts);
+  };
+  let w: QueueWrite;
+  try {
+    w = edit(root, p.slug, op, opts);
+  } catch (error) {
+    giveBack((n) => lineOf(root, n) !== null);
+    throw error;
+  }
+  giveBack((n) => w.plan.queue.some((e) => e.braid === n));
   const passed = (): string => skipped.map((s) => `skipped ${s.item}: ${s.why}; it stays in the line\n`).join("");
   const taken = first as QueueEntry | undefined;
   if (taken?.braid != null) {
     const n = taken.braid;
-    const said = placeTaken(place, gate);
+    const said = uncheckedNote(place);
     return { stdout: `${n}\n`, stderr: `${passed()}${said}took ${n} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${n} --at 1\n${goOf(n, check.braid(n), p.slug)}${behindNote(w, p.slug)}` };
   }
   for (const r of rest) {
@@ -664,7 +687,7 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
       continue;
     }
     const out = liftQueue(root, n, "pm", "taken from the line by the PM", now);
-    return { stdout: `${n}\n`, stderr: `${passed()}${placeTaken(place, gate)}took ${n}, waiting outside the line since ${stamp(r.at)} (recorded before 0171); lifted its wait: ${out.lifted.join(", ")}\n${goOf(n, check.braid(n), p.slug)}${warned(out.warning)}` };
+    return { stdout: `${n}\n`, stderr: `${passed()}${uncheckedNote(place)}took ${n}, waiting outside the line since ${stamp(r.at)} (recorded before 0171); lifted its wait: ${out.lifted.join(", ")}\n${goOf(n, check.braid(n), p.slug)}${warned(out.warning)}` };
   }
   const refused = full as NonNullable<ReturnType<PlaceOf>> | null;
   if (refused?.answer.kind === "none") {
@@ -704,7 +727,7 @@ function takeNamed(root: string, id: string, slug: string | undefined, opts: Que
   const after = (): { readonly note: string; readonly from: string } => {
     const from = `it is out of the line of pm/${p.slug}`;
     if (refused === null) {
-      return { note: placeTaken(place, gate), from };
+      return { note: uncheckedNote(place), from };
     }
     logTake(refused.ask, refused.answer, true, gate);
     return { note: `${noPlaceWords(refused.ask, refused.answer)}; taken all the same (--over-places)\n`, from: `${from}; no place is free and the user asked for it by name, so launch ${refused.ask.item} with --over-places` };
@@ -712,17 +735,27 @@ function takeNamed(root: string, id: string, slug: string | undefined, opts: Que
   if (!p.plan.queue.some((e) => e.braid === n)) {
     const out = liftQueue(root, n, "pm", "taken from the line by the PM", now);
     if (out.lifted.length === 0) {
+      place?.undo?.();
       throw new UsageError(`${n} is not in the line of pm/${p.slug}; nothing taken`);
     }
     const done = after();
     return { stdout: `${n}\n`, stderr: `${done.note}took ${n}, waiting outside the line (recorded before 0171); lifted its wait: ${out.lifted.join(", ")}\n${goOf(n, check.braid(n), p.slug, done.from)}${warned(out.warning)}` };
   }
-  const w = edit(root, p.slug, (plan) => {
-    if (!plan.queue.some((e) => e.braid === n)) {
-      throw new QueueRefusal(`${n} left the line of pm/${p.slug} meanwhile; nothing taken`);
+  let w: QueueWrite;
+  try {
+    w = edit(root, p.slug, (plan) => {
+      if (!plan.queue.some((e) => e.braid === n)) {
+        throw new QueueRefusal(`${n} left the line of pm/${p.slug} meanwhile; nothing taken`);
+      }
+      return { queue: plan.queue.filter((e) => e.braid !== n), message: `queue take ${n}` };
+    }, opts);
+  } catch (error) {
+    // Out of the line meanwhile: another take has it, and the place with it.
+    if (lineOf(root, n) !== null) {
+      place?.undo?.();
     }
-    return { queue: plan.queue.filter((e) => e.braid !== n), message: `queue take ${n}` };
-  }, opts);
+    throw error;
+  }
   const done = after();
   return { stdout: `${n}\n`, stderr: `${done.note}took ${n} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${n} --at 1\n${goOf(n, check.braid(n), p.slug, done.from)}${behindNote(w, p.slug)}` };
 }

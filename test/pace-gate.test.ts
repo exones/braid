@@ -99,6 +99,20 @@ process.stdout.write(claimPlace({ provider: "${P}", project: "shop", item, progr
   assert.equal(stateOf(home).claims.length, 1);
 });
 
+test("a take judges under the lock: two that both saw the last place free don't both keep it, and one that fails gives it back", () => {
+  const home = homeWith({ places: 1, taken: [] });
+  const o = { home, now: at(0) };
+  tick(home, 0, [], [waiter("one", "0001")]);
+  const [one, two] = [ask("0001", { started: true }), ask("0002", { programme: "two", started: true })];
+  assert.deepEqual([G.askPlace(one, o).kind, G.askPlace(two, o).kind], ["free", "free"]);
+  const first = G.reserveTurn(one, o);
+  assert.deepEqual([first.answer.kind, G.reserveTurn(two, o).answer.kind, turns(home)], ["free", "none", [["one", "0001", "taken"]]]);
+  assert.equal(G.reserveTurn(one, o).undo, null, "kept already: not the second take's to give back");
+  first.undo();
+  assert.deepEqual(turns(home), [["one", "0001", "new"]], "as it was before the take");
+  assert.equal(G.reserveTurn(two, o).answer.kind, "free");
+});
+
 test("a launched place is counted until the worker is, and let go after 20 minutes without one", () => {
   const home = homeWith({ places: 2, taken: [place("0001")] });
   assert.equal(G.claimPlace(ask("0002"), null, { home, now: at(0) }).kind, "free");

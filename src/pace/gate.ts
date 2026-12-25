@@ -169,14 +169,41 @@ export function releaseClaim(ask: Ask, o: GateOptions = {}): void {
   change(ask.provider, o, (s) => ({ ...s, claims: s.claims.filter((c) => !same(c, { project: ask.project, id: ask.item })) }));
 }
 
-/** A braid taken from the line keeps the free place until its launch, so nobody else is told of it. */
-export function takeTurn(ask: Ask & { readonly programme: string }, o: GateOptions = {}): void {
+/** What a take got: the answer, and how to give the place back (null when it kept none). */
+export interface Reserved {
+  readonly answer: Answer;
+  readonly undo: (() => void) | null;
+}
+
+/**
+ * A take from the line: judges under the lock and keeps the free place for the braid until its launch, so two takes at once never both
+ * get the last one, and nobody else is told of it. A place kept for this braid already stays as it is, and isn't this take's to give back.
+ */
+export function reserveTurn(ask: Ask & { readonly programme: string }, o: GateOptions = {}): Reserved {
+  const at = o.now ?? new Date();
+  const seen = look(ask.provider, o);
+  if (!("state" in seen)) {
+    return { answer: seen, undo: null };
+  }
   const braid = braidOf(ask.item);
-  const at = (o.now ?? new Date()).toISOString();
-  change(ask.provider, o, (s) => ({
-    ...s,
-    turns: [...s.turns.filter((t) => t.project !== ask.project || t.programme !== ask.programme || (t.state === "taken" && t.braid !== braid)), { project: ask.project, programme: ask.programme, braid, started: ask.started, state: "taken", at }],
-  }));
+  const mine = (t: Turn): boolean => t.project === ask.project && t.programme === ask.programme;
+  const taken = (t: Turn): boolean => mine(t) && t.state === "taken" && t.braid === braid;
+  let answer: Answer = { kind: "off" };
+  let replaced: readonly Turn[] | null = null;
+  const failed = change(ask.provider, o, (s) => {
+    answer = judge(s, ask, at.getTime());
+    if (answer.kind !== "free" || s.turns.some((t) => taken(t) && within(t.at, TURN_MS, at.getTime()))) {
+      return null;
+    }
+    const goes = (t: Turn): boolean => mine(t) && (t.state !== "taken" || t.braid === braid);
+    replaced = s.turns.filter(goes);
+    return { ...s, turns: [...s.turns.filter((t) => !goes(t)), { project: ask.project, programme: ask.programme, braid, started: ask.started, state: "taken", at: at.toISOString() }] };
+  });
+  if (failed !== null) {
+    return { answer: { kind: "unknown", why: failed }, undo: null };
+  }
+  const before = replaced as readonly Turn[] | null;
+  return { answer, undo: before === null ? null : () => void change(ask.provider, o, (s) => ({ ...s, turns: [...s.turns.filter((t) => !taken(t)), ...before] })) };
 }
 
 /** Logs a take that got no place (`over` false), or one that went ahead without one. */
