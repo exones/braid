@@ -1,0 +1,27 @@
+{
+  "code": "q-vkj8",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fewer messages between agents: how far do we go?",
+  "context": "**Where:** project braid, programme autonomous-dev-machine.\n\n**What this is about:** you asked for a deeper write-up on which messages between the PM, the coordinators, the workers and the board are needed, checked against the guidance of 2026.\n\n**What it found** (7 days, two programmes):\n\n- About 43% of what coordinators send a PM is news or thanks that asks for nothing (33 to 53%).\n- A coordinator reports 68 to 88% of merged strands to the PM, because the braid skill tells it to. The PM mostly does nothing with it.\n- Messages from the PM to coordinators cost about twice as much as the other way. About 30% are broadcasts or thanks.\n\n**Proposed rule:** a message is sent only if it changes what the receiver does next. Everything else stands on the board, and the board's code watches for silence. Coordinators name shared files on the board when a strand starts, because twice such news showed that two braids changed the same files.\n\n**What you gain:** 5 to 9% less use by PMs and coordinators, about a quarter fewer PM wakes, and your answers no longer wait behind news (expected, not measured).\n\n**Risk:** two braids changing the same files is seen later. Two such misses in the trial bring the message back.\n\n**What your answer unblocks:** the trial, and the plan of 0196 (No PM or coordinator thread is swamped with messages). Skill changes come to you as a merge of their own.",
+  "options": [
+    "Both directions, a week's trial in this programme, then the skills (recommended)",
+    "Both directions, straight into the skills for every programme",
+    "Only 0196 as planned: news to the PM wakes nobody"
+  ],
+  "words": "clever window",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T17:56:46.347Z",
+      "by": "pm",
+      "about": "0196",
+      "beforeStart": true
+    }
+  ]
+}
