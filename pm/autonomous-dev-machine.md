@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "#808 is being merged, then installed with #812; 0202 at the first free agent place, then 0135/M"
+next: "0202 at the first free agent place, then 0135/M; the user on golden-donkey-gf5d (when the next story starts)"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1423,3 +1423,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 22:10: the user on the Needs You lane: "a bit useless... most of questions go via PM, so no braid is ever there. and what's shown I don't need to answer. So I always keep it closed", "maybe it was not such a great idea after all...". On wooden-guitar-yncw: "A. Remove the lane (recommended)". P101 · 0205 has its outline: the Questions panel is the one place, cards keep their real lane, alarms go to the coordinator or the PM first. To plan after 0135/K, mockups first; its place in the line is the user's. Also noted for 0135/K: "place" means two things on the board (r2xo), and the numbers in the line look different on held cards (y3hz).
 - 2026-12-25 22:20: the user: "Gentle cactus A": #808 (0135/C with 0135/L) into main at 0ab70397, relayed to the coordinator. "Green Lantern A": an item keeps its place 2 hours after its last work, for 0135/M. "put it where you proposed. I mean ... removing needs you": 0205 goes right after 0201 (place 3 today). It can't join the line before it is Planned (the command refuses a Backlog braid), so: when 0135/K is done, launch its planning, then `braid queue 0205 --at` right after 0201. On the holds of 0036 and 0017 of the release programme: "they should be put back into the queue"; its PM is asked to release them.
 - 2026-12-25 22:25: the user takes back "Green Lantern A" ("apparently I didn't understand the question"): 2 hours is not decided, 0135 told. Asked again in plain words with an example, as a new request on 0135/M.
+- 2026-12-25 23:18: #808 merged at 0ab70397 as 496f810b (the same files as the tested head; main's own CI still runs). Installed here with #812; board and skills run on it. The trace database went from version 3 to 4 with all rows; the copies from before are kept in the PM's artifacts (before-808-2026-12-25). `braid pace` works: 4 places, 5 taken (3 without an agent, the known 24-hour rule), forecast known after 4 hours of measuring. The second computer still has ad039cb6.
+- 2026-12-25 23:18: the holds of 0036 and 0017 are off. Fault rci2: a release started an old worker of a braid that is only in the line (its note names PR #808 as source, wrongly). The user: "release can be understood as like release it from hold and start, which is not always the case": 2ycf, the button and messages say "Back to the line". Both for the next sweep, or earlier with 0205.
