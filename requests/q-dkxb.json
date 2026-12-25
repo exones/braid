@@ -1,0 +1,23 @@
+{
+  "code": "q-dkxb",
+  "item": "0097",
+  "kind": "review",
+  "text": "review PR #809 at 47b587c",
+  "context": "Project braid, programme pm/autonomous-dev-machine. The final PR of 0097 (The board never waits on git or t3), #809 into main, is ready to merge. Order: before 0135's early PR #808.\n\n**What it does.** The board opens at once after a start, refuses a pointless action at once, and says \"recorded\" for an answer before it tells the agent. The commands read GitHub and T3 at the same time and stop at their limits. `braid clean` says each step, stops stuck ones and deletes finished worktree folders itself.\n\n**Checked.** Full CI green on Windows and Ubuntu at 78cf60d6; the one commit after it changes only the records, CI green. Two independent reviews, nothing blocking. The PM's live check passed: no wrong delete, no lost data, no hang.\n\n**Know before merging.**\n- Three boxes were reworded by you after their results: an accepted answer is not shown to be twice as fast (2.9 s against 5.2 s); `clean --yes` was never timed in a large project; an ask of a decision starts 25 git processes, over half of the old 36.\n- A queue move is slower (5.2 s against 3.6 s). The first read of the projects still takes about 40 s on a loaded machine. `list --open` took 17.1 s once in a large project, 11.1 s earlier; cause unknown.\n- An answer can reach the agent twice in three rare cases, never get lost. Three delete steps of clean can still hang.\n- The board under load was measured on a GitHub runner with made-up data; the check on your computer stays open.\n- Size: about 4,700 changed lines against 1,500 expected. New at run time: a process that deletes folders, and a thread per writing board action.\n\n**Unblocks:** 0135's early PR #808, and the end of 0097.",
+  "words": "bright rabbit",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:809",
+  "pr": 809,
+  "head": "47b587c3f5b8321ec9f5e63c3c02d69673daee01",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T13:53:15.340Z",
+      "by": "coordinator"
+    }
+  ]
+}
