@@ -774,7 +774,7 @@ function refuseKnownClosed(good: Good | undefined, handle: string): void {
   throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
 }
 
-/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh, the timed one and one somebody asked for, and once T3 read the usage again. */
 const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
 
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null): Sources {
@@ -882,6 +882,9 @@ export function withPaceRead(own: Sources, refresh: Refresher): Sources {
       throw new UsageError("name a provider the limits panel shows");
     }
     const { state } = await refresh(shown.instanceId, "user");
+    if (state === "read") {
+      sharedPace.clear();
+    }
     return { ok: state === "read", state, said: ASK_SAID[state] };
   };
   return { ...own, action: (name) => (name === "pace-read" ? read : own.action(name)) };
@@ -1366,6 +1369,7 @@ export function startBoardWith(
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
     if (fresh) {
+      sharedPace.clear();
       sync();
     }
     if (url.pathname === "/api/all" || url.pathname === "/api/projects") {

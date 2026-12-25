@@ -103,6 +103,8 @@ export interface T3 {
   readonly providers?: ReadonlyMap<string, string>;
   /** T3's item count (`itemCount`) of every listed thread that gives one, by id: the size valve reads the coordinator and PM threads' here (src/board/valve.ts). */
   readonly sizes?: ReadonlyMap<string, number>;
+  /** When T3 last changed each thread it said a time for (ms), by id: about when its last run ended (src/pace/taken.ts). An archived thread is left out. Absent: none known. */
+  readonly lastRuns?: ReadonlyMap<string, number>;
   /** What each running PM checker thread of this repository checks: the text after `🧭 <repo> pm check: `. A programme whose checker runs is running. */
   readonly pmChecks?: readonly string[];
   /** The turns under way by thread id: every running thread read that T3 names an active run for. Absent: none known. */
@@ -367,8 +369,8 @@ export const FINISHED_RECHECK_MS = 5 * 60_000;
 /** The most finished records one read asks again for age alone, the longest unasked first: those seen finished together don't all come due in one read. */
 export const FINISHED_RECHECKS = 6;
 const FINISHED = new Set(["done", "completed", "failed", "archived"]);
-/** The recorded threads seen finished, by thread id: the record's time then and when T3 was last asked. Kept by the process only. */
-const finished = new Map<string, { readonly at: string; readonly asked: number }>();
+/** The recorded threads seen finished, by thread id: the record's time then, when T3 was last asked and when the thread last changed (`T3.lastRuns`). Kept by the process only. */
+const finished = new Map<string, { readonly at: string; readonly asked: number; readonly ran?: number }>();
 
 /** The most records never asked about one board read asks about, newest first (d1zk): a board's first read doesn't show every record of the project at once. */
 export const FIRST_SHOWS = 12;
@@ -456,6 +458,12 @@ function toShow(records: readonly ReviewRecord[], states: ReadonlyMap<string, st
   return [...changed, ...due.sort((a, b) => a.asked - b.asked).slice(0, FINISHED_RECHECKS).map((d) => d.r)];
 }
 
+/** When a thread as shown last changed (ms); null for an archived one, or when T3 didn't say. */
+function ranAt(where: Pick<Where, "status" | "updatedAt">): number | null {
+  const at = Date.parse(where.updatedAt ?? "");
+  return Number.isNaN(at) || where.status?.toLowerCase() === "archived" ? null : at;
+}
+
 /**
  * Keeps or forgets what T3 said of a record. A thread T3 doesn't have is kept as a finished one. No answer (`answered` false) says nothing new:
  * a remembered one waits for its next re-check, and what was said of an older record never stands for a newer one.
@@ -464,12 +472,13 @@ function remember(r: ReviewRecord, where: Where | null, now: number, answered: b
   const seen = finished.get(r.thread);
   if (!answered) {
     if (seen !== undefined) {
-      finished.set(r.thread, { at: seen.at, asked: now });
+      finished.set(r.thread, { ...seen, asked: now });
     }
   } else if (where === null) {
     finished.set(r.thread, { at: r.at, asked: now });
   } else if (FINISHED.has(where.status?.toLowerCase() ?? "")) {
-    finished.set(r.thread, { at: r.at, asked: now });
+    const ran = ranAt(where);
+    finished.set(r.thread, { at: r.at, asked: now, ...(ran === null ? {} : { ran }) });
   } else {
     finished.delete(r.thread);
   }
@@ -770,7 +779,13 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     ...(prs === undefined ? {} : { prs: tallied(prs, tally) as PrChecks }),
   });
   // A record left for a later read is unknown, not gone: what its thread waits on stays as it is (`unread`), and what runs of its braid isn't known (`unasked`).
-  const said = remembered.size === 0 ? read : { ...read, remembered };
+  // One seen finished isn't asked again in each read: what it last said of its time stays.
+  const kept = reviews.flatMap((r) => {
+    const ran = finished.get(r.thread)?.ran;
+    return ran === undefined ? [] : [[r.thread, ran] as const];
+  });
+  const lastRuns = kept.length === 0 ? {} : { lastRuns: new Map([...kept, ...(read.lastRuns ?? [])]) };
+  const said = { ...read, ...lastRuns, ...(remembered.size === 0 ? {} : { remembered }) };
   if (notAsked.size > 0) {
     // What runs of a braid isn't known while one of its threads wasn't asked about: its records', and a running row's by its title or folder.
     const braids = new Set(reviews.filter((r) => notAsked.has(r.thread)).map((r) => r.id.slice(0, 4)));
@@ -1055,8 +1070,15 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
   const disputed = reads.disputed ?? new Set<string>();
+  const lastRuns = new Map<string, number>();
+  for (const [id, where] of [...wanted.map(({ t, id }) => [id, { status: null, updatedAt: str(t["updatedAt"]) }] as const), ...shown]) {
+    const ran = ranAt(where);
+    if (ran !== null) {
+      lastRuns.set(id, ran);
+    }
+  }
   const unanswered = [...new Set([...(reads.unanswered ?? []), ...disputed])].sort();
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }), ...(unanswered.length === 0 ? {} : { unanswered }), ...(disputed.size === 0 ? {} : { disputed }) };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(lastRuns.size === 0 ? {} : { lastRuns }), ...(unread.size === 0 ? {} : { unread }), ...(unanswered.length === 0 ? {} : { unanswered }), ...(disputed.size === 0 ? {} : { disputed }) };
 }
 
 /** Threads in words: `thread a`, or `5 threads: a, b, c and 2 more`. */

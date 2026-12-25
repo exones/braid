@@ -41,23 +41,31 @@ Expected size: about 250 lines in 8 files, tests included.
 
 - Everything of 0135/J: launches that wait. The order over Working and Queued (0135/K).
 
+## Plan
+
+1. Per item signs from what is read already: launch records, T3's `updatedAt` (`T3.lastRuns`), the strand's own newest commit, events on the record, log entries (`stale.ts`, split per item).
+2. `takenIn` returns every started item as taken or quiet, with `unchecked` where a sign can't be read; `countPlaces` and the tick keep both; `uncountable` also while `T3.unasked` holds a braid.
+3. `pace.json` gets `quiet` per provider and `unchecked` on a taken item, version 1; the panel and `braid pace` print one line for each through `placesNotes`.
+4. `sharedPace` is cleared after a successful "Read again" and at `?fresh=1`.
+5. Tests per sign on both sides of 24 hours, the lanes, the failure modes, and a board test over fake `gh` and `t3`; then the docs.
+
 ## Completion
 
-- [ ] An item counts only with an agent at work or a sign of work within 24 hours, by its own signs
+- [x] An item counts only with an agent at work or a sign of work within 24 hours, by its own signs
   Proof: tests per sign, each just inside and just outside 24 hours, and a strand whose sibling has work while it has none; they fail on the count of 6b20884d.
-- [ ] A Queued, Held, Done or Dropped braid, and an item whose PR waits only for the user, take no place
+- [x] A Queued, Held, Done or Dropped braid, and an item whose PR waits only for the user, take no place
   Proof: a test for each.
-- [ ] An unreadable sign counts as taken and is said; a project T3 wasn't fully asked about sets no first number
+- [x] An unreadable sign counts as taken and is said; a project T3 wasn't fully asked about sets no first number
   Proof: tests of the count, the tick and the panel's words.
-- [ ] A quiet item is named apart in the panel, `braid pace` and `--json`, and takes a place again when it is launched
+- [x] A quiet item is named apart in the panel, `braid pace` and `--json`, and takes a place again when it is launched
   Proof: a tick test over the change, a page test and a command test.
-- [ ] After "Read again" and after the header's refresh, the next answer of the board holds the new reading
+- [x] After "Read again" and after the header's refresh, the next answer of the board holds the new reading
   Proof: a board test with a fake T3 that asks for the page's data right after the action; it fails on 6b20884d.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes the tests cover (tier L): a `pace.json` without the new key, and one with it read by the code before; an item that flips between quiet and taken at each refresh; a clock set back; a long run of more than 24 hours with an agent still at work.

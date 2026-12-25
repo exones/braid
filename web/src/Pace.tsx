@@ -153,7 +153,7 @@ export function PaceSection({ p, w, board, settings, watching, page, titles, now
           {Array.from({ length: free }, (_, i) => <span key={i} className="rounded-md border border-dashed border-slate-400 px-1.5 py-0.5 text-slate-500">free</span>)}
         </div>
       )}
-      {[...placesNotes(p, now), ...(asked === null ? [] : [asked]), aimWords(w, settings)].map((line) => <p key={line} className="mt-1 text-xs text-slate-600">{line}</p>)}
+      {[...placesNotes(p, now, page), ...(asked === null ? [] : [asked]), aimWords(w, settings)].map((line) => <p key={line} className="mt-1 text-xs text-slate-600">{line}</p>)}
       <Changes p={p} w={w} board={board} settings={settings} />
     </div>
   );
