@@ -1,0 +1,23 @@
+{
+  "code": "q-0ks1",
+  "item": "0199",
+  "kind": "review",
+  "text": "review PR #811 at 1728b6a",
+  "context": "Project braid, programme \"Autonomous dev machine\". Item 0199: The user's answer reaches the PM even when the braid is on hold (a small fix, one PR into main).\n\nWhat it does: when the user answers or dismisses a question that the programme manager (PM) asked or forwarded, the PM hears it at once, also while the braid, its programme or everything is on hold or paused. Before, the board held the answer back from the PM too, so an answer that would have ended a hold waited for that same hold to end. The held braid's own coordinator, workers and reviewers still hear it only when the hold ends. An answer that an older board held back for the PM goes at the next refresh. The texts on the page and in the PM's message now say who has been told and who hears it later.\n\nWhy now: seen on 2026-12-25 in another project; the user asked for the fix soon.\n\nChecked: CI's full suite is green on Windows and Ubuntu at cfa8e5a3, and only the item's records changed after that; the checks at the final head are green too. Without the change, the six tests of this item fail because the PM is not told. The independent review has nothing blocking. Not checked live: no board was run with it.\n\nWhat the merge unblocks: nothing waits on it. The fix works on a computer once braid is installed again from main there.",
+  "words": "golden robot",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A712cf9db-2bd3-4f52-973e-adef5d8b7656",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:811",
+  "pr": 811,
+  "head": "1728b6a9cced527c1b69189d9d283f15a8c2952a",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T16:09:03.975Z",
+      "by": "coordinator"
+    }
+  ]
+}
