@@ -4,8 +4,10 @@
 // its reviews, fix rounds and CI use the same place, so a worker and its reviewer never count as two. Coordinators, PMs, researchers
 // and checkers take none, nor does an item on hold, dropped or back in its programme's line.
 import type { Good } from "../board/feed.js";
+import { dependencyBlock, finished, statusWord, type Status } from "../braids/brief.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { roleLines, type ModelLine } from "../braids/limits.js";
+import type { Braid } from "../braids/store.js";
 import type { TakenPlace } from "./places.js";
 
 /** What the count reads of a project's snapshot. */
@@ -46,7 +48,7 @@ export function takenIn(project: string, good: PlaceSource, launched: ReadonlySe
 }
 
 /** The provider `BRAID.md` gives a worker of these labels; the first worker line when none fits; null without one. */
-function workerProvider(lines: readonly ModelLine[], labels: readonly string[]): string | null {
+export function workerProvider(lines: readonly ModelLine[], labels: readonly string[]): string | null {
   const label = (key: string): string | null => labels.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1) ?? null;
   const any = lines.find(isWorker)?.instanceId ?? null;
   try {
@@ -57,3 +59,21 @@ function workerProvider(lines: readonly ModelLine[], labels: readonly string[]):
 }
 
 export const isWorker = (l: Pick<ModelLine, "role">): boolean => l.role === "worker" || l.role.startsWith("worker.");
+
+/**
+ * The item a waiting braid would start next, with its worker's provider; null when its next step needs no place (0135/J): an item of it
+ * already has a worker (its PR, its fixes), or every item is done and the final PR is left. `launched` holds the items with a recorded
+ * worker; the statuses are as every reader sees them.
+ */
+export function nextStart(braid: Braid, launched: ReadonlySet<string>, lines: readonly ModelLine[]): { readonly id: string; readonly provider: string | null } | null {
+  const word = (s: Status): Status => statusWord(s) ?? s;
+  const items = braid.strands.length > 0 ? braid.strands.map((s) => ({ ...s.brief, id: `${braid.number}/${s.letter}` })) : [{ ...braid.brief, id: braid.number }];
+  const open = items.filter((i) => !finished(word(i.status)));
+  if (open.length === 0 || open.some((i) => word(i.status) === "Working" && launched.has(i.id))) {
+    return null;
+  }
+  const status = new Map(items.map((i) => [i.id, word(i.status)]));
+  // What another braid holds is not this check's: only the order among its own strands counts.
+  const next = open.find((i) => dependencyBlock(i.dependencies.filter((d) => status.has(d)), (d) => status.get(d)) === null) ?? open[0];
+  return next === undefined ? null : { id: next.id, provider: workerProvider(lines, next.labels) };
+}

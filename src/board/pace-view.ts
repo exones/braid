@@ -55,6 +55,8 @@ export interface PaceProviderView {
   readonly change: PlacesChange | null;
   readonly taken: readonly TakenPlace[];
   readonly takenAt: string | null;
+  /** The waiting braid the next free place goes to (0135/J); null when none waits. */
+  readonly next: TakenPlace | null;
   /** The projects the last count couldn't read. */
   readonly unread: readonly string[];
   readonly asked: Asked | null;
@@ -78,8 +80,27 @@ export interface PaceBoard {
   readonly providers: readonly PaceProviderView[];
 }
 
-/** 0135/C only measures; launches wait from 0135/J on. */
-export const ONLY_MEASURING = "Only measuring: nothing waits today.";
+/** What the mode does; the page says `off` in its own words. */
+export const MODE_WORDS: Readonly<Record<Exclude<PaceMode, "off">, string>> = {
+  shadow: "Only measuring: nothing waits today.",
+  on: "A new story or strand starts only when a place is free.",
+};
+
+/** The Queued lane's lines while nothing new starts (0135/J): one per provider whose places are all taken and for which a braid waits. */
+export function queuedNotes(board: PaceBoard | null, several: boolean): string[] {
+  if (board === null || board.mode !== "on") {
+    return [];
+  }
+  const now = Date.parse(board.readAt);
+  return board.providers.flatMap((p) => {
+    const { next } = p;
+    if (p.places === null || next === null || !p.acting || p.takenAt === null || now - Date.parse(p.takenAt) > COUNT_LOST_MS || p.taken.length < p.places) {
+      return [];
+    }
+    const full = p.taken.length > p.places ? `${p.taken.length} at work, ${places(p.places)}` : p.places === 1 ? "the 1 place is taken" : `${p.places} of ${p.places} places are taken`;
+    return [`Nothing new starts: ${full}. The next free place goes to ${several ? `${next.project} ` : ""}${next.id}.`];
+  });
+}
 
 export type PaceTone = "ok" | "warn" | "over" | "pause" | "plain" | "frozen";
 
@@ -196,6 +217,8 @@ export function placesPill(p: PaceProviderView, w: PaceWindowView | null, settin
 
 export const places = (n: number): string => `${n} place${n === 1 ? "" : "s"}`;
 
+/** A count older than this holds no launch back (`COUNT_STALE_MS`, src/pace/gate.ts). */
+const COUNT_LOST_MS = 5 * 60_000;
 /** A count older than this is said to be old. */
 export const COUNT_OLD_MS = 2 * 60_000;
 
@@ -322,7 +345,17 @@ const windowSpan = (window: string | null): string => (window === null ? "window
 /** One row of the log in plain words; `aim` and `room` are today's. */
 export function changeWords(r: LoggedRow, aim: number, room: number): string {
   const stay = r.placesAfter === null ? "" : `${places(r.placesAfter)} stay${r.placesAfter === 1 ? "s" : ""}`;
+  const item = `${r.project ?? ""} ${r.strand === null ? (r.braid ?? "") : `${r.braid ?? ""}/${r.strand}`}`.trim();
+  const of = `${r.taken ?? 0} of ${places(r.placesAfter ?? 0)} taken`;
   switch (r.event) {
+    case "refused":
+      return `${item} waits: ${r.role === "take" ? "not taken from the line" : "not launched"}, ${r.why === "kept" ? "the free place is kept for another programme" : of}`;
+    case "launched":
+      return `${item} launched${r.why === "over-places" ? ` over the places, as the user asked: ${of}` : r.why === "relaunch" ? ": it had its place before" : `: ${of} before it`}`;
+    case "given":
+      return `${item} taken from the line over the places, as the user asked: ${of}`;
+    case "told":
+      return `the PM of ${item} was told that a place is free: ${of}`;
     case "start":
       return `${places(r.placesAfter ?? 0)}: the first number, from what was at work`;
     case "places": {

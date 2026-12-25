@@ -1,10 +1,10 @@
 // `braid pace` (0135/C): how fast the usage is spent, where it stands at the reset, and how many places (stories or strands worked on
-// at once) fit, from `~/.braid/pace.json` (the acting board keeps it) and T3's caches. Nothing waits for it yet (0135/J).
+// at once) fit, from `~/.braid/pace.json` (the acting board keeps it) and T3's caches. With `on` a worker's launch waits for a free place (src/pace/gate.ts).
 //   braid pace [--json]                  the speed, the forecast and the places
-//   braid pace off|shadow|on             the machine's mode (`shadow` and `on` both only measure until 0135/J)
+//   braid pace off|shadow|on             the machine's mode (`shadow` only measures)
 //   braid pace set <key> <value>         aim, room, hours, min, max, pace-stale, refresh
 //   braid pace log [--since <iso|2h|1d>] [--json]  the decision log (tracing on)
-import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, ONLY_MEASURING, outlook, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
+import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, MODE_WORDS, outlook, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
 import { readMachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
@@ -31,8 +31,7 @@ interface Said {
 
 const MODE_TEXT: Record<PaceMode, string> = {
   off: "Off: nothing is measured or shown, and T3 is not asked for readings (the pause at the limit stays).",
-  shadow: ONLY_MEASURING,
-  on: ONLY_MEASURING,
+  ...MODE_WORDS,
 };
 
 const settingsText = (s: PaceSettings): string =>
@@ -147,7 +146,7 @@ function rowText(r: LoggedRow, settings: PaceSettings): string {
   }
   const speed = r.speedLow === null || r.speedHigh === null ? "" : `, ${r.speedLow.toFixed(2)} to ${r.speedHigh.toFixed(2)}% an hour`;
   const forecast = r.forecastLow === null || r.forecastHigh === null ? "" : `, ${Math.round(r.forecastLow)} to ${Math.round(r.forecastHigh)}% at the reset`;
-  return `${at}  ${changeWords(r, settings.aim, settings.room)}${r.taken === null ? "" : ` (${r.taken} taken${speed}${forecast})`}`;
+  return `${at}  ${changeWords(r, settings.aim, settings.room)}${r.taken === null || r.braid !== null ? "" : ` (${r.taken} taken${speed}${forecast})`}`;
 }
 
 /** The settings for the log's words; the defaults when the file can't be read. */
@@ -168,7 +167,9 @@ export function paceCommand(root: string, args: readonly string[], opts: PaceOpt
       throw new UsageError(USAGE);
     }
     try {
-      updatePace((pace) => ({ pace: { ...pace, mode: first as PaceMode }, result: undefined }), home);
+      // Another mode starts with no place taken by a launch and nobody's turn.
+      const cleared = (pace: PaceFile): PaceFile["providers"] => (pace.mode === first ? pace.providers : Object.fromEntries(Object.entries(pace.providers).map(([id, p]) => [id, { ...p, claims: [], turns: [], next: null }])));
+      updatePace((pace) => ({ pace: { ...pace, mode: first as PaceMode, providers: cleared(pace) }, result: undefined }), home);
     } catch (error) {
       if (error instanceof PaceFileError) {
         throw new UsageError(`${error.message}; nothing was written`);

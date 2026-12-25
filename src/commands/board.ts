@@ -26,7 +26,7 @@ import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
-import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
+import { lineCoordinatorWaker, queueWaker, waitersOf } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { userFirst } from "../board/userfirst.js";
@@ -773,12 +773,13 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
   return { ...own, ...(limits === undefined ? {} : { limits }), action, act: (good) => steer.observe({ name, root, repo: own.repo, folder: () => own.project() }, good) };
 }
 
-/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, and T3 asked for old readings. */
+/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, who waits for a place, and T3 asked for old readings. */
 export const paceHook =
   (o: Omit<PaceTickOptions, "served"> & { readonly served: () => readonly { readonly name: string }[] }) =>
-  (projects: readonly PaceProject[], at: Date, acts: (provider: string | null) => boolean): void => {
+  (projects: readonly (PaceProject & { readonly good: Good })[], at: Date, acts: (provider: string | null) => boolean): void => {
     const served = o.served();
-    paceTick(projects.filter((p) => served.some((s) => s.name === p.name)), at, acts, { ...o, served });
+    const mine = projects.filter((p) => served.some((s) => s.name === p.name));
+    paceTick(mine, at, acts, { waiters: () => waitersOf(mine), ...o, served });
   };
 
 const ASK_SAID: Readonly<Record<AskOutcome["state"], string>> = {

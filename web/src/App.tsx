@@ -37,6 +37,7 @@ import { postAction, useSignInNote, useAll, useItem, useTick, type MergeInfo, ty
 import { SignInLine } from "./SignInLine.ts";
 import { isStale } from "../../src/board/live.ts";
 import { ageOf, clock } from "../../src/board/time.ts";
+import { queuedNotes } from "../../src/board/pace-view.ts";
 
 /** Whether the open details were pushed as a history entry (so closing can go back) or arrived with the page. */
 let pushedOpen = false;
@@ -1610,7 +1611,7 @@ export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; det
  * The lanes. From `md` up they stand side by side, each collapsing to a strip from its header; on a phone a tab bar with
  * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
-function Board({ data, details, lanes }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
+function Board({ data, details, lanes, notes = [] }: { /** Why nothing new starts, over the Queued lane. */ notes?: readonly string[]; data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
   const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
   const [isOpen, setOpen] = lanes;
   // Each open lane keeps its minimum (0183/B): narrower than that, the lanes scroll sideways.
@@ -1675,7 +1676,7 @@ function Board({ data, details, lanes }: { data: { readonly lanes: readonly Lane
             ) : lane === "Held" ? (
               <HeldLane cards={cards} details={details} />
             ) : lane === "Queued" ? (
-              <QueuedLane cards={lineCards(cards)} braids={braids} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
+              <QueuedLane cards={lineCards(cards)} braids={braids} notes={notes} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
             ) : lane === "To Do" ? (
               <NotStartedLane cards={cards} render={(b) => <Card braid={b} details={details} />} />
             ) : (
@@ -3350,7 +3351,7 @@ export function App() {
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
-                    <DragScope><Board data={board} details={details} lanes={lanesOpen} /></DragScope>
+                    <DragScope><Board data={board} details={details} lanes={lanesOpen} notes={queuedNotes(limits?.pace ?? null, infos.length > 1)} /></DragScope>
                   </div>
                 </div>
               )

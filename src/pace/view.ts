@@ -7,6 +7,7 @@ import { LISTED, type PaceBoard, type PaceProviderView, type PaceWindowView } fr
 import { t3Home } from "../braids/limits.js";
 import { machineProjects, readMachineLimits, type MachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
+import { takenNow } from "./gate.js";
 import { readPaceLog, type LoggedRow } from "./log.js";
 import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, type PacedWindow } from "./read.js";
 import { PaceFileError, providerState, readPace, type PaceFile } from "./state.js";
@@ -69,7 +70,8 @@ export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, 
       acting: live(readLease(join(actingDir(home), `${providerKey(id)}.json`)), now, ACTING_STALE_MS, opts.alive),
       places: runsWorkers ? s.places : null,
       change: runsWorkers ? s.change : null,
-      taken: s.taken,
+      taken: takenNow(s, now.getTime()),
+      next: s.next,
       takenAt: s.takenAt,
       unread: s.unread,
       asked: s.asked,

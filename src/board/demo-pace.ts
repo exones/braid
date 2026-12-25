@@ -43,6 +43,7 @@ export interface DemoPlaces {
   readonly week: readonly (readonly [hours: number, used: number])[];
   readonly places: number;
   readonly taken: readonly TakenPlace[];
+  readonly next?: TakenPlace;
   readonly change?: PlacesChange;
   readonly asked?: Asked;
   readonly changes?: readonly LoggedRow[];
@@ -73,6 +74,7 @@ export function demoProvider(reading: ProviderReading, d: DemoPlaces, now: Date)
     places: d.places,
     change: d.change ?? null,
     taken: d.taken,
+    next: d.next ?? null,
     takenAt: now.toISOString(),
     unread: [],
     asked: d.asked ?? null,
@@ -83,7 +85,7 @@ export function demoProvider(reading: ProviderReading, d: DemoPlaces, now: Date)
 }
 
 export function demoRow(hoursAgo: number, provider: string, event: string, extra: Partial<LoggedRow> = {}, now: Date = new Date()): LoggedRow {
-  return { at: now.getTime() - hoursAgo * HOUR, provider, event, why: null, window: "seven_day", placesBefore: null, placesAfter: null, taken: null, speedLow: null, speedHigh: null, forecastLow: null, forecastHigh: null, usedBefore: null, usedAfter: null, waitMs: null, braid: null, strand: null, role: null, old: false, ...extra };
+  return { at: now.getTime() - hoursAgo * HOUR, provider, event, why: null, window: "seven_day", placesBefore: null, placesAfter: null, taken: null, speedLow: null, speedHigh: null, forecastLow: null, forecastHigh: null, usedBefore: null, usedAfter: null, waitMs: null, project: null, braid: null, strand: null, role: null, old: false, ...extra };
 }
 
 /** The demo's readings by the state each shows. */
@@ -99,7 +101,7 @@ export const DEMO_WEEK: Readonly<Record<keyof DemoReadings, readonly (readonly [
   stale: [[0, 0], [14, 11], [24, 16], [40, 25], [60, 36], [80, 47]],
 };
 
-/** The demo's pace; the modes `shadow` and `on` look the same until launches wait (0135/J), `off` shows nothing. */
+/** The demo's pace; with `on` a braid waits for the place of the fast provider (0135/J), `off` shows nothing. */
 export function demoPace(readings: DemoReadings, mode: PaceMode, now: Date): PaceBoard {
   const base = { mode, thresholds: { sessionLeft: DEMO_LEFT, weeklyLeft: DEMO_LEFT }, readAt: now.toISOString(), error: null, settings: DEFAULT_SETTINGS };
   if (mode === "off") {
@@ -117,7 +119,7 @@ export function demoPace(readings: DemoReadings, mode: PaceMode, now: Date): Pac
       demoProvider(readings.paused, { week: DEMO_WEEK.paused, places: 1, taken: [] }, now),
       demoProvider(readings.lasts, { week: DEMO_WEEK.lasts, places: 3, taken: [...demo("0001/B", "0002"), api], changes: [row(33, "lasts", "places", moved("fewer", 4, 3))] }, now),
       demoProvider(readings.reset, { week: DEMO_WEEK.reset, places: 2, taken: demo("0004/A", "0006"), changes: [row(2, "reset", "new-window", { placesBefore: 2, placesAfter: 2 })] }, now),
-      demoProvider(readings.fast, { week: DEMO_WEEK.fast, places: 2, taken: [...demo("0005/A", "0009/A"), api], change: { at: ago(0), from: 3, to: 2, why: "fewer" }, changes: [row(0, "fast", "places", moved("fewer", 3, 2))] }, now),
+      demoProvider(readings.fast, { week: DEMO_WEEK.fast, places: 2, taken: [...demo("0005/A", "0009/A"), api], ...(mode === "on" ? { next: { project: "demo", id: "0035" } } : {}), change: { at: ago(0), from: 3, to: 2, why: "fewer" }, changes: [row(0, "fast", "places", moved("fewer", 3, 2))] }, now),
       demoProvider(readings.stale, { week: DEMO_WEEK.stale, places: 3, taken: demo("0041/A", "0042/A"), asked: { at: ago(0.2), by: "board", done: ago(0.19), why: "no-answer" }, changes: [row(0.6, "stale", "no-reading", { why: "no-reading", placesBefore: 3, placesAfter: 3 })] }, now),
       demoProvider(readings.room, { week: DEMO_WEEK.room, places: 3, taken: demo("0007/A", "0007/B"), change: { at: ago(0), from: 2, to: 3, why: "more" }, changes: [row(0, "room", "places", moved("more", 2, 3)), row(15, "room", "room-free", { why: "room-free", placesBefore: 2, placesAfter: 2 })] }, now),
     ],

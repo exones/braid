@@ -57,11 +57,21 @@ Expected size: about 350 lines in 9 files.
   Proof: board tick tests with a fake T3 and two programmes, over a restart of the board too.
 - [ ] Without a board, a count or a readable file, launches go ahead and say so
   Proof: one test each.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes the tests cover (tier L): a deadlock where every place is held by items waiting for each other or for a refused strand; a place never let go (closed PR, dropped item, lost thread); a refusal after the branch was made; a PM told again and again; a mode change while a braid waits; a held braid started by a free place.
+
+## Plan
+
+1. `src/pace/state.ts`: three keys per provider in `pace.json` (version stays 1; a file without them reads as before): `claims` (a place a launch took, until the count shows the item or 20 minutes pass), `turns` (whose turn a free place is, and whether its PM was told), `next` (who comes next, for the page).
+2. `src/pace/gate.ts` (new): the answer to "is a place free for this item" (`off`, `unknown`, `has`, `free`, `none`), the claim under `pace.json`'s lock, the turns, the refusal's words. `tick.ts` keeps claims and turns at each count.
+3. `launch.ts`: the claim after the holds, the limits and the reads, before the branch; exit 4 and the braid back in its line; `--over-places`; the claim let go when the branch fails.
+4. `queue.ts`: `--take` asks the same question for the item the braid would start next (`nextStart` in `taken.ts`), started braids first; `--take <n> --over-places`.
+5. `queuewake.ts`: who waits (`waitersOf`) for the tick; the message of a turn instead of "a slot is free".
+6. The log's new rows, `braid pace`, the panel's line, the Queued lane's line, the demo, help and docs.
+7. Tests: the gate and the tick, two processes, launch and take per mode, the wake over a restart, the page's words. CI runs them; here only the type check.
