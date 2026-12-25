@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // 0180/B: the board shows the programme hold as one switch. The Queued lane has one heading and one number 1 per line, the braids
 // held on their own folded under it (no stubs, no cut titles), and drags that keep a held braid held; with no filter, Queued, Held and
 // Not started are grouped by project and programme, Needs You and Working mixed by urgency; "continue how?" sends "only", "first" or
-// nothing; a held programme has one banner with Release; Go all speaks by programme.
+// nothing; a held programme says so on its card, with Start in the place of Hold (0200); Go all speaks by programme.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const web = fileURLToPath(new URL("../web", import.meta.url));
 const out = mkdtempSync(join(tmpdir(), "braid-switch-ui-"));
@@ -243,7 +243,7 @@ test("continue how? is asked only under a programme's own hold, in Queued or sto
   assert.doesNotMatch(html, /choose how/);
 });
 
-test("on a phone every new action is an icon with an accessible label: Continue…, Start…, the fold's ▲▼; the banner's Release has its words", () => {
+test("on a phone every new action is an icon with an accessible label: Continue…, Start…, the fold's ▲▼", () => {
   const { braids, programmes } = twoLines();
   const lines = { braids, rows: [] };
   const inLines = (node: any) => wrap(h(app.LinesContext, { value: lines }, node), scope({ programmes }));
@@ -252,15 +252,9 @@ test("on a phone every new action is an icon with an accessible label: Continue�
   assert.match(cont, /<span class="md:hidden"><svg/, "an icon on a phone");
   assert.match(cont, /<span class="max-md:hidden">Continue…<\/span>/);
   assert.match(inLines(h(app.ContinueButton, { braid: braids.find((b: any) => b.id === "0233") })), /aria-label="Start…: revamp is held; choose how"/);
-  const banner = inLines(h(app.ProgrammeBanners, { programmes, tagged: false }));
-  assert.equal(count(banner, /role="status"/g), 1, "one banner: only the held programme");
-  assert.match(banner, /aria-label="revamp is held"/);
-  assert.match(banner, /aria-label="Release revamp: end its hold"[^>]*>.*Release<\/button>/);
-  assert.match(banner, /since Dec 20 \d\d:\d\d by you · “usage pause”/, "a hold of another day says its date");
-  assert.match(inLines(h(app.ProgrammeBanners, { programmes, tagged: true })), /shop · revamp is held/, "with several projects the banner names the project");
 });
 
-test("Release and Go all say what goes on, what stays held and who is told", () => {
+test("Start and Go all say what goes on, what stays held and who is told", () => {
   const { braids } = twoLines();
   const coordinated = braids.map((b: any) => (b.id === "0231" ? { ...b, coordinator: { link: "t" } } : b));
   assert.deepEqual(app.releaseRows(coordinated, [], { project: "shop", slug: "revamp" }), [
@@ -271,6 +265,12 @@ test("Release and Go all say what goes on, what stays held and who is told", () 
   // A braid with a hold of its own stays held: its coordinator isn't counted (kkky).
   const alsoHeld = coordinated.map((b: any) => (b.id === "0240" ? { ...b, coordinator: { link: "t" } } : b));
   assert.equal(app.releaseRows(alsoHeld, [], { project: "shop", slug: "revamp" })[2]?.[1], "the PM and 1 coordinator: a go text");
+  // Start asks the same and sends what the banner's Release sent.
+  const question = app.startQuestion({ project: "shop", slug: "revamp", held: { who: "you", since: SINCE, words: "usage pause", waitsFor: null, braids: [] } }, coordinated, []);
+  assert.deepEqual([question.title, question.confirm, question.tip], ["Start revamp?", "Start", "Start: end the hold of revamp"]);
+  assert.deepEqual([question.body, question.sentKey], [{ programme: "revamp" }, "shop/programme/revamp"]);
+  assert.match(question.sub, /^Held since .*: “usage pause”\.$/);
+  assert.equal(question.rows.length, 3);
   const on = { since: "2026-12-20T15:10:00Z", who: "you", words: "T3 restarts", waitsFor: null, braids: ["0231"], limited: [], asked: 6, answered: 5, still: [], failed: [], also: [], planHeld: ["0231"], told: 3, state: "working" };
   const infos = [{ name: "shop", pausesNote: null, holdAll: { braids: [], threads: 0, held: ["0240"], under: [], on } }];
   const programmes = [...twoLines().programmes];
@@ -324,10 +324,51 @@ test("0190/N: the programme details say a held sprinter's hold once, under its t
   }
 });
 
-test("0190/N: the banner of a programme hold with no start time says so, without blaming anyone", () => {
-  const held = { who: "the PM of old", since: null, words: null, waitsFor: null, braids: [] };
-  const banner = wrap(h(app.ProgrammeBanners, { programmes: [{ project: "shop", slug: "old", key: "shop/old", section: "held", held }], tagged: false }));
-  // The old banner read "old is held, since: not recorded by the PM of old".
-  assert.match(banner.replace(/<[^>]*>/g, ""), /old is held \(start time not recorded\)/);
-  assert.doesNotMatch(banner, /since: not recorded|by the PM of old/);
+const programme = (more: object = {}): any => ({
+  project: "shop", slug: "revamp", key: "shop/revamp", section: "held", goal: null, error: null, need: null, long: null, forwards: [], requests: [], asks: [], sprinters: [], rows: [], braids: ["0231"],
+  done: 1, total: 3, running: 0, onHold: 0, queued: 0, status: "On hold", next: null, closable: false, closed: null, holding: null, resume: null, autonomy: null, snoozed: null, thread: null, link: null, pmState: null,
+  hold: { since: SINCE, words: "usage pause" }, held: { who: "you", since: SINCE, words: "usage pause", waitsFor: "the reset on Monday", braids: [] }, ...more,
+});
+const START = /aria-label="Start: end the hold of revamp"/g;
+const HOLD = /aria-label="Hold: stop the PM and its open braids"/g;
+
+test("0200: a held programme's card and details say its hold, cut to two lines, with Start in the place of Hold", () => {
+  for (const part of [app.ProgrammeCard, app.ProgrammeHoldRow]) {
+    for (const section of ["held", "needs"]) {
+      const html = wrap(h(part, { p: programme({ section }) }));
+      assert.equal(count(html, START), 1, html);
+      assert.equal(count(html, HOLD), 0);
+      assert.match(html, /On hold<\/b> since Dec 20 \d\d:\d\d by you/);
+      assert.match(html, /aria-expanded="false"[^>]*><span class="line-clamp-2 break-words">“usage pause”<\/span><span class="line-clamp-2 break-words">waits for the reset on Monday</);
+    }
+    const running = wrap(h(part, { p: programme({ section: "working", hold: null, held: null }) }));
+    assert.equal(count(running, HOLD), 1, running);
+    assert.equal(count(running, START), 0);
+    const finished = wrap(h(part, { p: programme({ section: "finished", hold: null, held: null }) }));
+    assert.equal(count(finished, HOLD) + count(finished, START), 0);
+  }
+  // A held programme with no braid can be started too.
+  assert.equal(count(wrap(h(app.ProgrammeCard, { p: programme({ braids: [] }) })), START), 1);
+});
+
+test("0200: a hold with no start time blames nobody, and the card says a start is under way", () => {
+  const p = programme({ held: { who: "the PM of old", since: null, words: null, waitsFor: null, braids: [] } });
+  const note = wrap(h(app.HeldNote, { p }));
+  assert.match(note.replace(/<[^>]*>/g, ""), /On hold \(start time not recorded\)/);
+  assert.doesNotMatch(note, /the PM of old|aria-expanded|Starting/);
+  app.markStarting("shop/programme/revamp", true);
+  assert.match(wrap(h(app.HeldNote, { p })), /role="status"[^>]*>Starting…</);
+  app.markStarting("shop/programme/revamp", false);
+  assert.doesNotMatch(wrap(h(app.HeldNote, { p })), /Starting/);
+});
+
+test("0200: on a phone a held programme's entry has its hold and Start; no banner of one programme stands above the lanes", () => {
+  for (const section of ["held", "needs"]) {
+    const html = wrap(h(app.PhoneProgrammes, { list: [programme({ section })], needsYou: 0, initiallyOpen: true }));
+    assert.equal(count(html, START), 1, html);
+    assert.match(html, /“usage pause”/);
+  }
+  const page = readFileSync(join(web, "src", "App.tsx"), "utf8");
+  assert.doesNotMatch(page, /ProgrammeBanners/);
+  assert.match(page, /<HoldAllBanner /);
 });
