@@ -1,0 +1,26 @@
+{
+  "code": "q-fso6",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Approve the mockups for one order over Working and Queued",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0135 (Work at the pace of the usage). Strand 0135/K (One order over Working and Queued) carries out your decision of 24 December: one priority order for both lanes, with a braid keeping its number when it is taken and when it goes back to the queue.\n\nWhat is asked: approve the mockups before anything is built. All data in them is made up.\nPictures: https://github.com/exones/braid/tree/7252fbe8847ae6cdab2140fd8040ab96ccd33577/braids/0135-work-at-the-pace-of-the-usage/K-one-order-over-working-and-queued/mockups\n\nThey show: each programme's braids numbered once over both lanes (Working can read 1, 2, 4, 6 and Queued 3, 5, 7); dragging in Working, or up and down buttons on a phone, which changes only the order and starts or stops nothing; \"4 at work, 3 waiting\" under Working and per programme against its limit; and on each Working card whether it is at work or what it waits for.\n\nTwo parts need your eye, because they go beyond the brief or change something you decided:\n1. An \"Order\" button on each programme's heading opens both lanes as one list. Without it, a queued braid can be put ahead of a working one only with the command line. It adds a dialog the brief didn't have.\n2. Working is grouped by programme, as Queued is. On 20 December you decided that Working stays one mixed list. The alternative keeps it mixed, with the counts in a box at the top.\n\nOption A takes both. Option B takes the button but keeps Working mixed. The button then has to sit in the box at the top.\n\nWhat the answer unblocks: building 0135/K, once 0135/J (A launch without a free place waits) is merged.",
+  "options": [
+    "As in the mockups",
+    "Keep Working mixed",
+    "Change something else"
+  ],
+  "words": "busy bridge",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:39:30.382Z",
+      "by": "coordinator"
+    }
+  ]
+}
