@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "the user on smooth-basket-t8rp (0097/E); 0198 (older Node) ready to merge; 0135 plan and mockups"
+next: "the user on smooth-basket-t8rp (0097/E) and sleepy-tiger-qfi2 (0135 plan, mockups); 0198 ready to merge"
 digest: "01:12 · 2 running (0097, 0135) + fast lane 0198 · 7 queued · paced by hand, 2 places, sfil-v5 first"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1350,3 +1350,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 00:16: smooth-basket-t8rp (0097/E's box on the accepted answer: ratio 0.55, limit 0.5, can't be decided) forwarded to the user, the PM recommends A (reword, keep the old wording and numbers): the same limit is a Completion box of 0097, so it is the user's.
 - 2026-12-25 00:40: the pacing went from 1 to 2 places (14% used, forecast 50%, range 14 to 85). The second place is sfil-v5's first; braid takes it only at the next BRAID-PLACE, for 0097/G once 0097/E is merged. The tick counts only agents at work this moment: 0198's worker, idle between its fix round and CI, showed as 0 working, so the PM counts an item in flight as holding its place.
 - 2026-12-25 01:12: braid's place stayed free (14%, 2 places). 0097/G waits for the user's answer on 0097/E, so the place went to the next in the line: 0135 (Work at the pace of the usage), Go in a fresh session with the user's decisions of 2026-12-24 and the leftovers. First the shadow note, the finer reading, the changed plan for C, D and E and the mockups, all to the user through the PM; no product code before. 0097 and 0135 are the two running braids; 0198 is fast lane. Places in flight: 0198 and 0135.
+- 2026-12-25 01:25: 0135 (Work at the pace of the usage) sent its note, changed plan and mockups; sleepy-tiger-qfi2 forwarded to the user, the PM recommends A. Holding back only new braids would have held about a quarter of the use; no finer reading than whole percents exists. The plan: a place is one story or strand in flight, the forecast rule with aim 95, the next strand of a running braid waits too (changes the user's decision of 2026-12-24), braid asks T3 for the reading; C only shows, then J, D, K, E. Its point on the hand rule (more places only when all were in use) is in methods.md for the 09:00 check.
