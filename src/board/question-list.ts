@@ -305,14 +305,25 @@ export function countByKind(acts: readonly (string | undefined)[]): KindCount[] 
   });
 }
 
+/** An option that starts with its own letter (`A: both`, `A) both`), without it: the letter is shown beside it already. */
+export function withoutOwnLetter(option: string, letter: string): string {
+  const rest = option.replace(new RegExp(`^(?:\\(${letter}\\)\\s*|${letter}\\s*[:)]\\s*|${letter}\\s*\\.\\s+|${letter}\\s+[—–-]\\s+)`), "");
+  return rest === "" ? option : rest;
+}
+
+/** A recorded `A. A: both` answer as `A. both`, for showing it; the record stays as it is. */
+export const onceLettered = (answer: string): string => answer.replace(/^([A-D])\. ([\s\S]*)$/, (_all, letter: string, rest: string) => `${letter}. ${withoutOwnLetter(rest, letter)}`);
+
 /**
  * The requests a count chip stands for: the board's open requests of one programme (`<project>/<slug>`) or braid
  * (`<project>/<number>`), picked exactly as the panel's `?qprogramme=` and `?qbraid=` filters pick them, so the chip and the
  * filtered panel always agree (FYIs, a finished programme's requests and a braid's own included).
  */
 export function ownerQuestions<T extends Groupable>(questions: readonly T[], owner: { readonly programme: string } | { readonly braid: string }): T[] {
-  // A programme's chip leaves Not active out; a braid card's own chip still counts it (0183/B, decision 9). Neither counts a snoozed one (0183/C): the card shows its badge.
-  return "programme" in owner ? filterQuestions(questions.filter(isActive), { ...NO_FILTER, programmes: [owner.programme] }) : filterQuestions(questions.filter((q) => !isSnoozed(q)), { ...NO_FILTER, braids: [owner.braid] });
+  // A programme's chip leaves Not active out unless all it has is Not active; a braid card's own chip counts it (0183/B, decision 9). Neither counts a snoozed one (0183/C): the card shows its badge.
+  const shown = filterQuestions(questions.filter((q) => !isSnoozed(q)), "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] });
+  const active = shown.filter(isActive);
+  return "programme" in owner && active.length > 0 ? active : shown;
 }
 
 /** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */

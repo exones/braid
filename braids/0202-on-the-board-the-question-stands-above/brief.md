@@ -20,6 +20,10 @@ The user sees at once what a request on the board asks, and can read its context
 
 The cause: the card was drawn context first. The agents write the context as one long paragraph, because nothing tells them that it is Markdown and how to lay it out.
 
+## Plan
+
+Card order and spacing in `web/`, one `withoutOwnLetter` for every place an option shows, the refusal in `contextFlag`, the programme's need through `inactiveOf`, the folded line in `braid ask`, then skills, docs and pictures. One new test file.
+
 ## Change
 
 1. In the roomy card the question stands above the context, then the options. Folding the context moves neither the question nor anything above it.
@@ -48,23 +52,23 @@ Expected size: about 100 lines of code and 100 of tests.
 
 ## Completion
 
-- [ ] In the roomy card the question stands above the context, open or folded, on a phone and on a desktop
+- [x] In the roomy card the question stands above the context, open or folded, on a phone and on a desktop
   Proof: a test, and before and after pictures in the PR, on test data with made-up names.
-- [ ] A context with labelled parts and lists is easy to read in every place the board shows it; an old one-paragraph context still shows whole
+- [x] A context with labelled parts and lists is easy to read in every place the board shows it; an old one-paragraph context still shows whole
   Proof: pictures of both.
-- [ ] An option that carries its own letter shows it once, and its answer is recorded as before
+- [x] An option that carries its own letter shows it once, and its answer is recorded as before
   Proof: tests, also for an option without a letter and one whose text merely starts with a capital.
-- [ ] A long context without labelled parts is refused by `braid ask` and `braid handover` with the layout to copy, and nothing is stored or sent; a labelled one, a short one and the requests braid's own code opens pass
+- [x] A long context without labelled parts is refused by `braid ask` and `braid handover` with the layout to copy, and nothing is stored or sent; a labelled one, a short one and the requests braid's own code opens pass
   Proof: tests for each case.
-- [ ] A programme whose only open question is Not active isn't under Needs You and has no ❓ mark; its card says "❓ 1 · not active" and a click opens it; with an active question, a forwarded one or a stalled PM it is under Needs You as before
+- [x] A programme whose only open question is Not active isn't under Needs You and has no ❓ mark; its card says "❓ 1 · not active" and a click opens it; with an active question, a forwarded one or a stalled PM it is under Needs You as before
   Proof: tests for each case, and a picture.
-- [ ] The braid skill says how a context is laid out, and the PM's skill refers to it
+- [x] The braid skill says how a context is laid out, and the PM's skill refers to it
   Proof: the diff.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy

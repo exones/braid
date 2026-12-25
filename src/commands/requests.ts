@@ -7,6 +7,9 @@ import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
+import { statusWord } from "../braids/brief.js";
+import { holdsAt } from "../braids/holds.js";
+import { reasonOf } from "../braids/pauses.js";
 import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isT3Request, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, REQUESTS_BRANCH, unblocksOf, viewAll, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
 import { checkPublicText, type PublicField } from "../braids/private-text.js";
 import { loadBraids, type Braid } from "../braids/store.js";
@@ -27,7 +30,7 @@ import { checksProblem, checksRefusal, view } from "./done.js";
 import { find, parse, readText, str } from "./edit.js";
 import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
-import { sprinterLinks } from "../braids/sprinters.js";
+import { planRuns, sprinterLinks } from "../braids/sprinters.js";
 import { recapCommand } from "./facts.js";
 import { programmeSnoozedLine } from "./snoozed-line.js";
 import { viewSnoozes, type SnoozesRead } from "../braids/snoozes.js";
@@ -71,6 +74,25 @@ const loud = (opts: RequestOptions, line: string): void => (opts.warn ?? ((text:
 
 /** The refusal of a request or handover without context: whoever answers it may come from another project, without the chat. */
 const needsContext = (command: string): string => `${command}: a request needs context: give --context-file <file>|- (or --context <text>) with the project and programme, the item in plain words, what is asked and why, what was checked and what the answer unblocks, readable without the chat and with no local paths, user names or host names; nothing opened`;
+
+/** The longest context that may stay one block; a longer one needs parts that open with a bold label. */
+const CONTEXT_PLAIN_MAX = 400;
+
+/** The refusal of a long context without parts, with the layout to copy. */
+const needsParts = (command: string, length: number): string => `${command}: the context has ${length} characters and no bold label; past ${CONTEXT_PLAIN_MAX} it is written in short parts, each opening with one, lists for more than two facts; nothing opened. Write it like this:
+
+**Where**: <the project and programme; the item in plain words>
+
+**What this is about**: <what is asked and why>
+
+**What was checked**:
+- <fact>
+- <fact>
+
+**What your answer unblocks**: <what happens next>`;
+
+/** A bold label opening a part: the first thing of a line, after a list marker too. */
+const BOLD_LABEL = /^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?(\*\*|__)[^\n]+?\1/m;
 
 /** A request without an asking thread opens all the same (a person may ask from a terminal), said loudly on standard error. */
 function warnNoThread(opts: RequestOptions, handle: string, id: string, again: string): void {
@@ -316,7 +338,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   const { positionals, values } = parse("braid handover", args, { head: { type: "string" }, thread: { type: "string" }, to: { type: "string" }, context: { type: "string" }, "context-file": { type: "string" } });
   const head = str(values, "head");
   if (positionals.length !== 1 || head === undefined) {
-    throw new UsageError("usage: braid handover <id> --head <sha> --context-file <file>|-|--context <text> [--thread <id>] [--to user|pm]");
+    throw new UsageError("usage: braid handover <id> --head <sha> --context-file <file>|-|--context <text> [--thread <id>] [--to user|pm]  (past 400 characters the context is in parts that each open with a bold label)");
   }
   if (!/^[0-9a-fA-F]{7,40}$/.test(head)) {
     throw new UsageError(`--head needs a commit sha (7 to 40 hex digits); got: ${head}`);
@@ -413,6 +435,9 @@ function contextFlag(values: Parameters<typeof str>[0], command = "braid ask"): 
   if (context.length > CONTEXT_MAX) {
     throw new UsageError(`${command}: the context has ${context.length} characters, more than ${CONTEXT_MAX}; shorten it; nothing opened`);
   }
+  if (context.length > CONTEXT_PLAIN_MAX && !BOLD_LABEL.test(context)) {
+    throw new UsageError(needsParts(command, context.length));
+  }
   return context;
 }
 
@@ -479,6 +504,21 @@ function aboutHint(root: string, slug: string, text: string, handle: string): st
   const own = `about: the programme itself (no --about), so it stays in the panel while pm/${slug} runs`;
   const one = named.length === 1 ? named[0] : undefined;
   return one === undefined ? own : `${own}; the text names ${one}: if it is about ${one}, withdraw it (braid withdraw ${handle} --why "about ${one}") and ask again with --about ${one}`;
+}
+
+/** The line for a programme's question about a braid that isn't running, asked without `--before-start`: the panel folds it (`inactiveOf`). */
+function foldedLine(root: string, about: string, at: Date): string | null {
+  const number = about.slice(0, 4);
+  const status = braidOf(root, number)?.brief.status;
+  if (status === undefined || (statusWord(status) ?? status) === "Done") {
+    return null;
+  }
+  const plans = readPlansSync(root);
+  const pause = holdsAt(root, plans, [number], at).get(number);
+  const queued = plans.some((p) => p.plan !== null && planRuns(p.plan) && p.plan.queue.some((e) => (e.braid ?? p.plan?.rows.find((r) => r.row === e.row)?.braid) === number));
+  // A braid paused for a usage limit is not held: its questions stay.
+  const why = pause !== undefined ? (reasonOf(pause) === "hold" ? "held" : null) : queued ? "queued" : status === "Planned" || status === "Backlog" ? "not started" : null;
+  return why === null ? null : `folded: braid ${number} is ${why}, so this question is shown folded under Not active, out of the count; --before-start keeps it in view`;
 }
 
 /** The PM thread `thread:` of programme `slug`'s plan; null without a slug, a plan or the line. */
@@ -557,12 +597,15 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const first = tell(`${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${saved}`);
   // A look request blocks nothing, so it reads no braid, no PR and no record again (0097/C).
   const gist = asked.kind === "look" ? actWord(asked, new Date()) : blocksLine(root, asked, opts.gh ?? runGh, seen.read(), opened.replaced);
-  const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
+  // A plan row resolves to its braid once it has one.
+  const aboutBraid = about?.startsWith("P") === true ? readPlansSync(root).find((p) => p.slug === slug)?.plan?.rows.find((r) => r.row === about)?.braid : about;
+  const folded = aboutBraid === undefined || aboutBraid === null || beforeStart || kind === "plan" ? null : foldedLine(root, aboutBraid, at);
+  const facts = [...(about !== undefined ? [`about ${about}`, ...(folded === null ? [] : [folded])] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
   const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
   return `${first}${extra}${gist}\n${programmeSnoozedLine(root, id, at, seen.read()?.snoozes)}${warned(opened.warning)}`;
 }
 
-const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
+const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait, and past 400 characters its parts each open with a bold label; --to self --done-when time:<iso>: a timed wait, nobody asked)';
 
 /** Whether `braid forward` can hand it on: a coordinator's question to the PM, not forwarded yet. */
 const forwardable = (r: Request): boolean => askerOf(r) === "coordinator" && !isWait(r) && r.to === "pm" && r.forwarded === undefined;

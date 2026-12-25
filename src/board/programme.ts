@@ -17,6 +17,7 @@ import type { PlanRead } from "./plans.js";
 import { kindWord } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
+import { inactiveOf } from "./questions.js";
 import { programmeSnooze, snoozedNow } from "./snoozed.js";
 
 /**
@@ -147,6 +148,8 @@ export interface ProgrammeResume {
 }
 
 export interface Forward {
+  /** Not active (`inactiveOf`): it doesn't put the programme in Needs You. */
+  readonly inactive?: true;
   /** The item the request is on (`0069/B`). */
   readonly id: string;
   /** The braid's (or strand's) title, for a push body. */
@@ -379,7 +382,21 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const long = over || held || pmSnooze !== null ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
   const t3Need = pmNeedsYou(theirs);
-  const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
+  // Needs You is for active requests only, by the panel's own rule (`inactiveOf`); a Not active one stays listed.
+  const dormant = (r: Request | undefined): boolean => {
+    if (r === undefined) {
+      return false;
+    }
+    const about = r.about === undefined ? undefined : /^P\d+$/.test(r.about) ? (plan.rows.find((x) => x.row === r.about)?.braid ?? undefined) : r.about;
+    const braid = r.id === `pm/${read.slug}` ? (about?.slice(0, 4) ?? null) : r.id.slice(0, 4);
+    return inactiveOf(r, braid, braid === null ? undefined : cards.get(braid), { slug: read.slug, held: over ? null : one }, sig) !== null;
+  };
+  const open_ = openItemRequests(sig);
+  const byCode = (code: string | undefined): Request | undefined => open_.find((r) => r.code === code);
+  const askedNow = asks.find((n) => n.kind !== "look" && !dormant(requests.find((r) => r.code === n.code))) ?? null;
+  const forwarded = forwards.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
+  const theirsNow = theirs.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
+  const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
     ? one !== null && one.words !== null
@@ -400,7 +417,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : pmSnooze !== null ? "snoozed" : held ? "held" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwarded.some((f) => f.need.kind !== "look" && f.inactive !== true) || theirsNow.some((f) => f.inactive !== true) ? "needs" : pmSnooze !== null ? "snoozed" : held ? "held" : "working",
     thread,
     link,
     pmState,
@@ -425,8 +442,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     need,
     long,
     asks: over ? [] : asks,
-    forwards,
-    requests: theirs,
+    forwards: forwarded,
+    requests: theirsNow,
     status,
     handling,
     seen: stall === null ? null : `${pmWords} · no braid running: no agent thread, no check, no PR checks pending`,

@@ -4,7 +4,7 @@
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { finished, statusWord } from "./brief.js";
 import { randomBytes } from "node:crypto";
-import { FYI, kindWord } from "../board/question-list.js";
+import { FYI, kindWord, withoutOwnLetter } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
 import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, tipsKey, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
@@ -1154,7 +1154,7 @@ export function optionAnswer(r: Pick<Request, "options">, text: string): string 
 }
 
 /** The options as `A. <text>` lines. */
-export const optionLines = (r: Pick<Request, "options">): string[] => (r.options ?? []).map((o, i) => `${OPTION_LETTERS[i] ?? "?"}. ${o}`);
+export const optionLines = (r: Pick<Request, "options">): string[] => (r.options ?? []).map((o, i) => `${OPTION_LETTERS[i] ?? "?"}. ${withoutOwnLetter(o, OPTION_LETTERS[i] ?? "?")}`);
 
 /** The part of a braid `unblocksOf` reads; a braid whose statuses went through `withStatuses` fits it. */
 export interface BraidFacts {
