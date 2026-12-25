@@ -10,9 +10,10 @@
 
 ## Validation
 
-- Tests alone first ([red run](https://github.com/exones/braid/actions/runs/51796155990/job/160128584181), head `4e4165f7`): Ubuntu ran 3115 tests, 4 failed, and they are the four new ones in `test/board-wake-delivery.test.ts`.
+- Tests alone first ([red run](https://github.com/exones/braid/actions/runs/51796155990/job/160128584181), head `4e4165f7`): Ubuntu ran 3115 tests, 4 failed, the four tests new at that head. Three failed for the right reason (the PM was not told): the forwarded request, the held programme and the older board's record. The fourth, the PM's own request from the page, failed because of the test's invalid hold, so this run does not show it red without the change.
 - The [run at `ab98b1f1`](https://github.com/exones/braid/actions/runs/51799330135/job/160138609024) was red on Ubuntu: 3116 tests, 3 failed. All three were faults of the tests: two new ones made a hold with `by: "user"`, which the hold reader drops, so the braid was never held; `test/board-notices.test.ts` still demanded silence towards the PM. The product code did not change for them.
-- The CI run of those test fixes was not finished when this report was written.
+- At `cfa8e5a3`, with those test fixes, Ubuntu on Node 26 and 24 is green ([run](https://github.com/exones/braid/actions/runs/51804539041)).
+- [Proof run](https://github.com/exones/braid/actions/runs/51807440097/job/160164442315) (head `54ab1b02` on a temporary branch, since deleted: `cfa8e5a3` with `src/board/wake.ts` and `src/braids/requests.ts` as on `main`): Ubuntu ran 3116 tests, 3104 passed, 6 failed, 6 skipped. The six are all of this item's tests (five in `test/board-wake-delivery.test.ts`, the changed one in `test/board-notices.test.ts`), each because the PM was not told (`actual: []`), the PM's own request from the page among them. The rest of that run was cancelled.
 
 ## Docs
 
@@ -39,11 +40,14 @@ Needs the user: none
 
 ## Verified
 
-- Without the fix, the four new tests fail: the red run above.
+- Without the change, the six tests of this item fail because the PM is not told: the proof run above, which covers the page and the refresh.
+- With the change they pass on Ubuntu, Node 26 and 24: run 51804539041 at `cfa8e5a3`.
 - #809 is in the branch: merge commit `3203f9ce`.
 
 ## Assumed or not checked
 
-- assumed: the full suite passes on Windows and Ubuntu at the final head; nothing was run locally, and that run was not finished.
+- from reading only: after a resume, while the asking thread's send still waits in the notice gate, a follower's line sent only then would still say "its braid is held or paused".
+- from reading only: with an unreadable hold file the line says so too, though the braid is only counted as held. Both cases are narrow.
+- assumed: the Windows job passes; it was not finished when this report was written, and nothing was run locally.
 - not seen: the Windows job of the test-only run; it was still running when the fix was pushed.
 - assumed: the page shows the new text as written; no board was run.
