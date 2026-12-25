@@ -1,0 +1,26 @@
+{
+  "code": "q-fr7z",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Coordinators decide what stays inside their braid: try it for a week?",
+  "context": "Project braid, programme autonomous-dev-machine. Your idea: a coordinator decides what is local to its braid, as a developer does, and comes to the PM only when something leaves that scope. Today every coordinator runs on the preset steady, whatever the PM's own preset is, and must ask about each case on its list.\nMeasured over 7 days in two programmes: 383 questions from coordinators to a PM. The PM answered 276 itself; in 242 (88%) it took the coordinator's own first proposal. In the other 33 or so, about two thirds were about something outside the braid: a shared machine, another braid, an earlier word of yours. Only about 10 changed something purely inside the braid (a rough count by the PM).\nThe rule: decide yourself, log it, go on. Ask the PM when it touches another braid, a shared file or machine; changes a format or command others use; goes against a recorded decision; loosens the goal or a Completion box; can't be undone, or concerns security, lost data or anything sent outside; or still fails after three fix rounds. The plan, and everything into main, still go to the PM and to you as today.\nWhat the answer unblocks: a small preset file and the word to the running coordinators. No code changes.",
+  "options": [
+    "A: yes, a week's trial in this programme, with the rule below (recommended)",
+    "B: yes, in every programme at once",
+    "C: write the rule first, I want to read it",
+    "D: leave it as it is"
+  ],
+  "words": "brown donkey",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T15:46:38.967Z",
+      "by": "pm"
+    }
+  ]
+}
