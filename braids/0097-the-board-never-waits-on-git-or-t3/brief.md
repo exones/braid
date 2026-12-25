@@ -71,8 +71,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
   Proof: 0097/A's timings in this repository and in a large project, and its tests.
 - [x] `braid clean <n>` (dry run) ends in seconds in a large project; with `--yes` it says each step and stops a stuck git, T3 or folder-delete step, except the three delete steps of leftover 2026-12-25-srmx
   Proof: 0097/B's timing (11 s) and the PM's live check of #750 (8.1 s against 68), both before 0097/G and 0097/K; 0097/G's tests for the steps. Reworded after its result by the user (curly-ladder-r7bb, 2026-12-25); before: "`braid clean <n> --yes` ends in seconds in a large project", and `--yes` was never timed there.
-- [x] `braid ask --kind fyi`, the ask the 36 git processes were counted on, starts at most half of them (17); an ask of a decision starts 19 in the same setup (expected, not counted)
-  Proof: 0097/C's before and after trace counts for fyi; for a decision 0097/H's and 0097/N's traces, and the count in the PM's live check of the final PR. Reworded after its result by the user (curly-ladder-r7bb, 2026-12-25); before: "`braid ask` starts at most half of today's 36 git processes".
+- [x] `braid ask --kind fyi`, the ask the 36 git processes were counted on, starts at most half of them (17); an ask of a decision starts 25 in the PM's live check (19 were expected)
+  Proof: 0097/C's before and after trace counts for fyi; for a decision the count in the PM's live check of the final PR, the second ask in one throwaway clone (0097/H's and 0097/N's traces gave the expected 19). Reworded after its result by the user (curly-ladder-r7bb, 2026-12-25); before: "`braid ask` starts at most half of today's 36 git processes".
 - [x] `braid new`, `list --open`, a reviewer's `launch` and `queue` wait for nothing they don't use, and a record write with nobody else writing talks to GitHub once, losing nothing when two write at once
   Proof: the tests of 0097/M and 0097/N, and the review of 0097/N that looks only at the safety of the writes.
 - [x] Docs from BRAID.md `docs` are brought up to date by the docs strand
