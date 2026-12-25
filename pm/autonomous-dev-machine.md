@@ -110,6 +110,7 @@ rows:
   - P97 | 0201 | The usage figures can be trusted | queued
   - P98 | 0202 | The question stands above its context, easy to read | planned
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
+  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
 queue:
   - 0201 2026-12-25T15:40:48.826Z
   - 0101 2026-12-24T15:20:50.521Z
@@ -1408,3 +1409,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 19:45: AVG was installed on this computer about 19:19. It re-signs all encrypted connections; two agent sessions were cut by a certificate error, new programs trust it. Asked the user: uninstall it (recommended), turn off its HTTPS scanning, or leave it. The PM's T3 tools are disconnected since; messages go through the `t3` command.
 - 2026-12-25 19:50: new programs get damaged answers from T3 (HPE_INVALID_CHUNK_SIZE on its MCP address; `t3`: "terminated"), while its page opens. Likely AVG's Web Shield (inferred). Nothing can be launched, merged by braid or messaged until it is gone; asked the user as an action.
 - 2026-12-25, 18:30Z: the user uninstalled AVG (tidy-panda-88ts); T3 and all connections work again, which confirms the cause. The other programmes' cut sessions run again or their coordinator was told. #808 at 0ab70397: review of the merge with main nothing blocking, CI runs.
+- 2026-12-25: the user's idea n3u4: every click on the board takes effect at once, the board does the git work behind it, "robust not to lose answers and not leave them unsent in any case". On planning it right after 0202: "A". P100 · 0204 (Board clicks are instant and never lost) has its outline; its coordinator is launched to plan when 0202 is in main. Its place in the line is the user's.
