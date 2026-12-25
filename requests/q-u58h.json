@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-25T13:54:08.361Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T13:57:08.553Z",
+      "by": "user",
+      "text": "I'd need a more deep plan. E.g. indeed this blabbing and acknowledging + each coordinator notifies of every finished strand etc. which is I'm not sure is necessary. I need a write-up in that against best guidelines in 2026 (after opus 5.5 was released)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T13:57:08.553Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
