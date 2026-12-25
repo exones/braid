@@ -24,6 +24,25 @@
       "at": "2026-12-25T17:43:05.874Z",
       "by": "pm",
       "text": "Recommended: merge #812 at 5789ec19. CI green, review clean, not checked live; pictures are in the PR. The phone's Programmes strip got Start too, because a phone shows no programme cards."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T17:47:29.113Z",
+      "by": "user",
+      "text": "Merge #812 at 5789ec19e7764ceed004d5597d73c45b7134f11f, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T17:47:29.115Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T17:47:29.115Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
