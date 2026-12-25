@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user on 0202 now or later, pictures (0203), fewer messages, rules for this PC; #808 takes main in"
+next: "#808 takes main in; 0202 at the first free agent place; the user on pictures (0203) and fewer messages"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1402,3 +1402,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 19:20: #812 (0200) merged by the user's word as 673ef0d9. Two merge tries failed before because T3 didn't answer: 3,166 thread-list calls in 18 minutes; it ended by itself at 19:06 (leftovers ii1z, fws0, ghf7; the cause isn't settled). Start on a held programme isn't tried live yet: do it at the next install, together with #808.
 - 2026-12-25 19:20: this computer is offboarded from the organisation since 2026-12-23 20:09 (its event log, service and status agree). The temporary rules stay until the user's answer (recommended: lift them carefully, CI keeps the full suites). 0202 waits for the user's answer or a free place.
 - 2026-12-25 19:27: the user: "ok we are offboarded!" The temporary rules for this computer end (no listing or stopping of processes, no bursts, few installs): agents may list processes and stop their own. What stays: CI runs the suites (BRAID.md), never the F: drive, no new worktree under 30 GB free. The other programme's PM and 0135 told; 0203 gets it with its Go.
+- 2026-12-25 19:32: the user: "0202 B": 0202 (On the board the question stands above its context) waits for a free agent place, no third one. It is the first of this programme to get one, before 0135/K. Its launch was prepared at 18:54 without a child: run `braid launch 0202 --role sprinter` again then.
