@@ -1,0 +1,25 @@
+{
+  "code": "q-ck5p",
+  "item": "0135",
+  "kind": "decision",
+  "text": "Merge the early PR #808 into main: speed, forecast and places, measuring only (after the live check)",
+  "context": "Project braid, programme \"Autonomous dev machine\", braid 0135 (Work at the pace of the usage), which keeps the work at a pace at which the week's usage ends close to 95%.\n\nWhat is asked: merge the braid's second early PR into main, https://github.com/exones/braid/pull/808 at 6b20884d, after the PM's live check. It holds 0135/C (Speed, forecast and places).\n\nWhat it does: braid measures how fast the week's usage is really spent, forecasts where it stands at the reset, and shows how many stories or strands fit at once. It only measures and shows; nothing waits. Launches start to wait only in a later PR, and only once you turn that on.\n\nTwo changes to stored data, both when the new braid first runs: the trace database moves from version 3 to 4 (six added columns, no row changed), and pace.json gets new keys and loses the old slots. The way back is a copy of both files from before the install, taken with the board stopped; an older braid refuses the new database.\n\nAlso new: when a usage reading is older than 15 minutes, the board asks the T3 on the same machine for a new one, with a read-only sign-in of 5 minutes. You approved this on 25 December.\n\nChecked: the code had three review rounds, and the merge of main (with PR 809, The board never waits on git or t3) its own review, nothing blocking; all 11 checks are green on Ubuntu, Windows and macOS. Not checked before the live check: asking the real T3, and whether its short sign-ins pile up in T3's session list; a real trace database; the way back.\n\nWhat the answer unblocks: the real measurements start, so you can judge the forecast before anything waits. Braid 0200 (A programme's hold shows on its card, not above the board) takes main in after this PR.",
+  "options": [
+    "Merge it",
+    "Change something first"
+  ],
+  "words": "spicy banana",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:57:25.540Z",
+      "by": "coordinator"
+    }
+  ]
+}
