@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-25T14:35:32.413Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T14:36:21.656Z",
+      "by": "pm",
+      "text": "I recommend: merge it into the braid's own branch, not main. It only adds three fields to the pace file (who holds a place, whose turn it is, which braid is next); old files keep working and nothing changes until you turn the pace on. Reviewed twice and all checks green; not yet seen in a browser, which my live check covers before main."
     }
   ]
 }
