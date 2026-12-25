@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-25T09:21:45.888Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T09:22:33.883Z",
+      "by": "pm",
+      "text": "A: keep it as one PR. The three uncovered steps (orphan folder, artifact prune, git worktree remove as the fallback) go to one leftover. Conditions for the merge into the braid branch: the Cursor review answers \"can anything clean keeps today be deleted\" with no blocking finding, and CI is green on Windows and Ubuntu, with a test each that a junction or link inside the folder is deleted without touching its target, and that a folder with uncommitted or untracked work is kept. The final PR names, near the top, that braid now deletes worktree folders itself.",
+      "reason": "Keep one PR, because the parts share the same files and one review covers the whole, instead of splitting it: a split would review the same delete code twice"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T09:22:33.884Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
