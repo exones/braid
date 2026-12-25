@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "the user merges #812 (0200), then one install; #808 fixes the count of places and takes main in; six questions"
+next: "#812 (0200) after its CI; #808 with the corrected count; faster Windows tests; two trials with the user"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -105,7 +105,7 @@ rows:
   - P92 | - | The board starts at login on macOS and Linux | backlog
   - P93 | 0196 | No PM or coordinator thread is swamped with messages | queued
   - P94 | 0198 | braid runs in a project that pins an older Node | done
-  - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | running
+  - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | running
   - P97 | 0201 | The usage figures can be trusted | queued
 queue:
@@ -1385,3 +1385,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 16:38: the user approved 0201's plan (jolly-bridge-2utn, A) and the other programme's check for stalled work every 4 hours (fancy-rabbit-7j4r, A), told to its PM. For 0196: the board's own check must catch a run finished on another computer, a stray hold and agents waiting on a prompt before that check ends.
 - 2026-12-25 16:41: 0201 planned (plan merged into its braid branch) and first in the line, before 0101: the user's "right after 0200". Its go waits for 0135 and 0200 in main. The user approved 0135/K's mockups (busy-bridge-fso6, A: Working grouped by programme, changes D0180.8) and 0135/J's merge into the braid's branch (grumpy-monkey-9cir, A).
 - 2026-12-25 16:46: the user: "now pm acts as my proxy AND coordinators run basically in steady when pm is in free. What I thought would it be much more efficient if coordinators did the same decisions as PM when they are local to the braid. And have some rules when to bother PM. I'm not sure about that. … usually each developer doesn't bother on each question his pm unless it's out of some defined scope". Measured on the request records, 7 days, two programmes: 383 decisions and questions to a PM, 276 answered by it, 242 (88%) with the coordinator's first option; of the rest about 10 changed something inside the braid only (counted by the PM, rough). Median wait 1 minute, the slowest tenth over 30 in the larger programme. Asked the user: a week's trial of "decide inside your braid" here.
+- 2026-12-25 17:51: the user merged #811 (0199) as c87047fb; installed on this computer with #809, board answers in 4 ms. #812 took main in (5789ec19), CI runs. #808 gets 0135/L (Only items with recent work take a place). Windows CI took 63 minutes against 38 the evening before, the same tests 1.6 times slower on GitHub's machines: proposed to the user to split them over three machines. The pacing script no longer reports a free place while the whole forecast is above the aim.
