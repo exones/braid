@@ -43,21 +43,23 @@ Expected size: about 60 lines of code, most of it moved, and 60 of tests.
 
 ## Completion
 
-- [ ] With several programmes held, nothing about them stands above the lanes; the Hold all banner and the unreadable hold file's banner still do
+- [x] With several programmes held, nothing about them stands above the lanes; the Hold all banner and the unreadable hold file's banner still do
   Proof: tests, and before and after pictures at phone and desktop width in the PR, on test data with made-up names.
-- [ ] A held programme's card and its details show since when, by whom, the words and what it waits for, and Start in the place of Hold, which asks first and sends the same request as Release did; after it, Hold is back
+- [x] A held programme's card and its details show since when, by whom, the words and what it waits for, and Start in the place of Hold, which asks first and sends the same request as Release did; after it, Hold is back
   Proof: tests, also for a card under "Needs you", a hold with no start time and a finished programme; pictures of the card with long words, cut and open.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
 
-1. Take `main` with #809 in first. Tests, then the card, the details and the removal.
-2. Pictures from the board's test data, docs, decision.
+1. Merge `main` (#809 is in).
+2. `Hold.tsx`: the banners go; `HeldNote` (the card's box, two-line clamp), `StartProgramme` (the Go button with Start's words and the release's body), a small store so every place says "Starting…".
+3. `App.tsx`: the card's one button (Start or Hold), the hold row in the details, and the hold with Start in the phone's Programmes strip, which has no programme card.
+4. Tests in `test/board-switch-ui.test.ts` (CI runs them), pictures from the demo board, docs, decision.
 
 ## Autonomy
 
