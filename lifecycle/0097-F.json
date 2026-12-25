@@ -6,6 +6,20 @@
       "at": "2026-12-25T11:44:25.073Z",
       "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
       "branch": "braid/0097/F-docs-the-board-never-waits-on-git-or-t3"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-25T12:49:13.144Z",
+      "head": "970b188f3f564a77a87b3ee67e1c8534bca94246",
+      "review": "https://github.com/exones/braid/pull/807#issuecomment-8065335635",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-25T12:49:13.815Z",
+      "pr": 807,
+      "merge": "e6ec3a5af2f0e316eb0acc0eed59a40ffcdfe6b4",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3"
     }
   ]
 }
