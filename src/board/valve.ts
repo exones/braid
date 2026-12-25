@@ -16,7 +16,7 @@
 // per refresh and never waits: a hold doesn't queue behind it.
 import { gitAsync } from "../braids/gitio.js";
 import { askerOf, handleOf, type Request } from "../braids/requests.js";
-import { handoffTime, newestHandoff } from "../braids/handoffs.js";
+import { handoffTime, newestHandoffName } from "../braids/handoffs.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { readT3Usage, stable, t3DbPath, type T3Thread } from "../usage/t3db.js";
 import { readLimits } from "../braids/limits.js";
@@ -248,7 +248,7 @@ export function watched(board: BoardData, t3: T3, sig: Signals, usage: UsageOf |
   const out: Watched[] = [];
   for (const card of board.braids) {
     const c = card.lane === "Done" ? undefined : (t3.coordinators?.get(card.id) ?? t3.idleCoordinators?.get(card.id));
-    if (c === undefined || !live(c.id)) {
+    if (c === undefined || !live(c.id) || t3.unasked?.has(card.id) === true) {
       continue;
     }
     const unsafe = (requests: boolean) => coordinatorUnsafe(card, c.id, t3, sig, requests);
@@ -375,7 +375,7 @@ export interface Handoffs {
 }
 
 export const repoHandoffs: Handoffs = {
-  coordinator: (root, braid) => Promise.resolve(newestHandoff(root, braid)?.name ?? null),
+  coordinator: (root, braid) => newestHandoffName(root, braid),
   async pm(root, ref, slug) {
     const out = await gitAsync(root, ["ls-tree", "--name-only", `${ref}:pm/${slug}/handoffs`]);
     if (out.status !== 0) {

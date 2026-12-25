@@ -11,7 +11,7 @@ import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { UsageError } from "../commands/usage-error.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
-import { askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
+import { askAgain, askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
 import { claimOwed, knownPauses, reasonOf, settleOwed, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
 import { limitReaches, releasedText, reportUnreached } from "./released.js";
@@ -23,7 +23,7 @@ import { backlogText, GO_HEAD, pmBacklogText, pmGoText, pmsOf, type PmThread } f
 import { dropFromLine, placeForGo, type GoPlace } from "../commands/queue.js";
 import { Unanswered } from "./ghfailure.js";
 import { runGh, type GhRunner } from "./github.js";
-import type { T3, T3Runner } from "./t3.js";
+import { sureOf, type T3, type T3Runner } from "./t3.js";
 
 export { limitReaches, reportUnreached };
 
@@ -345,6 +345,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       if ("all" in target) {
         // Who was held by it, with whom the board told, as it was before: some have no record of their own.
         const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
+        knowsHeads(root, under.map((p) => p.braid), snapshot(), "Go all");
         decidable(root, under.map((p) => p.braid), gh);
         const placed =under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
         if (!goAll(root).on) {
@@ -358,6 +359,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         if (h === undefined) {
           throw new UsageError(`Go: ${target.braid} is not held${records.some((p) => p.braid === target.braid && reasonOf(p) === "limit") ? "; it is paused for a limit (Resume now)" : ""}`);
         }
+        knowsHeads(root, [target.braid], snapshot(), "Go");
         if (b["only"] === true) {
           const out = letOnly(root, target.braid, at, gh);
           await primeHolds(root);
@@ -396,6 +398,17 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       return sendGo(t3, root, out.gone, slug, t3Now, data, pm, out.stays, new Set(out.stays), gh, false, out.line);
     }
   };
+}
+
+/**
+ * Refuses a release of braids whose coordinator the snapshot doesn't show while T3 wasn't asked about every thread of theirs (`sureOf`): a
+ * sprinter, recorded and not listed, may be the coordinator the go text is for.
+ */
+export function knowsHeads(root: string, braids: readonly string[], t3: T3 | undefined, verb: string): void {
+  const not = t3?.status.state !== "ok" ? [] : braids.filter((b) => t3.coordinators?.has(b) !== true && t3.idleCoordinators?.has(b) !== true && !sureOf(t3, root, b));
+  if (not.length > 0) {
+    throw new UsageError(`${verb}: nothing was released: ${askAgain(not)}`);
+  }
 }
 
 /**

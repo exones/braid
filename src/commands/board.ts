@@ -21,7 +21,9 @@ import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
-import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
+import { step } from "../board/action-steps.js";
+import { threadedAction, type ThreadedName } from "../board/action-thread.js";
+import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../board/wake.js";
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
@@ -41,6 +43,7 @@ import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRun
 import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
+import { signedSend } from "../board/signed-send.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
 import { tidier } from "../board/tidy.js";
 import { sweeper } from "../board/sweep.js";
@@ -62,15 +65,13 @@ import type { FactReads } from "../board/answerfacts.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
-import { goAction, holdAction, recordsFor } from "../board/holding.js";
-import { laneMoveActions } from "../board/lane-moves.js";
-import { autonomyAction, closeAction } from "./programme.js";
+import { recordsFor } from "../board/holding.js";
 import { withAutonomy } from "../board/autonomy.js";
 import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { gitDirsByFiles } from "../braids/repo.js";
-import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
+import { FIRST_SHOWS, IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { notifyLine } from "./notify.js";
@@ -88,6 +89,7 @@ import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
 import { itemFacts } from "../board/item-facts.js";
 import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, sampleMetrics, warmMetrics } from "../board/metrics.js";
+import { logLoopDelay } from "../board/loop-delay.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -120,11 +122,38 @@ export function defaultWebDir(): string {
 
 interface Reply {
   readonly status: number;
-  readonly body: string;
+  readonly body: string | Buffer;
 }
 
 function json(status: number, body: unknown): Reply {
   return { status, body: JSON.stringify(body) };
+}
+
+/** The bytes of answers asked for again unchanged, by the value they say: turning megabytes into JSON holds the event loop, so it is done once per value (0097/D). */
+const written = new WeakMap<object, Buffer>();
+function bytesOf(value: object): Buffer {
+  const bytes = written.get(value) ?? Buffer.from(JSON.stringify(value));
+  written.set(value, bytes);
+  return bytes;
+}
+
+/** Each project's entry in the project list as JSON without its age, the one part that isn't of its snapshot. */
+const infos = new WeakMap<object, { readonly of: readonly unknown[]; readonly text: string }>();
+/** `projectInfo` of each project as a JSON list: the inbox in it is most of the bytes, so an entry is written once per snapshot (0097/D). */
+function infosJson(all: readonly Held[], now: number): string {
+  const one = (h: Held): string => {
+    if (h.board === undefined) {
+      return JSON.stringify(projectInfo(h, now));
+    }
+    const of = [h.name, h.readAt, h.failure];
+    let had = infos.get(h.board);
+    if (had === undefined || !had.of.every((x, i) => x === of[i])) {
+      had = { of, text: JSON.stringify({ ...projectInfo(h, now), ageMs: undefined }).slice(0, -1) };
+      infos.set(h.board, had);
+    }
+    return `${had.text},"ageMs":${h.readAt === null ? "null" : Math.max(0, now - h.readAt)}}`;
+  };
+  return `[${all.map(one).join(",")}]`;
 }
 
 /** Where the board gets its data: the repository, `gh` and `t3`, or the built-in samples. */
@@ -178,7 +207,8 @@ export interface Sources {
 }
 
 /** What an action does with the JSON body of its request; its result is the JSON reply. */
-export type Action = (body: unknown, board?: () => Promise<BoardData | null>) => unknown;
+/** `known`: the last good read, at once (no wait for a first one): a refusal it already knows is made without reading anything (0097/E). */
+export type Action = (body: unknown, board?: () => Promise<BoardData | null>, known?: () => Good | undefined) => unknown;
 
 /** The request header that carries the session token. */
 export const TOKEN_HEADER = "x-braid-token";
@@ -196,14 +226,15 @@ export const mergeMessage = (pr: number, head: string): string => `Merge #${pr} 
  * sends that thread `Merge #<n> at <head>, from the board.` with `t3 thread send`.
  */
 export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
-  return async (body) => {
+  return async (body, _board, known) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     if (typeof b["id"] !== "string" || typeof b["head"] !== "string" || !MERGE_BODY.test(b["head"])) {
       throw new UsageError("merge needs { id, head }: the item and the head commit the confirmation showed");
     }
     const id = normaliseId(b["id"]);
     const shown = b["head"];
-    const { github, t3: read, sig } = await readInputs(src);
+    refuseKnownClosedPr(known?.(), id, shown);
+    const { github, t3: read, sig } = await step("merge", "read", () => readInputs(src));
     // The review itself: a question asked after it hides it from the card, not from the Questions panel's Merge.
     const review = openItemRequests(sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
     const merge = mergeOf(id, github, sig, read, review);
@@ -222,13 +253,33 @@ export function mergeAction(src: Sources, root: string, t3: T3Runner): Action {
       throw new UsageError("Merge: no coordinator thread on the review request");
     }
     const message = mergeMessage(merge.pr, current);
-    const sent = await t3(root, ["thread", "send", thread, message]);
+    const sent = await step("merge", "send", () => t3(root, ["thread", "send", thread, message]));
     if (sent.error !== undefined || sent.status !== 0) {
       const first = (sent.stderr.trim().split("\n")[0] ?? "") || sent.error?.message || "t3 failed";
       throw new UsageError(`Not asked: ${first}`);
     }
     return { ok: true, id, pr: merge.pr, head: current, message };
   };
+}
+
+/** The reads are REFRESH_MS apart: one older than two of them missed its turn. */
+const RECENT_READ_MS = 60_000;
+
+/**
+ * The refusal the board's last read already knows: the PR of the item's review request, or the one at the confirmed head, is merged
+ * or closed. Anything it can't decide (no read or an old one, GitHub unread, a PR it doesn't know, checks, a moved head) goes on to
+ * the full check: a closed PR may have been reopened.
+ */
+function refuseKnownClosedPr(good: Good | undefined, id: string, shown: string): void {
+  if (good?.at === undefined || Date.now() - good.at > RECENT_READ_MS || good.github.status.state !== "ok") {
+    return;
+  }
+  const review = openItemRequests(good.sig).find((r) => r.id === id && r.kind === "review" && askerOf(r) === "coordinator");
+  const prs = [...good.github.prs.values()];
+  const pr = review?.kind === "review" && review.pr !== undefined ? prs.find((p) => p.number === review.pr) : prs.find((p) => p.head?.startsWith(shown) === true);
+  if (pr !== undefined && pr.state !== "open") {
+    throw new UsageError("Merge: the PR isn't open");
+  }
 }
 
 const jsonOf = (text: string): Record<string, unknown> | null => {
@@ -648,7 +699,9 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  * Answer (0082/D): the user answers an open request from the board's page, `{ handle, text }` (a request of the project the
  * body names; `text` an option letter or one line), or closes it with `{ handle, close: "ack" | "dismiss" }` (0084/C).
  * Recorded as `braid answer <handle> <text>` (or `--ack`, `--dismiss`) records it, as the user's (`boardAnswer`), then the
- * asking thread is woken at once, whoever the request was for (`wakePageAnswer`), and so is a request's follower; an acknowledgement wakes no asker. A request
+ * asking thread is woken at once, whoever the request was for (`startPageWake`), and so is a request's follower; an acknowledgement
+ * wakes no asker. The reply doesn't wait for the send (0097/E): `telling` says it is under way, and a send that fails is on the
+ * record as "answer not delivered". What is known without a send (held, archived, no thread) is in the reply. A request
  * no longer open, a wait, or a handle this project's record doesn't have is refused with the reason. Both listeners, no
  * confirmation (the user, 2026-11-27).
  *
@@ -659,7 +712,7 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  * writes nothing; `{ handle, text, change: <that answer's time, facts.closed.at> }` records the new one, refused when a newer one came meanwhile.
  */
 export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined, reads: Partial<FactReads> = {}): Action {
-  return async (body) => {
+  return async (body, _board, known) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
     if (b["facts"] === true && typeof b["handle"] === "string") {
@@ -683,11 +736,41 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
       // Before anything is read or written; the page keeps the typed text in its box and shows why.
       checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
     }
-    const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close }, change);
+    if (change === undefined) {
+      refuseKnownClosed(known?.(), b["handle"].trim());
+    }
+    const handle = b["handle"];
+    const done = await step("answer", "record", () => boardAnswer(root, handle, close === null ? { text: b["text"] as string } : { close }, change));
     const r = done.request;
-    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
-    return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
+    const wake = startPageWake(t3, root, r, now(), archivedBy(states, root, t3), read());
+    const sent = step("answer", "wake", () => wake.done).finally(() => void wakes.delete(sent));
+    wakes.add(sent);
+    const asked = await wake.asked;
+    const told = asked === "telling" ? { woken: false, wake: null, telling: true } : { woken: asked.woken, wake: asked.why };
+    return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", ...told, warning: done.warning };
   };
+}
+
+/** The wakes of page answers that still run after their reply (0097/E). */
+const wakes = new Set<Promise<void>>();
+
+/** Resolves once no wake of a page answer runs; for a caller that must see how one went. */
+export const pageWakes = async (): Promise<void> => {
+  while (wakes.size > 0) {
+    await Promise.all(wakes);
+  }
+};
+
+/** An answer of a request the board's last read lists as decided, and not as open, is refused at once, in the words of the full check. */
+function refuseKnownClosed(good: Good | undefined, handle: string): void {
+  const named = (r: { readonly handle: string; readonly code: string }): boolean => r.handle === handle || r.code === handle;
+  const done = good?.board.decided.find(named);
+  if (done === undefined || good?.board.questions.some(named) === true) {
+    return;
+  }
+  const state = done.outcome === "dismissed" ? "withdrawn" : "answered";
+  const what = done.outcome === null ? `: ${done.answer}` : "";
+  throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
 }
 
 /** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
@@ -698,7 +781,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
   const signed = hub?.project(root);
-  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, ...(prs === undefined ? {} : { prs }) });
+  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, firstShows: FIRST_SHOWS, ...(prs === undefined ? {} : { prs }) });
   // The working tree as the last read saw it: one read serves the braids, the readiness check and the item pages.
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
@@ -739,7 +822,9 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     warnings: () => [...claudeWaitWarnings(root), ...disk()],
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
+  // The actions that write run in a thread of their own: no `git`, `gh` or lock wait of theirs holds the board (0097/E).
+  const threaded = (names: readonly ThreadedName[]): Record<string, Action> => Object.fromEntries(names.map((name) => [name, threadedAction(root, name, t3, () => lastT3)]));
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
   return src;
 }
 
@@ -763,8 +848,8 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
     const a = own.action(name);
     return a === undefined || (name !== "resume" && name !== "hold")
       ? a
-      : async (body, board) => {
-          const out = await a(body, board);
+      : async (body, board, known) => {
+          const out = await a(body, board, known);
           steer.poke();
           return out;
         };
@@ -875,7 +960,7 @@ const hostOk = (listener: Listener, host: string | undefined): boolean =>
   host !== undefined && (listener.kind === "local" ? host === listener.origin().slice("http://".length) : listener.hosts().includes(host.toLowerCase()));
 
 /** The project an action names: its `Sources` and its snapshot; a string is the refusal. */
-type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Promise<BoardData | null> } | string;
+type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Promise<BoardData | null>; readonly known: () => Good | undefined } | string;
 
 /**
  * Runs `POST /api/action/<name>`: on the local listener only the page this run opened may call it; on the Tailscale listener,
@@ -905,7 +990,7 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
   });
   try {
     const out = await postAction(req, url, listener, pick);
-    const why = out.status === 200 ? "" : `: ${String((JSON.parse(out.body) as { error?: unknown }).error ?? "")}`;
+    const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
     log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
     return out;
   } catch (error) {
@@ -944,7 +1029,7 @@ async function postAction(req: IncomingMessage, url: URL, listener: Listener, pi
     return json(404, { error: `no action ${name}` });
   }
   try {
-    return json(200, await action(body, target.board));
+    return json(200, await action(body, target.board, target.known));
   } catch (error) {
     if (error instanceof UsageError || error instanceof PublicTextError) {
       return json(400, { error: error.message });
@@ -1233,7 +1318,20 @@ export function startBoardWith(
     }
   };
   setTimeout(warm, 0).unref();
-  const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
+  const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined && f.failure() !== null ? ((await f.src.readiness?.(null)) ?? []) : [] });
+  /** The cards, programmes and questions of `/api/all` as last combined, for the projects and the snapshots they came from: they change only with a refresh, and each open page asks for them. */
+  let combined: { readonly of: readonly unknown[]; readonly rest: object }[] = [];
+  const combinedOf = (all: readonly Held[]): object => {
+    const of = all.flatMap((h) => [h.name, h.board]);
+    const had = combined.find((c) => c.of.length === of.length && c.of.every((x, i) => x === of[i]));
+    if (had !== undefined) {
+      return had.rest;
+    }
+    const { projects: _projects, remote: _remote, missing: _missing, ...rest } = combine(all, false);
+    // A few selections of projects at once; one whose snapshot was replaced goes with the next ones.
+    combined = [{ of, rest }, ...combined].slice(0, 4);
+    return rest;
+  };
   /** Answers `/api/board`, `/api/item`, `/api/all` and `/api/projects` from the snapshots: nothing is read from GitHub or T3 here. */
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
@@ -1246,12 +1344,18 @@ export function startBoardWith(
         const entry = feeds.get(n);
         return entry === undefined ? [] : [[n, entry.feed] as const];
       });
-      await Promise.all(chosen.map(([, f]) => f.ready(fresh)));
+      // A first read is never waited for (0097/E): the project is answered with nothing read, which the page shows as being read.
+      // `fresh` waits for a new read of the projects whose reads have ended before.
+      await Promise.all(chosen.map(([, f]) => (fresh && (f.good() !== undefined || f.failure() !== null) ? f.ready(true) : f.seeded)));
       const now = Date.now();
       const all = await Promise.all(chosen.map(([n, f]) => held(n, f)));
-      return url.pathname === "/api/all"
-        ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
-        : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
+      const own = `{"remote":${remote},"projects":${infosJson(all, now)}`;
+      if (url.pathname === "/api/projects") {
+        return { status: 200, body: `${own}}` };
+      }
+      // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
+      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
+      return { status: 200, body: Buffer.concat([Buffer.from(`${own},${head.slice(1, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
@@ -1260,7 +1364,7 @@ export function startBoardWith(
       if (sample()) {
         return json(200, sampleMetrics(url.pathname, url.searchParams.get("group")));
       }
-      return json(200, kept(answerKey(url.pathname, url.searchParams), fresh, () => {
+      const view: unknown = kept<unknown>(answerKey(url.pathname, url.searchParams), fresh, () => {
         if (url.pathname === "/api/metrics/control") {
           return metricsControl(url.searchParams.get("baseline"));
         }
@@ -1270,8 +1374,9 @@ export function startBoardWith(
         if (url.pathname === "/api/metrics/drill") {
           return metricsDrill(programme, days, url.searchParams.get("group"), url.searchParams.get("provider"));
         }
-        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1" });
-      }));
+        return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1", reuse: !fresh });
+      });
+      return typeof view === "object" && view !== null ? { status: 200, body: bytesOf(view) } : json(200, view);
     }
     if (url.pathname !== "/api/board" && url.pathname !== "/api/item") {
       return json(404, { error: "no such endpoint" });
@@ -1330,6 +1435,7 @@ export function startBoardWith(
         await entry.feed.ready(false);
         return entry.feed.good()?.board ?? null;
       },
+      known: () => entry.feed.good(),
     };
   };
   let timer: NodeJS.Timeout | undefined;
@@ -1701,6 +1807,9 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");
   }
+  if (service || process.env["BRAID_BOARD_TIMINGS"] === "1") {
+    logLoopDelay((line) => void process.stderr.write(line));
+  }
   const gh = run.gh ?? runGhAsync;
   const t3 = run.t3 ?? runT3;
   const boardUsage: UsageSource = run.usage ?? (run.t3 === undefined ? t3dbUsage() : () => null);
@@ -1725,7 +1834,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // Signed out, the queues count as unknown: nothing can be edited or reordered, and the board sends and reminds as ever.
   const queues: QueueSource = run.queue ?? (run.t3 === undefined ? t3QueueSource() : () => null);
   const queue = queuesWhile(() => (signedIn?.client() ?? null) !== null, queues);
-  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
+  const notices = noticeGate(t3, { clicked: signedSend(() => signedIn?.client() ?? null, t3), warn: (l) => void process.stderr.write(`braid board: ${l}\n`), queue: { view: queue, mcp: () => signedIn?.client() ?? null } });
   const worklist = run.worklist ?? (run.t3 === undefined ? { store: worklistStore(), runs: t3RunsSource } : null);
   const swamped = worklist === null ? undefined : (thread: string): string | null => {
     const view = queue();

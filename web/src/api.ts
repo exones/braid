@@ -149,6 +149,8 @@ export interface Answered {
   readonly answer: string;
   readonly woken: boolean;
   readonly wake: string | null;
+  /** An `answer` replied while the send to the asking thread still ran; a failure shows as "answer not delivered". */
+  readonly telling?: boolean;
   readonly warning: string | null;
 }
 

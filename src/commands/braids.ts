@@ -208,9 +208,14 @@ export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runG
   const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
   if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
     const { readThreads } = await import("./coordinate.js");
+    const { notAskedWords } = await import("../board/t3.js");
     const threads = await readThreads(root, read.github, t3, signIn);
     if (threads.status.state === "ok") {
-      marked(threads).forEach((b) => stale.add(b.number));
+      // A braid with a thread T3 wasn't asked about is never called stale (0097/P).
+      marked(threads).filter((b) => threads.unasked?.has(b.number) !== true).forEach((b) => stale.add(b.number));
+      if (threads.notAsked !== undefined) {
+        stderr += `note: ${notAskedWords(threads.notAsked.length)}; their braids are not marked stale\n`;
+      }
     } else {
       stderr += `note: T3 could not be read (${threads.status.reason}); no braid is marked stale\n`;
     }

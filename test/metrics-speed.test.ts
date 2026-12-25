@@ -363,3 +363,45 @@ test("the start-time read happens once, and again only for a database that chang
   assert.equal(fresh.warmReads.count, 2, "and not again while it is unchanged");
   f.db.close();
 });
+
+test("the fingerprint changes with a call added or the oldest pruned, and never counts the calls", async () => {
+  const { dataFingerprint } = (await load("../../dist/trace/fingerprint.js")) as { dataFingerprint(db: unknown): string | null };
+  const f = limitsFixture("fingerprint");
+  // The file's stamp held still: the row ids alone must tell.
+  const asked: string[] = [];
+  const db = { location: () => join(scratch, "no-such-file"), prepare: (sql: string) => { asked.push(sql); return f.db.prepare(sql); } };
+  const first = dataFingerprint(db);
+  assert.ok(first !== null);
+  assert.equal(dataFingerprint(db), first);
+  f.db.prepare("INSERT INTO calls (id, source, granularity, session, at) VALUES ('added', 'claude', 'call', 's', 1)").run();
+  const added = dataFingerprint(db);
+  assert.notEqual(added, first);
+  f.db.exec("DELETE FROM calls WHERE id = 'c0'");
+  assert.notEqual(dataFingerprint(db), added);
+  assert.ok(asked.length > 0 && !asked.some((sql) => /count\s*\(/i.test(sql)), asked.join("; "));
+  f.db.close();
+});
+
+test("a view is given again until the database, the day or the item records change; a Refresh makes a new one", async () => {
+  const f = limitsFixture("views");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-v', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  const home = join(scratch, "views");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const now = new Date("2026-12-05T15:00:00");
+  const facts = { items: [], itemsNote: "" };
+  const view = (at: Date, o: object = {}): Record<string, any> => metrics.metricsView(null, 7, home, at, { facts, reuse: true, ...o });
+  const later = (ms: number) => new Date(now.getTime() + ms);
+  const first = view(now);
+  assert.equal(view(later(120_000)), first, "nothing changed: the same view");
+  const refreshed = view(later(121_000), { reuse: false });
+  assert.notEqual(refreshed, first);
+  assert.deepEqual(refreshed, first);
+  assert.notEqual(view(later(122_000), { facts: { items: [], itemsNote: "" } }), refreshed, "new item records");
+  assert.notEqual(view(later(122_000), { compare: true }).compare, null, "another question");
+  assert.notEqual(view(later(DAY)).since, first.since, "another day");
+  await new Promise((r) => setTimeout(r, 30));
+  f.db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, output, context, thread) VALUES ('new', 'claude', 'call', 's', 'claude-sonnet-5-5', ?, 500000, 0, 1, 0, 't')").run(now.getTime() - 1_000);
+  assert.ok(view(later(123_000)).total > first.total, "a collect wrote");
+  f.db.close();
+});

@@ -3,7 +3,7 @@ id: '0097/K'
 title: "A clean by id asks T3 only about its own threads"
 status: Planned
 labels: ["kind:story", "tier:M"]
-dependencies: ['0097/B']
+dependencies: ['0097/B', '0097/U']
 order: 56
 ---
 
@@ -43,17 +43,35 @@ Expected size: about 200 lines in 7 files.
 - The whole-project clean's own reads.
 - A stuck `t3` or git step: 0097/G (braid clean says what it is doing and stops a stuck step).
 
+## Plan
+
+Boxes against the code at fdbe5011, read before writing (nothing ran):
+
+- "No record of another braid": does not hold. `readItem` still takes other braids' records that name no folder or a worktree of this braid (`others`), one `thread show` each without a list.
+- "Another braid's thread keeps its folder, the line names it": holds for the folder rule: `heldByThread` judges every removal by 0088/K's database read and names the thread, or says why the database can't be read (`src/t3/thread-folders.ts`, `folderHeld`; `test/clean-stored.test.ts`). The tests the box asks for, about another braid's recorded thread on a clean by id, are missing.
+- "Own folders still go": holds by `folderHeld`'s own-children exception; no test with other braids' old records and no list.
+- "`status` and `accept` without a finished list": does not hold. `accept` refuses as unread without naming a running thread, `status` shows `?` everywhere.
+
+0097/P's limit, 0097/O's lists and 0097/G's partial read and total limit stay as they are.
+
+Steps:
+
+1. `readItem` asks about the braid's own records only; the other records, `braidTrees`, `fallbackReviews` and clean's use of the second thread list go.
+2. `src/t3/read.ts` says when the command line is about to list. `accept` and `status` then, only while that list is still pending after a short grace (5 s, or a tenth of the limit), ask `thread show` for their own recorded threads and keep the answers; a thread asked once is not asked again by the same read.
+3. `accept` refuses as soon as one of them runs, naming it; `status` shows what they say and that the list is unread.
+4. Tests, docs (`docs/cli.md`), decisions.
+
 ## Completion
 
-- [ ] A clean by id, dry run and `--yes`, asks T3 about no record of another braid, with a thread list and without one
+- [x] A clean by id, dry run and `--yes`, asks T3 about no record of another braid, with a thread list and without one
   Proof: a test with many old records of other braids counts the T3 calls in both cases; it fails on the code before this strand.
-- [ ] A folder that a thread of another braid has, running or idle, stays and the line names the thread; with the database unreadable it stays and says why
+- [x] A folder that a thread of another braid has, running or idle, stays and the line names the thread; with the database unreadable it stays and says why
   Proof: tests for each, with T3's command line answering and down; they fail when the database check is taken out.
-- [ ] The finished item's own folders still go when only its own stopped threads have them, also without a thread list
+- [x] The finished item's own folders still go when only its own stopped threads have them, also without a thread list
   Proof: a test with old records of other braids that name no folder present.
-- [ ] With no sign-in and a thread list that never finishes, `status <id>` still shows the item's own recorded threads and says the list is unread; `accept <id>` refuses, at once when a recorded thread runs, and otherwise because a running worker can't be ruled out
+- [x] With no sign-in and a thread list that never finishes, `status <id>` still shows the item's own recorded threads and says the list is unread; `accept <id>` refuses, at once when a recorded thread runs, and otherwise because a running worker can't be ruled out
   Proof: tests with a fake `t3` whose list hangs and whose `thread show` answers, for a running and for an idle recorded thread; they fail on the code before this strand.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

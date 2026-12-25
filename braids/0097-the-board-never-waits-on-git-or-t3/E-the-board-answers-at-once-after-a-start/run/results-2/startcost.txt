@@ -1,0 +1,1 @@
+start cost as the runner comes (ms): {"git":{"n":200,"median":2.1,"p99":2.73,"mean":2.11},"cmd":{"n":200,"median":2.7,"p99":3.36,"mean":2.73}}

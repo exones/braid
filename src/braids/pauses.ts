@@ -7,8 +7,10 @@
 // limit pause under a hold stays the braid's record in `.braid/pauses.json`. Every reader and writer here works on one view of the
 // three, one record per braid as before, and each write splits it again. A hold in `.braid/pauses.json` from before the upgrade
 // still reads (marked `local` in memory) and stays there until it is released or replaced: its words never go to the public branch.
+import { tmpOf } from "./tmp.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { threadId } from "node:worker_threads";
 import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
 import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, writtenHolds, type HoldsRead, type PublicHold, type SwitchChange } from "./holdrecord.js";
 import { locked, mainCheckout, REQUESTS } from "./requests.js";
@@ -349,6 +351,8 @@ export function toldIn(root: string): ToldOf {
 /** A process working on an owed entry: `flight`, a board's hold text on its way to the thread; `claim`, a release about to send the go. */
 interface Busy {
   readonly pid: number;
+  /** The thread of that process that marked it; absent: written before 0097/E, its main thread's. */
+  readonly tid?: number;
   readonly at: string;
 }
 
@@ -378,8 +382,10 @@ function busy(file: string, o: Owed, field: "flight" | "claim"): boolean {
   if (b === undefined) {
     return false;
   }
+  // The board runs an action in a thread of this process (src/board/action-thread.ts), whose marks are its own: its mark counts as
+  // another process's does, for BUSY_MS.
   if (b.pid === process.pid) {
-    return marks.has(markKey(file, o, field));
+    return (b.tid ?? threadId) === threadId ? marks.has(markKey(file, o, field)) : Date.now() - Date.parse(b.at) < BUSY_MS;
   }
   try {
     process.kill(b.pid, 0);
@@ -393,7 +399,7 @@ function busy(file: string, o: Owed, field: "flight" | "claim"): boolean {
 
 const marked = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
   marks.add(markKey(file, o, field));
-  return { ...o, [field]: { pid: process.pid, at: new Date().toISOString() } };
+  return { ...o, [field]: { pid: process.pid, tid: threadId, at: new Date().toISOString() } };
 };
 const released = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
   marks.delete(markKey(file, o, field));
@@ -579,7 +585,7 @@ function pubChanges(before: ReadonlyMap<string, PublicHold>, after: ReadonlyMap<
 }
 
 function writeJson(file: string, value: unknown): void {
-  const tmp = `${file}.${process.pid}.tmp`;
+  const tmp = tmpOf(file);
   writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
   renameRetry(tmp, file);
 }
@@ -863,7 +869,7 @@ export function markResumed(root: string, providers: readonly string[], at: Date
           map[p] = at.toISOString();
         }
       }
-      const tmp = `${file}.${process.pid}.tmp`;
+      const tmp = tmpOf(file);
       writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
       renameRetry(tmp, file);
     },
@@ -895,7 +901,7 @@ export function editResumed(root: string, key: string, change: (old: unknown) =>
         // missing or damaged: start over
       }
       map[key] = change(map[key]);
-      const tmp = `${file}.${process.pid}.tmp`;
+      const tmp = tmpOf(file);
       writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
       renameRetry(tmp, file);
     },
