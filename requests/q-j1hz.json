@@ -21,6 +21,12 @@
       "at": "2026-12-25T17:42:03.747Z",
       "by": "pm",
       "about": "0196"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-25T17:57:18.268Z",
+      "by": "pm",
+      "text": "Asked again so that it shows in the Questions panel; same question and options"
     }
   ]
 }
