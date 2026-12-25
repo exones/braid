@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0202 at the first free agent place, then 0135/M; the user on golden-donkey-gf5d (when the next story starts)"
+next: "0202 at the first free agent place, then 0135/M (a story keeps its ticket 2 hours), then 0135/K"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1430,3 +1430,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26: the researcher on the place rule (artifacts 0135/place-rule): keep 2 hours, plus: the user's answer or the end of a recorded wait counts as work from that moment. Simulated on 14 days, line never empty: week ends at 94% (92-95) with 2 h, 91% with 24 h, 82% with a turn kept for ever; over N about 20% of the time, mostly half an hour, at most 5 at work; the programmes' own limits (2, 2, 1) cap the pile-up. With the user (golden-donkey-gf5d).
 - 2026-12-26: the user's idea q44v: take only what is queued, and check an old plan against today before it starts; when its meaning changed, ask the user. The PM does the check by hand with every Go from now on ("check the plan against main first: still right, adjusted, or ask"). Offered as a braid right after 0205; waits for the user's word.
 - 2026-12-25, late evening: the user on the check of old plans: "Yes for making a braid". P102 · 0206 has its outline; its place is right after 0205, once it is Planned. Takes q44v, rci2 and 2ycf. golden-donkey-gf5d (2 hours, with the addition) is still open: the user's yes was for this braid only. (Some entries above carry a wrong time or the date 2026-12-26: all of them are from 2026-12-25 between 22:00 and 23:00.)
+- 2026-12-25 22:50: golden-donkey-gf5d answered: 2 hours, with the addition. The user's picture: a story has a ticket; after 2 hours without work it goes stale and may pass to another one; "when that's answered, it's still given a ticket to go. It's just [...] a bit overbooked, meaning that for some time there will be more than number of slots running". 0135/M can be made ready; its worker waits for a place.
