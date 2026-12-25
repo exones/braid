@@ -27,6 +27,25 @@
       "at": "2026-12-25T00:19:48.867Z",
       "by": "pm",
       "text": "PM recommends A. Two parts are yours: the next strand of a running braid may wait for a place too (changes your decision of 2026-12-24; without it braid can hold back only about a quarter of the use), and braid asks T3 for the reading with a read-only sign-in of 5 minutes. The first part, 0135/C, only measures and shows; nothing waits before you turn it on. One wording in mockup 2 gets fixed: 'Used up' means 95% reached."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T08:56:15.229Z",
+      "by": "user",
+      "text": "A: approve the plan and the mockups, with all three points: the next strand of a running braid may wait for a place too; braid asks T3 for the reading with a read-only sign-in of 5 minutes; the panel as in the mockups. (the user, in chat: \"1, 2, 3 all A\")"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T08:56:15.229Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T08:56:15.229Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
