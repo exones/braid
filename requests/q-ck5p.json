@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-25T14:57:25.540Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T15:15:28.446Z",
+      "by": "pm",
+      "text": "B: change something first. The live check at 6b20884d passed for \"only measuring\" (stored data, the way back, speed, forecast, panel, two real requests to T3: all right), with two things to fix in #808 before main:\n\n1. The count of places taken is far too high: 21 taken with 4 places, 12 of them with no work today (one worker last active on 9 December). src/pace/taken.ts counts every open PR and every launched item still marked Working, however old. So \"every place in use\" is always true, the first number of places is always the maximum, and with 0135/J (A launch without a free place waits) no launch would ever find a free place. The PM's rule: an item holds a place while an agent works on it, or while there was a sign of work on it in the last 24 hours (a run, a commit, a checkpoint, a review, a CI run); a braid that is Queued, Held, Done or Dropped holds none. A quiet item is named apart (\"quiet, holds no place\"), so it is seen, and takes a place again when it is launched or gets work. If a sign can't be read, it counts as taken and says so. 24 hours is one constant. If the code shows a better sign, tell me instead of building something large.\n2. \"Read again\" shows the old reading for up to 30 seconds after the page says T3 read it again: sharedPace in src/commands/board.ts is cleared only at the timed refresh; the header's refresh button has the same fault.\n\nOrder: #812 (0200, A programme's hold shows on its card, not above the board) is ready and goes into main first; it conflicts with #808 in web/src/App.tsx. Fix both points now, have them reviewed, take main in once #812 is merged (the board tells you, or I do), one CI run for all of it, then hand over again. A clean checker then looks only at the count, \"Read again\" and the merge. Check that 0135/J reads the same count and carry the fix into the braid's branch before 0135/J is tried live.",
+      "reason": "one more round before main, because the live check found the count of places taken far too high, and #808 takes main in again after #812 anyway, instead of merging it with a count that spoils the measurements"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T15:15:28.446Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
