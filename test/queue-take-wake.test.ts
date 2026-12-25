@@ -376,7 +376,7 @@ test("--take: a quiet item needs a free place to go on, and one worked on in the
   assert.deepEqual(went(25, 1), ["", [], ["0003", "0004", "0001"]], "quiet, no free place: it stays in the line");
   assert.deepEqual(went(25, 2), ["0001\n", [["0001", "taken"]], ["0003", "0004"]], "quiet, a free place: kept for its launch");
   assert.deepEqual(went(23, 1), ["0001\n", [], ["0003", "0004"]], "worked on yesterday: as before");
-  assert.deepEqual(went(25, 1, "shadow"), ["0001\n", [], ["0003", "0004"]]);
+  assert.deepEqual(went(25, 1, "shadow"), ["0003\n", [], ["0004", "0001"]], "shadow: the line's own order, not started braids first, and no place is checked or kept though all are taken");
 });
 
 test("while the places are known no message says a slot is free; the PM whose turn it is gets one, also over a restart and a failed send", async () => {
