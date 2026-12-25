@@ -24,6 +24,25 @@
       "at": "2026-12-25T13:53:57.433Z",
       "by": "pm",
       "text": "live check passed at 78cf60d6 (only records changed since) · I recommend: merge PR #809 at 47b587c3. Known costs: a queue move takes 5.2 s (was 3.6), the open list in a very large project 17 s in one run (was 11); in three rare cases an answer can arrive twice; the change is about 4,700 lines, three times what was planned. After it 0199 (an answer reaches the PM on a held braid) and 0200 (holds move from banners to the card) start."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T13:54:57.376Z",
+      "by": "user",
+      "text": "Merge #809 at 47b587c3f5b8321ec9f5e63c3c02d69673daee01, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T13:54:57.377Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T13:54:57.377Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
