@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-25T00:47:55.895Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T00:48:43.015Z",
+      "by": "pm",
+      "text": "PM recommends: merge PR #803 at 2d2ac5301a4a71b9956696431492dcc6e3d531fe. Not checked live: a real try means installing braid on the user's computer, so the PM does it right after the merge and tries a project that pins Node 22; the way back is a backup of today's launchers. The PM read the change: it writes the same two launchers as the repair by hand. Every CI job is green except the first run on macOS, still pending and not required; it passed on an earlier head with the same installer."
     }
   ]
 }
