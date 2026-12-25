@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-25T14:09:07.137Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-25T17:42:21.306Z",
+      "by": "pm",
+      "text": "Asked again with the same question and options, laid out to be easier to read"
     }
   ]
 }
