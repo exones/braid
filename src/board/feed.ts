@@ -22,6 +22,8 @@ export interface Good {
   readonly sig: ReadSignals;
   readonly start: StartContext;
   readonly board: BoardData;
+  /** When a read of the sources finished; absent on the stored read the feed starts from, whose age isn't known. */
+  readonly at?: number;
 }
 
 export type Snapshot = ({ readonly ok: true } & Good) | { readonly ok: false; readonly error: unknown };
@@ -78,6 +80,8 @@ export interface Feed {
   error(): unknown;
   /** Reads again: at once when idle, else once after the read that runs. Resolves when that read is done. */
   refresh(fetch?: boolean): Promise<void>;
+  /** Resolves once the stored last-good read (`src.seed`) is taken; at once without one. */
+  readonly seeded: Promise<void>;
   /** Resolves once there is something to answer with: after a fresh read when `fresh`, else after the first read; never later than the timeout. */
   ready(fresh: boolean): Promise<void>;
   /** Resolves once no read runs and none is queued (a read that timed out still runs until it ends, because its children do). */
@@ -105,6 +109,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
             readAt = Date.now();
           }
         });
+  const seeded = running ?? Promise.resolve();
   let firstDone = false;
   let queued: { fetch: boolean; done: Promise<void> } | undefined;
   let closed = false;
@@ -131,7 +136,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
         return;
       }
       if (snap.ok) {
-        good = snap;
+        good = Object.assign(snap, { at: Date.now() });
         readAt = Date.now();
         failure = null;
         error = undefined;
@@ -175,6 +180,7 @@ export function feed(src: Sources, options: FeedOptions): Feed {
   });
   return {
     src,
+    seeded,
     good: () => good,
     readAt: () => readAt,
     failure: () => failure,

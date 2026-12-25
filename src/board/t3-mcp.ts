@@ -337,6 +337,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
     let fullAt = -Infinity;
     /** Whether the settled threads were listed once; they change rarely and a thread that leaves the unsettled list is read. */
     let settledListed = false;
+    /** Whether a read since the board's start looked at the subagents of the unsettled list, and those rows until it did (0097/E). */
+    let childrenSeen = false;
+    let children: readonly Json[] = [];
     let queue: Promise<unknown> = Promise.resolve();
 
     const resolveId = async (client: McpClient): Promise<string> => {
@@ -357,8 +360,13 @@ export function boardT3(options: T3HubOptions): T3Hub {
       fullAt = began; // a `braids/` change while it is read asks for another one
       // The settled list isn't checked against its `total`, as on `main`: its rows do count (idle coordinators, which holds and messages
       // go to), but it changes while it is paged, and one row missed is cheaper than the whole read by the command line (0097/O, `pages`).
-      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: false, settled }, undefined, !settled);
+      // The first read since the start also lists subagents: a recorded child that is `completed` with background work, or blocked on a
+      // thread wait, is in no live list and in no later one, and would read as idle until an event named it (0097/J's report).
+      const list = (settled: boolean) => pages(client, "t3_thread_list", "threads", { projectId: id, includeSubagents: !settled && !childrenSeen, settled }, undefined, !settled);
       const unsettled = await list(false);
+      if (!childrenSeen) {
+        children = unsettled.filter((t) => t["relationshipToParent"] === "subagent");
+      }
       const settled = settledListed ? null : await list(true);
       if (settled !== null) {
         items.clear();
@@ -434,7 +442,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
         }
         // The threads that work, so need their worktree, branch and pending count: the project's own and the recorded ones.
         // The PR checks are asked for only when a thread has a PR watch pending (0136).
-        const watching = [...all.values()].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => typeof x === "object" && x !== null && watchedPr(x as Json) !== null));
+        const quiet = children.filter((t) => recorded.has(idOf(t) ?? "") && !all.has(idOf(t) as string));
+        const watching = [...all.values(), ...quiet].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => typeof x === "object" && x !== null && watchedPr(x as Json) !== null));
         const checks = watching && prs !== undefined ? await prs().catch(() => null) : null;
         const ctx: WorkingContext = { threads: all, ...(checks === null ? {} : { prs: checks }) };
         const busy = [...mine.map(([thread]) => thread), ...[...recorded].filter((t) => all.has(t))].filter((t) => working(all.get(t) as Json, ctx));
@@ -443,6 +452,12 @@ export function boardT3(options: T3HubOptions): T3Hub {
           const item = items.get(thread);
           if (!all.has(thread) && (worked.has(thread) || (item !== undefined && working(item, ctx)))) {
             asked.add(thread);
+          }
+        }
+        const whole = { ...ctx, threads: new Map([...all, ...children.flatMap((t) => (idOf(t) === null ? [] : [[idOf(t) as string, t] as const]))]) };
+        for (const t of quiet) {
+          if (working(t, whole)) {
+            asked.add(idOf(t) as string);
           }
         }
         const stale = busy.filter((thread) => {
@@ -461,7 +476,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
         worked = new Set([...busy, ...[...asked].filter((t) => working(stateOf(t) ?? {}, ctx))]);
         const newest = (t: Json): string => `${str(t["updatedAt"]) ?? ""} ${idOf(t) ?? ""}`;
         const named = [...items.values()].sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
-        return await snapshotOf({
+        const out = await snapshotOf({
           root,
           named,
           known: all,
@@ -495,6 +510,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
           reviews,
           now: new Date(now()),
         });
+        childrenSeen = true;
+        children = [];
+        return out;
       } catch (error) {
         for (const thread of asked) {
           dirty.add(thread);

@@ -105,9 +105,54 @@ export function withGitLimit<T>(ms: number, fn: (late: () => string | null) => T
   }
 }
 
-const noteLate = (args: readonly string[], error: Error | undefined): void => {
-  if (limit !== null && (error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
-    limit.late ??= `git ${args[0] ?? ""}`;
+/** `withGitLimit` for an async `fn`: the limit holds until it settles (`braid clean`, 0097/G). One run at a time in a process. */
+export async function withGitLimitAsync<T>(ms: number, fn: () => Promise<T>): Promise<T> {
+  const outer = limit;
+  limit = { ms, late: null };
+  try {
+    return await fn();
+  } finally {
+    limit = outer;
+  }
+}
+
+/** The limit of the synchronous git calls made now; undefined without one. */
+export const gitLimitMs = (): number | undefined => limit?.ms;
+
+/** How many git calls have run out of a limit in this process, and what to say of the latest. */
+let lates = 0;
+let latest = "";
+
+/** Notes the count of calls that ran out of time; the function says of the latest one since then, or null. */
+export function gitLateMark(): () => string | null {
+  const from = lates;
+  return () => (lates === from ? null : latest);
+}
+
+const timedOut = (error: Error | undefined): boolean => (error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+
+/** The git command of these arguments, past `-c <x>` and other options. */
+const commandOf = (args: readonly string[]): string => args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "-c") ?? "";
+
+/** For tests: how long a process that stands in for this git call sleeps, so a call can be slow or hang without a slow machine. Undefined: the real git. */
+let fake: ((args: readonly string[]) => number | undefined) | undefined;
+
+/** Sets or clears the test hook that replaces synchronous git calls with a sleeping process. */
+export function fakeGitForTest(hook: ((args: readonly string[]) => number | undefined) | undefined): void {
+  fake = hook;
+}
+
+const noteLate = (args: readonly string[], r: SpawnSyncReturns<unknown>, own: number | undefined): void => {
+  if (limit === null || !timedOut(r.error)) {
+    return;
+  }
+  limit.late ??= `git ${args[0] ?? ""}`;
+  // A call with a limit of its own names it where it is made.
+  if (own === undefined) {
+    lates += 1;
+    latest = `git ${commandOf(args)} didn't finish within ${limit.ms / 1000} s`;
+    (r.error as Error).message = latest;
+    r.stderr = latest;
   }
 };
 
@@ -116,7 +161,9 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
   const argv = [...FLAGS, ...args];
   const timeout = options.timeout ?? limit?.ms;
   noteSyncGit(args, argv);
-  const r = spawnSync("git", argv, {
+  const sleep = fake?.(args);
+  const [file, run] = sleep === undefined ? ["git", argv] : [process.execPath, ["-e", `setTimeout(() => {}, ${sleep})`]];
+  const r = spawnSync(file as string, run as string[], {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
@@ -126,7 +173,7 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
   });
   traceEnd("git", args);
-  noteLate(args, r.error);
+  noteLate(args, r, options.timeout);
   return r;
 }
 
@@ -276,6 +323,6 @@ export function catBatchSyncChecked(root: string, specs: readonly string[], time
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
   });
-  noteLate(["cat-file"], r.error);
+  noteLate(["cat-file"], r, timeoutMs);
   return r.status !== 0 || r.stdout === null ? null : parseBatch(r.stdout, specs.length);
 }

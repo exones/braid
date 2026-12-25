@@ -1,7 +1,7 @@
 import { type Github, type PullRequest } from "./github.js";
 import type { Failure } from "./failure.js";
 import type { Problem } from "../braids/readiness.js";
-import { ideaPlanning, NO_T3, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
+import { ideaPlanning, NO_T3, t3For, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
 import { finished, statusWord, type Status } from "../braids/brief.js";
 import { braidStatuses, lastMove, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
@@ -1171,7 +1171,8 @@ function doneAtOf(item: Item, pr: PullRequest | null, sig: Signals, status: Stat
 /** A card with the broke conditions its derivation saw (nothing is written for them until the step after it). */
 export type Carded = BraidCard & { readonly alarms: readonly Alarm[] };
 
-export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
+export function toCard(braid: Braid, gh: Github, read: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): Carded {
+  const t3 = t3For(read, braid.number);
   // Read alone, a braid's requests unblock what its own briefs and waits show; `deriveBoard` gives it every braid's.
   const sig = withUnblocks([braid], gh, signals);
   const alarms: Alarm[] = [];

@@ -1,0 +1,86 @@
+bad (side A), started 21:52:50Z
+  samples 18: CPU 84 to 100 % (before the run 3 %), ready queue median 14, available memory at least 11358 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 360, /api/projects 360, /api/all 360; not 200: 0
+  answers that say a project is on its first read: 0
+  /: first answer 522.1 ms; over 1 s 9 [asked at 41 to 42.5 s: 4 answers, 1327 to 2691 ms; 59.5 to 60 s: 2 answers, 1335 to 1823 ms; 119.5 to 120 s: 2 answers, 1341 to 1828 ms; 179.5 s: 1 answers, 1841 to 1841 ms]
+  /api/projects: first answer 41315.3 ms; over 1 s 91 [asked at 0 to 42.5 s: 86 answers, 1328 to 41315 ms; 59.5 to 60 s: 2 answers, 1336 to 1824 ms; 119.5 to 120 s: 2 answers, 1342 to 1831 ms; 179.5 s: 1 answers, 1842 to 1842 ms]
+  /api/all: first answer 41321.8 ms; over 1 s 91 [asked at 0 to 42.5 s: 86 answers, 1343 to 41322 ms; 59.5 to 60 s: 2 answers, 1340 to 1829 ms; 119.5 to 120 s: 2 answers, 1347 to 1836 ms; 179.5 s: 1 answers, 1847 to 1847 ms]
+  queue move 3490 ms; accepted answers 5963 ms (woken true, telling false), 7793 ms (woken true, telling false)
+
+A1 (side A), started 21:59:22Z
+  samples 24: CPU 86 to 100 % (before the run 4 %), ready queue median 11, available memory at least 11476 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 0
+  /: first answer 390.3 ms; over 1 s 9 [asked at 40 to 41.5 s: 4 answers, 1121 to 2499 ms; 225.5 to 227.5 s: 5 answers, 1072 to 3027 ms]
+  /api/projects: first answer 40362.5 ms; over 1 s 89 [asked at 0 to 41.5 s: 84 answers, 1122 to 40363 ms; 225.5 to 227.5 s: 5 answers, 1073 to 3028 ms]
+  /api/all: first answer 40342 ms; over 1 s 89 [asked at 0 to 41.5 s: 84 answers, 1127 to 40342 ms; 225.5 to 227.5 s: 5 answers, 1077 to 3031 ms]
+  queue move 3499 ms; accepted answers 5365 ms (woken true, telling false), 5520 ms (woken true, telling false)
+
+B1 (side B), started 22:06:25Z
+  samples 24: CPU 97 to 100 % (before the run 5 %), ready queue median 9, available memory at least 11661 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 174, the last asked at 43 s
+  /: first answer 529.2 ms; over 1 s 0
+  /api/projects: first answer 531.1 ms; over 1 s 0
+  /api/all: first answer 531.9 ms; over 1 s 0
+  queue move 4918 ms; accepted answers 3653 ms (woken false, telling true), 2877 ms (woken false, telling true)
+
+B2 (side B), started 22:13:39Z
+  samples 24: CPU 98 to 100 % (before the run 3 %), ready queue median 10, available memory at least 11740 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 174, the last asked at 43 s
+  /: first answer 418.6 ms; over 1 s 0
+  /api/projects: first answer 420.7 ms; over 1 s 0
+  /api/all: first answer 421.6 ms; over 1 s 0
+  queue move 4868 ms; accepted answers 4052 ms (woken false, telling true), 3150 ms (woken false, telling true)
+
+A2 (side A), started 22:20:53Z
+  samples 24: CPU 98 to 100 % (before the run 3 %), ready queue median 8, available memory at least 11771 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 0
+  /: first answer 580.4 ms; over 1 s 10 [asked at 43.5 to 45.5 s: 5 answers, 1383 to 3176 ms; 225.5 to 227.5 s: 5 answers, 1014 to 2979 ms]
+  /api/projects: first answer 44150.2 ms; over 1 s 97 [asked at 0 to 45.5 s: 92 answers, 1384 to 44150 ms; 225.5 to 227.5 s: 5 answers, 1015 to 2980 ms]
+  /api/all: first answer 44127.1 ms; over 1 s 97 [asked at 0 to 45.5 s: 92 answers, 1390 to 44127 ms; 225.5 to 227.5 s: 5 answers, 1019 to 2983 ms]
+  queue move 3448 ms; accepted answers 5199 ms (woken true, telling false), 5086 ms (woken true, telling false)
+
+B3 (side B), started 22:28:02Z
+  samples 24: CPU 74 to 100 % (before the run 4 %), ready queue median 10, available memory at least 11735 MB, free disk 218 GB, gates 3, gates that ended 3
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 166, the last asked at 41 s
+  /: first answer 552.9 ms; over 1 s 0
+  /api/projects: first answer 554.9 ms; over 1 s 0
+  /api/all: first answer 555.8 ms; over 1 s 0
+  queue move 4466 ms; accepted answers 2899 ms (woken false, telling true), 1597 ms (woken false, telling true)
+
+A3 (side A), started 22:35:50Z
+  samples 24: CPU 84 to 100 % (before the run 3 %), ready queue median 9, available memory at least 11820 MB, free disk 218 GB, gates 3, gates that ended 3
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 0
+  /: first answer 488.2 ms; over 1 s 9 [asked at 40 to 41.5 s: 4 answers, 1384 to 2696 ms; 225.5 to 227.5 s: 5 answers, 1191 to 3147 ms]
+  /api/projects: first answer 40411.7 ms; over 1 s 89 [asked at 0 to 41.5 s: 84 answers, 1385 to 40412 ms; 225.5 to 227.5 s: 5 answers, 1192 to 3148 ms]
+  /api/all: first answer 40418 ms; over 1 s 89 [asked at 0 to 41.5 s: 84 answers, 1391 to 40418 ms; 225.5 to 227.5 s: 5 answers, 1197 to 3153 ms]
+  queue move 3569 ms; accepted answers 5223 ms (woken true, telling false), 5048 ms (woken true, telling false)
+
+A4 (side A), started 22:43:38Z
+  samples 24: CPU 98 to 100 % (before the run 4 %), ready queue median 11, available memory at least 11709 MB, free disk 218 GB, gates 3, gates that ended 0
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 0
+  /: first answer 469.5 ms; over 1 s 9 [asked at 40 to 41 s: 3 answers, 1453 to 2338 ms; 225.5 to 228 s: 6 answers, 1231 to 3682 ms]
+  /api/projects: first answer 40230.7 ms; over 1 s 89 [asked at 0 to 41 s: 83 answers, 1455 to 40231 ms; 225.5 to 228 s: 6 answers, 1232 to 3683 ms]
+  /api/all: first answer 40237.4 ms; over 1 s 89 [asked at 0 to 41 s: 83 answers, 1459 to 40237 ms; 225.5 to 228 s: 6 answers, 1235 to 3687 ms]
+  queue move 4141 ms; accepted answers 8259 ms (woken true, telling false), 5100 ms (woken true, telling false)
+
+B4 (side B), started 22:50:42Z
+  samples 24: CPU 92 to 100 % (before the run 5 %), ready queue median 9, available memory at least 11565 MB, free disk 218 GB, gates 3, gates that ended 3
+  answers / 720, /api/projects 720, /api/all 720; not 200: 0
+  answers that say a project is on its first read: 156, the last asked at 38.5 s
+  /: first answer 553.9 ms; over 1 s 0
+  /api/projects: first answer 555.7 ms; over 1 s 0
+  /api/all: first answer 556.5 ms; over 1 s 0
+  queue move 4395 ms; accepted answers 2609 ms (woken false, telling true), 2605 ms (woken false, telling true)
+
+Steps of the accepted answers alone (ms)
+  A record: median 1879 of 8 (1621 to 3696): 1879, 2207, 2007, 1873, 2000, 1621, 3696, 1629
+  A wake: median 3301 of 8 (3147 to 4529): 3475, 3301, 3182, 3147, 3201, 3416, 4529, 3458
+  B record: median 2007 of 8 (889 to 2943): 2526, 2018, 2943, 2075, 2007, 889, 1814, 1661
+  B wake: median 3196 of 8 (2904 to 3513): 3513, 3298, 3378, 3251, 2963, 3196, 2968, 2904

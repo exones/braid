@@ -387,6 +387,17 @@ test("Queue on a Held card keeps a place it holds, and moves to the place a drop
   assert.deepEqual([p.queueOf(), heldNow(p)], [["0004", "0003"], []]);
 });
 
+test("Queue and To backlog on a Held card change nothing while a remembered 'no such thread' may hide the coordinator they would tell (0097/D)", async () => {
+  const p = programme();
+  hold(p.w.root, "0004");
+  const hidden = { ...snapshot(), coordinators: new Map(), idleCoordinators: new Map(), remembered: new Set(["0004"]) };
+  for (const name of ["queue", "backlog"]) {
+    const act = Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh }, { t3: p.run, snapshot: () => hidden })[name];
+    await assert.rejects(act({ id: "0004", release: true }, boardData), /nothing was released.*every thread of 0004 .*after the next refresh/, name);
+    assert.deepEqual([p.queueOf(), heldNow(p)], [[], ["0004"]], name);
+  }
+});
+
 test("To backlog on a started held braid: Backlog, no hold, out of the line, its threads told not to resume (0170/D)", async () => {
   const p = programme();
   Q.queueCommand(p.w.root, ["4"], p.opts);

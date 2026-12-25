@@ -2,7 +2,7 @@
 // without an answer, with words on the button and no confirmation. Acknowledge is for an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
+import { goneLine, mayPress, sendKey, sentWord, type Closed, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { dropSend, submit, useSends } from "./sends.ts";
 
@@ -54,7 +54,7 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
     <div ref={line} role={at === "failed" ? "alert" : "status"} className={`mt-1.5 basis-full break-words rounded-md border-l-[3px] px-2 py-1 text-left text-[12.5px] font-normal ${tone}`}>
       {at === "sending" && <>Sending “{send.label}”…</>}
       {at === "still" && <>Sending “{send.label}”… still sending (the record is being written)</>}
-      {at === "sent" && <>✓ {send.label} — sent{send.note !== null && <span className="block">{send.note}</span>}</>}
+      {at === "sent" && <>✓ {send.label} — {sentWord(send)}{send.note !== null && <span className="block">{send.note}</span>}</>}
       {at === "closed" && <>{send.note}</>}
       {at === "failed" && <>Not sent: {send.note}</>}
       {at === "unconfirmed" && <>“{send.label}” isn't confirmed: the record doesn't show it. Press again if it is still wanted.</>}
