@@ -11,7 +11,8 @@
 ## Validation
 
 - Tests alone first ([red run](https://github.com/exones/braid/actions/runs/51796155990/job/160128584181), head `4e4165f7`): Ubuntu ran 3115 tests, 4 failed, and they are the four new ones in `test/board-wake-delivery.test.ts`.
-- The fix's CI run is on the PR; it was not finished when this report was written.
+- The [run at `ab98b1f1`](https://github.com/exones/braid/actions/runs/51799330135/job/160138609024) was red on Ubuntu: 3116 tests, 3 failed. All three were faults of the tests: two new ones made a hold with `by: "user"`, which the hold reader drops, so the braid was never held; `test/board-notices.test.ts` still demanded silence towards the PM. The product code did not change for them.
+- The CI run of those test fixes was not finished when this report was written.
 
 ## Docs
 
@@ -43,6 +44,6 @@ Needs the user: none
 
 ## Assumed or not checked
 
-- assumed: with the fix the type check and the full suite pass on Windows and Ubuntu; nothing was run locally, and CI was not finished.
-- assumed: the Windows job of the test-only run fails the same way; it was still running and the fix's push may cancel it.
+- assumed: the full suite passes on Windows and Ubuntu at the final head; nothing was run locally, and that run was not finished.
+- not seen: the Windows job of the test-only run; it was still running when the fix was pushed.
 - assumed: the page shows the new text as written; no board was run.

@@ -13,7 +13,7 @@ const Rec: any = await load("../../dist/braids/requests.js");
 const Board: any = await load("../../dist/commands/board.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 const { setPause }: any = await load("../../dist/braids/pauses.js");
-const { waker }: any = await load("../../dist/board/wake.js");
+const { pausedNow, waker }: any = await load("../../dist/board/wake.js");
 const { rowOf }: any = await load("../../dist/board/record.js");
 const { decidedOf }: any = await load("../../dist/board/questions.js");
 
@@ -264,7 +264,7 @@ test("the PM's own question about a braid with strands reaches its coordinator: 
 // 0199: a hold keeps the held braid's own agents still; the PM hears the user's answer whatever is held or paused.
 
 const COORD = "braid-coordinator-3333";
-const HOLD = { provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", reason: "hold", words: "wait", by: "user" };
+const HOLD = { provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", reason: "hold", words: "wait", by: "pm", who: "user" };
 
 /** `setup` with braid 0001 started by a coordinator, so the PM's own request about it has a follower. */
 function held0001() {
@@ -277,6 +277,7 @@ test("the PM's own request answered from the page on a held braid, or under Hold
   for (const more of [{}, { all: new Date().toISOString() }]) {
     const f = held0001();
     f.hold(more);
+    assert.equal(await pausedNow(f.w.root, { id: "0001" }), true, "the hold is one the board reads");
     const code = f.pmAsk();
     await f.press({ handle: code, text: "Go on." });
     assert.deepEqual(f.threads(), [PM]);
