@@ -41,6 +41,12 @@ Mockups first (`ui`): the Working lane with places and dragging, and "N at work,
 
 - Moving a braid back to the queue by itself. A ranked list of programmes, aging and a maximum wait. Any write to holds.
 
+## Plan
+
+1. Mockups (`mockups/`, this run): the page, screenshots and open choices; stop for the user's approval.
+2. After approval: merge the braid branch with 0135/J in it, list every reader of `queue`, then confirm the taken mark's form.
+3. Build the plan file's mark, the order in both lanes and the count; tests as the Completion boxes say.
+
 ## Completion
 
 - [ ] A braid keeps its place when it is taken and gets it back when it returns to the queue; a drag in either lane changes only the order
