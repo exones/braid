@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "live check of #808 (0135/C), then the user merges; install main when CI is green; five questions with the user"
+next: "the user merges #812 (0200), then one install; #808 fixes the count of places and takes main in; six questions"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1380,3 +1380,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 15:09: the write-up on messages is done (the PM's local artifacts, lean-messages-2026-12-25.md): 43% of coordinators' messages to a PM ask nothing (33 to 53%); the braid skill itself asks for the line after a merge; PM to coordinator costs more than the other way; steps 1 to 4 save about 5 to 9%. Asked the user how far, and about the other programme's hourly check. Skills are installed for all projects at once, so a trial in one programme runs by the PM's word to its coordinators, the skill change follows.
 - 2026-12-25 15:58: #808 (0135/C, early) handed over at 6b20884d, CI green (spicy-banana-ck5p); live check started. With the user: 0135/J's merge into its braid branch (grumpy-monkey-9cir), 0135/K's mockups (busy-bridge-fso6, A changes D0180.8), 0201's plan (jolly-bridge-2utn), fewer messages (windy-helmet-6f0d), the other programme's hourly check (fancy-rabbit-7j4r). 0101 not taken on the pace tick: 0199, 0200 and 0135 hold the places, forecast 167%. Main's Windows CI on 95c5ccbe still runs; install after it.
 - 2026-12-25 16:10: 0200's #812 at d5ec6f5d ready (hungry-table-nhlx), forwarded with a recommendation to merge, not checked live. It conflicts with #808 in App.tsx only; the PM's order: #812 first, because it is ready and #808's live check still runs, then #808 takes main in. Main's CI on 95c5ccbe is green: install it together with #812 in one go (#812's head holds that main, so its tree is proven).
+- 2026-12-25 16:15: live check of #808 at 6b20884d: PASS as measuring only (migration 3 to 4, the way back, speed and forecast by hand, the panel, two real readings from T3 in under 3 s). Found: 21 places counted as taken, 12 without work today, and "Read again" shows the old reading for up to 30 s. The PM answered spicy-banana-ck5p with B: both fixed in #808 before main, because it takes #812 in and runs CI again anyway. Rule by the PM: a place is held while an agent works or there was a sign of work in the last 24 hours.
