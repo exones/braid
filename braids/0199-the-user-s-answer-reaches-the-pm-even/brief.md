@@ -41,16 +41,16 @@ Expected size: about 30 lines of code and 100 of tests.
 
 ## Completion
 
-- [ ] The user's answer or dismissal reaches the PM's thread at once while the braid, its programme or everything is on hold or paused, for the PM's own request and for one it forwarded, from the page and from a refresh
+- [x] The user's answer or dismissal reaches the PM's thread at once while the braid, its programme or everything is on hold or paused, for the PM's own request and for one it forwarded, from the page and from a refresh
   Proof: tests for each, red without the change.
-- [ ] The held braid's coordinator, also as the follower of the PM's own request, still hears it only when the hold ends, once
+- [x] The held braid's coordinator, also as the follower of the PM's own request, still hears it only when the hold ends, once
   Proof: the tests of today, unchanged in what they demand of the coordinator, and one for the follower.
-- [ ] An answer recorded as held for the PM by an older board goes once at the next refresh
+- [x] An answer recorded as held for the PM by an older board goes once at the next refresh
   Proof: a test on a record like the one of 2026-12-25.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
-  Proof: the run's link.
+- [x] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
+  Proof: the run's link. Green at `cfa8e5a3`, only `braids/` changed after it: https://github.com/exones/braid/actions/runs/51804539041
 - [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
