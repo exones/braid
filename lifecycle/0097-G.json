@@ -1,0 +1,11 @@
+{
+  "id": "0097/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-25T09:06:13.314Z",
+      "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+      "branch": "braid/0097/G-braid-clean-says-what-it-is-doing-and"
+    }
+  ]
+}
