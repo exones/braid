@@ -15,6 +15,11 @@ const KIND_OF = {
   "room-free": "move",
   "no-reading": "unreadable",
   asked: "unreadable",
+  // 0135/J: a launch or a take that found no place, a worker launch that took one, a take past the places, a PM told that a place is free.
+  refused: "queued",
+  launched: "granted",
+  given: "granted",
+  told: "reserved",
 } as const satisfies Record<string, (typeof PACE_KINDS)[number]>;
 
 export type PaceEvent = keyof typeof KIND_OF;
@@ -37,6 +42,10 @@ export interface PaceRow {
   readonly usedAfter?: number | null;
   /** How long an asking took. */
   readonly waitMs?: number | null;
+  /** Of a refusal, a start or a message: the project, the item (`0135`, `0135/J`) and what asked (`worker`, `take`). */
+  readonly project?: string | null;
+  readonly item?: string | null;
+  readonly role?: string | null;
 }
 
 /** Writes the rows when tracing is on; nothing otherwise. Returns whether tracing was on. */
@@ -57,12 +66,13 @@ export function logPace(rows: readonly PaceRow[], home: string = braidHome()): b
     const db = openTrace(config.path);
     try {
       const insert = db.prepare(
-        "INSERT INTO pace_decisions (at, provider, kind, event, why, window, slots_before, slots_after, in_use, speed_low, speed_high, forecast_low, forecast_high, used_before, used_after, wait_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO pace_decisions (at, provider, kind, event, why, window, slots_before, slots_after, in_use, speed_low, speed_high, forecast_low, forecast_high, used_before, used_after, wait_ms, project, braid, strand, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       );
       db.exec("BEGIN IMMEDIATE");
       try {
         for (const r of rows) {
-          insert.run(r.at, r.provider, KIND_OF[r.event], r.event, r.why ?? null, r.window ?? null, r.placesBefore ?? null, r.placesAfter ?? null, r.taken ?? null, r.speedLow ?? null, r.speedHigh ?? null, r.forecastLow ?? null, r.forecastHigh ?? null, r.usedBefore ?? null, r.usedAfter ?? null, r.waitMs ?? null);
+          const [braid = null, strand = null] = r.item?.split("/") ?? [];
+          insert.run(r.at, r.provider, KIND_OF[r.event], r.event, r.why ?? null, r.window ?? null, r.placesBefore ?? null, r.placesAfter ?? null, r.taken ?? null, r.speedLow ?? null, r.speedHigh ?? null, r.forecastLow ?? null, r.forecastHigh ?? null, r.usedBefore ?? null, r.usedAfter ?? null, r.waitMs ?? null, r.project ?? null, braid, strand, r.role ?? null);
         }
         db.exec("COMMIT");
       } catch (error) {
@@ -97,7 +107,8 @@ export interface LoggedRow {
   readonly usedBefore: number | null;
   readonly usedAfter: number | null;
   readonly waitMs: number | null;
-  /** Of an old row: the launch's item and role. */
+  /** Of a launch, a take or a message (and an old row's launch): the item, its project and what asked. */
+  readonly project: string | null;
   readonly braid: string | null;
   readonly strand: string | null;
   readonly role: string | null;
@@ -119,7 +130,7 @@ export function readPaceLog(since: number, home: string = braidHome(), readOnly 
   try {
     const rows = db
       .prepare(
-        "SELECT at, provider, COALESCE(event, kind) AS event, why, window, slots_before AS placesBefore, slots_after AS placesAfter, in_use AS taken, speed_low AS speedLow, speed_high AS speedHigh, forecast_low AS forecastLow, forecast_high AS forecastHigh, used_before AS usedBefore, used_after AS usedAfter, wait_ms AS waitMs, braid, strand, role, event IS NULL AS old FROM pace_decisions WHERE at >= ? ORDER BY at, id",
+        "SELECT at, provider, COALESCE(event, kind) AS event, why, window, slots_before AS placesBefore, slots_after AS placesAfter, in_use AS taken, speed_low AS speedLow, speed_high AS speedHigh, forecast_low AS forecastLow, forecast_high AS forecastHigh, used_before AS usedBefore, used_after AS usedAfter, wait_ms AS waitMs, project, braid, strand, role, event IS NULL AS old FROM pace_decisions WHERE at >= ? ORDER BY at, id",
       )
       .all(since) as unknown as (Omit<LoggedRow, "old"> & { old: number })[];
     return rows.map((r) => ({ ...r, old: r.old === 1 }));

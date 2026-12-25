@@ -25,7 +25,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("pace-ui-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export * from ${src("App.tsx")}; export * from ${src("Lanes.tsx")}; export * from ${src("Limits.tsx")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export * from ${src("App.tsx")}; export * from ${src("Lanes.tsx")}; export * from ${src("Limits.tsx")}; export { MODE_WORDS, queuedNotes } from ${src("../../src/board/pace-view.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -99,4 +99,14 @@ test("a long path in a provider's reason breaks instead of widening the phone's 
 test("a programme card shows the braids waiting for the PM", () => {
   assert.match(text(wrap(h(app.ProgrammeWaits, { p: { queued: 2 } }))), /^ *2 braids waiting for the PM *$/);
   assert.equal(wrap(h(app.ProgrammeWaits, { p: { queued: 0 } })), "");
+});
+
+test("the panel says what the mode does, and the Queued lane why nothing new starts (0135/J)", () => {
+  assert.equal(app.MODE_WORDS.shadow, "Only measuring: nothing waits today.");
+  assert.equal(app.MODE_WORDS.on, "A new story or strand starts only when a place is free.");
+  const notes = (mode: string) => app.queuedNotes(view(mode).pace, false);
+  assert.deepEqual(notes("shadow"), []);
+  assert.deepEqual(notes("on"), ["Nothing new starts: 3 at work, 2 places. The next free place goes to 0035."]);
+  const lane = wrap(h(app.QueuedLane, { cards: [], all: [], braids: [], notes: notes("on"), render: () => null }));
+  assert.match(text(lane), /Nothing new starts: 3 at work, 2 places\./);
 });

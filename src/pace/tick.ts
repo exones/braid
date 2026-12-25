@@ -2,7 +2,8 @@
 // read of its windows, count the places taken over the served projects, run the rule once, write `pace.json` and the decision log,
 // and ask T3 for a new reading when the last one is old (never waiting for it). A board that holds a provider's lease also writes
 // the machine thresholds' seed once (src/braids/machine-limits.ts), never from an empty project list and never while a project
-// can't be read. With the mode `off` it does nothing but the seed. It never starts, stops or holds an agent, and no launch reads it.
+// can't be read. With the mode `off` it does nothing but the seed; with `on` it also gives the free places their turns (gate.ts).
+// It never starts, stops or holds an agent.
 import { join } from "node:path";
 import type { Good } from "../board/feed.js";
 import type { LimitsView } from "../board/limits.js";
@@ -12,6 +13,7 @@ import { ensureMachineLimits, readMachineLimits, unreadableNote } from "../braid
 import { loadReviews } from "../braids/reviews.js";
 import { logTimes } from "../braids/stale.js";
 import { braidHome } from "../notify/config.js";
+import { COUNT_STALE_MS, liveClaims, takenNow, turnsAfter, type Waiter } from "./gate.js";
 import { logPace, type PaceRow } from "./log.js";
 import { addSpan, decide, middle, shareOf, type TakenPlace } from "./places.js";
 import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, type PacedWindow, type PaceReading } from "./read.js";
@@ -32,16 +34,15 @@ export interface PaceTickOptions {
   readonly caches?: string;
   /** Every project the board serves now, also one with no snapshot yet; absent: the ones given. */
   readonly served?: readonly { readonly name: string }[];
+  /** The braids that wait for a place in the programmes' lines; asked for only with the mode `on`. */
+  readonly waiters?: (projects: readonly PaceProject[]) => readonly Waiter[];
   /** Asks T3 for a new reading; absent: never asked. */
   readonly refresh?: Refresher;
   /** Where a failure is told (the board's standard error). */
   readonly warn?: (line: string, once?: string) => void;
 }
 
-/** A snapshot older than this doesn't count, and the time between two counts further apart belongs to neither. */
-export const COUNT_STALE_MS = 5 * 60_000;
-
-/** The places taken over the projects, each story or strand once, the started items that are quiet, and the projects that couldn't be counted. */
+/** The places taken over the projects, each story or strand once, the started items that are quiet, and the projects that couldn't be counted (a snapshot older than `COUNT_STALE_MS` isn't). */
 export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number): { readonly taken: CountedItem[]; readonly quiet: CountedItem[]; readonly unread: string[] } {
   const items = new Map<string, CountedItem>();
   const counted = new Set<string>();
@@ -102,9 +103,11 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
   const rows: PaceRow[] = [];
   let ask: string[] = [];
   try {
-    if (readPace(home).mode === "off") {
+    const { mode } = readPace(home);
+    if (mode === "off") {
       return;
     }
+    const waiters = mode === "on" ? (opts.waiters?.(projects) ?? []) : [];
     const { taken, quiet, unread } = countPlaces(projects, opts.served ?? [], now);
     const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
     const workers = workerProviders(lines);
@@ -119,7 +122,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
         const mine = (items: readonly CountedItem[]): TakenPlace[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
-        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id) }, pace.settings, at);
+        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null }, pace.settings, at);
         providers[id] = next.state;
         rows.push(...next.rows);
         if (pace.settings.refresh && old(reading, now) && mayAsk(was.asked, "board", now)) {
@@ -150,6 +153,8 @@ interface StepInput {
   /** The provider runs workers in one of the projects. */
   readonly runs: boolean;
   readonly paused: boolean;
+  /** Who waits for a place; null: nothing waits (the mode isn't `on`). */
+  readonly waiters: readonly Waiter[] | null;
 }
 
 /** One provider's step: what is kept of its windows, its places, and the rows of the log. Pure. */
@@ -206,8 +211,11 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   } else if (noted === "no-reading" && input.reading.fresh) {
     noted = null;
   }
+  // A launch's place is its own until the count shows it.
+  const claims = input.waiters === null ? [] : liveClaims(was, now).filter((c) => !input.taken.some((t) => t.project === c.project && t.id === c.id));
+  const line = input.waiters === null ? { turns: [], next: null } : turnsAfter(was.turns, { places: made.places, taken: takenNow({ taken: input.taken, claims }, now), waiters: input.waiters, stay: input.paused || input.unread.length > 0 }, at);
   return {
-    state: { places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
+    state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
     rows,
   };
 }

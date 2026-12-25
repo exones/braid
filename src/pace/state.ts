@@ -55,6 +55,26 @@ export interface PlacesChange {
   readonly why: Verdict;
 }
 
+/** A place a launch took that the board's count doesn't show yet (0135/J, src/pace/gate.ts). */
+export interface Claim extends TakenPlace {
+  /** ISO. */
+  readonly at: string;
+}
+
+/** A programme whose turn a free place is (0135/J): only it is told, and the place is kept for it for a while. */
+export interface Turn {
+  /** The served project's name. */
+  readonly project: string;
+  readonly programme: string;
+  readonly braid: string;
+  /** The braid had started before. */
+  readonly started: boolean;
+  /** `new`: its PM isn't told yet; `told`; `taken`: its PM took the braid from the line, its launch comes. */
+  readonly state: "new" | "told" | "taken";
+  /** Since when it is in that state (ISO). */
+  readonly at: string;
+}
+
 export interface ProviderState {
   /** Null until the first count. */
   readonly places: number | null;
@@ -67,6 +87,10 @@ export interface ProviderState {
   readonly takenAt: string | null;
   /** The projects the last count couldn't read: with one, `taken` may be low. */
   readonly unread: readonly string[];
+  readonly claims: readonly Claim[];
+  readonly turns: readonly Turn[];
+  /** The waiting braid the next free place goes to; null when none waits. */
+  readonly next: TakenPlace | null;
   /** When every place was taken, over the last 24 hours. */
   readonly full: readonly Span[];
   /** What was read of each window. */
@@ -76,7 +100,7 @@ export interface ProviderState {
   readonly noted: Verdict | null;
 }
 
-export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
+export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], claims: [], turns: [], next: null, full: [], windows: {}, asked: null, noted: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -140,6 +164,15 @@ function placeOf(raw: unknown): TakenPlace | null {
   return o !== null && typeof o.project === "string" && typeof o.id === "string" ? { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true } : {}) } : null;
 }
 
+function turnOf(raw: unknown): Turn[] {
+  const o = obj(raw);
+  const at = time(o?.at);
+  const state = (["new", "told", "taken"] as const).find((s) => s === o?.state);
+  return o === null || at === null || state === undefined || typeof o.project !== "string" || typeof o.programme !== "string" || typeof o.braid !== "string"
+    ? []
+    : [{ project: o.project, programme: o.programme, braid: o.braid, started: o.started === true, state, at }];
+}
+
 function providerOf(raw: unknown): ProviderState {
   const o = obj(raw) ?? {};
   return {
@@ -149,6 +182,13 @@ function providerOf(raw: unknown): ProviderState {
     quiet: list(o.quiet).flatMap((t) => placeOf(t) ?? []),
     takenAt: time(o.takenAt),
     unread: list(o.unread).filter((p) => typeof p === "string"),
+    claims: list(o.claims).flatMap((c) => {
+      const place = placeOf(c);
+      const at = time(obj(c)?.at);
+      return place === null || at === null ? [] : [{ ...place, at }];
+    }),
+    turns: list(o.turns).flatMap(turnOf),
+    next: placeOf(o.next),
     full: (list(o.full) as Span[]).filter((s) => Array.isArray(s) && s.length === 2 && s.every(finite) && s[0] <= s[1]),
     windows: Object.fromEntries(
       Object.entries(obj(o.windows) ?? {}).flatMap(([id, m]) => {

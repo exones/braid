@@ -1,12 +1,12 @@
 // `braid launch <id> --role worker|review|research`: what a coordinator does before `delegate_task`, in one call: the limits check
 // for the role's model, a worker's branch (no worktree), and the `delegate_task` input printed as JSON. With `--child <thread id>` it
 // records the child `delegate_task` returned. It prints and launches nothing through T3: it only asks `t3` for its version (0100/D).
-import { finished } from "../braids/brief.js";
+import { finished, statusWord } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
 import { gitSync } from "../braids/gitio.js";
 import { liftQueue } from "../braids/requests.js";
-import { lineRefusal, unqueueOnStart } from "./queue.js";
+import { lineOf, lineRefusal, pmWaitCommand, unqueueOnStart } from "./queue.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
@@ -24,10 +24,14 @@ import { itemId, recordChild } from "./requests.js";
 import { t3Note, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
+import { claimPlace, noPlaceWords, projectName, releaseClaim, uncheckedWords, type Ask } from "../pace/gate.js";
+import { workedLately } from "../pace/taken.js";
+import { loadLifecycle } from "../braids/lifecycle.js";
+import { logTimes } from "../braids/stale.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
-const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] [--decision <text>] [--time-box <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
+const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--over-places] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] [--decision <text>] [--time-box <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
 /** The role's key in BRAID.md `models`, its `delegate_task` role, isolation, title role and skill. */
 const ROLES = {
@@ -42,6 +46,9 @@ const ROLES = {
 export const FAST_LANE_CAP = 3;
 /** The sprinter reads the braid skill's fast-lane reference by skill, not by a repository path that other projects lack. */
 const FAST_REFERENCE = "the braid skill's fast-lane reference (references/fast-lane.md in the braid skill folder)";
+
+/** A worker's launch with no free place (0135/J). */
+export const NO_PLACE_EXIT = 4;
 
 export interface LaunchOptions {
   /** The provider caches folder, as `braid limits` reads it. */
@@ -76,6 +83,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     decision: { type: "string" },
     "time-box": { type: "string" },
     child: { type: "string" },
+    "over-places": { type: "boolean" },
   });
   const role = str(values, "role");
   if (role !== undefined && !Object.hasOwn(ROLES, role)) {
@@ -83,6 +91,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   }
   if (positionals.length !== 1 || role === undefined) {
     throw new UsageError(USAGE);
+  }
+  const over = values["over-places"] === true;
+  if (over && role !== "worker") {
+    throw new UsageError(`--over-places goes with --role worker: no other role waits for a place\n${USAGE}`);
   }
   const r = ROLES[role as ChildRole];
   const child = str(values, "child");
@@ -154,7 +166,38 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
     requireAnswered(w.github);
     const t = target(w, letter);
-    const b = startBranch(root, w, t, id, letter, false, thread);
+    // The place comes before the branch, so a refusal leaves nothing behind. An item that isn't ready gets `startBranch`'s own words.
+    const own = w.refs.some((x) => x.number === number && x.letter === letter);
+    const gate = { now: (opts.now ?? (() => new Date()))(), ...(opts.home === undefined ? {} : { home: opts.home }) };
+    const cards = w.card.strands.length > 0 ? w.card.strands : [w.card];
+    const ask: Ask = {
+      provider: model.instanceId,
+      project: projectName(root, opts.home),
+      item: id,
+      programme: programmeOf(root, number),
+      started: (statusWord(w.card.status) ?? w.card.status) === "Working" || w.card.done > 0,
+      finished: new Set(cards.filter((c) => c.lane === "Done").map((c) => c.id)),
+    };
+    if (own || t.why === null) {
+      const records = loadReviews(root);
+      const card = cards.find((c) => c.id === id);
+      const had = card?.pr?.state === "open" || records.some((x) => x.id === id && childRole(x) === "worker");
+      const runs = records.filter((x) => x.id === id && ["worker", "review"].includes(childRole(x))).flatMap((x) => w.t3.lastRuns?.get(x.thread) ?? []);
+      // A quiet item holds no place, so it waits like a new one (0135/L).
+      const again = had && (card?.running === true || workedLately(w.braid, id, { records, life: loadLifecycle(root), now: gate.now.getTime(), logged: (item) => logTimes(root, item) }, runs));
+      const place = claimPlace(ask, over ? "over-places" : again ? "relaunch" : null, gate);
+      if (place.kind === "none" && !over && !again) {
+        return { stdout: "", stderr: `${warning}${noPlaceWords(ask, place)}. Nothing launched.\n${backInLine(root, number, opts)}`, code: NO_PLACE_EXIT };
+      }
+      warning += place.kind === "unknown" ? uncheckedWords(ask.provider, place.why) : place.kind === "none" ? `${noPlaceWords(ask, place)}; launched all the same (${over ? "--over-places" : "it had its place before"})\n` : "";
+    }
+    let b;
+    try {
+      b = startBranch(root, w, t, id, letter, false, thread);
+    } catch (error) {
+      releaseClaim(ask, gate);
+      throw error;
+    }
     warning += t3Note(w.t3);
     const sha = b.commit.slice(0, 8);
     task = [
@@ -207,6 +250,18 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // researcher's leaves the line alone, so the current step's review runs while the braid keeps its place (0171, decision 4).
   const unqueued = role === "worker" || role === "sprinter" ? unqueueOnStart(root, number) : "";
   return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueued}`, code: 0 };
+}
+
+/** Puts a braid refused for want of a place in its programme's line, as `braid wait --for pm` does; what it says of that. */
+function backInLine(root: string, number: string, opts: LaunchOptions): string {
+  try {
+    if (lineOf(root, number) === null) {
+      pmWaitCommand(root, [number, "a free place", "--for", "pm"], { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.gh === undefined ? {} : { gh: opts.gh }) });
+    }
+    return `${number} waits in its programme's line; its PM is told when a place is free.\n`;
+  } catch (error) {
+    return `${number} is in no line, so nobody is told when a place is free: launch it again later, or with --over-places when the user asked for it by name (${error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error)}).\n`;
+  }
 }
 
 /** Lifts braid `number`'s open queue for a launch; what it lifted, or why it couldn't, as a line for standard error. */

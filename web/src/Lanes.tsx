@@ -498,7 +498,7 @@ const joinsWords = (joining: readonly TaggedCard[]): string | null => {
  * The Queued lane's body (0162, 0180/B): one heading per line, numbered from the real places; the braids held on their own folded
  * under it; nothing of another lane as a stub. A Planned braid whose programme has no line here can be dropped anywhere in the lane.
  */
-export function QueuedLane({ cards, all, braids, render }: { cards: readonly LineCard[]; all: readonly LineCard[]; braids: readonly TaggedCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
+export function QueuedLane({ cards, all, braids, notes = [], render }: { cards: readonly LineCard[]; all: readonly LineCard[]; braids: readonly TaggedCard[]; /** Why nothing new starts (`queuedNotes`). */ notes?: readonly string[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
   const refresh = useContext(RefreshContext);
   const scope = useContext(GroupContext);
   const { drag, set } = useContext(DragContext);
@@ -529,6 +529,7 @@ export function QueuedLane({ cards, all, braids, render }: { cards: readonly Lin
       }}
       className={`-m-1 min-h-24 rounded-lg p-1 ${over ? DROP_RING : fresh ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}
     >
+      {notes.map((n) => <p key={n} data-queued-note className="mx-1 mb-2 text-[12.5px] text-slate-600">{n}</p>)}
       {lines.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
       {lines.map((l) => {
         const folded = scope.heads !== "none" && isFolded(l.key);
