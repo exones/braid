@@ -109,7 +109,6 @@ rows:
   - P96 | 0200 | A programme's hold shows on its card, not above the board | planned
   - P97 | 0201 | The usage figures can be trusted | backlog
 queue:
-  - 0199 2026-12-25T13:28:54.648Z
   - 0200 2026-12-25T13:41:44.040Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
