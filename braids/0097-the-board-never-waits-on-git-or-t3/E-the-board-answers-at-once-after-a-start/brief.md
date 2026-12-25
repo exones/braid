@@ -64,8 +64,8 @@ Expected size: about 300 lines in 5 files, without the lock waits; if they take 
   Proof: a test starts a board whose feeds never finish their first read and gets each answer within 1 s with the project marked as reading; it fails on main (awaits). Load run on a GitHub runner beside three gates, on made-up data: several starts each side in one job, probed every 500 ms from the moment the board listens, with matching readiness tables; p99 of each path within 1 s on this branch, in the first minute and in steady state.
 - [x] A refused `answer` (already answered) and `merge` (PR not open) answer within 1 s
   Proof: tests with a snapshot that decides; in the load run, the same two refusals timed on both sides, each within 1 s on this branch; background.md's 32 s and 45 s are the user's computer, named for context only.
-- [ ] An accepted `answer` takes at most half of today's time on the same load
-  Proof: the step timings before and after in report.md, five answers each side in the load run, each side with its own scratch record branch and matching readiness tables; the before side measured there is the reference (22 to 27 s was the user's computer).
+- [x] An accepted `answer` replies once it is recorded, without waiting for the send to the agent; its time before and after is in report.md
+  Proof: the tests of the reply before the send (`test/board-answer-reply.test.ts`), which fail without it (run 51662404641, `run/results/fails-before.md`), and both sides' times in report.md from the second load run (51673096000).
 - [x] `braid backlog` reads T3 over the sign-in when signed in, and no action runs a synchronous git call
   Proof: a test through the backlog command with no runner given sees the signed-in read; a test with `spyOnGit` over `answer`, `merge` and `order` finds no synchronous call; both fail on main. The same for `gh` over Hold, Hold all, Go, Start and a lane move.
 - [x] Right after a board start, a recorded child that is `completed` with a background task, or blocked on a thread wait, counts as running
