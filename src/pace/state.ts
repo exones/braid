@@ -1,5 +1,5 @@
 // The pace's per-machine state (0135/A, 0135/C): `~/.braid/pace.json`. The mode (`off`, `shadow`, `on`; `shadow` by default), the
-// settings, and per provider account the number of places, its last change, what takes the places, what was read of its windows and
+// settings, and per provider account the number of places, its last change, what takes the places and what is quiet, what was read of its windows and
 // the last time braid asked T3 for a reading. Written like the other per-machine files: under a lock next to it, re-read, a
 // temporary file renamed over it. A file braid can't read (corrupt, a newer version) is reported and never rewritten.
 // A file of the slots' time (0135/A) loads with its mode; its other keys mean something else (its `aim` was points below the
@@ -61,6 +61,8 @@ export interface ProviderState {
   readonly change: PlacesChange | null;
   /** What takes the places, at the last count. */
   readonly taken: readonly TakenPlace[];
+  /** The started items that take none at the last count: no agent and no sign of work for a day (0135/L). */
+  readonly quiet: readonly TakenPlace[];
   /** When they were last counted (ISO); null when never. */
   readonly takenAt: string | null;
   /** The projects the last count couldn't read: with one, `taken` may be low. */
@@ -74,7 +76,7 @@ export interface ProviderState {
   readonly noted: Verdict | null;
 }
 
-export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
+export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -133,15 +135,18 @@ function changeOf(raw: unknown): PlacesChange | null {
   return o === null || at === null || !finite(o.to) ? null : { at, from: finite(o.from) ? o.from : null, to: o.to, why: verdict(o.why) ?? "start" };
 }
 
+function placeOf(raw: unknown): TakenPlace | null {
+  const o = obj(raw);
+  return o !== null && typeof o.project === "string" && typeof o.id === "string" ? { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true } : {}) } : null;
+}
+
 function providerOf(raw: unknown): ProviderState {
   const o = obj(raw) ?? {};
   return {
     places: finite(o.places) && Number.isInteger(o.places) && o.places >= 1 ? o.places : null,
     change: changeOf(o.change),
-    taken: list(o.taken).flatMap((t) => {
-      const x = obj(t);
-      return x !== null && typeof x.project === "string" && typeof x.id === "string" ? [{ project: x.project, id: x.id }] : [];
-    }),
+    taken: list(o.taken).flatMap((t) => placeOf(t) ?? []),
+    quiet: list(o.quiet).flatMap((t) => placeOf(t) ?? []),
     takenAt: time(o.takenAt),
     unread: list(o.unread).filter((p) => typeof p === "string"),
     full: (list(o.full) as Span[]).filter((s) => Array.isArray(s) && s.length === 2 && s.every(finite) && s[0] <= s[1]),

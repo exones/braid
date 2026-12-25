@@ -8,6 +8,8 @@ export interface TakenPlace {
   readonly project: string;
   /** `0135/C`, or `0033` for a story. */
   readonly id: string;
+  /** Counted because a sign of its last work couldn't be read (0135/L). */
+  readonly unchecked?: true;
 }
 
 export interface PlaceRule {
