@@ -37,7 +37,7 @@ import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
 import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
-import { working, type T3Runner } from "./t3.js";
+import { sureOf, working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
 
 /** How long the board counts the replies after its sends; a target without its `Paused:` line by then is no answer. */
@@ -500,7 +500,7 @@ ${c.pause.provider ?? ""}`;
         const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
         const w = overWindow(reading);
         const records = s.good.braids
-          .filter((b) => !isDone(s, b) && !held.has(b.number))
+          .filter((b) => !isDone(s, b) && !held.has(b.number) && sureOf(s.good.t3, s.project.root, b.number))
           .flatMap((b): Pause[] => {
             const targets = targetsOf(b.number, provider, s.good.t3, s.project.folder());
             if (targets.length === 0) {
@@ -678,7 +678,7 @@ ${c.pause.provider ?? ""}`;
    * braid's working threads on every provider and its coordinator even when idle, and its PM, told but not counted. The thread that
    * recorded the hold is left alone. Signed in, the working threads are stopped first; signed out, they get the texts only. Each gets
    * its hold text through the seam and the `Held:` replies are counted as a pause's; each PM gets one text for its braids. While T3
-   * isn't read (down, or the read failed) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh.
+   * isn't read (down, the read failed, or one of the braid's threads wasn't asked about yet, or is left out for a remembered "no such thread": `sureOf`) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh; one acted on already waits the same way with its retries and late threads.
    * Before each send the record is read again, so after a Go no hold text goes out. A send that fails is kept in `failed` (the card
    * says who wasn't told) and tried again at each refresh while the hold lasts; a counted thread reached late reopens the count. A
    * thread that starts on a held braid after its texts went (0086/F) joins its targets at the next refresh and gets the text the same way.
@@ -687,7 +687,7 @@ ${c.pause.provider ?? ""}`;
     const t3ok = (x: Held): boolean => x.at.good.t3.status.state === "ok";
     const open = (x: Held): boolean => {
       const b = x.at.good.braids.find((y) => y.number === x.pause.braid);
-      return b !== undefined && !isDone(x.at, b) && t3ok(x);
+      return b !== undefined && !isDone(x.at, b) && t3ok(x) && sureOf(x.at.good.t3, x.at.project.root, x.pause.braid);
     };
     const records = holdRecords(seen, repos).filter(open);
     const todo = records.filter((x) => x.pause.replies === undefined);

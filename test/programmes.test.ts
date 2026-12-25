@@ -247,6 +247,9 @@ test("a programme with neither its PM nor a braid running reads stalled after te
   assert.equal(unknown.p.need, null, "T3 unread shows nothing");
   assert.equal(unknown.seen[KEY], long[KEY], "and neither starts nor stops the clock");
   assert.equal(one({ ghOk: false, seen: long }).seen[KEY], long[KEY]);
+  const unasked = one({ t3: t3("idle", { unasked: new Set(["0002"]) }), seen: afterNudge() });
+  assert.deepEqual([unasked.p.need, unasked.seen[KEY]], [null, afterNudge()[KEY]], "nor does a thread of its braid T3 wasn't asked about yet (0097/D)");
+  assert.equal(one({ t3: t3("idle", { unasked: new Set(["0009"]) }), seen: afterNudge() }).p.need?.kind, "stalled", "another braid's says nothing here");
 });
 
 test("a programme held only by its plan leaves Held after Go, and shows held before it (0086/M)", () => {

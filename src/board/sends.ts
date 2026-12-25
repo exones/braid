@@ -21,6 +21,8 @@ export interface Send {
   readonly phase: "sending" | "sent" | "failed" | "closed";
   /** The refusal or the error in words, or what a sent one still has to say (the asker not woken yet). */
   readonly note: string | null;
+  /** Recorded, and the asking thread was still being told when the reply came (0097/E). */
+  readonly telling?: true;
   /** When the request was first seen gone from the open list; null while it is still listed. */
   readonly gone: number | null;
 }
@@ -83,12 +85,15 @@ export interface Closed {
   readonly outcome: "acknowledged" | "dismissed" | null;
 }
 
+/** What a recorded send says of itself: "sent" only when the reply knew how the asking thread was told. */
+export const sentWord = (s: Pick<Send, "telling">): string => (s.telling === true ? "recorded" : "sent");
+
 /** The line of a send whose request left the open list: who closed it and with what, as the record has it. */
 export function goneLine(s: Send, closed: Closed | undefined): string {
   if (closed !== undefined) {
     return closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
   }
-  return s.phase === "sent" ? `${s.label} — sent` : (s.note ?? "no longer open");
+  return s.phase === "sent" ? `${s.label} — ${sentWord(s)}` : (s.note ?? "no longer open");
 }
 
 /** The list kept on the device, read leniently: anything that isn't one is empty. */

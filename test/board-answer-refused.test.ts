@@ -154,6 +154,7 @@ for (const where of ["the board", "the command line"]) {
       assert.deepEqual(sent, [], `${name}: no wake sent`);
       // The same answer in other words goes through, and its wake is sent (the board) or owed to the board (the command line).
       await answer("ask the user");
+      await Board.pageWakes();
       assert.equal(Rec.closing(recordOf()).text, "ask the user", name);
       if (where === "the board") {
         assert.equal(sent.length, 1, name);

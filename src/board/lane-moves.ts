@@ -4,6 +4,7 @@
 // refusal, or a write that can't be made (no network, a tip that kept moving), comes back as a message the page shows; nothing
 // changed then, so the page puts the card back.
 import type { Action } from "../commands/board.js";
+import { step } from "./action-steps.js";
 import { backlogFromHeld, liftable, queueFromHeld } from "./held-moves.js";
 import type { T3, T3Runner } from "./t3.js";
 import { backlogCommand, dropCommand } from "../commands/moves.js";
@@ -36,7 +37,7 @@ const said = (out: { readonly stdout: string; readonly stderr: string }): { read
 /** A failure that isn't a refusal of its own (git, the network) as one that says nothing changed. */
 async function guarded<T>(verb: string, run: () => T | Promise<T>): Promise<T> {
   try {
-    return await run();
+    return await step(verb, "move", run);
   } catch (error) {
     if (error instanceof UsageError || error instanceof PublicTextError) {
       throw error;

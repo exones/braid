@@ -125,6 +125,7 @@ test("an answer whose wake failed reads 'answer not delivered'; Retry sends it, 
     return Promise.resolve({ status: args[1] === "send" && down ? 1 : 0, stdout: args[1] === "show" ? "{}" : "", stderr: down ? "t3 is not running" : "" });
   };
   await Board.answerAction(() => new Map(), f.w.root, t3)({ handle: code, text: "Yes" });
+  await Board.pageWakes();
   const row = () => rowOf(f.record(code), new Date(), t3Read);
   assert.deepEqual([row().undelivered, row().retry], ["send failed", true]);
   const retry = Board.retryAction(() => new Map(), f.w.root, t3, () => new Date(Date.now() + 5 * 24 * 3600_000));
