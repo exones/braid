@@ -1,0 +1,23 @@
+{
+  "code": "q-rndh",
+  "item": "0200",
+  "kind": "review",
+  "text": "review PR #812 at 5789ec1",
+  "context": "Project braid, programme autonomous-dev-machine. 0200 (A programme's hold shows on its card, not above the board) is one PR into main, #812. This replaces the earlier handover hungry-table-nhlx, withdrawn because the head moved: main with #811 (0199, The user's answer reaches the PM even when the braid is on hold) was merged into the branch.\n\nWhy: every held programme had its own banner above the lanes, and with four of them held the banners filled the first screen of a phone. The user asked for the board to open on the work, and for Hold to become Start on a held programme.\n\nWhat it does: the per-programme banners are gone. A held programme's card and its details show since when, by whom, the words (cut to two lines until clicked) and what it waits for, with Start in the place of Hold. Start asks first and sends the same request the banner's Release sent. The Hold all banner and the one for a hold file that can't be read stay. Added beyond the brief: a phone shows no programme cards, so a held programme's entry in the phone's Programmes strip has the hold and Start too. Page and docs only, no server or data change.\n\nChecked: CI's full suite is green on Windows and Ubuntu at the new head; an independent review of the change and a second one of the merge found nothing blocking, and the first one's two suggestions are saved as leftovers; the merge's only conflict was in the decisions history, where both sides' lines are kept; pictures on made-up data are in the PR. Not checked live: nobody has pressed Start against a real board or on a real phone.\n\nAlso: #808 (0135/C, speed, forecast and places) changes the same page file and is still open; whichever merges second may need main taken in and a new CI run.\n\nThe answer unblocks: the merge into main, which finishes 0200.",
+  "words": "wild castle",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A41292505-05b0-4eb6-844b-ab5fc67d37cc%3Adelegate-task%3A8f5cdff1-7f3c-46b5-9265-4b66ee26ff82",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:812",
+  "pr": 812,
+  "head": "5789ec19e7764ceed004d5597d73c45b7134f11f",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T17:42:15.769Z",
+      "by": "coordinator"
+    }
+  ]
+}
