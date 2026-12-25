@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "install main when its CI is green; #808 (0135/C) next; 0201 being planned; the write-up on leaner messages for 0196"
+next: "live check of #808 (0135/C), then the user merges; install main when CI is green; five questions with the user"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1378,3 +1378,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 14:56: the user merged #809 from the board (95c5ccbe, 13:55Z): 0097 Done. Sprinters of 0199 and 0200 started; 0135 takes main in for #808. 0201's coordinator (mcp:f46249cf-b396-4b5e-a693-e7c6048dab81) plans; the CLI refuses a place for its row while it is Backlog, so it is queued third once its plan is approved. 0101 not taken: the 3 places are in use (0135/J, 0199, 0200). After the install: open the real board right after its start (0097's last check). To pass on with 0088's Go: 0088/I's condition, 0097/G in main, is met.
 - 2026-12-25 14:57: the user on lowering the coordination cost (soft-penguin-u58h): "I'd need a more deep plan. E.g. indeed this blabbing and acknowledging + each coordinator notifies of every finished strand etc. which is I'm not sure is necessary. I need a write-up in that against best guidelines in 2026 (after opus 5.5 was released)." A researcher writes it: every message kind with counts, the 2026 guidelines, a plan with wordings; 0196 is planned from what the user decides on it, not before.
 - 2026-12-25 15:09: the write-up on messages is done (the PM's local artifacts, lean-messages-2026-12-25.md): 43% of coordinators' messages to a PM ask nothing (33 to 53%); the braid skill itself asks for the line after a merge; PM to coordinator costs more than the other way; steps 1 to 4 save about 5 to 9%. Asked the user how far, and about the other programme's hourly check. Skills are installed for all projects at once, so a trial in one programme runs by the PM's word to its coordinators, the skill change follows.
+- 2026-12-25 15:58: #808 (0135/C, early) handed over at 6b20884d, CI green (spicy-banana-ck5p); live check started. With the user: 0135/J's merge into its braid branch (grumpy-monkey-9cir), 0135/K's mockups (busy-bridge-fso6, A changes D0180.8), 0201's plan (jolly-bridge-2utn), fewer messages (windy-helmet-6f0d), the other programme's hourly check (fancy-rabbit-7j4r). 0101 not taken on the pace tick: 0199, 0200 and 0135 hold the places, forecast 167%. Main's Windows CI on 95c5ccbe still runs; install after it.
