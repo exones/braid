@@ -132,7 +132,7 @@ const rowOf = (ask: Ask, event: PaceRow["event"], role: string, at: Date, why: s
 
 /**
  * A worker's launch: takes the place under the lock and logs the start, or logs the refusal and takes nothing. `goes` lets a launch
- * go ahead with no place free: a relaunch of an item that had its place, or one the user asked for by name.
+ * go ahead with no place free: a relaunch of an item worked on in the last 24 hours, or one the user asked for by name.
  */
 export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o: GateOptions = {}): Answer {
   const at = o.now ?? new Date();

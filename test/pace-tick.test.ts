@@ -361,8 +361,10 @@ test("a pace.json without the quiet items loads with none, and one with them kee
   assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [2, older.taken, []]);
   S.updatePace((pace: any) => ({ pace: { ...pace, providers: { Claude_Everix: { ...pace.providers.Claude_Everix, quiet: [{ project: "shop", id: "0002" }] } } }, result: undefined }), home);
   const file = JSON.parse(readFileSync(join(home, "pace.json"), "utf8"));
-  const { quiet, ...rest } = file.providers.Claude_Everix;
-  assert.deepEqual([file.version, quiet, rest], [1, [{ project: "shop", id: "0002" }], older]);
+  // The keys added since, 0135/L's and 0135/J's; without them the provider is as it was written before.
+  const { quiet, claims, turns, next, ...rest } = file.providers.Claude_Everix;
+  assert.deepEqual([file.version, rest], [1, older]);
+  assert.deepEqual({ quiet, claims, turns, next }, { quiet: [{ project: "shop", id: "0002" }], claims: [], turns: [], next: null });
 });
 
 test("a finished child's last run stays known in the reads that don't ask T3 about it again; an archived one's isn't", async () => {
