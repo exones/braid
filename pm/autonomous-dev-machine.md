@@ -111,6 +111,7 @@ rows:
   - P98 | 0202 | The question stands above its context, easy to read | planned
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
+  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
 queue:
   - 0135 2026-12-25T19:25:47.647Z
   - 0201 2026-12-25T15:40:48.826Z
@@ -1419,3 +1420,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 21:15: 0135 planned the live check's four points as 0135/M (What holds a place once launches wait), before 0135/K and the final PR; no agent started. How long an item keeps its place after its last work is the user's (it changes what they approved): green-lantern-4ap7 forwarded, recommended 2 hours (90% of 1,603 measured pauses are shorter). Order for free places in this programme: 0202, 0135/M, 0135/K.
 - 2026-12-25 20:50: pace tick "a place stayed free" (26% used, forecast 79%, 26 to 133): true this time. In use: 0052/I of the release programme (its reviewer runs on the second computer). The performance programme has nothing running and its next work is planned for 26 December 12:00Z, so its place is free until then. First claim by the user's order: sfil-v5, asked "Take" or "Pass"; on "Pass" braid starts 0202 (The question stands above its context, easy to read). Found on the way: that programme's 0132 coordinator waited for its PM since 18:59Z without the PM waking (T3 tools were off); the PM is told.
 - 2026-12-25 20:55: sfil-v5 takes the free place for its fast-lane fix 0159, until 26 December 12:00Z at the latest; its PM says when it is free earlier. Then XVA MC performance (0133/A). 0202 keeps waiting.
+- 2026-12-25 22:10: the user on the Needs You lane: "a bit useless... most of questions go via PM, so no braid is ever there. and what's shown I don't need to answer. So I always keep it closed", "maybe it was not such a great idea after all...". On wooden-guitar-yncw: "A. Remove the lane (recommended)". P101 · 0205 has its outline: the Questions panel is the one place, cards keep their real lane, alarms go to the coordinator or the PM first. To plan after 0135/K, mockups first; its place in the line is the user's. Also noted for 0135/K: "place" means two things on the board (r2xo), and the numbers in the line look different on held cards (y3hz).
