@@ -27,6 +27,24 @@
       "at": "2026-12-25T11:19:00.861Z",
       "by": "pm",
       "text": "PM recommends A. 0135/C adds six empty columns to braid's own usage database (nothing removed or rewritten) and drops old, unused settings from pace.json. It merges into the braid's branch, so nothing on your computer changes yet: that happens only after your later merge into main and the install. After that an older braid can't open the database; the PM copies both files before the install, so going back stays possible. Review clean, Windows and Ubuntu green; macOS had no free machine at GitHub."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-25T12:39:00.779Z",
+      "by": "user",
+      "text": "A. Merge it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T12:39:00.779Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-25T12:39:00.779Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
