@@ -127,7 +127,8 @@ function setup(o: { shown?: (thread: string) => unknown; fail?: Set<string>; pm?
   return { root, t3, tick, record };
 }
 
-const noGh = () => ({ status: 1, stdout: "", stderr: "offline" });
+/** GitHub answers, with no PR. */
+const noGh = () => ({ status: 0, stdout: "[]", stderr: "" });
 /** Every hold of the repository now, as [braid, held with its programme]. */
 const heldNow = async (root: string): Promise<any[]> => [...holdsAt(root, await readPlans(root), [], later(60))].map(([n, p]: any) => [n, p.via === "programme"]).sort();
 
@@ -147,7 +148,7 @@ test("the hold and go texts", () => {
   const h = { who: "user", words: "Freeze for the restart", waitsFor: "the T3 restart" };
   assert.equal(
     holdText({ kind: "worker", item: "0061/A" }, "0061", h),
-    "Hold from the user: braid 0061 is held (“Freeze for the restart”; waits for the T3 restart). Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line `Held: 0061/A <head>` (your head commit) as the last line of your message. Until Go, note any wake and end the turn.",
+    "Hold from the user: braid 0061 is held (“Freeze for the restart”; waits for the T3 restart). Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line `Held: 0061/A <head>` (your head commit) as the last line of your message. If your item's PR is handed over, commit nothing, only `braid log --checkpoint`. Until Go, note any wake and end the turn.",
   );
   assert.match(holdText({ kind: "coordinator", item: "0061" }, "0061", { ...h, who: "pm", waitsFor: null }, true), /^Hold from the PM: braid 0061 is held \(“Freeze for the restart”\)\. The board stopped your running turn and tasks: don't restart them until Go\. .*Start, launch and merge nothing.*`Held: 0061`/);
   assert.match(pmHoldText(["0061", "0062"], "p", h), /^Hold from the user: programme p and braids 0061, 0062 are held .*start no planned row until Go.*No reply is needed\.$/);
@@ -265,7 +266,8 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   // reviewer go on, or they would wait for a resume message that never comes (review of 0086/E).
   const textOf = (thread: string) => x.t3.sends.find((s) => s.thread === thread)?.input ?? "";
   assert.match(textOf(WORK), /stays paused for claude until its resume message/);
-  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. It is back in the queue of pm/p at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
+  // The old go text said "It is back in the queue of pm/p", naming no braid.
+  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. Braid 0061 is back in the queue of pm/p at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.equal(textOf(REV), "Go from the user: braid 0061's hold is released. Continue 0061/A from your checkpoint.");
   assert.match(textOf(PM), /0061 stays paused for claude until its resume\./);
   assert.deepEqual([...limitReaches({ ...limit, by: "coordinator", thread: "co-x", targets: undefined })], ["co-x"], "a braid pause --provider record: its pausing thread");
@@ -513,7 +515,7 @@ test("Go over a half-done limit resume: agents the resume already reached get th
   x.t3.sends.length = 0;
   await goAction(x.root, x.t3.run, () => snapshot(), () => later(1))({ braid: "0061" }, board(x.root));
   const textOf = (thread: string) => x.t3.sends.find((s) => s.thread === thread)?.input ?? "";
-  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. It is back in the queue of pm/p at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
+  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. Braid 0061 is back in the queue of pm/p at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.match(textOf(WORK), /stays paused for claude until its resume message/);
 });
 

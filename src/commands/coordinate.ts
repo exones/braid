@@ -6,11 +6,12 @@ import { normPath } from "../braids/worktrees.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, isAbsolute } from "node:path";
-import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
+import { braidAt, braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
+import { requireAnswered } from "../board/ghfailure.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
@@ -27,6 +28,7 @@ import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
 import type { ListThreads, SignIn, storedSignIn } from "../t3/live.js";
 import { defaultSignIn, readSnapshot } from "../t3/read.js";
 import { FormatError } from "../braids/frontmatter.js";
+import { mainBranch } from "./start.js";
 import { UsageError } from "./usage-error.js";
 
 export interface Sources {
@@ -47,7 +49,7 @@ export interface Sources {
    * The rest of the world's T3 is partial, so no alarms are committed from it.
    */
   readonly agentsOf?: string;
-  /** `readItem`: every thread T3 knows, as list rows (0159/H); absent or null: it asks about each record with `thread show`. */
+  /** `readItem`: T3's unsettled and live threads of every project, as list rows (0159/H, 0097/O); absent or null: it asks about each record with `thread show`. */
   readonly threads?: ListThreads;
   /**
    * `braid next`, `start`, `launch` and `drop`: T3 is read only for the agents of this braid and its strands (0097/A). Like `agentsOf` the
@@ -200,17 +202,54 @@ export interface World {
   readonly now: Date;
 }
 
+/**
+ * `braids` with braid `number` as origin's main has it when no other source does: a merged story whose branch is gone,
+ * before this checkout pulls it (j456). Main is fetched only then; a fetch that fails leaves what was fetched before.
+ * `added` is told when main's copy was used: `mergedOnly` then decides whether it may serve.
+ */
+function withMerged(root: string, number: string, braids: Braid[], added: () => void): Braid[] {
+  if (braids.some((b) => b.number === number)) {
+    return braids;
+  }
+  const main = mainBranch(root);
+  gitSync(root, ["fetch", "-q", "origin", `+refs/heads/${main}:refs/remotes/origin/${main}`]);
+  const merged = braidAt(root, `origin/${main}`, number);
+  if (merged === null) {
+    return braids;
+  }
+  added();
+  return [...braids, merged];
+}
+
+/**
+ * Main's copy serves only a merged braid: its own PR merged, none of its PRs open and no braid branch left on origin.
+ * Otherwise it may be an older planning copy that doesn't list the strands of a braid branch never fetched here.
+ */
+function mergedOnly(root: string, number: string, command: string, github: Github): void {
+  // No answer about its PR is said as that, not as a PR that isn't merged (0097/M).
+  requireAnswered(github);
+  const open = [...github.prs].some(([key, pr]) => (key === number || key.startsWith(`${number}/`)) && pr.state === "open");
+  const branch = gitSync(root, ["ls-remote", "--heads", "origin", `refs/heads/braid/${number}-*`]);
+  if (github.status.state !== "ok" || github.prs.get(number)?.state !== "merged" || open || branch.status !== 0 || branch.stdout.trim() !== "") {
+    throw new UsageError(`no braid ${number} (braid ${command} takes a braid number); origin's main has a copy, used only once the braid's PR is merged and its braid branch is gone from origin: fetch the braid branch (git fetch origin)`);
+  }
+}
+
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   const reach = t3Reach(command, src);
+  // A read for one braid looks up PRs only for it and what it depends on.
+  const only = (src.braidOf ?? src.agentsOf)?.slice(0, 4);
+  let loaded: readonly Braid[] = [];
+  let fromMain = false;
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => loadLiveBraids(root, undefined, undefined, skipped),
+      braids: () => (loaded = withMerged(root, number, loadLiveBraids(root, undefined, undefined, skipped), () => (fromMain = true))),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
           ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs }, src)
-          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
+          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(command === "status" ? { own: { braid: number } } : {}), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -221,7 +260,7 @@ export async function read(root: string, number: string, command: string, src: S
       },
       // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
       // act share this read, some with a cache age of their own, and never do.
-      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
+      accepted: (g, life = new Map()) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, only === undefined ? life : lifeOf(life, loaded.filter((b) => b.number === only)), src.gh ?? runGh, { braids: loaded }),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -229,6 +268,9 @@ export async function read(root: string, number: string, command: string, src: S
   const braid = braids.find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number} (braid ${command} takes a braid number)`);
+  }
+  if (fromMain) {
+    mergedOnly(root, number, command, github);
   }
   assertReadable(braid);
   const cards = new Map<string, { lane: Lane; status: Status; strand: StrandCard | null }>();
@@ -247,7 +289,8 @@ export async function read(root: string, number: string, command: string, src: S
       card = c;
     }
   }
-  if (src.agentsOf === undefined && src.braidOf === undefined) {
+  // A narrowed read looked up one braid's PRs only: another braid's merged item may read as not merged, so it commits no alarms.
+  if (only === undefined && github.unread === undefined) {
     sig.commit(alarms);
   }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
@@ -305,7 +348,7 @@ export async function readItem(root: string, number: string, command: string, sr
   // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
   // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
   const t3Read = withinLimit(
-    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), signal, signIn }),
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), own: { braid: number }, signal, signIn }),
     src.t3Limit ?? T3_LIMIT_MS,
   );
   t3Read.catch(() => {});
@@ -323,7 +366,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);
@@ -403,7 +446,7 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const h = letter === null && "heldWith" in card ? card.heldWith : undefined;
   const free = letter === null && "despite" in card ? card.despite : undefined;
   const by = (slug: string | null): string => (slug === null ? "Hold all" : `pm/${slug}`);
-  const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
+  const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${h.since === null ? "not recorded" : clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
   return [head, ...pause, ...over, ...queue, ...requestLines(w, card)];
 }
 
@@ -446,6 +489,9 @@ export function unreadable(w: World, next: boolean): string {
   if (w.github.status.state !== "ok") {
     out += `note: GitHub could not be read (${w.github.status.reason}); ${next ? "an open PR would not show" : "PRs and checks are missing and lanes come from stored statuses"}
 `;
+  }
+  if (w.github.unread !== undefined) {
+    out += `note: GitHub could not be read for ${w.github.unread.ids.join(", ")} (${w.github.unread.reason}); whether their PR merged isn't known\n`;
   }
   if (next) {
     out += t3Note(w.t3);
@@ -498,9 +544,13 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   return `${out.join("\n")}\n`;
 }
 
-/** T3's threads for `braid list --open`'s stale mark (0174/B), read within the same limit; `prs` as the board's read gives them. */
-export function readThreads(root: string, github: Github, run: T3Runner = cachedT3(runT3, readCacheMs())): Promise<T3> {
-  return withinLimit((signal) => readT3(root, { run, signal, prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
+/**
+ * T3's threads for `braid list --open`'s stale mark (0174/B): over the sign-in first, the `t3` command line as fallback, both
+ * within one limit; `prs` as the board's read gives them.
+ */
+export function readThreads(root: string, github: Github, t3?: T3Runner, signIn?: SignIn | null): Promise<T3> {
+  const run = t3 ?? cachedT3(runT3, readCacheMs());
+  return withinLimit((signal) => readSnapshot(root, { run, signal, signIn: defaultSignIn(signIn, t3), prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
 }
 
 /** Why a strand can't be started now, or null when it is ready (what `braid next` and `braid start` share). */

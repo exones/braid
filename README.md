@@ -40,7 +40,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 - **Wakes, reminders and nudges:** a coordinator that waits ends its turn; the running board wakes it when the condition holds or when the PM records an answer for it, reminds whoever it waits for after 1 h, 3 h more, then every 6 h (`braid eta` holds that off), and nudges an agent that has gone quiet before it shows as stalled ([wakes](docs/board.md#wakes), [reminders](docs/board.md#reminders)).
 - **Bounded long threads:** a coordinator or PM thread past `limits.thread-items`, or with a large idle context whose prompt cache is about to expire, is marked on the board and asked once, at a safe moment, for its hand-off; the board then starts it again in a fresh context ([long threads](docs/board.md#long-threads)).
 - **A fast lane for small fixes:** a fix whose cause is known (named files, one PR, no decision of yours) skips the coordinator thread: the PM launches a sprinter subagent that runs the worker, a reviewer and the CI wait (`braid pr wait`), and tells the PM it is ready to merge; at most three at once ([the CLI](docs/cli.md#commands)).
-- **Cleaning up after merges:** `braid clean --yes` removes the worktrees and branches of merged items, also with submodules once nothing in them is unpushed; without a number it sweeps every finished item, finished planning and PM worktrees and T3's unrecorded `t3-*` checkouts (after `braid t3 login`). It never loses uncommitted or unpushed work or takes a running thread's checkout (when T3 can be read; an idle thread's finished worktree can go), names each worktree it keeps and why, and asks you once per project about what only you can settle ([the CLI](docs/cli.md#braid-clean)).
+- **Cleaning up after merges:** `braid clean --yes` removes the worktrees and branches of merged items, also with submodules once nothing in them is unpushed; without a number it sweeps every finished item, finished planning and PM worktrees and T3's unrecorded `t3-*` checkouts (after `braid t3 login`). It keeps a worktree with uncommitted or unpushed work, an unfinished rebase or merge, or a T3 thread in it other than the finished item's own stopped subagents ([what it keeps, and what can't be got back](docs/cli.md#what-it-never-removes)), names each worktree it keeps and why, and asks you once per project about what only you can settle ([the CLI](docs/cli.md#braid-clean)). The board can run this every hour for a project that turns it on with `clean-sweep: on` in `BRAID.md`; it is off by default ([clean sweep](docs/board.md#clean-sweep)).
 - **Fast reads:** `braid list`, `view`, `check`, `inbox`, `requests` and the other read commands answer in under a second on a large project, not in tens of seconds; GitHub's and T3's answers may be up to 30 s old, and `--fresh` reads them now (merges and `braid accept` always read fresh) ([the CLI](docs/cli.md#commands)).
 - **Item times:** `braid times` shows per item when it was launched, when its PR opened and when it merged, from braid's own records ([the CLI](docs/cli.md#commands)).
 - **Pausing before provider limits:** `braid limits` reads each provider's usage; when a window is down to its threshold (the share left, one setting per machine) the board pauses that provider's agents at a clean point by code and resumes them after the reset, early when usage drops, or on Resume now; a PM-run braid resumes through its PM ([provider limits](docs/board.md#provider-limits), [pauses](docs/cli.md#pauses)).
@@ -110,28 +110,36 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## Quick start
 
-You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+, Git and the GitHub CLI (`gh`, signed in: `braid` and its skills open, check and merge PRs with it). The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162); one older than programme autonomy refuses a plan with `autonomy:`, so update all of them before [setting it](docs/getting-started.md#updating-to-the-programme-autonomy-release-braid-0173)):
+braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git, the GitHub CLI (`gh`, signed in with `gh auth login`), [T3 Code](https://github.com/pingdotgg/t3code) running with an agent provider in it and its `t3` command on `PATH`, and a GitHub repository to work on. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so build the package from a checkout once per machine:
 
-```powershell
+```sh
 git clone https://github.com/exones/braid.git
 cd braid
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1   # the skills for Claude, Codex, Cursor, Antigravity and Gemini CLI, plus the braid CLI
+npm ci --ignore-scripts
+npm run build
+npm pack --ignore-scripts
+npm install -g ./exones-braid-0.2.0.tgz   # the file name npm pack printed
+braid skills install                      # the skills for Claude, Codex, Cursor, Antigravity and Gemini CLI
+braid t3 login                            # sign braid in to T3 Code
 ```
 
-Then, in the repository you want braid to work on:
+Then, in the repository you want braid to work on (`git init -b main` first in a new folder):
 
-1. Add a `BRAID.md` from the [template](.agents/skills/braid/assets/braid-md.md): the gate command, the CI checks, the models per role and, optionally, the docs braid keeps true and when (`docs`).
-2. Add `braids/**/temp/` to `.gitignore`, commit and push.
-3. Open the repository as a T3 project and start a thread with `braid`: "braid: add dark mode to the settings page".
+```sh
+braid init      # writes BRAID.md and braids/, asking which provider does the work when there are several
+braid doctor    # names what is still missing on the computer and in the repository, and what to do
+```
 
-The details, including Backlog.md import and choosing a preset, are in [getting started](docs/getting-started.md).
+Fill in what `braid init` lists, commit and push to GitHub, open the folder as a T3 project, run `braid board`, then start a thread in that project and write your first braid: "braid: add dark mode to the settings page".
+
+The details, including updating, Backlog.md import and choosing a preset, are in [getting started](docs/getting-started.md).
 
 ## The CLI
 
 ```powershell
 braid list               # braids and their strands, with status and run order
 braid view 0002          # one braid: fields, report, logs, strands and its brief
-braid new 'Search page'  # a new braid with the next free number
+braid new 'Search page'  # a new braid; its number is reserved on origin when it can be reached
 braid status 0008        # each strand: lane, branch, PR, CI checks, agent thread
 braid board              # the board in your browser
 ```

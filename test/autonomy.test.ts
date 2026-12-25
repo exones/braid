@@ -171,9 +171,13 @@ test("braid new and braid edit set and clear autonomy; a brief without it keeps 
   assert.match(strand.stderr, /autonomy is set per braid, not per strand/);
 });
 
+/** The keys `braid check` requires beside braids/ (0100/B). */
+const REQUIRED = "gate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n";
+
 test("braid check: preset file errors, missing presets, and a warning for delegated security, data or outward", () => {
   const root = repo();
   ok(root, "new", "Alpha", "--no-fetch");
+  put(root, "BRAID.md", `---\n${REQUIRED}---\n`);
   assert.equal(ok(root, "check"), "braids OK: 1 braids, 0 strands\n");
 
   put(root, "autonomy/extra-key.md", preset("extra-key", ROWS, "name: extra-key\nmerge: strands\ncontinue: yes\nplan: no"));
@@ -181,7 +185,7 @@ test("braid check: preset file errors, missing presets, and a warning for delega
   put(root, "autonomy/short.md", preset("short", ROWS.replace("| quality | never | always |", "")));
   put(root, "autonomy/twice.md", preset("twice", `${ROWS}\n| scope, data | never | always |`));
   put(root, "autonomy/odd.md", preset("odd", ROWS.replace("| outward |", "| elsewhere |")));
-  put(root, "BRAID.md", "---\nautonomy: bold\n---\n");
+  put(root, "BRAID.md", `---\n${REQUIRED}autonomy: bold\n---\n`);
   const brief = join(root, "braids/0001-alpha/brief.md");
   writeFileSync(brief, readFileSync(brief, "utf8").replace("delivery: epic\n", "delivery: epic\nautonomy: daring\n"));
   const failed = braid(root, "check");
@@ -201,7 +205,7 @@ test("braid check: preset file errors, missing presets, and a warning for delega
   for (const name of ["bad-merge", "extra-key", "odd", "short", "twice"]) {
     rmSync(join(root, "autonomy", `${name}.md`));
   }
-  put(root, "BRAID.md", "---\nautonomy: free\n---\n");
+  put(root, "BRAID.md", `---\n${REQUIRED}autonomy: free\n---\n`);
   put(root, "autonomy/daring.md", preset("daring", ROWS.replace("| data | never |", "| data | a test fixture |")));
   const warned = braid(root, "check");
   assert.equal(warned.status, 0);
@@ -220,11 +224,11 @@ test("braid check: docs.update must be a known value, docs.public and docs.inter
   const root = repo();
   ok(root, "new", "Alpha", "--no-fetch");
   const check = (front: string) => {
-    put(root, "BRAID.md", `---\n${front}---\n`);
+    put(root, "BRAID.md", `---\n${REQUIRED}${front}---\n`);
     const r = braid(root, "check");
     return [r.status, r.stderr.trim().split("\n").filter((l) => l !== "")];
   };
-  assert.deepEqual(check("gate: x\n"), [0, []]);
+  assert.deepEqual(check(""), [0, []]);
   assert.deepEqual(check("docs:\n  update: both\n  public:\n    - README.md\n  internal: [a.md]\n"), [0, []]);
   assert.deepEqual(check("docs:\n  update: strands\n"), [2, ["BRAID.md: docs.update must be one of strand, braid, both, on-demand; got: strands", "1 error"]]);
   assert.deepEqual(check("docs:\n  public: README.md\n  internal:\n"), [

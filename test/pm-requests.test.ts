@@ -357,7 +357,7 @@ test("a hold: no provider or resume time, shown paused with its words, never amb
   const d = derive("In Progress", gh(), t3(), { now: later, requests: new Map(), pauses: new Map([["0001", p]]), alarm: clock.alarm });
   assert.equal(d.lane, "Held");
   assert.equal(d.pause.text, "Held: “Please freeze work”");
-  assert.match(await resumeHoldCommand(root, ["0001"], { now: NOW, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^0001 resumed: cleared Held: “Please freeze work”/);
+  assert.match(await resumeHoldCommand(root, ["0001"], { now: NOW, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^0001 resumed: cleared Held: “Please freeze work”/);
   assert.deepEqual(loadPauses(root).pauses, []);
 });
 
@@ -393,9 +393,9 @@ test("braid status shows a request to the PM and a hold", async () => {
   const out = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
   assert.match(out, /🧭 The PM is handling: Which name\? \(to the PM 3m ago\)/);
   assert.match(out, /Held: “Freeze”/);
-  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  // The hold is a record on braid-records (0162/C), not in .braid/pauses.json.
   assert.equal(existsSync(join(root, ".braid", "pauses.json")), false);
-  assert.equal(spawnSync("git", ["cat-file", "-e", "braid-requests:holds/0001.json"], { cwd: root }).status, 0);
+  assert.equal(spawnSync("git", ["cat-file", "-e", "braid-records:holds/0001.json"], { cwd: root }).status, 0);
 });
 
 test("T3's thread ids are kept exactly as given: a PM thread whose id matches byte for byte reads as running", async () => {

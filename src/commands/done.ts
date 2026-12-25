@@ -3,22 +3,26 @@
 // (0174/A), so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
 // (`--log`) is still committed on the braid branch after its merge. Every refusal names the condition that failed,
 // and nothing is written before all checks pass.
+import { requireAnswered } from "../board/ghfailure.js";
 import { finished } from "../braids/brief.js";
 import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkedFrom, evidenceFrom, isChecked, reportProblem } from "../braids/evidence.js";
 import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDefault, resolvePreset, type ResolvedPreset } from "../braids/autonomy.js";
 import { effectiveAutonomy, effectiveText, parsePlan, planPath, programmeOf, type Plan } from "../braids/plan.js";
-import { countedMerge, loadLifecycle, recordDone, recordEvent } from "../braids/lifecycle.js";
+import { acceptedDoneChange, countedMerge, loadLifecycle, recordDone, recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
-import { fetchBranch } from "../braids/gitbranch.js";
+import { fetchBranch, writeBranch } from "../braids/gitbranch.js";
 import { pausedOrHeld } from "../braids/holds.js";
+import { checkPublicText } from "../braids/private-text.js";
 import { readPlansSync } from "../board/plans.js";
-import { awaited, awaitedOn, changed, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, type Request } from "../braids/requests.js";
+import { awaited, awaitedOn, changed, closedFiles, closeRequest, handleOf, heldLine, loadRecord, owed, REASONS, REQUESTS, REQUESTS_BRANCH, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
-import { runGh, runsOf, type GhRunner } from "../board/github.js";
+import { assertReadable, fsTree, loadBraids, LOG_FILE } from "../braids/store.js";
+import { explain, runGh, runsOf, type GhRunner } from "../board/github.js";
+import { timedOut } from "../board/timeout.js";
 import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
 import { parse, readText, str } from "./edit.js";
@@ -61,10 +65,22 @@ export function must(cwd: string, args: readonly string[], what: string): string
   return r.stdout.trim();
 }
 
+/** Whether `gh` only reads with these arguments. Anything else, a merge or a comment, is not. */
+const onlyReads = (args: readonly string[]): boolean =>
+  (args[0] === "pr" && (args[1] === "view" || args[1] === "list" || args[1] === "checks")) ||
+  (args[0] === "api" && args[1] === "graphql" && args.some((a) => a.startsWith("query=query"))) ||
+  (args[0] === "api" && args.length === 2);
+
+/** `run`, with a read that timed out tried once more (idea 2026-12-23-93kv). A write is never repeated. */
+export const retryingReads = (run: GhRunner): GhRunner => (root, args) => {
+  const r = run(root, args);
+  return r.error !== undefined && timedOut(r.error) && onlyReads(args) ? run(root, args) : r;
+};
+
 export function gh(run: GhRunner, root: string, args: readonly string[], what: string): string {
   const r = run(root, args);
   if (r.error !== undefined || r.status !== 0) {
-    throw new UsageError(`${what}: ${(r.stderr || r.error?.message || "gh failed").trim().split("\n")[0] ?? ""}`);
+    throw new UsageError(`${what}: ${explain(root, run, (r.stderr || r.error?.message || "gh failed").trim().split("\n")[0] ?? "")}`);
   }
   return r.stdout;
 }
@@ -333,8 +349,13 @@ interface Acceptance {
   readonly programme?: ProgrammeMerge;
 }
 
+/** The acceptance line, with the programme as the record holds it (`pm/demo on free`). */
+function acceptedLineOf(a: { id: string; head: string; review: string; thread: string; programme?: string | undefined }): string {
+  return `Accepted: ${a.id} at ${a.head.slice(0, 7)}; review: ${a.review}; coordinator thread ${a.thread}${a.programme === undefined ? "" : `; merged under programme ${a.programme}`}.`;
+}
+
 function acceptedLine(a: Acceptance): string {
-  return `Accepted: ${a.id} at ${a.head.slice(0, 7)}; review: ${a.review}; coordinator thread ${a.thread}${a.programme === undefined ? "" : `; merged under programme ${programmeText(a.programme)}`}.`;
+  return acceptedLineOf({ ...a, programme: a.programme === undefined ? undefined : programmeText(a.programme) });
 }
 
 /** Posts the acceptance on the PR; a failure is a warning line, since the acceptance is already recorded. */
@@ -343,9 +364,14 @@ function comment(run: GhRunner, root: string, pr: number, a: Acceptance): string
   return r.error !== undefined || r.status !== 0 ? `warning: the PR comment was not posted (${(r.stderr || r.error?.message || "gh failed").trim().split("\n")[0] ?? ""})\n` : "";
 }
 
+const acceptedEvent = (a: Acceptance): LifeEvent => ({ kind: "accepted", at: new Date().toISOString(), head: a.head, review: a.review, thread: a.thread, ...(a.programme === undefined ? {} : { programme: programmeText(a.programme) }) });
+
+/** How an accept ends a request of the item that the user never saw: a review is met, anything else withdrawn. */
+const acceptedEnding = (r: Request): Ending => (r.kind === "review" ? { state: "met", who: "coordinator", text: "accepted" } : { state: "withdrawn", who: "coordinator", text: "the item is accepted" });
+
 /** Records the `accepted` event on the record branch; a push that failed is a warning line (the next write pushes it). */
 function recordAccepted(root: string, t: Target, a: Acceptance): string {
-  const r = recordEvent(root, t.id, { kind: "accepted", at: new Date().toISOString(), head: a.head, review: a.review, thread: a.thread, ...(a.programme === undefined ? {} : { programme: programmeText(a.programme) }) });
+  const r = recordEvent(root, t.id, acceptedEvent(a));
   return r.warning === null ? "" : `warning: ${r.warning}\n`;
 }
 
@@ -374,36 +400,212 @@ function recordMerged(run: GhRunner, root: string, t: Target, pr: number, thread
   return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: r.commit !== null };
 }
 
+/**
+ * A merged strand's record in one write (0097/N): `accepted` (unless `a` is null: recorded already), `done`, and the requests the accept
+ * closes. A write that throws after the merge says so; running accept again records what is missing.
+ */
+function recordStrand(run: GhRunner, root: string, t: Target, pr: number, thread: string, a: Acceptance | null, holds: (r: Request) => boolean, again: string): { line: string; wrote: boolean } {
+  const accepted = a === null ? null : acceptedEvent(a);
+  let done = false;
+  try {
+    const merged = { ...mergeOf(run, root, pr), thread };
+    const r = writeBranch(root, REQUESTS, (view) => {
+      const life = acceptedDoneChange(view, t.id, accepted, pr, merged);
+      done = life.done;
+      const closed = closedFiles(view, (x) => x.id === t.id && !holds(x), acceptedEnding);
+      return { files: new Map([...life.files, ...closed]), message: `docs(record): ${t.id} ${[...(accepted === null ? [] : ["accepted"]), ...(done ? ["done"] : [])].join(", ") || "requests closed"}` };
+    });
+    return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: done && r.commit !== null };
+  } catch (error) {
+    // The writer's own "Nothing was changed." would read as if the merge hadn't happened.
+    const reason = (error instanceof Error ? error.message : String(error)).replace(/\s*Nothing was changed\.$/, "");
+    // With the acceptance recorded already (a rerun), only Done is missing (0190/E names the step).
+    const failed = a === null ? `recording Done on ${REQUESTS_BRANCH} failed` : `the record wasn't changed: ${t.id}'s acceptance couldn't be recorded`;
+    throw new UsageError(`PR #${pr} is merged, but ${failed}. ${reason} Run this again to record it (without --head and --merge): ${again}`);
+  }
+}
+
+/** The newest acceptance of the item at this head on the record. */
+function acceptedRecord(root: string, t: Target, head: string) {
+  return (loadLifecycle(root).get(t.id)?.events ?? []).flatMap((e) => (e.kind === "accepted" && e.head === head ? [e] : [])).at(-1);
+}
+
 /** Whether the item was accepted at this head already (a resumed run). */
 function acceptedAt(root: string, t: Target, head: string): boolean {
-  return (loadLifecycle(root).get(t.id)?.events ?? []).some((e) => e.kind === "accepted" && e.head === head);
+  return acceptedRecord(root, t, head) !== undefined;
 }
 
 /** The braid log entry is committed in this checkout: it must be on the braid branch with no tracked changes. Checked before any merge. */
-function onBraidBranch(root: string, t: Target): void {
+function onBraidBranch(root: string, t: Target, refused = `${t.id} not accepted`): void {
   const branch = git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim();
   if (branch !== t.braidBranch) {
-    throw new UsageError(`${t.id} not accepted: this checkout is on ${branch === "" ? "a detached HEAD" : branch}, not the braid branch ${t.braidBranch}; run braid accept in your worktree on it`);
+    throw new UsageError(`${refused}: this checkout is on ${branch === "" ? "a detached HEAD" : branch}, not the braid branch ${t.braidBranch}; run braid accept in your worktree on it`);
   }
   if (must(root, ["status", "--porcelain", "--untracked-files=no"], "can't read the working tree") !== "") {
-    throw new UsageError(`${t.id} not accepted: this checkout has uncommitted changes; commit or set them aside first`);
+    throw new UsageError(`${refused}: this checkout has uncommitted changes; commit or set them aside first`);
+  }
+}
+
+/** Whether `ref` has a braid log entry carrying this acceptance: a rerun after a failed step writes a missing entry once and never a second one. */
+function logged(root: string, ref: string, folder: string, id: string, head: string): boolean {
+  return git(root, ["grep", "-q", "-F", "-e", `Accepted: ${id} at ${head.slice(0, 7)};`, ref, "--", `${folder}/log-*.md`]).status === 0;
+}
+
+/** `logged` as origin's braid branch has it, fetched now. */
+function loggedOnOrigin(root: string, t: Target, folder: string, head: string): boolean {
+  must(root, ["fetch", "-q", REMOTE, `+refs/heads/${t.braidBranch}:refs/remotes/${REMOTE}/${t.braidBranch}`], `can't fetch ${t.braidBranch}`);
+  return logged(root, `${REMOTE}/${t.braidBranch}`, folder, t.id, head);
+}
+
+/**
+ * Fast-forwards the braid branch checked out here. A pull that can't move the branch (a ref lock) has already written the new
+ * files into the index and the checkout; they are taken back, so the rerun finds it clean.
+ */
+function pullBraidBranch(root: string, t: Target): void {
+  const r = git(root, ["pull", "-q", "--ff-only", REMOTE, t.braidBranch]);
+  if (r.status !== 0) {
+    const tip = `${REMOTE}/${t.braidBranch}`;
+    // Only when the index is exactly the pulled commit; a two-way read-tree never overwrites other changes.
+    if (git(root, ["diff", "--cached", "--quiet", tip]).status === 0 && git(root, ["diff", "--cached", "--quiet", "HEAD"]).status !== 0) {
+      git(root, ["read-tree", "-m", "-u", tip, "HEAD"]);
+    }
+    const names = (args: string[]) => git(root, ["diff", "--name-only", ...args]).stdout.split("\n").filter((n) => n !== "");
+    const pulled = new Set(names(["HEAD", tip]));
+    const left = names(["--cached", "HEAD"]).some((n) => pulled.has(n));
+    throw new UsageError(`can't pull ${t.braidBranch}: ${(r.stderr || r.stdout).trim()}${left ? "\nthe files it pulled are still in the index (other changes are staged there, so they were not taken back)" : ""}`);
+  }
+}
+
+/**
+ * Before the push of a log entry left unpushed: refuses when other commits would go out with it, and brings origin's tip in
+ * with an ordinary merge (never a rebase or a forced push). A merge that fails is aborted and leaves the checkout as before.
+ */
+function mergeOrigin(root: string, t: Target, head: string, folder: string): void {
+  const tip = `${REMOTE}/${t.braidBranch}`;
+  const unpushed = must(root, ["log", "--format=%H%x09%P%x09%s", `${tip}..HEAD`], "can't list the unpushed commits").split("\n").filter((l) => l !== "");
+  const others = unpushed.map((l) => l.split("\t")).filter(([sha = "", parents = "", subject = ""]) => {
+    const [first = "", second] = parents.split(" ");
+    // An earlier rerun's merge of origin, or this acceptance's entry.
+    return !(second !== undefined && git(root, ["merge-base", "--is-ancestor", second, tip]).status === 0)
+      && !(subject === `docs(braids): ${t.id} accepted` && logged(root, sha, folder, t.id, head) && !logged(root, first, folder, t.id, head));
+  });
+  if (others.length > 0) {
+    throw new UsageError(`the log entry is committed here but not pushed, since other commits here aren't on origin either: ${others.map(([sha = "", , subject = ""]) => `${sha.slice(0, 7)} ${subject}`).join(", ")}; push or move them yourself, then run the command again`);
+  }
+  if (git(root, ["merge-base", "--is-ancestor", tip, "HEAD"]).status === 0) {
+    return;
+  }
+  const r = git(root, ["merge", "-q", "--no-edit", "--ff", tip]);
+  if (r.status !== 0) {
+    git(root, ["merge", "--abort"]);
+    throw new UsageError(`the log entry is committed here but not pushed: can't merge ${tip} (${(r.stderr || r.stdout).trim()}); run git merge ${tip} in this checkout, resolve and commit it, git push ${REMOTE} HEAD:${t.braidBranch}, then run the command again`);
   }
 }
 
 /** A strand merged: its braid log entry, with the "Accepted" line, committed and pushed on the braid branch checked out here. */
-function strandLog(root: string, t: Target, number: string, log: { text: string; thread: string }, a: Acceptance): string {
-  must(root, ["pull", "-q", "--ff-only", REMOTE, t.braidBranch], `can't pull ${t.braidBranch}`);
-  const braid = loadBraids(root).find((b) => b.number === number);
-  if (braid === undefined) {
-    throw new UsageError(`no braid ${number} on ${t.braidBranch}`);
+function strandLog(root: string, t: Target, number: string, log: { text: string; thread: string }, head: string, line: string): string {
+  const local = () => {
+    const found = loadBraids(root).find((b) => b.number === number);
+    if (found === undefined) {
+      throw new UsageError(`no braid ${number} on ${t.braidBranch}`);
+    }
+    assertReadable(found);
+    return found;
+  };
+  const push = (what: string) => must(root, ["push", "-q", REMOTE, `HEAD:refs/heads/${t.braidBranch}`], `${what} but the push to ${t.braidBranch} failed`);
+  // Committed by an earlier run whose push failed: a fast-forward pull can't bring in what landed on origin since.
+  if (git(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim() === t.braidBranch) {
+    const folder = local().folder;
+    if (logged(root, "HEAD", folder, t.id, head) && !loggedOnOrigin(root, t, folder, head)) {
+      mergeOrigin(root, t, head, folder);
+      push("the log entry is committed here");
+      return `log entry for ${t.id} was committed here already; pushed to ${t.braidBranch}\n`;
+    }
   }
-  assertReadable(braid);
-  const file = `${braid.folder}/${appendLog(join(root, braid.folder), log.thread, `${log.text}\n\n${acceptedLine(a)}`, false, now())}`;
-  must(root, ["add", "--", file], "git add failed");
-  must(root, ["commit", "-q", "-m", `docs(braids): ${t.id} accepted`], "git commit failed");
+  pullBraidBranch(root, t);
+  const braid = local();
+  if (logged(root, "HEAD", braid.folder, t.id, head)) {
+    return `log entry for ${t.id} is on ${t.braidBranch} already\n`;
+  }
+  const folder = join(root, braid.folder);
+  const before = new Map(readdirSync(folder).filter((n) => LOG_FILE.test(n)).map((n) => [n, readFileSync(join(folder, n), "utf8")]));
+  const name = appendLog(folder, log.thread, `${log.text}\n\n${line}`, false, now());
+  const file = `${braid.folder}/${name}`;
+  try {
+    must(root, ["add", "--", file], "git add failed");
+    must(root, ["commit", "-q", "-m", `docs(braids): ${t.id} accepted`], "git commit failed");
+  } catch (error) {
+    // Taken back, so the rerun finds a clean checkout and writes the entry then.
+    git(root, ["reset", "-q", "--", file]);
+    const old = before.get(name);
+    if (old !== undefined) {
+      writeFileSync(join(folder, name), old);
+    } else if (existsSync(join(folder, name))) {
+      rmSync(join(folder, name));
+    }
+    throw error;
+  }
   const commit = must(root, ["rev-parse", "HEAD"], "can't read the new commit");
-  must(root, ["push", "-q", REMOTE, `HEAD:refs/heads/${t.braidBranch}`], `committed ${commit.slice(0, 7)} but the push to ${t.braidBranch} failed; push it by hand`);
+  push(`committed ${commit.slice(0, 7)}`);
   return `log entry on ${t.braidBranch} in ${commit}\n`;
+}
+
+/** Runs one step that follows a merge: a failure says the PR is merged, which step failed and the command that finishes the rest. */
+function afterMerge<T>(pr: number, step: string, finish: string, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    const why = (error instanceof Error ? error.message : String(error)) || "no reason given";
+    throw new UsageError(`PR #${pr} is merged, but ${step} failed: ${why}\nnot merged again by a rerun; finish with: ${finish}`);
+  }
+}
+
+/** A word of a printed command, quoted when a shell would split or change it. */
+const word = (value: string): string => (/^[\w.,:\/\\%=+@-]+$/.test(value) ? value : `"${value.replace(/(["$`])/g, "\\$1")}"`);
+
+/** `gh pr merge` at the reviewed head. A PR in a GitHub stack is refused in braid's words, with the way out (8r3c). */
+function mergePr(run: GhRunner, root: string, pr: PrView, what: string): void {
+  const r = run(root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid]);
+  if ((r.error !== undefined || r.status !== 0) && /part of a stack/i.test(r.stderr)) {
+    const below = prsBelow(run, root, pr.baseRefName);
+    const number = stackNumber(run, root, pr.number);
+    throw new UsageError(`${what}: it is part of a GitHub stack, which gh pr merge can't merge; nothing was merged. ${below.length === 0 ? "No open PR below it was found" : `Open PRs below it: ${below.map((b) => `#${b.number} into ${b.baseRefName}`).join(", ")}`}. Don't use GitHub's asynchronous merge API: it also merges every open PR below in the stack. Take the stack apart with gh api -X POST repos/{owner}/{repo}/stacks/${number ?? `<number>`}/unstack${number === null ? ` (the number is stack.number of gh api repos/{owner}/{repo}/pulls/${pr.number})` : ""}, check the PRs are still open and unchanged, then run this braid accept again`);
+  }
+  // The merge's own answer; a failure's words still ask `run` when a rate limit resets (`explain`).
+  gh((at, args) => (args.length === 0 ? r : run(at, args)), root, [], what);
+}
+
+/** The open PRs under a stacked PR, nearest first: each one's head is the base of the one above. Empty when GitHub can't say. */
+function prsBelow(run: GhRunner, root: string, base: string): { number: number; baseRefName: string }[] {
+  const found: { number: number; baseRefName: string }[] = [];
+  const seen = new Set<string>();
+  for (let head = base; !seen.has(head) && head !== mainBranch(root); ) {
+    seen.add(head);
+    const r = run(root, ["pr", "list", "--head", head, "--state", "open", "--json", "number,baseRefName"]);
+    let pr: { number?: number; baseRefName?: string } | undefined;
+    try {
+      pr = r.error === undefined && r.status === 0 ? (JSON.parse(r.stdout) as (typeof pr)[])[0] : undefined;
+    } catch {
+      pr = undefined;
+    }
+    if (pr?.number === undefined || pr.baseRefName === undefined) {
+      break;
+    }
+    found.push({ number: pr.number, baseRefName: pr.baseRefName });
+    head = pr.baseRefName;
+  }
+  return found;
+}
+
+/** The number of the GitHub stack the PR is in, or null when GitHub doesn't say. */
+function stackNumber(run: GhRunner, root: string, pr: number): number | null {
+  const r = run(root, ["api", `repos/{owner}/{repo}/pulls/${pr}`]);
+  try {
+    const n = r.error === undefined && r.status === 0 ? (JSON.parse(r.stdout) as { stack?: { number?: unknown } | null }).stack?.number : undefined;
+    return typeof n === "number" ? n : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The preset's name, or a refusal unless it lets the coordinator merge this PR; `where` names where it was read, for the message. */
@@ -528,9 +730,7 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
   const m = id.exec(args.find((a) => id.test(a)) ?? "");
   if (m !== null) {
     // A review request is met by the accept; anything else still open is withdrawn.
-    const closed = closeRequest(root, `${(m[1] ?? "").padStart(4, "0")}${m[2] === undefined ? "" : `/${m[2]}`}`, undefined, (r) =>
-      r.kind === "review" ? { state: "met", who: "coordinator", text: "accepted" } : { state: "withdrawn", who: "coordinator", text: "the item is accepted" },
-    seen.holds);
+    const closed = closeRequest(root, `${(m[1] ?? "").padStart(4, "0")}${m[2] === undefined ? "" : `/${m[2]}`}`, undefined, acceptedEnding, seen.holds);
     if (closed.warning !== null) {
       return `${out}warning: ${closed.warning}\n`;
     }
@@ -543,8 +743,7 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
  * thread (0194/B): the agent may be merging what the old answer allowed. An answer whose request names no thread holds up nothing.
  * A record that can't be fetched could hide a change made on another machine: refused too.
  */
-function answersHeard(root: string, t: Target): void {
-  const fetched = fetchBranch(root, REQUESTS);
+function answersHeard(root: string, t: Target, fetched = fetchBranch(root, REQUESTS)): void {
   if (fetched.state === "offline") {
     throw new UsageError(`${t.id} not merged: the requests record can't be fetched (${fetched.why}), so an answer changed elsewhere can't be ruled out; run this again; nothing changed`);
   }
@@ -592,6 +791,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Nothing is committed on a story's or final PR's branch: its log entry goes into the PR before the review.
     throw new UsageError(`braid accept --log is for a strand (its entry goes on the braid branch after the merge); for ${number}, write the entry with braid log in the PR before the review; nothing changed`);
   }
+  // The link goes on the item's record: it is text of the caller's, whatever it holds.
+  checkPublicText(root, REQUESTS_BRANCH, [["--review", str(values, "review")]], "nothing changed");
   const log = logFile === undefined ? null : { text: readText({ file: logFile }), thread };
   const who = str(values, "thread") ?? thread;
   let programme: ProgrammeMerge | undefined;
@@ -599,28 +800,31 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     throw new UsageError("braid accept --log: the log text must not be empty");
   }
 
-  const run = opts.gh ?? runGh;
-  const w = await read(root, number, "accept", { ...opts, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
+  const run = retryingReads(opts.gh ?? runGh);
+  const w = await read(root, number, "accept", { ...opts, gh: run, noDoneDates: true, agentsOf: m[2] === undefined ? number : `${number}/${m[2]}` });
   const t = target(w, m[2] ?? null);
+  // Before anything is decided from a PR: no answer is never "no PR".
+  if (w.github.status.state !== "ok") {
+    throw new UsageError(`${t.id} not accepted: GitHub could not be read (${w.github.status.reason}); nothing changed`);
+  }
+  requireAnswered(w.github);
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
-  fetchBranch(root, REQUESTS);
+  const fetched = fetchBranch(root, REQUESTS);
   const held = awaitedOn(root, t.id, seen.holds);
   if (held.length > 0) {
     throw new UsageError(`${t.id} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
   }
   if (merge) {
-    answersHeard(root, t);
+    // The same fetch: nothing happens between the two checks.
+    answersHeard(root, t, fetched);
   }
   if (values["preset"] === true) {
     presetAllows(root, w, t);
   }
   if (values["programme"] === true) {
     programme = programmeAllows(root, w, t, (opts.now ?? (() => new Date()))());
-  }
-  if (w.github.status.state !== "ok") {
-    throw new UsageError(`${t.id} not accepted: GitHub could not be read (${w.github.status.reason}); nothing changed`);
   }
   const found = w.github.prs.get(t.key);
   if (found === undefined) {
@@ -631,12 +835,34 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   // The default names the PR, so the board can read it by number from the event's link once it left the listed window (0167).
   const review = str(values, "review") ?? `reviewed by the coordinator on ${found.url}`;
-  const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who, ...(programme === undefined ? {} : { programme }) });
+  const accepted = (head: string): Acceptance => ({ id: t.id, head, review, thread: who, ...(programme === undefined ? {} : { programme }) });
+
+  /** The open PR's head for a refusal that asks for --head (rkem), or "" when GitHub can't say. */
+  const openHead = (): string => {
+    try {
+      return (found.head ?? view(run, root, found.number).headRefOid).slice(0, 7);
+    } catch {
+      return "";
+    }
+  };
+  /** The command that finishes what follows the merge; --head and --merge are left out, since the PR is merged then. */
+  const finish = ["braid accept", t.id, ...(["review", "log", "thread"] as const).flatMap((flag) => {
+    const value = str(values, flag);
+    return value === undefined ? [] : [`--${flag}`, word(value)];
+  })].join(" ") + (logFile === "-" ? " (with the same log text on standard input)" : "");
+  /** Everything after a strand's merge, each step named when it fails (lkh2). */
+  const merged = (pr: number, a: Acceptance): { warn: string; entry: string } => {
+    // One write (0097/N); its failure says the PR is merged and how to finish, so it isn't wrapped again.
+    const warn = recordStrand(run, root, t, pr, who, a, seen.holds, finish).line;
+    const entry = log === null ? "" : afterMerge(pr, `writing the braid log entry on ${t.braidBranch}`, finish, () => strandLog(root, t, number, log, a.head, acceptedLine(a)));
+    return { warn, entry };
+  };
 
   if (t.letter !== null) {
     if (found.state === "open") {
       if (!merge || head === undefined) {
-        throw new UsageError(`${t.id} not accepted: PR #${found.number} is open, and a strand is accepted with its merge; run braid accept ${t.id} --head <reviewed sha> --merge, or merge it first; nothing changed`);
+        const at = openHead();
+        throw new UsageError(`${t.id} not accepted: PR #${found.number} is open, and a strand is accepted with its merge; run braid accept ${t.id} --head <reviewed sha> --merge, or merge it first${at === "" ? "" : `; its head is ${at}: check that it is the reviewed one`}; nothing changed`);
       }
       const pr = await viewSettled(run, root, found.number, opts.sleep, opts.progress);
       if (pr.state !== "OPEN") {
@@ -649,30 +875,39 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       await runMergeGate(root, "strand", pr.number, pr.headRefOid, opts.gateMs);
       // The gate can take minutes: an answer may have changed under it.
       answersHeard(root, t);
-      gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `PR #${pr.number} not merged`);
+      mergePr(run, root, pr, `PR #${pr.number} not merged`);
       const a = accepted(pr.headRefOid);
-      const warn = recordAccepted(root, t, a) + recordMerged(run, root, t, pr.number, who).line;
-      return `${skipped}merged PR #${pr.number} at ${pr.headRefOid}\n${t.id} accepted at ${pr.headRefOid}; Done from the merge\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, pr.number, a)}`;
+      const { warn, entry } = merged(pr.number, a);
+      return `${skipped}merged PR #${pr.number} at ${pr.headRefOid}\n${t.id} accepted at ${pr.headRefOid}; Done from the merge\n${warn}${entry}${comment(run, root, pr.number, a)}`;
     }
     if (merge || head !== undefined) {
       throw new UsageError(`${t.id} not accepted: PR #${found.number} is already merged; run braid accept ${t.id} without --head and --merge; nothing changed`);
     }
     // Merged already (on GitHub, or by a run that stopped after the merge): it is Done; record the acceptance and the log entry.
     const at = view(run, root, found.number).headRefOid;
-    if (acceptedAt(root, t, at)) {
-      const done = recordMerged(run, root, t, found.number, who);
-      if (!done.wrote) {
+    const recorded = acceptedRecord(root, t, at);
+    if (recorded !== undefined) {
+      // The acceptance as recorded, so an entry written by this rerun says what the first run would have.
+      const line = acceptedLineOf({ id: t.id, head: at, review: recorded.review, thread: recorded.thread ?? "user", programme: recorded.programme });
+      // Done first: a missing braid branch or a dirty checkout never leaves it unrecorded.
+      const done = recordStrand(run, root, t, found.number, who, null, seen.holds, finish);
+      const missing = log !== null && !afterMerge(found.number, `reading ${t.braidBranch} for the log entry`, finish, () => loggedOnOrigin(root, t, w.braid.folder, at));
+      const entry = !missing ? "" : afterMerge(found.number, `writing the braid log entry on ${t.braidBranch}`, finish, () => {
+        onBraidBranch(root, t, `${t.id}'s log entry was not written`);
+        return strandLog(root, t, number, log, at, line);
+      });
+      if (!done.wrote && !missing) {
         markNoChange();
-        return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
+        return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (its log entry is on the braid branch)"}\n${done.line}`;
       }
-      return `${t.id} is already accepted at ${at}; Done recorded on braid-requests${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
+      return `${t.id} is already accepted at ${at}${done.wrote ? `; Done recorded on ${REQUESTS_BRANCH}` : ""}\n${done.line}${entry}`;
     }
     if (log !== null) {
       onBraidBranch(root, t);
     }
     const a = accepted(at);
-    const warn = recordAccepted(root, t, a) + recordMerged(run, root, t, found.number, who).line;
-    return `${t.id} accepted at ${at}; Done from the merge of PR #${found.number}\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, found.number, a)}`;
+    const { warn, entry } = merged(found.number, a);
+    return `${t.id} accepted at ${at}; Done from the merge of PR #${found.number}\n${warn}${entry}${comment(run, root, found.number, a)}`;
   }
 
   // A story or a braid's final PR into main: nothing is committed on its branch, so the reviewed head is the one merged.
@@ -684,12 +919,15 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
         markNoChange();
         return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n${done.line}`;
       }
-      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
+      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on ${REQUESTS_BRANCH}\n${done.line}`;
     }
-    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
+    const open = w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ");
+    // None open: a strand's PR merged after this one.
+    throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} ${open === "" ? "before its strands were all merged" : `while strands were open (${open})`}, so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }
   if (head === undefined) {
-    throw new UsageError(`${t.id} not accepted: PR #${found.number} is open; give the reviewed head with --head <sha>; nothing changed`);
+    const at = openHead();
+    throw new UsageError(`${t.id} not accepted: PR #${found.number} is open${at === "" ? "" : ` at ${at}`}; ${at === "" ? "" : "check that this is the reviewed head, then "}give the reviewed head with --head <sha>; nothing changed`);
   }
   const pr = await viewSettled(run, root, found.number, opts.sleep, opts.progress);
   if (pr.state !== "OPEN") {
@@ -713,8 +951,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     out += `${t.id} accepted at ${pr.headRefOid}; the head is unchanged\n${recordAccepted(root, t, a)}${comment(run, root, pr.number, a)}`;
   }
   if (merge) {
-    gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `${t.id} is accepted at ${pr.headRefOid.slice(0, 7)}, but PR #${pr.number} not merged`);
-    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${recordMerged(run, root, t, pr.number, who).line}`;
+    mergePr(run, root, pr, `${t.id} is accepted at ${pr.headRefOid.slice(0, 7)}, but PR #${pr.number} not merged`);
+    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${afterMerge(pr.number, `recording Done on ${REQUESTS_BRANCH}`, finish, () => recordMerged(run, root, t, pr.number, who)).line}`;
   }
   return out;
 }

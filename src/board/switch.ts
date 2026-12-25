@@ -11,7 +11,7 @@ import { readablePauses, type Pause } from "../braids/pauses.js";
 import { entryId, type Plan, type QueueEntry } from "../braids/plan.js";
 import { editHold, insertAt, type HoldWrite } from "../braids/planqueue.js";
 import { planRuns } from "../braids/sprinters.js";
-import { live } from "../commands/braids.js";
+import { holdGh, live, liveDeciding, liveHolding } from "../commands/braids.js";
 import { dropFromLine, goOf, liftInLine, type GoPlace } from "../commands/queue.js";
 import { UsageError } from "../commands/usage-error.js";
 import { runGh, type GhRunner } from "./github.js";
@@ -22,9 +22,9 @@ import type { T3 } from "./t3.js";
 const firstLine = (error: unknown): string => (error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error));
 
 /** The braids of these that started and aren't over, in number order: what has a place in the line besides the Planned ones. */
-function startedOf(root: string, numbers: readonly string[], gh: GhRunner): string[] {
+function startedOf(braids: readonly Braid[]): string[] {
   const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
-  return live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh)
+  return braids
     .filter((b) => word(b.brief.status) === "Working" || (word(b.brief.status) === "Planned" && b.strands.some((s) => word(s.brief.status) === "Done")))
     .map((b) => b.number)
     .sort();
@@ -50,6 +50,8 @@ export interface HeldProgramme {
   readonly own: readonly Pause[];
   /** The started braids the same commit put at the front of the line. */
   readonly placed: readonly string[];
+  /** The braids it holds that GitHub didn't answer for: held as if open. */
+  readonly unanswered: readonly string[];
 }
 
 /**
@@ -58,7 +60,7 @@ export interface HeldProgramme {
  * `refuseHeld` (the board) leaves it as it is (`already`).
  */
 export function holdProgramme(root: string, slug: string, h: HoldInput, o: { readonly refuseHeld?: boolean; readonly gh?: GhRunner; readonly plans?: readonly PlanRead[] } = {}): HeldProgramme {
-  checkHoldText(root, h);
+  checkHoldText(root, h, undefined, `pm/${slug}`);
   const read = planFor(o.plans ?? readPlansSync(root), slug);
   const open = openBraids(read.plan, read.sprinters);
   const records = readablePauses(root);
@@ -71,7 +73,7 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
     return { braids: mine.map((p) => p.braid).sort(), own: [...holds.values()].filter((p) => p.via === undefined && open.includes(p.braid)) };
   };
   if (held !== null && (o.refuseHeld === true || (held.words === h.words && held.who === h.who && held.waitsFor === h.waitsFor))) {
-    return { done: o.refuseHeld === true ? "already" : "unchanged", hold: held, ...state(read), placed: [] };
+    return { done: o.refuseHeld === true ? "already" : "unchanged", hold: held, ...state(read), placed: [], unanswered: [] };
   }
   // Later than everything it must cover, whatever the clock of the machine that wrote that says: a braid let run despite the last hold is held again.
   const past = [...facts.despite.values()].map((by) => by.get(slug) ?? 0);
@@ -87,7 +89,10 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
     // A local record of this programme is part of its hold, not a hold of the braid's own.
     return p !== undefined && heldItself(p) && !(p.local === true && p.programme === slug);
   };
-  const started = held === null && planRuns(read.plan) ? startedOf(root, open.filter((b) => !itself(b)), o.gh ?? runGh) : [];
+  // Which braids started comes from their PRs. A hold neither refuses nor waits long for them (`liveHolding`).
+  const asked = held === null && planRuns(read.plan) ? open.filter((b) => !itself(b)) : [];
+  const known = asked.length === 0 ? null : liveHolding(root, loadKnownBraids(root).filter((b) => asked.includes(b.number)), holdGh(o.gh ?? runGh));
+  const started = known === null ? [] : startedOf(known.braids);
   let placed: string[] = [];
   try {
     editHold(root, slug, (plan) => {
@@ -109,7 +114,8 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   if (hold === null) {
     throw new UsageError(`programme ${slug}: the hold was written to pm/${slug} but doesn't read as held here; check it with braid check --plan`);
   }
-  return { done: held === null ? "held" : "updated", hold, ...state(after), placed };
+  const covered = state(after);
+  return { done: held === null ? "held" : "updated", hold, ...covered, placed, unanswered: (known?.unanswered ?? []).filter((b) => covered.braids.includes(b)) };
 }
 
 export interface ReleasedProgramme {
@@ -153,11 +159,12 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   const first = o.first;
   let write: HoldWrite | null = null;
   const placed = new Set<string>();
+  const ended = new Set<string>();
   if (read !== undefined) {
     const plan = planFor(plans, slug).plan;
     const gh = o.gh ?? runGh;
     if (first !== undefined) {
-      const braid = live(root, loadKnownBraids(root, first), gh).find((b) => b.number === first);
+      const braid = liveDeciding(root, loadKnownBraids(root, first), gh).find((b) => b.number === first);
       const status = braid === undefined ? "not found" : (statusWord(braid.brief.status) ?? braid.brief.status);
       const own = holds.get(first);
       const why = !plan.rows.some((r) => r.braid === first) ? `it has no row in the plan of pm/${slug}` : status !== "Planned" && status !== "Working" ? `it is ${status}` : own !== undefined && own.via === undefined ? `it has a hold of its own (braid release ${first})` : null;
@@ -167,11 +174,17 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     }
     const t3 = o.t3?.status.state === "ok" ? o.t3 : undefined;
     const runs = (b: string): boolean => t3 !== undefined && runningOf(b, t3).length > 0;
-    const idle = planRuns(plan) ? startedOf(root, before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid), gh) : [];
+    const stopped = before.filter((p) => p.limit === undefined && !runs(p.braid)).map((p) => p.braid);
+    // Every braid the release frees is read, so GitHub refuses before anything is written, not under the go texts.
+    const freed = planRuns(plan) ? liveDeciding(root, loadKnownBraids(root).filter((b) => before.some((p) => p.braid === b.number)), gh) : [];
+    // A finished one has nothing to start: it gets no place, and one it had is given up.
+    const over = new Set(freed.filter((b) => finished(b.brief.status)).map((b) => b.number));
+    over.forEach((b) => ended.add(b));
+    const idle = startedOf(freed).filter((b) => stopped.includes(b));
     try {
       write = editHold(root, slug, (tip) => {
         placed.clear();
-        const kept = tip.queue.filter((e) => e.braid === null || e.since !== tip.hold?.since || !runs(e.braid));
+        const kept = tip.queue.filter((e) => e.braid === null || (!over.has(e.braid) && (e.since !== tip.hold?.since || !runs(e.braid))));
         const front = idle.filter((b) => tip.rows.some((r) => r.braid === b) && !kept.some((e) => e.braid === b));
         let queue: QueueEntry[] = [...front.map((braid) => ({ braid, since: now.toISOString() })), ...kept];
         front.forEach((b) => placed.add(b));
@@ -204,14 +217,20 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     stays,
     line: before.flatMap((p): GoPlace[] => {
       const place = queue.findIndex((e) => e.braid === p.braid) + 1;
-      return place === 0 || stays.includes(p.braid) ? [] : [{ braid: p.braid, slug, place, moved: placed.has(p.braid) }];
+      return place === 0 || stays.includes(p.braid) || ended.has(p.braid) ? [] : [{ braid: p.braid, slug, place, moved: placed.has(p.braid) }];
     }),
     pm: read?.plan?.thread ?? null,
   };
 }
 
-/** Where these braids stand for a go text: `done` (Done or Dropped), or `unstarted` (never started). Others, and unread ones, are absent. */
-export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, "done" | "unstarted"> {
+/** Where a braid stands for a go text: finished (Done or Dropped), or never started. */
+export type Idle = "done" | "dropped" | "unstarted";
+
+/**
+ * `Idle` of these braids; others, and unread ones, are absent. It runs after the release is written, so it doesn't refuse: what
+ * the record and the briefs know stands when GitHub doesn't answer for one of them.
+ */
+export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, Idle> {
   try {
     return idleOf(live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh));
   } catch {
@@ -220,13 +239,13 @@ export function idleBraids(root: string, numbers: readonly string[], gh: GhRunne
 }
 
 /** `idleBraids` of braids already read with their live statuses. */
-export function idleOf(braids: readonly Braid[]): ReadonlyMap<string, "done" | "unstarted"> {
+export function idleOf(braids: readonly Braid[]): ReadonlyMap<string, Idle> {
   const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
   return new Map(
-    braids.flatMap((b): [string, "done" | "unstarted"][] => {
+    braids.flatMap((b): [string, Idle][] => {
       const is = word(b.brief.status);
       const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
-      return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
+      return finished(b.brief.status) ? [[b.number, is === "Dropped" ? "dropped" : "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
     }),
   );
 }
@@ -246,7 +265,7 @@ export function switchesOver(root: string, braid: string, plans: readonly PlanRe
  * "Only <n>": the braid runs while its programme (and Hold all) stays held; it leaves the line. It returns the braid as it was held, for the
  * go texts, and the go for its coordinator (`next`). Run again after a step failed, it finishes what is missing.
  */
-export function letOnly(root: string, braid: string, now: Date = new Date(), gh: GhRunner = runGh): { readonly gone: Pause; readonly programme: string | null; readonly all: boolean; readonly next: string } {
+export function letOnly(root: string, braid: string, now: Date = new Date(), gh: GhRunner = runGh): { readonly gone: Pause; readonly programme: string | null; readonly all: boolean; readonly over: boolean; readonly next: string } {
   const plans = readPlansSync(root);
   const over = switchesOver(root, braid, plans, now);
   if (over === null) {
@@ -262,6 +281,8 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     throw new UsageError(`${braid}: ${hold.unknown}: whether pm/${hold.slug} is held isn't known, so no braid of it is let run; repair the plan first; nothing changed`);
   }
   const before = holdsAt(root, plans, [braid], now).get(braid) as Pause;
+  // Read before anything is written: the go for its coordinator says whether it starts or continues.
+  const known = liveDeciding(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
   if (hold !== null && (!hold.line || hold.run === NO_TIME)) {
     // Held only by records from before 0180, or by a bare `state: held`: the programme gets its switch, with a time, first. Else letting
     // its last tagged braid run would end its hold, and nothing would say that this braid was let run after it.
@@ -272,10 +293,14 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     }
   }
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
-  letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+  // Out of the line while it is still held, so nobody who sees it free reads it as queued (0190/L).
   dropFromLine(root, braid);
-  const known = live(root, loadKnownBraids(root, braid), gh).find((b) => b.number === braid);
-  return { gone: before, programme: hold?.slug ?? null, all: all !== null, next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
+  try {
+    letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+  } catch (error) {
+    throw new UsageError(`${braid}: it was not let run and is still held, though it may be out of its programme's line by now: ${firstLine(error)}. Run braid release ${braid} --only again (braid queue ${braid} puts it back in the line instead)`);
+  }
+  return { gone: before, programme: hold?.slug ?? null, all: all !== null, over: known !== undefined && finished(known.brief.status), next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
 }
 
 /** Why `braid release <n>` alone won't do for a braid a switch holds: what holds it, and the commands that say what is meant (the board asks, the command never guesses). */

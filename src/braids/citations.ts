@@ -1,0 +1,133 @@
+// Which run artifacts the project's texts cite (0088/H): read from this checkout's `braids/` (and `pm/`) and from the tip of every branch the
+// repository knows, local and remote-tracking, so an open braid's branch, `origin/<main>` ahead of this checkout, a `pm/<slug>` plan and the record
+// branches count, hand-offs and checkpoints included (0088/T). The answer decides what is deleted for good, so anything that can't be read makes
+// the whole answer a `why`, never a shorter list.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { INBOX_SPEC } from "../inbox/branch.js";
+import { reasonLine } from "./gitbranch.js";
+import { catBatchSyncChecked, gitSync } from "./gitio.js";
+import { HANDOFFS_FOLDER, REQUESTS } from "./requests.js";
+
+/** The folders of texts: the braids, the programmes' plans, and those of `braid-records` and `braid-inbox`, as the records define them. */
+const FOLDERS = ["braids", "pm", ...REQUESTS.folders, ...INBOX_SPEC.folders];
+/** A braid's own texts: its folder, and its hand-offs and checkpoints on `braid-records`. */
+const OWN = new RegExp(`^(?:braids|${HANDOFFS_FOLDER})/(\\d{4})(?!\\d)`);
+/** Blobs per `git cat-file` (3,257 blobs, 62 MB, in this repository on 2026-12-22), so a large project stays under its output limit. */
+const CHUNK = 2000;
+
+export interface Citations {
+  /** The paths under `artifacts/<repo>/` that are cited, with forward slashes; a cited folder keeps all it holds. */
+  readonly paths: readonly string[];
+  /** By braid number: the words of the braid's own texts (`OWN`), on any branch, one before a separator with `/` too; a file they name without its path is cited too. */
+  readonly words: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+const fold = (s: string): string => (process.platform === "win32" ? s.toLowerCase() : s);
+
+/** The files under `root/<folder>` as repository paths. Throws when a folder can't be read. */
+function textFiles(root: string, folder: string): string[] {
+  const out: string[] = [];
+  const stack = [join(root, folder)];
+  while (stack.length > 0) {
+    for (const e of readdirSync(stack.pop() as string, { withFileTypes: true })) {
+      const p = join(e.parentPath, e.name);
+      if (!e.isDirectory()) {
+        out.push(relative(root, p).split(sep).join("/"));
+      } else if (e.name !== "temp" && e.name !== "node_modules") {
+        stack.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/** The citations of `~/.braid/artifacts/<repo>/`, with the own words of the braids in `numbers`; or why they can't all be read. */
+export function citations(root: string, repo: string, numbers: ReadonlySet<string>): Citations | { readonly why: string } {
+  const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // A path cut at a space, a wildcard or an escape (`my%20shot.png`) keeps every file it may mean (`isCited`). One with a pattern or odd text in it
+  // (`shots/…`, `shots/(12 files)`, `run/[1-3].log`, `gate-?.log`) is taken cut at its first `…`, `...`, `[`, `(` or `?` too: a shorter form only keeps more.
+  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$%]+)`, process.platform === "win32" ? "gi" : "g");
+  // Most texts cite nothing: only one that may is copied with its separators made even.
+  const may = new RegExp(`artifacts[\\\\/]+${esc}[\\\\/]`, "i");
+  const paths = new Set<string>();
+  const words = new Map<string, Set<string>>();
+  const take = (path: string, text: string): void => {
+    // `\\` too: a JSON file doubles a Windows path's separators.
+    for (const m of may.test(text) ? text.replace(/[\\/]+/g, "/").matchAll(pattern) : []) {
+      const whole = m[1] ?? "";
+      for (const form of [whole, whole.split(/\.\.\.|[…[(?]/, 1)[0] ?? ""]) {
+        const cited = form.replace(/[.,;:!?]+$/, "").replace(/\/+$/, "");
+        if (cited !== "") {
+          paths.add(fold(cited));
+        }
+      }
+    }
+    const number = OWN.exec(path)?.[1];
+    if (number !== undefined && numbers.has(number)) {
+      const own = words.get(number) ?? new Set<string>();
+      words.set(number, own);
+      for (const [word] of text.matchAll(/[\p{L}\p{N}_.-]+[\\/]?/gu)) {
+        const w = fold(word).replace("\\", "/");
+        if (!own.has(w)) {
+          const bare = w.replace("/", "");
+          own.add(w).add(bare).add(bare.replace(/^[._-]+|[._-]+$/g, "")).add(w.replace(/^[._-]+/, ""));
+        }
+      }
+    }
+  };
+  for (const folder of ["braids", "pm"].filter((f) => existsSync(join(root, f)))) {
+    let at = folder;
+    try {
+      for (at of textFiles(root, folder)) {
+        take(at, readFileSync(join(root, at), "utf8"));
+      }
+    } catch (error) {
+      return { why: `${at} can't be read (${error instanceof Error ? error.message : String(error)})` };
+    }
+  }
+  // `--no-walk`: the tips only, each text once however many branches hold it (`git grep` over the refs reads it once per branch).
+  const list = gitSync(root, ["rev-list", "--objects", "--no-walk", "--filter=object:type=blob", "--filter-provided-objects", "HEAD", "--branches", "--remotes", "--", ...FOLDERS]);
+  if (list.status !== 0) {
+    return { why: `the branches' texts can't be listed (${reasonLine(list.stderr || String(list.error ?? ""))})` };
+  }
+  const blobs = list.stdout.split("\n").filter((l) => l !== "").map((l) => ({ id: l.split(" ", 1)[0] ?? "", path: l.slice(l.indexOf(" ") + 1) }));
+  for (let i = 0; i < blobs.length; i += CHUNK) {
+    const part = blobs.slice(i, i + CHUNK);
+    const texts = catBatchSyncChecked(root, part.map((b) => b.id));
+    if (texts === null) {
+      return { why: "the branches' texts can't be read (git cat-file failed)" };
+    }
+    for (const [n, b] of part.entries()) {
+      const text = texts[n];
+      if (text == null) {
+        return { why: `${b.path} can't be read on a branch (git cat-file)` };
+      }
+      take(b.path, text);
+    }
+  }
+  return { paths: [...paths], words };
+}
+
+/**
+ * Whether the file `rel` (its path under `artifacts/<repo>/`, forward slashes) of braid `number` is cited. By path, either way round: it starts with
+ * the citation (a cited folder, a path cut short), or the citation starts with it, whatever follows (`gate.log:12`, `a.png#top`, `c.png_`), or with
+ * one of its folders followed by anything but `/`, a letter or a digit (`shots:3`). Or the braid's own texts name the file (`see gate-3.log`), or a
+ * folder inside the entry (`in shots/`; never the entry itself, which every braid names). A name with a space or another character no word has
+ * counts when its first word is there (for a folder, its last).
+ */
+export function isCited(rel: string, number: string, c: Citations): boolean {
+  const r = fold(rel);
+  const folders = r.split("/").slice(0, -1);
+  const above = folders.map((_, i) => folders.slice(0, i + 1).join("/"));
+  if (c.paths.some((p) => r.startsWith(p) || p.startsWith(r) || above.some((f) => p.startsWith(f) && /^[^/\p{L}\p{N}]/u.test(p.slice(f.length))))) {
+    return true;
+  }
+  const own = c.words.get(number);
+  if (own === undefined) {
+    return false;
+  }
+  const name = r.slice(r.lastIndexOf("/") + 1);
+  return own.has(name) || (/[^\p{L}\p{N}_.-]/u.test(name) && own.has(/[\p{L}\p{N}_.-]+/u.exec(name)?.[0] ?? name))
+    || folders.slice(1).some((f) => own.has(`${/[\p{L}\p{N}_.-]+$/u.exec(f)?.[0] ?? f}/`));
+}

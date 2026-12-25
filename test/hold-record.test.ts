@@ -1,5 +1,5 @@
 import "./support/git-pin.ts";
-// 0162/C: holds live on braid-requests. A hold made by `braid hold`, `braid pause --hold`, the board's Hold or Hold all is one record
+// 0162/C: holds live on braid-records. A hold made by `braid hold`, `braid pause --hold`, the board's Hold or Hold all is one record
 // there, read from another checkout of the repository after a fetch, and `braid release`, `braid resume` and the board's Go close it.
 // A braid with no programme, a queued braid and a programme each go back where they were on release; a hold in `.braid/pauses.json`
 // from before the upgrade still holds; a hold over a limit pause releases back to it; hold text with a local path is refused.
@@ -31,7 +31,7 @@ const opts = { t3: t3.run, now: NOW };
 const view = (root: string): Record<string, string> => Object.fromEntries(Store.loadPauses(root).pauses.map((p: any) => [p.braid, p.reason === "hold" ? p.words : "limit"]));
 /** A checkout's fetch of the record branch, as `braid` commands and the board do, then the board's next refresh of its holds (this process runs board actions too). */
 const fetch = async (root: string): Promise<void> => {
-  git(root, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
+  git(root, "fetch", "-q", "origin", "+refs/heads/braid-records:refs/remotes/origin/braid-records");
   await HoldRecord.primeHolds(root);
 };
 /** A `.braid/pauses.json` as an older braid left it. */
@@ -39,9 +39,9 @@ const oldFile = (root: string, records: unknown[]): void => {
   mkdirSync(dirname(Store.pausesFile(root)), { recursive: true });
   writeFileSync(Store.pausesFile(root), JSON.stringify(records, null, 2));
 };
-const published = (root: string, braid: string): any => JSON.parse(git(root, "show", `origin/braid-requests:holds/${braid}.json`));
+const published = (root: string, braid: string): any => JSON.parse(git(root, "show", `origin/braid-records:holds/${braid}.json`));
 
-test("a hold by braid hold, braid pause --hold, the board's Hold or Hold all is one record on braid-requests, read in another checkout after a fetch; release, resume and Go close it", async () => {
+test("a hold by braid hold, braid pause --hold, the board's Hold or Hold all is one record on braid-records, read in another checkout after a fetch; release, resume and Go close it", async () => {
   const w = world();
   const [a, b] = [w.root, w.worker];
 
@@ -129,7 +129,7 @@ test("a programme's hold from before 0180 is a record tagged with the programme:
   assert.equal(lane(w.root, "Working"), "In Progress");
   tagHold(w.root, "p", ["0001"], { ...h("freeze the programme"), who: "pm", thread: PM });
   assert.equal(lane(w.root, "Working"), "Queued", "nothing of it runs: it waits in the line, not in Held (0180)");
-  const hold = JSON.parse(git(w.root, "show", "braid-requests:holds/0001.json")).events.at(-1).hold;
+  const hold = JSON.parse(git(w.root, "show", "braid-records:holds/0001.json")).events.at(-1).hold;
   assert.deepEqual([hold.programme, hold.words, hold.by], ["p", "freeze the programme", "pm"]);
   assert.deepEqual(tagGo(w.root, "p"), ["0001"]);
   assert.equal(lane(w.root, "Working"), "In Progress");
@@ -145,7 +145,7 @@ test("upgrade: a hold in .braid/pauses.json from before 0162/C still holds and r
   assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
   assert.match(await Pauses.releaseCommand(w.root, ["1"], opts), /^0001 resumed: cleared /);
   assert.equal(lane(w.root, "Working"), "In Progress");
-  assert.throws(() => git(w.root, "show", "braid-requests:holds/0001.json"), "the older hold's words never went to the record branch");
+  assert.throws(() => git(w.root, "show", "braid-records:holds/0001.json"), "the older hold's words never went to the record branch");
 });
 
 test("upgrade: a hold over a limit pause releases back to the limit pause, whether the hold is older (kept under it) or new (the limit stays on the machine)", async () => {
@@ -163,7 +163,7 @@ test("upgrade: a hold over a limit pause releases back to the limit pause, wheth
   await Pauses.holdCommand(v.root, ["1", "freeze", "--thread", CO], opts);
   const [held] = Store.loadPauses(v.root).pauses;
   assert.deepEqual([held.reason, held.words, held.limit?.provider], ["hold", "freeze", "claude"]);
-  assert.equal(JSON.parse(git(v.root, "show", "braid-requests:holds/0001.json")).events.at(-1).hold.words, "freeze");
+  assert.equal(JSON.parse(git(v.root, "show", "braid-records:holds/0001.json")).events.at(-1).hold.words, "freeze");
   const local = Store.readPausesFile(Store.pausesFile(v.root)).pauses;
   assert.deepEqual(local.map((p: any) => [p.braid, p.reason ?? "limit"]), [["0001", "limit"]], "the limit pause stays on the machine");
   assert.match(await Pauses.releaseCommand(v.root, ["1"], opts), /^0001 resumed: cleared /);
@@ -178,11 +178,11 @@ test("hold text naming a local path is refused before anything is written: a Win
     ["1", "see /home/someone/notes.txt first", "--thread", CO],
     ["1", "fine words", "--thread", CO, "--waits-for", "the file /Users/someone/plan.md"],
   ]) {
-    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path, user or host name: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held/, args[1]);
+    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-records and name a local path \([^)]*(?:notes\.txt|plan\.md)\): write a path relative to the repository \(~ for the home folder\) instead; nothing was held/, args[1]);
   }
-  await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "D:\\work\\x is broken" }), /would be published on braid-requests/);
+  await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "D:\\work\\x is broken" }), /would be published on braid-records/);
   assert.deepEqual(view(w.root), {});
-  assert.throws(() => git(w.root, "show", "braid-requests:holds/0001.json"));
+  assert.throws(() => git(w.root, "show", "braid-records:holds/0001.json"));
 });
 
 test("a dropped braid's hold is over, as a Done one's: the board's Hold refuses it and Hold all leaves it out", async () => {
@@ -225,10 +225,10 @@ test("hold text naming this machine's user or host name, a Tailscale name or an 
   assert.deepEqual(view(w.root), {});
 });
 
-/** Commits `text` as `holds/<braid>.json` on braid-requests, as a damaged write or a hand edit would leave it. */
+/** Commits `text` as `holds/<braid>.json` on braid-records, as a damaged write or a hand edit would leave it. */
 function damage(root: string, braid: string, text: string): void {
   const dir = join(root, "..", `damage-${braid}`);
-  git(root, "worktree", "add", "-q", dir, "braid-requests");
+  git(root, "worktree", "add", "-q", dir, "braid-records");
   writeFileSync(join(dir, "holds", `${braid}.json`), text);
   git(dir, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-am", "damage");
   git(root, "worktree", "remove", "--force", dir);
@@ -240,19 +240,19 @@ test("a damaged hold file reads as held, with the reason, until a release writes
   damage(w.root, "0001", "{ not json");
   const [held] = Store.loadPauses(w.root).pauses;
   assert.equal(held.reason, "hold");
-  assert.match(held.words, /the hold record holds\/0001\.json on braid-requests can't be read \(not a hold file\); braid release 0001 clears it/);
+  assert.match(held.words, /the hold record holds\/0001\.json on braid-records can't be read \(not a hold file\); braid release 0001 clears it/);
   assert.equal(lane(w.root, "Working"), "Held");
   assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
   assert.match(await Pauses.releaseCommand(w.root, ["1"], opts), /^0001 resumed: cleared /);
   assert.deepEqual(view(w.root), {});
-  assert.equal(JSON.parse(git(w.root, "show", "braid-requests:holds/0001.json")).events.length, 1, "written again: the release");
+  assert.equal(JSON.parse(git(w.root, "show", "braid-records:holds/0001.json")).events.length, 1, "written again: the release");
 
   // The record's tip points at an object Git can't read.
-  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-requests"), `${"d".repeat(40)}\n`);
-  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
+  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-records"), `${"d".repeat(40)}\n`);
+  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-records");
   const known = Store.knownPauses(w.root);
   assert.equal(known.pauses, null, "unknown, not no hold");
-  assert.match(known.note, /the holds on braid-requests could not be read/);
+  assert.match(known.note, /the holds on braid-records could not be read/);
   assert.match(Store.loadPauses(w.root).note, /could not be read/);
   assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
   await assert.rejects(Pauses.resumeHoldCommand(w.root, ["1"], opts), /hold file is unreadable/);
@@ -269,7 +269,7 @@ test("what the board did for a hold belongs to its run: a holder's change keeps 
   // Hold all joins as a second holder (no release between): the same run, what was done stays.
   assert.deepEqual(Holds.holdAll(a, ["0001"], { ...h("hold everything"), at: NOW }).joined, ["0001"]);
   assert.deepEqual([record(a).heldAll?.words, record(a).targets], ["hold everything", told.targets]);
-  assert.equal(JSON.parse(git(a, "show", "braid-requests:holds/0001.json")).events.length, 2, "the join is an event of the same run");
+  assert.equal(JSON.parse(git(a, "show", "braid-records:holds/0001.json")).events.length, 2, "the join is an event of the same run");
   // Released and held again from the other checkout: a new run, so this machine tells its threads again.
   await fetch(b);
   await Pauses.releaseCommand(b, ["1"], opts);

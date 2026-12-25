@@ -13,10 +13,16 @@ export function timedOut(error: Error | undefined): boolean {
   return e !== undefined && (e.code === "ETIMEDOUT" || (e.killed === true && e.signal !== null && e.signal !== undefined));
 }
 
+/** What is said, wherever T3 is read, when there is no `t3` command. */
+export const T3_MISSING = "T3 Code isn't installed, or `t3` isn't on PATH; get it from https://github.com/pingdotgg/t3code";
+
+/** Whether the call failed because there is no such command. */
+export const notInstalled = (error: Error): boolean => (error as Error & { code?: unknown }).code === "ENOENT" || /ENOENT/.test(error.message);
+
 /** The reason to show for a call that couldn't finish: not installed (ENOENT), not answering (killed at the timeout), or the OS's own words. */
 export function callFailure(name: string, command: string, error: Error, timeoutMs: number = CALL_TIMEOUT_MS): string {
   if (timedOut(error)) {
     return `${name} didn't answer within ${timeoutMs / 1000} s; retrying`;
   }
-  return (error as Error & { code?: unknown }).code === "ENOENT" || /ENOENT/.test(error.message) ? `${command} is not installed or not on PATH` : `${command} could not run (${error.message})`;
+  return notInstalled(error) ? `${command} is not installed or not on PATH` : `${command} could not run (${error.message})`;
 }

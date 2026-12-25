@@ -93,8 +93,8 @@ PR <url>, head <sha>, checks <pending | green | failed | none>
 - Trust what you checked and what the coordinator tells you; check again only when something fails or changes.
 - If you see your first message again, run `gh pr list --state all --head <branch>`. If your PR is merged, you're done: stop without reporting again. If it was closed unmerged (the story went to phases), stop and ask the coordinator; don't commit to the branch. Otherwise carry on from where you are.
 - On `continue` after a failed or cancelled run, check `git status` and your last checkpoint first.
-- If you must stop before finishing, log a checkpoint (`'Done: …. Next: …. Open: ….' | braid log <id> --checkpoint --thread <your thread id> --file -`) and commit it with your work.
+- If you must stop before finishing, log a checkpoint (`'Done: …. Next: …. Open: ….' | braid log <id> --checkpoint --thread <your thread id> --file -`) and, if it was staged, commit it with your work.
 - Don't edit braid skills, `AGENTS.md`, `CLAUDE.md` or `BRAID.md` unless your brief says so.
 - Don't merge, publish, or start other items.
 - **Hold or pause text** (`Hold from …`, `Pause for <provider> …`): do what it says, ending with its `Held:` or `Paused:` line. It wins over every queued or woken task until `Go from …` or `Resume:`; meanwhile reply only with your item's CI result if that woke you.
-- **`Go from …` or `Resume: continue <id> from your checkpoint`:** read your last checkpoint (`braid view <id>` and your log) and go on from there.
+- **`Go from …` or `Resume: continue <id> from your checkpoint`:** read your last checkpoint (`braid view <id>`, your log, `braid handoff <number>`) and go on from there.

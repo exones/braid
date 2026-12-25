@@ -1,5 +1,5 @@
 // Requests: what a coordinator or the PM needs from someone, on the record. Each request is one JSON file,
-// `requests/<code>.json`, on the branch `braid-requests`, written by braid commands and the running board (its wake,
+// `requests/<code>.json`, on the branch `braid-records`, written by braid commands and the running board (its wake,
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { finished, statusWord } from "./brief.js";
@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
-import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, tipsKey, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { mergeSnoozeFile, SNOOZES_FOLDER } from "./snooze.js";
@@ -63,12 +63,16 @@ export interface RequestEvent {
 }
 
 /** The record's branch. */
-export const REQUESTS_BRANCH = "braid-requests";
+export const REQUESTS_BRANCH = "braid-records";
+/** Its name before 0191/B. A braid from before still writes it; this one only reads it and takes in what it finds (src/braids/gitbranch.ts). */
+export const OLD_REQUESTS_BRANCH = "braid-requests";
 const FOLDER = "requests";
 /** The items' lifecycle files on the same branch (src/braids/lifecycle.ts). */
 export const LIFECYCLE_FOLDER = "lifecycle";
 /** The folder of the hold records beside the requests (0162/C, src/braids/holdrecord.ts). */
 export const HOLDS_FOLDER = "holds";
+/** The folder of the hand-offs beside the requests (0193/A, src/braids/handoffs.ts). */
+export const HANDOFFS_FOLDER = "handoffs";
 /** `q-` and four lowercase letters or digits; a new one has a letter (`newCode`), an older one may not. */
 export const CODE = /^q-[a-z0-9]{4,}$/;
 
@@ -325,15 +329,23 @@ function place(events: readonly RequestEvent[], mark: RequestEvent, of: RequestE
   return [...events.slice(0, i), mark, ...events.slice(i)];
 }
 
-/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts) and the snoozes (src/braids/snooze.ts), with one lock, fetch and replay. */
+/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts), the snoozes (src/braids/snooze.ts) and the hand-offs (src/braids/handoffs.ts), with one lock, fetch and replay. */
 export const REQUESTS: BranchSpec = {
   branch: REQUESTS_BRANCH,
-  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER, SNOOZES_FOLDER],
+  old: OLD_REQUESTS_BRANCH,
+  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER, SNOOZES_FOLDER, HANDOFFS_FOLDER],
   lock: "requests",
   what: "the requests record",
   noun: "request",
-  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
+  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : isHandoffPath(path) ? mergeHandoff(ours, theirs) : mergeRecord(path, ours, theirs)),
+  onDemand: (path) => isHandoffPath(path),
 };
+
+/** A hand-off's file on the record branch. */
+export const isHandoffPath = (path: string): boolean => path.startsWith(`${HANDOFFS_FOLDER}/`);
+
+/** Two hand-offs written under one name on two machines, one of them offline: both texts, in one file. */
+const mergeHandoff = (ours: string, theirs: string): string => (theirs.includes(ours) ? theirs : ours.includes(theirs) ? ours : `${theirs.trimEnd()}\n\n${ours.trimEnd()}\n`);
 
 /** A request's file on the record branch (the branch also holds `lifecycle/`). */
 const isRequestPath = (path: string): boolean => path.startsWith(`${FOLDER}/`);
@@ -378,7 +390,7 @@ function parseAll(texts: ReadonlyMap<string, string>): { requests: Request[]; pr
 }
 
 /** Every file in a write's view of the branch, read with one `git cat-file --batch`. */
-function viewAll(view: BranchView): { requests: Request[]; problems: RecordProblem[] } {
+export function viewAll(view: BranchView): { requests: Request[]; problems: RecordProblem[] } {
   const paths = view.paths().filter(isRequestPath);
   const texts = view.readMany(paths);
   return parseAll(new Map(paths.flatMap((p, i) => (texts[i] === null || texts[i] === undefined ? [] : [[p, texts[i]] as const]))));
@@ -405,15 +417,15 @@ const pathOf = (code: string): string => `${FOLDER}/${code}.json`;
 export function loadRecord(root: string): { requests: Request[]; problems: RecordProblem[] } {
   // The refs are one process; the files are read again only when a tip moved.
   const at = tips(root, REQUESTS);
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = records.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.record;
   }
   const all = [...currentFiles(root, REQUESTS, at)];
   const files = all.filter(([path]) => isRequestPath(path));
-  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both.
-  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path)).map(([, blob]) => blob));
+  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both. The hand-offs, long texts, are left out.
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path) && !isHandoffPath(path)).map(([, blob]) => blob));
   const record = parseAll(new Map(files.flatMap(([path], i) => (texts[i] === null || texts[i] === undefined ? [] : [[path, texts[i]] as const]))));
   records.set(root, { key, record });
   return record;
@@ -422,7 +434,7 @@ export function loadRecord(root: string): { requests: Request[]; problems: Recor
 /** `loadRecord` for the board: the same record, read without blocking the process. */
 export async function loadRecordAsync(root: string): Promise<{ requests: Request[]; problems: RecordProblem[] }> {
   const at = await tipsAsync(root, REQUESTS);
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = records.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.record;
@@ -471,7 +483,7 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
  * `replaced`: the handles of those withdrawn. `peek` sees the branch as fetched, for what the caller would otherwise
  * read again after the write (0097/C).
  */
-export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
+export function openRequest(root: string, request: NewRequest, peek?: (view: BranchView) => void): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly pushed: boolean; readonly unsure?: true; readonly warning: string | null } {
   let code = "";
   let words: string | undefined;
   let replaced: string[] = [];
@@ -492,7 +504,7 @@ export function openRequest(root: string, request: NewRequest, peek?: (view: Bra
     files.set(pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) })));
     return { files, message: `docs(requests): ${request.id} ${request.kind} ${code}` };
   });
-  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, warning: result.warning };
+  return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, pushed: result.pushed, ...(result.unsure === true ? { unsure: true as const } : {}), warning: result.warning };
 }
 
 /**
@@ -640,28 +652,33 @@ export function closeRequest(root: string, id: string, by: Asker | undefined, en
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
-  const result = writeRecord(root, (view) => {
-    const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
-      files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
-    }
-    return { files, message: `docs(requests): ${id} closed` };
-  });
+  const result = writeRecord(root, (view) => ({ files: closedFiles(view, closes, end, at), message: `docs(requests): ${id} closed` }));
   return { found: result.commit !== null, warning: result.warning };
+}
+
+/** The files that close every open request `closes` picks in a write's view, as `closeRequest` writes them; also for a write that records more with them. */
+export function closedFiles(view: BranchView, closes: (r: Request) => boolean, end: Ending | ((r: Request) => Ending), at: string = new Date().toISOString()): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
+    files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
+  }
+  return files;
 }
 
 /**
  * Lifts the open queued records of braid `number` (on the braid or any of its items, 0145): each is met, by `who`, with
  * `text` (`lifted by the PM`, `launched worker 0042/C`). Nothing open: no lock, no write. The handles lifted.
  */
-export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date()): { readonly lifted: readonly string[]; readonly warning: string | null } {
+/** `known`: the open requests, when the caller has just read them. */
+export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date(), known?: readonly Request[]): { readonly lifted: readonly string[]; readonly warning: string | null } {
   const lifts = (r: Request): boolean => r.state === "open" && isQueued(r) && r.id.slice(0, 4) === number;
-  if (!loadRequests(root).some(lifts)) {
+  if (!(known ?? loadRequests(root)).some(lifts)) {
     return { lifted: [], warning: null };
   }
   const lifted: string[] = [];
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
+    lifted.length = 0;
     for (const r of viewAll(view).requests.filter(lifts)) {
       lifted.push(handleOf(r));
       files.set(pathOf(r.code), serialise(withEvent(r, { event: "met", at: at.toISOString(), by: who, text })));
@@ -870,6 +887,22 @@ function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
 /** Whether a hold or a pause of the asking braid held this reader's wake back at some point, also when a later try failed for another reason. */
 export const heldBack = (r: Pick<Request, "events">, reader: Reader): boolean => current(r).some((e) => e.event === "reminded" && e.text === MARKS[reader].failed && e.reason === REASONS.held);
 
+/**
+ * Whether a hold or pause kept back a wake this reader still hasn't had: this answer's, or one it replaced before it was sent (0194/B).
+ * The release told its threads to stay put, so the message that now takes its place says so too (0190/L).
+ */
+export function keptBack(r: Pick<Request, "events">, reader: Reader): boolean {
+  for (const { marks } of endings(r).reverse()) {
+    if (marks.some((e) => e.text === MARKS[reader].sent)) {
+      return false;
+    }
+    if (marks.some((e) => e.text === MARKS[reader].failed && e.reason === REASONS.held)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
 export function undelivered(r: Pick<Request, "events">): string | null {
   const asker = owed(r, "asker")?.failed?.reason;
@@ -955,12 +988,17 @@ function markJob(code: string, event: RequestEvent, reader: Reader, of?: string)
   };
 }
 
-/** Hands a request of the item to the user (`braid forward`): the one `code` names, else the oldest that isn't a wait, with a `forwarded` event and the note. Null when it isn't open. */
-export function forwardRequest(root: string, id: string, at: string, note: string | undefined, code?: string): { readonly request: Request | null; readonly warning: string | null } {
+/**
+ * Hands a request of the item to the user (`braid forward`): the one `code` names, else the oldest that isn't a wait, with a `forwarded`
+ * event and the note. Null when it isn't open or is forwarded already; with `sole` (the request was picked by the item's id) also when the
+ * item has more than one still to forward. All checked inside the write.
+ */
+export function forwardRequest(root: string, id: string, at: string, note: string | undefined, code?: string, sole = false): { readonly request: Request | null; readonly warning: string | null } {
   let out: Request | null = null;
   const result = writeRecord(root, (view) => {
-    const old = viewAll(view).requests.find((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r) && (code === undefined || r.code === code));
-    if (old === undefined) {
+    const waiting = viewAll(view).requests.filter((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r) && r.forwarded === undefined);
+    const old = waiting.find((r) => code === undefined || r.code === code);
+    if (old === undefined || (sole && waiting.filter((r) => r.to === "pm").length > 1)) {
       out = null;
       return { files: new Map(), message: "" };
     }

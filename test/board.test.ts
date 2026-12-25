@@ -27,6 +27,9 @@ function repo(files: Record<string, string>): string {
   return root;
 }
 
+/** A BRAID.md with what `braid check` requires beside braids/ (0100/B). */
+const BRAID_MD = "---\ngate: x\nmain: main\nci: none\nmodels:\n  worker: a / b\n---\n";
+
 const brief = (id: string, status: string, extra = "") => `---\nid: '${id}'\ntitle: T ${id}\nstatus: ${status}\n${extra}---\n\n## Goal\n\nDo ${id}.\n`;
 
 function braid(cwd: string, ...args: string[]) {
@@ -34,7 +37,10 @@ function braid(cwd: string, ...args: string[]) {
 }
 
 test("check passes on a clean folder and on no braids/ folder", () => {
-  const clean = braid(fixture, "check");
+  const complete = join(scratch, "braids-repo-checked");
+  cpSync(fixture, complete, { recursive: true });
+  writeFileSync(join(complete, "BRAID.md"), BRAID_MD);
+  const clean = braid(complete, "check");
   assert.equal(clean.status, 0);
   assert.match(clean.stdout, /^braids OK: 3 braids, 3 strands\n$/);
   assert.equal(braid(repo({}), "check").status, 0);
@@ -42,6 +48,7 @@ test("check passes on a clean folder and on no braids/ folder", () => {
 
 test("check lists every broken brief with its file and exits 2", () => {
   const root = repo({
+    "BRAID.md": BRAID_MD,
     "braids/0001-a/brief.md": brief("0001", "Nope"),
     "braids/0001-a/A-x/brief.md": brief("0001/A", "To Do", "delivery: main\n"),
     "braids/0001-a/B-y/brief.md": brief("0001/B", "To Do"),
@@ -65,6 +72,7 @@ test("check lists every broken brief with its file and exits 2", () => {
 
 test("check reports duplicate numbers and strand letters", () => {
   const root = repo({
+    "BRAID.md": BRAID_MD,
     "braids/0001-a/brief.md": brief("0001", "To Do"),
     "braids/0001-b/brief.md": brief("0001", "To Do"),
     "braids/0002-c/brief.md": brief("0002", "To Do"),

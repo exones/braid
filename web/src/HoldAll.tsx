@@ -4,9 +4,9 @@
 import { useContext, useState } from "react";
 import { Dialog } from "radix-ui";
 import type { ProjectInfo, TaggedProgramme } from "./api.ts";
-import { postAction } from "./api.ts";
+import { clock } from "../../src/board/time.ts";
 import { RefreshContext } from "./Close.tsx";
-import { Alert, IconButton, PauseIcon, PlayIcon, Shell, ThreadLink } from "./Hold.tsx";
+import { Alert, IconButton, PauseIcon, PlayIcon, postGo, postHold, Shell, ThreadLink } from "./Hold.tsx";
 
 const HoldAllIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -24,7 +24,7 @@ const GoAllIcon = () => (
 );
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
-const time = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const time = (iso: string): string => clock(iso, new Date());
 const CLOSE = "cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600 max-md:min-h-11";
 const PRIMARY = "flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-11";
 
@@ -75,7 +75,9 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
     }
     setBusy(true);
     setError(null);
-    const failed = await perProject(chosen.map((i) => i.name), (project) => postAction("hold", { project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }));
+    const failed = await perProject(chosen.map((i) => i.name), async (project) => {
+      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }, project);
+    });
     setBusy(false);
     refresh();
     if (failed.length > 0) {
@@ -132,7 +134,7 @@ export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly Ta
   const named = (slug: string, project: string) => (several ? `${project} · ${slug}` : slug);
   const live = programmes.filter((p) => on.some((o) => o.info.name === p.project) && p.section !== null && p.section !== "finished");
   const free = live.filter((p) => p.held === null).map((p) => named(p.slug, p.project));
-  const heldProgrammes = live.flatMap((p) => (p.held === null ? [] : [`${named(p.slug, p.project)}, since ${time(p.held.since)}${p.held.words === null ? "" : `: ${p.held.words}`}`]));
+  const heldProgrammes = live.flatMap((p) => (p.held === null ? [] : [`${named(p.slug, p.project)}, since${p.held.since === null ? ": not recorded" : ` ${time(p.held.since)}`}${p.held.words === null ? "" : `: ${p.held.words}`}`]));
   const own = on.flatMap(({ info, on: o }) => {
     const ids = [...new Set([...o.also, ...(info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b) && !o.planHeld.includes(b))])];
     return ids.length === 0 ? [] : [`${ids.join(", ")}${several ? ` (${info.name})` : ""}, on ${ids.length === 1 ? "its" : "their"} own`];
@@ -147,6 +149,16 @@ export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly Ta
   ];
 }
 
+/** Go all, project by project: shows what each says, and returns what failed or wasn't told, in words. */
+export async function goAllProjects(names: readonly string[]): Promise<string[]> {
+  const untold: string[] = [];
+  const failed = await perProject(names, async (project) => {
+    const out = await postGo({ project, all: true }, { label: project });
+    untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
+  });
+  return [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
+}
+
 /** Go all's button and its one confirmation: it ends Hold all; every other hold stays. */
 function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[] }) {
   const refresh = useContext(RefreshContext);
@@ -158,14 +170,9 @@ function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; pro
   const first = on[0]?.on;
   const go = async () => {
     setBusy(true);
-    const untold: string[] = [];
-    const failed = await perProject(names, async (project) => {
-      const out = await postAction<{ failed?: readonly { item: string; kind: string; reason: string }[] }>("go", { project, all: true });
-      untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
-    });
+    const problems = await goAllProjects(names);
     setBusy(false);
     refresh();
-    const problems = [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
     if (problems.length === 0) {
       setOpen(false);
     } else {

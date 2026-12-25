@@ -450,7 +450,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   const view = pause.pauseView(r, clock.now);
   assert.equal(view.state, "due");
   assert.equal(view.text, `Paused: claude Session 2% left; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
-  assert.match(view.note, /^retried at each refresh · last try \d\d:\d\d · 1 of 2 agents reached$/);
+  assert.match(view.note, /^tried again at each refresh · last try \d\d:\d\d · 1 of 2 agents reached · a thread T3 says it can't find is given up after three tries, until the board restarts$/);
   failSend.clear();
   await b.tick();
   assert.deepEqual(t3b.resumes().filter((c) => c.args[2] === COORD).length, 1, "the coordinator is sent once");
@@ -504,7 +504,7 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   await b.tick();
   assert.equal(t3b.resumes().length, 0);
   assert.deepEqual(records(other.root).map((p: { reason: string }) => p.reason), ["hold"]);
-  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
+  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 0, stdout: "[]", stderr: "" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
 });
 
 

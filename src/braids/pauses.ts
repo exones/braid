@@ -2,7 +2,7 @@
 // (found from any worktree), one record per braid. `braid pause` and `braid resume` write it, and the running board
 // for provider limits (`by: board`, 0064 and 0074/C: `claimPauses`, `patchPauses`, `clearPause`); the board and `braid status` read it. A missing file is no pauses. A damaged or unreadable one reads as no pauses with a note, for display
 // only: what decides a go text or a release reads `knownPauses` (the answer is then "unknown"), and no write ever overwrites such a file.
-// Holds (0162/C) live on the record branch `braid-requests` (src/braids/holdrecord.ts), so every checkout and machine reads them;
+// Holds (0162/C) live on the record branch `braid-records` (src/braids/holdrecord.ts), so every checkout and machine reads them;
 // what the board did for a hold on this machine (`targets`, `replies`, `stop`, `live`) stays in `.braid/hold-delivery.json`, and a
 // limit pause under a hold stays the braid's record in `.braid/pauses.json`. Every reader and writer here works on one view of the
 // three, one record per braid as before, and each write splits it again. A hold in `.braid/pauses.json` from before the upgrade
@@ -193,6 +193,9 @@ export function pausesFile(root: string): string {
   return join(mainCheckout(root), ".braid", "pauses.json");
 }
 
+/** The run of a hold that says no time: `since` is then when it is read, so it can't name the run. */
+export const NO_TIME = "no time";
+
 /** A pause's reason; a record without one is a limit. */
 export const reasonOf = (p: Pick<Pause, "reason">): Reason => p.reason ?? "limit";
 
@@ -337,6 +340,149 @@ export function toldIn(root: string): ToldOf {
     const { run: _run, ...rest } = d;
     return rest;
   };
+}
+
+// The go texts still owed (0190/L), in the same file under `owed/<braid>/<thread>`: a thread the board sent a hold text to, until a go
+// (or backlog) text reaches it, so a go lost with a killed process is sent by the restarted board or a second release. Local only, and
+// an older braid keeps these entries as it keeps a switch's.
+
+/** A process working on an owed entry: `flight`, a board's hold text on its way to the thread; `claim`, a release about to send the go. */
+interface Busy {
+  readonly pid: number;
+  readonly at: string;
+}
+
+export interface Owed {
+  readonly braid: string;
+  readonly thread: string;
+  readonly kind: PauseTarget["kind"];
+  readonly item: string;
+  readonly flight?: Busy;
+  readonly claim?: Busy;
+}
+
+const owedKey = (o: Pick<Owed, "braid" | "thread">): string => `owed/${o.braid}/${o.thread}`;
+/** How long another process's mark counts: past it, its pid may be another program's. */
+const BUSY_MS = 10 * 60_000;
+/**
+ * How long a write of the owed entries waits for the lock: longer than a killed holder's lock takes to read as stale (30 s), so a
+ * lost process costs no entry (a lost `settleOwed` is a second go, a lost `oweGo` no memory of one).
+ */
+const OWED_WAIT_MS = 45_000;
+/** The marks this process holds now. */
+const marks = new Set<string>();
+const markKey = (file: string, o: Owed, field: "flight" | "claim"): string => `${file}\n${owedKey(o)}\n${field}`;
+
+function busy(file: string, o: Owed, field: "flight" | "claim"): boolean {
+  const b = o[field];
+  if (b === undefined) {
+    return false;
+  }
+  if (b.pid === process.pid) {
+    return marks.has(markKey(file, o, field));
+  }
+  try {
+    process.kill(b.pid, 0);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EPERM") {
+      return false;
+    }
+  }
+  return Date.now() - Date.parse(b.at) < BUSY_MS;
+}
+
+const marked = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
+  marks.add(markKey(file, o, field));
+  return { ...o, [field]: { pid: process.pid, at: new Date().toISOString() } };
+};
+const released = (file: string, o: Owed, field: "flight" | "claim"): Owed => {
+  marks.delete(markKey(file, o, field));
+  const { [field]: _gone, ...rest } = o;
+  return rest;
+};
+
+const owedIn = (delivery: Readonly<Record<string, unknown>>): Owed[] => Object.entries(delivery).flatMap(([k, v]) => (k.startsWith("owed/") ? [v as Owed] : []));
+
+/** Every go still owed on this machine; a missing or damaged file reads as none. */
+export function owedGoes(root: string): Owed[] {
+  return owedIn(readDelivery(root));
+}
+
+/**
+ * Changes the owed entries under the pauses lock: `change` returns an entry's new value, null to remove it, or the entry itself to
+ * leave it. Never throws: a go or a hold text never stops for this memory.
+ */
+function editOwed(root: string, change: (o: Owed, file: string) => Owed | null, add: readonly Owed[] = []): void {
+  try {
+    locked(
+      pausesFile(root),
+      () => {
+        const delivery = readDelivery(root);
+        const next: Record<string, unknown> = { ...delivery };
+        for (const o of add) {
+          next[owedKey(o)] ??= o;
+        }
+        const file = deliveryFile(root);
+        for (const o of owedIn(next)) {
+          const n = change(o, file);
+          if (n === null) {
+            delete next[owedKey(o)];
+          } else {
+            next[owedKey(o)] = n;
+          }
+        }
+        if (JSON.stringify(next) !== JSON.stringify(delivery)) {
+          writeJson(file, next);
+        }
+      },
+      "the pauses store",
+      undefined,
+      OWED_WAIT_MS,
+    );
+  } catch {
+    // the lock or the disk: the send goes on; only the memory of it is lost
+  }
+}
+
+/** A hold text goes to these threads: each is owed a go from now. `flight`: it is being sent this moment. */
+export function oweGo(root: string, entries: readonly Owed[], flight: boolean): void {
+  const keys = new Set(entries.map(owedKey));
+  editOwed(root, (o, file) => (flight && keys.has(owedKey(o)) ? marked(file, o, "flight") : o), entries);
+}
+
+/** The hold text returned and the braid is still held: the entry stays, no longer in flight. */
+export function landed(root: string, braid: string, thread: string): void {
+  editOwed(root, (o, file) => (o.braid === braid && o.thread === thread ? released(file, o, "flight") : o));
+}
+
+/**
+ * A go reached these braids' entries (of `thread`, or all), or its failure is reported: they are owed nothing more. One with a hold
+ * text still in flight stays, as that text may land after the go, unless `own` (the sender of that hold text says it has returned).
+ * `keep`: entries the caller knows are still owed.
+ */
+export function settleOwed(root: string, braids: readonly string[], thread: string | null = null, own = false, keep: (o: Owed) => boolean = () => false): void {
+  editOwed(root, (o, file) => (!braids.includes(o.braid) || (thread !== null && o.thread !== thread) || (!own && busy(file, o, "flight")) || keep(o) ? o : null));
+}
+
+/**
+ * Claims the owed entries of these braids (null: all) before their release and go texts, so the running board leaves them to this
+ * process. `free`: only those with no hold text in flight either (sending an owed go). Returns those claimed and how to give them back.
+ */
+export function claimOwed(root: string, braids: readonly string[] | null, free = false): { readonly claimed: readonly Owed[]; readonly done: () => void } {
+  const claimed: Owed[] = [];
+  const mine = (o: Owed): boolean => braids === null || braids.includes(o.braid);
+  if (owedGoes(root).some(mine)) {
+    editOwed(root, (o, file) => {
+      if (!mine(o) || busy(file, o, "claim") || (free && busy(file, o, "flight"))) {
+        return o;
+      }
+      const n = marked(file, o, "claim");
+      claimed.push(n);
+      return n;
+    });
+  }
+  const keys = new Set(claimed.map(owedKey));
+  return { claimed, done: () => (keys.size === 0 ? undefined : editOwed(root, (o, file) => (keys.has(owedKey(o)) ? released(file, o, "claim") : o))) };
 }
 
 /** `patchPauses` for holds of a switch (`run` set): changes only what the board did for them, in the delivery file. Returns the new ones. */

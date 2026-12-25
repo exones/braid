@@ -5,7 +5,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 ## Project facts
 
 - Names: the project and CLI are `braid`, the npm package is `@exones/braid`, and local state lives in `.braid/`. Leave `.agento/` and `.crew/` directories alone.
-- Product code: strict TypeScript on Node.js `>=26.13.0 <27`, ESM, compiled to `dist/`. Automation and scripts: PowerShell 7.6+ (`pwsh`).
+- Product code: strict TypeScript on Node.js `>=24.22.0 <25 || >=26.13.0 <27` (developed on 26), ESM, compiled to `dist/`. Automation and scripts: PowerShell 7.6+ (`pwsh`).
 - Setup is in [docs/development.md](docs/development.md). [BRAID.md](BRAID.md) holds the facts braid agents read: the gate (the type check; CI runs the tests), the CI checks and the models.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) (`feat:`, `fix:`, `docs:`, `build:`, `test:`, `chore:`). Merge with merge commits. Don't rebase or force-push shared branches.
 - Standard npm scripts are in `package.json`. Agents run at most the one test file they work on, as [BRAID.md](BRAID.md) says; CI runs the suites, Pester's (`scripts/Test-Pester.ps1`) too. Setup details are in [docs/development.md](docs/development.md).
@@ -40,7 +40,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 
 The areas a report's `## Impact` names here ([what this file holds](docs/agents-md.md)):
 
-- components: the `braid` CLI, the board, the skills, and the record branches (`braid-requests`, the programmes' `pm/<slug>`).
+- components: the `braid` CLI, the board, the skills, and the record branches (`braid-records`, the programmes' `pm/<slug>`).
 - data: briefs, logs and reports in `braids/`, local state in `.braid/`, the record branches.
 - install: the npm package and `scripts/Install-Skills.ps1`.
 - upgrade: data braid already wrote (briefs, `.braid/` state, the record branches) still loads, here and in other projects. No older braid version needs support: braid is unreleased and installed at its latest everywhere, until versioned releases and an update path exist (0101).

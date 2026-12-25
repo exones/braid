@@ -26,7 +26,7 @@ If `braid --version` fails, the project has `backlog/` and no `braids/`, or `BRA
 
 ## Ground rules
 
-- Edit `brief.md` and `report.md` directly, then run `braid check`; use `braid` for new numbers and letters, status, labels, dependencies and logs. A status changes only through a command, never by hand: `braid edit <id> --status <word>`, `braid backlog <id>`, `braid drop <id> --why "<reason>"` (`--undo` back to Backlog); they keep the record on `braid-requests` in step. The stored words are `Backlog`, `Planned`, `Working`, `Done`, `Dropped` (workflow, "Items are braids").
+- Edit `brief.md` and `report.md` directly, then run `braid check`; use `braid` for new numbers and letters, status, labels, dependencies and logs. A status changes only through a command, never by hand: `braid edit <id> --status <word>`, `braid backlog <id>`, `braid drop <id> --why "<reason>"` (`--undo` back to Backlog); they keep the record on `braid-records` in step. The stored words are `Backlog`, `Planned`, `Working`, `Done`, `Dropped` (workflow, "Items are braids").
 - One writer per branch. Acceptance is yours (`braid accept`); an item is Done once its PR merged.
 - Your commits are `docs(braids): …`, for example `docs(braids): 0012 phases: add 0012/A, 0012/B`.
 - Commit brief changes only at these points: the plan and its review rounds; the braid Working, when it starts; a growth or plan-change decision; a log entry; a Backlog item detailed; the braid's report at the end.
@@ -148,7 +148,7 @@ When the worker reports the item PR open (CI is not awaited):
 
 ## Capture
 
-- Before your first capture in a session, run `braid inbox --no-fetch`. If `braid` has no `inbox` command, follow [setup problems](references/setup.md) (an old `braid` is updated the way it is installed).
+- Before your first capture in a session, run `braid inbox --no-fetch`. If `braid` has no `inbox` command, follow [setup problems](references/setup.md).
 - Write each leftover as the workflow says (title, what, where, why, `--from`, `--ref`), through `braid note --file -`; it commits and pushes to `braid-inbox` itself.
 - The user's side observation while an item runs: capture it at once, a new idea as the `braid-idea` skill writes one, or a leftover when it is about the work at hand.
 
@@ -211,7 +211,7 @@ A goal, when every strand reads Done in `braid status <number>` (the docs strand
 - **Every request and handover carries `--context-file -`** (only a wait on another braid or a timed wait needs none). The context stands alone for a reader switching in from another project, without the chat: the project and programme; the item in plain words; what the decision, question or PR is and why it exists; what was checked; what the answer unblocks. No local paths, user names or host names: the requests branch is public.
 - **A reply to an open request** (a letter, free text, the board's merge message): record it, `braid answer <handle> --file -` in the user's words (a lone letter records its option), recap in one line what you understood and will do next, then act without waiting; a new question means a new `braid ask`. A request no longer needed: `braid withdraw <handle> --why "<reason>"`. A request the user dismissed (the board's Dismiss, `braid answer --dismiss`) is asked again only when it is still needed, saying what changed.
 - **Nothing local in a request:** its text and context are pushed to the public record branch, so they hold no local paths, user names, host or Tailscale names or addresses; those go in the chat message only.
-- **Nothing private in what you publish:** the same goes for everything you commit or post (briefs, logs, hand-offs, PR text): keep out the data [braid-reviewer](../braid-reviewer/SKILL.md) lists under "Private data".
+- **Nothing private in what you publish:** everything you commit or post (briefs, logs, hand-offs, PR text) keeps out the data [braid-reviewer](../braid-reviewer/SKILL.md) lists under "Private data" (of local paths, only home paths).
 - **Say "waiting" only when something will wake you:** only a `delegate_task` result, a PR watch, or the board. Otherwise say what you will do when the user next writes.
 - **End markers:** every message to the user ends with one marker on its own last line: `✋ <what is needed>` when the user is needed (`✋ Approve the plan, q-7f3k`), `⏳ Waiting for <what>` when waiting on agents or CI, `🟢` when nothing is needed or pending.
 - **Links:** every worker or reviewer thread (its T3 `link`), PR (its URL) and item brief (its brief.md on GitHub, at the branch you read it from) you name is a link, also in the marker line, e.g. `⏳ Waiting for the [worker](<thread link>)'s report`.

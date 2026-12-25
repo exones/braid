@@ -24,7 +24,7 @@ const view = (await load("../../dist/board/record.js")) as { requestsOf: (match:
 
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const record = (root: string, code: string) => Rec.loadRecord(root).requests.find((r) => r.code === code) ?? assert.fail(`no ${code}`);
-const tip = (root: string) => git(root, "rev-parse", "refs/heads/braid-requests");
+const tip = (root: string) => git(root, "rev-parse", "refs/heads/braid-records");
 const file = (root: string, text: string): string => {
   const path = join(dirname(root), "answer.txt");
   writeFileSync(path, text);
@@ -53,6 +53,8 @@ test("an answer on an unmet wait, or with --from, is refused and nothing is writ
   assert.throws(() => R.answerCommand(w.root, w.root, [code], { gh: w.opts.gh }), /is a wait and its condition \(done when braid:0002\) doesn't hold now\. A wait ends when its condition holds \(the board closes it and wakes the asker\); `braid withdraw \S+ --why <reason>` ends one no longer needed; nothing changed/);
   // A PR closed unmerged is not a condition that holds.
   w.prs[0]!.state = "CLOSED";
+  // GitHub without an answer is named; nothing is written either way.
+  assert.throws(() => R.answerCommand(w.root, w.root, [pr], { gh: () => ({ status: 1, stdout: "", stderr: "HTTP 502" }) }), /doesn't hold now: GitHub didn't answer \(.*HTTP 502.*\)\. A wait ends/);
   assert.throws(() => R.answerCommand(w.root, w.root, [pr], { gh: w.opts.gh }), /doesn't hold now/);
   for (const from of [["--from", "user"], ["--from", "pm", "--reason", "x"]]) {
     assert.throws(() => R.answerCommand(w.root, w.root, [code, ...from]), /is a wait, which asks neither the user nor the PM: drop --from and --reason; nothing changed/);

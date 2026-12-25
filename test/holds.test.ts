@@ -19,6 +19,8 @@ const { pauseCommand, resumeHoldCommand, resumeLimitCommand }: any = await load(
 const { resumeAction }: any = await load("../dist/commands/board.js");
 const { pausedNow, programmeHeld }: any = await load("../dist/board/wake.js");
 const { planOf, readPlansSync }: any = await load("../dist/board/plans.js");
+const { recordReview }: any = await load("../dist/braids/reviews.js");
+const { mainCheckout }: any = await load("../dist/board/t3.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-holds-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -58,14 +60,14 @@ function project(plan = planText()): string {
 }
 
 const stored = (root: string): any[] => (existsSync(pausesFile(root)) ? JSON.parse(readFileSync(pausesFile(root), "utf8")) : []);
-const quiet = { gh: () => ({ status: 1, stdout: "", stderr: "offline" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) };
+const quiet = { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) };
 /** `braid resume`, with no GitHub and a T3 that knows no thread. */
 const resume = (root: string, args: string[], o: object = {}): Promise<string> => resumeHoldCommand(root, args, { now: NOW, ...quiet, ...o });
 const holdsAt = (root: string, plans: unknown[], now = NOW): Map<string, any> => holdsWith(root, plans, [], now);
 const commitsOn = (root: string, ref: string): number => Number(spawnSync("git", ["rev-list", "--count", ref], { cwd: root, encoding: "utf8" }).stdout.trim() || "0");
 /** A braid's hold file on the record branch (0162/C): its events, the last one the hold now. */
 const published = (root: string, braid: string): any => {
-  const r = spawnSync("git", ["show", `braid-requests:holds/${braid}.json`], { cwd: root, encoding: "utf8" });
+  const r = spawnSync("git", ["show", `braid-records:holds/${braid}.json`], { cwd: root, encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : null;
 };
 const byBraid = (root: string) => new Map(loadPauses(root).pauses.map((p: any) => [p.braid, p]));
@@ -103,7 +105,7 @@ test("a braid's hold records its words, who, since and what it waits for; --by u
   const root = project();
   const out = pauseCommand(root, ["0062", "--hold", "  my own   hold ", "--thread", CO, "--by", "user", "--waits-for", "the user's go"], { now: NOW });
   assert.match(out, /^0062 held: Held/);
-  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  // The hold is a record on braid-records (0162/C), not in .braid/pauses.json.
   assert.equal(stored(root).length, 0);
   const r = published(root, "0062").events.at(-1).hold;
   assert.deepEqual(
@@ -122,11 +124,11 @@ test("a braid's hold records its words, who, since and what it waits for; --by u
 test("a programme's hold is one line of its plan over every open braid, with no record on any; a braid's own hold stays; its go clears only the programme's (0180)", async () => {
   const root = project();
   pauseCommand(root, ["0062", "--hold", "own", "--thread", CO], { now: NOW });
-  const [records, plan] = [commitsOn(root, "braid-requests"), commitsOn(root, "pm/p")];
+  const [records, plan] = [commitsOn(root, "braid-records"), commitsOn(root, "pm/p")];
   const HOLD = ["--programme", "p", "--hold", "freeze for now", "--waits-for", "the T3 restart", "--by", "user"];
   const out = pauseCommand(root, HOLD, { now: NOW, ...quiet });
   assert.equal(out, "p held (“freeze for now”; waits for the T3 restart): 0061, and every braid added later\nat the front of its line when their step ends: 0061\n0062: keeps its own hold (“own”)\n");
-  assert.deepEqual([commitsOn(root, "pm/p") - plan, commitsOn(root, "braid-requests") - records], [1, 0], "one commit on the plan's branch, none on the record branch");
+  assert.deepEqual([commitsOn(root, "pm/p") - plan, commitsOn(root, "braid-records") - records], [1, 0], "one commit on the plan's branch, none on the record branch");
   assert.deepEqual([...byBraid(root).keys()], ["0062"], "no record on a braid of the programme");
   const held = holdsAt(root, readPlansSync(root));
   assert.deepEqual([...held.keys()].sort(), ["0061", "0062"], "0063 is done: not held");
@@ -312,4 +314,23 @@ test("a release that changes nothing records nothing; a braid's own go names the
   pauseCommand(own, ["0061", "--hold", "own", "--thread", CO], { now: NOW });
   assert.match(await resume(own, ["0061"]), /^0061 resumed: cleared Held: “own”.*; it stays held with its programme pm\/p\n[^]*still held, nothing sent for: 0061/);
   assert.equal(holdsAt(own, readPlansSync(own)).get("0061").via, "programme");
+});
+test("signed in, a programme's go leaves a braid out of the line while its recorded worker runs in another T3 project (0097/O)", async () => {
+  const root = project(heldText());
+  recordReview(root, "0061", "elsewhere", undefined, null, "worker");
+  const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
+  const client = {
+    call: async () => ({}),
+    callTool: async (tool: string, args: any) => {
+      if (tool === "t3_project_list") {
+        return { projects: [{ id: "p1", workspaceRoot: mainCheckout(root) }] };
+      }
+      if (tool === "t3_thread_list") {
+        return { threads: rows.filter((t) => (args.allProjects === true || t.projectId === args.projectId) && (args.includeSubagents === true || t.relationshipToParent !== "subagent")) };
+      }
+      return { thread: { ...rows[0], worktreePath: null, branch: null, pendingRequestCount: 0 }, recentRuns: [] };
+    },
+  };
+  await resume(root, ["--programme", "p"], { signIn: async () => client });
+  assert.deepEqual(readPlansSync(root)[0].plan.queue.map((e: any) => e.braid), ["0062"]);
 });

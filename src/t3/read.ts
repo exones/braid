@@ -1,13 +1,14 @@
 // The CLI's T3 read over the stored sign-in (0097/A): the snapshot the board's signed-in read builds (`snapshotOf`), from T3's MCP tools
-// instead of `t3 thread list` (50 s in this repository, 131 s in a big one) and one `t3 thread show` per thread. The project's own list, whole
-// (about 0.1 s per 100 threads), and a `t3_thread_read` only for a thread that works or that the list doesn't name. It finds what the command
-// line finds (0097/J); a list cut short or a refused read is no answer. Null when there is no sign-in (`access: cli`, signed out, expired), T3
+// instead of `t3 thread list` (50 s in this repository, 131 s in a big one) and one `t3 thread show` per thread. The lists a command needs
+// (`listAsked`, 0097/O), and a `t3_thread_read` only for a thread that works, or one no list names that is a sprinter's or of the command's
+// own item or braid.
+// It finds what the command line finds (0097/J); a list cut short or a refused read is no answer. Null when there is no sign-in (`access: cli`, signed out, expired), T3
 // refuses or doesn't answer within its budget, or the read is cancelled: the caller then reads with the `t3` command line as before.
-import { listProject, pendingQuestions, projectIdAt } from "../board/t3-mcp.js";
-import { loadReviews } from "../braids/reviews.js";
+import { listAsked, pendingQuestions, projectIdAt, type ListTally } from "../board/t3-mcp.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { CANCELLED, readT3, snapshotOf, statusOf, tallied, working, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
+import { CANCELLED, inScope, listedLive, readT3, snapshotOf, statusOf, tallied, type Json, type PendingQuestion, type T3, type T3Options, type T3Runner, type Where } from "../board/t3.js";
 import { storedSignIn, type SignIn } from "./live.js";
 
 /** The signed-in read as a whole may take this long; after it the CLI read gets the rest of the command's limit. */
@@ -22,6 +23,9 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
   const signal = options.signal === undefined ? budget : AbortSignal.any([options.signal, budget]);
   const { tally, only, prs } = options;
   let signedIn = false;
+  const far: ListTally = { pages: 0, lists: [] };
+  // Aborted when the read ends, so that a list still being paged beside one that failed asks nothing more.
+  const over = new AbortController();
   try {
     const raw = await signIn(signal);
     if (raw === null || signal.aborted) {
@@ -29,22 +33,28 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
     }
     signedIn = true;
     // Every call checks the signal first: a read that hit its limit starts nothing more, whatever the client does.
+    const stopped = AbortSignal.any([signal, over.signal]);
     const client: McpClient = {
-      call: (m, p) => (signal.aborted ? Promise.reject(new McpError("unreachable", "T3 read cancelled")) : raw.call(m, p)),
-      callTool: (n, a) => (signal.aborted ? Promise.reject(new McpError("unreachable", "T3 read cancelled")) : raw.callTool(n, a)),
+      call: (m, p) => (stopped.aborted ? Promise.reject(new McpError("unreachable", "T3 read cancelled")) : raw.call(m, p)),
+      callTool: (n, a) => (stopped.aborted ? Promise.reject(new McpError("unreachable", "T3 read cancelled")) : raw.callTool(n, a)),
     };
     const id = await projectIdAt(client, root);
     if (id === null) {
       return null;
     }
-    const [rows, reviews] = await Promise.all([listProject(client, id), Promise.resolve(options.reviews ?? loadReviews(root))]);
+    const [rows, reviews] = await Promise.all([listAsked(client, id, far), Promise.resolve(options.reviews ?? loadReviews(root))]);
     if (tally !== undefined) {
       tally.listed = true;
     }
     const listed = new Map(rows.flatMap((t) => (str(t["threadId"]) === null ? [] : [[str(t["threadId"]) as string, t] as const])));
     const newest = (t: Json): string => `${str(t["updatedAt"]) ?? ""} ${str(t["threadId"]) ?? ""}`;
-    // The same rows as `t3 thread list` gives. The subagents stay out, so a pending subagent task counts as work here exactly when it does there.
-    const named = [...listed.values()].filter((t) => t["relationshipToParent"] !== "subagent").sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
+    // The same rows as this project's `t3 thread list` gives. The subagents stay out, so a pending subagent task counts as work here exactly when it does there.
+    const named = [...listed.values()].filter((t) => t["projectId"] === id && t["relationshipToParent"] !== "subagent").sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
+    // A recorded thread no list names, wherever it runs, is settled and not live, so it doesn't work; one of the command's own item or braid is
+    // read by its id all the same, and so is a sprinter's: idle it is still its braid's coordinator, archived or unknown it is none.
+    const mine = only ?? options.own;
+    const own = new Set(mine === undefined ? [] : reviews.filter((r) => inScope(mine, r.id)).map((r) => r.thread));
+    const sprinters = new Set(reviews.filter((r) => childRole(r) === "sprinter").map((r) => r.thread));
     const asked = tallied(prs, tally);
     // The checks are GitHub's: a read that hit its limit stops waiting for them.
     const cancelled = new Promise<null>((done) => signal.addEventListener("abort", () => done(null), { once: true }));
@@ -53,16 +63,23 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
         tally.answered += 1;
       }
     };
+    const disputed = new Set<string>();
     return await snapshotOf({
       root,
       named,
+      disputed,
       ...(asked === undefined ? {} : { prs: () => Promise.race([asked().catch(() => null), cancelled]) }),
       ...(only === undefined ? {} : { only }),
       ...(tally === undefined ? {} : { planned: (shows: number) => void (tally.shows = shows) }),
       show: async (thread): Promise<Where | null> => {
         const row = listed.get(thread);
+        if (row === undefined && !own.has(thread) && !sprinters.has(thread)) {
+          answered();
+          return where({ status: "idle" }, null, null);
+        }
         // A thread its row shows idle or finished needs no read (reading a child's result marks it delivered); a row that doesn't name its pending tasks can't say so.
-        if (row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !working(row)) {
+        // One that is queued or starting is read: T3 may say that it has no such thread (0088/R).
+        if (row !== undefined && Array.isArray(row["pendingBackgroundTasks"]) && !listedLive(row)) {
           answered();
           return where(row, null, null);
         }
@@ -72,7 +89,10 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
         } catch (error) {
           if (error instanceof McpError && error.code === "thread_not_found") {
             answered();
-            return null; // T3 has no such thread: an answer
+            if (row !== undefined && listedLive(row)) {
+              disputed.add(thread);
+            }
+            return null; // T3 has no such thread: an answer, unless its own list says the thread is live
           }
           throw error; // T3 has it but didn't give it: the command line is asked instead
         }
@@ -96,8 +116,13 @@ export async function readSignedIn(root: string, options: T3Options, signIn: Sig
   } catch (error) {
     if (signedIn && !signal.aborted) {
       failed(error instanceof Error ? error.message.split("\n")[0] ?? "failed" : "failed");
+    } else if (signedIn && options.signal?.aborted !== true) {
+      const sum = (f: "rows" | "total"): number => far.lists.reduce((n, l) => n + l[f], 0);
+      failed(`no answer within ${budgetMs / 1000} s; got ${far.pages} list pages, ${sum("rows")} of ${sum("total")} rows`);
     }
     return null;
+  } finally {
+    over.abort();
   }
 }
 

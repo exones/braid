@@ -1,4 +1,4 @@
-// Lifecycle: when an item was started and accepted, on the record branch `braid-requests` beside the requests
+// Lifecycle: when an item was started and accepted, on the record branch `braid-records` beside the requests
 // (decided in 0075, q-5asx). One JSON file per item, `lifecycle/<item>.json` (`0075-A.json` for `0075/A`), whose
 // `events` list only grows; it is written through the record's one writer, lock and fetch (src/braids/gitbranch.ts),
 // so a code branch's head never moves for bookkeeping. 0174/A: Done is a `done` event too, recorded where a merge is seen
@@ -9,9 +9,9 @@
 import type { PullRequest } from "../board/github.js";
 import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
-import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, lockedBranchAsync, NotPushedError, readBlobs, tips, tipsAsync, tipsKey, writeBranch, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchChange, type BranchView, type WriteResult } from "./gitbranch.js";
 import { nextNumber, type Taken } from "./numbers.js";
-import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
+import { isHandoffPath, LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
 export { LIFECYCLE_FOLDER };
 
@@ -154,23 +154,47 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
     // Not a repository: no record.
     return new Map();
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = cache.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.map;
   }
   const all = [...currentFiles(root, REQUESTS, at)];
   const files = all.filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
-  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`)).map(([, blob]) => blob));
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`) && !isHandoffPath(path)).map(([, blob]) => blob));
+  const map = byId(files.map(([path]) => path), texts);
+  cache.set(root, { key, map, whole: map.size === files.length });
+  return map;
+}
+
+/** The lifecycles these files hold, by item id; a file that doesn't parse is left out. */
+function byId(paths: readonly string[], texts: readonly (string | null)[]): ReadonlyMap<string, Lifecycle> {
   const map = new Map<string, Lifecycle>();
-  files.forEach(([path], i) => {
+  paths.forEach((path, i) => {
     const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);
     if (l !== null) {
       map.set(l.id, l);
     }
   });
-  cache.set(root, { key, map });
   return map;
+}
+
+/** `loadLifecycle` from a write's view of the record branch (0097/H). */
+export function viewLifecycle(view: BranchView): ReadonlyMap<string, Lifecycle> {
+  const paths = view.paths().filter((path) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
+  return byId(paths, view.readMany(paths));
+}
+
+/** `loadLifecycle` for a reader that must not miss an event (the artifact prune, 0088/H): null when the record, or one file of it, can't be read. */
+export function loadLifecycleWhole(root: string): ReadonlyMap<string, Lifecycle> | null {
+  // A map cached by a reader that doesn't say whether it was whole, or before the record stopped being readable, is no answer here.
+  cache.delete(root);
+  try {
+    const map = loadLifecycle(root);
+    return cache.get(root)?.whole === true ? map : null;
+  } catch {
+    return null;
+  }
 }
 
 /** `loadLifecycle` for the board, read without blocking the process. */
@@ -181,25 +205,19 @@ export async function loadLifecycleAsync(root: string): Promise<ReadonlyMap<stri
   } catch {
     return new Map();
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+  const key = tipsKey(at);
   const cached = cache.get(root);
   if (cached !== undefined && cached.key === key) {
     return cached.map;
   }
   const files = [...(await currentFilesAsync(root, REQUESTS, at))].filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
   const texts = await catBatch(root, files.map(([, blob]) => blob));
-  const map = new Map<string, Lifecycle>();
-  files.forEach(([path], i) => {
-    const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);
-    if (l !== null) {
-      map.set(l.id, l);
-    }
-  });
+  const map = byId(files.map(([path]) => path), texts);
   cache.set(root, { key, map });
   return map;
 }
 
-const cache = new Map<string, { key: string; map: ReadonlyMap<string, Lifecycle> }>();
+const cache = new Map<string, { key: string; map: ReadonlyMap<string, Lifecycle>; whole?: boolean }>();
 
 /** Appends one event to the item's file on the record branch, pushed at once (offline: kept locally, as requests are). */
 export function recordEvent(root: string, id: string, event: LifeEvent): WriteResult {
@@ -223,16 +241,16 @@ const numberOfPath = (path: string): number | null => {
  * `reserved` event (0191/A). The pick runs inside the write, so when another clone wrote first it is made again on what that clone wrote.
  * `folderOf` names the braid's folder for a number (null: none left) and may refuse by throwing; nothing is written then. `unreserved`:
  * why it can't be reserved, when that is known before (null: try). Call it holding the record's lock (`lockedBranch`), and create the
- * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is.
+ * folder under the same lock. The answer's `unreserved` is why the number isn't reserved, null when it is; `warning` is what the write said (late commits it took in, 0191/B), for the command to say.
  */
-export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null } {
+export function reserveNumber(root: string, taken: Taken, folderOf: (number: string | null) => string, thread: string | null, unreserved: string | null): { readonly folder: string; readonly unreserved: string | null; readonly unsure?: true; readonly warning?: string } {
   const pick = (paths: Iterable<string>): string => folderOf(nextNumber({ ...taken, numbers: new Set([...taken.numbers, ...[...paths].flatMap((p) => numberOfPath(p) ?? [])]) }));
   if (unreserved !== null) {
     return { folder: pick(currentFiles(root, REQUESTS).keys()), unreserved };
   }
   let folder: string | null = null;
   try {
-    writeBranchUnlocked(
+    const { warning } = writeBranchUnlocked(
       root,
       REQUESTS,
       (view) => {
@@ -244,13 +262,13 @@ export function reserveNumber(root: string, taken: Taken, folderOf: (number: str
       // On the remote tip when a worktree has the record checked out: that must not stop a plan.
       { mustPush: true, checkedOut: "remote" },
     );
-    return { folder: folder ?? "", unreserved: null };
+    return { folder: folder ?? "", unreserved: null, ...(warning === null ? {} : { warning }) };
   } catch (error) {
     if (!(error instanceof NotPushedError)) {
       throw error;
     }
     // The last pick stays: if the push did arrive and only its answer was lost, the number is reserved for this very folder.
-    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why };
+    return { folder: folder ?? pick(currentFiles(root, REQUESTS).keys()), unreserved: error.why, ...(error.unsure ? { unsure: true as const } : {}) };
   }
 }
 
@@ -286,6 +304,19 @@ function doneChange(id: string, pr: number, w: DoneWrite): (view: BranchView) =>
     const event: LifeEvent = { kind: "done", at: new Date().toISOString(), pr, merge: w.merge ?? null, thread: w.thread ?? null };
     return { files: new Map([[path, serialiseLifecycle({ id, events: [...(old?.events ?? []), event] })]]), message: `docs(record): ${id} done` };
   };
+}
+
+/**
+ * A merged strand's `accepted` and `done` as one change of its lifecycle file (0097/N), for the write that also closes its requests:
+ * `accepted` null when it is recorded already; `done` as `recordDone` would judge it. No files when neither is due; `done`: whether it is written.
+ */
+export function acceptedDoneChange(view: BranchView, id: string, accepted: LifeEvent | null, pr: number, w: DoneWrite): { readonly files: Map<string, string>; readonly done: boolean } {
+  const path = lifecyclePath(id);
+  const text = view.read(path);
+  const old = (text === null ? null : parseLifecycle(path, text))?.events ?? [];
+  const events = accepted === null ? old : [...old, accepted];
+  const due = doneChange(id, pr, w)({ ...view, read: (p) => (p === path ? serialiseLifecycle({ id, events }) : view.read(p)) }).files;
+  return due.size > 0 ? { files: new Map(due), done: true } : { files: new Map(accepted === null ? [] : [[path, serialiseLifecycle({ id, events })]]), done: false };
 }
 
 /**

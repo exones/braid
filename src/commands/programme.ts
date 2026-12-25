@@ -1,5 +1,5 @@
 // `braid programme close <slug>` (0086/G): records that the user closed a finished programme, as src/braids/close.ts describes. The board's
-// Close button records the same. The PM's own branch is never written: the record lives on `braid-requests`.
+// Close button records the same. The PM's own branch is never written: the record lives on `braid-records`.
 import { CLOSE_KEY, closeProgramme, closeProgrammeAsync } from "../braids/close.js";
 import type { BoardData } from "../board/model.js";
 import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";
@@ -8,9 +8,10 @@ import { readPlans, readPlansSync } from "../board/plans.js";
 import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault } from "../braids/autonomy.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { mainBranch } from "./start.js";
-import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
+import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy, type PlanRow } from "../braids/plan.js";
 import { autonomyOnOrigin, behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
+import { recordStatuses } from "./braids.js";
 import { etaAt } from "./requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, str } from "./args.js";
@@ -38,13 +39,43 @@ export function programmeCommand(root: string, args: readonly string[], now: Dat
     throw new UsageError(`no programme ${slug}: no pm/${slug} branch with a plan; nothing changed`);
   }
   fetchBranch(root, REQUESTS);
+  const unfinished = unfinishedRows(root, read.plan?.rows ?? []);
   try {
     const closed = closeProgramme(root, slug, by, now, str(values, "thread") ?? read.plan?.thread ?? null);
     return `${slug} closed by ${by} at ${now.toISOString()} (${closed.opened ? "recorded" : "answered the PM's close question"} ${closed.code})
 ${closed.warning === null ? "" : `warning: ${closed.warning}
-`}`;
+`}${unfinished}`;
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * The lines closing an unfinished programme prints (xqn5): closing stays the user's act (D0086.8), so it only warns. A `dropped` row, or one
+ * whose braid reads Done or Dropped from the record, is finished. A row the plan marks `done` whose braid the record says otherwise is named
+ * apart, with what the record says. No GitHub read: a braid done only by a merged PR the record lacks is named too, so the words say
+ * "recorded" and "the record says".
+ */
+function unfinishedRows(root: string, rows: readonly PlanRow[]): string {
+  try {
+    const statuses = recordStatuses(root);
+    const name = (r: PlanRow) => `${r.row} ${r.braid === null ? "" : `${r.braid} `}${r.title}`;
+    const open: PlanRow[] = [];
+    let marked = "";
+    for (const r of rows) {
+      const status = r.braid === null ? undefined : statuses.get(r.braid);
+      if (r.state === "dropped" || status === "Done" || status === "Dropped") {
+        continue;
+      }
+      if (r.state !== "done") {
+        open.push(r);
+      } else if (status !== undefined) {
+        marked += `warning: ${name(r)}: the plan marks it done, but the record says ${status}\n`;
+      }
+    }
+    return `${open.length === 0 ? "" : `warning: ${open.length} row${open.length === 1 ? " isn't" : "s aren't"} recorded done: ${open.map(name).join("; ")}\n`}${marked}`;
+  } catch (e) {
+    return `warning: whether every row is done couldn't be read: ${e instanceof Error ? e.message : String(e)}\n`;
   }
 }
 

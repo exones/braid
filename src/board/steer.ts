@@ -63,7 +63,7 @@ export function overWindow(r: ProviderReading): ProviderReading["windows"][numbe
 
 /** The pause text of a worker, reviewer, researcher or subagent: the board sends it by code and reads the reply in the thread. */
 export function workerPause(provider: string, window: string, resume: string): string {
-  return `Pause for ${provider} ${window} until ${resume}. Finish or undo your current step; never stop mid-commit. A running command may already have moved to the background: let it finish. Commit and push your WIP, log a checkpoint (\`braid log --checkpoint\`), then end your turn with the line \`Paused: <id> at <sha>\` (your item id and head commit) as the last line of your message; the board reads it in this thread. Start no new work until a resume message; if something wakes you meanwhile (a background command, a PR watch), note it, include your item's CI result in a short reply if that is what woke you, and end your turn again.`;
+  return `Pause for ${provider} ${window} until ${resume}. Finish or undo your current step; never stop mid-commit. A running command may already have moved to the background: let it finish. Commit and push your WIP, log a checkpoint (\`braid log --checkpoint\`; if your item's PR is handed over, commit nothing, only this), then end your turn with the line \`Paused: <id> at <sha>\` (your item id and head commit) as the last line of your message; the board reads it in this thread. Start no new work until a resume message; if something wakes you meanwhile (a background command, a PR watch), note it, include your item's CI result in a short reply if that is what woke you, and end your turn again.`;
 }
 
 /** A coordinator's: its agents were messaged directly, so it launches nothing and answers for the braid. */
@@ -102,7 +102,7 @@ export function holdText(t: Pick<PauseTarget, "kind" | "item">, braid: string, h
   if (t.kind === "coordinator") {
     return `${head} The board has told the braid's working threads itself. Start, launch and merge nothing, schedule nothing and run no \`braid resume\`: Go comes from the board. End the turn with the line \`Held: ${braid}\` as the last line of your message. Until Go, note any wake and end the turn.`;
   }
-  return `${head} Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line \`Held: ${t.item} <head>\` (your head commit) as the last line of your message. Until Go, note any wake and end the turn.`;
+  return `${head} Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line \`Held: ${t.item} <head>\` (your head commit) as the last line of your message. If your item's PR is handed over, commit nothing, only \`braid log --checkpoint\`. Until Go, note any wake and end the turn.`;
 }
 
 /** The PM's one hold text for its braids held in one refresh (and the programme, when the hold is the programme's). It needs no reply. */
@@ -154,9 +154,15 @@ export interface GoLine {
 
 /** The coordinator's go text for a braid that is back in its programme's line: it starts nothing until the PM's continue (0171). */
 export function goLineText(braid: string, line: GoLine, who: string | undefined): string {
-  const at = line.place === null ? `It could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `It is back in the queue of pm/${line.slug} at place ${line.place}.`;
-  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. ${at} Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
+  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. ${backInLine(line)}`;
 }
+
+/** What a coordinator of a braid back in its programme's line does. */
+export function backInLine(line: GoLine): string {
+  const at = line.place === null ? `Braid ${line.braid} could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `Braid ${line.braid} is back in the queue of pm/${line.slug} at place ${line.place}.`;
+  return `${at} Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
+}
+
 
 /** What the PM's go text says of the line: the braids the Go moved (the line changed), those that keep their place, those it could not place. */
 function lineNote(lines: readonly GoLine[]): string {

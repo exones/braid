@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import { MOCK_TOKEN, startT3Mock } from "./fixtures/t3-mcp-mock.ts";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { useStore, type StoredThread } from "./support/t3-store.ts";
 
 // 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
 // asks T3 about nothing else, keeps its folders when T3 can't be read, and says what it is waiting for. Temp repositories and faked GitHub and T3 only.
@@ -39,6 +40,8 @@ async function world() {
   recordReview(r.root, "0001/A", "rev1", undefined, { folder: one, branch: null }, "review");
   recordReview(r.root, "0001/A", "rev2", undefined, { folder: two, branch: null }, "review");
   recordReview(r.root, "0002", "other-thread", undefined, { folder: mine, branch: null }, "review");
+  const stored: StoredThread[] = [{ id: "coord", folder: r.root }, { id: "rev1", folder: one, parent: "coord" }, { id: "rev2", folder: two, parent: "coord" }, { id: "other-thread", folder: mine, parent: "coord" }];
+  useStore(stored);
   const asked: string[] = [];
   const t3 = (_r: string, args: readonly string[]) => {
     if (args[1] === "list") {
@@ -49,7 +52,7 @@ async function world() {
     const folder = id === "rev1" ? one : id === "rev2" ? two : id === "other-thread" ? mine : null;
     return Promise.resolve(id === "coord" ? ok({ thread: { status: "completed", worktreePath: r.root, branch: "main", pendingRequestCount: 0 } }) : ok({ thread: { status: "completed", worktreePath: folder, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
   };
-  return { ...r, t3, asked, prs: [merged(5, "braid/0001/A-first")], one, two };
+  return { ...r, t3, asked, stored, prs: [merged(5, "braid/0001/A-first")], one, two };
 }
 
 /** The lines of a run that name braid 0001's items. */
@@ -193,7 +196,7 @@ test("a page of the thread list that gets no answer is asked once more: a droppe
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a dropped connection");
     first = "silent";
     assert.deepEqual(await list(), [{ threadId: "a" }], "after a page that gave no answer in time");
-    assert.equal(requests, 4);
+    assert.equal(requests, 8, "each of the two lists, twice");
   } finally {
     server.closeAllConnections();
     server.close();
@@ -327,6 +330,8 @@ test("clean <number> signed in reads only the item's records and their parents, 
   for (let i = 0; i < 6; i++) {
     recordReview(w.root, "0002", `old-${i}`, undefined, null, "review");
   }
+  // T3's database has every thread its list names.
+  useStore([...w.stored, ...[0, 1, 2, 3, 4, 5].map((i) => ({ id: `old-${i}`, parent: "coord" }))]);
   const cli: string[] = [];
   const t3 = (r: string, args: readonly string[]) => {
     cli.push(args.join(" "));
@@ -425,6 +430,8 @@ test("the whole-project dry run, signed in, never starts the t3 command line; a 
   const w = await world();
   recordReview(w.root, "0001/A", "gone-1", undefined, null, "review");
   recordReview(w.root, "0002", "gone-2", undefined, null, "review");
+  // Both were deleted in T3: it says it has no such thread, and its database keeps the row, which shows that they stopped.
+  useStore([...w.stored, ...["gone-1", "gone-2"].map((id) => ({ id, parent: "coord", deleted: true }))]);
   // The production path: no `t3` runner and no `signIn` handed in. A `t3` in a home folder of the test's own says so when it is started, and stands before any real one.
   const home = join(dirname(w.wt), "fake-home");
   const started = join(home, "started");
@@ -444,9 +451,9 @@ test("the whole-project dry run, signed in, never starts the t3 command line; a 
     assert.doesNotMatch(out, /T3 could not be read|T3 didn't answer/);
     assert.match(out, /would remove 0001\/A: review thread rev1: checkout .*t3-one/);
     assert.match(out, /would drop the record of 0001\/A: review thread gone-1: T3 doesn't know the thread/);
-    // The read asks only about what the list lacks; then each record and each parent is asked once.
+    // The lists cover every record that may work, so the read asks none by id here; clean asks each record and each parent once before it decides.
     const reads = t3.requests.filter((r) => r.params?.["name"] === "t3_thread_read").map((r) => (r.params["arguments"] as any).threadId as string);
-    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-1", "gone-2", "gone-2", "other-thread", "rev1", "rev2"]);
+    assert.deepEqual(reads.sort(), ["coord", "gone-1", "gone-2", "other-thread", "rev1", "rev2"]);
   } finally {
     for (const [name, value] of Object.entries(saved)) {
       if (value === undefined) {
@@ -492,4 +499,32 @@ test("a kept checkout is not said to wait for a merge when its item's PR is merg
   assert.match(out, /keep .*t3-spr: the checkout of sprinter thread spr of 0001\/A, whose record is kept/);
   assert.match(out, /keep .*t3-check: the checkout of review thread check of pm\/plan, whose record is kept/);
   assert.match(out, /keep .*t3-mine: the checkout of review thread other-thread of 0002, whose PR is not merged/);
+});
+
+test("signed in, both forms of clean keep this braid's item worktree that another braid's child works in, running in another T3 project, its folder recorded or not", async () => {
+  for (const folder of ["recorded", "not recorded"] as const) {
+    const w = await world();
+    const tree = join(w.wt, "proj", "0001-A");
+    git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+    recordReview(w.root, "0002", "elsewhere", undefined, folder === "recorded" ? { folder: tree, branch: null } : null, "review");
+    const rows = [{ threadId: "elsewhere", projectId: "p2", title: "x", status: "running", relationshipToParent: "subagent", settled: false, pendingBackgroundTasks: [] }];
+    const base = await signedT3(w).signIn();
+    const client = {
+      ...base,
+      callTool: async (tool: string, args: any) => {
+        if (tool === "t3_thread_list") {
+          return { threads: rows.filter((t) => (args.allProjects === true || t.projectId === args.projectId) && (args.includeSubagents === true || t.relationshipToParent !== "subagent") && (args.statuses === undefined || args.statuses.includes(t.status))) };
+        }
+        if (tool === "t3_thread_read" && args.threadId === "elsewhere") {
+          return { thread: { ...rows[0], worktreePath: tree, branch: null, parentThreadId: "coord", pendingRequestCount: 0 } };
+        }
+        return base.callTool(tool, args);
+      },
+    };
+    const run = (args: string[]) => cleanCommand(w.root, args, { gh: src(w.prs).gh, t3: w.t3, live: () => Promise.resolve({ threads: [] }), signIn: async () => client }, w.env);
+    const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread elsewhere uses the checkout/;
+    assert.match(await run(["0001", "--yes"]), held, folder);
+    assert.match(await run(["--yes"]), held, folder);
+    assert.ok(existsSync(tree), folder);
+  }
 });

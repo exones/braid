@@ -52,7 +52,7 @@ Put this inside the existing required job (keep its name), as its first steps, a
         run: ...
 ```
 
-The docs check needs Node.js 26 on `PATH` (braid's engine), so a project on another runtime adds an `actions/setup-node` step with `node-version: "26"` and the same `if:` as the docs check. The install is the same one [getting-started](getting-started.md#install-the-skills-and-the-cli) describes for a machine, from a commit instead of a checkout. What it costs in time on a hosted runner is not measured here; it is a `npm ci` and a `tsc` run of one package, and the runner's npm cache (`cache: npm` on setup-node) shortens it.
+The docs check needs a Node.js that braid runs on (24 or 26) on `PATH`, so a project on another runtime adds an `actions/setup-node` step with `node-version: "26"` and the same `if:` as the docs check. The install is the same one [getting-started](getting-started.md#install-the-skills-and-the-cli) describes for a machine, from a commit instead of a checkout. What it costs in time on a hosted runner is not measured here; it is a `npm ci` and a `tsc` run of one package, and the runner's npm cache (`cache: npm` on setup-node) shortens it.
 
 A push to the default branch isn't a pull request, so `BASE_SHA` is empty and the full CI runs: that is the intent.
 

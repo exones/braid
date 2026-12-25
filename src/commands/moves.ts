@@ -1,8 +1,8 @@
 // `braid backlog <id>`, `braid drop <id> --why "<reason>"` and `braid drop <id> --undo` (0162/A): the moves that change
-// where an item stands from any checkout. Each is an event on the record branch `braid-requests` (src/braids/lifecycle.ts),
+// where an item stands from any checkout. Each is an event on the record branch `braid-records` (src/braids/lifecycle.ts),
 // which wins over the brief's older stored status at once; the brief catches up at the next commit on its own branch
 // (`braid edit <id> --status <new>`), and `braid check` names a brief that is behind. No code branch is written.
-import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { checkPublicText } from "../braids/private-text.js";
 import type { Status } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -15,7 +15,7 @@ import { keyOfBranch, runGh, type GhRunner } from "../board/github.js";
 import { inScope, itemAt, t3Note, threadsNamed } from "../board/t3.js";
 import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
-import { live } from "./braids.js";
+import { live, liveDeciding } from "./braids.js";
 import type { Said } from "./inbox.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 
@@ -29,7 +29,8 @@ interface Found {
 }
 
 /** The item as every reader sees it (`live`: the record, the PRs, the stored status), read from wherever it lives. */
-function findItem(root: string, raw: string | undefined, usage: string, gh: GhRunner): Found {
+/** `statuses`: a move that has its own answer for an unread GitHub (`braid drop`, `underWay`) reads with `live`. */
+function findItem(root: string, raw: string | undefined, usage: string, gh: GhRunner, statuses: typeof live = liveDeciding): Found {
   if (raw === undefined) {
     throw new UsageError(usage);
   }
@@ -37,7 +38,7 @@ function findItem(root: string, raw: string | undefined, usage: string, gh: GhRu
   const [number, letter] = id.split("/");
   // The record is read as the remote has it: a move made elsewhere counts before this one is refused or made.
   fetchBranch(root, REQUESTS);
-  const braid: Braid | undefined = live(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
+  const braid: Braid | undefined = statuses(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
@@ -123,6 +124,9 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   if (w.github.status.state !== "ok") {
     unread.push(`GitHub could not be read (${w.github.status.reason})`);
   }
+  if (w.github.unread !== undefined) {
+    unread.push(`GitHub could not be read for ${w.github.unread.ids.join(", ")} (${w.github.unread.reason})`);
+  }
   if (w.t3.status.state !== "ok") {
     unread.push(`T3 could not be read (${w.t3.status.reason})`);
   }
@@ -164,7 +168,7 @@ async function underWay(root: string, id: string, src: Sources): Promise<{ reado
   return { busy, unread, note: t3Note({ ...w.t3, unanswered: silent.filter(elsewhere) }) };
 }
 
-/** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
+/** The why of a drop, refused when it is empty, long, more than one line, or names a private detail (`checkPublicText`). */
 export function dropWhy(root: string, raw: string): string {
   const why = raw.trim();
   if (why === "") {
@@ -176,10 +180,7 @@ export function dropWhy(root: string, raw: string): string {
   if (why.length > WHY_LIMIT) {
     throw new UsageError(`--why is ${why.length} characters; keep it under ${WHY_LIMIT}; nothing was recorded`);
   }
-  // The record branch is public (as requests are): what `scrub` would take out of a reason can't go there.
-  if (scrub(why, localPrefixes(root, [])) !== why) {
-    throw new UsageError(`--why is published on ${REQUESTS_BRANCH}: leave out local paths, user and host names; nothing was recorded`);
-  }
+  checkPublicText(root, REQUESTS_BRANCH, [["--why", why]]);
   return why;
 }
 
@@ -194,7 +195,7 @@ export async function dropCommand(root: string, args: readonly string[], src: So
     throw new UsageError(DROP_USAGE);
   }
   const thread = threadOf(values);
-  const f = findItem(root, positionals[0], DROP_USAGE, gh);
+  const f = findItem(root, positionals[0], DROP_USAGE, gh, live);
   const at = new Date().toISOString();
   if (undo) {
     if (f.status !== "Dropped") {

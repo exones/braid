@@ -1,24 +1,25 @@
 // braid new, braid strand new, braid edit and braid brief: the only way braids and
 // strands are made and changed, so nobody edits brief.md front matter by hand.
+import { requireAnswered } from "../board/ghfailure.js";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
 import { countedMerge, doneBlocked, doneOn, lastMove, loadLifecycle, recordDone, recordEvent, reserveNumber, statusOf, type Lifecycle } from "../braids/lifecycle.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { braidBranches, loadKnownBraids } from "../braids/branches.js";
-import { fetchBranch, lockedBranch } from "../braids/gitbranch.js";
+import { fetchBranch, fetchForCertain, lockedBranch } from "../braids/gitbranch.js";
 import { gitSync } from "../braids/gitio.js";
-import { machineNames, privateIn } from "../braids/holds.js";
 import { threadShort } from "../braids/logs.js";
+import { checkPublicText, machineNames, type PublicField } from "../braids/private-text.js";
 import { mainCheckoutOf } from "../braids/repo.js";
+import { reservedElsewhere } from "../braids/check.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
-import { withAcceptedPrs } from "../board/accepted-prs.js";
+import { lifeOf, withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { fetchProblem, fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
 import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
 import { markNoChange } from "../trace/nochange.js";
-import { openBraidsLine } from "./braids.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import type { Said } from "./inbox.js";
 
@@ -86,10 +87,11 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
   const number = id.slice(0, 4);
   const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const life = loadLifecycle(root);
-  const github = withAcceptedPrs(root, readPrStates(root, gh), life, gh);
+  const github = withAcceptedPrs(root, readPrStates(root, gh), lifeOf(life, braid === undefined ? [] : [braid]), gh, { braids: braid === undefined ? [] : [braid] });
   if (github.status.state !== "ok") {
     throw new UsageError(`${id}: --status Done needs its merged PR, and GitHub could not be read (${github.status.reason}); nothing changed`);
   }
+  requireAnswered(github);
   const pr = braid === undefined ? null : countedMerge(braid, id, life, github.prs);
   if (pr === null) {
     throw new UsageError(`${id} has no merged PR that makes it Done: Done comes from the merge (braid accept); an item finished without one is dropped with braid drop ${id} --why "<reason>"; nothing changed`);
@@ -106,7 +108,7 @@ function doneOverMove(id: string, life: Lifecycle | undefined): void {
   if (doneBlocked(life, null, true)) {
     const last = lastMove(life)?.kind;
     const how = last === "dropped" ? `braid drop ${id} --undo, then braid edit ${id} --status Planned first` : `braid edit ${id} --status Planned first`;
-    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (braid-requests), so --status Done wouldn't show: ${how}; nothing changed`);
+    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (${REQUESTS_BRANCH}), so --status Done wouldn't show: ${how}; nothing changed`);
   }
 }
 
@@ -140,7 +142,7 @@ function recordFor(root: string, id: string, to: Status, gh: GhRunner): (() => s
     };
   }
   const how = to === "Dropped" ? `drop it with braid drop ${id} --why "<reason>"` : reads === "Dropped" ? `braid drop ${id} --undo first` : `braid edit ${id} --status Planned first`;
-  throw new UsageError(`${id} reads ${reads} on the record (braid-requests), so --status ${to} wouldn't show: ${how}; nothing changed`);
+  throw new UsageError(`${id} reads ${reads} on the record (${REQUESTS_BRANCH}), so --status ${to} wouldn't show: ${how}; nothing changed`);
 }
 
 function delivery(text: string): Delivery {
@@ -297,19 +299,18 @@ function slug(values: Parsed["values"], title: string, fallback: string): string
 }
 
 /**
- * Refuses a title or `--slug` that names a local path, this machine's user or host name, a Tailscale name or an IP address: the folder's
- * name goes on the public record branch with the reservation (0191/A). The check is the hold's (`privateIn`), which doesn't match a name next
- * to a hyphen, so the slug, and the one made from the title, is checked with the hyphens (of the names too) read as spaces.
+ * Refuses a title or `--slug` that names a private detail (`checkPublicText`): the folder's name goes on the public record branch with the
+ * reservation (0191/A). A slug writes a name with hyphens (`my-pc` for `my.pc` or `my pc`), so each name counts in that form too, and the
+ * folder name made from a title is checked as well: it may join what the title writes apart.
  */
-function checkPublicName(root: string, title: string, folderSlug: string, slugGiven: boolean, names: readonly string[]): void {
-  const spaced = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const inTitle = privateIn(title, root, names);
-  const inSlug = privateIn(spaced(folderSlug), root, names.map(spaced).filter((n) => n !== ""));
-  const said = (what: string, hits: readonly { kind: string; words: string }[]): string[] =>
-    hits.length === 0 ? [] : [`${what} names ${[...new Set(hits.map((h) => `${h.kind} ("${h.words}")`))].join(", ")}`];
-  const found = [...said("the title", inTitle), ...(slugGiven ? said("--slug", inSlug) : inTitle.length === 0 ? said("the title", inSlug) : [])];
-  if (found.length > 0) {
-    throw new UsageError(`${found.join("; ")}, and the folder's name is published on ${REQUESTS_BRANCH}: reword the title${slugGiven ? " or --slug" : ""} without local paths, user and host names, Tailscale names and IP addresses; nothing was reserved or created`);
+function checkPublicName(root: string, title: string, folderSlug: string, slugGiven: boolean, names: readonly string[], nothing = "nothing was reserved or created"): void {
+  const known = [...new Set([...names, ...names.map((n) => slugify(n, "")).filter((n) => n.length >= 3)])];
+  const check = (...fields: PublicField[]): void => checkPublicText(root, REQUESTS_BRANCH, fields, nothing, known);
+  if (slugGiven) {
+    check(["the title", title], ["--slug", folderSlug]);
+  } else {
+    check(["the title", title]);
+    check(["the folder name made from the title", folderSlug]);
   }
 }
 
@@ -331,7 +332,12 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
   // Only an origin that doesn't answer rules the reservation out: the fetch may also fail for another remote or in this clone.
   const offline = notFetched?.offline ?? null;
   const unreserved = !repository ? "not a Git repository" : values["no-fetch"] === true ? "--no-fetch" : offline !== null ? `can't reach origin (${offline})` : null;
-  const open = openBraidsLine(root);
+  // Origin answers, so the record itself must be up to date: a number an older braid reserved on the old branch would go unseen (0191/B).
+  if (notFetched !== null && offline === null) {
+    fetchForCertain(root, REQUESTS);
+  }
+  // A braid planned offline keeps its number; someone may have reserved it since (0191/B). Read from the record the fetch above brought.
+  const clashes = reservedElsewhere(loadLifecycle(root), braids.map((b) => b.folder.slice("braids/".length)));
   // The number is picked last, so the fields are checked without it.
   const base: BriefFields = { id: "", title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
   const warnings: string[] = [];
@@ -355,20 +361,24 @@ export function newBraid(root: string, args: readonly string[], names: readonly 
     const dir = join(root, folder);
     mkdirSync(dir, { recursive: true });
     writeBrief(join(dir, "brief.md"), `${folder}/brief.md`, { ...fields, id: number }, "");
-    return { number, folder, unreserved: got.unreserved };
+    return { number, folder, unreserved: got.unreserved, unsure: "unsure" in got && got.unsure === true, warning: "warning" in got ? got.warning : undefined };
   };
   // Under the record's lock two runs in one clone see each other's folders, also without a remote.
   const made = repository ? lockedBranch(root, REQUESTS, create) : create();
   if (made.unreserved !== null) {
-    warnings.push(`warning: number ${made.number} isn't reserved on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
+    warnings.push(`warning: number ${made.number} ${made.unsure === true ? "may not be reserved" : "isn't reserved"} on origin (${made.unreserved}): someone planning elsewhere could get the same one\n`);
   } else if (notFetched !== null) {
     warnings.push(`warning: number ${made.number} is reserved, but ${notFetched.why}: a number used on a branch that wasn't fetched is not seen\n`);
   }
-  return { stdout: `Created ${made.number} ${made.folder}\n${open}`, stderr: warnings.join("") };
+  if (made.warning !== undefined) {
+    warnings.push(`warning: ${made.warning}\n`);
+  }
+  warnings.push(...clashes.map((clash) => `warning: ${clash}\n`));
+  return { stdout: `Created ${made.number} ${made.folder}\n`, stderr: warnings.join("") };
 }
 
 /** `braid strand new <braid> <title>`: the next free letter inside the braid. */
-export function newStrand(root: string, args: readonly string[]): string {
+export function newStrand(root: string, args: readonly string[], names: readonly string[] = machineNames()): string {
   const { positionals, values } = parse("braid strand new", args, CREATE_OPTIONS);
   if (positionals.length !== 2) {
     throw new UsageError("braid strand new takes a braid id and one title (quote it), like: braid strand new 0002 'Read braids'");
@@ -378,6 +388,8 @@ export function newStrand(root: string, args: readonly string[]): string {
     throw new UsageError(`strands belong to a braid; give a braid id like 0002, not ${number}`);
   }
   const title = oneLine("title", positionals[1] ?? "");
+  // The folder's name is the strand's branch, which `braid start` publishes (0197).
+  checkPublicName(root, title, slug(values, title, "strand"), str(values, "slug") !== undefined, names, "nothing was created");
   const braids = loadBraids(root);
   if (values["no-fetch"] !== true) {
     fetchRemotes(root);
@@ -457,7 +469,7 @@ function homeOf(root: string, id: string): { branches: string[]; own: boolean } 
 
 /**
  * `braid edit <id> --status <word>` from a checkout that isn't on the item's own branch (0174/A, o0s0): the move is
- * recorded on braid-requests and the working tree is left alone, as `braid drop` does; the brief catches up at its
+ * recorded on braid-records and the working tree is left alone, as `braid drop` does; the brief catches up at its
  * branch's next commit. Backlog and Planned are their events, Done a `done` event with its merged PR; Dropped is
  * `braid drop --why`, and Working is set on the item's branch.
  */
@@ -502,13 +514,18 @@ function recordStatus(root: string, id: string, to: Status, branch: string, head
 }
 
 /** `braid edit <id>`: status, title, labels, dependencies, related braids, order, delivery mode and autonomy preset. */
-export function editItem(root: string, args: readonly string[], gh: GhRunner = runGh): Said {
+export function editItem(root: string, args: readonly string[], gh: GhRunner = runGh, names: readonly string[] = machineNames()): Said {
   const { positionals, values } = parse("braid edit", args, { ...FIELD_OPTIONS, title: { type: "string" } });
   if (positionals.length > 1) {
     throw new UsageError(`braid edit takes one id; got: ${positionals.join(" ")}`);
   }
   if (Object.keys(values).length === 0) {
     throw new UsageError("braid edit needs at least one of --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy");
+  }
+  const renamed = str(values, "title");
+  if (renamed !== undefined) {
+    const title = oneLine("title", renamed);
+    checkPublicName(root, title, slugify(title, "braid"), false, names, "nothing changed");
   }
   const given = str(values, "status");
   if (given !== undefined && positionals[0] !== undefined) {
@@ -538,7 +555,7 @@ export function editItem(root: string, args: readonly string[], gh: GhRunner = r
   }
   writeBrief(join(root, item.folder, "brief.md"), `${item.folder}/brief.md`, fields, item.brief.body);
   const recorded = record === null ? "" : record();
-  return { stdout: `Updated ${item.brief.id}${record === null ? "" : `; recorded ${fields.status} on braid-requests`}\n`, stderr: warnings.join("") + recorded };
+  return { stdout: `Updated ${item.brief.id}${record === null ? "" : `; recorded ${fields.status} on ${REQUESTS_BRANCH}`}\n`, stderr: warnings.join("") + recorded };
 }
 
 export function readText(values: Parsed["values"]): string {

@@ -10,12 +10,15 @@ import type { T3, T3Runner, T3Waiting } from "./t3.js";
 import { safeText, type Waker } from "./wake.js";
 import { braidOfId, pmThreadOf } from "./waits.js";
 import { localPrefixes, scrub } from "../braids/cleanup-request.js";
+import { privateIn } from "../braids/private-text.js";
 import { planOfBraid } from "../braids/sprinters.js";
 
 import { OPEN_IN_T3 } from "./question-list.js";
 export { OPEN_IN_T3, T3_GROUP } from "./question-list.js";
 /** The longest question text a request keeps; the rest is in T3. */
 const QUESTION_MAX = 300;
+/** What is recorded for a question that names a private detail: the record is public, and the board can't ask the agent to say it another way (0093/D). */
+export const PRIVATE_QUESTION = "The question names private details: read it in T3";
 /** The `reminded` event's text once the PM was told (an event kind every braid version reads). */
 export const PM_TOLD = "sent to the PM";
 
@@ -27,7 +30,7 @@ export function whoLine(w: Pick<T3Waiting, "item" | "role">, cards: readonly Bra
   const number = braidOfId(w.item) ?? w.item;
   const card = cards.find((c) => c.id === number);
   const plan = planOfBraid(number, plans, true);
-  const braid = `braid ${number}${card === undefined ? "" : ` ${card.title}`}`;
+  const braid = `braid ${number}${card === undefined || card.title === "" ? "" : ` ${card.title}`}`;
   const role = w.role === "coordinator" ? "coordinator" : `${w.role} of ${w.item}`;
   return [...(plan === undefined ? [] : [`PM of ${plan.slug}`]), braid, role].join(" · ");
 }
@@ -45,8 +48,14 @@ const openBraid = (cards: readonly BraidCard[], item: string): boolean => {
   return card !== undefined && card.lane !== "Done";
 };
 
-/** The requests T3's waiting threads call for now, one per pending prompt, opened at `at`. Pure. */
-export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly PlanRead[] | undefined, at: Date, prefixes: readonly string[] = []): (NewRequest & { readonly doneWhen: string })[] {
+/** A question as the public record gets it: `PRIVATE_QUESTION` when the whole of it names a private detail, else its text without `~` paths, cut to its length. */
+function publicQuestion(text: string, root: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return privateIn(line, root).length > 0 ? PRIVATE_QUESTION : scrub(line, localPrefixes(root, [])).slice(0, QUESTION_MAX) || "A question waits for your answer in T3";
+}
+
+/** The requests T3's waiting threads call for now, one per pending prompt, opened at `at`. A braid's title an agent wrote with a private detail is left out of the context. */
+export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly PlanRead[] | undefined, at: Date, root: string = process.cwd()): (NewRequest & { readonly doneWhen: string })[] {
   if (t3.status.state !== "ok") {
     return [];
   }
@@ -55,13 +64,14 @@ export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly Pl
     if (!openBraid(cards, w.item) || t3.unread?.has(w.thread) === true) {
       return [];
     }
-    const who = whoLine(w, cards, plans);
+    const named = cards.filter((c) => c.id === (braidOfId(w.item) ?? w.item)).map((c) => (privateIn(c.title, root).length > 0 ? { ...c, title: "" } : c));
+    const who = whoLine(w, named, plans);
     const base = { id: w.item, kind: "action" as const, at: iso, thread: w.thread, context: contextOf(who, iso) };
     const questions = w.questions ?? [];
     const approvals = w.questions === null ? w.pending : w.pending - questions.length;
     return [
       ...(approvals > 0 ? [{ ...base, text: approvalText(w.role, w.questions !== null), doneWhen: t3Done(w.thread) }] : []),
-      ...questions.map((q) => ({ ...base, text: scrub(q.text.replace(/\s+/g, " ").trim(), prefixes).slice(0, QUESTION_MAX) || "A question waits for your answer in T3", doneWhen: t3Done(w.thread, q.id) })),
+      ...questions.map((q) => ({ ...base, text: publicQuestion(q.text, root), doneWhen: t3Done(w.thread, q.id) })),
     ];
   });
 }
@@ -115,7 +125,7 @@ export function t3Requests(t3run: T3Runner): Waker {
       }
     }
     const have = new Set(open.filter((r) => t3Ending(r, good.t3) === null).map((r) => r.doneWhen));
-    for (const want of wantedOf(good.t3, good.board.braids, good.sig.plans, at, localPrefixes(root, []))) {
+    for (const want of wantedOf(good.t3, good.board.braids, good.sig.plans, at, root)) {
       if (!have.has(want.doneWhen)) {
         await openUniqueAsync(root, want).catch((error: unknown) => warn(`a T3 request of ${want.id} couldn't be opened (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `t3 ${want.doneWhen}`));
       }
@@ -127,7 +137,7 @@ export function t3Requests(t3run: T3Runner): Waker {
       if (pm === null || held.has(braid) || good.t3.states?.get(pm) === "archived") {
         continue;
       }
-      const out = await t3run(root, ["thread", "send", pm, pmMessage(r)]).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error), queued: false }));
+      const out = await t3run(root, ["thread", "send", pm, pmMessage(r)], undefined, { about: r.code }).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error), queued: false }));
       if (out.queued === true) {
         continue;
       }
