@@ -42,8 +42,10 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/F | Hard cases of the pacing design: a spike that attacks this design before any code (lagging and jumping readings, resets mid-run, several providers, two machines, lost reservations and threads, holds and the two queues, parallel strands, aging against rank, the PM's `limit`, usage by roles without a slot, T3 blind, the threshold pause, windows of different lengths, what the user sees), with a replay of the controller over the recorded history; report only | spike, M | none |
 | 0135/A | Pace and slots, in shadow: the pace of every window, `braid pace`, the slot controller on the acting board, the machine setting `braid pace off\|shadow\|on`, `braid launch` asking for a slot and printing the would-be verdict, the decision log, the machine-wide thresholds for the pace and the pause | story, L | none |
 | 0135/B | The pace on the board: mockups first (the pace bar per window, slots in use, the queue, a queued card, the programme order, a step-by-step walk-through of how the pacing slows and stops the work), the user approves them, then the bar, the slots and the shadow decisions on the board | story, M, ui | A |
-| 0135/C | The gate (rewritten 2026-12-24): one priority order over Working and Queued; over pace the take from the line gives nothing and says why; braids in Working never wait; the pace panel in plain words, mockups first | story, L, ui | A, B |
-| 0135/D | The skills: starting braids over pace (rewritten 2026-12-24): what a PM does when the take gives nothing, and that running braids go on | story, L | C |
+| 0135/C | Speed, forecast and places (rewritten 2026-12-25): the real speed from the times the percent steps, the forecast at the reset as a range, the number of places by the forecast rule, a fresh reading asked from T3, the new panel; it only measures and shows; early to `main` | story, L, ui | A, B |
+| 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
+| 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
+| 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
@@ -151,6 +153,28 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 | A braid you held | Stays held; the pace never lifts or sets a hold | Release it when you want |
 | `shadow` / `off` | Only shows and logs what it would do / nothing at all | `braid pace on` after seeing the measurements |
 
+**Amended by the user, 2026-12-25** (sleepy-tiger-qfi2 A, "1, 2, 3 all A"; this wins over everything above where they differ; the measurements and reasons: [plan-change-2026-12-25.md](plan-change-2026-12-25.md)):
+- **The rule is the forecast.** The only question is whether the usage lasts until the reset at the present speed, aiming at about 95% used. The speed comes from the times at which the provider's percent steps, never from tokens, and is shown as a range. This replaces the gap, the bands and the slots (decisions 1 to 5, S1 to S5).
+- **Places, not slots.** A place is one story or strand from its first worker's launch until its PR is merged, closed or waits only for the user; its reviews, fixes and CI use the same place. The whole forecast above 95%: one place fewer. Its middle under 90%, its whole range under 95% and every place in use most of the time: one more. Otherwise no change, however long. At least 4 hours between changes; 1 to 4 places; all of it settings.
+- **The next strand of a running braid waits for a free place too.** This replaces the first point of 2026-12-24. Reviews, fix rounds, coordinators, PMs and anything running never wait. No separate queue of launches: a refused launch puts the braid back in its programme's line.
+- **A free place goes** to a started braid before a new one, and to the programme with fewer places in use.
+- **braid asks T3 for a fresh reading** when the last is older than 15 minutes, with a sign-in that can only read and lasts 5 minutes.
+- **Order:** 0135/C, J, D, K, E. After 0135/C the coordinator proposes an early PR into `main`, so its forecast can be compared with the PM's hand log before anything waits. The user turns the rule on after seeing that. It is judged by where the full week from 2026-12-31 to 2027-01-07 ends: close to 95%, without reaching the pause at 98%.
+
+**What happens when, from 2026-12-25** (replaces both tables above; the mode is `shadow` until the user turns it `on`):
+
+| When | What braid does | What you can do |
+| --- | --- | --- |
+| The usage lasts until the reset, close to 95% | Nothing changes, however long | Nothing |
+| At this speed 95% is reached before the reset | One place fewer, at most every 4 hours. What runs goes on; the next story or strand waits for a free place | Start one by name anyway |
+| More than 10% would be left, and every place was in use | One place more, up to 4 | Nothing |
+| A place becomes free | The PM whose turn it is gets one message; a started braid goes before a new one | Drag to change the order |
+| At the limit's threshold | The existing pause of all agents on that provider, unchanged | Wait for the reset, or Resume now |
+| No fresh reading | braid asks T3 for one; until it comes the places stay | Read again |
+| A reset or a restart of the board | The number of places stays; the speed is measured anew after a reset | Nothing |
+| A braid you held | Stays held | Release it when you want |
+| `shadow` / `off` | Only measures and shows / nothing at all | `braid pace on` |
+
 **Related braids:**
 - Depends on 0132 (Metrics: what the work costs and how it flows, held after 0132/A, on `braid/0132-metrics-what-the-work-costs-and-how-it`): the decision log and the trace database's `limits` snapshots. 0135 starts after 0132 merges into `main`. 0132's schema v1 (at 0892387c) is its contract: 0135 adds, never changes, v1's tables.
 - Supersedes the outline 0115 (The board paces work to the weekly usage limit, on `main`), decided by the user (2026-12-05, salty-button-6kjn): 0135 covers its pace and its "run the work accordingly", without its holds of running braids (the user: the scheduler never sets a hold); its "narrower changes when over pace" and per-braid spend (0132/E's) are not in 0135. The final PR records 0115 as superseded by 0135 (0135/E: 0115's brief and the roadmap).
@@ -165,37 +189,41 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 - Choosing a cheaper model when over pace (noted for later).
 - Narrower changes when over pace (0115's item 3).
 - Stopping, pausing or holding running agents for pace; any write to holds.
-- A cost model or forecast driving the slots; 0132's metrics only explain them.
+- Tokens or prices in the speed or the forecast; 0132's metrics only explain them.
 - Changing how the threshold pause and resume work (0064, 0074): only where their threshold is read from changes (the user's point 1); the fast lane's cap of three sprinters per PM.
 
 ## Completion
 
-- [ ] `braid pace` shows, per provider window, the budget used, the time elapsed, the gap and the band, and the board shows the same as T3's pace bar, in plain words
-  Proof: 0135/A, 0135/B and 0135/C's verified sections; at Finish, `braid pace` and the board on the user's machine at the same minute as T3's own usage panel, the numbers matching to a point.
-- [ ] With `braid pace on` and usage over pace, no braid leaves the line and the take says why; braids in Working launch their agents as always; a held braid is never started
-  Proof: 0135/C's verified section (the take per mode and band, launches far over pace); at least 24 hours of the shadow log on the user's machine, with the user told what would have waited.
+- [ ] `braid pace` and the board show the speed as a range, the speed that lasts until the reset, the forecast at the reset, and the places with what takes them, in plain words
+  Proof: 0135/C's verified section; at Finish, both on the user's machine at the same minute, the used percent matching T3's own usage panel.
+- [ ] The number of places follows only the forecast rule of 2026-12-25
+  Proof: 0135/C's rule tests; the decision log of at least 24 hours on the user's machine beside the PM's hand log, each difference explained.
+- [ ] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
+  Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
+- [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
+  Proof: 0135/J's verified section; the PM's live check.
 - [ ] Each programme has one order over Working and Queued, kept through a take and a return to the queue, draggable in both lanes
-  Proof: 0135/C's plan tests and screenshots; at Finish, one braid taken and sent back on the user's board, at its old place.
-- [ ] The PM's skill says what to do when the take gives nothing for the pace
+  Proof: 0135/K's plan tests and screenshots; at Finish, one braid taken and sent back on the user's board, at its old place.
+- [ ] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
-- [ ] Every start held back by the pace is in the decision log, and the board says why the line waits
-  Proof: 0135/C's log and board tests.
+- [ ] Every start held back is in the decision log, and the board says why the line waits
+  Proof: 0135/J's log and board tests.
 - [ ] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
   Proof: 0135/A's threshold tests (seeded from the lowest of two projects, a later key edit ignored with its note, the pause reading the machine value over a project's own); at Finish, `braid limits` in two projects on the user's machine showing the same thresholds.
-- [ ] The docs say what the pace is, what it holds back, how the order works, how to turn the gate on and read the log, with the "What happens when" table of 2026-12-24
+- [ ] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
   Proof: 0135/E's report lists each doc checked.
 
 ## Working at the end
 
-The board shows a pace bar per provider window and what it means. With the user away for a day:
-- over pace, no new braid starts, and the running ones finish in the user's order;
-- back on pace, the next braid in the order starts;
+The board shows how fast the week's usage goes and whether it lasts until the reset. With the user away for a day:
+- when it would not last, fewer stories and strands start, and what runs is finished;
+- when much would be left and every place is in use, one more may start;
 - finished work lands through the day rather than at once;
 - a user-held braid stays held throughout.
 
-`braid pace` prints the same, and the decision log answers why each braid waited.
+`braid pace` says the same, and the decision log answers why each braid waited.
 
-Expected size: about 3,000 lines in 32 files, most of it built by 2026-12-24.
+Expected size: about 4,500 lines, about 3,000 of them built by 2026-12-24.
 
 ## Autonomy
 

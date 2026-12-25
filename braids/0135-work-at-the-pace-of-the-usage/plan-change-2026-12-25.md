@@ -1,6 +1,6 @@
 # 0135 (Work at the pace of the usage): what the measuring showed, and the changed plan
 
-2026-12-25, a proposal; the briefs of 0135/C, D and E stay as they are until it is approved. Mockups: [pace-panel.html](C-the-gate-queued-launches-priority-and/mockups/pace-panel.html) ([desktop](C-the-gate-queued-launches-priority-and/mockups/pace-panel-desktop.png), [phone](C-the-gate-queued-launches-priority-and/mockups/pace-panel-phone.png)).
+2026-12-25, approved by the user the same day (sleepy-tiger-qfi2 A, all three points); the briefs carry it since. Mockups: [pace-panel.html](C-the-gate-queued-launches-priority-and/mockups/pace-panel.html) ([desktop](C-the-gate-queued-launches-priority-and/mockups/pace-panel-desktop.png), [phone](C-the-gate-queued-launches-priority-and/mockups/pace-panel-phone.png)).
 
 ## What the measuring showed
 

@@ -1,48 +1,48 @@
 ---
 id: '0135/D'
-title: "The skills: starting braids over pace"
+title: "The skills: when no place is free"
 status: Planned
 labels: ["kind:story", "tier:L", "ask:process"]
-dependencies: ['0135/C']
+dependencies: ['0135/J']
 order: 40
 ---
 
 ## Goal
 
-The PMs and coordinators know what "nothing new over pace" means: the PM's take may give nothing, that is neither a hold nor an error, and running braids go on to their end.
+Coordinators and PMs know what to do when there is no free place: start nothing, say so once, end the turn, and go on when the board or the PM says a place is free.
 
 Expected size: about 60 lines in 5 files, skill text only.
 
 ## Start here
 
-- `.agents/skills/braid-pm/SKILL.md` ("Running", step 1: the limit, "Auto-advance", "Mid-way waits"; "Provider limits") and `references/plan-format.md` (`limit`, `queue`).
-- `.agents/skills/braid/SKILL.md` ("Launched by a PM", "The line") and `references/limits.md`, `references/workflow.md` (the lanes table).
-- 0135/C's report: the take's output, the board's message when the pace is back, and the form of the order in the plan file.
+- `.agents/skills/braid-pm/SKILL.md` ("Running", "Auto-advance", "Mid-way waits", "Provider limits") and `references/plan-format.md` (`limit`, `queue`).
+- `.agents/skills/braid/SKILL.md` ("Launch a subagent", "Launched by a PM", "The line"), `references/limits.md`, `references/workflow.md` (the lanes table).
+- 0135/C's and 0135/J's reports: the words, the exit code and the messages as built.
 
 ## Change
 
-- braid-pm: when `braid queue --take` says over pace, start nothing, say so once in the digest, not at every wake, and end the turn; the board's `Queue:` message when the pace is back is the wake. Never retry in a loop. Naming a braid (`--take <number>`) goes past the pace only on the user's word.
-- braid-pm: one order over Working and Queued, and it is the user's; the PM moves a braid in it only on the user's word. A started braid may go back to the queue by hand; it then waits like a new one and keeps its place.
-- braid-pm: answer first what the highest braids in Working need (reviews, merges, live checks): finishing comes before starting.
-- braid: over pace changes nothing for a braid in Working: workers, reviewers and fix rounds launch as always. A braid put back in the queue may wait longer for its `Go: continue`.
-- `references/limits.md`: the pace beside the pause (the pace holds back new braids, the pause stops agents at the limit), and that the threshold is the machine's (`braid limits set`), not `BRAID.md`'s (the user, 2026-12-22, point 1).
+- braid: a worker launch refused for want of a place is neither an error nor a hold. The braid is back in the line; finish what runs (reviews, fixes, CI), then end the turn until the PM's `Go: continue`. No retries. Reviewers, fixes and relaunches go ahead as always.
+- braid-pm: when the take says no place is free, start nothing, say it once in the digest and end the turn; the board's `Queue:` message is the wake. Going past it (by name, with the flag) only on the user's word.
+- braid-pm: first what frees places: reviews, merges and live checks of the braids in Working.
+- `references/limits.md`: the pace beside the pause (the places hold back new items; the pause stops agents at the limit), and that the threshold is the machine's (`braid limits set`), not `BRAID.md`'s.
 - Shared: the skills every coordinator and PM reads.
 
 ## Already decided
 
-- The programme's `limit` stays as it is, its default of 2 included: the pace comes on top of it. This replaces the braid's decision 14; `braid pace room` is not built, since the take answers.
+- The user, 2026-12-25 (sleepy-tiger-qfi2 A): the next strand of a running braid may wait too.
+- The programme's `limit` stays as it is; the places come on top.
 - Skill changes are made because the user asked for this goal; the user merges them with the final PR (AGENTS.md).
 
 ## Out of scope
 
-- Code. The fast lane and its cap: a sprinter's fix is not taken from the line. Any change to holds or the pause texts.
+- Code. The order over Working and Queued: 0135/K adds its own lines if it needs any. Holds and the pause texts.
 
 ## Completion
 
-- [ ] braid-pm says what to do when the take gives nothing for the pace, and what wakes the PM afterwards
-  Proof: the skill diff, its quoted output matching 0135/C's code.
-- [ ] The braid skill and its references say that a braid in Working never waits for the pace, and how the pace differs from the pause
-  Proof: the skill diff; `rg -n "waiting for a slot|pace room|exit 4"` over `.agents/skills` finds nothing about the pace; the skills' own tests pass in CI.
+- [ ] Both skills say what to do without a free place and what wakes the thread afterwards
+  Proof: the skill diff, its quoted output matching 0135/J's code.
+- [ ] They say what never waits, and how the places differ from the pause and from a hold
+  Proof: the skill diff; no text left about "waiting for a slot" for the pace; the skills' own tests pass in CI.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
@@ -50,4 +50,4 @@ Expected size: about 60 lines in 5 files, skill text only.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
-Failure modes (tier L, agent instructions): a PM that reads "over pace" as a hold and stops its running braids; one that retries the take in a loop; one that goes past the pace by naming a braid itself; a coordinator that stops launching reviewers over pace.
+Failure modes (tier L, agent instructions): a coordinator that reads the refusal as a hold and stops its reviews; one that retries the launch in a loop; a PM that goes past the places by itself.
