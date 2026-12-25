@@ -1,0 +1,25 @@
+{
+  "code": "q-88ts",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "AVG blocks the agents' way to T3: uninstall it, or turn off its Web Shield",
+  "context": "**Where:** this computer, all programmes on it.\n\n**What this is about:** AVG Antivirus was installed about 19:19 today. Since then the agents can't talk to T3 properly: T3 answers, but its answers arrive damaged in programs started after that. The likely cause is AVG's Web Shield, which looks into all web traffic, also inside the computer. Two agent sessions were also cut by a certificate error at the same time.\n\n**What was checked:** T3 runs and its page opens. The same kind of request the agents use comes back broken, from three different programs. AVG signs the connections to Claude, GitHub, npm and Cursor itself. That AVG is what damages T3's answers is inferred, not proven: turning it off shows it.\n\n**What to do:** uninstall AVG (recommended; Windows Defender takes over by itself), or turn off its Web Shield.\n\n**What your answer unblocks:** messages between agents, the start and the merge of any work, and the clean-up of folders, in every programme.",
+  "options": [
+    "Uninstalled",
+    "Web Shield turned off",
+    "Leave AVG as it is"
+  ],
+  "words": "tidy panda",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T18:25:37.406Z",
+      "by": "pm"
+    }
+  ]
+}
