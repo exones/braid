@@ -295,7 +295,7 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   const outcome = outcomeOf(r);
   const who = ANSWERER[e?.by ?? "user"];
   const said = outcome === "dismissed" ? `dismissed by ${who} without an answer` : outcome === "acknowledged" ? `acknowledged by ${who}` : `answered by ${who}${e?.text === undefined ? "" : `: ${safeText(e.text)}`}`;
-  const has = owed(r, "asker")?.failed?.reason === REASONS.held ? "hears it when its braid resumes" : "has it too";
+  const has = owed(r, "asker")?.failed?.reason === REASONS.held ? "does not have it yet (its braid is held or paused)" : "has it too";
   const asker = r.thread === null ? "the request names no asking thread" : outcome === "acknowledged" ? `the asker ${r.thread} is not woken` : `the asker ${r.thread} ${has}`;
   // The PM's own answer was never sent to it: it gave it.
   const old = before?.event ?? (overPm(r) ? endings(r).findLast((c) => c.event.by === "pm")?.event : undefined);
@@ -337,11 +337,14 @@ const delivered = new Set<string>();
 const going = new Set<string>();
 const keyOf = (root: string, code: string, reader: Reader): string => `${root}\n${code}\n${reader}`;
 
-/** Whether the asking braid of `r` is held or paused now: a record in `.braid/pauses.json`, or a hold an older plan file still sets (`holdsOf`). */
+/**
+ * Whether the asking braid of `r` is held or paused now: a record in `.braid/pauses.json`, or a hold an older plan file still sets
+ * (`holdsOf`); an unreadable hold file counts as held. The PM hears an answer all the same (`isPm`).
+ */
 export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<boolean> {
   const braid = askingBraid(r);
   const records = knownPauses(root).pauses;
-  // An unreadable hold file is unknown: nobody is woken (0086/F).
+  // An unreadable hold file is unknown: counted as held (0086/F).
   if (records === null) {
     return true;
   }
@@ -516,7 +519,7 @@ export async function retryWakes(t3: NoticeRunner, root: string, r: Request, at:
 
 type Archived = (thread: string) => Promise<boolean> | boolean;
 
-/** Sends each wake `r` owes now, by reader; a held or paused asking braid's and an archived thread's are recorded, not sent. */
+/** Sends each wake `r` owes now, by reader; an archived thread's is recorded, not sent, and so is a held or paused asking braid's unless the reader is the PM. */
 async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined, asker?: (told: "telling" | ReadonlyMap<Reader, Told>) => void): Promise<Map<Reader, Told>> {
   const out = new Map<Reader, Told>();
   for (const reader of READERS) {

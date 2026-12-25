@@ -4,7 +4,7 @@
 
 - A hold or pause no longer keeps an answer or a dismissal from the PM's thread: one rule (`isPm` in `src/board/wake.ts`), used by the page's send and by the refresh. The PM is the asker of its own request and the follower of one it forwarded or whose answer the user changed; a coordinator's request whose asking thread is the PM's also counts.
 - The coordinator, workers and reviewers of a held braid hear it when the hold ends, as before. Condition wakes and nudges are unchanged.
-- The follower's line says `the asker <thread> hears it when its braid resumes` instead of `has it too` while the asker's wake is held.
+- The follower's line says `the asker <thread> does not have it yet (its braid is held or paused)` instead of `has it too` while the asker's wake is held.
 - The record's "answer not delivered" text on the page says, for a held braid, that the PM was told and who hears it when the braid resumes.
 - Why: a PM asked whether to go on with a held braid, and the answer that would have ended the hold waited for the hold to end.
 
@@ -20,7 +20,7 @@
 
 ## Open
 
-- The `First run` workflow's macOS job failed on this PR's test-only head, and the same workflow failed on `main` at the merge of #809. This change doesn't touch it; its log was not read.
+- The `First run` workflow's macOS job was cancelled on this PR's test-only head, and on `main` at the merge of #809: GitHub says no hosted runner picked it up. It is not from this change.
 
 For later items:
 

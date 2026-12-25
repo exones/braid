@@ -296,7 +296,7 @@ test("a forwarded request on a held braid, answered or dismissed: the refresh te
   await f.run(new Date(), good(["0001"]));
   await f.run(new Date(), good(["0001"]));
   assert.deepEqual(f.threads(), [PM]);
-  assert.equal(f.sent[0]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} hears it when its braid resumes)`);
+  assert.equal(f.sent[0]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} does not have it yet (its braid is held or paused))`);
   assert.equal(Rec.undelivered(f.record(code)), "braid held; the PM was told, the asking thread hears it when the braid resumes");
   await f.run();
   await f.run();
@@ -334,4 +334,13 @@ test("an answer an older board recorded as held back for the PM goes at the next
   await f.run(new Date(), good(["0001"]));
   assert.deepEqual(f.threads(), [PM]);
   assert.match(f.sent[0]?.text ?? "", /answered by the user: Go on\. It was given .*held back until now by a hold or pause/);
+});
+
+test("a coordinator's request asked from the PM's own thread counts as the PM's: sent while its braid is held", async () => {
+  const f = setup();
+  const code = f.ask("0001/A", "--to", "pm", "--thread", PM);
+  f.answer([code, "Half-up."]);
+  await f.run(new Date(), good(["0001"]));
+  assert.deepEqual(f.threads(), [PM]);
+  assert.ok(Rec.answerWoken(f.record(code)));
 });
