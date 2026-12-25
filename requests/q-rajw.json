@@ -1,0 +1,21 @@
+{
+  "code": "q-rajw",
+  "item": "0097",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3). 0097/K (A clean by id asks T3 only about its own threads) is merged into the braid branch. The coordinator's context is over its limit, so a fresh session is needed: hand-off 2026-12-25T114207Z-after-K.md. It unblocks 0097/F (Docs) and then the final PR.",
+  "words": "smooth banana",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T11:42:24.750Z",
+      "by": "coordinator"
+    }
+  ]
+}
