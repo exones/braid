@@ -1,0 +1,25 @@
+{
+  "code": "q-6o7i",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "question",
+  "text": "Fix the measuring of usage as one new braid, right after 0200?",
+  "context": "Project braid, programme autonomous-dev-machine. The board's Metrics page shows what the agents use. A check of 7 days found the total right (a recount gave the same calls and tokens), but several figures built on it wrong.\nWhat is wrong: (1) usage lands under another project's programme when both use the same braid number; (2) other usage has no programme at all; (3) the coordination ratio compares the PM and coordinators with workers only, while you decided that reviewers, researchers and all other roles are work too; (4) the usage per merged strand reads the strands of one project only; (5) the share of the weekly limit is too high (176% shown, about 147 points really used, over an extra reset); (6) two price weights are out of date; (7) a share shows 334%; (8) work on a second computer is missing without a word.\nWhy it matters: with 1 to 3 fixed, the programme that showed a ratio of 2.3 is at about 0.7, close to this one. Decisions on what to improve rest on these figures.\nWhat the answer unblocks: creating and planning the braid. Nothing is built yet.",
+  "options": [
+    "A: yes, one braid, right after 0200 (recommended)",
+    "B: yes, but at the end of the line",
+    "C: only the ratio and the wrong programme names, as a quick fix"
+  ],
+  "words": "shiny parrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T13:54:00.483Z",
+      "by": "pm"
+    }
+  ]
+}
