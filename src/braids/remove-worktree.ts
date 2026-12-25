@@ -1,9 +1,13 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
-// (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
+// (`git worktree remove` refuses those without `--force`). The checks come first; nothing is deleted before they passed. braid deletes the folder
+// itself (`delete-folder.ts`, 0097/G); one with submodules or a lock is left to `git worktree remove --force`.
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { GIT_MAX_BUFFER, gitLateMark, gitSync, type GitSyncOptions } from "./gitio.js";
+import type { DeleteJob } from "./delete-folder.js";
 import { normPath as norm } from "./worktrees.js";
 
 interface Out {
@@ -15,7 +19,7 @@ interface Out {
   readonly signal?: string | null;
 }
 
-function git(cwd: string, args: readonly string[], options: { readonly input?: string; readonly env?: NodeJS.ProcessEnv } = {}): Out {
+function git(cwd: string, args: readonly string[], options: Pick<GitSyncOptions, "input" | "env" | "timeout"> = {}): Out {
   // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
   // `status` in git's own English words, so that its warning below is found whatever the user's language is.
   const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER, ...options, ...(args[0] === "status" ? { env: { ...options.env, LC_ALL: "C" } } : {}) });
@@ -787,11 +791,7 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
       copyFileSync(join(gitDir, "index"), index);
     }
     const options = { env: { GIT_INDEX_FILE: index } };
-    const at = [
-      ...["core.ignoreStat=false", "core.fsmonitor=false", "core.untrackedCache=false", "core.checkStat=default", `core.excludesFile=${excludes}`].flatMap((c) => ["-c", c]),
-      `--git-dir=${gitDir}`,
-      `--work-tree=${path}`,
-    ];
+    const at = halfView(path, gitDir, excludes);
     const run = (args: readonly string[], input?: string): Out => git(root, [...at, ...args], input === undefined ? options : { ...options, input });
     writeFileSync(excludes, run(["show", ":.gitignore"]).stdout);
     const staged = run(["ls-files", "-z", "--stage"]);
@@ -843,6 +843,75 @@ function halfDeletedUnsafe(root: string, path: string, gitDir: string, safe: rea
   }
 }
 
+/** How a half-deleted folder is read: through its record, with the committed root `.gitignore` (in `excludes`) for the user's global one. */
+const halfView = (path: string, gitDir: string, excludes: string): string[] => [
+  ...["core.ignoreStat=false", "core.fsmonitor=false", "core.untrackedCache=false", "core.checkStat=default", `core.excludesFile=${excludes}`].flatMap((c) => ["-c", c]),
+  `--git-dir=${gitDir}`,
+  `--work-tree=${path}`,
+];
+
+/**
+ * What of a folder that passed every check the half-deleted check would keep it for, once its `.git` is gone: the root `temp/`, empty files and
+ * what only the user's global ignore file ignores. These are deleted first. Null when git can't say.
+ */
+function disposable(root: string, path: string, gitDir: string): string[] | null {
+  const scratch = mkdtempSync(join(tmpdir(), "braid-half-"));
+  try {
+    const excludes = join(scratch, "exclude");
+    const at = halfView(path, gitDir, excludes);
+    writeFileSync(excludes, git(root, [...at, "show", ":.gitignore"]).stdout);
+    const r = git(root, [...at, "ls-files", "-z", "--others", "--directory", "--exclude-standard"]);
+    return r.status === 0 ? r.stdout.split("\0").filter((p) => p !== "") : null;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/** A folder delete that deleted nothing more for this long is given up; a test changes it, and slows or sticks the delete. */
+export const DELETE_STALL_MS = 120_000;
+let deleteTest: Partial<Pick<DeleteJob, "stallMs" | "pauseMs" | "stuckAfter">> = {};
+export function setDeleteForTest(set: typeof deleteTest = {}): void {
+  deleteTest = set;
+}
+
+/** Deletes the folder in a process of braid's own (`delete-folder.ts`), then, when it went, git's record of it. */
+function deleteFolder(path: string, record: string, first: readonly string[]): Out {
+  const job: DeleteJob = { path: resolve(path), first, stallMs: DELETE_STALL_MS, ...deleteTest };
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL("./delete-folder.js", import.meta.url)), JSON.stringify(job)], { cwd: tmpdir(), encoding: "utf8", windowsHide: true });
+  if (r.stdout?.includes("stalled") === true) {
+    return { status: 1, stdout: "", stderr: `${STALLED} for ${job.stallMs / 1000} s` };
+  }
+  if (r.status !== 0) {
+    return { status: 1, stdout: "", stderr: r.stderr ?? "", ...(r.error === undefined ? {} : { error: r.error.message }) };
+  }
+  try {
+    rmSync(record, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+  } catch (error) {
+    return { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
+  }
+  return { status: 0, stdout: "", stderr: "" };
+}
+
+const STALLED = "nothing more of its folder was deleted";
+
+/**
+ * Deletes the checked folder itself, so that a stop leaves a folder the next run finishes (0097/G). Left to `git worktree remove`: a folder with
+ * submodules (a half-deleted one with them isn't finished), one under a lock, and one reached through a link or not named by its own record.
+ */
+function removeChecked(root: string, path: string): Out {
+  const late = gitLateMark();
+  const gitDir = gitDirOf(path);
+  const own = gitDir !== null && !lstatSync(path).isSymbolicLink() && recordsOf(root, path).some((r) => norm(r) === norm(gitDir)) && !existsSync(join(gitDir, "locked")) && !existsSync(join(gitDir, "modules"));
+  const staged = own ? git(path, ["ls-files", "-z", "--stage"]) : null;
+  const first = staged?.status === 0 && !staged.stdout.split("\0").some((e) => e.startsWith("160000 ")) ? disposable(root, path, gitDir as string) : null;
+  const slow = late();
+  if (slow !== null) {
+    return { status: 1, stdout: "", stderr: slow };
+  }
+  // No time limit: a folder delete takes what it takes.
+  return first === null ? git(root, ["worktree", "remove", "--force", path], { timeout: 0 }) : deleteFolder(path, gitDir as string, first);
+}
+
 /** Why the commit checked out in a worktree (`head`) keeps it, or null. */
 function headUnsafe(root: string, head: string, safe: readonly string[]): string | null {
   if (head !== "" && !safe.includes(head) && git(root, ["merge-base", "--is-ancestor", head, "HEAD"]).status !== 0) {
@@ -892,8 +961,19 @@ export function notLinkedWorktree(root: string, path: string): string | null {
   return null;
 }
 
+/** What a git call that ran out of its time (`withGitLimit`) keeps: whatever it was about. It passes by itself. */
+export const slowGit = (late: string): string => notePublic(`${BUSY}: ${late}`, `${BUSY}: git didn't finish in time`);
+
 /** Why `removeWorktree` would keep the worktree at `path`, or git's record of one whose folder is gone; null when it would remove it. Read-only, for a dry run. */
 export function worktreeKept(root: string, path: string, safe: readonly string[] = []): string | null {
+  const late = gitLateMark();
+  const why = keptBy(root, path, safe);
+  // Many checks take a git that gave nothing for "not there": after one ran out of time, no answer of theirs counts.
+  const slow = late();
+  return slow === null ? why : slowGit(slow);
+}
+
+function keptBy(root: string, path: string, safe: readonly string[]): string | null {
   if (!present(path)) {
     return goneKept(root, path, safe);
   }
@@ -1023,10 +1103,13 @@ export function setRetryPauseForTest(ms: number): void {
  * file in it was written meanwhile (0088/P: by the files on disk, as a half-removed folder reads as changed to git), then kept as `busy, retry later`. "removed" only when the folder is gone; a later run checks again and finishes. `held` is the caller's own last
  * check, asked right before each attempt, after the slow checks here: a reason keeps the folder (0088/K).
  */
-export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false, held: () => string | null = () => null): Removal {
+export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false, held: () => string | null = () => null, onDelete: () => void = () => undefined): Removal {
   // Told before the checks: one that was there is never dropped as gone, and the other way round.
   const gone = !present(path);
-  const why = worktreeKept(root, path, safe) ?? held();
+  const late = gitLateMark();
+  const found = worktreeKept(root, path, safe) ?? held();
+  const slow = late();
+  const why = slow === null ? found : slowGit(slow);
   if (why !== null) {
     return { removed: false, why };
   }
@@ -1055,26 +1138,18 @@ export function removeWorktree(root: string, path: string, safe: readonly string
     }
   };
   // Run from `root` on the one worktree verified above; nothing runs inside another checkout.
-  // Git refuses a folder without its `.git`: a half-deleted one is deleted here, and the prune below drops its record.
+  // Git refuses a folder without its `.git`: a half-deleted one is deleted here, with its record.
   const attempt = (): Out => {
     const failed = fault?.(path) ?? false;
     if (failed !== false) {
       return { status: 1, stdout: "", stderr: failed === true ? "remove failed (test)" : failed };
     }
+    // The folder first: a delete stopped again leaves the record, so the next run still knows whose the folder is.
     const record = halfDeleted(root, path);
-    if (record === null) {
-      return git(root, ["worktree", "remove", "--force", path]);
-    }
-    try {
-      // The folder first: a delete stopped again leaves the record, so the next run still knows whose the folder is.
-      rmSync(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
-      rmSync(record, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
-      return { status: 0, stdout: "", stderr: "" };
-    } catch (error) {
-      return { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
-    }
+    return record === null ? removeChecked(root, path) : deleteFolder(path, record, []);
   };
   const half = halfDeleted(root, path) !== null;
+  onDelete();
   let r = attempt();
   if (r.status !== 0 && holdsFolder.test(`${r.stderr} ${r.error ?? ""}`)) {
     const before = filesIn(path);
@@ -1090,7 +1165,8 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   if (r.status !== 0) {
     relock();
     // git's line and a failed delete's message name files, folders or a lock's words.
-    const why = holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})`;
+    const busy = r.stderr.startsWith(STALLED) ? `${BUSY}: ${r.stderr}, so braid stopped; the same command finishes it` : holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : null;
+    const why = busy ?? `worktree not removed (${first(r)})`;
     return { removed: false, why: notePublic(why, half ? "worktree not removed (its half-deleted folder couldn't be deleted)" : "worktree not removed (git couldn't remove it)") };
   }
   if (existsSync(path)) {

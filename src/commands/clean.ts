@@ -12,7 +12,7 @@
 // A folder a T3 thread has, idle or not, always stays (`heldByThread`, `heldNow`; src/t3/thread-folders.ts, 0088/K).
 import { requireAnswered } from "../board/ghfailure.js";
 import { finished } from "../braids/brief.js";
-import { GIT_MAX_BUFFER, gitAsync, gitSync } from "../braids/gitio.js";
+import { GIT_MAX_BUFFER, gitAsync, gitLateMark, gitSync, withGitLimitAsync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -22,18 +22,18 @@ import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github, type PullRequest } from "../board/github.js";
 import { countedMerge, doneBlocked, doneOn, loadLifecycle, mergedRecently, recordDone } from "../braids/lifecycle.js";
 import { REQUESTS_BRANCH } from "../braids/requests.js";
-import { read, readItem, type Sources } from "./coordinate.js";
+import { read, readItem, T3_LIMIT_MS, type Sources } from "./coordinate.js";
 import { normPath, reviewFolder } from "../braids/worktrees.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { cachedLive, cachedT3 } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
-import { budgetedT3, NOT_ASKED, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
+import { budgetedT3, CANCELLED, NOT_ASKED, notAskedWords, parentsCheckout, pool as inPool, runT3, showAnswered, showThread, type T3, type T3Budget, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, branchesAside, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, restoreProbed, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { BUSY, NO_BRANCH_NO_REMOTE, STORE_DECIDED, STORE_SAYS, branchesAside, failureReason, folderAway, headOf, inUse, lockedWhy, nameless, notePublic, probedWhy, publicWhy, restoreProbed, slowGit, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
-import { startThreadBeat } from "../braids/heartbeat.js";
+import { startThreadBeat, type Beat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
@@ -51,7 +51,10 @@ import { mainCheckout } from "../braids/state.js";
 import { writeLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
 import { measure } from "../braids/sizes.js";
 
-/** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
+/** How long one git call of a run may take, as the T3 read and the record push (0097/G). A folder delete has no such limit. */
+const CLEAN_GIT_MS = 60_000;
+
+/** Says which step is under way (set per run), before it starts; the heartbeat repeats the latest (0097/G). */
 let progress: (line: string) => void = () => undefined;
 
 /** First pass of a dry run (0159/E): the pool the worktrees the run asks `worktreeKept` about go to, while it answers "nothing against it". */
@@ -63,17 +66,59 @@ let showMemo: Map<string, ReturnType<typeof showThread>> | null = null;
 
 /** What T3 answered each `thread list` and `thread show` of this dry run, by arguments; null in a run that changes things (`--yes`). */
 let t3Memo: Map<string, ReturnType<T3Runner>> | null = null;
-const memoT3 = (run: T3Runner): T3Runner => (root, args, input) => {
-  if (t3Memo === null || input !== undefined || args[0] !== "thread" || (args[1] !== "show" && args[1] !== "list")) {
-    return run(root, args, input);
+const memoT3 = (run: T3Runner): T3Runner => (root, args, input, options) => {
+  const memo = t3Memo;
+  if (memo === null || input !== undefined || args[0] !== "thread" || (args[1] !== "show" && args[1] !== "list")) {
+    return run(root, args, input, options);
   }
   const key = JSON.stringify(args);
-  let known = t3Memo.get(key);
+  let known = memo.get(key);
   if (known === undefined) {
-    known = run(root, args, input);
-    t3Memo.set(key, known);
+    known = run(root, args, input, options);
+    memo.set(key, known);
+    // A cancelled call is no answer to keep.
+    void known.then(() => (options?.signal?.aborted === true ? memo.delete(key) : false), () => false);
   }
   return known;
+};
+
+/** What a `thread show` past the run's total limit gives back. */
+const NOT_REACHED: Awaited<ReturnType<T3Runner>> = { ...CANCELLED, error: new Error("not reached: the reads of recorded threads ran out of time") };
+
+/**
+ * The `thread show` calls of the item loops (those without a read's own signal) under one total limit of `ms`: the time any of them runs counts,
+ * the git work between them doesn't. A call running at the limit is stopped, and none starts after it (0097/G).
+ */
+const withinTotal = (run: T3Runner, ms: number): T3Runner => {
+  const stop = new AbortController();
+  let left = ms;
+  let running = 0;
+  let since = 0;
+  let timer: NodeJS.Timeout | undefined;
+  return async (root, args, input, options) => {
+    if (options?.signal !== undefined || args[1] !== "show") {
+      return run(root, args, input, options);
+    }
+    if (stop.signal.aborted) {
+      return NOT_REACHED;
+    }
+    if (running++ === 0) {
+      since = performance.now();
+      timer = setTimeout(() => stop.abort(), left);
+    }
+    try {
+      const r = await run(root, args, input, { ...options, signal: stop.signal });
+      return stop.signal.aborted && !showAnswered(r) ? NOT_REACHED : r;
+    } finally {
+      if (--running === 0) {
+        clearTimeout(timer);
+        left -= performance.now() - since;
+        if (left <= 0) {
+          stop.abort();
+        }
+      }
+    }
+  };
 };
 
 /**
@@ -108,15 +153,20 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
 let unanswered = new Set<string>();
 /** Those of them the limit on `t3` processes left unasked (0097/P): any may be running in a checkout, so `holder` keeps it. */
 let unasked = new Set<string>();
+/** Those of them a read's time limit ran out before (0097/G): as the unasked, any may be running in a checkout. */
+let unreached = new Set<string>();
 /** Those of them that T3's list names as live while its own read says it has no such thread (0088/R): such a child isn't known to have stopped, whatever T3's database says. */
 let disputed: ReadonlySet<string> = new Set();
-const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
-  const r = await run(root, args, input);
+const noting = (run: T3Runner): T3Runner => async (root, args, input, options) => {
+  const r = await run(root, args, input, options);
   if (args[0] === "thread" && args[1] === "show" && !showAnswered(r)) {
     unanswered.add(args[2] ?? "");
   }
   if (r === NOT_ASKED && args[1] === "show") {
     unasked.add(args[2] ?? "");
+  }
+  if (r === NOT_REACHED) {
+    unreached.add(args[2] ?? "");
   }
   return r;
 };
@@ -139,8 +189,14 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
 };
 
 const removeWorktree = (root: string, path: string, safe: readonly string[], unlock: boolean, own: Own = NOBODY, also: () => string | null = () => null): ReturnType<typeof removeChecked> => {
-  progress(`removing ${path}`);
-  return removeChecked(root, path, safe, unlock, () => heldNow(path, own) ?? also());
+  progress(`checking ${path}`);
+  return removeChecked(root, path, safe, unlock, () => heldNow(path, own) ?? also(), () => progress(`removing ${path}`));
+};
+
+/** `inUse`, named: the check before the other checks of a removal. */
+const busy = (root: string, path: string): string | null => {
+  progress(`checking ${path}`);
+  return inUse(root, path);
 };
 
 type Own = OwnChildren;
@@ -280,6 +336,7 @@ function need(out: Out, path: string, why: string | null, item: string | null, s
  * branch's own config section.
  */
 export function deleteBranchAt(root: string, branch: string, expected: string): { status: number; stderr: string; stdout: string } {
+  const late = gitLateMark();
   // `update-ref -d` doesn't refuse a branch a worktree has checked out, as `git branch -D` does (0159/B, xv4b): keep it and say where.
   // When in doubt, keep: a list that can't be read can't rule a checkout out.
   const list = git(root, ["worktree", "list", "--porcelain"]);
@@ -294,6 +351,11 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
   }
   if (aside.unread !== null) {
     return { status: 1, stdout: "", stderr: `the branch a rebase or bisect in worktree ${aside.unread} is of can't be read, so it may be this one; kept` };
+  }
+  // A read that ran out of time may have hidden the worktree that has the branch.
+  const slow = late();
+  if (slow !== null) {
+    return { status: 1, stdout: "", stderr: `${slow}; kept` };
   }
   const d = git(root, ["update-ref", "-d", `refs/heads/${branch}`, expected]);
   if (d.status !== 0) {
@@ -433,6 +495,10 @@ function holder(root: string, listed: readonly Worktree[], here: string, t3: T3 
     if ([...unasked].some((thread) => thread !== own && !elsewhere(thread, folder, branch))) {
       return `${notAskedWords(unasked.size)}, and one may be running there`;
     }
+    const far = [...unreached].find((thread) => thread !== own && !elsewhere(thread, folder, branch));
+    if (far !== undefined) {
+      return `T3's reads ran out of time before thread ${far} was reached, and it may be running there`;
+    }
     return null;
   };
 }
@@ -495,7 +561,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
     } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
       fromGit = true;
     } else if (tree !== undefined && existsSync(tree.path) && yes) {
-      skip = inUse(root, tree.path);
+      skip = busy(root, tree.path);
       fromGit = skip !== null;
     }
     if (skip !== null) {
@@ -522,6 +588,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
         mark(out, tree.path, gone ? "gone" : "removed");
       }
       // Merged by the check above: its commits are on origin or in the base, so the branch goes even when `git branch -d` would compare it with this checkout's HEAD.
+      progress(`deleting branch ${branch}`);
       const b = deleteBranchAt(root, branch, planTip);
       lines.push(b.status === 0 ? `removed ${went()}` : `kept ${branch}: ${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""}${tree !== undefined && gone ? goneNote(tree.path, yes) : ""}`);
     }
@@ -576,7 +643,8 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     const silent = () => {
       noteGoing(r);
       const folder = r.folder ?? r.kept?.folder;
-      lines.push(`skip ${label}: ${disputed.has(r.thread) ? DISPUTED : "T3 didn't answer for the thread"}, so the record is kept${staying(folder)}`);
+      const why = disputed.has(r.thread) ? DISPUTED : unreached.has(r.thread) ? "T3's reads ran out of time before the thread was reached" : "T3 didn't answer for the thread";
+      lines.push(`skip ${label}: ${why}, so the record is kept${staying(folder)}`);
       named(folder, "kept");
     };
     if (unanswered.has(r.thread)) {
@@ -590,8 +658,9 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
       named(r.folder, "kept", "T3 could not be read, so a thread in it can't be ruled out");
       continue;
     }
+    progress(`asking T3 about ${label}`);
     let where = await shown(run, root, r.thread);
-    if (where === null && again !== undefined && unanswered.has(r.thread)) {
+    if (where === null && again !== undefined && unanswered.has(r.thread) && !unreached.has(r.thread)) {
       // The whole-project run asks a thread T3 didn't answer for once more before it keeps the checkout (0088/G).
       unanswered.delete(r.thread);
       const asked = showThread(again, root, r.thread);
@@ -673,7 +742,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path, safeHeads)) !== null) {
       fromGit = true;
     } else if (tree !== undefined && yes && existsSync(tree.path)) {
-      skip = inUse(root, tree.path);
+      skip = busy(root, tree.path);
       fromGit = skip !== null;
     }
     if (skip !== null) {
@@ -712,6 +781,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
       // `git branch -d` checks this checkout's HEAD, but the reviewer sits at the PR head or a commit HEAD lacks. Nothing is lost when the tip is the merged PR's head or on origin.
       const tip = git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).stdout.trim();
       const safe = (head !== undefined && head === tip) || git(root, ["branch", "-r", "--contains", tip, "--list", "origin/*"]).stdout.trim() !== "";
+      progress(`deleting branch ${branch}`);
       const b = git(root, ["branch", safe ? "-D" : "-d", branch]);
       cut = b.status === 0;
       note = cut ? "" : `; kept branch ${branch}: not fully merged here (${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""})`;
@@ -753,6 +823,7 @@ function recordMergedDone(root: string, braid: Braid, id: string, pr: PullReques
   if (doneOn(life.get(id)) || doneBlocked(life.get(id), pr.mergedAt) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
     return [];
   }
+  progress(`pushing the record (${id} Done, to ${REQUESTS_BRANCH})`);
   const r = recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
   return r.commit === null ? [] : [`recorded ${id} Done on ${REQUESTS_BRANCH} (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
 }
@@ -806,11 +877,26 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
  * is there" keeps its folder. The running threads it did find still hold theirs (`holder`).
  */
 function wholeT3(w: Awaited<ReturnType<typeof read>>): Awaited<ReturnType<typeof read>> {
-  const ids = w.t3.unanswered ?? [];
   if (w.t3.status.state !== "ok") {
     return w;
   }
   disputed = w.t3.disputed ?? new Set();
+  // A read that ran out of its budget judges what it answered (0097/G): what it didn't reach holds folders as the unasked do, and isn't asked again.
+  const far = new Set(w.t3.notReached ?? []);
+  far.forEach((id) => {
+    unreached.add(id);
+    unanswered.add(id);
+  });
+  if (showMemo !== null || far.size > 0) {
+    showMemo ??= new Map();
+    for (const [id, where] of w.t3.answers ?? []) {
+      showMemo.set(id, Promise.resolve(where));
+    }
+    for (const id of far) {
+      showMemo.set(id, Promise.resolve(null));
+    }
+  }
+  const ids = (w.t3.unanswered ?? []).filter((id) => !far.has(id));
   if (ids.length === 0) {
     return w;
   }
@@ -833,7 +919,21 @@ export interface CleanExtras {
 /** How long a run may spend starting size walks: the board's sweep (`--yes`) more, a dry run less. A walk started finishes. */
 export const SIZE_BUDGET_MS = { yes: 120_000, dry: 30_000 } as const;
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources & CleanExtras & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+/** What a test shortens or stands in for. */
+interface CleanLimits {
+  readonly gitLimitMs?: number;
+  /** The total limit of the `thread show` calls after the read. */
+  readonly showsLimitMs?: number;
+  readonly beat?: () => Beat;
+}
+
+type CleanSources = Sources & CleanExtras & CleanLimits & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread repeats the step while the main thread is blocked in git calls. */ readonly beatThread?: boolean };
+
+export async function cleanCommand(root: string, args: readonly string[], src: CleanSources = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+  return withGitLimitAsync(src.gitLimitMs ?? CLEAN_GIT_MS, () => cleanPasses(root, args, src, env, now));
+}
+
+async function cleanPasses(root: string, args: readonly string[], src: CleanSources, env: NodeJS.ProcessEnv, now: () => Date): Promise<string> {
   const yes = args.includes("--yes");
   normMemo = yes ? null : new Map();
   showMemo = yes ? null : new Map();
@@ -842,8 +942,9 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   t3Memo = yes ? null : new Map();
   unanswered = new Set();
   unasked = new Set();
+  unreached = new Set();
   // Both passes of a dry run count their `t3` processes against one limit (0097/P).
-  src = { ...src, t3Budget: src.t3Budget ?? { left: null } };
+  src = { ...src, t3Budget: src.t3Budget ?? { left: null }, t3Partial: true };
   disputed = new Set();
   stored = null;
   storeSaid = { answered: false, why: null };
@@ -860,17 +961,29 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     // From the command line a worker thread says it, so blocked synchronous git calls can't keep it from speaking; elsewhere (tests) a timer does.
     const told = src.progress;
     let lastLine = Date.now();
-    const thread = told !== undefined && src.beatThread === true ? startThreadBeat() : undefined;
+    const thread = told === undefined ? undefined : (src.beat?.() ?? (src.beatThread === true ? startThreadBeat() : undefined));
     stopBeat = () => thread?.stop();
+    let step = "reading";
+    let said = "";
     const say = told === undefined ? undefined : (line: string): void => {
+      if (line === said) {
+        return;
+      }
+      said = line;
       lastLine = Date.now();
       thread?.touch();
+      // A worker's "checked <path>" reports, it names no step.
+      if (!line.startsWith("checked ")) {
+        step = line;
+        thread?.step(line);
+      }
       told(line);
     };
     const began = Date.now();
     beatTimer = told === undefined || thread !== undefined ? undefined : setInterval(() => {
       if (Date.now() - lastLine >= 4000) {
-        say?.(`still reading, ${Math.round((Date.now() - began) / 1000)} s`);
+        lastLine = Date.now();
+        told(`still ${step}, ${Math.round((Date.now() - began) / 1000)} s`);
       }
     }, 1000);
     beatTimer?.unref();
@@ -884,7 +997,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     try {
       await cleanRun(root, args, { ...src, progress: (line) => (line.startsWith("checking ") || line.startsWith("removing ") ? undefined : src.progress?.(line)) }, env, now, true, seed);
       wanted = null;
-      src.progress?.("reading done, the last checks are running");
+      src.progress?.("waiting for the last checks (reading is done)");
       answers = await pooled.finish();
     } catch (e) {
       await pooled.stop();
@@ -908,7 +1021,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   }
 }
 
-async function cleanRun(root: string, args: readonly string[], src: Sources & CleanExtras & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
+async function cleanRun(root: string, args: readonly string[], src: CleanSources, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
   const yes = args.includes("--yes");
   const sizes = args.includes("--sizes");
   const claim = args.includes("--own-artifacts");
@@ -923,7 +1036,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const callerT3 = src.t3;
   // A thread's `show` goes over the stored sign-in when there is one (0097/B; the t3 command line takes a second each, a minute or more in a big project); a caller's runner is asked as given.
   const showsOver = defaultSignIn(src.signIn, callerT3, src.signInStore);
-  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget))), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
+  src = { ...src, ...(showsOver === null || src.signIn !== undefined ? {} : { signIn: showsOver }), t3: memoT3(withinTotal(signedShowRunner(showsOver, budgetedT3(src.t3 ?? runT3, src.t3Budget as T3Budget)), src.showsLimitMs ?? T3_LIMIT_MS)), ...(callerT3 === undefined && src.threads === undefined ? { threads: signedInThreads() } : {}) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--")) || (claim && ids.length > 0)) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes] [--own-artifacts]  (a dry run unless --yes; --sizes measures the kept folders' sizes; --own-artifacts, without a number, records that ~/.braid/artifacts/<repo> is this project's alone, so old artifacts may be pruned)");
@@ -943,7 +1056,12 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const worktreesRoot = norm(agentsDir(root, env));
   const main = mainBranch(root);
   progress("listing the worktrees");
+  const listing = gitLateMark();
   const listed = worktrees(root);
+  const slowList = listing();
+  if (slowList !== null) {
+    throw new UsageError(`${slowList}; nothing was cleaned`);
+  }
   const here = norm(root);
   const out: Out = { lines: [], said: new Map(), needs: new Map(), kept: new Map(), orphans: { removed: 0, kept: 0 }, unlockable: () => false };
   const lines = out.lines;
@@ -959,6 +1077,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   // A T3 creation lock is lifted only when T3 was read and its live list (subagents too) names no thread in the folder; one read, only when such a lock exists.
   // A dry run judges it by the same rule (0159/C), with a live list as old as the one `rest` may use.
   const locked = listed.filter((t) => t.lock?.startsWith("t3-create-") === true);
+  if (locked.length > 0) {
+    progress("reading T3's live threads");
+  }
   const liveList: Live | undefined = locked.length === 0 ? undefined : await (src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age)))();
   // The threads T3's list named must be in the database read, or it is not the one T3 uses.
   readStored = () => readStoredThreads([...(first?.t3.states?.keys() ?? []), ...disputed]);
@@ -984,6 +1105,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   for (const number of numbers) {
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
     // `braid clean <number>` reads only that braid (0159/F): its card, its PR states and its own recorded threads; the whole-project run keeps the one read of everything.
+    if (first === undefined && only === null) {
+      progress("reading T3, GitHub and the braids");
+    }
     let w = first === undefined
       ? wholeT3(only === null ? await read(root, number, "clean", src, undefined, []) : await readItem(root, number, "clean", src, undefined, progress))
       : only === null ? worldOf(first, number, live) : first;
@@ -996,6 +1120,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
       t3Memo = t3Memo === null ? null : new Map();
       showMemo = showMemo === null ? null : new Map();
       unanswered = new Set();
+      unreached = new Set();
       const second = wholeT3(await read(root, number, "clean", src, undefined, []));
       w = second.t3.status.state === "ok" ? second : { ...w, t3: { ...w.t3, status: { state: "unavailable", reason: /gave no answer/.test(why) ? why : `${why}; read twice` } } };
     }
@@ -1052,7 +1177,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         const heldBy = held(rev.path, null) ?? heldByThread(rev.path, own);
         let gone = !existsSync(rev.path);
         const goneLine = `${yes ? "dropped" : "would drop"} git's record of ${what}: its folder was already gone (moved or deleted)`;
-        const why = heldBy ?? (!yes ? (worktreeKept(root, rev.path, safeHeads) ?? unmergedHead(root, rev.path, bases, mergedPr.head)) : gone ? null : inUse(root, rev.path));
+        const why = heldBy ?? (!yes ? (worktreeKept(root, rev.path, safeHeads) ?? unmergedHead(root, rev.path, bases, mergedPr.head)) : gone ? null : busy(root, rev.path));
         if (why !== null) {
           lines.push(`skip ${what}: ${why}`);
           need(out, rev.path, heldBy === null ? why : null, item.id);
@@ -1070,6 +1195,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         mark(out, rev.path, revLine.startsWith("skip") ? "kept" : gone ? "gone" : "removed", revLine.startsWith(`skip ${what}: `) ? revLine.slice(`skip ${what}: `.length) : undefined, item.id);
       }
       for (const ref of w.refs.filter((r) => r.local && r.number === number && r.letter === item.letter)) {
+        const late = gitLateMark();
         const listedTree = listed.find((t) => t.branch === ref.branch);
         const before = listedTree === undefined ? undefined : out.said.get(norm(listedTree.path));
         // A worktree already named on a line above (a recorded child's checkout on this branch) gets no second line: this one speaks of the branch.
@@ -1107,8 +1233,14 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         } else if (tree !== undefined && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
           fromGit = true;
         } else if (tree !== undefined && yes && existsSync(tree.path)) {
-          skip = inUse(root, tree.path);
+          skip = busy(root, tree.path);
           fromGit = skip !== null;
+        }
+        // A git that ran out of time reads as "not merged" and the like: the reason is the step and its limit.
+        const slow = late();
+        if (slow !== null) {
+          skip = slowGit(slow);
+          fromGit = false;
         }
         const what = `${item.id}: ${tree === undefined ? "" : `worktree ${tree.path} and `}branch ${ref.branch} (${end.label})`;
         let gone = tree !== undefined && !existsSync(tree.path);
@@ -1150,6 +1282,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
           continue;
         }
         // Merged by the check above (its tip in the base on origin, or the merged PR's head): forced, as `git branch -d` would compare with this checkout's HEAD.
+        progress(`deleting branch ${ref.branch}`);
         const b = deleteBranchAt(root, ref.branch, ref.commit);
         lines.push(b.status === 0 ? `removed ${went()}` : keptBranch((b.stderr || b.stdout).trim().split("\n")[0] ?? ""));
       }
@@ -1176,7 +1309,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   }
   const extra = only === null && !planOnly ? finish(root, yes, claim, out, live, src, [...homes], now()) : "";
   // A folder kept for an unasked thread isn't among the run's needs, so the list isn't whole: the request is left as it is (0097/P).
-  const asked = only !== null || planOnly ? "" : unasked.size > 0 ? `cleanup request left as it is: ${notAskedWords(unasked.size)}, so the list of kept folders isn't whole\n` : ask(root, out, live, yes, now(), sizes, age);
+  if (only === null && !planOnly) {
+    progress("updating the cleanup request");
+  }
+  const asked = only !== null || planOnly ? "" : unreached.size > 0 ? `cleanup request left as it is: T3's reads ran out of time before every thread was reached, so the list of kept folders isn't whole\n` : unasked.size > 0 ? `cleanup request left as it is: ${notAskedWords(unasked.size)}, so the list of kept folders isn't whole\n` : ask(root, out, live, yes, now(), sizes, age);
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = [...out.said.values()].filter((v) => v === "kept").length;
   const count = removed + kept === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
@@ -1352,7 +1488,10 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       asks = t3 && why !== null;
       why ??= `its folder is gone (${t.lock === null ? "" : "git worktree unlock, then "}git worktree prune drops the entry)`;
     } else if (t3) {
-      live ??= await c.live();
+      if (live === undefined) {
+        progress("reading T3's live threads");
+        live = await c.live();
+      }
       // A folder any T3 thread has, running or not (an idle coordinator's), is that thread's whatever its work says (0159/B, 0088/K).
       why = t3Kept(root, t, c, live) ?? heldByThread(t.path);
       active ||= why?.startsWith("live thread ") === true;
@@ -1361,7 +1500,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
         why = worktreeKept(root, t.path);
         asks = why !== null;
       } else if (why === null) {
-        why = inUse(root, t.path);
+        why = busy(root, t.path);
         if (why === null) {
           const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
           why = r.removed ? null : r.why;
@@ -1369,13 +1508,16 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
         asks = why !== null;
       }
     } else if (why === null && finishedKind(t, c.worktreesRoot) !== null) {
-      programmes ??= await readPlans(root).catch(() => []);
+      if (programmes === undefined) {
+        progress("reading the programmes' plans");
+        programmes = await readPlans(root).catch(() => []);
+      }
       why = finishedWhy(root, t, c, programmes);
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
         asks = why !== null;
       } else if (why === null) {
-        why = inUse(root, t.path);
+        why = busy(root, t.path);
         if (why === null) {
           const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
           why = r.removed ? null : r.why;
@@ -1420,11 +1562,15 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
   let live: Live | undefined;
   for (const o of found) {
     progress(`checking ${o.path}`);
+    const late = gitLateMark();
     let why = orphanKept(common, o, () => (trees ??= originTrees(root)));
     const asks = why !== null;
     why ??= orphanTooNew(o);
     if (why === null) {
-      live ??= await c.live();
+      if (live === undefined) {
+        progress("reading T3's live threads");
+        live = await c.live();
+      }
       why = c.held(o.path, null) ?? listedFor(c.first?.t3, o.path);
       if (why === null && "why" in live) {
         why = `${live.why}, so a running thread in it can't be ruled out`;
@@ -1433,7 +1579,13 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
         why = user === undefined ? null : `live thread ${user.id} uses the folder`;
       }
       if (why === null && yes) {
-        why = inUse(root, o.path) ?? heldNow(o.path) ?? removeOrphan(o.path);
+        why = busy(root, o.path) ?? heldNow(o.path);
+        const slow = late();
+        why = slow === null ? why : slowGit(slow);
+        if (why === null) {
+          progress(`removing ${o.path}`);
+          why = removeOrphan(o.path);
+        }
       }
     }
     const what = `orphan folder ${o.path}`;

@@ -36,6 +36,10 @@ export interface Sources {
   /** The `gh` the list read runs beside T3's (0097/P); absent: `gh`, else the real one without blocking the process. */
   readonly ghAsync?: GhRunnerAsync;
   readonly t3?: T3Runner;
+  /** `braid clean` (0097/G): a signed-in read that runs out of its budget gives what was answered. */
+  readonly t3Partial?: boolean;
+  /** That read's budget, shortened by a test. */
+  readonly signedBudgetMs?: number;
   /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
   readonly t3Limit?: number;
   /** A test's stand-in for the slow runner and its limit (`accept`, `next`, `start`, `launch`, `drop`), so the choice between the two is seen end to end. */
@@ -80,6 +84,8 @@ export function t3Reach(command: string, src: Sources): { readonly run: T3Runner
   }
   return { run: src.t3 ?? (slow ? runT3Slow : runT3), limit: src.t3Limit ?? (slow ? T3_SLOW_LIMIT_MS : T3_LIMIT_MS), ...(slow && src.t3 === undefined ? { callMs: SLOW_CALL_TIMEOUT_MS } : {}) };
 }
+
+const partialOf = (src: Sources): { partial?: true; signedBudgetMs?: number } => (src.t3Partial === true ? { partial: true, ...(src.signedBudgetMs === undefined ? {} : { signedBudgetMs: src.signedBudgetMs }) } : {});
 
 /** `read`, or T3 as unavailable when it doesn't finish in `ms`; at the limit the read's signal aborts, so nothing it would start afterwards starts. */
 function withinLimit(read: (signal: AbortSignal) => Promise<T3>, ms: number): Promise<T3> {
@@ -262,7 +268,7 @@ export async function read(root: string, number: string, command: string, src: S
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
           ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs }, src)
-          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? run : cachedT3(run, src.t3CacheMs), budget, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(command === "status" ? { own: { braid: number } } : {}), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
+          : (reuse === undefined ? withinLimit((signal) => readSnapshot(root, { run: src.t3CacheMs === undefined ? run : cachedT3(run, src.t3CacheMs), budget, signal, signIn: defaultSignIn(src.signIn, src.t3, src.signInStore), ...partialOf(src), ...(src.braidOf === undefined ? {} : { only: { braid: src.braidOf } }), ...(command === "status" ? { own: { braid: number } } : {}), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -363,10 +369,11 @@ export async function readItem(root: string, number: string, command: string, sr
   // Signed in, the read lists the project itself and asks about a record's thread only when it works, so it takes every record along; the
   // thread list `ask` waits for (a second one, of every thread T3 has) is for the t3 command line only.
   const t3Read = withinLimit(
-    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), own: { braid: number }, signal, signIn, budget }),
+    (signal) => readSnapshot(root, { run, reviews: signIn === null ? ask(signal) : Promise.resolve([...mine, ...others]), ...(signIn === null ? {} : { fallbackReviews: () => ask(signal) }), own: { braid: number }, signal, signIn, budget, ...partialOf(src) }),
     src.t3Limit ?? T3_LIMIT_MS,
   );
-  t3Read.catch(() => {});
+  let answered = false;
+  t3Read.then(() => (answered = true)).catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);
   progress("reading GitHub's pull requests");
@@ -381,7 +388,14 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
-    accepted: (g, life = new Map()) => withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 }),
+    accepted: (g, life = new Map()) => {
+      const found = withAcceptedPrs(root, g, lifeOf(life, own1), src.gh ?? runGh, { braids: own1 });
+      // Named as the step under way while nothing else is left to do but wait (0097/G).
+      if (!answered) {
+        progress("reading T3's threads (waiting for its answer)");
+      }
+      return found;
+    },
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);

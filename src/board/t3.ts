@@ -120,6 +120,9 @@ export interface T3 {
   readonly unanswered?: readonly string[];
   /** The threads of `unanswered` this command didn't ask about, its limit on `t3` processes being used up (0097/P). Absent when none. */
   readonly notAsked?: readonly string[];
+  /** For `braid clean` (0097/G): the threads of `unanswered` the signed-in read's budget ran out before, and what its `t3_thread_read`s answered. */
+  readonly notReached?: readonly string[];
+  readonly answers?: ReadonlyMap<string, Where | null>;
   /** Those of `unanswered` whose list row says they work or are live, while T3's own read says it has no such thread: one of the two is wrong (0088/R). Absent when none. */
   readonly disputed?: ReadonlySet<string>;
   /**

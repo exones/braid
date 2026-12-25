@@ -58,9 +58,17 @@ Expected size: about 200 lines in 5 files.
   Proof: tests on a temp repo: a slow delete that outlasts the limit completes; a stuck one stops with the message and the git record kept, and a second clean removes the folder, the record and the local branch. The stop is tried right after `.git` is deleted and in the middle of the folder.
 - [ ] No folder with work is deleted that clean keeps today
   Proof: the existing tests of `remove-worktree.ts` and clean pass unchanged, except those that name the old progress text; a test shows `.git` is deleted only after every check passed.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] CI's full suite is green on Windows and Ubuntu on the final code (local tests stopped by the user on 2026-12-23)
   Proof: the CI runs of the PR's head, linked in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Steps: `step()` in clean prints each line and renames the heartbeat (`still <step>, N s`); `removeWorktree` calls `onDelete` after the last check, so `checking` comes before and `removing` only then.
+- Limits: 60 s on clean's git calls (`withGitLimitAsync`; a late call keeps what it judged); the record push keeps its 60 s limit.
+- Delete: braid's own child process (`delete-folder.js`), stall 120 s; disposable files first, then `.git`, then the rest, ignore files last; submodules and locked stay with `git worktree remove`.
+- T3: options passed through; a signed read out of budget returns what it has (clean only); later shows have a total limit.
+- Null node in the PR lookup counts as unanswered; `docs/cli.md`.
