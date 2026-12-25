@@ -8,11 +8,11 @@ BeforeAll {
   $script:Fake = Join-Path $TestDrive 'fake'
   New-Item -ItemType Directory -Path $script:Fake | Out-Null
   if ($IsWindows) {
-    [System.IO.File]::WriteAllText((Join-Path $script:Fake 'node.cmd'), "@echo off`r`n>`"%FAKE_ARGS%`" echo %*`r`n")
+    [System.IO.File]::WriteAllText((Join-Path $script:Fake 'node.cmd'), "@echo off`r`nif `"%1`"==`"--version`" (echo %FAKE_VERSION%& exit /b 0)`r`n>`"%FAKE_ARGS%`" echo %*`r`n")
   }
   else {
     $node = Join-Path $script:Fake 'node'
-    [System.IO.File]::WriteAllText($node, "#!/bin/sh`necho `"`$*`" > `"`$FAKE_ARGS`"`n")
+    [System.IO.File]::WriteAllText($node, "#!/bin/sh`nif [ `"`$1`" = --version ]; then echo `"`$FAKE_VERSION`"; exit 0; fi`necho `"`$*`" > `"`$FAKE_ARGS`"`n")
     & chmod +x $node
   }
 
@@ -46,12 +46,13 @@ BeforeAll {
 
   # The same with the stand-in node first on PATH; Args is what it was given, $null when it never ran.
   function Invoke-WithFakeNode {
-    param([string[]]$Arguments = @(), [string]$Ci, [int]$Cores = 8)
+    param([string[]]$Arguments = @(), [string]$Ci, [int]$Cores = 8, [string]$Version = 'v26.13.0')
     $record = Join-Path $script:Work 'node-arguments.txt'
     $run = Invoke-TestNode $Arguments @{
       CI                     = $(if ($Ci) { $Ci } else { $null })
       DOTNET_PROCESSOR_COUNT = "$Cores"
       FAKE_ARGS              = $record
+      FAKE_VERSION           = $Version
       PATH                   = "$($script:Fake)$([System.IO.Path]::PathSeparator)$env:PATH"
     }
     $given = if (Test-Path -LiteralPath $record) { (Get-Content -LiteralPath $record -Raw).Trim() -split '\s+' } else { $null }
@@ -85,6 +86,20 @@ Describe 'Test-Node.ps1' {
     }
   }
 
+  Context 'forcing a test file to end' {
+    # On Node.js 24 --test-force-exit loses a file's last results (nodejs/node#64833, #67149).
+    It 'passes --test-force-exit on <Version>: <Forced>' -ForEach @(
+      @{ Version = 'v24.22.0'; Forced = $false }
+      @{ Version = 'v24.24.0'; Forced = $false }
+      @{ Version = 'v26.13.0'; Forced = $true }
+    ) {
+      $run = Invoke-WithFakeNode @('test/a.test.mjs') -Version $Version
+      $run.Code | Should -Be 0 -Because $run.Text
+      ($run.Args -contains '--test-force-exit') | Should -Be $Forced
+      @($run.Args -like '--test-timeout=*').Count | Should -Be 1
+    }
+  }
+
   Context 'the named test files' {
     It 'fails before node starts when <Name> does not exist' -ForEach @(
       @{ Name = 'test/nope.test.ts' }
@@ -114,7 +129,7 @@ Describe 'Test-Node.ps1' {
     It 'runs every suite when only options are given' {
       $run = Invoke-WithFakeNode @('--test-name-pattern', 'x')
       $run.Code | Should -Be 0 -Because $run.Text
-      $run.Args[-3..-1] | Should -Be @('--test-name-pattern', 'x', 'test')
+      ($run.Args[-3..-1] -replace '\\', '/') | Should -Be @('--test-name-pattern', 'x', 'test/a.test.mjs')
     }
   }
 

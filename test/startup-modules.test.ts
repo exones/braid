@@ -26,8 +26,8 @@ function loaded(args: string[]): string[] {
   }
 }
 
-// Measured on 0152/B: cli.js, usage-error, thread-flags, event-kind, nochange, version.
-const CEILING = 6;
+// Measured on 0152/B: cli.js, usage-error, thread-flags, event-kind, nochange, version; 0100/C added node-check.
+const CEILING = 7;
 
 for (const args of [["--version"], ["help"]]) {
   test(`braid ${args.join(" ")} loads at most ${CEILING} modules`, () => {

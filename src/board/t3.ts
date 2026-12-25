@@ -9,7 +9,8 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { childRole, dropEndedChecks, loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import type { NoticeCheck } from "./notices.js";
-import { callFailure, CALL_TIMEOUT_MS, SLOW_CALL_TIMEOUT_MS } from "./timeout.js";
+import { callFailure, CALL_TIMEOUT_MS, notInstalled, SLOW_CALL_TIMEOUT_MS, T3_MISSING } from "./timeout.js";
+import { onPath } from "../onpath.js";
 import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
 import { parseSteeringTitle, parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { itemOfFolder, normPath, repoNameOf } from "../braids/worktrees.js";
@@ -178,6 +179,19 @@ function t3Command(): string {
   return existsSync(home) ? home : "t3";
 }
 
+/** Whether there is a `t3` to run: the one in `~/.t3/bin`, else one on PATH. */
+export const t3Installed = (env: NodeJS.ProcessEnv = process.env): boolean => t3Command() !== "t3" || onPath("t3", env);
+
+/** How to start `t3` with these arguments. A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids. */
+export function t3Invocation(args: readonly string[]): { file: string; args: string[]; verbatim: boolean } {
+  const command = t3Command();
+  if (process.platform !== "win32") {
+    return { file: command, args: [...args], verbatim: false };
+  }
+  const quote = (s: string) => (/[^\w./:=@\\-]/.test(s) ? `"${s}"` : s);
+  return { file: "cmd.exe", args: ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`], verbatim: true };
+}
+
 /** `t3` run with a call timeout of `timeoutMs`. */
 export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input, options) =>
   new Promise((done) => {
@@ -186,17 +200,17 @@ export const t3RunnerWith = (timeoutMs: number): T3Runner => (root, args, input,
       done(CANCELLED);
       return;
     }
-    const command = t3Command();
-    // A .cmd file can only run through cmd.exe on Windows; the arguments are fixed words and ids.
-    const win = process.platform === "win32";
-    const quote = (s: string) => (/[^\w./:=@\\-]/.test(s) ? `"${s}"` : s);
+    const call = t3Invocation(args);
     const child = execFile(
-      win ? "cmd.exe" : command,
-      win ? ["/d", "/s", "/c", `"${[command, ...args].map(quote).join(" ")}"`] : [...args],
-      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: win, ...(signal === undefined ? {} : { signal }) },
+      call.file,
+      call.args,
+      { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true, windowsVerbatimArguments: call.verbatim, ...(signal === undefined ? {} : { signal }) },
       (error, stdout, stderr) => {
         const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
-        done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });
+        // cmd.exe ran and found no `t3`: the same as a command that could not start elsewhere.
+        const absent = process.platform === "win32" && code !== 0 && code !== null && !t3Installed();
+        const failed = absent ? Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" }) : error !== null && code === null ? error : undefined;
+        done({ status: absent ? null : code, stdout, stderr, error: failed });
       },
     );
     child.stdin?.on("error", () => {});
@@ -642,7 +656,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     return down(`T3 wasn't asked again: after a failed signed-in read a command starts at most ${T3_PROCESSES} t3 processes`);
   }
   if (listed.error !== undefined) {
-    return down(callFailure("T3", "t3", listed.error, callMs));
+    return down(notInstalled(listed.error) ? T3_MISSING : callFailure("T3", "t3", listed.error, callMs));
   }
   if (listed.status !== 0) {
     const first = listed.stderr.trim().split("\n")[0] ?? "";

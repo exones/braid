@@ -110,21 +110,29 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## Quick start
 
-You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+, Git and the GitHub CLI (`gh`, signed in: `braid` and its skills open, check and merge PRs with it). The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162); one older than programme autonomy refuses a plan with `autonomy:`, so update all of them before [setting it](docs/getting-started.md#updating-to-the-programme-autonomy-release-braid-0173); one from before the record branch became `braid-records` doesn't see the requests and holds written there, see [the move](docs/getting-started.md#the-record-branch-is-now-braid-records-braid-0191)):
+braid runs on Node.js 24 and 26. Use a current release of either; the lowest that work are 24.22.0 and 26.13.0. braid is developed on 26. You also need Git, the GitHub CLI (`gh`, signed in with `gh auth login`), [T3 Code](https://github.com/pingdotgg/t3code) running with an agent provider in it and its `t3` command on `PATH`, and a GitHub repository to work on. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so build the package from a checkout once per machine:
 
-```powershell
+```sh
 git clone https://github.com/exones/braid.git
 cd braid
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1   # the skills for Claude, Codex, Cursor, Antigravity and Gemini CLI, plus the braid CLI
+npm ci --ignore-scripts
+npm run build
+npm pack --ignore-scripts
+npm install -g ./exones-braid-0.2.0.tgz   # the file name npm pack printed
+braid skills install                      # the skills for Claude, Codex, Cursor, Antigravity and Gemini CLI
+braid t3 login                            # sign braid in to T3 Code
 ```
 
-Then, in the repository you want braid to work on:
+Then, in the repository you want braid to work on (`git init -b main` first in a new folder):
 
-1. Add a `BRAID.md` from the [template](.agents/skills/braid/assets/braid-md.md): the gate command, the CI checks, the models per role and, optionally, the docs braid keeps true and when (`docs`).
-2. Add `braids/**/temp/` to `.gitignore`, commit and push.
-3. Open the repository as a T3 project and start a thread with `braid`: "braid: add dark mode to the settings page".
+```sh
+braid init      # writes BRAID.md and braids/, asking which provider does the work when there are several
+braid doctor    # names what is still missing on the computer and in the repository, and what to do
+```
 
-The details, including Backlog.md import and choosing a preset, are in [getting started](docs/getting-started.md).
+Fill in what `braid init` lists, commit and push to GitHub, open the folder as a T3 project, run `braid board`, then start a thread in that project and write your first braid: "braid: add dark mode to the settings page".
+
+The details, including updating, Backlog.md import and choosing a preset, are in [getting started](docs/getting-started.md).
 
 ## The CLI
 

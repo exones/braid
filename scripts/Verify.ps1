@@ -132,9 +132,6 @@ function Invoke-Script {
 
 Write-Host "verify: $(if ($Full) { 'full' } else { 'quick' })"
 Invoke-Script 'docs-gate: tracked Markdown links and tracked text' 'scripts/Test-DocsGate.ps1'
-if ($Full) {
-  Invoke-Script 'pester: PowerShell suites under test/pester' 'scripts/Test-Pester.ps1'
-}
 
 $selection = $null
 if ($explicit.Count) {
@@ -147,6 +144,10 @@ if ($null -ne $selection -and $selection.Mode -in 'docs', 'none') {
 }
 Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'typecheck')
 Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'build')
+# After the build: the installer's suite runs the built braid.
+if ($Full) {
+  Invoke-Script 'pester: PowerShell suites under test/pester' 'scripts/Test-Pester.ps1'
+}
 if ($null -eq $selection -or $selection.Mode -eq 'all') {
   Write-Host "test: every suite under test/"
   Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'test')
