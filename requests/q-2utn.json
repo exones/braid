@@ -1,0 +1,26 @@
+{
+  "code": "q-2utn",
+  "item": "0201",
+  "kind": "plan",
+  "text": "Approve the plan of 0201 (The usage figures can be trusted)",
+  "context": "Project braid, programme \"autonomous dev machine\". Braid 0201 (The usage figures can be trusted): every figure on the board's Metrics page and in `braid stats` means what it says, for every project on the board. A study on 2026-12-25 found eight faults; this is the plan to fix them in one braid.\n\n**Checked while planning:** the causes that were \"likely\" or \"not checked\", read-only, on the study's seven days. Missing programme tags have three causes, not one. \"Reacting to messages\" double-counts more widely than reported: the messages to PMs add up to 16,397 calls but cover 5,039. The recorded events have the same missing tags, so they join the first strand. The pace of 0135 (Work at the pace of the usage) is not affected.\n\n**Strands, one after another:**\n- 0201/A (Every thread counts for its own programme), tier L\n- 0201/B (The ratio, usage by role and wake cost say what they mean), tier M\n- 0201/C (Merged strands and flow of every project), tier M\n- 0201/D (Weekly share and price weights), tier L\n- 0201/E (Docs: The usage figures can be trusted), tier S\n\n**The approval also covers:**\n1. A new command, `braid trace repair`: it shows what it would correct; with `--write` it makes a backup, then corrects the stored tags. Tried on a copy in 0201/A. On the real database only after the final merge and the install, on the PM's go.\n2. New price rows in the trace database through a migration (0201/D). An older braid can't open the database after it.\n\nIt starts after 0135 and 0200 (A programme's hold shows on its card, not above the board) are in `main`, and only on the PM's go. An approval unblocks the planning PR, nothing else.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "jolly bridge",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T14:33:52.390Z",
+      "by": "coordinator"
+    }
+  ]
+}
