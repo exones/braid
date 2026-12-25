@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-25T17:50:51.257Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-25T18:02:50.846Z",
+      "by": "pm",
+      "text": "I recommend A. The plan is sound and small enough for one PR; mockups come to you before anything is built. A keeps private things in the pictures off the public record; the only loss is that a board on a second computer shows captions instead of pictures."
     }
   ]
 }
