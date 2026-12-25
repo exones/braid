@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0097/K, F and the final PR; 0135/C (Speed, forecast and places) early to main"
+next: "0097/F and the final PR; 0135/C (Speed, forecast and places) early to main"
 digest: "10:05 · 0198 (#803) in main and installed · 2 running (0097, 0135) · 7 queued · paced by hand, 4 places"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1360,3 +1360,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25 11:37: 0097/G (braid clean says what it is doing and stops a stuck step, #804) merged into its braid branch as df175428; review, re-check and CI on both systems clean, with tests for links and unsaved work. Fresh session for 0097 from 2026-12-25T103536Z-after-G.md, next 0097/K. Leftovers srmx, s9jl. main at ad039cb6 is green on CI.
 - 2026-12-25 11:40: the second machine's braid updated from fba8207d to ad039cb6 (24 s, both coordinators with work there agreed, its lock was free). Tried there in a project that pins Node 22: version and exit code 2 as they should be; braid runs on Node 24.22.3 by its full path. The installer lists all processes and force-stops a running board; the agent switched that off with -ProcessListCommand Out-Null, so nothing was stopped (to use again there). The version reads 0.2.0 before and after, only the stamp's commit tells them apart (0101).
 - 2026-12-25 12:19: muddy-penguin-0ct5 (0135/C, #805 at ea1b24f8, into the braid branch: six columns added to the trace database, old settings leave pace.json) forwarded to the user, the PM recommends A: under steady a data case is the user's. Before the install of 0135/C: copy trace.sqlite and pace.json (an older braid refuses the new database) and adapt the pacing script to the new fields.
+- 2026-12-25 12:43: 0097/K (A clean by id asks T3 only about its own threads, #806) merged into its braid branch, review and CI clean, not timed on a real project. Fresh session for 0097 from 2026-12-25T114207Z-after-K.md: 0097/F (Docs), then the final PR to the PM. Leftovers ukbd, zk9h.
