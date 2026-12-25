@@ -64,6 +64,16 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
 - Nothing finer than whole percents exists: T3's cache has none, and Claude's streamed value has two decimals at most (1,874 values).
 - The PM's hand experiment runs on until the user turns braid's own rule on. Its files are the PM's.
 
+## Plan
+
+1. `src/pace/speed.ts` (in place of `window.ts`), pure: a window's readings kept as runs of one whole percent (`[used, first seen, last seen]`, at most 101), the speed as a range from them, the forecast, the times the aim is reached.
+2. `src/pace/places.ts` (in place of `controller.ts`), pure: the rule, and the count of the places taken from one project's snapshot.
+3. `src/pace/state.ts`: `pace.json` with the new settings under new keys (`aimUsed`, `room`, `hours`, `min`, `max`, `refresh`), per provider the places, the last change, what takes them, the runs and the last asking.
+4. `src/pace/refresh.ts`: the one call to T3 for a fresh reading; the acting board starts it from `tick.ts`, "Read again" from the board's action `pace-read`.
+5. `src/trace/db.ts` migration 4 (columns only), `log.ts`; `launch.ts` goes, with everything on the page that waited for a slot.
+6. `view.ts`, `board/pace-view.ts`, `web/src/Pace.tsx`, `Limits.tsx`, `demo-pace.ts`, `commands/pace.ts` as in the approved mockups.
+7. Tests (worked numbers, the rule, the places, a fake T3, the board, the page), docs, screenshots of the demo.
+
 ## Out of scope
 
 - Anything waiting or refused (0135/J). The order of the lanes and the Working count (0135/K). Skills (0135/D).
@@ -71,25 +81,25 @@ Expected size: about 700 lines in 14 files, a good part of it replacing 0135/A's
 
 ## Completion
 
-- [ ] Speed and forecast come from the step times, as a range, and match hand-worked cases
+- [x] Speed and forecast come from the step times, as a range, and match hand-worked cases
   Proof: unit tests with worked numbers: two steps and more, one, none, a stop after the last step, a reset, a drop, a gap of 6 hours without readings; the token tables are not read by this code.
-- [ ] The rule changes places only as in the table
+- [x] The rule changes places only as in the table
   Proof: tests per row and per limit: exactly at 95 and 90, less than 4 hours, places standing free, `min` and `max`, a stale reading, a reset, a restart with the count still 0, a limit pause.
-- [ ] A place is one story or strand, whatever agents work on it, over all served projects
+- [x] A place is one story or strand, whatever agents work on it, over all served projects
   Proof: tests: a worker and its reviewer (1), CI running with no agent (1), a PR waiting only for the user (0), the same number in two projects (2), a held item and one back in the line (0).
-- [ ] The board refreshes an old reading by itself with the read-only sign-in, and the token appears nowhere
+- [x] The board refreshes an old reading by itself with the read-only sign-in, and the token appears nowhere
   Proof: tests against a fake T3: success, refusal, no answer, a non-loopback address (no request); the token string is in no output, log row, error or file. Trying it on the real T3 is the PM's live check, not the worker's.
-- [ ] The panel matches the approved mockups with the wording above, and `braid pace` says the same
+- [x] The panel matches the approved mockups with the wording above, and `braid pace` says the same
   Proof: screenshots of the five states from the demo, desktop and 390 px; a test that the old words are gone from the page and the command.
-- [ ] A `pace.json` written by today's version loads with its mode, and its old `aim` is not misread
+- [x] A `pace.json` written by today's version loads with its mode, and its old `aim` is not misread
   Proof: a test with a real old file's content; the file is not rewritten when it can't be read.
-- [ ] Launches print nothing about the pace and never wait
+- [x] Launches print nothing about the pace and never wait
   Proof: launch tests with the mode `on` and no free place.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes the tests cover (tier L): a board restart that lowers the places; two boards of which only one holds the lease; the token in an error text; T3 answering after the time limit; a refresh that makes a board tick slow; the clock or the reset moving back; `pace.json` unreadable or being written by another process; a project missing from the disk.

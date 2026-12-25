@@ -167,6 +167,8 @@ const BROKEN: Record<string, (root: string) => void> = {
     mkdirSync(join(root, "BRAID.md"));
   },
 };
+/** A served project with nothing at work, as the board's tick gets it. */
+const servedProject = (root: string) => ({ name: "silent", root, good: { braids: [], github: { status: { state: "ok" }, prs: new Map() }, t3: { status: { state: "ok" }, threads: new Map() }, sig: { now: NOW }, board: { braids: [], limits: null } } });
 function broken(how: string): { two: string; silent: string; h: string } {
   const two = project("two", "limits:\n  weekly: 2% left");
   const silent = project("silent", "");
@@ -179,7 +181,7 @@ for (const how of Object.keys(BROKEN)) {
   test(`the acting board saves no seed while the only project that says 2% has ${how}; after the repair it saves 2%`, () => {
     const { two, silent, h } = broken(how);
     const warnings: string[] = [];
-    const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map(), states: new Map() }, board: { limits: null } } }];
+    const served = [servedProject(silent)];
     const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn: (l: string) => warnings.push(l) });
     tick();
     assert.equal(existsSync(join(h, "limits.json")), false);
@@ -203,7 +205,7 @@ test("an unreadable projects.json saves no seed and is named; repaired, the next
   const list = readFileSync(join(h, "projects.json"), "utf8");
   writeFileSync(join(h, "projects.json"), "{oops");
   const warnings: string[] = [];
-  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const served = [servedProject(silent)];
   const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn: (l: string) => warnings.push(l) });
   tick();
   assert.equal(existsSync(join(h, "limits.json")), false);
@@ -220,7 +222,7 @@ test("through the board's warn, ticks while a project stays broken say it once, 
   const { two, silent, h } = broken("a missing folder");
   const written: string[] = [];
   const warn = keyedWarn((l: string) => written.push(l));
-  const served = [{ root: silent, good: { t3: { status: { state: "ok" }, threads: new Map() }, board: { limits: null } } }];
+  const served = [servedProject(silent)];
   const tick = () => paceTick(served, NOW, () => true, { home: h, caches: caches(50), warn });
   tick();
   tick();

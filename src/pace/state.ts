@@ -1,62 +1,80 @@
-// The pace's per-machine state (0135, decisions 7 and 15): `~/.braid/pace.json`. The mode (`off`, `shadow`, `on`; `shadow` by
-// default), the settings, and per provider account the slots, the last move, the in-use count with its time, the windows' last
-// marks and the reservations. Written like the other per-machine files: under a lock next to it, re-read, a temporary file
-// renamed over it. A file braid can't read (corrupt, a newer version) is reported and never rewritten.
+// The pace's per-machine state (0135/A, 0135/C): `~/.braid/pace.json`. The mode (`off`, `shadow`, `on`; `shadow` by default), the
+// settings, and per provider account the number of places, its last change, what takes the places, what was read of its windows and
+// the last time braid asked T3 for a reading. Written like the other per-machine files: under a lock next to it, re-read, a
+// temporary file renamed over it. A file braid can't read (corrupt, a newer version) is reported and never rewritten.
+// A file of the slots' time (0135/A) loads with its mode; its other keys mean something else (its `aim` was points below the
+// threshold), so the new ones have names of their own and the old ones are dropped at the next write.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
-import { DEFAULT_CONTROLLER, NEW_SLOTS, type ControllerSettings, type SlotState, type WindowMark } from "./controller.js";
-import { DEFAULT_BANDS, type Bands } from "./window.js";
+import { VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
+import type { Measure, Run } from "./speed.js";
 
 export const PACE_VERSION = 1;
 
 export type PaceMode = "off" | "shadow" | "on";
 export const PACE_MODES: readonly PaceMode[] = ["off", "shadow", "on"];
 
-export interface PaceSettings extends ControllerSettings {
-  /** Points of percent used the pace aims below the threshold (S1). */
+export interface PaceSettings extends PlaceRule {
+  /** The percent used the week should end at. In the file as `aimUsed`: an old file's `aim` means points below the threshold. */
   readonly aim: number;
-  /** A reading older than this (ms) gives no pace (S2); the pause keeps its own 10 minutes. */
+  /** A reading older than this (ms) gives no speed and changes nothing; the pause keeps its own 10 minutes. */
   readonly staleMs: number;
-  /** A reservation not seen working by then (ms) ends. */
-  readonly reservationMs: number;
+  /** Whether braid asks T3 for a new reading. */
+  readonly refresh: boolean;
 }
 
-export const DEFAULT_SETTINGS: PaceSettings = { ...DEFAULT_CONTROLLER, aim: 5, staleMs: 60 * 60_000, reservationMs: 20 * 60_000 };
+export const DEFAULT_SETTINGS: PaceSettings = { aim: 95, room: 5, hours: 4, min: 1, max: 4, staleMs: 60 * 60_000, refresh: true };
 
-/** A slot granted to a launch, until its thread is seen working (decision 5, S6). */
-export interface Reservation {
-  /** The item (`0135/A`). */
-  readonly item: string;
-  readonly role: "worker" | "reviewer";
-  /** The thread that asked (`--thread`); null when none was given. */
-  readonly thread: string | null;
-  /** When it was granted (ISO). */
+/** The bounds of a setting (both ends allowed); `max` is also never under `min`. */
+export const SETTING_BOUNDS = { aim: [1, 100], room: [0, 50], hours: [1, 24], min: [1, 50], max: [1, 50] } as const;
+
+/** Why an asking gave no new reading. Fixed words only: nothing T3 or its CLI said is kept. */
+export const ASK_FAILURES = ["no-t3", "not-this-machine", "no-sign-in", "refused", "no-answer", "no-new-reading"] as const;
+export type AskFailure = (typeof ASK_FAILURES)[number];
+
+/** The last time braid asked T3 for a reading of the provider. */
+export interface Asked {
+  /** When it asked (ISO). */
   readonly at: string;
-  /** The child thread `braid launch --child` recorded; null until then. */
-  readonly child: string | null;
-  /** When the child was recorded (ISO); null until then. */
-  readonly childAt: string | null;
+  readonly by: "board" | "user";
+  /** When it ended (ISO); null while it runs, or when the board stopped meanwhile. */
+  readonly done: string | null;
+  /** Null: a new reading came (once `done`). */
+  readonly why: AskFailure | null;
 }
 
-export interface ProviderState extends SlotState {
-  /** Workers and reviewers working at the last tick; null when unknown. */
-  readonly inUse: number | null;
-  /** When the board counted them (ISO); null when never. */
-  readonly inUseAt: string | null;
-  /** The last gap and band, for `braid pace` and the log. */
-  readonly gap: number | null;
-  readonly band: string | null;
-  readonly window: string | null;
-  /** Each window's last used share and reset, to see a reading drop (S4). */
-  readonly marks: Readonly<Record<string, WindowMark>>;
-  readonly reservations: readonly Reservation[];
-  /** When the slots last restarted after a limit pause (ISO), for the board's "resumed"; null when never. */
-  readonly resumedAt: string | null;
+/** The last change of places. */
+export interface PlacesChange {
+  /** ISO. */
+  readonly at: string;
+  /** Null for the first number. */
+  readonly from: number | null;
+  readonly to: number;
+  readonly why: Verdict;
 }
 
-export const NEW_PROVIDER: ProviderState = { ...NEW_SLOTS, inUse: null, inUseAt: null, gap: null, band: null, window: null, marks: {}, reservations: [], resumedAt: null };
+export interface ProviderState {
+  /** Null until the first count. */
+  readonly places: number | null;
+  readonly change: PlacesChange | null;
+  /** What takes the places, at the last count. */
+  readonly taken: readonly TakenPlace[];
+  /** When they were last counted (ISO); null when never. */
+  readonly takenAt: string | null;
+  /** The projects the last count couldn't read: with one, `taken` may be low. */
+  readonly unread: readonly string[];
+  /** When every place was taken, over the last 24 hours. */
+  readonly full: readonly Span[];
+  /** What was read of each window. */
+  readonly windows: Readonly<Record<string, Measure>>;
+  readonly asked: Asked | null;
+  /** The last reason to change nothing that the log tells, so it is told once. */
+  readonly noted: Verdict | null;
+}
+
+export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -73,59 +91,76 @@ export const paceFile = (home: string = braidHome()): string => join(home, "pace
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
-const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
-const numOrNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const strOrNull = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const list = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
+/** An ISO time; null for anything else. */
+const time = (v: unknown): string | null => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
+const verdict = (v: unknown): Verdict | null => VERDICTS.find((x) => x === v) ?? null;
 
 function settingsOf(raw: unknown): PaceSettings {
   const o = obj(raw) ?? {};
-  const b = obj(o.bands) ?? {};
-  const bands: Bands = { under: num(b.under, DEFAULT_BANDS.under), over: num(b.over, DEFAULT_BANDS.over), considerablyOver: num(b.considerablyOver, DEFAULT_BANDS.considerablyOver), wildlyUnder: num(b.wildlyUnder, DEFAULT_BANDS.wildlyUnder) };
+  const within = (key: keyof typeof SETTING_BOUNDS, v: unknown, whole = false): number =>
+    finite(v) && v >= SETTING_BOUNDS[key][0] && v <= SETTING_BOUNDS[key][1] && (!whole || Number.isInteger(v)) ? v : DEFAULT_SETTINGS[key];
+  const min = within("min", o.min, true);
   return {
-    bands,
-    periodMs: num(o.periodMs, DEFAULT_SETTINGS.periodMs),
-    floor: o.floor === 0 ? 0 : 1,
-    aim: num(o.aim, DEFAULT_SETTINGS.aim),
-    staleMs: num(o.staleMs, DEFAULT_SETTINGS.staleMs),
-    reservationMs: num(o.reservationMs, DEFAULT_SETTINGS.reservationMs),
+    aim: within("aim", o.aimUsed),
+    room: within("room", o.room),
+    hours: within("hours", o.hours),
+    min,
+    max: Math.max(min, within("max", o.max, true)),
+    staleMs: finite(o.staleMs) && o.staleMs >= 60_000 ? o.staleMs : DEFAULT_SETTINGS.staleMs,
+    refresh: o.refresh !== false,
   };
 }
 
-function reservationOf(raw: unknown): Reservation | null {
+/** A window's readings; null when they aren't runs in order (they are then read anew). */
+function measureOf(raw: unknown): Measure | null {
   const o = obj(raw);
-  if (o === null || typeof o.item !== "string" || (o.role !== "worker" && o.role !== "reviewer") || typeof o.at !== "string") {
-    return null;
-  }
-  return { item: o.item, role: o.role, thread: strOrNull(o.thread), at: o.at, child: strOrNull(o.child), childAt: strOrNull(o.childAt) };
+  const runs = list(o?.runs) as Run[];
+  const good = runs.length > 0 && runs.every((r, i) => Array.isArray(r) && r.length === 3 && r.every(finite) && r[1] <= r[2] && (i === 0 || (r[0] > (runs[i - 1] as Run)[0] && r[1] >= (runs[i - 1] as Run)[2])));
+  return o === null || !good ? null : { resetsAt: finite(o.resetsAt) ? o.resetsAt : null, runs };
+}
+
+function askedOf(raw: unknown): Asked | null {
+  const o = obj(raw);
+  const at = time(o?.at);
+  return o === null || at === null ? null : { at, by: o.by === "user" ? "user" : "board", done: time(o.done), why: ASK_FAILURES.find((f) => f === o.why) ?? null };
+}
+
+function changeOf(raw: unknown): PlacesChange | null {
+  const o = obj(raw);
+  const at = time(o?.at);
+  return o === null || at === null || !finite(o.to) ? null : { at, from: finite(o.from) ? o.from : null, to: o.to, why: verdict(o.why) ?? "start" };
 }
 
 function providerOf(raw: unknown): ProviderState {
   const o = obj(raw) ?? {};
-  const marks: Record<string, WindowMark> = {};
-  for (const [id, m] of Object.entries(obj(o.marks) ?? {})) {
-    const mo = obj(m);
-    if (mo !== null && typeof mo.used === "number") {
-      marks[id] = { used: mo.used, resetsAt: strOrNull(mo.resetsAt) };
-    }
-  }
   return {
-    slots: numOrNull(o.slots),
-    lastMove: numOrNull(o.lastMove),
-    lastReading: numOrNull(o.lastReading),
-    paused: o.paused === true,
-    inUse: numOrNull(o.inUse),
-    inUseAt: strOrNull(o.inUseAt),
-    gap: numOrNull(o.gap),
-    band: strOrNull(o.band),
-    window: strOrNull(o.window),
-    marks,
-    resumedAt: strOrNull(o.resumedAt),
-    reservations: (Array.isArray(o.reservations) ? o.reservations : []).flatMap((r) => {
-      const x = reservationOf(r);
-      return x === null ? [] : [x];
+    places: finite(o.places) && Number.isInteger(o.places) && o.places >= 1 ? o.places : null,
+    change: changeOf(o.change),
+    taken: list(o.taken).flatMap((t) => {
+      const x = obj(t);
+      return x !== null && typeof x.project === "string" && typeof x.id === "string" ? [{ project: x.project, id: x.id }] : [];
     }),
+    takenAt: time(o.takenAt),
+    unread: list(o.unread).filter((p) => typeof p === "string"),
+    full: (list(o.full) as Span[]).filter((s) => Array.isArray(s) && s.length === 2 && s.every(finite) && s[0] <= s[1]),
+    windows: Object.fromEntries(
+      Object.entries(obj(o.windows) ?? {}).flatMap(([id, m]) => {
+        const x = measureOf(m);
+        return x === null ? [] : [[id, x] as const];
+      }),
+    ),
+    asked: askedOf(o.asked),
+    noted: verdict(o.noted),
   };
 }
+
+/** The file's own names: the aim is `aimUsed` there. */
+const stored = (pace: PaceFile): Json => {
+  const { aim, ...settings } = pace.settings;
+  return { ...pace, settings: { aimUsed: aim, ...settings } };
+};
 
 /** The state; `NEW_PACE` when the file is missing. Throws `PaceFileError` when it can't be read. */
 export function readPace(home: string = braidHome()): PaceFile {
@@ -181,7 +216,7 @@ export function updatePace<T>(change: (pace: PaceFile) => { pace: PaceFile | nul
       const { pace, result } = change(readPace(home));
       if (pace !== null) {
         const tmp = `${file}.${process.pid}.tmp`;
-        writeFileSync(tmp, `${JSON.stringify(pace, null, 2)}\n`);
+        writeFileSync(tmp, `${JSON.stringify(stored(pace), null, 2)}\n`);
         renameRetry(tmp, file);
       }
       return result;

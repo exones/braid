@@ -354,7 +354,7 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   // The folder's own board, read as every reader reads it: the holds of its programmes are put over their braids there (0180).
   const { readInputs } = (await load("../dist/board/inputs.js")) as { readInputs(s: unknown): Promise<{ braids: never; github: never; t3: never; sig: never; start: never }> };
   const good = await readInputs(src);
-  // With the limits, as the board reads it: a launch waiting for a slot puts its braid in Queued (0135).
+  // With the limits, as the board reads it: a limit pause of the coordinator holds the line (0162/D).
   const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start, undefined, [], (src as unknown as { limits(t3: unknown, pauses: unknown): unknown }).limits(good.t3, (good.sig as { pauses: never }).pauses));
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
