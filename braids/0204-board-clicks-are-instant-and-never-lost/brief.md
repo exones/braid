@@ -17,6 +17,7 @@ The user clicks on the board and goes on at once. The board does the git work, t
 
 - The user, 2026-12-25: "sending questions fast, board processes git paperwork. if issue, it returns to the board with error and retry".
 - The user, 2026-12-25: "same for snooze and other actions actually. but of course there should be robust not to lose answers and not leave them unsent in any case...".
+- The user, 2026-12-25: "yes, we need some kind of "outgoiing" queur or smth. BTW would be nice to see it in the UI if needed".
 - The user, 2026-12-25, on planning it right after 0202: "A".
 
 ## The PM's reading, given to the user, who agreed to have it planned
@@ -25,7 +26,7 @@ The user clicks on the board and goes on at once. The board does the git work, t
 2. The saved clicks are a list of what is owed, on disk. An entry leaves it only when the record has it, it is pushed and the agent is told. A crash, a restart or an update of the board takes the list up where it stopped.
 3. Each click has its own id, so trying again never does it twice. The order is kept, for example hold before release.
 4. The board tries again by itself. If that keeps failing, the item comes back with the answer kept, the reason in plain words and Retry. One that was answered or withdrawn meanwhile comes back too, saying by whom and with what.
-5. A small line shows what is still under way. What stays unsent for long pushes the user once.
+5. That list is the **Outgoing** queue, and the user can see it: a small line such as "Outgoing: 2" shows only while something is in it, turns red when an entry fails, and a click opens the list. Each entry says what was clicked and when, how far it is (saved here, on the record, pushed, agent told), the error in plain words, and has Retry. What went out leaves it by itself. What stays unsent for long pushes the user once.
 6. Merge and Start show "under way" until they have really happened. Hold shows "holding" until the agents have been told.
 
 ## To settle when planning
@@ -34,7 +35,7 @@ The user clicks on the board and goes on at once. The board does the git work, t
 - What there is already and can carry this: the marks for who is still to be told (D126), the sends the browser keeps (`braid-sends`), the commit kept on the local `braid-records` when a push fails, the delivery file of holds. One list instead of a fifth one: the user wants no "spaghetti states".
 - Stored data: the list's file, its form and what an update does with it. It goes to the user with the plan.
 - A second step, not confirmed by the user: `braid ask` hands an agent's question to the running board in the same way and works as today without one.
-- Mockups first for what the page shows: under way, came back with an error, the small line.
+- Mockups first for what the page shows: under way, came back with an error, the Outgoing line and its list, on a desktop and on a phone. Also whether an entry can be taken back while it hasn't gone out.
 
 ## What is known
 
