@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0202 at the first free agent place, then 0135/M (a story keeps its ticket 2 hours), then 0135/K"
+next: "0202 and 0135/M (a story keeps its ticket 2 hours) run; then 0135/K, then 0201"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -108,7 +108,7 @@ rows:
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | done
   - P97 | 0201 | The usage figures can be trusted | queued
-  - P98 | 0202 | The question stands above its context, easy to read | planned
+  - P98 | 0202 | The question stands above its context, easy to read | running
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
@@ -1431,3 +1431,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-25, late evening: the user on the check of old plans: "Yes for making a braid". P102 · 0206 has its outline; its place is right after 0205, once it is Planned. Takes q44v, rci2 and 2ycf. golden-donkey-gf5d (2 hours, with the addition) is still open: the user's yes was for this braid only. (Some entries above carry a wrong time or the date 2026-12-26: all of them are from 2026-12-25 between 22:00 and 23:00.)
 - 2026-12-25 22:50: golden-donkey-gf5d answered: 2 hours, with the addition. The user's picture: a story has a ticket; after 2 hours without work it goes stale and may pass to another one; "when that's answered, it's still given a ticket to go. It's just [...] a bit overbooked, meaning that for some time there will be more than number of slots running". 0135/M can be made ready; its worker waits for a place.
 - 2026-12-25 23:00: nudge from the board ("looks idle"). Right in what it sees, but both agent slots are in use (0159 in review, 0052/J in CI, both sfil-v5). Nothing to plan either: 9 braids are planned and in the line, 0204 to 0206 wait for 0202 and 0135/K. Recorded as a wait on 0202 until 2026-12-26 12:00Z.
+- 2026-12-26 00:15: pace tick: 3 agent places in all (27% used, forecast 70%, 48 to 91). Checked by hand: no agent runs on either computer; the release programme's two items are finished and only wait to merge at about 04:50, and its PM starts nothing before that; the performance programme's next work begins at 12:00Z. So two places go to braid. 0202 (The question stands above its context, easy to read) is started, its wait withdrawn. 0135 is taken from the line for 0135/M (What holds a place once launches wait). Both plans checked against main 496f810b first: still right. If all places are in use at 12:00Z, the performance programme still starts, and braid begins nothing new until the count is back under the number.
+- 2026-12-26 00:15: main at 496f810b: CI green. First run: every job passed except macOS, which GitHub cancelled; run again.
