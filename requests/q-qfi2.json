@@ -1,0 +1,26 @@
+{
+  "code": "q-qfi2",
+  "item": "0135",
+  "kind": "plan",
+  "text": "Approve the changed plan and the pace panel's mockups",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage): braid itself keeps the work at a pace at which the week's usage ends close to 95%.\nMeasured over 26 hours: holding back only new braids is not enough. Even holding every new start after the first two hours of the week would have held about a quarter of the use; the rest came from braids already running.\nThe changed plan: braid measures the real speed, forecasts the use at the reset as a range, and changes the number of places (stories or strands worked on at once) by one only when the forecast misses 95%. The next strand of a running braid then waits for a free place too, which changes the user's decision of 2026-12-24. Reviews, fixes and anything running never wait. braid also asks T3 itself for a fresh reading, with a read-only sign-in of 5 minutes.\nTo read: plan-change-2026-12-25.md in the braid's folder on its branch, and the mockups of the panel beside it.\nThe answer unblocks 0135/C (Speed, forecast and places), which only measures and shows; nothing waits before the user turns it on.",
+  "options": [
+    "Approve the plan and mockups",
+    "Only new braids wait",
+    "Change something"
+  ],
+  "words": "sleepy tiger",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-25T00:18:41.134Z",
+      "by": "coordinator"
+    }
+  ]
+}
