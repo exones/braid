@@ -1,7 +1,8 @@
 // The board's wake (0071/A, docs/board.md "Wakes"): at each refresh of a running board, every open request whose "done when"
 // holds (`pr:`, `braid:`, `time:`, checked by `conditionEnding` in src/braids/requests.ts, as `braid requests` checks them)
 // is closed on `braid-records`, and its asking thread gets one `t3 thread send`. A request whose asking braid is held or
-// paused is left open until it resumes.
+// paused is left open until it resumes. An answer or a dismissal is different: the PM hears it whatever is held or paused
+// (0199), everyone else once the braid resumes.
 //
 // Exactly once, with no state of its own: the wake is sent first and the ending recorded after it, so the `met` event is the
 // memory of a delivered wake. A failed send records nothing and is tried again at the next refresh; a refused or failed push
@@ -20,7 +21,7 @@
 // (`owed` in src/braids/requests.ts): the asking thread, and the follower (the PM that forwarded the request). A board
 // sends each such wake once, however long after the answer it first runs. One that can't go is recorded with its reason
 // ("answer not delivered") and tried again by later refreshes while it can still go: a held or paused braid's once it
-// resumes, a failed send for a day, an archived thread's once T3 shows it back. The rule above for answers recorded
+// resumes (never the PM's, which isn't held back), a failed send for a day, an archived thread's once T3 shows it back. The rule above for answers recorded
 // elsewhere stays for those an older braid recorded without that mark; one first seen too late is recorded so.
 //
 // An answer can be changed (0194/B): the request's newest answer is the one owed. A thread that had the old one is told that it changed,
@@ -294,7 +295,8 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   const outcome = outcomeOf(r);
   const who = ANSWERER[e?.by ?? "user"];
   const said = outcome === "dismissed" ? `dismissed by ${who} without an answer` : outcome === "acknowledged" ? `acknowledged by ${who}` : `answered by ${who}${e?.text === undefined ? "" : `: ${safeText(e.text)}`}`;
-  const asker = r.thread === null ? "the request names no asking thread" : outcome === "acknowledged" ? `the asker ${r.thread} is not woken` : `the asker ${r.thread} has it too`;
+  const has = owed(r, "asker")?.failed?.reason === REASONS.held ? "hears it when its braid resumes" : "has it too";
+  const asker = r.thread === null ? "the request names no asking thread" : outcome === "acknowledged" ? `the asker ${r.thread} is not woken` : `the asker ${r.thread} ${has}`;
   // The PM's own answer was never sent to it: it gave it.
   const old = before?.event ?? (overPm(r) ? endings(r).findLast((c) => c.event.by === "pm")?.event : undefined);
   const was = old === undefined ? "" : `, changed from ${old.event === "answered" ? `the answer ${ANSWERER[old.by]} gave at ${minute(old.at)}${saidOf(old)}` : `a dismissal at ${minute(old.at)}`}`;
@@ -347,6 +349,18 @@ export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<b
     return true;
   }
   return braid !== null && holdsOf(records, await readPlans(root).catch(() => []), new Date(), factsIn(root, [braid])).has(braid);
+}
+
+/**
+ * Whether this reader of `r`, in `thread`, is the PM, which hears an answer whatever holds or pauses (0199): a hold keeps the
+ * braid's own agents still, and the answer may be what ends it. It is the asker of its own request and the follower of anyone
+ * else's; a thread that is the PM's and the coordinator's at once counts as the PM's.
+ */
+async function isPm(root: string, r: Request, reader: Reader, thread: string | null): Promise<boolean> {
+  if ((askerOf(r) === "pm") === (reader === "asker")) {
+    return true;
+  }
+  return thread !== null && thread === (r.pm ?? planOfBraid(r.id.slice(0, 4), await readPlans(root).catch(() => []), true)?.plan?.thread);
 }
 
 /** Why a wake isn't recorded yet while the notice gate holds it for the thread's window. */
@@ -520,7 +534,7 @@ async function tellOwed(t3: NoticeRunner, root: string, r: Request, at: Date, ar
     if (reader === "follower" && thread === null && coordinators === undefined) {
       continue;
     }
-    const blocked = (await pausedNow(root, r)) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
+    const blocked = (await pausedNow(root, r)) && !(await isPm(root, r, reader, thread)) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
     const told = await tell(t3, root, r, reader, at, blocked, toLog, coordinators, undefined, starting);
     // The gate held it back: another send to the thread went first, or the answer changed. Once more, with what holds now.
     out.set(reader, told.why === QUEUED ? await tell(t3, root, r, reader, at, blocked, toLog, coordinators, undefined, starting) : told);
@@ -617,7 +631,7 @@ export function waker(t3: NoticeRunner): Waker {
         if (due !== null && !retries(due.failed, at, thread, state)) {
           continue;
         }
-        const blocked = !live(r) ? REASONS.held : state === "archived" ? REASONS.archived : null;
+        const blocked = !live(r) && !(await isPm(root, r, reader, thread)) ? REASONS.held : state === "archived" ? REASONS.archived : null;
         await tell(t3, root, r, reader, at, blocked, warn, good.t3, braidsRead(good));
       }
     }

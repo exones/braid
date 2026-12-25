@@ -47,11 +47,11 @@ Expected size: about 30 lines of code and 100 of tests.
   Proof: the tests of today, unchanged in what they demand of the coordinator, and one for the follower.
 - [ ] An answer recorded as held for the PM by an older board goes once at the next refresh
   Proof: a test on a record like the one of 2026-12-25.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
