@@ -1,0 +1,27 @@
+{
+  "code": "q-xzcj",
+  "item": "0201",
+  "kind": "decision",
+  "text": "0201 (The usage figures can be trusted): drop the figure for reacting to messages, and the strand 0201/H (Every request in the window finds its message) that would refine it?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201 (The usage figures can be trusted), strand 0201/H (Every request in the window finds its message).\n\n**What the user said** (brown-forest-84yb): an answer to a question creates no work, it unblocks some. Do we need this figure? The original question was whether excessive passing on of messages creates more paperwork than needed.\n\n**What this means:** the figure \"share of usage spent reacting to messages\" counts everything an agent does after a message, so also the useful work the message unblocked. It can't answer the user's question, and matching messages better doesn't change that. 0201/H would perfect a figure nobody needs.\n\n**What A does:**\n- Drops 0201/H. Nothing of it was built; its measurement stays in the log.\n- Takes this share off the Metrics page and out of braid stats, as a small strand. The stored rows stay as they are.\n- Leaves the figure the user meant, the cost of passing messages on, to an item of its own. What counts as paperwork is agreed with the user first.\n\n**What remains until then:** PM and coordinator usage against all other work, usage per merged strand, and the number of messages between roles. The message count has a known flaw: some messages are stored twice.\n\n**What your answer unblocks:** 0201/D (Weekly share and price weights) and the docs strand.",
+  "options": [
+    "Drop both, paperwork figure separately (recommended)",
+    "Drop 0201/H, keep the figure",
+    "Define the paperwork figure now, in 0201"
+  ],
+  "words": "silver tractor",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:05:47.574Z",
+      "by": "coordinator"
+    }
+  ]
+}
