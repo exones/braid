@@ -6,6 +6,12 @@
       "at": "2026-12-26T17:32:27.259Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/H-every-request-in-the-window-finds-its"
+    },
+    {
+      "kind": "dropped",
+      "at": "2026-12-26T19:08:40.516Z",
+      "why": "The user, snowy-mango-ita8: drop it and show paperwork. The figure it refines also counts the useful work a message unblocks, so it can't say whether passing messages around makes more paperwork than needed",
+      "thread": null
     }
   ]
 }
