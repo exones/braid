@@ -103,7 +103,7 @@ export function Braids({ view, route, filter, tick }: { view: MetricsPageView; r
           </>
         )}
         <p className="note">
-          Click a braid to open its strands and threads. Strands merged: PRs merged in the range (from the briefs and GitHub; “–” when those can’t be read here). Per strand: the braid’s whole usage over the strands it merged. Fix rounds: reviews after the first, per item. Cold re-reads: the share of usage that re-wrote a large context after the cache expired.
+          Click a braid to open its strands and threads. Strands merged: PRs merged in the range (from the briefs and GitHub; “–” {view.itemsPending ? "while those are still being read" : "when those can’t be read here"}). Per strand: the braid’s whole usage over the strands it merged. Fix rounds: reviews after the first, per item. Cold re-reads: the share of usage that re-wrote a large context after the cache expired.
         </p>
         <ItemNotes notes={view.itemNotes} />
         {tip.node}

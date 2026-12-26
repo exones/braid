@@ -2,6 +2,7 @@
 // daily range (min to max) before and after, the median as a dot, and the verdict (better, worse or can't decide). The numbers are
 // `braid stats compare`'s own (the same functions); the verdict only says better or worse when the change is beyond the baseline's
 // own day-to-day spread (braid-experimenter rules).
+import { useEffect, useMemo, useState } from "react";
 import { metricsHash, type MetricsRoute } from "../../src/board/route.ts";
 import { useControl, type ControlView, type Tick } from "./api.ts";
 import { fmt, useTip } from "./MetricsKit.tsx";
@@ -97,7 +98,18 @@ const dayOf = (iso: string): string => {
 const periodText = (p: Comparison["before"]): string => `${dayOf(p.since)} to ${dayOf(new Date(Date.parse(p.until) - 1).toISOString())}, ${p.days} days (${p.weekdays} weekdays, ${p.weekends} weekend days)`;
 
 export function ControlTab({ route, tick }: { route: MetricsRoute; tick: Tick }) {
-  const loaded = useControl(route.baseline, tick);
+  // While the board is still reading the item records for the first time, the answer says so: ask again shortly.
+  const [again, setAgain] = useState(0);
+  const shifted = useMemo(() => ({ n: tick.n + again, fresh: tick.fresh }), [tick.n, tick.fresh, again]);
+  const loaded = useControl(route.baseline, shifted);
+  const pending = loaded.state === "ready" && loaded.data.itemsPending;
+  useEffect(() => {
+    if (!pending) {
+      return;
+    }
+    const timer = window.setTimeout(() => setAgain((n) => n + 1), 1500);
+    return () => window.clearTimeout(timer);
+  }, [pending, again]);
   if (loaded.state === "loading") {
     return <p className="sub mt-3">Loading…</p>;
   }

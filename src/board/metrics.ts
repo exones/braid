@@ -261,13 +261,15 @@ export interface ControlView {
   readonly selected: string | null;
   /** The comparison of the baseline with the last N days (N = its length), the same numbers as `braid stats compare`. */
   readonly comparison: Comparison | null;
+  /** True while the item records are read for the first time: the page asks again in a moment. */
+  readonly itemsPending: boolean;
 }
 
 /** The Control view: every saved baseline, and the comparison with the chosen one (the first when none is named). */
 export function metricsControl(baseline: string | null, home: string = braidHome(), now: Date = new Date(), facts: Facts = itemFacts(now.getTime())): ControlView {
   const baselines = readBaselines(home);
   const chosen = baselines.find((b) => b.name === baseline) ?? baselines[0] ?? null;
-  const base = { baselines, selected: chosen?.name ?? null };
+  const base = { baselines, selected: chosen?.name ?? null, itemsPending: facts.pending === true };
   return reading<ControlView>(
     home,
     (note, on) => ({ ...base, on, note, comparison: null }),

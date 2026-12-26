@@ -7,6 +7,7 @@ import { cell } from "../commands/stats-metrics.js";
 import { calibrateAllKept, claudeWeekly, countsFor } from "../trace/calibrate.js";
 import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
+import { withProgrammes } from "../trace/metrics-items.js";
 import { isCold, ttlOf, type Ctx, type Metric } from "../trace/metrics.js";
 import type { Facts } from "./item-facts.js";
 import { DEFAULT_PRICE, loadPrices, localDay, priceFor, projectOf, readEffective, threadLabel, threadLabels, type EffectiveCall, type Query } from "../trace/stats.js";
@@ -165,7 +166,8 @@ export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): 
   }
   const ctx: Ctx = { db, q, by: "braid", items: facts.items, itemsNote: facts.itemsNote, now };
   const rounds = run("fix-rounds", ctx);
-  const merged = (facts.items ?? []).filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime() && (q.programme === undefined || i.programme === undefined || i.programme === q.programme));
+  const items = q.programme === undefined ? (facts.items ?? []) : withProgrammes(db, facts.items ?? []);
+  const merged = items.filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime() && (q.programme === undefined || i.programme === undefined || i.programme === q.programme));
   return [...groups]
     .map(([key, cs]): BraidRow => {
       const effective = sum(cs.map((c) => c.effective));

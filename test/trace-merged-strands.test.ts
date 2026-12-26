@@ -13,7 +13,8 @@ type Out = { stdout: string; stderr: string; code: number };
 type Gh = (root: string, args: readonly string[]) => { status: number; stdout: string; stderr: string };
 const { statsCommand } = (await load("../../dist/commands/stats.js")) as { statsCommand: (args: string[], deps: object) => Out };
 const { loadItemFacts } = (await load("../../dist/commands/stats-metrics.js")) as { loadItemFacts: (cwd: string, gh: Gh, home: string) => any };
-const { metricsView, metricsDrill } = (await load("../../dist/board/metrics.js")) as {
+const { metricsView, metricsDrill, metricsControl } = (await load("../../dist/board/metrics.js")) as {
+  metricsControl: (baseline: string | null, home: string, now: Date, facts: object) => any;
   metricsView: (programme: string | null, days: number, home: string, now: Date, options: object) => any;
   metricsDrill: (programme: string | null, days: number, group: string | null, provider: string | null, home: string, now: Date) => any;
 };
@@ -56,7 +57,7 @@ const answer = (rows: object[]) => ({ status: 0, stdout: JSON.stringify(rows), s
 const gh: Gh = () => answer([pr("braid/0001/A-first")]);
 
 /** A home listing the projects, with a worker on 0001/A of each (1000 and 5000 units), a coordinator of the braid and a reviewer of `web`'s. */
-function place(projects: Record<string, string>) {
+function place(projects: Record<string, string>, more: readonly [id: string, project: string, braid: string, strand: string | null, role: string, programme: string, tokens: number][] = []) {
   const home = join(scratch, `h${++n}`, ".braid");
   mkdirSync(home, { recursive: true });
   const path = join(home, "trace.sqlite");
@@ -74,6 +75,11 @@ function place(projects: Record<string, string>) {
   add("c-web", "web", null, "coordinator", 100);
   add("r-web", "web", "A", "reviewer", 10);
   add("r2-web", "web", "A", "reviewer", 10);
+  const other = db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, 'claude', ?, 'launch', 1, 1)");
+  for (const [id, project, braid, strand, role, programme, tokens] of more) {
+    other.run(id, project, programme, braid, strand, role, id);
+    call.run(`c-${id}`, `s-${id}`, id, project, AT, tokens);
+  }
   db.close();
   const deps = { home, now: NOW, cwd: scratch, gh };
   const metric = (args: string[], more: object = {}) => JSON.parse(statsCommand([...args, "--since", "7d", "--json"], { ...deps, ...more }).stdout);
@@ -145,14 +151,84 @@ test("a project that can't be read is named and the others still count", () => {
   const failing: Gh = (root, args) => (root === p.api ? { status: 1, stdout: "", stderr: "no such remote" } : gh(root, args));
   const facts = loadItemFacts(p.web, failing, p.home);
   assert.deepEqual(facts.facts.map((f: any) => f.project), ["web"]);
-  assert.deepEqual(facts.notes, ["no strands from api: can't read the PRs from GitHub: no such remote"]);
+  assert.deepEqual(facts.notes, ["no strands from api: its pull requests can't be read from GitHub (`gh pr list` there says why)"]);
   assert.match(statsCommand(["--metric", "cost-per-strand", "--since", "7d"], { ...p.deps, gh: failing }).stdout, /no strands from api: /);
   assert.match(statsCommand(["--metric", "flow", "--since", "7d"], { ...p.deps, gh: failing }).stdout, /no strands from api: /);
   const view = metricsView("all", 7, p.home, NOW, { facts: { items: facts.facts, itemsNote: "", notes: facts.notes } });
   assert.deepEqual(view.itemNotes, facts.notes);
   const gone = place({ web: p.web, api: join(scratch, "nowhere") });
   assert.match(loadItemFacts(p.web, gh, gone.home).notes[0], /^no strands from api: its folder doesn't exist$/);
-  assert.match(loadItemFacts(p.web, () => ({ status: 1, stdout: "", stderr: "down" }), p.home).unavailable, /^no data: .*down/);
+  assert.match(loadItemFacts(p.web, () => ({ status: 1, stdout: "", stderr: "down" }), p.home).unavailable, /^no data: .*pull requests can't be read/);
+});
+
+test("no local path reaches the notes, and a plan that can't be parsed is named", () => {
+  const p = both();
+  const local: Gh = (root) => ({ status: 1, stdout: "", stderr: `fatal: ${root}: not a repository` });
+  const clean = (value: unknown) => assert.ok(!JSON.stringify(value).includes("braid-merged-strands-"), `a local path in ${JSON.stringify(value)}`);
+  clean(loadItemFacts(p.web, local, p.home));
+  writeFileSync(join(p.web, "braids", "0001-alpha", "brief.md"), "no front matter\n");
+  clean(loadItemFacts(p.web, gh, p.home));
+  git(p.web, "checkout", "-q", "--", ".");
+  git(p.web, "switch", "-q", "-c", "pm/broken");
+  mkdirSync(join(p.web, "pm"), { recursive: true });
+  writeFileSync(join(p.web, "pm", "broken.md"), "not a plan\n");
+  git(p.web, "add", "-A");
+  git(p.web, "commit", "-q", "-m", "broken plan");
+  git(p.web, "switch", "-q", "main");
+  assert.deepEqual(loadItemFacts(p.web, gh, p.home).notes, ["a plan of web can't be parsed: a braid only it names takes its programme from its calls"]);
+  writeFileSync(join(p.home, "projects.json"), "{");
+  const notes = loadItemFacts(p.web, gh, p.home).notes;
+  assert.equal(notes[0], "braid's project list can't be read, so only this checkout is counted (`braid projects` says why)");
+  clean(notes);
+});
+
+test("a goal's own pull request is no strand, and a merged strand without a brief counts, untiered", () => {
+  const web = project("web", "prog-w");
+  for (const number of ["0005", "0006"]) {
+    mkdirSync(join(web, "braids", `${number}-x`), { recursive: true });
+    writeFileSync(join(web, "braids", `${number}-x`, "brief.md"), `---\nid: '${number}'\ntitle: "T"\nstatus: In Progress\nlabels: ["tier:L"]\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  }
+  const prs: Gh = () => answer([pr("braid/0005-goal"), pr("braid/0005/A-unbriefed"), pr("braid/0006-story")]);
+  const facts = loadItemFacts(web, prs, place({ web }).home).facts;
+  assert.deepEqual(facts.map((f: any) => [f.id, f.tier]).sort(), [["0005/A", null], ["0006", "L"]]);
+});
+
+test("a braid no plan names takes the one programme its own calls carry in its own project; a plan always wins", () => {
+  const web = project("web", "prog-w");
+  const api = project("api", "prog-a");
+  const p = place({ web, api }, [
+    ["w3", "web", "0003", "A", "worker", "prog-x", 100],
+    ["r3", "web", "0003", "A", "reviewer", "prog-x", 1],
+    ["s3", "web", "0003", "A", "reviewer", "prog-x", 1],
+    ["w4", "web", "0004", "A", "worker", "prog-x", 200],
+    ["r4", "web", "0004", "A", "reviewer", "prog-y", 1],
+    ["s4", "web", "0004", "A", "reviewer", "prog-y", 1],
+    // The same number as web's 0003, in another programme.
+    ["api3", "api", "0003", "A", "worker", "prog-y", 300],
+    // web's 0001 is in prog-w by its plan, whatever a call of it carries.
+    ["r1x", "web", "0001", "A", "reviewer", "prog-x", 1],
+  ]);
+  const prs: Gh = (root) => answer([pr("braid/0001/A-first"), pr("braid/0003/A-x"), ...(root === web ? [pr("braid/0004/A-x")] : [])]);
+  const under = (programme: string) => {
+    const metric = (name: string, extra: string[] = []) => p.metric(["--metric", name, "--programme", programme, ...extra], { gh: prs });
+    const cost = metric("cost-per-strand").rows[0]?.values ?? { strands: 0, effective: 0 };
+    const rounds = metric("fix-rounds", ["--by", "braid"]).rows.map((r: any) => [r.key, r.values.rounds]);
+    const flow = metric("flow").rows.find((r: any) => r.key === "PR to merge").values.n;
+    return { strands: cost.strands, effective: cost.effective, rounds, flow };
+  };
+  assert.deepEqual(under("prog-x"), { strands: 1, effective: 102, rounds: [["0003", 1]], flow: 1 }, "0003 of web only: 0004 carries two programmes, 0001 is prog-w's");
+  assert.deepEqual(under("prog-y"), { strands: 1, effective: 300, rounds: [], flow: 1 }, "api's 0003 only");
+  assert.deepEqual(under("prog-w"), { strands: 1, effective: 1021, rounds: [["0001", 2]], flow: 1 }, "every call of the planned strand, its other programme's too");
+  const facts = loadItemFacts(web, prs, p.home);
+  const view = metricsView("prog-x", 7, p.home, NOW, { facts: { items: facts.facts, itemsNote: "", notes: facts.notes } });
+  assert.deepEqual(view.braids.map((b: any) => [b.key, b.merged, b.fixRounds]).sort(), [["0001", 0, null], ["0003", 1, 1], ["0004", 0, null]]);
+});
+
+test("the Control view says while the item records are still being read", () => {
+  const p = both();
+  const view = (pending: boolean) => metricsControl(null, p.home, NOW, { items: null, itemsNote: "no data: reading", pending }).itemsPending;
+  assert.equal(view(true), true);
+  assert.equal(view(false), false);
 });
 
 test("a list of pull requests cut at its limit is said", () => {

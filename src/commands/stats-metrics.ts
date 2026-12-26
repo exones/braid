@@ -30,10 +30,22 @@ export interface MetricDeps {
 
 export type LoadedItems = { facts: ItemFact[]; notes: string[] } | { unavailable: string };
 
-const firstLine = (error: unknown): string => (error instanceof Error ? (error.message.split(/\r?\n/)[0] ?? "") : String(error));
+const NO_FOLDER = "its folder doesn't exist";
+
+/** Why a project gave no strands, in a fixed text: the messages of `git`, `gh` and the file system carry local paths, and these notes reach the page. */
+function reason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message === NO_FOLDER) {
+    return NO_FOLDER;
+  }
+  return message.startsWith("can't read the PRs") || message.startsWith("gh gave")
+    ? "its pull requests can't be read from GitHub (`gh pr list` there says why)"
+    : "its records can't be read (`braid check` there says why)";
+}
 
 /**
- * The facts of one checkout's items: every strand (and story without strands) that has a launch or a PR. A strand whose brief this
+ * The facts of one checkout's items: every strand (and story without strands) that has a launch or a PR. A number with strands in the
+ * records or the pull requests is a goal, and its own pull request is no strand. A strand whose brief this
  * checkout doesn't have (its braid isn't merged, or the checkout is behind) counts too, without a tier: what merged doesn't depend on
  * how old the checkout is.
  */
@@ -53,8 +65,9 @@ function factsOf(root: string, project: string, programmes: ReadonlyMap<string, 
   }
   const prs = readPrs(gh, root);
   const times = itemTimes(loadLifecycle(root), loadRecord(root).requests, prs.prs);
+  const split = new Set(times.filter((t) => t.id.includes("/")).map((t) => t.id.slice(0, 4)));
   const facts = times
-    .filter((t) => wanted.has(t.id) || t.id.includes("/"))
+    .filter((t) => t.id.includes("/") || (wanted.has(t.id) && !split.has(t.id)))
     .map((t) => ({ id: t.id, project, programme: programmes.get(t.id.slice(0, 4)) ?? null, tier: tiers.get(t.id) ?? null, launched: t.launched, prOpened: t.pr?.createdAt ?? null, merged: t.pr?.mergedAt ?? null }));
   return { facts, cut: prs.cut };
 }
@@ -74,8 +87,8 @@ export function loadItemFacts(cwd: string, gh: GhRunner = runGh, home: string | 
     if (listed.length > 0 && existsSync(join(here, "braids")) && !listed.some((p) => titleRepoName(p.path) === titleRepoName(here))) {
       roots.push({ name: titleRepoName(here), path: here });
     }
-  } catch (error) {
-    notes.push(`braid's project list can't be read, so only this checkout is counted: ${firstLine(error)}`);
+  } catch {
+    notes.push("braid's project list can't be read, so only this checkout is counted (`braid projects` says why)");
     roots = projectRoots(cwd, null);
   }
   const facts = new Map<string, ItemFact>();
@@ -84,13 +97,15 @@ export function loadItemFacts(cwd: string, gh: GhRunner = runGh, home: string | 
   for (const { name, path } of roots) {
     try {
       if (!existsSync(path)) {
-        throw new UsageError("its folder doesn't exist");
+        throw new UsageError(NO_FOLDER);
       }
       const root = findRoot(path);
       const project = titleRepoName(root);
       const plans = readProjectPlans([{ name, path: root }], null);
       if (plans.unread.length > 0) {
-        notes.push(`no programmes for the strands of ${project}: its plans can't be read`);
+        notes.push(`the plans of ${project} can't be read: a braid's programme there comes from its calls`);
+      } else if (plans.projects.get(project)?.whole === false) {
+        notes.push(`a plan of ${project} can't be parsed: a braid only it names takes its programme from its calls`);
       }
       const found = factsOf(root, project, plans.projects.get(project)?.braids ?? new Map(), gh);
       if (found.cut) {
@@ -104,8 +119,8 @@ export function loadItemFacts(cwd: string, gh: GhRunner = runGh, home: string | 
       }
       read += 1;
     } catch (error) {
-      failed.push(firstLine(error));
-      notes.push(`no strands from ${name}: ${firstLine(error)}`);
+      failed.push(reason(error));
+      notes.push(`no strands from ${name}: ${reason(error)}`);
     }
   }
   if (read === 0) {
@@ -159,7 +174,8 @@ export interface MetricRequest {
 /** Runs the named metrics (every one for "all"); an unknown name is a usage error naming the known ones. */
 export function runMetrics(req: MetricRequest, deps: MetricDeps = {}): Metric[] {
   const chosen = req.names === "all" ? METRICS : req.names.map((n) => METRICS.find((m) => m.name === n) ?? (() => { throw new UsageError(`unknown metric: ${n}; the metrics are ${METRIC_NAMES.join(", ")}`); })());
-  const needsItems = chosen.some((m) => m.name === "cost-per-strand" || m.name === "flow");
+  // Under a programme, fix rounds pick the items by the item's programme too.
+  const needsItems = chosen.some((m) => m.name === "cost-per-strand" || m.name === "flow" || (m.name === "fix-rounds" && req.q.programme !== undefined));
   const loaded = !needsItems ? { unavailable: "" } : (deps.items ?? loadItemFacts(deps.cwd ?? process.cwd(), deps.gh, deps.home ?? braidHome()));
   const ctx = { db: req.db, q: req.q, by: req.by, items: "facts" in loaded ? loaded.facts : null, itemsNote: "unavailable" in loaded ? loaded.unavailable : "", itemNotes: "facts" in loaded ? (loaded.notes ?? []) : [], now: req.now };
   const out = chosen.map((m) => m.run(ctx));

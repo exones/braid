@@ -26,7 +26,8 @@ function start(cwd: string, at: number): void {
   loading = true;
   const done = (loaded: Loaded | Error): void => {
     loading = false;
-    const facts: Facts = loaded instanceof Error ? { items: null, itemsNote: `no data: the item records can't be read here: ${loaded.message.split(/\r?\n/)[0] ?? ""}` } : "facts" in loaded ? { items: loaded.facts, itemsNote: "", notes: loaded.notes } : { items: null, itemsNote: loaded.unavailable };
+    // The error's own text carries local paths, so the page gets a fixed one.
+    const facts: Facts = loaded instanceof Error ? { items: null, itemsNote: "no data: the item records can't be read here (`braid stats --metric cost-per-strand` says why)" } : "facts" in loaded ? { items: loaded.facts, itemsNote: "", notes: loaded.notes } : { items: null, itemsNote: loaded.unavailable };
     cached = { at: Math.max(at, Date.now()), facts };
   };
   try {

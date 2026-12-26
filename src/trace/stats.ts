@@ -133,6 +133,8 @@ export interface Query {
   readonly thread?: string | undefined;
   /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
   readonly braids?: readonly string[] | undefined;
+  /** Only the calls of threads of this role. */
+  readonly role?: string | undefined;
 }
 
 export interface EffectiveCall {
@@ -206,7 +208,7 @@ export function sharingReads<T>(work: () => T): T {
 
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids, q.role]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
@@ -255,6 +257,10 @@ function filterOf(q: Query): { where: string; args: (string | number)[] } {
   if (q.programme !== undefined) {
     where.push("t.programme = ?");
     args.push(q.programme);
+  }
+  if (q.role !== undefined) {
+    where.push("t.role = ?");
+    args.push(q.role);
   }
   if (q.provider !== undefined) {
     where.push("t.provider = ?");
