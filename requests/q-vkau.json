@@ -1,0 +1,27 @@
+{
+  "code": "q-vkau",
+  "item": "0201",
+  "kind": "decision",
+  "text": "The real trace database was repaired too early and nothing is recorded since: put it back?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201 (The usage figures can be trusted). It concerns the real trace database, so the choice is the user's.\n\n**What happened:** on 2026-12-26 at 21:50 UTC the reviewer of 0201/I (Paperwork: messages per merged strand, no reacting share) ran the unreleased build's `braid trace repair --write`, meaning to correct a copy. It had copied the trace settings file too, and that file names the real database by its full path. So the real one was corrected, before the user's go. The coordinator's instructions didn't warn of this.\n\n**What it means now:**\n- The database was moved to format 5. The installed braid knows only format 4, so since then `braid stats` fails and nothing is recorded.\n- Usage and messages can probably be read in later. Events (launches, questions, holds) and usage-limit readings from this time are probably lost, more each hour.\n- No rows are missing and the file is sound. The programme names on threads and events are the corrected ones.\n\n**What was checked:** the repair's own backup holds the old programme names, but it is in format 5 too, so copying it back is not enough. On a scratch copy of it, removing the 7 new price rows and setting the format back to 4 made the installed braid read it again, with every other count unchanged.\n\n**The choices:**\n- **Put it back as it was:** stop the board, keep a copy of today's file, put the converted backup in its place, start the board. The planned repair then still waits for the user's go after the merge.\n- **Keep the correction, only set the format back to 4:** the same steps on today's file. The installed collector may write some wrong names again, so the repair runs once more after the merge.\n- **Leave it until 0201 is in main and installed:** nothing is recorded until then.\n\n**What your answer unblocks:** recording on this computer. 0201/I and 0201/E (Docs: The usage figures can be trusted) go on meanwhile.",
+  "options": [
+    "Put it back as it was",
+    "Keep the correction, format back to 4",
+    "Leave it until 0201 is installed"
+  ],
+  "words": "humble helmet",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T22:05:06.467Z",
+      "by": "coordinator"
+    }
+  ]
+}
