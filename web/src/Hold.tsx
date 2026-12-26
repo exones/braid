@@ -468,7 +468,7 @@ export function ContinueButton({ braid }: { braid: TaggedCard }) {
       setBusy(false);
     }
   };
-  const where = `${braid.title} · ${started(braid) ? `started${braid.total === 0 ? "" : ` ${braid.done}/${braid.total}`}` : "not started yet"}${braid.queue === null ? "" : `, place ${braid.queue.place}`}`;
+  const where = `${braid.title} · ${started(braid) ? `started${braid.total === 0 ? "" : ` ${braid.done}/${braid.total}`}` : "not started yet"}${braid.queue === null ? "" : `, position ${braid.queue.place}`}`;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
       <Hinted tip={`${verb}…: ${slug} is held; choose how`}>

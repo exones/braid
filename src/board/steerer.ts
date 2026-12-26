@@ -1013,7 +1013,7 @@ ${c.pause.provider ?? ""}`;
     for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {
         // Read the clock again: the steps above may have taken a while.
-        await opts.wake?.({ root: s.project.root, good: s.good }, now(), warn);
+        await opts.wake?.({ root: s.project.root, good: s.good, name: s.project.name }, now(), warn);
       } catch (error) {
         warn(`the wake of ${s.project.name} failed this refresh (${error instanceof Error ? error.message : String(error)})`, `wake ${s.project.name}`);
       }

@@ -1,9 +1,12 @@
 // `braid pr wait <number> [--head <sha>] [--timeout <minutes>]`: blocks until every check on one PR head has
 // finished, for agents that can't watch a PR (sprinters, workers; decision D118). It reads only (`gh pr view`),
-// never merges, re-runs or comments. Exit codes follow `braid wait`: 0 all green, 1 a check failed (after every
-// check finished), 2 no answer (closed or merged PR, `gh` error, a `ci` check that never reported within 5
-// minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.
-import { runGh, type GhRunner } from "../board/github.js";
+// never merges, re-runs or comments. A failed read of the PR is tried again at the next poll (decision D131).
+// Exit codes follow `braid wait`: 0 all green, 1 a check failed (after every check finished), 2 no answer (closed or
+// merged PR, a `gh` error that asking again can't cure, five failed reads in a row, a `ci` check that never reported
+// within 5 minutes), 3 still running, or GitHub not read, at the timeout, 4 the PR's head moved away from the one
+// waited on.
+import { runGh, type GhResult, type GhRunner } from "../board/github.js";
+import { noGithub, rateLimited } from "../board/ghfailure.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { braidIdHint, itemBranch, ownRepo, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
 import { ciChecks } from "./coordinate.js";
@@ -15,6 +18,10 @@ const START_MS = 5 * 60_000;
 /** With no `ci` names: how long after the first check started (or after a new one appeared) a finished set may still grow, as in `braid wait`. */
 const GRACE_MS = 2 * 60_000;
 const DEFAULT_MINUTES = 20;
+/** Failed reads in a row that end the wait: a real outage is reported after a few minutes, not at the time limit. */
+const MAX_FAILED = 5;
+/** `gh`'s words for an error that stays: no such PR or repository, a sign-in or a permission that is missing. */
+const STAYS = /Could not resolve to an? |no pull requests found|HTTP (401|403|404)|Bad credentials|Resource not accessible|SAML enforcement|missing required scopes/i;
 
 export interface PrWaitOptions {
   readonly gh?: GhRunner;
@@ -119,6 +126,11 @@ function viewOf(text: string): View | null {
   return { state: o.state, headRefOid: o.headRefOid, ...(typeof o.url === "string" ? { url: o.url } : {}), ...(typeof o.headRefName === "string" ? { headRefName: o.headRefName } : {}), statusCheckRollup: (roll ?? []).filter((r) => typeof r === "object" && r !== null) };
 }
 
+/** Whether a failed `gh pr view` would fail the same way again. Anything not recognised may pass, and so may a rate limit (HTTP 403). */
+function cantPass(r: GhResult): boolean {
+  return noGithub(r) || (r.error === undefined && r.status !== 0 && !rateLimited(r.stderr) && STAYS.test(r.stderr));
+}
+
 const line = (c: Check) => `${c.name}: ${c.shown}${c.url === "" ? "" : ` ${c.url}`}`;
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -149,13 +161,11 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   const same = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
   const known = new Set<string>();
   let grewAt = 0;
+  let failed = 0;
   for (;;) {
     const r = run(root, ["pr", "view", number, ...repoArgs(ref), "--json", "state,headRefOid,statusCheckRollup" + (expect === null ? "" : ",number,url,headRefName")]);
-    if (r.error !== undefined || r.status !== 0) {
-      const why = (r.error?.message ?? r.stderr).trim().split("\n")[0] ?? "";
-      return { code: 2, stdout: `no answer: gh could not read PR #${number}: ${why}\n` };
-    }
-    const view = viewOf(r.stdout);
+    const refused = r.error !== undefined || r.status !== 0;
+    const view = refused ? null : viewOf(r.stdout);
     if (view !== null && expect !== null) {
       const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch, ref.repo === null ? null : ownRepo(root));
       if (why !== null) {
@@ -163,8 +173,22 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
       }
     }
     if (view === null) {
-      return { code: 2, stdout: `no answer: gh gave no usable answer for PR #${number}\n` };
+      const why = refused ? ((r.error?.message ?? r.stderr).trim().split("\n")[0] ?? "") : "gh gave no usable answer";
+      if (cantPass(r)) {
+        return { code: 2, stdout: `no answer: gh could not read PR #${number}: ${why}\n` };
+      }
+      failed++;
+      if (failed >= MAX_FAILED) {
+        return { code: 2, stdout: `no answer: gh could not read PR #${number} ${failed} times in a row; last error: ${why}\n` };
+      }
+      if (now() >= until) {
+        const at = pinned === undefined ? "" : ` at ${pinned.slice(0, 7)}`;
+        return { code: 3, stdout: `timeout after ${minutes} minutes${at} on PR #${number}; GitHub could not be read at the last poll: ${why}\n` };
+      }
+      await sleep(POLL_MS);
+      continue;
     }
+    failed = 0;
     if (view.state !== "OPEN") {
       return { code: 2, stdout: `no answer: PR #${number} is ${view.state.toLowerCase()}\n` };
     }

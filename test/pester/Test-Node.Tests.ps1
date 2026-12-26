@@ -233,4 +233,43 @@ test('probe', () => {
       Test-Path -LiteralPath $run.Seen.temp | Should -BeFalse
     }
   }
+
+  Context 'a shard' {
+    BeforeEach {
+      foreach ($name in 'b', 'c', 'd', 'e') {
+        Set-Content -LiteralPath (Join-Path $script:Work "test/$name.test.mjs") -Value ''
+      }
+    }
+
+    It 'splits every test file over the parts, each in exactly one, and keeps the options' {
+      $seen = @()
+      foreach ($part in 1..3) {
+        $run = Invoke-WithFakeNode @("--test-shard=$part/3", '--test-only')
+        $run.Code | Should -Be 0 -Because $run.Text
+        $run.Args | Should -Contain '--test-only'
+        @($run.Args -like '--test-shard*').Count | Should -Be 0
+        $files = @($run.Args -like '*.test.mjs' | ForEach-Object { $_ -replace '\\', '/' })
+        $run.Text | Should -Match "shard $part/3: $($files.Count) of 5 test file"
+        $seen += $files
+      }
+      ($seen | Sort-Object) | Should -Be @('test/a.test.mjs', 'test/b.test.mjs', 'test/c.test.mjs', 'test/d.test.mjs', 'test/e.test.mjs')
+    }
+
+    It 'takes the value as a separate argument too' {
+      $run = Invoke-WithFakeNode @('--test-shard', '2/2')
+      $run.Code | Should -Be 0 -Because $run.Text
+      @($run.Args -like '*.test.mjs').Count | Should -Be 2
+    }
+
+    It 'fails before node starts for <Shard>' -ForEach @(
+      @{ Shard = '6/6' }
+      @{ Shard = '0/3' }
+      @{ Shard = '4/3' }
+      @{ Shard = '2' }
+    ) {
+      $run = Invoke-WithFakeNode @("--test-shard=$Shard")
+      $run.Code | Should -Not -Be 0
+      $run.Args | Should -BeNullOrEmpty
+    }
+  }
 }
