@@ -1,0 +1,26 @@
+{
+  "code": "q-srti",
+  "item": "0201/B",
+  "kind": "decision",
+  "text": "0201/B (The ratio, usage by role and wake cost say what they mean): keep the receivers' sessions as one new entry in the trace database's meta table?",
+  "context": "**Project:** braid, programme autonomous-dev-machine, braid 0201 (The usage figures can be trusted), strand 0201/B (The ratio, usage by role and wake cost say what they mean), PR #819.\n\n**What it is about:** the wake cost of a message counts the calls its receiver made. To find them for messages already stored, the collector must know which sessions T3 lists for each receiver. The worker keeps that list as one new entry, `receiver_sessions`, in the trace database's existing `meta` table.\n\n**Why you are asked:** the trial rule sends anything on stored data to the PM. The brief settled \"no schema change\", not this entry.\n\n**What was checked:**\n- No new table or column. Every other stored row stayed the same in a comparison of both builds on copies, apart from the time of the last collect.\n- The entry holds local ids only and is rewritten from T3's data at each collect, so it can be dropped and comes back.\n- About 660 KB. It adds about 50 ms under the write lock, 230 ms the first time.\n- The independent re-check at df946ef0 found nothing blocking.\n\n**The alternative:** fill the existing column `threads.sessions`. That column also decides which programme a thread gets, so other figures could move.\n\n**What the answer unblocks:** the merge of PR #819 into the braid branch once CI is green, then 0201/F (The collector never locks the trace for seconds).",
+  "options": [
+    "Keep the meta entry",
+    "Use another way"
+  ],
+  "words": "spicy dolphin",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T06:01:59.268Z",
+      "by": "coordinator"
+    }
+  ]
+}
