@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T10:09:11.416Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T10:10:26.072Z",
+      "by": "pm",
+      "text": "Recommended: A, after ten minutes. It is rare, one push only, and never holds the text of an answer."
     }
   ]
 }
