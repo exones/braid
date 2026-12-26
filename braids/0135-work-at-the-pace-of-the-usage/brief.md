@@ -47,8 +47,8 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
 | 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): an item keeps its place for 2 hours after its last work, an answer counts as work, work this computer can't see counts, the board says why an item is paused and when the places are overbooked; before the final PR | story, M | J |
-| 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
-| 0135/N | The page of one order over Working and Queued (new 2026-12-26, split off 0135/K, which keeps the stored order and the commands): positions and dragging in Working, "⇅ Order", the counts, the dimmed held cards; the mockups are approved | story, M, ui | K |
+| 0135/K | One order over Working and Queued (changed 2026-12-26): with too many at work, the lowest in Working go back after their step; the setting for who is lowest (started first, closest to done), the marks, the launch, a kept place between two strands | story, M | J, M |
+| 0135/N | The page of one order over Working and Queued (new 2026-12-26): the setting in the usage panel, Working by programme and sorted by the rule, the marks, "N at work, M waiting", held braids dimmed in Queued; the pictures are approved | story, M, ui | K |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
@@ -164,6 +164,8 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 - **braid asks T3 for a fresh reading** when the last is older than 15 minutes, with a sign-in that can only read and lasts 5 minutes.
 - **Order:** 0135/C, J, D, K, E. After 0135/C the coordinator proposes an early PR into `main`, so its forecast can be compared with the PM's hand log before anything waits. The user turns the rule on after seeing that. It is judged by where the full week from 2026-12-31 to 2027-01-07 ends: close to 95%, without reaching the pause at 98%.
 
+**Amended by the user, 2026-12-26** (noisy-lantern-m34n, B; built by 0135/K and 0135/N; this replaces the one order over Working and Queued of 2026-12-24): with more braids at work than places, as many of the lowest in Working as there are too many go back to the front of the queue after their step, and all others go on. A setting per computer says who is lowest: started first (the default) or closest to done. Each lane counts from 1. "My order", dragged by the user, is an idea for later.
+
 **Amended by the user, 2026-12-25** (golden-donkey-gf5d; built by 0135/M): a started item that nobody has worked on for 2 hours lets its place go, and a new one may start. When its answer comes it goes on at once, without waiting, so for a while more items can be at work than there are places ("a bit overbooked"); nothing new starts until the count is under the number again. The answer counts as work.
 
 **What happens when, from 2026-12-25** (replaces both tables above; the mode is `shadow` until the user turns it `on`):
@@ -208,8 +210,8 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
   Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
 - [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
   Proof: 0135/J's verified section; the PM's live check.
-- [ ] Each programme has one order over Working and Queued, kept through a take and a return to the queue, draggable in both lanes
-  Proof: 0135/K's plan tests and screenshots; at Finish, one braid taken and sent back on the user's board, at its old place.
+- [ ] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it
+  Proof: 0135/K's gate and count tests, 0135/N's board tests and screenshots; at Finish, the rule changed on the user's board and Working sorted by it.
 - [ ] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
 - [ ] Every start held back is in the decision log, and the board says why the line waits
