@@ -115,7 +115,6 @@ rows:
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | queued
 queue:
-  - 0204 2026-12-26T11:27:37.673Z
   - 0205 2026-12-26T13:27:18.460Z
   - 0209 2026-12-26T13:45:48.282Z
   - 0101 2026-12-24T15:20:50.521Z
