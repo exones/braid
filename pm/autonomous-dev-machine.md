@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: approve 0209's plan (phone app)? 0204/A at the next free place; 0208 waits for Windows CI"
+next: "The user: where does 0209 (phone app) go in the line? 0204/A at the next free place; 0208 waits for Windows CI"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1502,3 +1502,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:22: 0205's plan (The board has no Needs You lane) is ready and forwarded to the user (sleepy-cactus-v9ha), recommended A. An alarm goes to the coordinator after 10 minutes, the PM after 20, the user after 40; five strands, mockups first; it starts from a main with 0135, 0208 and 0204. Once approved and Planned it takes its agreed place in the line. Its coordinator counts 235 open leftovers and proposes a sweep: not started, for the next digest.
 - 2026-12-26 14:25: the user, sleepy-cactus-v9ha: "A. Approve": the plan of 0205 (The board has no Needs You lane), its waiting times (10, 20 and 40 minutes, 60 for a merge), the changed pushes and the new keys in the local alarm file included. Its coordinator stores the plan and sets it Planned; then it goes into the line right after 0204.
 - 2026-12-26 14:27: 0205 (The board has no Needs You lane) is Planned (planning PR #826) and in the line at place 2, right after 0204, by the user's word of 2026-12-25. It has no dependency in its brief that the line checks: don't give it its Go before 0135, 0208 and 0204 are in main; until then the next in the line goes first.
+- 2026-12-26 14:31: the user, tidy-kettle-l6v2: "A. Yes, approve all of it (recommended)": the plan of 0209 (braid on the phone as an app) stands as first written, with the public certificate and answer buttons on notifications for simple two-option questions. Its coordinator stores the plan. Its place in the line is the user's; proposed: after 0205, with 0209/A (the try on the phone) beside 0204 if a place is free.
