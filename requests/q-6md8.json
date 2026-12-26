@@ -77,6 +77,12 @@
       "by": "board",
       "text": "answer sent to the PM or coordinator thread",
       "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:04:43.205Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
