@@ -342,3 +342,11 @@ The user, 2026-12-25: the question stands above its context, because an opened c
 - A context is laid out in short parts that each open with a bold label, lists for more than two facts. The command holds the rule rather than only the skills: past 400 characters with no bold label opening a part, `braid ask` and `braid handover` open nothing and show the layout to copy. Requests braid's own code opens and stored ones are not checked.
 - An option that starts with its own letter is shown with the letter once; the stored text and the recorded answer are unchanged.
 - A programme is in Needs You only for an active request, by the same rule that folds a request under Not active (0183/B).
+
+## A slipped tap on the phone (0208)
+
+The user, 2026-12-26: "Both: net and recording", with 5 seconds and one large Take back. A phone's browser sometimes counted taps about one option too low and the cause isn't known, so a slip is made harmless and recorded, not claimed cured ([the board](board.md#on-a-phone-taking-a-tap-back)).
+
+- Only on the phone layout, because the slips happen only there and each answer waits 5 seconds longer (the PM).
+- A hidden page sends at once instead of dropping the answer, because the user who puts the phone away believes they answered (the PM).
+- Dismiss and Acknowledge wait too: they stand below the options, where a low tap lands (the PM).
