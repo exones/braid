@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T22:05:06.467Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T22:06:16.023Z",
+      "by": "pm",
+      "text": "Recommended: put it back as it was. Checked by the PM, read-only: the database is in format 5 and the installed braid refuses it; the last recorded event is from 21:46 UTC; the file and its backup are sound, with the same counts except one message. The pace and the usage limits still read and work; only the pace's decision log isn't written. A yes to either of the first two also covers stopping the board for a few minutes and starting it again."
     }
   ]
 }
