@@ -1,0 +1,11 @@
+{
+  "id": "0201/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T13:11:01.062Z",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+      "branch": "braid/0201/G-a-trace-collect-takes-seconds-not"
+    }
+  ]
+}
