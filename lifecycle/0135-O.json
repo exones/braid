@@ -6,6 +6,20 @@
       "at": "2026-12-26T16:24:35.140Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/O-skill-text-a-braid-that-goes-back-waits"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T17:33:23.733Z",
+      "head": "2f15e76b053f3d28e88bcfe9fb9bf6ee2487bd67",
+      "review": "https://github.com/exones/braid/pull/832#issuecomment-8097799307",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T17:33:24.761Z",
+      "pr": 832,
+      "merge": "50d0f4ed1e8f7b0cdda6cbd4993a16d63ade439f",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
