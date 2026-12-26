@@ -162,7 +162,7 @@ test("on, then collect: every call once with each token kind as in the transcrip
   assert.match(again.stdout, /0 files read, 0 calls added/);
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 6);
   const status = (await traceCommand(["status"], deps(p))).stdout;
-  assert.match(status, /Rows: meta \d+, threads 2, calls 6, events 1, messages 0, limits 0, prices 4, cursors 3, pace_decisions 0\./);
+  assert.match(status, /Rows: meta \d+, threads 2, calls 6, events 1, messages 0, limits 0, prices 11, cursors 3, pace_decisions 0\./);
   assert.match(status, /Backfilled: 4 calls, 2026-12-04T10:00:00Z to 2026-12-04T10:30:00Z\./);
   assert.match(status, /Lines skipped \(not JSON\): 1\./);
 });

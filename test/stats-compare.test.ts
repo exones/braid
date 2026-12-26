@@ -11,7 +11,6 @@ import { load } from "./support/start-fixtures.ts";
 // temporary directory; the real ~/.braid is never read or written.
 const { openTrace, SCHEMA_VERSION } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync; SCHEMA_VERSION: number };
 const { statsCommand } = (await load("../../dist/commands/stats.js")) as { statsCommand(args: string[], deps?: object): { stdout: string; stderr: string; code: number } };
-const { calibrate } = (await load("../../dist/trace/calibrate.js")) as { calibrate(p: string, w: string, points: object[], usage: object[]): { low: number | null; high: number | null; factor: number | null } };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-compare-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -125,23 +124,6 @@ test("a baseline whose days have no calls says so and decides nothing", () => {
   const v = json(home, ["compare", "old"]);
   assert.ok(v.caveats.some((c) => c.includes("no calls")));
   assert.ok(v.metrics.every((m) => m.verdict === "can't decide"));
-});
-
-test("the calibration spread weighs each stretch by its usage: a tiny stretch doesn't set the quartiles", () => {
-  // Stretch 1: 1 unit seen gains 50% (an outlier factor of 50); stretches 2 to 4: 1,000,000 units gain 1% each (factor 1e-5).
-  const points = [0, 1, 2, 3, 4].map((i) => ({ at: i * 1000, usedPct: [0, 50, 51, 52, 53][i], resetsAt: 1e12 }));
-  const usage = [{ at: 500, effective: 1 }, { at: 1500, effective: 1_000_000 }, { at: 2500, effective: 1_000_000 }, { at: 3500, effective: 1_000_000 }];
-  const cal = calibrate("claude", "five_hour", points, usage);
-  assert.ok(cal.high !== null && cal.high < 1e-3, `the upper quartile follows the heavy stretches, got ${cal.high}`);
-});
-
-test("--window says when its range starts before the current window began", async () => {
-  const { renderWindow } = (await load("../../dist/commands/stats.js")) as { renderWindow: (s: object, cal: object | null, start: Date | null) => string };
-  const cal = { provider: "claude", window: "seven_day", factor: 1e-6, low: null, high: null, stretches: 1, snapshots: 2, excluded: { noUsage: 0, fell: 0 }, unseenShare: null, note: null };
-  const s = { by: "role", since: new Date(2026, 11, 1).toISOString(), until: new Date(2026, 11, 8).toISOString(), calls: 1, effective: 1e6, counted: 1e6, rows: [{ key: "worker", calls: 1, effective: 1e6, share: 1, counted: 1e6 }], unpriced: [], untagged: { effective: 0, of: 0 } };
-  assert.match(renderWindow(s, cal, new Date(2026, 11, 4)), /starts before the current window began/);
-  assert.doesNotMatch(renderWindow(s, cal, new Date(2026, 11, 1)), /starts before the current window began/);
-  assert.doesNotMatch(renderWindow(s, cal, null), /starts before the current window began/);
 });
 
 test("the Control view's verdicts are `braid stats compare`'s", async () => {

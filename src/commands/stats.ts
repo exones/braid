@@ -2,7 +2,7 @@
 // and `braid stats sql "<select>"` (0132/B): effective usage from the trace database, read-only. Opening the database never
 // creates or writes it, and `sql` refuses anything but a read (the connection is read-only too).
 import { braidHome } from "../notify/config.js";
-import { calibrateAll, claudeWeekly, countsFor, type Calibration } from "../trace/calibrate.js";
+import { gainedIn, ofAllowance, partOf, pointsText, weeklyAllowance, type Allowance, type Share } from "../trace/calibrate.js";
 import { traceOn } from "../trace/config.js";
 import { remoteNote } from "../trace/remote-note.js";
 import { BY, computeStats, openReadOnly, type By, type Stats } from "../trace/stats.js";
@@ -20,6 +20,9 @@ export interface StatsDeps extends MetricDeps, CompareDeps {
   readonly home?: string;
   readonly now?: Date;
 }
+
+/** What `--window` says beside the rows (`window` in `--json`). */
+export type WindowView = Pick<Allowance, "provider" | "window" | "snapshots"> & Pick<Share, "windows" | "unseen">;
 
 type Out = { stdout: string; stderr: string; code: number };
 const SQL_ROWS = 10_000;
@@ -55,37 +58,26 @@ export function renderStats(s: Stats): string {
   return `${lines.join("\n")}\n`;
 }
 
-const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
-
-/** The table with a "% of the weekly window" column and the calibration it rests on, stated. */
-export function renderWindow(s: Stats, cal: Calibration | null, windowStart: Date | null = null): string {
-  if (cal === null || cal.factor === null) {
-    return `${renderStats(s)}No share of the weekly window yet: ${cal === null ? "no limit snapshots of a Claude weekly window (braid trace collect takes them every 5 minutes while the board runs)" : (cal.note ?? "not calibrated")}.\n`;
+/** The table with each row's points of the weekly allowance, and what couldn't be shared out. */
+export function renderWindow(s: Stats, w: WindowView | null): string {
+  const unseen = w === null || w.unseen === 0 ? [] : [`${pointsText(w.unseen)} points gained while no usage was seen on this computer`];
+  if (w === null || (s.points ?? 0) === 0) {
+    const why = w === null ? "no limit snapshots of a Claude weekly window (braid trace collect takes them every 5 minutes while the board runs)" : (s.counted ?? 0) === 0 ? "no call here counts toward the Claude weekly window" : "the provider's percentage gained no point that this usage can be shared out to";
+    return `${renderStats(s)}No points of the weekly allowance: ${[why, ...unseen].join("; ")}.\n`;
   }
-  const { factor, low, high } = cal;
-  // One stretch has no spread: the point alone, never a bracket of equal numbers.
-  const spread = low !== null && high !== null;
-  const cell = (counted: number): string => (spread ? `${pct(counted * factor)} (${pct(counted * low)} to ${pct(counted * high)})` : pct(counted * factor));
-  const head = [s.by, "calls", "effective", "share", "% of weekly window"];
-  const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, cell(r.counted ?? 0)]);
-  rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%", cell(s.counted ?? 0)]);
-  const unseen = cal.unseenShare === null ? "none" : `${(cal.unseenShare * 100).toFixed(0)}%`;
+  const head = [s.by, "calls", "effective", "share", "points"];
+  const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, pointsText(r.points ?? 0)]);
+  rows.push(["total", String(s.calls), k(s.effective), "100%", pointsText(s.points ?? 0)]);
+  const left = [...unseen, ...((s.unshared ?? 0) > 0 ? [`${k(s.unshared ?? 0)} of the usage above, from before the first snapshot or after a window's newest change`] : [])];
   return [
-    `Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
+    `Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}, and its points of the ${w.provider} ${w.window} allowance`,
     table(head, rows),
-    `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, ${spread ? `quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread)` : `no spread (${cal.stretches} stretch)`}, from ${cal.stretches} ${cal.stretches === 1 ? "stretch" : "stretches"} between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
+    `${pointsText(s.points ?? 0)} points ${ofAllowance(w.windows)}: between two changes of the provider's percentage (${w.snapshots} snapshots), the points gained are shared out by usage. Only ${w.provider}'s own models count.`,
+    ...(left.length > 0 ? [`Not shared out: ${left.join("; ")}.`] : []),
     untaggedLine(s.untagged),
     ...remoteLines(s),
-    ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
-    ...(windowStart !== null && new Date(s.since).getTime() < windowStart.getTime() ? [`The range starts before the current window began (${windowStart.toISOString().slice(0, 16).replace("T", " ")} UTC): one factor, the current window's, is applied to all of it, so the shares can add up to more than the 100% a single window holds. For one window, start at that time.`] : []),
     "",
   ].join("\n");
-}
-
-/** When the current period of a calibrated window began: its latest reset time minus a week (null for a window that isn't weekly or has no reset time). */
-function windowStartOf(db: import("node:sqlite").DatabaseSync, cal: Calibration): Date | null {
-  const row = db.prepare("SELECT resets_at FROM limits WHERE provider = ? AND window = ? AND resets_at IS NOT NULL ORDER BY at DESC LIMIT 1").get(cal.provider, cal.window) as { resets_at: number } | undefined;
-  return row === undefined || !/^seven_day/.test(cal.window) ? null : new Date(row.resets_at - 7 * 86_400_000);
 }
 
 /** The trace database path when tracing has a database to read; else the message to print. */
@@ -157,12 +149,12 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
       const metrics = runMetrics({ db: opened.db, q: { since, until, project: str(values, "project"), programme: str(values, "programme") }, by: asked === undefined ? null : by, names: str(values, "metric") === undefined ? "all" : [str(values, "metric") as string], now }, deps);
       return { stdout: json ? `${JSON.stringify(values.metric === undefined ? metrics : metrics[0], null, 2)}\n` : metrics.map(renderMetric).join("\n"), stderr: "", code: 0 };
     }
-    // --window: the Claude weekly window's calibration (src/trace/calibrate.ts) turns effective usage into "% of the window".
-    const cal = values.window === true ? claudeWeekly(calibrateAll(opened.db)) : null;
-    const counts = cal === null ? undefined : (c: { model: string }) => countsFor(cal.provider, cal.window, c.model);
-    const stats = computeStats(opened.db, by, { since, until, project: str(values, "project"), programme: str(values, "programme") }, counts);
+    // --window: the points of the Claude weekly allowance each call took (src/trace/calibrate.ts).
+    const weekly = values.window === true ? weeklyAllowance(opened.db) : null;
+    const stats = computeStats(opened.db, by, { since, until, project: str(values, "project"), programme: str(values, "programme") }, weekly === null ? undefined : (c) => partOf(weekly, c));
     if (values.window === true) {
-      return { stdout: json ? `${JSON.stringify({ ...stats, window: cal }, null, 2)}\n` : renderWindow(stats, cal, cal === null ? null : windowStartOf(opened.db, cal)), stderr: "", code: 0 };
+      const window: WindowView | null = weekly === null ? null : { provider: weekly.provider, window: weekly.window, snapshots: weekly.snapshots, ...gainedIn(weekly, since, until) };
+      return { stdout: json ? `${JSON.stringify({ ...stats, window }, null, 2)}\n` : renderWindow(stats, window), stderr: "", code: 0 };
     }
     return { stdout: json ? `${JSON.stringify(stats, null, 2)}\n` : renderStats(stats), stderr: "", code: 0 };
   } finally {

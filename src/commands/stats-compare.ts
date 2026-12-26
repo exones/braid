@@ -2,6 +2,7 @@
 // comparison with a later period (src/trace/compare.ts). Saving a baseline writes `~/.braid/baselines.json` only, never the trace
 // database; comparing reads the database read-only.
 import { deleteBaseline, readBaselines, saveBaseline, type Baseline } from "../trace/baselines.js";
+import { pointsText } from "../trace/calibrate.js";
 import { compare, type Comparison, type MetricVerdict, type Side, type Unit } from "../trace/compare.js";
 import type { ItemFact } from "../trace/metrics.js";
 import { openReadOnly } from "../trace/stats.js";
@@ -93,8 +94,8 @@ export function formatValue(v: number | null, unit: Unit): string {
     return "-";
   }
   switch (unit) {
-    case "pct":
-      return `${v >= 10 ? v.toFixed(1) : v.toFixed(2)}%`;
+    case "points":
+      return `${pointsText(v)} pt`;
     case "usage":
       return k(v);
     case "ratio":
@@ -123,7 +124,7 @@ export function renderComparison(c: Comparison): string {
   for (const m of c.metrics) {
     lines.push(`  ${m.label}: ${m.verdict}: ${m.why}`);
   }
-  lines.push(`Daily ranges over whole local days; usage as ${c.usageUnit} (one factor, the current window's, for both periods: the verdicts don't depend on it, and a sum of days can pass 100% when the range reaches before the current window). Better or worse only when the ranges don't overlap, the median moves beyond the baseline's own day-to-day spread and by more than 5%, with at least 5 days with a figure on each side; otherwise can't decide (braid-experimenter rules).`);
+  lines.push(`Daily ranges over whole local days; usage per day in ${c.usageUnit}${c.usageUnit === "effective usage" ? "" : ", the part of what the provider's percentage gained that day (a point can cost more usage in one window than in another)"}; usage per merged strand in effective usage. Better or worse only when the ranges don't overlap, the median moves beyond the baseline's own day-to-day spread and by more than 5%, with at least 5 days with a figure on each side; otherwise can't decide (braid-experimenter rules).`);
   return `${lines.join("\n")}\n`;
 }
 

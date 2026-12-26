@@ -1,23 +1,29 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { load } from "./support/start-fixtures.ts";
 
-// The calibration (0132/D): effective usage into "% of the window". A synthetic world with a known factor must give it back
-// within 5%; a stretch where the percentage rose with no usage seen is excluded (and counted as the unseen share), never fitted.
-type Cal = { factor: number | null; low: number | null; high: number | null; stretches: number; unseenShare: number | null; excluded: { noUsage: number; fell: number }; note: string | null };
-const { calibrate, calibrateAll, claudeWeekly, countsFor } = (await load("../../dist/trace/calibrate.js")) as {
-  calibrate: (provider: string, window: string, points: object[], usage: object[]) => Cal;
-  calibrateAll: (db: DatabaseSync) => (Cal & { provider: string; window: string })[];
-  claudeWeekly: (list: object[]) => (Cal & { window: string }) | null;
-  countsFor: (provider: string, window: string, model: string) => boolean;
+// Points of the weekly allowance (0132/D, 0201/D): what the provider's percentage gained between two changes is shared out by
+// usage. A synthetic world with a known percentage must give it back; what no usage explains is said, never shared out.
+type Point = { at: number; usedPct: number; resetsAt: number | null };
+type Usage = { at: number; effective: number };
+type Stretch = { from: number; to: number; window: number; points: number; used: number };
+type Allowance = { provider: string; window: string; snapshots: number; stretches: Stretch[] };
+type Share = { points: number; counted: number; unshared: number; windows: number; unseen: number };
+const cal = (await load("../../dist/trace/calibrate.js")) as {
+  stretchesOf(points: Point[], usage: Usage[]): Stretch[];
+  shareOf(a: Allowance, calls: object[], range: { since: Date; until: Date }): Share;
+  weeklyAllowance(db: DatabaseSync): Allowance | null;
+  countsFor(provider: string, window: string, model: string): boolean;
 };
+const { countsFor, stretchesOf } = cal;
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
-const { renderWindow } = (await load("../../dist/commands/stats.js")) as { renderWindow: (s: object, cal: object | null) => string };
+const { statsCommand } = (await load("../../dist/commands/stats.js")) as { statsCommand(args: string[], deps?: object): { stdout: string; code: number } };
+const { metricsView } = (await load("../../dist/board/metrics.js")) as { metricsView(programme: string | null, days: number, home: string, now: Date, options?: object): Record<string, any> };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-trace-cal-"));
 const open: DatabaseSync[] = [];
@@ -29,8 +35,20 @@ after(() => {
 });
 
 const MIN = 60_000;
+const HOUR = 60 * MIN;
 const DAY = 86_400_000;
 const START = Date.parse("2026-12-03T06:00:00.000Z");
+const RESET = START + 7 * DAY;
+const MODEL = "claude-sonnet-5-5";
+
+const allowance = (points: Point[], usage: Usage[]): Allowance => ({ provider: "Claude_X", window: "seven_day", snapshots: points.length, stretches: stretchesOf(points, usage) });
+const share = (points: Point[], usage: Usage[], since = START - 30 * DAY, until = START + 60 * DAY, mine: Usage[] = usage): Share =>
+  cal.shareOf(allowance(points, usage), mine.filter((u) => u.at >= since && u.at < until).map((u) => ({ ...u, model: MODEL })), { since: new Date(since), until: new Date(until) });
+/** Snapshots an hour apart from START, all with one reset time unless given. */
+const readings = (pcts: number[], resetsAt: number | null = RESET, from = START): Point[] => pcts.map((usedPct, i) => ({ at: from + i * HOUR, usedPct, resetsAt }));
+/** One unit of usage in the middle of every hour. */
+const hourly = (hours: number, from = START, effective = 1): Usage[] => Array.from({ length: hours }, (_, i) => ({ at: from + i * HOUR + 30 * MIN, effective }));
+const near = (got: number, want: number, what?: string) => assert.ok(Math.abs(got - want) < 1e-6, `${what ?? "points"}: ${got}, not ${want}`);
 
 /** A seeded generator, so the world is the same every run. */
 function rng(seed: number): () => number {
@@ -66,125 +84,237 @@ function world(factor: number, days: number, seed: number, resets: number, seen 
   return { usage, points };
 }
 
-test("a world with a known factor gives the factor back within 5%, in a weekly window and in one with no known start", () => {
-  const factor = 4e-8; // percent points per effective unit
-  const w = world(factor, 3, 7, START + 7 * DAY);
-  const weekly = calibrate("Claude_X", "seven_day", w.points, w.usage);
-  assert.ok(weekly.factor !== null && Math.abs(weekly.factor / factor - 1) < 0.05, `weekly factor ${weekly.factor} vs ${factor}`);
-  assert.ok((weekly.low as number) <= (weekly.factor as number) && (weekly.factor as number) <= (weekly.high as number) * 1.0001, "the factor lies inside its quartiles");
-  assert.ok(weekly.stretches > 20, "it rests on many stretches");
-  assert.equal(weekly.excluded.fell, 0);
-  // A window that doesn't start at 0 for us (no anchor): the same recovery from change points alone.
-  const other = calibrate("Claude_X", "five_hour", w.points, w.usage);
-  assert.ok(other.factor !== null && Math.abs(other.factor / factor - 1) < 0.05, `plain-window factor ${other.factor}`);
+test("a world with a known percentage gives its points back, for the whole and for each part of the usage", () => {
+  const w = world(4e-8, 3, 7, RESET);
+  const last = (w.points.at(-1) as Point).usedPct;
+  const all = share(w.points, w.usage);
+  near(all.points, last);
+  assert.deepEqual([all.windows, all.unseen], [1, 0]);
+  const odd = share(w.points, w.usage, undefined, undefined, w.usage.filter((_, i) => i % 2 === 1));
+  const even = share(w.points, w.usage, undefined, undefined, w.usage.filter((_, i) => i % 2 === 0));
+  near(odd.points + even.points, last, "two programmes add up");
+  // Day by day too, though the days cut stretches.
+  near([0, 1, 2].reduce((n, d) => n + share(w.points, w.usage, START + d * DAY, START + (d + 1) * DAY).points, 0), last, "the days add up");
 });
 
-test("a rise with no usage seen is excluded, not fitted: the percentage it gained is the unseen share", () => {
-  const factor = 4e-8;
-  // Day 2's usage happened (the percentage rose) but the log has none of it: another machine on the account.
-  const hidden = (t: number) => t >= START + DAY && t < START + 2 * DAY;
-  const clean = calibrate("Claude_X", "five_hour", world(factor, 3, 11, START + 7 * DAY).points, world(factor, 3, 11, START + 7 * DAY).usage);
-  const w = world(factor, 3, 11, START + 7 * DAY, 1, hidden);
-  const bad = calibrate("Claude_X", "five_hour", w.points, w.usage);
-  assert.ok(bad.excluded.noUsage >= 5, `the unseen rises are excluded (${bad.excluded.noUsage})`);
-  assert.ok(bad.factor !== null && Math.abs(bad.factor / factor - 1) < 0.05, `the factor is not dragged by them: ${bad.factor} vs ${factor}`);
-  assert.ok(bad.unseenShare !== null && bad.unseenShare > 0.2 && bad.unseenShare < 0.5, `unseen share ${bad.unseenShare}`);
-  assert.equal(clean.unseenShare, 0);
-  // Fitting every rise (the known bad case) would count day 2's points against no usage and overshoot.
-  const gained = (w.points[w.points.length - 1] as { usedPct: number }).usedPct;
-  const naive = gained / w.usage.reduce((sum, u) => sum + u.effective, 0);
-  assert.ok(naive / factor > 1.2, `a fit that counts them is off by ${naive / factor}`);
-  // Only idle snapshots: no stretch at all, so no factor and a note, never a made-up number.
-  const idle = calibrate("Claude_X", "five_hour", [
-    { at: START, usedPct: 5, resetsAt: START + DAY },
-    { at: START + 5 * MIN, usedPct: 5, resetsAt: START + DAY },
-    { at: START + 10 * MIN, usedPct: 5, resetsAt: START + DAY },
-  ], []);
-  assert.equal(idle.factor, null);
-  assert.ok(idle.note !== null);
+test("points gained while no usage was seen are said, and nobody gets them", () => {
+  const hidden = (t: number) => t >= START + DAY && t < START + 2 * DAY; // day 2 ran on another computer of the account
+  const w = world(4e-8, 3, 11, RESET, 1, hidden);
+  const got = share(w.points, w.usage);
+  assert.ok(got.unseen > 5, `unseen ${got.unseen}`);
+  near(got.points + got.unseen, (w.points.at(-1) as Point).usedPct, "shared and unseen add up");
+  const day2 = share(w.points, w.usage, START + DAY, START + 2 * DAY);
+  assert.equal(day2.points, 0);
+  assert.ok(day2.unseen > 5);
+  // The percentage never moved: nothing to share, and the usage says so.
+  assert.deepEqual(share(readings([5, 5, 5]), hourly(3)), { points: 0, counted: 3, unshared: 3, windows: 0, unseen: 0 });
 });
 
-test("one stretch has no spread: no interval is computed and none is printed", () => {
-  // One snapshot of a weekly window gives exactly one stretch (the window start to it).
-  const one = calibrate("Claude_X", "seven_day", [{ at: START + DAY, usedPct: 10, resetsAt: START + 7 * DAY }], [{ at: START + 2 * MIN, effective: 1e8 }]);
-  assert.equal(one.stretches, 1);
-  assert.ok(one.factor !== null);
-  assert.equal(one.low, null, "a quartile of one value is not a spread");
-  assert.equal(one.high, null);
-  const stats = { by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [], untagged: { effective: 0, of: 0 } };
-  const text = renderWindow(stats, one);
-  assert.match(text, /no spread \(1 stretch\)/);
-  assert.doesNotMatch(text, /quartiles/);
-  assert.doesNotMatch(text, /\d \(\d[\d.]* to /, "no bracket of equal numbers");
-  // Two stretches do have one.
-  const two = calibrate("Claude_X", "seven_day", [{ at: START + DAY, usedPct: 10, resetsAt: START + 7 * DAY }, { at: START + 2 * DAY, usedPct: 25, resetsAt: START + 7 * DAY }], [{ at: START + 2 * MIN, effective: 1e8 }, { at: START + DAY + 2 * MIN, effective: 1e8 }]);
-  assert.equal(two.stretches, 2);
-  assert.ok(two.low !== null && two.high !== null);
+test("a window with another price per point keeps its own: no factor of one stretch reaches another", () => {
+  // 10 points for 1 unit, then 10 points for 9 units.
+  const got = (from: number, to: number) => share(readings([0, 10, 20]), [{ at: START + 30 * MIN, effective: 1 }, { at: START + 90 * MIN, effective: 9 }], from, to).points;
+  near(got(START, START + HOUR), 10);
+  near(got(START + HOUR, START + 2 * HOUR), 10);
 });
 
-test("a reset (the percentage falls) starts a new period and is never fitted", () => {
-  const factor = 4e-8;
-  const a = world(factor, 2, 3, START + 2 * DAY);
-  const next = world(factor, 2, 4, START + 9 * DAY).points.map((p) => ({ ...p, at: p.at + 2 * DAY }));
-  const nextUsage = world(factor, 2, 4, START + 9 * DAY).usage.map((u) => ({ ...u, at: u.at + 2 * DAY }));
-  const both = calibrate("Claude_X", "five_hour", [...a.points, ...next], [...a.usage, ...nextUsage]);
-  assert.ok(both.factor !== null && Math.abs(both.factor / factor - 1) < 0.05);
-  assert.ok(both.excluded.fell <= 1);
+test("a fall of 1 point is rounding: no new window, and climbing back gains nothing", () => {
+  // The falls the real snapshots hold: 81, 80, 82, 81, 83, 82, 84, 83, 84.
+  const got = share(readings([81, 80, 82, 81, 83, 82, 84, 83, 84]), hourly(9));
+  near(got.points, 3);
+  assert.equal(got.windows, 1);
+  assert.deepEqual(stretchesOf(readings([81, 80, 82]), hourly(3)).map((s) => [s.from, s.to, s.points, s.used]), [[START, START + 2 * HOUR, 1, 2]], "one stretch from 81 to 82");
+  near(share(readings([84, 83, 82, 81, 84]), hourly(5)).points, 0, "a slow drift down is rounding too");
 });
 
-test("the two halves of the data give factors that agree within their spread (the A/A check)", () => {
-  const factor = 4e-8;
-  const w = world(factor, 3, 21, START + 7 * DAY);
-  const mid = START + 1.5 * DAY;
-  const first = calibrate("Claude_X", "five_hour", w.points.filter((p) => p.at < mid), w.usage.filter((u) => u.at < mid));
-  const second = calibrate("Claude_X", "five_hour", w.points.filter((p) => p.at >= mid), w.usage.filter((u) => u.at >= mid));
-  assert.ok(first.factor !== null && second.factor !== null);
-  assert.ok(Math.abs((first.factor as number) / (second.factor as number) - 1) < 0.1, `halves ${first.factor} and ${second.factor}`);
-  assert.ok((first.factor as number) >= (first.low as number) * 0.8 && (second.factor as number) <= (second.high as number) * 1.2);
+test("a fall of more than 1 with the same reset time is an extra reset: a new window from 0", () => {
+  const zero = stretchesOf(readings([70, 71, 0, 1]), hourly(4));
+  assert.deepEqual(zero.map((s) => [s.window, s.from, s.to, s.points]), [[0, START, START + HOUR, 1], [1, START + 2 * HOUR, START + 3 * HOUR, 1]]);
+  // Points already gained at the first reading after it belong to the time since the reading before.
+  const three = stretchesOf(readings([71, 3]), hourly(2));
+  assert.deepEqual(three.map((s) => [s.window, s.from, s.to, s.points]), [[1, START, START + HOUR, 3]]);
+  assert.equal(stretchesOf(readings([10, 8]), hourly(2)).at(-1)?.window, 1, "a fall of 2 counts");
 });
 
-test("from the database: usage of the provider's own models only, a scoped window's models, and the weekly window picked for braid stats", () => {
+test("a later reset time starts a window a week before it; the end of the old one can't be shared out", () => {
+  const points = [...readings([95, 96], RESET, RESET - 3 * HOUR), ...readings([1, 2], RESET + 7 * DAY, RESET + HOUR)];
+  const usage = [{ at: RESET - 2.5 * HOUR, effective: 1 }, { at: RESET - HOUR, effective: 5 }, { at: RESET + 30 * MIN, effective: 2 }, { at: RESET + 90 * MIN, effective: 2 }, { at: RESET + 3 * HOUR, effective: 7 }];
+  const got = share(points, usage);
+  assert.deepEqual(got, { points: 3, counted: 17, unshared: 12, windows: 2, unseen: 0 }, "5 before the reset, 7 after the newest change");
+  assert.equal(allowance(points, usage).stretches[1]?.from, RESET);
+  // Not even a fall is needed (2 % at the end of a quiet week, 3 % in the next), and a second of jitter is no later reset.
+  assert.deepEqual(stretchesOf([...readings([1, 2]), ...readings([3], RESET + 7 * DAY, RESET + HOUR)], []).map((s) => [s.window, s.points]), [[0, 1], [1, 3]]);
+  assert.deepEqual(stretchesOf(readings([1, 2, 3]).map((p, i) => ({ ...p, resetsAt: RESET + (i % 2) * 1400 })), []).map((s) => s.window), [0, 0]);
+});
+
+test("a snapshot with no reset time stays in its window; a fall there is one new window, not two", () => {
+  const points = [...readings([95, 96]), { at: START + 2 * HOUR, usedPct: 97, resetsAt: null }, { at: START + 3 * HOUR, usedPct: 2, resetsAt: null }, { at: START + 4 * HOUR, usedPct: 3, resetsAt: RESET + 7 * DAY }];
+  assert.deepEqual(stretchesOf(points, []).map((s) => [s.window, s.points]), [[0, 1], [0, 1], [1, 2], [1, 1]]);
+  near(share(readings([4, 5, 6], null), hourly(3)).points, 2, "never a reset time");
+});
+
+test("a range that starts or ends inside a stretch gets its share of the stretch by usage", () => {
+  // One stretch of 8 points over 4 hours of even usage.
+  const points = [readings([10])[0] as Point, { at: START + 4 * HOUR, usedPct: 18, resetsAt: RESET }];
+  near(share(points, hourly(4), START + HOUR).points, 6, "starts inside");
+  near(share(points, hourly(4), START, START + HOUR).points, 2, "ends inside");
+  near(share(points, hourly(4), START + HOUR, START + 2 * HOUR).points, 2, "both");
+  // Usage before the first snapshot has no points, whatever the percentage was by then.
+  assert.deepEqual(share(points, [...hourly(4), { at: START - HOUR, effective: 9 }]), { points: 8, counted: 13, unshared: 9, windows: 1, unseen: 0 });
+});
+
+test("the study's week: 52, then 74 after an extra reset, then 21 make 147 over three windows", () => {
+  const at = (text: string) => Date.parse(`2026-12-${text}:00Z`);
+  const [w1, w2] = [at("24T06:00"), at("31T06:00")];
+  const points: Point[] = ([["17T23:42", 18, w1], ["18T01:47", 19, w1], ["19T09:07", 39, w1], ["20T22:19", 52, w1], ["22T00:12", 71, w1], ["22T01:07", 71, w1], ["22T01:27", 0, w1], ["22T09:07", 6, w1], ["23T23:57", 64, w1], ["24T05:26", 74, w1], ["24T06:04", 0, w2], ["24T14:15", 10, w2], ["25T12:37", 21, w2]] as [string, number, number][]).map(([t, usedPct, resetsAt]) => ({ at: at(t), usedPct, resetsAt }));
+  const from = at("18T01:47");
+  const usage = hourly(24 * 8, at("18T00:00"));
+  const got = (since: number, until: number) => share(points, usage, since, until);
+  near(got(from, at("22T01:07")).points, 52);
+  near(got(at("22T01:27"), at("24T05:27")).points, 74);
+  near(got(at("24T06:00"), at("25T13:30")).points, 21);
+  const week = got(from, at("25T13:30"));
+  near(week.points, 147);
+  assert.equal(week.windows, 3);
+});
+
+test("only the provider's own models count, and a scoped window's own; the week's window is the one read", () => {
   assert.equal(countsFor("Claude_X", "seven_day", "claude-opus-5-5"), true);
   assert.equal(countsFor("Claude_X", "seven_day", "gpt-6.2-sol"), false);
   assert.equal(countsFor("Claude_X", "seven_day_fable", "claude-opus-5-5"), false);
   assert.equal(countsFor("Claude_X", "seven_day_fable", "claude-fable-5-2"), true);
-  assert.equal(countsFor("cursor", "autoPercentUsed", "grok-4.6"), false, "a provider calibration has no family for is not guessed");
+  assert.equal(countsFor("cursor", "autoPercentUsed", "grok-4.6"), false, "a provider with no known family is not guessed");
   const db = openTrace(join(scratch, "cal.sqlite"));
   open.push(db);
-  const w = world(4e-8, 3, 5, START + 7 * DAY);
-  const call = db.prepare("INSERT INTO calls (id, source, granularity, model, at, input) VALUES (?, 'claude', 'call', ?, ?, ?)");
-  w.usage.forEach((u, i) => call.run(`c${i}`, "claude-sonnet-5-5", u.at, u.effective)); // Sonnet input weighs 1: effective = tokens
-  call.run("other", "gpt-6.2-sol", START + DAY, 9e9); // another provider's usage never counts toward Claude's window
+  assert.equal(cal.weeklyAllowance(db), null);
   const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, ?, ?, ?, ?)");
-  for (const p of w.points) {
+  for (const p of readings([1, 3])) {
+    lim.run(p.at, "codex", "primary", 50, p.resetsAt);
+    lim.run(p.at, "Claude_X", "seven_day_fable", 9, p.resetsAt);
     lim.run(p.at, "Claude_X", "seven_day", p.usedPct, p.resetsAt);
-    lim.run(p.at, "codex", "primary", 1, p.resetsAt);
   }
-  const list = calibrateAll(db);
-  const claude = claudeWeekly(list);
-  assert.ok(claude !== null && claude.window === "seven_day");
-  assert.ok(claude.factor !== null && Math.abs(claude.factor / 4e-8 - 1) < 0.05, `factor ${claude.factor}`);
-  // braid stats --window prints the share with its spread and the number of stretches; with no factor it says why.
-  const text = renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [], untagged: { effective: 0, of: 0 } }, claude);
-  assert.match(text, /% of weekly window/);
-  assert.match(text, /stretches between/);
-  assert.match(renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 0, effective: 0, rows: [], unpriced: [], untagged: { effective: 0, of: 0 } }, null), /No share of the weekly window yet/);
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, model, at, input) VALUES (?, 'claude', 'call', ?, ?, ?)");
+  call.run("mine", MODEL, START + MIN, 100);
+  call.run("other", "gpt-6.2-sol", START + MIN, 9e9);
+  assert.deepEqual(cal.weeklyAllowance(db), { provider: "Claude_X", window: "seven_day", snapshots: 2, stretches: [{ from: START, to: START + HOUR, window: 0, points: 2, used: 100 }] });
 });
 
-test("the printed factor lies inside its spread even when the pooled ratio does not", () => {
-  const DAYS = 86_400_000;
-  const reset = 100 * DAYS;
-  // Five stretches [percent gained, effective usage seen]: a short, steep one drags the pooled ratio (0.00344) above its own weighted upper quartile (0.00141).
-  const stretches = [[6, 123], [3, 5726], [5, 3340], [14, 26], [4, 100]] as const;
-  const points = [{ at: reset - 7 * DAYS + 1000, usedPct: 0, resetsAt: reset }];
-  const usage: { at: number; effective: number }[] = [];
-  let used = 0;
-  stretches.forEach(([gained, effective], i) => {
-    used += gained;
-    points.push({ at: reset - (6 - i) * DAYS, usedPct: used, resetsAt: reset });
-    usage.push({ at: reset - (6.5 - i) * DAYS, effective });
-  });
-  const c = calibrate("Claude_X", "seven_day", points, usage) as Cal;
-  assert.ok(c.factor !== null && c.low !== null && c.high !== null);
-  assert.ok(c.low <= c.factor && c.factor <= c.high, `${c.low} <= ${c.factor} <= ${c.high}`);
+test("the page, braid stats --window and the comparison give the same points", () => {
+  const home = join(scratch, "agree");
+  mkdirSync(home, { recursive: true });
+  const path = join(home, "trace.sqlite");
+  const db = openTrace(path);
+  const local = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+  const now = new Date(2026, 11, 14, 12);
+  const thread = db.prepare("INSERT INTO threads (thread, project, programme, role, tied, first_seen, last_seen) VALUES (?, 'web', ?, 'worker', 'launch', 1, 1)");
+  thread.run("a", "prog-a");
+  thread.run("b", "prog-b");
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, project, model, at, input) VALUES (?, 'claude', 'call', 's', ?, 'web', ?, ?, ?)");
+  const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'Claude_X', 'seven_day', ?, ?)");
+  // From the 1st to the 13th, a snapshot at 01:00 and 23:00: 20 points a day, an extra reset every third night. One day's usage is three to one.
+  for (let d = 1, pct = 0; d <= 13; d++, pct = d % 3 === 1 ? 0 : pct) {
+    lim.run(local(d, 1), pct, local(30, 1));
+    pct += 20;
+    lim.run(local(d, 23), pct, local(30, 1));
+    call.run(`a${d}`, "a", MODEL, local(d, 10), 300 * d);
+    call.run(`b${d}`, "b", d === 9 ? "gpt-6.2-sol" : MODEL, local(d, 11), 100 * d);
+  }
+  db.close();
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const stats = (args: string[]) => statsCommand(args, { home, now, items: { facts: [] } });
+  const facts = { items: [], itemsNote: "" };
+  stats(["baseline", "save", "week", "--since", "2026-12-01", "--until", "2026-12-06"]);
+  for (const [programme, points] of [["prog-a", 15 * 5 + 20], ["prog-b", 5 * 5], ["all", 120]] as const) {
+    const scope = programme === "all" ? [] : ["--programme", programme];
+    // The page's 7 days are the 8th to the 14th; the 14th has no usage yet.
+    const tile = metricsView(programme, 7, home, now, { facts })["tiles"].find((t: { id: string }) => t.id === "usage") as { value: string; detail: string };
+    assert.equal(tile.value, points.toFixed(1));
+    assert.match(tile.detail, /^points of the weekly allowance, over 3 windows · /);
+    const range = ["--since", "2026-12-08", "--until", "2026-12-14"];
+    const text = stats(["--window", ...range, ...scope]).stdout;
+    assert.match(text, new RegExp(`^${points.toFixed(1)} points of the weekly allowance, over 3 windows: `, "m"));
+    assert.doesNotMatch(text, /one factor/);
+    const json = JSON.parse(stats(["--window", ...range, ...scope, "--by", "day", "--json"]).stdout) as { points: number; rows: { key: string; points: number }[]; window: object };
+    near(json.points, points);
+    assert.deepEqual(json.window, { provider: "Claude_X", window: "seven_day", snapshots: 26, windows: 3, unseen: 0 });
+    const c = JSON.parse(stats(["compare", "week", "--since", "2026-12-08", "--until", "2026-12-13", ...scope, "--json"]).stdout) as { usageUnit: string; metrics: { id: string; unit: string; after: { daily: { day: string; value: number }[] } }[] };
+    assert.equal(c.usageUnit, "points of the weekly allowance");
+    const usage = c.metrics.find((m) => m.id === "usage");
+    assert.equal(usage?.unit, "points");
+    usage?.after.daily.forEach((d) => near(d.value, json.rows.find((r) => r.key === d.day)?.points ?? 0, `${programme} ${d.day}`));
+    assert.equal(c.metrics.find((m) => m.id === "strand")?.unit, "usage", "a strand spans stretches: effective units");
+  }
+  // A range before the first snapshot has no points: units, never 0 points, and the comparison takes units for both sides.
+  assert.match(stats(["--window", "--since", "2026-11-01", "--until", "2026-11-02"]).stdout, /No points of the weekly allowance: /);
+  stats(["baseline", "save", "early", "--since", "2026-11-01", "--until", "2026-11-06"]);
+  assert.equal((JSON.parse(stats(["compare", "early", "--since", "2026-12-08", "--until", "2026-12-13", "--json"]).stdout) as { usageUnit: string }).usageUnit, "effective usage");
+});
+
+/** A home with one worker's calls and Claude snapshots, by local day of December 2026 and hour. */
+function homeWith(name: string, calls: [day: number, input: number][], limits: [day: number, hour: number, pct: number][]): (args: string[]) => string {
+  const home = join(scratch, name);
+  mkdirSync(home, { recursive: true });
+  const path = join(home, "trace.sqlite");
+  const db = openTrace(path);
+  db.prepare("INSERT INTO threads (thread, project, programme, role, tied, first_seen, last_seen) VALUES ('a', 'web', 'prog-a', 'worker', 'launch', 1, 1)").run();
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, project, model, at, input) VALUES (?, 'claude', 'call', 's', 'a', 'web', ?, ?, ?)");
+  calls.forEach(([d, input], i) => call.run(`c${i}`, MODEL, new Date(2026, 11, d, 10).getTime(), input));
+  const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'Claude_X', 'seven_day', ?, ?)");
+  limits.forEach(([d, h, pct]) => lim.run(new Date(2026, 11, d, h).getTime(), pct, new Date(2026, 11, 30).getTime()));
+  db.close();
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  return (args) => statsCommand(args, { home, now: new Date(2026, 11, 20, 12), items: { facts: [] } }).stdout;
+}
+
+test("braid stats --window says what could not be shared out, and nothing when all was", () => {
+  const range = ["--window", "--since", "2026-12-01", "--until", "2026-12-07"];
+  // The 1st is before the first snapshot; the 3rd gained 2 points with no usage.
+  const some = homeWith("said", [[1, 5000], [2, 95_000]], [[2, 9, 10], [2, 11, 14], [3, 11, 16]])(range);
+  assert.match(some, /^4\.00 points of the weekly allowance: /m);
+  assert.match(some, /^Not shared out: 2\.00 points gained while no usage was seen on this computer; 5\.0k of the usage above, from before the first snapshot or after a window's newest change\.$/m);
+  assert.doesNotMatch(homeWith("whole", [[2, 95_000]], [[2, 9, 10], [2, 11, 14]])(range), /Not shared out/);
+});
+
+test("the comparison is in points only when both periods are covered, and its caveat says what they leave out or why not", () => {
+  type Result = { usageUnit: string; caveats: string[]; metrics: { id: string; verdict: string; before: { n: number } }[] };
+  const compared = (name: string, first: number, uncovered = 100): Result => {
+    // Usage halves from the 8th on. Snapshots cover every day from `first`; the 1st used `uncovered`.
+    const days = Array.from({ length: 14 }, (_, i) => i + 1);
+    const run = homeWith(name, days.map((d) => [d, d === 1 ? uncovered : d < 8 ? 1000 : 500]), days.filter((d) => d >= first).flatMap((d): [number, number, number][] => [[d, 9, 2 * d], [d, 11, 2 * d + (d < 8 ? 2 : 1)]]));
+    run(["baseline", "save", "b", "--since", "2026-12-01", "--until", "2026-12-07"]);
+    return JSON.parse(run(["compare", "b", "--since", "2026-12-08", "--until", "2026-12-14", "--json"])) as Result;
+  };
+  const usage = (r: Result) => r.metrics.find((m) => m.id === "usage") as Result["metrics"][number];
+  // One small day of the baseline is before the first snapshot: points, and the caveat says how much they leave out.
+  const small = compared("small", 2);
+  assert.equal(small.usageUnit, "points of the weekly allowance");
+  assert.ok(small.caveats.some((c) => c.startsWith("the baseline's points leave out 1.6% of its usage, which could not be shared out")), small.caveats.join(" | "));
+  assert.equal(usage(small).before.n, 6);
+  // Most of the baseline is before it: in points 2 days would have a figure ("can't decide"); effective usage has all 7 and decides.
+  const most = compared("most", 6, 1000);
+  assert.equal(most.usageUnit, "effective usage");
+  assert.ok(most.caveats.includes("usage per day is in effective usage, not in points of the weekly allowance: 28% of the baseline's usage has points, and both periods need 90%"), most.caveats.join(" | "));
+  assert.equal(usage(most).before.n, 7);
+  assert.equal(usage(most).verdict, "better");
+});
+
+test("a Claude instance that was renamed or taken over: its snapshots count until the next one's, and no point comes from the change", () => {
+  const db = openTrace(join(scratch, "rename.sqlite"));
+  open.push(db);
+  const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, ?, 'seven_day', ?, ?)");
+  const put = (provider: string, points: Point[]) => points.forEach((p) => lim.run(p.at, provider, p.usedPct, p.resetsAt));
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, model, at, input) VALUES (?, 'claude', 'call', ?, ?, 100)");
+  for (let h = 0; h < 80; h++) {
+    call.run(`h${h}`, MODEL, START + h * HOUR + 30 * MIN);
+  }
+  const cuts = () => { const a = cal.weeklyAllowance(db) as Allowance; return [a.provider, a.snapshots, a.stretches.map((s) => [(s.from - START) / HOUR, (s.to - START) / HOUR, s.window, s.points, s.used])]; };
+  put("Claude_Old", readings([10, 12]));
+  // Renamed: the same reset time, so the same window; 12 to 40 across the gap is no gain.
+  put("Claude_New", readings([40, 41], RESET, START + 50 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_New", 4, [[0, 1, 0, 2, 100], [50, 51, 0, 1, 100]]]);
+  // A third one with another reset time (another account) is another window.
+  put("Claude_Third", readings([70, 73], RESET + 3 * DAY, START + 78 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_Third", 6, [[0, 1, 0, 2, 100], [50, 51, 0, 1, 100], [78, 79, 1, 3, 100]]]);
+  // Two in use at once: the one in use longest counts, whichever was read last, and the other adds nothing.
+  put("Claude_Old", readings([20, 25], RESET, START + 78.5 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_Old", 4, [[0, 1, 0, 2, 100], [1, 78.5, 0, 8, 7800], [78.5, 79.5, 0, 5, 100]].map((x) => x)]);
 });

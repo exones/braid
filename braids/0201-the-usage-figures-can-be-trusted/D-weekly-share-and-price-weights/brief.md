@@ -53,6 +53,13 @@ Expected size: about 450 lines in 9 files, half of it tests.
 - Nothing in the repository, the PR or a request names another project, its client, its programmes, a local path or a host: "another project", "programme X".
 - **The real trace database is read-only for you.** Any command of your build that opens it for writing migrates it, and the installed braid then refuses it as newer; almost every braid command does, because it records an event. Run your build only with `HOME` and `USERPROFILE` pointing at a scratch folder. For a trial, copy the database there with one `VACUUM INTO` over a read-only connection, and delete the copy at the end.
 
+## Plan
+
+1. `src/trace/calibrate.ts`: `stretchesOf` cuts the snapshots of the Claude weekly window into stretches with their points and usage; `partOf` gives one call's points, `shareOf` sums them. The factor over all history, its quartiles and the calibration of windows nobody reads go.
+2. The page's tile, `braid stats --window` and the comparison read these; the comparison uses points only when both periods have some.
+3. `src/trace/db.ts`: schema 5 inserts the table's rows, and leaves a row that is there.
+4. Tests, docs, then the figures and the speed on a copy.
+
 ## Out of scope
 
 - Why a point has cost nearly twice the units since 22 December.
@@ -65,19 +72,19 @@ Each needs a test: a database at every earlier schema version opens and gets the
 
 ## Completion
 
-- [ ] For the study's seven days the whole computer's usage gives 147 points over three windows, not 176
+- [x] For the study's seven days the whole computer's usage gives 147 points over three windows, not 176
   Proof: a test on that week's percentages alone (times and percents, no names): 52, then 74 after the extra reset, then 21. And on a copy of the real database: 147 ± 2, with the programmes, "no programme" and what can't be shared out adding up to it. The old way gives 176.
-- [ ] A 1-point fall changes nothing, and a real fall starts a window
+- [x] A 1-point fall changes nothing, and a real fall starts a window
   Proof: tests with the falls the braid brief names.
-- [ ] The page, `braid stats --window` and the comparison agree
+- [x] The page, `braid stats --window` and the comparison agree
   Proof: one test that reads all three; pictures of the tile in the PR.
-- [ ] Calls are weighed with the table's prices, in new and existing databases, and no old row changed
+- [x] Calls are weighed with the table's prices, in new and existing databases, and no old row changed
   Proof: tests per model and date, and the migration's tests. On the copy: usage per role before and after with the new weights, and the ratio, which the study expects to move from 0.72 to about 0.67 for the other project's main programme.
-- [ ] `sources.md` in the item folder names both pages with their dates, and report.md cites them
+- [x] `sources.md` in the item folder names both pages with their dates, and report.md cites them
   Proof: the file in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
