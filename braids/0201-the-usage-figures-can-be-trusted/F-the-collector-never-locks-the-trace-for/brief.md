@@ -2,7 +2,7 @@
 id: '0201/F'
 title: "The collector never locks the trace for seconds"
 status: Planned
-labels: ["kind:story", "tier:M"]
+labels: ["kind:story", "tier:M", "experiment"]
 dependencies: ['0201/B']
 order: 25
 ---
