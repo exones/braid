@@ -48,7 +48,7 @@ Expected size: about 450 lines in 9 files, half of it tests.
 - The first stored call is of 2026-11-03, later than every price change here but the launches of the models themselves; the earlier Sonnet 5.5 row is there for the record.
 - The subscription's own weights are unknown: weights between 0.05 and 0.2 for a cache read fit the percentage about equally well. List prices are the unit, and the docs say it is not the subscription's.
 - A model with no row keeps today's default weights and is listed as unpriced.
-- The next schema number after 0135's.
+- The next schema number: 5, since 0135's 4 is in `main` (#808); look at `main` again before writing it.
 - 0135's pace doesn't use the calibration or the prices (checked in the code); look again and say so in the report.
 - Nothing in the repository, the PR or a request names another project, its client, its programmes, a local path or a host: "another project", "programme X".
 - **The real trace database is read-only for you.** Any command of your build that opens it for writing migrates it, and the installed braid then refuses it as newer; almost every braid command does, because it records an event. Run your build only with `HOME` and `USERPROFILE` pointing at a scratch folder. For a trial, copy the database there with one `VACUUM INTO` over a read-only connection, and delete the copy at the end.

@@ -1,7 +1,7 @@
 ---
 id: '0201'
 title: "The usage figures can be trusted"
-status: Planned
+status: Working
 labels: ["kind:goal"]
 dependencies: []
 related: ['0135', '0200', '0132', '0140', '0141']
@@ -33,7 +33,7 @@ Found while planning, the same kind of fault as 2: the recorded events (holds, C
 
 ## Order
 
-A first: it gives every thread and event its project and programme. Then B, C, D, and E for the docs. B, C and D share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. The braid starts after 0135 and 0200 are in `main`; merge `main` into the braid branch first.
+A first: it gives every thread and event its project and programme. Then B, C, D, and E for the docs. B, C and D share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. 0200 (A programme's hold shows on its card, not above the board) and the part of 0135 (Work at the pace of the usage) that changes the trace database (#808, schema 4) are in `main`, checked at 496f810b on 2026-12-26. What 0135 still builds is in `src/pace/`, the queue commands and the lanes, not in `src/trace/`. `web/src/App.tsx`, `docs/board.md` and `docs/decisions.md` are still shared with it, and `docs/board.md` with 0202 (The question stands above its context, #816): whoever reaches `main` second merges `main` first.
 
 ## After the merge into `main`
 
@@ -46,8 +46,8 @@ The coordinator does this with the PM, not a worker, because an older collector 
 - The PM, 2026-12-25: few strands, the tags and the ratio first; stored tags are corrected on a copy first, and a backup is made before the real database; a visible change of the page is small, so pictures in the PR stand in for mockups.
 - Beside the ratio the page shows usage by role and usage per merged strand: the ratio alone also improves when workers waste more.
 - Stored data keeps loading. No support for an older braid reading a newer database.
-- Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): it changes `src/trace/db.ts` (schema 4) and `web/src/App.tsx`. It merges first; 0201/D takes the next schema number.
-- Related to 0200 (A programme's hold shows on its card, not above the board, on `braid/0200-a-programme-s-hold-shows-on-its-card-not`): it changes `web/src/App.tsx` and `docs/board.md`. It merges first; no shared rule.
+- Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): its schema 4 in `src/trace/db.ts` is in `main` (#808), so 0201/D takes 5 unless `main` moved again. Still shared: see Order.
+- Related to 0200 (A programme's hold shows on its card, not above the board, on `braid/0200-a-programme-s-hold-shows-on-its-card-not`): in `main` (#812); no shared rule.
 - Related to 0132, 0140 and 0141, all in `main`: they built the trace, the metrics, the page and its speed. 0141's rules stay: no request waits for `git` or `gh`, and the page's reads stay as fast as now.
 
 ## Out of scope
@@ -71,3 +71,5 @@ The coordinator does this with the PM, not a worker, because an older collector 
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+Trial until 2027-01-01 (the PM's go, 2026-12-26), "Decide inside your braid": the coordinator decides alone, and logs as `Decided:`, what concerns only this braid's own files, is easily undone, and leaves the goal and every Completion box as strong as they are (a strand's size without new scope, order and split of strands, a small fix strand, inner shape, an equally good proof). Everything else goes to the PM as before: stored data, security, anything outside the braid, formats and commands others use, two fix rounds without success, and every question for the user.
