@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0202 and 0135/M (a story keeps its ticket 2 hours) run; then 0135/K, then 0201"
+next: "The user: merge 0202 (#816). 0135/K draws its picture for the user; then 0135/E, the final PR, 0201"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1437,3 +1437,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 01:08: the user on calm-muffin-1bk0: "A. Add the three fields" (since, why and back in the pace file). The coordinator has the answer too; 0135/M goes on with its second half.
 - 2026-12-26 01:09: the user: "Snooze options don't work on the phone. I press and nothing happens: even UI wize it's no visual behavior". The board's log: the snooze arrived and was saved, after 8.5 s; meanwhile the sheet shows nothing (web/src/Snooze.tsx only disables its rows). Added to the running 0202 as a small extra: "Snoozing…" at once, a pressed state on touch. The wait itself goes with 0204 (Board clicks are instant and never lost): tell its coordinator these 8.5 s, and 3.7 s for an answer the same minute.
 - 2026-12-26 02:27: 0202 (The question stands above its context, easy to read), PR #816 at 40b95ef1, is ready: CI green on both systems, two reviews with nothing blocking, not checked live (fast lane). fancy-kettle-3bqv forwarded, recommended A; the user's merge, one sentence each in the braid and braid-pm skills. Its place is free, and nothing of this programme can take it: 0135/K and 0201 wait for 0135/M; it stays for the release programme from 04:50 and the performance programme at 12:00Z. For 0204: leftover 4n63 (closing the snooze sheet while it saves hides a failed save). main at 496f810b: First run green after the rerun.
+- 2026-12-26 02:39: 0135/M (What holds a place once launches wait) is in the braid's branch (#817 at 8ff4ffc0), only measuring still. lazy-parrot-4fjb: A, 0135/K (One order over Working and Queued) starts on the free place (no agent runs on either computer). Its worker first draws the user's two notes (r2xo, y3hz) and stops; the picture goes to the user.
