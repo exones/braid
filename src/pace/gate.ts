@@ -42,6 +42,8 @@ export interface Ask {
   readonly finished?: ReadonlySet<string>;
   /** Items the asker knows aren't started: a place counted under one is the one its braid keeps between two strands (0135/K). */
   readonly unstarted?: ReadonlySet<string>;
+  /** A relaunch while the braid stands in the line (0135/P): a place's turn is for what waits there, so it stays. */
+  readonly fromLine?: true;
 }
 
 export interface Counted {
@@ -191,7 +193,7 @@ export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o:
     }
     const mine = (t: Turn): boolean => t.project === ask.project && t.programme === ask.programme;
     // The braid's own turn ends, or else the one its programme was offered.
-    const used = s.turns.find((t) => mine(t) && t.braid === braidOf(ask.item)) ?? s.turns.find((t) => mine(t) && t.state !== "taken");
+    const used = ask.fromLine === true ? undefined : s.turns.find((t) => mine(t) && t.braid === braidOf(ask.item)) ?? s.turns.find((t) => mine(t) && t.state !== "taken");
     turn = used;
     const place = { project: ask.project, id: ask.item };
     // The braid's places nobody works in become this launch's, so it never holds two for one.
