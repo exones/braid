@@ -19,6 +19,7 @@ Expected size: about 600 lines in 10 files.
 - 0204/A's report: the list in `/api/all`, the new actions.
 - `web/src/sends.ts`, `src/board/sends.ts`: today's list in the browser. `SendNotices` in `web/src/Close.tsx`: the line at the bottom of the window.
 - `web/src/Questions.tsx`, `web/src/QuestionControls.tsx`, `web/src/Snooze.tsx`.
+- `web/src/waits.ts`, `src/board/tap.ts` and `docs/board.md`, "On a phone: taking a tap back" (0208): what happens before a click is sent.
 - `src/notify/`, `src/board/notices.ts` and `docs/board.md`, "Notifications".
 
 ## Change
@@ -26,6 +27,8 @@ Expected size: about 600 lines in 10 files.
 - **The line:** "Outgoing: 2" at the bottom left, a bar at the bottom on a phone. It is there only while the list has something, turns red when an entry fails, and opens the list. It takes the place of today's line at the bottom of the window.
 - **The list:** what was clicked, when, the four steps, the error in words with the next try, Retry now, and Take back while the click is only saved.
 - **After a click** the question leaves and the next one opens at once; a snoozed one goes to Snoozed. "Sending…" and "still sending" go.
+- **On the phone** 0208's card with the 5 seconds and its Take back comes first; the question leaves when that wait ends. While a tap waits, no other card opens by itself and the Outgoing bar is hidden, so it never covers Take back. A question that leaves moves the ones below it: taps right after stay ignored, as today.
+- **A page being hidden** puts the click in the browser's own store before it sends, because no reply may come back; the store is cleared when the board confirms it.
 - **Came back:** the card at the top of its group with the reason, the answer kept and marked, and "Send again". Somebody else was first: who, what and when, with "Keep theirs" and "Change it to mine" (0194's change, with its facts first).
 - **The board doesn't answer:** the click stays in the browser under its id and is sent again when the board answers, for ten minutes; after that it asks before it sends. A board that was started anew refuses an old tab's token: the page says so and keeps the click.
 - **The snooze sheet** closes at the click. A failed save comes back on the question, so closing the sheet hides nothing (leftover 2026-12-26-4n63).
@@ -37,6 +40,7 @@ Expected size: about 600 lines in 10 files.
 
 - The page's look: the mockups, approved with the plan. A change to them goes to the coordinator first.
 - The user, 2026-12-26 (happy-violin-6md8), on the push: A, after ten minutes ("Missed the button, I meant A", correcting B).
+- **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 - Errors are in plain words; what git said goes to the board's log.
 
 ## Out of scope
@@ -49,6 +53,8 @@ Expected size: about 600 lines in 10 files.
   Proof: screenshots from the demo beside the mockups, in the PR.
 - [ ] After a click the question is gone and the next one open before the record is written, also in a second tab
   Proof: a page test with a record write that never ends; it fails on `main`.
+- [ ] On the phone nothing covers or shortens 0208's Take back, and a click sent by a hidden page is not lost
+  Proof: 0208's tests (`test/board-tap.test.ts`) still pass, with new ones for the hidden bar and for a page hidden while the board is away: the click is sent once when the page is open again.
 - [ ] A failed save shows on the question after the snooze sheet was closed
   Proof: a test that closes the sheet, then lets the save fail; it fails on `main` (leftover 2026-12-26-4n63).
 - [ ] A click made while the board is away arrives once

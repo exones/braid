@@ -21,6 +21,7 @@ Expected size: about 800 lines in 12 files, half of them tests.
 - `src/braids/gitbranch.ts`: `writeBranchG` (the push, `unsure`, the commit that stays local) and `ownMessage` (`Braid-Write:`).
 - `src/board/wake.ts`: `startPageWake`, `tellOwed`, the marks. `src/board/snoozetell.ts`.
 - `src/braids/state.ts`: `ensureStateDir`, `locked`, `renameRetry`.
+- `web/src/waits.ts` and `src/board/tap.ts` (0208): the phone's 5 seconds before a click is sent, and `closing`, the send of a page being hidden.
 - `src/commands/board.ts` `/api/all` and `src/board/combined.ts`: what the page reads.
 
 ## Change
@@ -37,8 +38,9 @@ Expected size: about 800 lines in 12 files, half of them tests.
 - **The runner:** one per project, in click order. An entry that fails for a while lets entries of other items pass, never a later one of the same request or programme. The waits between tries are 5 s, 15 s, 1 min, then 5 min. A lock per list, so two boards never work the same one.
 - **Done once:** the record commit of a click carries a line `Braid-Click: <id>` beside `Braid-Write:`. Before a second try the runner looks for that line on the local branch and on `origin`. The event keeps the time of the click.
 - **The push:** a function that pushes what the local `braid-records` has and `origin` lacks, with the rules of `writeBranchG` (never forced; the other side's commits merged in). The runner uses it until the entry's commit is on `origin`.
-- **The actions:** `answer` (with `close` and `change`) and `snooze` check, save and reply `{ ok, saved: <id> }`. The page sends the id with the click, so the same click sent twice is saved once. `facts` stays as it is. New actions: `outgoing-retry { id }`, `outgoing-take-back { id }` (refused once the record write has begun) and `outgoing-close { id }` (a refused one).
-- **What the page reads:** `/api/all` carries the list with each entry's steps. The questions, counts, snoozes and pushes to the phone take a saved click as done, on every open page; a refused or unwritten one (after a minute) counts as open again. One function does it, over the last snapshot.
+- **The actions:** `answer` (with `close` and `change`) and `snooze` check, save and reply `{ ok, saved: <id> }`. The page sends the id with the click, so the same click sent twice is saved once. `facts` stays as it is, and so does the `tap` line in the board's log. A send with `closing` carries the id too; nobody may see its reply. New actions: `outgoing-retry { id }`, `outgoing-take-back { id }` (refused once the record write has begun) and `outgoing-close { id }` (a refused one).
+- **The log:** the board's log gets one line when a click is out and one when it fails or is refused: the action, the request's name and the time since the click, never the text.
+- **What the page reads:** `/api/all` carries the list with each entry's steps. A saved answer also stands under Decided, so a tap still waiting on another page stops with the right reason (`useSettleWaits`) instead of "it was withdrawn". The questions, counts, snoozes and pushes to the phone take a saved click as done, on every open page; a refused or unwritten one (after a minute) counts as open again. One function does it, over the last snapshot.
 - **Until 0204/B:** the page of today shows a saved answer as recorded and a saved snooze as made, and a refusal that comes later as a plain line at the bottom of the window.
 - **An update:** the new version takes the files up as they are. A file it can't read (damaged, or a newer `version`) is kept, shown as failing with its name, and never deleted or guessed at. `braid board service` start and stop, and `scripts/Install-Skills.ps1` through them, wait for the running step at most 10 s.
 - Shared: `writeBranch*` in `src/braids/gitbranch.ts` (every record, inbox and plan write); `answer` and `snooze` in `/api/action/*` (the page); `/api/all`.
@@ -47,6 +49,8 @@ Expected size: about 800 lines in 12 files, half of them tests.
 
 - The user, 2026-12-26 (orange-rocket-gt6v): "A. Yes, deleted once it is out". So: one file per click in `.braid/outgoing/`, deleted once the click is recorded, pushed and told; no history of sent clicks; an update takes the files up and never deletes one it can't read; the `Braid-Click:` line in the record's commits. Another stored field or form is asked first.
 - The text is checked for private details before it is saved, as today before it is recorded. The file stays in `.braid/`, which git ignores.
+- On the phone the click starts when 0208's wait ends. The wait itself isn't saved and doesn't change.
+- **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 - The guard of the actions (the token, the Tailscale owner and header) doesn't change, and the new actions sit behind it.
 
 ## Failure modes
@@ -58,6 +62,7 @@ Each has a regression test:
 - Offline for an hour with five clicks, then online: five events in order, pushed once each.
 - A push cut off so that it may have arrived.
 - Somebody answers on `origin` first; and the same while this computer is offline.
+- The page is hidden during the phone's wait: the click is saved once, also when the page then sends it again.
 - Answer, then a changed answer of the same request, both still outgoing.
 - Two boards on one project.
 - A damaged file, a file of a newer version, a folder that can't be written (then the click is refused at once, in words, and the page keeps the text).

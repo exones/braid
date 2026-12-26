@@ -30,6 +30,7 @@ Expected size: about 350 lines in 8 files.
 ## Already decided
 
 - What may be merged or started, and who does it, doesn't change.
+- **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 
 ## Completion
 

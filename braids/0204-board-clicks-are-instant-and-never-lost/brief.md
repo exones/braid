@@ -1,10 +1,10 @@
 ---
 id: '0204'
 title: "Board clicks are instant and never lost: the git work happens behind them"
-status: Planned
+status: Working
 labels: ["kind:goal", "ui"]
 dependencies: []
-related: ['0097', '0135', '0194', '0202']
+related: ['0097', '0135', '0194', '0202', '0208']
 delivery: epic
 ---
 
@@ -33,7 +33,7 @@ The user clicks on the board and goes on at once. The board does the git work, t
 
 ## What it is built from
 
-No fifth list beside the others. Checked against `main` at 154ae21d:
+No fifth list beside the others. Checked against `main` at 154ae21d, and again at 0d6460a2 before the start:
 
 | Today | After |
 | --- | --- |
@@ -57,7 +57,8 @@ So an entry stores the click, its tries and its last error, and works out how fa
 - Related to 0202 (On the board the question stands above its context), merged: this starts from its cards.
 - Related to 0194 (Answers can be changed, and the board restarts sessions itself), in `main` as far as this needs it: an answer that came second is sent as its change.
 - Related to 0097 (The board never waits on git or t3): its reply before the send (0097/E) and its threads for actions are what this builds on.
-- Related to 0135 (Work at the pace of the usage), running: 0135/K (One order over Working and Queued) changes the line's file, the moves and both lanes. 0204/C starts after 0135/K is in `main`; A and B touch none of it.
+- Related to 0208 (A slipped tap on the phone can be taken back), in `main`: on the phone an answer, Acknowledge or Dismiss waits 5 seconds with Take back in the page. The click is saved when that wait ends, or at once when the page is hidden, so nothing reaches the outgoing list before. The wait, its large Take back and the ignored taps stay as they are. Typed answers and Snooze don't wait.
+- Related to 0135 (Work at the pace of the usage), in `main` with 0135/K and 0135/N: the line's take asks for a free place, a held braid stands dimmed in its line, Working has positions. 0204/C builds on that and waits only for 0204/B. The board's `pace-goes-back` setting writes one local file, no git: it isn't a click for the list.
 - 0205 (The board has no Needs You lane), an outline: it touches the same pages and starts after this braid is in `main`. This braid adds nothing that depends on that lane.
 - 0201 (The usage figures can be trusted), running: the metrics pages; the only shared files are `src/commands/board.ts` and `docs/board.md`, in other parts. Whoever merges second takes in `main`.
 - 0101 (The update story) is before this in the line. The list's rule for an update (0204/A) is written so that 0101 has nothing to add for it.
@@ -65,6 +66,22 @@ So an entry stores the click, its tries and its last error, and works out how fa
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+Two trials until 2027-01-01 (the PM's Go, 2026-12-27):
+
+**Decide inside the braid.** Decide, log it (`Decided:`) and go on. Ask the PM only when it:
+
+- touches another braid, a shared file or a shared machine;
+- changes a format or command others use, or goes against a recorded decision;
+- loosens the goal or a Completion box;
+- can't be undone, or concerns security, lost data or anything sent outside;
+- needs something missing (data, a machine, access, an environment);
+- would mean going around a check that refuses;
+- still fails after three fix rounds.
+
+What only the user can answer (how something should look or behave for them) goes straight to the user, not through the PM.
+
+**Fewer messages.** Message the PM only for: a request; a finding, risk or change that touches another braid, a shared file or a shared machine; a changed plan or next step; the braid done, dropped, stopped or ready for `main`. A merged strand needs none; other news goes into the log. At a strand's start, name in the log the files other braids may change too. Don't answer what asks nothing.
 
 ## Out of scope
 

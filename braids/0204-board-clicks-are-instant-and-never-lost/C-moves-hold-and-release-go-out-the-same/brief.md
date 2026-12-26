@@ -15,7 +15,7 @@ Expected size: about 700 lines in 12 files.
 
 ## Start here
 
-- Start only after 0135/K (One order over Working and Queued) is in `main` and `main` is in the braid branch: it changes the line's file, `src/board/lane-moves.ts` and `web/src/Lanes.tsx`.
+- 0135/K, 0135/J and 0135/N are in: `web/src/Working.tsx` and `src/board/working.ts` (positions and counts), `HeldInLine` in `web/src/Lanes.tsx` (a held braid stands dimmed in its line and can be dragged), `src/commands/queue.ts` (`--take` keeps a free place).
 - [The approved mockups](../mockups/outgoing.png), frame 5, except Merge and Start.
 - `src/board/lane-moves.ts`, `src/board/held-moves.ts`, `src/board/holding.ts` (`holdAction`, `goAction`, `sendGo`), `src/board/action-thread.ts`.
 - `src/braids/planqueue.ts` (`mustPush`), `src/braids/pauses.ts` (`claimOwed`, `settleOwed`, `.braid/hold-delivery.json`).
@@ -27,12 +27,14 @@ Expected size: about 700 lines in 12 files.
 - **Order:** clicks on one programme or its braids go out one after the other. A Release waits for the Hold before it. A Hold passes waiting clicks of other programmes.
 - **The plan's branch** is only written where it can be pushed (`mustPush`): without a network a move stays "saved here" and the card says "going out".
 - **On the page:** the moved card stands in its new lane with a dashed edge until the click is out. Hold shows "Holding: 1 of 3 agents told" until all are; the card isn't shown as held before. Refused: back where it was, with the reason and OK.
+- A moved card has no position of its own in Working until the record has it; a held one keeps its position in the line. The counts ("N at work, M waiting") follow what really runs, not the click.
 - What the page shows comes from one function over the last snapshot (0204/A's), so the counts and the lanes agree.
 - Shared: `laneMoveActions`, `holdAction` and `goAction`; the commands behind them, which don't change.
 
 ## Already decided
 
 - The refusals of today stay. What the last snapshot knows is refused before the save.
+- **Isolation:** a test board or a demo runs with a home of its own (`~/.braid` is never used) and a `trace.json` of its own that names a copy of the database. A copied `trace.json` still names the real one. No `braid board service ...`, no real Scheduled Task, no clipboard.
 - Drop and Close programme stay as they are: they ask about running work first.
 
 ## Failure modes
@@ -43,7 +45,7 @@ Each has a regression test:
 - Hold, then Release, while both are outgoing: the agents end released and hear both in order.
 - Queue at a position, then a drag, then Unqueue, offline.
 - The PM changes the line or releases the hold meanwhile.
-- An order that names a braid which was taken meanwhile.
+- An order that names a braid which was taken meanwhile, by the PM's `braid queue --take` or because a place got free.
 
 ## Out of scope
 
