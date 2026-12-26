@@ -3,7 +3,7 @@ id: '0135/E'
 title: "Docs: Work at the pace of the usage"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0135/A', '0135/B', '0135/C', '0135/J', '0135/D', '0135/K', '0135/M']
+dependencies: ['0135/A', '0135/B', '0135/C', '0135/J', '0135/D', '0135/K', '0135/M', '0135/N']
 order: 50
 ---
 

@@ -48,6 +48,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
 | 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): an item keeps its place for 2 hours after its last work, an answer counts as work, work this computer can't see counts, the board says why an item is paused and when the places are overbooked; before the final PR | story, M | J |
 | 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
+| 0135/N | The page of one order over Working and Queued (new 2026-12-26, split off 0135/K, which keeps the stored order and the commands): positions and dragging in Working, "⇅ Order", the counts, the dimmed held cards; the mockups are approved | story, M, ui | K |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
