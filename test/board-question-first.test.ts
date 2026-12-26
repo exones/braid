@@ -35,7 +35,7 @@ await build({
       resolveId: (id) => (id.endsWith("question-first-entry") ? "\0entry" : null),
       load: (id) =>
         id === "\0entry"
-          ? `export { Opened, QuestionsPanel } from ${JSON.stringify(join(web, "src/Questions.tsx").replaceAll("\\", "/"))}; export { ContextBox } from ${JSON.stringify(join(web, "src/Md.tsx").replaceAll("\\", "/"))}; export { RequestChip, QuestionsContext } from ${JSON.stringify(join(web, "src/RequestChip.tsx").replaceAll("\\", "/"))}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";`
+          ? `export { Opened, QuestionsPanel } from ${JSON.stringify(join(web, "src/Questions.tsx").replaceAll("\\", "/"))}; export { ContextBox } from ${JSON.stringify(join(web, "src/Md.tsx").replaceAll("\\", "/"))}; export { RequestChip, QuestionsContext } from ${JSON.stringify(join(web, "src/RequestChip.tsx").replaceAll("\\", "/"))}; export { MenuBody, BringBackButton } from ${JSON.stringify(join(web, "src/Snooze.tsx").replaceAll("\\", "/"))}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";`
           : null,
     },
   ],
@@ -197,4 +197,18 @@ test("braid ask --about a braid that isn't running says the question is folded, 
   assert.match(ask("--about", "0002"), /\nfolded: braid 0002 is queued, so this question is shown folded under Not active, out of the count; --before-start keeps it in view\n/);
   assert.match(ask("--about", "P1"), /folded: braid 0002 is queued/);
   assert.doesNotMatch(ask("--about", "0002", "--before-start"), /folded/);
+});
+
+test("a snooze being saved says so on the pressed choice, the other rows are disabled, and a refusal gives the choices back", () => {
+  const menu = (sending: string | null, error: string | null = null): string => renderToStaticMarkup(h(app.MenuBody, { sending, error, send: () => {}, label: "Which rule?", kind: "question", close: () => {}, phone: true }));
+  const buttons = (html: string): string[] => html.match(/<button[^>]*>.*?<\/button>/g)?.filter((b) => !b.endsWith(">Cancel</button>")) ?? [];
+  const idle = buttons(menu(null));
+  assert.ok(idle.length === 4 && idle.every((b) => !b.includes("disabled=") && b.includes("active:bg-blue-100")), idle.join());
+  const under = buttons(menu("tomorrow"));
+  assert.deepEqual([under.filter((b) => b.includes("Snoozing…")).length, under.filter((b) => b.includes('disabled=""')).length], [1, 4]);
+  assert.ok(under[0]?.includes("Snoozing…") === true && !under[0].includes("disabled:opacity-50") && under[1]?.includes("disabled:opacity-50") === true, under.join());
+  const refused = menu(null, "not saved");
+  assert.ok(refused.includes("not saved") && !refused.includes('disabled=""'), refused);
+  const back = (sending: string | null): string => renderToStaticMarkup(h(app.BringBackButton, { sending, error: null, send: () => {} }));
+  assert.ok(back(null).includes(">Bring back<") && back("bring-back").includes("Bringing back…") && back("bring-back").includes('disabled=""'));
 });
