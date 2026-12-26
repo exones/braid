@@ -8,7 +8,7 @@ state: running
 hold:
 
 next: "The user: 0201/B stored list (windy-zebra-7ypg), order in Working for 0135/K. 0204 is being planned"
-digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
+digest: "11:06 · 0202 done (#816 in main) · 2 running (0135, 0201), both wait for the user · 7 queued · 0204 being planned · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1453,3 +1453,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 09:10: pace tick ROOM (forecast 73% from 5.5 h) not followed: it has the short-window weakness; the last 24 hours say 99%.
 - 2026-12-26 11:03: braid 154ae21d (0202) installed here, board back on its port. Context-layout news sent to the sfil-v5 and xva-mc-performance PMs, who pass it on; 0135 and 0201 are idle and get it with the user's next answer; 0204's coordinator started during the install and learns it from the command's refusal. Second computer still at ad039cb6: nothing runs there; update it once main's CI is green, at the latest before 0135's final PR is installed.
 - 2026-12-26 11:04: hand-off 2026-12-26T1004Z-limit.md written at the board's request (thread past 3,000 items); the board starts the fresh session.
+- 2026-12-26 11:06: resumed in the same thread from 2026-12-26T1004Z-limit.md. Both requests still open (windy-zebra-7ypg, green-kitten-9wej). #819 (0201/B, The ratio, usage by role and wake cost say what they mean) is green on all 11 checks at df946ef0 and waits only for the first. 0204 is still being planned. Main's CI on 154ae21d still runs. No place is free (the 10:40 tick counts 5 in use of 4), so nothing starts. The moot sign-in reminder (2026-12-27 10:00) is deleted.
