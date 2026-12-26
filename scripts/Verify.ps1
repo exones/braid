@@ -11,6 +11,8 @@
 # workflow's trusted-publishing shape and the other tooling) and the packed-install proof.
 # Root dependencies stay on `npm ci`, which reads .npmrc. The install-policy fixture is a
 # separate project and is not a root dependency.
+# -Full -Part <i>/<n> is one machine's share of -Full (CI splits Windows over three): every part builds and runs every
+# n-th test file; part 1 also runs the docs gate, the typecheck, Pester and the package proof, so each of those runs once.
 # Stops on the first failed native command and returns that exit code.
 # Does not call npm run verify. scripts/Test-Package.ps1 does not call this script.
 # scripts/Test-Pester.ps1 and the suites under test/pester do not call this script.
@@ -22,6 +24,7 @@ param(
   [switch]$List,
   [string[]]$Tests,
   [string]$Base,
+  [string]$Part,
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$Stray
 )
 $ErrorActionPreference = 'Stop'
@@ -66,6 +69,16 @@ if ($explicit.Count) {
     exit 1
   }
 }
+$partIndex = 0
+if ($PSBoundParameters.ContainsKey('Part')) {
+  if (-not $Full -or $Part -notmatch '^([1-9]\d{0,1})/([1-9]\d{0,1})$' -or [int]$Matches[1] -gt [int]$Matches[2]) {
+    Write-Error "-Part needs -Full and <part>/<parts>, for example -Full -Part 2/3; got: $Part"
+    exit 1
+  }
+  $partIndex = [int]$Matches[1]
+}
+# What runs once over all parts: everything but the build and the part's share of the tests.
+$once = $partIndex -le 1
 # Same order as the direct installer: PATH Node.js with bundled npm, then the shared pin.
 . (Join-Path $PSScriptRoot 'Install-NodeToolchain.ps1')
 
@@ -130,8 +143,10 @@ function Invoke-Script {
   Invoke-VerifiedNative -Executable 'pwsh' -Arguments @('-NoProfile', '-File', (Join-Path $repoRoot $Relative))
 }
 
-Write-Host "verify: $(if ($Full) { 'full' } else { 'quick' })"
-Invoke-Script 'docs-gate: tracked Markdown links and tracked text' 'scripts/Test-DocsGate.ps1'
+Write-Host "verify: $(if ($Full) { 'full' } else { 'quick' })$(if ($partIndex) { ", part $Part" })"
+if ($once) {
+  Invoke-Script 'docs-gate: tracked Markdown links and tracked text' 'scripts/Test-DocsGate.ps1'
+}
 
 $selection = $null
 if ($explicit.Count) {
@@ -142,13 +157,18 @@ if ($explicit.Count) {
 if ($null -ne $selection -and $selection.Mode -in 'docs', 'none') {
   exit 0
 }
-Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'typecheck')
+if ($once) {
+  Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'typecheck')
+}
 Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'build')
 # After the build: the installer's suite runs the built braid.
-if ($Full) {
+if ($Full -and $once) {
   Invoke-Script 'pester: PowerShell suites under test/pester' 'scripts/Test-Pester.ps1'
 }
-if ($null -eq $selection -or $selection.Mode -eq 'all') {
+if ($partIndex) {
+  Write-Host "test: shard $Part of every suite under test/"
+  Invoke-VerifiedNative -Executable 'pwsh' -Arguments @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Test-Node.ps1'), "--test-shard=$Part")
+} elseif ($null -eq $selection -or $selection.Mode -eq 'all') {
   Write-Host "test: every suite under test/"
   Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'test')
 } elseif ($selection.Tests.Count) {
@@ -157,7 +177,7 @@ if ($null -eq $selection -or $selection.Mode -eq 'all') {
   # What `npm run test` runs, called directly: a long file list would not fit through npm's shell.
   Invoke-VerifiedNative -Executable 'pwsh' -Arguments (@('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Test-Node.ps1')) + $selection.Tests)
 }
-if ($Full) {
+if ($Full -and $once) {
   Invoke-Script 'package: packed install outside the checkout' 'scripts/Test-Package.ps1'
 }
 exit 0
