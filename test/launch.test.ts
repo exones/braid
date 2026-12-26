@@ -451,24 +451,385 @@ test("braid launch --help prints its help line, and an unreadable brief names it
   assert.doesNotMatch(bad.stderr, /unexpected failure/);
 });
 
-test("with the pace on and no free place (0135/C) a launch prints nothing about it, waits for nothing and writes nothing", async () => {
+// 0135/J: with the pace `on` a worker's launch needs a free place.
+const THREAD = "mcp:launch:coord1234";
+const WORKER = ["0001/B", "--role", "worker", "--thread", THREAD];
+const BRANCH_B = "braid/0001/B-second-one";
+const { projectName } = (await load("../../dist/pace/gate.js")) as { projectName: (root: string, home: string) => string };
+const { recordReview } = (await load("../../dist/braids/reviews.js")) as { recordReview: (root: string, id: string, thread: string, at: string, where: null, role: string) => boolean };
+interface Paced {
+  readonly mode?: string;
+  readonly places?: number | null;
+  readonly taken?: readonly { project: string; id: string }[];
+  readonly takenAt?: string;
+  readonly unread?: readonly string[];
+  readonly lease?: boolean;
+}
+const FULL = [{ project: "shop", id: "0009" }];
+/** A home whose acting board counted these places of claude_ok; by default one place, taken by another project's story. */
+function pacedHome({ mode = "on", places = 1, taken = FULL, takenAt = NOW.toISOString(), unread = [], lease = true }: Paced = {}): string {
+  const h = home();
+  if (lease) {
+    mkdirSync(join(h, "acting"), { recursive: true });
+    writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: process.pid, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
+  }
+  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode, settings: { aimUsed: 95 }, providers: { claude_ok: { places, taken, takenAt, unread } } }));
+  return h;
+}
+const paceText = (h: string) => readFileSync(join(h, "pace.json"), "utf8");
+const claimsOf = (h: string) => ((JSON.parse(paceText(h)) as { providers: Record<string, { claims?: { id: string }[] }> }).providers["claude_ok"]?.claims ?? []).map((c) => c.id);
+const branchB = (root: string) => git(root, "ls-remote", "--heads", "origin", BRANCH_B);
+/** pm/demo on origin with 0001 in its rows and an empty line. */
+function inProgramme(root: string): void {
+  git(root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm", "demo.md"), ["---", "programme: demo", "title: Demo", "goal: g", "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "---", ""].join("\n"));
+  git(root, "add", "pm/demo.md");
+  git(root, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(root, "push", "-q", "origin", "pm/demo");
+  git(root, "switch", "-q", "main");
+}
+
+test("with the pace only measuring or off, a launch with no free place prints nothing about it and writes nothing", async () => {
   const before = project();
-  const plain = await run(before.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], before.opts);
-  const paced = project();
-  const h = home("shadow");
-  mkdirSync(join(h, "acting"), { recursive: true });
-  writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: process.pid, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
-  const file = JSON.stringify({ version: 1, mode: "on", settings: { aimUsed: 95 }, providers: { claude_ok: { places: 1, taken: [{ project: "shop", id: "0009" }], takenAt: NOW.toISOString() } } });
-  writeFileSync(join(h, "pace.json"), file);
-  const opts = { ...paced.opts, home: h };
-  const out = await run(paced.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  const plain = await run(before.root, WORKER, before.opts);
+  for (const mode of ["shadow", "off"]) {
+    const paced = project();
+    const h = pacedHome({ mode });
+    const file = paceText(h);
+    const opts = { ...paced.opts, home: h };
+    const out = await run(paced.root, WORKER, opts);
+    assert.equal(out.code, 0);
+    assert.equal(out.stderr, plain.stderr);
+    // The same input, but for the branch's commit, which each repository has its own of.
+    const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
+    assert.deepEqual(strip(out.json), strip(plain.json));
+    const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/one", worktreePath: "C:/t3/wt-one", pendingRequestCount: 0 } }));
+    const child = await launchCommand(paced.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
+    assert.doesNotMatch(child.stdout + child.stderr, /pace/);
+    assert.equal(paceText(h), file);
+  }
+});
+
+test("without a free place a worker's launch exits 4: no branch, no start recorded, pace.json as it was, the braid in its programme's line", async () => {
+  const { root, opts } = project();
+  inProgramme(root);
+  const h = pacedHome();
+  const file = paceText(h);
+  const out = await run(root, WORKER, { ...opts, home: h, gh: () => ok([]) });
+  assert.deepEqual([out.code, out.stdout], [4, ""]);
+  assert.equal(out.stderr, "no free place on claude_ok: 1 allowed, 1 taken (shop 0009). Nothing launched.\n0001 waits in its programme's line; its PM is told when a place is free.\n");
+  assert.equal(branchB(root), "", "no branch");
+  assert.equal(events(root).length, 0, "no start recorded");
+  assert.equal(paceText(h), file);
+  git(root, "fetch", "-q", "origin");
+  assert.match(git(root, "show", "origin/pm/demo:pm/demo.md"), /queue:\n {2}- 0001 /);
+  assert.match(git(root, "log", "-1", "--format=%s", "origin/pm/demo"), /queue 0001 at 1: a free place \(by the coordinator\)$/);
+});
+
+test("a refused braid outside every programme is told that nobody will tell it; --over-places launches it and takes a place", async () => {
+  const { root, opts } = project();
+  const h = pacedHome();
+  const o = { ...opts, home: h, gh: () => ok([]) };
+  const refused = await run(root, WORKER, o);
+  assert.equal(refused.code, 4);
+  assert.match(refused.stderr, /0001 is in no line, so nobody is told when a place is free: launch it again later, or with --over-places/);
+  assert.equal(branchB(root), "");
+  const out = await run(root, [...WORKER, "--over-places"], o);
   assert.equal(out.code, 0);
-  assert.equal(out.stderr, plain.stderr);
-  // The same input, but for the branch's commit, which each repository has its own of.
-  const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
-  assert.deepEqual(strip(out.json), strip(plain.json));
-  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/one", worktreePath: "C:/t3/wt-one", pendingRequestCount: 0 } }));
-  const child = await launchCommand(paced.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
-  assert.doesNotMatch(child.stdout + child.stderr, /pace/);
-  assert.equal(readFileSync(join(h, "pace.json"), "utf8"), file);
+  assert.match(out.stderr, /1 allowed, 1 taken \(shop 0009\); launched all the same \(--over-places\)/);
+  assert.deepEqual(claimsOf(h), ["0001/B"]);
+  await assert.rejects(run(root, ["0001/B", "--role", "research", "--question", "q", "--over-places"], o), /--over-places goes with --role worker/);
+});
+
+test("a free place is taken at the launch, and let go when the branch can't be made", async () => {
+  const { root, opts } = project();
+  const h = pacedHome({ places: 2 });
+  const out = await run(root, WORKER, { ...opts, home: h });
+  assert.deepEqual([out.code, out.stderr, claimsOf(h)], [0, "", ["0001/B"]]);
+  const broken = project();
+  const h2 = pacedHome({ places: 2 });
+  git(broken.root, "remote", "set-url", "--push", "origin", join(homes, "no-such.git"));
+  await assert.rejects(run(broken.root, WORKER, { ...broken.opts, home: h2 }), /can't push/);
+  assert.deepEqual(claimsOf(h2), []);
+});
+
+test("with every place taken, a review, a research and a relaunch of an item that had a worker go ahead", async () => {
+  const { root, opts } = project();
+  const h = pacedHome();
+  const file = paceText(h);
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: BRANCH_B, headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  for (const args of [["--role", "review", "--pr", "7"], ["--role", "research", "--question", "q"]]) {
+    const out = await run(root, ["0001/B", ...args, "--thread", THREAD], { ...opts, home: h, gh: () => ok(pr) });
+    assert.deepEqual([out.code, out.stderr], [0, ""], args.join(" "));
+  }
+  assert.equal(paceText(h), file);
+  recordReview(root, "0001/B", "mcp:child:worker0042", NOW.toISOString(), null, "worker");
+  const again = await run(root, WORKER, { ...opts, home: h });
+  assert.equal(again.code, 0);
+  assert.match(again.stderr, /launched all the same \(it had its place before\)/);
+  // An item the count shows has its place: nothing to say.
+  const counted = project();
+  const h2 = pacedHome({ taken: [{ project: projectName(counted.root, home()), id: "0001/B" }] });
+  for (const time of ["first", "second"]) {
+    const out = await run(counted.root, WORKER, { ...counted.opts, home: h2 });
+    assert.deepEqual([out.code, out.stderr], [0, ""], time);
+  }
+});
+
+test("a quiet item waits for a place at its next launch like a new one, with a worker record or an open PR; with a free place it goes", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const lost = project();
+  recordReview(lost.root, "0001/B", "mcp:child:worker0042", hours(25), null, "worker");
+  const h = pacedHome();
+  const file = paceText(h);
+  const refused = await run(lost.root, WORKER, { ...lost.opts, home: h });
+  assert.deepEqual([refused.code, refused.stdout, branchB(lost.root), paceText(h)], [4, "", "", file]);
+  assert.match(refused.stderr, /^no free place on claude_ok: 1 allowed, 1 taken \(shop 0009\)\. Nothing launched\.\n/);
+  for (const mode of ["shadow", "off"]) {
+    const other = project();
+    recordReview(other.root, "0001/B", "mcp:child:worker0042", hours(25), null, "worker");
+    const out = await run(other.root, WORKER, { ...other.opts, home: pacedHome({ mode }) });
+    assert.deepEqual([out.code, out.stderr], [0, ""], mode);
+  }
+  const free = pacedHome({ places: 2 });
+  const out = await run(lost.root, WORKER, { ...lost.opts, home: free });
+  assert.deepEqual([out.code, out.stderr, claimsOf(free)], [0, "", ["0001/B"]]);
+  // No worker on the record here, but its PR is open: the commit on its branch says when it was worked on.
+  for (const [age, code] of [[25, 4], [23, 0]] as const) {
+    const pr = project();
+    git(pr.root, "checkout", "-q", "-b", BRANCH_B, "braid/0001-alpha");
+    const commit = spawnSync("git", ["commit", "-q", "--allow-empty", "-m", "work"], { cwd: pr.root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: hours(age).replace(".000Z", "Z") } });
+    assert.equal(commit.status, 0, commit.stderr);
+    git(pr.root, "push", "-q", "origin", BRANCH_B);
+    git(pr.root, "checkout", "-q", "main");
+    const open = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", headRefName: BRANCH_B, headRefOid: git(pr.root, "rev-parse", BRANCH_B), baseRefName: "braid/0001-alpha", mergedAt: null, statusCheckRollup: [] };
+    const said = await run(pr.root, WORKER, { ...pr.opts, src: src([open]), home: pacedHome() });
+    assert.equal(said.code, code, `${age} hours: ${said.stderr}`);
+  }
+});
+
+test("with every place taken, also overbooked, a relaunch after 3 hours or after an answer goes ahead and a new item is refused", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const overbooked = [...FULL, { project: "shop", id: "0010" }];
+  const recent = project();
+  recordReview(recent.root, "0001/B", "mcp:child:worker0042", hours(3), null, "worker");
+  const paused = await run(recent.root, WORKER, { ...recent.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(paused.code, 0, paused.stderr);
+  // Two days without work, then the braid's question is answered: it goes ahead on the answer alone.
+  const answered = project();
+  recordReview(answered.root, "0001/B", "mcp:child:worker0042", hours(48), null, "worker");
+  const Rec = (await load("../../dist/braids/requests.js")) as { recordEnded: (root: string, r: object, end: object) => unknown };
+  Rec.recordEnded(answered.root, { id: "0001", kind: "question", text: "which one?", at: hours(47), thread: null }, { state: "answered", who: "user", text: "the first", at: hours(0.1) });
+  const after = await run(answered.root, WORKER, { ...answered.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(after.code, 0, after.stderr);
+  assert.match(after.stderr, /launched all the same \(it had its place before\)/);
+  const fresh = project();
+  const refused = await run(fresh.root, WORKER, { ...fresh.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(refused.code, 4, refused.stderr);
+});
+
+test("a count that still shows the braid's finished strand doesn't hold its next one back", async () => {
+  const { root, opts } = project();
+  const h = pacedHome({ taken: [{ project: projectName(root, home()), id: "0001/A" }] });
+  assert.equal((await run(root, WORKER, { ...opts, home: h })).code, 0);
+});
+
+const UNKNOWN: readonly (readonly [string, Paced | null, string])[] = [
+  ["no acting board", { lease: false }, "no board acts for it"],
+  ["no count yet", { places: null }, "no board has counted them yet"],
+  ["an old count", { takenAt: "2026-11-21T17:55:00.000Z" }, "the last count is too old"],
+  ["a project that can't be read", { taken: [], unread: ["api"] }, "api can't be read"],
+  ["an unreadable pace.json", null, "pace.json can't be read"],
+];
+for (const [name, paced, why] of UNKNOWN) {
+  test(`with ${name} a launch goes ahead and says so in one line`, async () => {
+    const { root, opts } = project();
+    const h = pacedHome(paced ?? {});
+    if (paced === null) {
+      writeFileSync(join(h, "pace.json"), "{half");
+    }
+    const file = paceText(h);
+    const out = await run(root, WORKER, { ...opts, home: h });
+    assert.equal(out.code, 0);
+    assert.equal(out.stderr, `note: the places on claude_ok aren't known (${why}), so nothing waited for one\n`);
+    assert.equal(paceText(h), file);
+  });
+}
+
+test("a marked braid's next strand is refused and the braid goes to the front of its line (0135/K)", async () => {
+  const { root, opts } = project();
+  inProgramme(root);
+  git(root, "switch", "-q", "pm/demo");
+  const plan = join(root, "pm", "demo.md");
+  writeFileSync(plan, readFileSync(plan, "utf8").replace("  - P1 | 0001 | Alpha | running", "  - P1 | 0001 | Alpha | running\n  - P2 | 0002 | Beta | planned\nqueue:\n  - 0002"));
+  git(root, "commit", "-q", "-m", "docs(pm): a line", "pm/demo.md");
+  git(root, "push", "-q", "origin", "pm/demo");
+  git(root, "switch", "-q", "main");
+  const marked = [{ project: projectName(root, home()), id: "0001/A", goesBack: true }];
+  const out = await run(root, WORKER, { ...opts, home: pacedHome({ taken: marked }), gh: () => ok([]) });
+  assert.equal(out.code, 4, out.stderr);
+  assert.match(out.stderr, /^0001 goes back to the queue: more braids are at work on claude_ok than it has places \(1\), and it is among the lowest\. Nothing launched\./);
+  assert.equal(branchB(root), "");
+  git(root, "fetch", "-q", "origin");
+  assert.match(git(root, "show", "origin/pm/demo:pm/demo.md"), /queue:\n {2}- 0001 .*\n {2}- 0002/);
+});
+
+test("a quiet item whose timed wait has passed, still open on the record, goes ahead without a free place (0135/K)", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const { root, opts } = project();
+  recordReview(root, "0001/B", "mcp:child:worker0042", hours(48), null, "worker");
+  const Rec = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown };
+  Rec.openRequest(root, { id: "0001/B", kind: "question", text: "until the release", at: hours(47), thread: null, to: "self", doneWhen: `time:${hours(0.1)}` });
+  const out = await run(root, WORKER, { ...opts, home: pacedHome() });
+  assert.equal(out.code, 0, out.stderr);
+});
+
+// 0135/P: after a refused launch the take, the board and the launch agree that the braid waits for a place.
+const { queueCommand } = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts: object) => { stdout: string; stderr: string } };
+const Qw: any = await load("../../dist/board/queuewake.js");
+const Gate: any = await load("../../dist/pace/gate.js");
+const PaceState: any = await load("../../dist/pace/state.js");
+const PARALLEL_PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
+
+/** 0001 with B at work (its worker recorded) and C not started, beside it or waiting for it; a programme whose PM the board can tell. */
+async function parallel(beside = true) {
+  const p = project();
+  git(p.root, "checkout", "-q", "braid/0001-alpha");
+  const file = join(p.root, "braids/0001-alpha/C-third/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("'0001/B'", beside ? "'0001/A'" : "'0001/B'").replace("labels: []", "labels: ['kind:task', 'tier:M']"));
+  git(p.root, "commit", "-q", "-am", "labels on C", "--allow-empty");
+  git(p.root, "push", "-q", "origin", "braid/0001-alpha", `braid/0001-alpha:refs/heads/${BRANCH_B}`);
+  git(p.root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(p.root, "pm"), { recursive: true });
+  writeFileSync(join(p.root, "pm", "demo.md"), ["---", "programme: demo", "title: Demo", "goal: g", `thread: ${PARALLEL_PM}`, "limit: 2", "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "---", ""].join("\n"));
+  git(p.root, "add", "pm/demo.md");
+  git(p.root, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(p.root, "push", "-q", "origin", "pm/demo");
+  git(p.root, "switch", "-q", "main");
+  writeFileSync(join(p.root, "BRAID.md"), "---\nmain: main\nci: none\nmodels:\n  worker: claude_ok / claude-sonnet-5-5 / effort=medium\n---\n");
+  const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, event: object) => unknown };
+  recordEvent(p.root, "0001/B", { kind: "started", at: NOW.toISOString(), thread: null, branch: "braid/0001/B-second-one" });
+  recordReview(p.root, "0001/B", "mcp:child:worker0042", NOW.toISOString(), null, "worker");
+  return p;
+}
+
+for (const marked of [true, false]) {
+  test(`a refused braid waits for a place, is told once one is free and then launches (${marked ? "marked to go back" : "no mark, the places full"})`, async () => {
+    const { root, opts } = await parallel();
+    const project = projectName(root, home());
+    const mine = { project, id: "0001/B" };
+    const h = pacedHome({ places: 1, taken: marked ? [{ ...mine, goesBack: true } as typeof mine, { project: "api", id: "0009" }] : [mine] });
+    const sent: string[] = [];
+    const wake = Qw.queueWaker(async (_r: string, args: string[]) => (sent.push(args[3] ?? ""), { status: 0, stdout: "", stderr: "" }), () => false, { home: h });
+    const { readPlans } = (await load("../../dist/board/plans.js")) as { readPlans: (root: string) => Promise<unknown> };
+    const { loadKnownBraids } = (await load("../../dist/braids/branches.js")) as { loadKnownBraids: (root: string) => unknown };
+    const { loadLifecycle } = (await load("../../dist/braids/lifecycle.js")) as { loadLifecycle: (root: string) => unknown };
+    const good = async () => ({
+      board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false }], braids: [{ id: "0001", status: "Working", done: 1 }] },
+      sig: { now: NOW, plans: await readPlans(root), lifecycle: loadLifecycle(root), closed: [] },
+      t3: { states: new Map() },
+      braids: loadKnownBraids(root),
+      github: { prs: new Map() },
+    });
+    const tick = async () => wake({ root, good: await good(), name: project }, NOW, () => undefined);
+    const take = () => queueCommand(root, ["--take"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h });
+    const launch = () => run(root, ["0001/C", "--role", "worker", "--thread", THREAD], { ...opts, home: h, gh: () => ok([]) });
+
+    await tick();
+    assert.equal((await launch()).code, 4);
+    assert.equal(take().stdout, "", "no go without a place");
+    assert.throws(() => queueCommand(root, ["--take", "1"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h }), /so 0001 stays in the line/);
+    await tick();
+    assert.deepEqual(sent, [], "the board doesn't say it can go on");
+
+    PaceState.updatePace((pace: any) => ({ pace: { ...pace, providers: { claude_ok: { ...pace.providers.claude_ok, places: 3, taken: pace.providers.claude_ok.taken.map((t: any) => ({ project: t.project, id: t.id })) } } }, result: undefined }), h);
+    const waiters = Qw.waitersOf([{ name: project, root, good: await good() }], () => false);
+    assert.deepEqual(waiters.map((w: any) => [w.braid, w.started]), [["0001", true]]);
+    const state = PaceState.readPace(h).providers.claude_ok;
+    const turns = Gate.turnsAfter(state.turns, { places: state.places, taken: state.taken, waiters, stay: false }, NOW).turns;
+    PaceState.updatePace((pace: any) => ({ pace: { ...pace, providers: { claude_ok: { ...state, turns } } }, result: undefined }), h);
+    await tick();
+    await tick();
+    assert.equal(sent.length, 1, sent.join("\n"));
+    assert.match(sent[0] ?? "", /a place is free on claude_ok; the next is 0001 of pm\/demo \(already started\)/);
+    assert.equal(take().stdout, "0001\n");
+    const out = await launch();
+    assert.deepEqual([out.code, claimsOf(h)], [0, ["0001/C"]], out.stderr);
+  });
+}
+
+for (const marked of [true, false]) {
+  test(`the strand at work is relaunched while its braid waits in the line for another (${marked ? "marked to go back" : "no mark"}) (0135/P)`, async () => {
+    const { root, opts } = await parallel();
+    const mine = { project: projectName(root, home()), id: "0001/B" };
+    const full = (mode: string) => pacedHome({ mode, places: 1, taken: marked ? [{ ...mine, goesBack: true } as typeof mine, { project: "api", id: "0009" }] : [mine] });
+    const h = full("on");
+    const launch = (item: string, over: object) => run(root, [item, "--role", "worker", "--thread", THREAD], { ...opts, gh: () => ok([]), ...over });
+    assert.equal((await launch("0001/C", { home: h })).code, 4);
+    git(root, "fetch", "-q", "origin");
+    const tip = git(root, "rev-parse", "origin/pm/demo");
+    const out = await launch("0001/B", { home: h });
+    assert.equal(out.code, 0, out.stderr);
+    assert.ok(out.json);
+    git(root, "fetch", "-q", "origin");
+    assert.equal(git(root, "rev-parse", "origin/pm/demo"), tip, "the braid stays in the line, at its position");
+    // Only the item that goes on passes: the strand to start is refused by the line, with the places full and with one free.
+    for (const places of [1, 3]) {
+      await assert.rejects(launch("0001/C", { home: pacedHome({ places, taken: [mine, { project: "api", id: "0009" }].slice(0, places === 1 ? 1 : 2) }) }), /stands in the line/, `${places} places`);
+    }
+    for (const mode of ["shadow", "off"]) {
+      await assert.rejects(launch("0001/B", { home: full(mode) }), /has started and stands in the line/, mode);
+    }
+    const Holds: any = await load("../../dist/braids/holds.js");
+    Holds.holdBraid(root, "0001", { words: "freeze", who: "user", waitsFor: null, thread: "", at: NOW });
+    await assert.rejects(launch("0001/B", { home: h }), /freeze/);
+  });
+}
+
+test("a relaunch from the line leaves the braid's turn for the free place (0135/P)", async () => {
+  const { root, opts } = await parallel();
+  const mine = { project: projectName(root, home()), id: "0001/B" };
+  const h = pacedHome({ places: 1, taken: [mine] });
+  const launch = (item: string) => run(root, [item, "--role", "worker", "--thread", THREAD], { ...opts, home: h, gh: () => ok([]) });
+  assert.equal((await launch("0001/C")).code, 4);
+  const turn = { project: mine.project, programme: "demo", braid: "0001", started: true, state: "told", at: NOW.toISOString() };
+  PaceState.updatePace((pace: any) => ({ pace: { ...pace, providers: { claude_ok: { ...pace.providers.claude_ok, places: 2, turns: [turn] } } }, result: undefined }), h);
+  assert.equal((await launch("0001/B")).code, 0);
+  assert.deepEqual(PaceState.readPace(h).providers.claude_ok.turns, [turn]);
+  assert.equal(queueCommand(root, ["--take"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h }).stdout, "0001\n");
+  const out = await launch("0001/C");
+  assert.deepEqual([out.code, PaceState.readPace(h).providers.claude_ok.turns], [0, []], out.stderr);
+});
+
+test("finishing never waits: a braid in the line with only a recent item is taken and relaunched without a place (0135/P)", async () => {
+  const { root, opts } = await parallel(false);
+  const h = pacedHome();
+  queueCommand(root, ["1"], { gh: () => ok([]), now: () => NOW, env: {} });
+  assert.equal(queueCommand(root, ["--take"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h }).stdout, "0001\n");
+  const out = await run(root, WORKER, { ...opts, home: h });
+  assert.equal(out.code, 0, out.stderr);
+});
+
+test("with the pace only measuring or off, a braid in the line with a strand beside one at work is taken and launches as before (0135/P)", async () => {
+  for (const mode of ["shadow", "off"]) {
+    const { root, opts } = await parallel();
+    const h = pacedHome({ mode });
+    const file = paceText(h);
+    queueCommand(root, ["1"], { gh: () => ok([]), now: () => NOW, env: {} });
+    const taken = queueCommand(root, ["--take"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h });
+    assert.equal(taken.stdout, "0001\n", mode);
+    assert.doesNotMatch(taken.stderr, /place/);
+    const out = await run(root, ["0001/C", "--role", "worker", "--thread", THREAD], { ...opts, home: h });
+    assert.deepEqual([out.code, out.stderr, paceText(h)], [0, "", file], mode);
+  }
+});
+
+test("an item whose start is on the record, with no worker recorded, relaunches without a place (0135/P)", async () => {
+  const { root, opts } = project();
+  const { recordEvent } = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, event: object) => unknown };
+  recordEvent(root, "0001/B", { kind: "started", at: NOW.toISOString(), thread: null, branch: BRANCH_B });
+  git(root, "push", "-q", "origin", `braid/0001-alpha:refs/heads/${BRANCH_B}`);
+  const out = await run(root, WORKER, { ...opts, home: pacedHome() });
+  assert.equal(out.code, 0, out.stderr);
 });
