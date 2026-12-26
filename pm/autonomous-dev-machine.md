@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: approve 0209's plan (phone app)? 0208 is in CI; 0205's plan comes; 0204/A at the next free place"
+next: "The user: approve 0209's plan (phone app)? 0208 and 0210 are being built; 0204/A at the next free place"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1496,3 +1496,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:09: 0201/F (The collector never locks the trace for seconds) is merged into its braid branch (PR #823, 13:06Z). 0201's coordinator wrote its hand-off (2026-12-26T130802Z-after-F.md) and gets a fresh session; next is 0201/G (A trace collect takes seconds, not minutes), approved already. It will ask for a quiet moment to measure.
 - 2026-12-26 14:11: 0135/K (One order over Working and Queued) is merged into its braid branch (PR #822, 13:08Z); 0135/N (its page, with the even-use marker) is being built, then the docs 0135/E and the final PR, which 0204/C waits for. The pace stays in shadow. As agreed with the user on 2026-12-25, 0205 (The board has no Needs You lane) is now planned by a new coordinator, mockups first; once Planned it goes into the line right after 0201's old place, by the user's word "put it where you proposed". Border with P103, proposed by the PM: 0205 decides what waits for the user and where the board shows it, P103 the phone's layout and how notifications get there.
 - 2026-12-26 14:13: P103 is 0209 (braid on the phone as an app: a notification opens its question). Its plan is ready and forwarded to the user (proud-mango-xegb), recommended A. Five strands: 0209/A mockups installed on the user's phone with test pushes, 0209/B the board over https, 0209/C braid's own pushes beside ntfy and an early PR into main, 0209/D the phone layout, 0209/E docs. 0209/C and D need 0204 in main; 0209/D best after 0205. With the user to decide: the computer's name in public certificate logs, what Google sees, the change to D0086.5, answer buttons on notifications. One more point of its coordinator is with the user in chat only.
+- 2026-12-26 14:17: the user, lazy-guitar-ycug: "A. Yes, as a small job of its own (recommended)": the Windows tests are split over three machines. 0210 (The Windows tests run on three machines at once) runs in the fast lane; the user merges. Measured on #821's run: of 71 minutes the Node tests take 63 and Pester 6.5. PM decisions in its brief: the check keeps the name verify (windows-latest), so BRAID.md, the required checks and other tools don't change; no repository setting, no paid runner; stop if braid pr wait would have to change.
