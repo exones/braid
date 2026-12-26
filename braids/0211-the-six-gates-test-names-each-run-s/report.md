@@ -1,12 +1,10 @@
 The stand-in in `test/gate.test.ts` (`SLEEPER`) now names its `ran-` and `part-` records with one `randomUUID()` per run instead of its process id. Three runs share a project folder, so a process id that Windows handed out again made a later run overwrite an earlier record, and six good runs left five. The count of six and every other assertion are unchanged, and `src/` isn't touched.
 
-The cause of the failed run on `main` stays inferred: the reuse of a process id wasn't observed. What is measured is that two runs with the same id left one record before and leave two now.
+The cause of the failed run on `main` stays inferred: the reuse of a process id wasn't observed. What is measured is that two runs with the same id left one record before and leave two now. Attempt 2 of run 51974808449, on the same code on `main`, passed `verify windows part 2 of 3`, the job that had failed in attempt 1 (https://github.com/exones/braid/actions/runs/51974808449/job/160707789532). That fits a chance failure; it doesn't prove the reused process id.
 
 No other helper or test in `test/` names its record by process id alone when several processes write to one place: `FAKE` writes the id as the content of `started`, and the other hits are temporary-file names, a single child's id file, or ids stored as data.
 
 Docs from `BRAID.md` `docs`, all unchanged (a test's record names are described in none): `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/board.md`, `docs/autonomy.md`, the CLI's help text, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
-
-Open: the Completion box about CI on Windows and Ubuntu is unticked. Its proof is the PR's checks on the final code and the test's name in the Windows log, which didn't exist when this was written.
 
 Decisions: none
 For later items: none
@@ -25,8 +23,12 @@ no impact outside its own code
 - The changed file passes on Windows: the same command without that line: exit 0, `tests 15, pass 14, fail 0, skipped 1`, with `✔ six gates of two projects: at most two run at a time, the others name the holders, and all finish`.
 - The worker gate passes: `braid gate` (`npm run typecheck`): exit 0. It is a type check and has no test counts.
 - No other record named by process id alone: `rg -n "process\.pid|\.pid\b" test` and `rg -n '\$PID\b|\$\{PID\}' test scripts`, hits read.
+- CI is green on Windows and Ubuntu at 35fb60c1, with this test run (https://github.com/exones/braid/actions/runs/51979184979):
+  - `verify (windows-latest)`: success, https://github.com/exones/braid/actions/runs/51979184979/job/160711477515
+  - `verify (ubuntu-latest)`: success, https://github.com/exones/braid/actions/runs/51979184979/job/160711477907
+  - Windows log, job `verify windows part 2 of 3` (https://github.com/exones/braid/actions/runs/51979184979/job/160711477909): `✔ six gates of two projects: at most two run at a time, the others name the holders, and all finish (3269.4089ms)`
+  - Ubuntu log, job `verify (ubuntu-latest)`: `✔ six gates of two projects: at most two run at a time, the others name the holders, and all finish (2745.117887ms)`
 
 ## Assumed or not checked
 
 - inferred: the failed run on `main` came from a reused process id; the run itself wasn't reproduced.
-- assumed: CI is green on Windows and Ubuntu with this test run; the PR's checks are the proof and hadn't run when this was written.

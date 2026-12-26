@@ -36,7 +36,7 @@ Inferred, not reproduced: each stand-in records its run in `ran-<process id>` in
   Proof: a short run outside the suite, before and after the change, with the process id forced to one value: the old names leave one file, the new ones two. The commands and output are in report.md.
 - [x] The test still catches a gate that didn't run
   Proof: with one of the six runs made to end with 0 without its record, the test fails at the count; the change is taken out again. Output in report.md.
-- [ ] CI is green on Windows and Ubuntu, with this test run
+- [x] CI is green on Windows and Ubuntu, with this test run
   Proof: the PR's checks on the final code, and the test's name in the Windows log.
 - [x] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections; each doc in `BRAID.md` `docs` is listed as updated or unchanged
   Proof: report.md in the PR.
