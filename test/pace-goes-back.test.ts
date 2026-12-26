@@ -1,6 +1,7 @@
 // 0135/K: too many at work: who goes back first, the mark, the refused launch and the kept place. Temporary homes only.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,9 @@ const G = await load("../dist/pace/gate.js");
 const S = await load("../dist/pace/state.js");
 const T = await load("../dist/pace/tick.js");
 const { paceCommand } = await load("../dist/commands/pace.js");
+const Log = await load("../dist/pace/log.js");
+const V = await load("../dist/board/pace-view.js");
+const Life = await load("../dist/braids/lifecycle.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-back-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -30,9 +34,9 @@ const iso = (minutes: number): string => at(minutes).toISOString();
 const root = fresh("shop");
 writeFileSync(join(root, "BRAID.md"), `---\nmodels:\n  worker: ${P} / claude-sonnet-5-5 / effort=medium\n---\n`);
 
-function lease(home: string, when: Date): void {
+function lease(home: string, when: Date, provider = P): void {
   mkdirSync(join(home, "acting"), { recursive: true });
-  writeFileSync(join(home, "acting", `provider-${P}.json`), JSON.stringify({ key: `provider-${P}`, label: P, board: "b", pid: process.pid, port: 1, started: when.toISOString(), heartbeat: when.toISOString() }));
+  writeFileSync(join(home, "acting", `provider-${provider}.json`), JSON.stringify({ key: `provider-${provider}`, label: provider, board: "b", pid: process.pid, port: 1, started: when.toISOString(), heartbeat: when.toISOString() }));
 }
 /** A home with `places` places that stays at that number (`min` and `max`). */
 function homeWith(places: number, { mode = "on", settings = {} }: { mode?: string; settings?: object } = {}): string {
@@ -183,6 +187,75 @@ test("the kept place is the braid's, whichever strand it starts next, and a seco
   assert.equal(launch(home, 1, "0001/C", ["0001/A"]).kind, "has");
   assert.deepEqual([taken(home), stateOf(home).claims.map((c: any) => c.id)], [["0002/A"], ["0001/C"]]);
   assert.equal(launch(home, 1, "0001/B", ["0001/A"]).kind, "none");
+});
+
+test("with the pace only measuring, a merged strand changes the count and the log as before: no place is kept", () => {
+  const home = homeWith(2, { mode: "shadow" });
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: join(home, "trace.sqlite"), keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  tick(home, 0, FIVE.slice(0, 2));
+  const rows = Log.readPaceLog(0, home).length;
+  tick(home, 1, merged(FIVE.slice(0, 2), "0001", 1));
+  assert.deepEqual([stateOf(home).taken, stateOf(home).places], [[{ project: "shop", id: "0002/A" }], 2]);
+  assert.equal(Log.readPaceLog(0, home).length, rows);
+});
+
+test("a lowest braid the count doesn't show yet counts towards the excess, and the lowest counted one is marked", () => {
+  const home = homeWith(2);
+  tick(home, 0, FIVE.slice(0, 2));
+  launch(home, 0, "0005/A", [], "over-places");
+  tick(home, 1, FIVE.slice(0, 2));
+  assert.deepEqual(back(home), ["0002/A"]);
+});
+
+test("another strand than the kept one takes the kept place, also with a place free; a launch that fails gives it back", () => {
+  const home = homeWith(3);
+  tick(home, 0, FIVE.slice(0, 2));
+  tick(home, 1, merged(FIVE.slice(0, 2), "0001", 1));
+  const answer = launch(home, 1, "0001/C", ["0001/A"]);
+  assert.deepEqual([answer.kind, taken(home), stateOf(home).claims.map((c: any) => c.id)], ["free", ["0002/A"], ["0001/C"]]);
+  G.releaseClaim(ask("0001/C", ["0001/A"]), { home, now: at(1) }, answer.released);
+  assert.deepEqual([taken(home).sort(), stateOf(home).claims], [["0001/B", "0002/A"], []]);
+  tick(home, 2, merged(FIVE.slice(0, 2), "0001", 1));
+  assert.deepEqual(taken(home).sort(), ["0001/B", "0002/A"]);
+});
+
+test("a strand that goes on in its braid's place is logged as a launch, not a relaunch", () => {
+  const home = homeWith(2);
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: join(home, "trace.sqlite"), keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  tick(home, 0, FIVE.slice(0, 2));
+  tick(home, 1, merged(FIVE.slice(0, 2), "0001", 1));
+  launch(home, 1, "0001/B", ["0001/A"]);
+  const row = Log.readPaceLog(0, home).at(-1);
+  assert.deepEqual([row.event, row.why, row.strand, row.taken], ["launched", null, "B", 1]);
+});
+
+test("a marked braid's next strand on another provider isn't refused: it takes no place of this one", () => {
+  const home = homeWith(3);
+  tick(home, 0, FIVE);
+  lease(home, at(0), "Other");
+  S.updatePace((pace: any) => ({ pace: { ...pace, providers: { ...pace.providers, Other: { ...S.NEW_PROVIDER, places: 1, takenAt: iso(0) } } }, result: undefined }), home);
+  assert.equal(G.claimPlace({ ...ask("0005/B", ["0005/A"]), provider: "Other" }, null, { home, now: at(0) }).kind, "free");
+});
+
+test("the panel's and braid pace's words name a kept place and don't say someone works on it", () => {
+  const p = { instanceId: P, runsWorkers: true, places: 1, acting: true, takenAt: iso(0), unread: [], quiet: [], taken: [{ project: "shop", id: "0001/B" }, { project: "shop", id: "0002/A" }], kept: [{ project: "shop", id: "0001/B" }] };
+  assert.deepEqual(V.placesNotes(p, at(0), "shop"), ["2 places taken, 1 allowed: nobody is stopped.", "Kept for the next strand, not launched yet: 0001/B."]);
+  assert.equal(V.chipPlaces(p), "2 places taken, 1 allowed");
+  assert.match(V.queuedNotes({ mode: "on", readAt: iso(0), providers: [{ ...p, next: { project: "shop", id: "0009" } }] }, false)[0], /^Nothing new starts: 2 places taken, 1 allowed\./);
+});
+
+test("braid pace says which place is kept, from the records alone", () => {
+  const home = homeWith(2);
+  tick(home, 0, FIVE.slice(0, 2));
+  tick(home, 1, merged(FIVE.slice(0, 2), "0001", 1));
+  const shop = join(fresh("records"), "shop");
+  mkdirSync(shop);
+  writeFileSync(join(shop, "BRAID.md"), readFileSync(join(root, "BRAID.md")));
+  const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: shop }).status, 0, args.join(" "));
+  git("init", "-q");
+  Life.recordEvent(shop, "0001/A", { kind: "done", at: iso(1), pr: 1, merge: null, thread: null });
+  const said = () => paceCommand(shop, [], { home, now: at(2) }).stdout;
+  assert.match(said(), /Kept for the next strand, not launched yet: (shop )?0001\/B\./);
 });
 
 test("a marked braid's strand at work is no next strand", () => {

@@ -215,9 +215,9 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   if (!input.runs) {
     return { state: { ...was, windows }, rows };
   }
-  // A braid between two strands keeps the place it had at the last count (0135/K): never one it had let go.
+  // A braid between two strands keeps the place it had at the last count (0135/K): never one it had let go, and only with the pace on.
   const sameBraid = (a: TakenPlace, b: TakenPlace): boolean => a.project === b.project && a.id.slice(0, 4) === b.id.slice(0, 4);
-  const held = (input.between ?? []).filter((k) => !input.taken.some((t) => sameBraid(t, k)) && was.taken.some((t) => sameBraid(t, k)));
+  const held = (input.waiters === null ? [] : (input.between ?? [])).filter((k) => !input.taken.some((t) => sameBraid(t, k)) && was.taken.some((t) => sameBraid(t, k)));
   const counted: readonly Counting[] = [...input.taken, ...held];
   // The time since the last count belongs to what was counted then.
   const lastCount = was.takenAt === null ? Number.NaN : Date.parse(was.takenAt);
@@ -278,7 +278,8 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   // Too many at work: the lowest are marked to go back after their step. Only while the pace is on and every project is counted.
   const marks = input.waiters !== null && !input.paused && input.unread.length === 0 && made.places !== null;
   const atWork = takenNow({ taken, claims }, now);
-  const back = marks ? goingBack(atWork, atWork.length - (made.places as number), input.ranks ?? [], settings.goesBack ?? "started") : [];
+  // A mark is kept on a counted place only, so a launch the count doesn't show yet counts towards the excess and takes none.
+  const back = marks ? goingBack(taken, atWork.length - (made.places as number), input.ranks ?? [], settings.goesBack ?? "started") : [];
   const stored = taken.map((t): TakenPlace => (back.some((b) => b.project === t.project && b.id === t.id) ? { ...t, goesBack: true } : t));
   return {
     state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: stored, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },

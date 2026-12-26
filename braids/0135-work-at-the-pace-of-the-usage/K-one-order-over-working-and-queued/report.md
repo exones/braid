@@ -7,7 +7,7 @@ With `braid pace on` and more braids at work than places, the lowest go back to 
 - **Setting:** `braid pace set goes-back started|done`, one per computer: `started` (default) puts the braid that started first on top, `done` the one with the fewest strands left. `braid pace` names the rule and which braids go back.
 - **Marks:** set at each count with the mode `on`. Each time the programme with the most places in use gives one, its lowest braid.
 - **Launch:** a marked braid's next strand is refused (exit 4) and the braid goes into its line behind the started braids the rule puts higher. Relaunches, fixes, reviews and `--over-places` go ahead.
-- **Between two strands:** a braid keeps its place for 20 minutes after a merge when it has a next strand to start.
+- **Between two strands:** with the mode `on`, a braid keeps its place for 20 minutes after a merge when it has a next strand to start. `braid pace` and the board's limits panel name such a place; nothing of that is stored.
 - **Stored:** two optional fields in `pace.json`: the setting `goesBack` and `goesBack` on a taken item. No new log event or value.
 - The comments that said "for a day" about quiet items now say 2 hours.
 
@@ -21,6 +21,8 @@ With `braid pace on` and more braids at work than places, the lowest go back to 
 - A braid in no running programme has no line: a marked one is refused and told that nobody will tell it, as a braid without a place is today.
 - A braid stopping for a programme's hold already takes no place, so it counts among those that go without a mark.
 - The kept place belongs to the braid: it may start another independent strand than the one the count names.
+- While the lowest braid is a launch the count doesn't show yet, the lowest counted one is marked instead, since a claim carries no mark. A braid higher than that launch can then be the one sent back.
+- Marks are per provider account: a marked braid's next strand on another account isn't refused.
 - The board's page shows none of this yet; that is 0135/N.
 
 ## Docs
@@ -30,7 +32,7 @@ With `braid pace on` and more braids at work than places, the lowest go back to 
 ## Verified
 
 - Type check (the worker gate, `braid gate`): exit 0.
-- `braid gate -- npm run test -- test/pace-goes-back.test.ts`: 17 tests, 17 pass.
+- `braid gate -- npm run test -- test/pace-goes-back.test.ts`: 24 tests, 24 pass.
 - `braid gate -- npm run test -- test/launch.test.ts`: 42 tests, 42 pass, among them the marked braid's refused launch and place in the line, and the timed wait that passed while still open (from #817's review).
 - `braid check`: braids OK.
 - The full suites on Windows and Ubuntu: CI on this PR.
@@ -46,7 +48,7 @@ Needs the user: none
 
 ## Impact
 
-- components: `braid pace` (new `set goes-back`, the rule and who goes back in its output), `braid launch` (a marked braid's next strand is refused), the acting board's pace tick (marks, the kept place)
+- components: `braid pace` (new `set goes-back`; the rule, who goes back and which places are kept in its output, `kept` in `--json`), `braid launch` (a marked braid's next strand is refused; a launch replaces its braid's places nobody works in), `braid queue --take` (a kept place leaves it one place fewer), the acting board's pace tick (marks, the kept place), the board's limits panel and chip and the Queued lane's note (a kept place is listed among the taken ones and named; over the number they say "taken" instead of "at work")
 - data: `pace.json` gains `settings.goesBack` and `taken[].goesBack`, both optional; version 1 stays
 - upgrade: a `pace.json` without them loads unchanged; an unknown rule reads as `started`
 - docs: the ones listed under Docs
