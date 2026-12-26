@@ -19,6 +19,18 @@
       "event": "opened",
       "at": "2026-12-26T12:44:03.860Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T13:14:59.033Z",
+      "by": "user",
+      "text": "A. Yes, as a small job of its own (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T13:14:59.033Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
