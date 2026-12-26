@@ -1,0 +1,26 @@
+{
+  "code": "q-eiuf",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Measuring question: tap it only on the measuring page",
+  "context": "**What this is:** a test question for measuring taps on the phone, in braid's programme \"Autonomous dev machine\". Nothing is decided.\n\n**Where to tap it:** on the measuring page the PM links in the chat, where nothing is sent and the same button can be tapped again and again.\n\n**Please leave it open** on the real board.\n\n**Filler:**\n- Line 1 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 2 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 3 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 4 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 5 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 6 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 7 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 8 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 9 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 10 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 11 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 12 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 13 of the filler: it says nothing and can be skipped, it only takes room on the screen.\n- Line 14 of the filler: it says nothing and can be skipped, it only takes room on the screen.",
+  "options": [
+    "First button",
+    "Second button",
+    "Third button",
+    "Fourth button"
+  ],
+  "words": "cheerful ribbon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:44:17.391Z",
+      "by": "pm"
+    }
+  ]
+}
