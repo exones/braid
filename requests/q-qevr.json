@@ -1,0 +1,26 @@
+{
+  "code": "q-qevr",
+  "item": "0201/G",
+  "kind": "action",
+  "text": "Quiet moment of about 70 minutes for the measurement of 0201/G (A trace collect takes seconds, not minutes)",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201/G (A trace collect takes seconds, not minutes), PR #827.\n\n**What this is about:** the strand's proof is a before/after timing of a whole trace collect. Other work on the computer would distort it, so it needs a quiet moment.\n\n**What is needed:**\n- About 70 minutes without builds, test runs or other heavy agent work on this computer.\n- The board may stay on.\n- A start time, or \"go now\". The copy and the unquiet first part (about 16 minutes) are being prepared already.\n- The time covers 9 runs of two collects each: before, before again (to see the noise) and after, three each. Without the noise check it would be about 35 minutes; the experiment rules ask for it, so I recommend keeping it.\n\n**What was checked:**\n- The review found no defect in the code. Its one blocking finding, that the script left out transcripts and the project list, is fixed in the script.\n- Hint from a busy computer, one run each: 337 s before, 9.9 s after; all 24,370 message rows equal.\n\n**What your answer unblocks:** the measurement, then the merge of 0201/G and the start of 0201/C (Merged strands and flow of every project).",
+  "options": [
+    "Go now",
+    "Go at a time I name",
+    "Go now, without the noise check (35 min)"
+  ],
+  "words": "bright button",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T14:30:12.538Z",
+      "by": "coordinator"
+    }
+  ]
+}
