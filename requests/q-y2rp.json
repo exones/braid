@@ -1,0 +1,25 @@
+{
+  "code": "q-y2rp",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Run a fair test of Opus against Sonnet as workers?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, the models our workers use.\n\n**What this is about:** you asked whether Opus workers would give better or faster results than Sonnet workers.\n\n**What we know:**\n- Published tests: on ordinary tasks Sonnet does as well at about half the cost; Opus is ahead on the hardest.\n- Our own records of 30 days: all repeat reviews of Sonnet's work cost about a sixth of what the Sonnet workers cost, so Opus could hardly earn back its double price on ordinary work. It isn't a fair comparison, because Opus gets our hardest items.\n\n**What the test would be:** about 10 medium-sized items in turn with Opus and Sonnet, compared by total cost, review findings, time and later faults. That shows a big difference, not a small one.\n\n**Why after 0201 (The usage figures can be trusted):** it corrects the figures the test is judged by.\n\n**What your answer unblocks:** the test; the models stay as they are until then.",
+  "options": [
+    "Yes, once 0201 is finished (recommended)",
+    "Yes, start now",
+    "No, leave it"
+  ],
+  "words": "silly parrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:40:38.507Z",
+      "by": "pm"
+    }
+  ]
+}
