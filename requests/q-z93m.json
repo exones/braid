@@ -1,0 +1,26 @@
+{
+  "code": "q-z93m",
+  "item": "0201/F",
+  "kind": "action",
+  "text": "A quiet moment of about 30 minutes to measure 0201/F (The collector never locks the trace for seconds)",
+  "context": "**Where:** the project braid, programme \"autonomous dev machine\", braid 0201 (The usage figures can be trusted), strand 0201/F (The collector never locks the trace for seconds), PR #823, a draft.\n\n**What this is about:** the board's collector held the trace database's write lock for seconds at each collect, so other braid commands gave up and events were lost. The code that shortens this is finished. Its proof is a before/after timing, which needs a quiet computer.\n\n**What was checked:** an independent review found nothing blocking. CI is green on Ubuntu, Windows is still running. Hints from single runs on the busy computer: longest lock 10 to 16 s before, about 0.3 s after. They are not used as proof.\n\n**What is needed:** about 30 minutes with no builds, tests, gates or other heavy agent work.\n\n**The running board:** it collects every 5 minutes, which can load a core for minutes. It may stay on: old and new build run in random order, so both meet the same load, and the load is recorded before each run. Stopping it gives cleaner numbers.\n\n**What your answer unblocks:** the measurement, then the merge of 0201/F into the braid branch, then 0201/C (Merged strands and flow of every project).",
+  "options": [
+    "Go now, board stays on",
+    "Go now, board stopped",
+    "Later, at a time you name"
+  ],
+  "words": "early spoon",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T12:05:34.226Z",
+      "by": "coordinator"
+    }
+  ]
+}
