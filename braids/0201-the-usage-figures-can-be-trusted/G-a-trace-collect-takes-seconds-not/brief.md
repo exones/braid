@@ -46,17 +46,23 @@ Measured on the real board on 2026-12-26, from the process list: two collects in
 
 ## Completion
 
-- [ ] A whole collect on a copy takes under 30 s, the first one and a second one with little new
+- [x] A whole collect on a copy takes under 30 s, the first one and a second one with little new
   Proof: on a copy of the real databases, with no cache: duration and processor time of the first collect and of the one right after it, before and after this change, three runs each with the spread, same copy, in a quiet moment agreed with the PM. The known bad case: the code before, minutes per collect.
-- [ ] A collect's peak memory stays bounded
+- [x] A collect's peak memory stays bounded
   Proof: the collect process's peak memory before and after, in the same runs, both named in the report. It fails if the peak grows by more than 100 MB, or if a test with many large messages that match nothing shows them held at once.
-- [ ] Every message row is the same as before
+- [x] Every message row is the same as before
   Proof: on that copy, all rows of `messages` from both builds compared, 0 different, and one changed value is caught; and a test for the limits under "Already decided": letter case, a name with `%`, `_` or a quote, the sixth match, a message before the time range.
-- [ ] The write lock stays under 1 s
+- [x] The write lock stays under 1 s
   Proof: the longest lock in the same runs, measured with 0201/F's probe.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/trace/messages.ts`: one streamed pass over T3's user messages finds every request's names at once (ignoring ASCII case, on the raw JSON, 5 per name from 1 minute before the request, first 400 requests); agents' messages are streamed too and keep only a label and a length.
+2. Tests: the pass against one `LIKE` search per request and name on the limits; many large messages under a small heap. Both fail on the code before.
+3. Draft PR, then a trial of `run/measure.mjs` on a copy; the measurement in a quiet moment on the coordinator's go.

@@ -12,7 +12,9 @@ import { load } from "./support/start-fixtures.ts";
 // Messages between agent threads (0132/D): from T3 messages that carry a sending thread and from braid requests; the kind is a
 // label set from the message's shape, the text is never stored, a request and the T3 message that carries it are one row, and
 // the woken cost is the receiver's calls from the message until its run ends. Real T3 is never read: the database is a fixture.
-const { classify, collectMessages } = (await load("../../dist/trace/messages.js")) as {
+const { handleOf } = (await load("../../dist/braids/words.js")) as { handleOf: (q: { code: string; words?: string }) => string };
+const { carriersOf, classify, collectMessages } = (await load("../../dist/trace/messages.js")) as {
+  carriersOf: (t3: DatabaseSync, requests: readonly object[]) => Map<string, object>;
   classify: (text: string) => string;
   collectMessages: (db: DatabaseSync, config: object, opts: object) => { status: string; reason?: string; t3: number; requests: number; carried: number };
 };
@@ -355,4 +357,71 @@ test("an event written during a collect is stored", async () => {
   const [result] = (await done) as [{ written: number; refused: number }];
   assert.equal(result.refused, 0);
   assert.ok(result.written > 0);
+});
+
+test("the one pass finds the carriers one LIKE search per request and name found", () => {
+  const f = fixture();
+  const request = (code: string, words: string, min: number) => ({ code, words, at: at(min) });
+  const requests = [request("q-7f3k", "yellow bear", 10), request("q-50%x", "red_fox", 10), request("q-o'b1", 'say "hi"', 10), request("q-late", "Éclair", 10), request("q-many", "blue owl", 10), request("q-many", "blue owl", 15)];
+  const say = (id: string, min: number, text: string) => f.say(id, "mcp:pm1", null, min, text, null);
+  say("early", 8, "yellow bear, before the range"); // more than 1 minute before the request
+  say("edge", 9, "yellow bear, 1 minute before");
+  say("case", 11, "YELLOW BEAR and Q-7F3K");
+  say("percent", 12, "see q-50%x");
+  say("percent-no", 12, "see q-50 and x"); // `%` is a letter here, not a wildcard
+  say("under", 12, "red_fox");
+  say("under-no", 12, "redxfox"); // nor is `_`
+  say("quote", 13, "q-o'b1");
+  say("double", 13, 'say "hi"'); // escaped in the raw JSON, so the name with a quote is not found
+  say("accent", 14, "éclair"); // only ASCII letters ignore their case
+  say("accent-same", 14, "Éclair");
+  // Six for one name, inserted out of time order: the sixth by time is not among the first five.
+  for (const min of [26, 21, 25, 22, 24, 23]) {
+    say(`owl${min}`, min, "blue owl");
+  }
+  // A message that can't be read counts towards the five.
+  f.t3.prepare("INSERT INTO orchestration_v2_projection_messages VALUES ('bad', 'mcp:pm1', NULL, 'user', ?, 'q-late{')").run(at(30));
+  const like = f.t3.prepare("SELECT message_id AS id, payload_json AS p FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND payload_json LIKE ? ESCAPE '\\' ORDER BY created_at LIMIT 5");
+  const expected = new Set<string>();
+  for (const q of requests) {
+    for (const name of [q.code, handleOf(q), q.words]) {
+      for (const r of like.all(new Date(Date.parse(q.at) - 60_000).toISOString(), `%${name.replace(/[\\%_]/g, "\\$&")}%`) as { id: string }[]) {
+        expected.add(r.id);
+      }
+    }
+  }
+  expected.delete("bad");
+  const found = [...carriersOf(f.t3, requests).keys()];
+  assert.deepEqual([...found].sort(), [...expected].sort());
+  assert.deepEqual([...found].sort(), ["accent-same", "case", "edge", "owl21", "owl22", "owl23", "owl24", "owl25", "percent", "quote", "under"]);
+  assert.equal(carriersOf(f.t3, []).size, 0);
+});
+
+test("many large messages are never all in memory", async () => {
+  const f = fixture();
+  const large = "x".repeat(1024 * 1024);
+  f.t3.exec("BEGIN");
+  for (let i = 0; i < 120; i++) {
+    f.say(`none${i}`, "mcp:pm1", null, 1, large, null); // names no request
+    f.say(`sent${i}`, "mcp:pm1", null, 2, large, "coord1"); // between agents: a label and a length are kept
+  }
+  f.t3.exec("COMMIT");
+  // 240 MB of text in a process that may hold 96 MB: reading all rows at once, or keeping the texts, runs out of memory.
+  const worker = new Worker(
+    `const { workerData: d, parentPort } = require("node:worker_threads");
+     const { DatabaseSync } = require("node:sqlite");
+     import(d.messages).then(({ collectMessages }) => {
+       const db = new DatabaseSync(d.trace);
+       const r = collectMessages(db, d.config, { t3Path: d.t3, now: new Date(d.now), requests: d.requests });
+       db.close();
+       parentPort.postMessage(r);
+     });`,
+    {
+      eval: true,
+      resourceLimits: { maxOldGenerationSizeMb: 96 },
+      workerData: { messages: new URL("../dist/trace/messages.js", import.meta.url).href, trace: f.db.location(), t3: f.path, config: CONFIG, now: NOW.toISOString(), requests: [{ code: "q-none", id: "0132", at: at(0), thread: null, events: [], text: "" }] },
+    },
+  );
+  const [r] = (await once(worker, "message")) as [{ status: string; t3: number }];
+  assert.deepEqual([r.status, r.t3], ["ok", 120]);
 });
