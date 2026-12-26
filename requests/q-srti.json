@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-26T06:01:59.268Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T06:02:36.635Z",
+      "by": "pm",
+      "text": "A. Keep the meta entry. Keep the 50 ms in mind in 0201/F (The collector never locks the trace for seconds): where it is easy, build the list outside the write lock.",
+      "reason": "Keep the receiver_sessions entry in the meta table, because it is rebuilt from T3's data at each collect and can be dropped any time without loss, instead of filling threads.sessions, which also decides a thread's programme and could move other figures"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T06:02:36.636Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
