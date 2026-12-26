@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: main red by chance on one test: 0211 fixes it; the user merges 0208 (#824); then Go 0204 when a place is free
+next: "main red by chance on one test: 0211 fixes it; the user merges 0208 (#824); then Go 0204 when a place is free"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
