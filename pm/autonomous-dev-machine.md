@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: 0201/B stored list (windy-zebra-7ypg), order in Working for 0135/K (green-kitten-9wej), 0204 plan and look, stored clicks, late push (gentle-bridge-z0r1, orange-rocket-gt6v, happy-violin-6md8)"
+next: "The user: 5 answers, for 0201/B (stored list), 0135/K (order in Working) and 0204 (plan, clicks, push)"
 digest: "11:06 · 0202 done (#816 in main) · 2 running (0135, 0201), both wait for the user · 7 queued · 0204 being planned · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
