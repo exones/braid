@@ -12,6 +12,13 @@
       "at": "2026-12-26T16:54:23.571Z",
       "thread": "thread:delegated-task:command%3Amcp%3A7f4c45ae-baa7-47ac-b0f2-dc46c6ade190%3Adelegate-task%3Apm-0211-sprinter-1",
       "branch": "braid/0211-the-six-gates-test-names-each-run-s"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T17:23:43.141Z",
+      "head": "70640f62282dfd9f184b3009c1ee9acd74a8e5cf",
+      "review": "https://github.com/exones/braid/pull/833#issuecomment-8098891098",
+      "thread": "thread:delegated-task:command%3Amcp%3A7f4c45ae-baa7-47ac-b0f2-dc46c6ade190%3Adelegate-task%3Apm-0211-sprinter-1"
     }
   ]
 }
