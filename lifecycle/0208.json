@@ -12,6 +12,13 @@
       "at": "2026-12-26T11:58:45.075Z",
       "thread": "thread:delegated-task:command%3Amcp%3A2bf974a9-ff95-48ea-8c30-700fd975ee6f%3Adelegate-task%3Af94e2052-0fc5-4320-b4c2-cc10367e8d42",
       "branch": "braid/0208-a-slipped-tap-on-the-phone-can-be-taken"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T13:38:51.386Z",
+      "head": "4cab1b31df9cf541ab1a4f596dee5fca69188612",
+      "review": "https://github.com/exones/braid/pull/824#issuecomment-8093144362",
+      "thread": "thread:delegated-task:command%3Amcp%3A2bf974a9-ff95-48ea-8c30-700fd975ee6f%3Adelegate-task%3Af94e2052-0fc5-4320-b4c2-cc10367e8d42"
     }
   ]
 }
