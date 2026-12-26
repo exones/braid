@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T15:37:17.621Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T15:38:17.590Z",
+      "by": "pm",
+      "text": "The PM recommends A: without it, part of the usage figures is worked out from old messages only. It adds rows to the usage file on your computer, nothing leaves it, and the effect is measured on a copy first."
     }
   ]
 }
