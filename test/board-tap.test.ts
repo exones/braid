@@ -231,7 +231,7 @@ test("a waiting tap shows on its request what will go out, with Take back; anoth
   page.waits.start({ project: "demo", handle: q.handle, press: "A", label: "A · Build it now", data: q, send: () => {} }, true);
   const html = panel();
   assert.match(html, /data-waiting="calm-otter-7k2m"/);
-  assert.match(html, /A · Build it now<\/span>.*sends in <!-- -->\d<!-- --> s.*Take back/);
+  assert.match(html, /A · Build it now<\/span>.*sends in (<!-- -->)?5(<!-- -->)? s<.*Take back/);
   assert.equal(panel().includes("data-waiting"), true, "drawn again, still waiting");
   page.waits.takeBack("demo/calm-otter-7k2m");
   assert.equal(panel().includes("data-waiting"), false);
