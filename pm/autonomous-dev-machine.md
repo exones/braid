@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0135 hands over #834 after 21:13Z, the user merges; then Go 0204 when a place is free; the user: the http gap"
+next: "the user merges #834 (0135); then install, skill news, Go 0204 when a place is free; the user: the http gap"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1543,3 +1543,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 21:41: pace tick 'a place stayed free' (39% used, forecast 104%, 88 to 120, 3 places). By hand: 0201 here and 0133 of the performance programme at work, 0135 only waits for its 24 hours, 0052 of the release programme waits for its night run. So one place is free, offered to the release programme first (Take or Pass). The performance programme has its one braid running, so on Pass it is ours: 0204 (Board clicks are instant and never lost).
 - 2026-12-26 21:43: the release programme takes the free place with its 0036 (triage of the dependency alerts), one worker at a time. In use by hand: 0201, 0133, 0036 = 3 of 3, small fixes apart. 0052 goes on with its night result at about 01:45Z, so one too many for a while is expected. 0204 waits for the next free place.
 - 2026-12-26 22:09: 0201/J (A PM session keeps the programme its title names) merged into the braid branch (#837): on copies exactly the two known sessions and their four events move. Fresh session from 2026-12-26T210851Z-after-J.md; next 0201/I (Paperwork: messages per merged strand, no reacting share), then the docs and the final PR.
+- 2026-12-26 22:24: 0135 (Work at the pace of the usage) handed over #834 at d812430a, forwarded to the user (proud-ladder-olt7) with the recommendation to merge. Both required checks green; since the live-checked head 72e13d31 only the brief, log and report changed; the skill changes are the approved ones (no free place, exit 4, --over-places, thresholds per machine). The merge is the user's: skill files change.
