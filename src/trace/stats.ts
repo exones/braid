@@ -320,6 +320,25 @@ export function untaggedUsage(db: DatabaseSync, q: Query): Untagged {
   return out;
 }
 
+/** How many runs of agents on another computer started in the range: their usage is in no figure (0201/B). The project, programme and braid filters count; a provider filter doesn't, as nothing of it is known. */
+export function remoteRuns(db: DatabaseSync, q: Query): number {
+  const where = ["kind = 'remote-child'", "at >= ?", "at < ?"];
+  const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
+  if (q.project !== undefined) {
+    where.push("project = ?");
+    args.push(q.project);
+  }
+  if (q.programme !== undefined) {
+    where.push("programme = ?");
+    args.push(q.programme);
+  }
+  if (q.braids !== undefined) {
+    where.push(`braid IN (${q.braids.map(() => "?").join(", ")})`);
+    args.push(...q.braids);
+  }
+  return (db.prepare(`SELECT COUNT(*) AS n FROM events WHERE ${where.join(" AND ")}`).get(...args) as { n: number }).n;
+}
+
 function readEffectiveNow(db: DatabaseSync, q: Query): Read {
   const priceOf = priceIndex(loadPrices(db));
   const { where, args } = filterOf(q);
@@ -427,6 +446,8 @@ export interface Stats {
   readonly rows: StatRow[];
   readonly unpriced: Read["unpriced"];
   readonly untagged: Untagged;
+  /** Runs of agents on another computer in the range, not in any figure. */
+  readonly remote?: number;
   /** With a window filter: the effective usage of the calls that count toward it, in total. */
   readonly counted?: number;
 }
@@ -451,7 +472,7 @@ export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: Ef
   const labels = by === "thread" ? threadLabels([...groups].map(([id, g]) => ({ id, title: g.title ?? null }))) : null;
   const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) }));
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
-  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), ...(counts === undefined ? {} : { counted }) };
+  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), remote: remoteRuns(db, q), ...(counts === undefined ? {} : { counted }) };
 }
 
 export interface DayByRole {
@@ -473,10 +494,11 @@ export interface MetricsView {
   readonly total: number;
   readonly unpriced: Read["unpriced"];
   readonly untagged: Untagged;
+  readonly remote: number;
 }
 
 /** Effective usage per local day stacked by role, every day of the range present (a quiet day is 0). */
-export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "roles" | "days" | "total" | "unpriced" | "untagged"> {
+export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "roles" | "days" | "total" | "unpriced" | "untagged" | "remote"> {
   const read = readEffective(db, q);
   const perDay = new Map<string, Record<string, number>>();
   const totals = new Map<string, number>();
@@ -493,7 +515,7 @@ export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "role
   }
   const roles = [...totals].sort((a, b) => b[1] - a[1]).map(([r]) => r);
   const days = [...perDay].sort((a, b) => a[0].localeCompare(b[0])).map(([day, r]) => ({ day, total: Object.values(r).reduce((s, n) => s + n, 0), roles: r }));
-  return { roles, days, total, unpriced: read.unpriced, untagged: untaggedUsage(db, q) };
+  return { roles, days, total, unpriced: read.unpriced, untagged: untaggedUsage(db, q), remote: remoteRuns(db, q) };
 }
 
 /** The programmes any thread names, most recently active first. */

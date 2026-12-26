@@ -12,7 +12,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { calibrateAll, claudeWeekly, countsFor } from "./calibrate.js";
 import { pushTo } from "./group.js";
 import type { Baseline } from "./baselines.js";
-import { isCold, median, type ItemFact } from "./metrics.js";
+import { coordinationOf, isCold, median, type ItemFact } from "./metrics.js";
 import { mergedStrandSpend } from "./metrics-items.js";
 import { localDay, readEffective, type EffectiveCall, type Query } from "./stats.js";
 
@@ -127,9 +127,7 @@ function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null
   const notes = new Map<string, string | null>();
   for (const [day, cs] of byDay) {
     out.get("usage")?.set(day, sum(cs.filter(counted).map((c) => c.effective)) * scale);
-    const of = (roles: readonly string[]): number => sum(cs.filter((c) => roles.includes(c.role)).map((c) => c.effective));
-    const worker = of(["worker"]);
-    out.get("coordination")?.set(day, worker > 0 ? of(["pm", "coordinator"]) / worker : null);
+    out.get("coordination")?.set(day, coordinationOf(cs).ratio);
     // The call metrics read per-call rows only: a T3 per-turn total carries no gap, context or per-kind tokens.
     const per = cs.filter((c) => c.granularity === "call");
     const perTotal = sum(per.map((c) => c.effective));

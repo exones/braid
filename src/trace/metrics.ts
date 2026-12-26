@@ -100,23 +100,43 @@ function grouped(calls: readonly EffectiveCall[], by: By | null): Map<string, Ef
 
 const turnsNote = (turns: number): string => (turns === 0 ? "" : `; ${turns} T3 per-turn rows are left out`);
 
-/** Coordination ratio: PM and coordinator effective usage per unit of worker usage. */
+const COORDINATION_ROLES: readonly string[] = ["pm", "coordinator"];
+const WORK_ROLES: readonly string[] = ["worker", "reviewer", "researcher", "checker", "sprinter"];
+
+/**
+ * The coordination ratio's sides, by the role of each call's thread (a thread's native helpers count with it): PM and
+ * coordinators over every other known role. Unknown roles are on neither side. The one definition: `braid stats`, the
+ * page's tile and the comparison all read it.
+ */
+export function coordinationOf(calls: readonly EffectiveCall[]): { coordination: number; work: number; unknown: number; ratio: number | null } {
+  let coordination = 0;
+  let work = 0;
+  let unknown = 0;
+  for (const c of calls) {
+    if (COORDINATION_ROLES.includes(c.role)) {
+      coordination += c.effective;
+    } else if (WORK_ROLES.includes(c.role)) {
+      work += c.effective;
+    } else {
+      unknown += c.effective;
+    }
+  }
+  return { coordination, work, unknown, ratio: work > 0 ? coordination / work : null };
+}
+
+/** Coordination ratio: PM and coordinator effective usage per unit of all other work. */
 export function coordinationRatio(ctx: Ctx): Metric {
   const name = "coordination";
-  const title = "Coordination ratio (PM + coordinators per unit of worker usage)";
-  const how = "effective usage of pm and coordinator threads over worker threads; other roles are not in either side";
+  const title = "Coordination ratio (PM + coordinators per unit of all other work)";
+  const how = "effective usage of pm and coordinator threads over worker, reviewer, researcher, checker and sprinter threads (a thread's native helpers count with its role); unknown roles are on neither side";
   const all = readEffective(ctx.db, ctx.q).calls;
   if (all.length === 0) {
     return noData(name, title, how, "no calls in this range");
   }
   const rows: MetricRow[] = [];
   for (const [key, cs] of grouped(all, ctx.by === "role" ? null : ctx.by)) {
-    const of = (roles: readonly string[]): number => sum(cs.filter((c) => roles.includes(c.role)).map((c) => c.effective));
-    const pm = of(["pm"]);
-    const coordinator = of(["coordinator"]);
-    const worker = of(["worker"]);
-    const values = { pm, coordinator, worker, ratio: worker > 0 ? (pm + coordinator) / worker : null };
-    rows.push(worker > 0 ? { key, values } : { key, values, note: "no worker usage in this group, so no ratio" });
+    const values = coordinationOf(cs);
+    rows.push(values.ratio !== null ? { key, values } : { key, values, note: "no work usage in this group, so no ratio" });
   }
   return {
     name,
@@ -124,9 +144,9 @@ export function coordinationRatio(ctx: Ctx): Metric {
     how,
     note: null,
     columns: [
-      { id: "pm", label: "pm", kind: "usage" },
-      { id: "coordinator", label: "coordinators", kind: "usage" },
-      { id: "worker", label: "workers", kind: "usage" },
+      { id: "coordination", label: "coordination", kind: "usage" },
+      { id: "work", label: "work", kind: "usage" },
+      { id: "unknown", label: "unknown role", kind: "usage" },
       { id: "ratio", label: "ratio", kind: "ratio" },
     ],
     rows,

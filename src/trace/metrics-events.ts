@@ -2,54 +2,44 @@
 // says "no data: <reason>" when its table has no rows for the range (the events table is filled only by a braid that has the
 // 0132/D hooks installed; a period before that has none).
 import type { DatabaseSync } from "node:sqlite";
-import { DEFAULT_PRICE, effectiveOf, loadPrices, priceFor, readEffective, type EffectiveCall } from "./stats.js";
+import { claimsOf, threadsOf, type Claims } from "./claims.js";
+import { DEFAULT_PRICE, effectiveOf, loadPrices, priceFor } from "./stats.js";
 import { median, type Cell, type Ctx, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 const WEEK_MS = 7 * 86_400_000;
 
 interface MessageRow {
+  readonly id: number;
   readonly at: number;
   readonly braid: string | null;
   readonly strand: string | null;
   readonly sender_role: string | null;
+  readonly sender_thread: string | null;
   readonly receiver_role: string | null;
   readonly receiver_thread: string | null;
   readonly kind: string | null;
   readonly woken_calls: number | null;
-  readonly woken_input: number | null;
-  readonly woken_cache_read: number | null;
-  readonly woken_cache_write_5m: number | null;
-  readonly woken_cache_write_1h: number | null;
-  readonly woken_output: number | null;
-  readonly woken_reasoning: number | null;
-  readonly model: string | null;
 }
 
-/** The messages of the range with the effective usage of the run each woke, priced with the receiver thread's model at the message's time. */
-function wakes(db: DatabaseSync, ctx: Ctx): { row: MessageRow; effective: number }[] {
-  const where = ["m.at >= ?", "m.at < ?"];
+/**
+ * The messages of the range and what each woke (`claimsOf`): a message whose run was not read has no cost (`known` false),
+ * which is not a cost of zero. A thread with two rows is one thread with one programme.
+ */
+function wakes(db: DatabaseSync, ctx: Ctx): { messages: { row: MessageRow; known: boolean; calls: number; effective: number }[]; claims: Claims } {
+  const where = ["at >= ?", "at < ?"];
   const args: (string | number)[] = [ctx.q.since.getTime(), ctx.q.until.getTime()];
   if (ctx.q.project !== undefined) {
-    where.push("m.project = ?");
+    where.push("project = ?");
     args.push(ctx.q.project);
   }
-  if (ctx.q.programme !== undefined) {
-    where.push("(r.programme = ? OR s.programme = ?)");
-    args.push(ctx.q.programme, ctx.q.programme);
-  }
-  const rows = db
-    .prepare(
-      `SELECT m.at, m.braid, m.strand, m.sender_role, m.receiver_role, m.receiver_thread, m.kind, m.woken_calls, m.woken_input, m.woken_cache_read,
-              m.woken_cache_write_5m, m.woken_cache_write_1h, m.woken_output, m.woken_reasoning, r.model
-       FROM messages m LEFT JOIN threads r ON r.thread = m.receiver_thread LEFT JOIN threads s ON s.thread = m.sender_thread WHERE ${where.join(" AND ")} ORDER BY m.at`,
-    )
-    .all(...args) as unknown as MessageRow[];
-  const prices = loadPrices(db);
-  return rows.map((row) => {
-    const tokens = { input: row.woken_input ?? 0, cache_read: row.woken_cache_read ?? 0, cache_write_5m: row.woken_cache_write_5m ?? 0, cache_write_1h: row.woken_cache_write_1h ?? 0, output: row.woken_output ?? 0, reasoning: row.woken_reasoning ?? 0 };
-    return { row, effective: effectiveOf(tokens, priceFor(prices, row.model, row.at) ?? DEFAULT_PRICE) };
-  });
+  const threads = threadsOf(db);
+  const programme = (thread: string | null): string | null => threads.programmeOf(threads.keyOf(thread));
+  const rows = (
+    db.prepare(`SELECT id, at, braid, strand, sender_role, sender_thread, receiver_role, receiver_thread, kind, woken_calls FROM messages WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as MessageRow[]
+  ).filter((m) => ctx.q.programme === undefined || programme(m.receiver_thread) === ctx.q.programme || programme(m.sender_thread) === ctx.q.programme);
+  const claims = claimsOf(db, ctx.q, threads);
+  return { claims, messages: rows.map((row) => ({ row, known: row.woken_calls !== null, ...(claims.byMessage.get(row.id) ?? { calls: 0, effective: 0 }) })) };
 }
 
 const dayOf = (ms: number): string => {
@@ -61,8 +51,8 @@ const dayOf = (ms: number): string => {
 export function communication(ctx: Ctx): Metric {
   const name = "communication";
   const title = "Communication between agents (messages and wake cost)";
-  const how = "one row per message between agent threads; wake cost = effective usage of the run the message woke (the receiver's calls until that run ends), priced with the receiver's model; a run woken by two messages is counted under each";
-  const ms = wakes(ctx.db, ctx);
+  const how = "one row per message between agent threads; wake cost = effective usage of the receiver's calls in the run the message woke, each call counted once, under the newest message sent before it";
+  const ms = wakes(ctx.db, ctx).messages;
   if (ms.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no messages in this range (the messages table is filled by `braid trace collect`)" };
   }
@@ -81,12 +71,11 @@ export function communication(ctx: Ctx): Metric {
     }
   };
   const groups = new Map<string, { n: number; known: number; calls: number; effective: number }>();
-  for (const { row, effective } of ms) {
+  for (const { row, known, calls, effective } of ms) {
     const g = groups.get(key(row)) ?? { n: 0, known: 0, calls: 0, effective: 0 };
     g.n += 1;
-    // A message whose run could not be read (woken_calls is null: the receiver is no known thread) has an unknown wake cost, not a zero one.
-    g.known += row.woken_calls === null ? 0 : 1;
-    g.calls += row.woken_calls ?? 0;
+    g.known += known ? 1 : 0;
+    g.calls += calls;
     g.effective += effective;
     groups.set(key(row), g);
   }
@@ -108,26 +97,22 @@ export function communication(ctx: Ctx): Metric {
   };
 }
 
-/** The share of PM and coordinator usage spent reacting to messages: the wake cost of messages they received over their own usage. */
+/** The share of PM and coordinator usage spent reacting to messages: their calls that a message's run covers, over all their calls. */
 export function reactingShare(ctx: Ctx): Metric {
   const name = "reacting";
   const title = "Share of PM and coordinator usage spent reacting to messages";
-  const how = "wake cost of messages received by the role over that role's effective usage in the range; a run woken by several messages counts under each, so this is an upper bound (about 1.2x the live figure when measured)";
-  const ms = wakes(ctx.db, ctx);
-  const calls = readEffective(ctx.db, ctx.q).calls;
-  if (ms.length === 0) {
+  const how = "the role's calls in the range that the run of a message sent before them covers, each counted once, over all its effective usage";
+  const { messages, claims } = wakes(ctx.db, ctx);
+  if (messages.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no messages in this range" };
   }
-  const rows: MetricRow[] = [];
-  for (const role of ["pm", "coordinator"]) {
-    const own = sum(calls.filter((c: EffectiveCall) => c.role === role).map((c) => c.effective));
-    const woken = sum(ms.filter((m) => m.row.receiver_role === role).map((m) => m.effective));
-    const mine = ms.filter((m) => m.row.receiver_role === role).length;
-    rows.push(own > 0 ? { key: role, values: { messages: mine, woken, own, share: woken / own } } : { key: role, values: { messages: mine, woken, own: null, share: null }, note: `no ${role} usage in this range` });
-  }
-  const own = sum(calls.filter((c) => c.role === "pm" || c.role === "coordinator").map((c) => c.effective));
-  const woken = sum(ms.filter((m) => m.row.receiver_role === "pm" || m.row.receiver_role === "coordinator").map((m) => m.effective));
-  rows.push(own > 0 ? { key: "both", values: { messages: ms.filter((m) => m.row.receiver_role === "pm" || m.row.receiver_role === "coordinator").length, woken, own, share: woken / own } } : { key: "both", values: { messages: 0, woken, own: null, share: null }, note: "no pm or coordinator usage in this range" });
+  const row = (key: string, roles: readonly string[], empty: string): MetricRow => {
+    const calls = claims.own.filter((c) => roles.includes(c.role));
+    const own = sum(calls.map((c) => c.effective));
+    const woken = sum(calls.filter((c) => c.claimed).map((c) => c.effective));
+    const n = messages.filter((m) => roles.includes(m.row.receiver_role ?? "")).length;
+    return own > 0 ? { key, values: { messages: n, woken, own, share: woken / own } } : { key, values: { messages: n, woken, own: null, share: null }, note: empty };
+  };
   return {
     name,
     title,
@@ -139,7 +124,7 @@ export function reactingShare(ctx: Ctx): Metric {
       { id: "own", label: "own usage", kind: "usage" },
       { id: "share", label: "share", kind: "share" },
     ],
-    rows,
+    rows: [row("pm", ["pm"], "no pm usage in this range"), row("coordinator", ["coordinator"], "no coordinator usage in this range"), row("both", ["pm", "coordinator"], "no pm or coordinator usage in this range")],
   };
 }
 

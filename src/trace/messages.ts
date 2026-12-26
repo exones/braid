@@ -10,6 +10,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { DatabaseSync as Sqlite } from "node:sqlite";
 import { handleOf, loadRecord, type Request } from "../braids/requests.js";
 import { stable, t3DbPath } from "../usage/t3db.js";
+import { END_SLACK_MS } from "./claims.js";
 import { DAY_MS } from "./collect.js";
 import { cleanReason } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
@@ -150,9 +151,6 @@ interface Cost {
   readonly output: number;
   readonly reasoning: number;
 }
-
-/** The slack after a run's end within which a turn-level call row (stamped when the turn's usage last updated) still belongs to it. */
-const END_SLACK_MS = 5_000;
 
 export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: MessagesOptions = {}): MessagesResult {
   const now = opts.now ?? new Date();

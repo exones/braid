@@ -2,6 +2,7 @@
 // usage per day stacked by role, the tiles, the markers) with the By braid table; `/api/metrics/drill?...&group=<braid>` opens a row;
 // `/api/metrics/trace?thread=<id>&day=<date>` is one thread call by call; `/api/metrics/control?baseline=<name>` is the Control view (the saved baselines and the comparison of the last N days with one). Read-only; with tracing off or no database the view says how
 // to turn tracing on.
+import type { DatabaseSync } from "node:sqlite";
 import { braidHome } from "../notify/config.js";
 import { laterPeriod } from "../commands/stats-compare.js";
 import { readBaselines, type Baseline } from "../trace/baselines.js";
@@ -9,7 +10,7 @@ import { compare, type Comparison } from "../trace/compare.js";
 import { calibrateAllKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
 import { dataFingerprint } from "../trace/fingerprint.js";
-import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, untaggedUsage, type MetricsView } from "../trace/stats.js";
+import { computeStats, dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, untaggedUsage, type MetricsView, type Query } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
 
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
@@ -50,7 +51,16 @@ function keep<T>(key: string, fresh: boolean, compute: () => T, now: number): T 
   return value;
 }
 
+/** One role's usage in the range, with the compared range's when asked (share: 0 to 1 of the range's total). */
+export interface RoleUsage {
+  readonly role: string;
+  readonly effective: number;
+  readonly share: number;
+  readonly was: { readonly effective: number; readonly share: number } | null;
+}
+
 export interface MetricsPageView extends MetricsView {
+  readonly byRole: RoleUsage[];
   readonly providers: string[];
   readonly provider: string | null;
   readonly tiles: Tile[];
@@ -75,7 +85,7 @@ export interface PageOptions {
 const views = new Map<string, { readonly at: number; readonly facts: Facts; readonly view: MetricsPageView }>();
 const VIEW_KEPT_MS = 300_000;
 
-const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], untagged: { effective: 0, of: 0 }, providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], untagged: { effective: 0, of: 0 }, remote: 0, byRole: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
 /** What each Metrics request answers on a demo board: no data, and why. Nothing is read. */
 export function sampleMetrics(path: string, group: string | null, now: Date = new Date()): object {
@@ -158,6 +168,18 @@ export function rangeOf(days: number, now: Date): { range: number; since: Date; 
   return { range, since: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (range - 1)), until: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) };
 }
 
+/** Usage by role for the range and, when compared, the range before: the numbers of `braid stats --by role`, heaviest first. */
+function usageByRole(db: DatabaseSync, q: Query, prev: Query | null): RoleUsage[] {
+  const now = computeStats(db, "role", q).rows;
+  const before = prev === null ? null : computeStats(db, "role", prev).rows;
+  const roles = [...now.map((r) => r.key), ...(before ?? []).map((r) => r.key).filter((r) => !now.some((n) => n.key === r))];
+  const at = (rows: typeof now, role: string): { effective: number; share: number } => {
+    const r = rows.find((x) => x.key === role);
+    return { effective: r?.effective ?? 0, share: r?.share ?? 0 };
+  };
+  return roles.map((role) => ({ role, ...at(now, role), was: before === null ? null : at(before, role) }));
+}
+
 /** The page's view: `programme` omitted is the most recently active one. */
 export function metricsView(programme: string | null, days: number, home: string = braidHome(), now: Date = new Date(), options: PageOptions = {}): MetricsPageView {
   return reading(
@@ -187,6 +209,7 @@ export function metricsView(programme: string | null, days: number, home: string
         since: since.toISOString(),
         until: until.toISOString(),
         ...data,
+        byRole: usageByRole(db, q, prev),
         providers,
         provider,
         tiles: tilesOf(db, q, facts, now, prev),
