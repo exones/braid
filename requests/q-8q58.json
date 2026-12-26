@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-26T11:14:14.822Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T11:14:40.190Z",
+      "by": "coordinator",
+      "text": "the user meant Approve on clever-table-bl86; nothing changes in the plan"
     }
   ]
 }
