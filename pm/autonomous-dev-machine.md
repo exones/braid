@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "main red by chance on one test: 0211 fixes it; the user merges 0208 (#824); then Go 0204 when a place is free"
+next: "The user: merge #833 (0211) and #824 (0208); then Go 0204 when a place is free"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1517,3 +1517,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 17:46: the user, tiny-river-5s77: "A. Yes, fix it (recommended)": 0201 gets a small strand after 0201/C that looks up the message of every request, not only of the oldest 400; the effect is measured on a copy first. Takes leftover 2026-12-26-75vb.
 - 2026-12-26 17:52: `main`'s CI on e68fa5e6 (0210, run 51974808449) red on Windows: 1 test of 3190, the six gates test in `test/gate.test.ts`, 5 records instead of 6 with all six gates ended well. Inferred: two stand-ins got the same Windows process id and shared a file name; a fault of the test, not of `braid gate`. The only real failure of it in the last 22 failed runs. Decided: fast-lane fix 0211 (The six gates test names each run's record on its own), sprinter launched, ahead of the line because `main` must stay green; all jobs of the run started again.
 - 2026-12-26 18:01: 0211 (The six gates test names each run's record on its own), PR #833: asked to turn its CI box into a plain line. Decided: keep the box, because changed Completion boxes are the user's and ticking it costs one brief-only commit on CI's fast path, instead of changing it. `main`'s rerun (51974808449, attempt 2): Windows part 2, which had failed, passed; the rest still running. 0208's PR #824: the cancelled check was the Mac one, GitHub had no free machine (0 steps); started again on the user's question.
+- 2026-12-26 18:24: 0211 (The six gates test names each run's record on its own) ready, PR #833 at 70640f62, reviewed, required checks green, not checked live (test only); handover salty-donkey-hz0a forwarded to the user.
