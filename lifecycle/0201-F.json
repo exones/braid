@@ -6,6 +6,20 @@
       "at": "2026-12-26T11:06:42.182Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/F-the-collector-never-locks-the-trace-for"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T13:06:28.127Z",
+      "head": "c21b255e85add05e66333b8a1dfde4a536ca76e8",
+      "review": "https://github.com/exones/braid/pull/823#issuecomment-8092915767",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T13:06:28.963Z",
+      "pr": 823,
+      "merge": "8f0b4d618e5bd1d5b438f1ce6393e44ec33dbd46",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
