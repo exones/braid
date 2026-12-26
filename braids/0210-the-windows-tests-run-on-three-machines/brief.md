@@ -48,15 +48,15 @@ No job gets `needs:`. A matrix dimension `part` gives Windows on 26 three jobs: 
 
 ## Completion
 
-- [ ] Every test that ran on Windows before still runs, exactly once
+- [x] Every test that ran on Windows before still runs, exactly once
   Proof: from the logs of the three parts on the PR: the test files together are all files under `test/` with none twice, the sum of the tests equals that of an unsplit run at the same code (Ubuntu's file list, with platform skips named), and Pester and the package proof ran once. A part that finds no test file fails.
-- [ ] `verify (windows-latest)` is red when any part is
+- [x] `verify (windows-latest)` is red when any part is
   Proof: a pushed commit with one test broken on purpose in one part, then taken out again: links to both runs. The cancelled and skipped cases are shown the same way, or by the condition itself with the reason.
-- [ ] The Windows check is faster
+- [x] The Windows check is faster
   Proof: a table in report.md: the five runs above, against at least two full runs of the PR, with start and end of each part and the time from the push to the green check. The time a job waits for a free machine is listed apart. No promise beyond what was measured.
-- [ ] The fast path and `braid pr wait` work as before
+- [x] The fast path and `braid pr wait` work as before
   Proof: the run of a commit that changes only `braids/` after a green head; `braid pr wait` on the PR ending with the right exit code.
-- [ ] `docs/development.md` is true again, and report.md lists each doc in `BRAID.md` `docs` as updated or unchanged
+- [x] `docs/development.md` is true again, and report.md lists each doc in `BRAID.md` `docs` as updated or unchanged
   Proof: the list in report.md.
-- [ ] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections
+- [x] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
