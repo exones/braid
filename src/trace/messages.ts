@@ -112,6 +112,21 @@ interface T3Msg {
   readonly text: string;
 }
 
+/** A message between agents, of which only the label and the length of the text are kept. */
+type Sent = Omit<T3Msg, "text"> & { readonly kind: MessageKind; readonly length: number };
+
+interface T3Record {
+  readonly message_id: string;
+  readonly thread_id: string;
+  readonly run_id: string | null;
+  readonly created_at: string;
+  readonly payload_json: string;
+}
+
+/** The requests searched for in T3's messages, and the messages kept per name. */
+const SEARCHED_REQUESTS = 400;
+const CARRIERS_PER_NAME = 5;
+
 /** Resolves a T3 thread id to the trace's thread row: the id as launched, `mcp:<id>`, a decoded id, or `t3:<id>`. */
 function resolver(db: DatabaseSync, natives: ReadonlyMap<string, readonly string[]>): (id: string | null) => Who {
   const rows = db.prepare("SELECT thread, role, sessions FROM threads").all() as unknown as { thread: string; role: string; sessions: string | null }[];
@@ -176,32 +191,23 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
   const natives = new Map<string, string[]>();
   const every = new Map<string, string[]>();
   const carriers = new Map<string, T3Msg>();
-  const messages: T3Msg[] = [];
+  const messages: Sent[] = [];
   const requests = opts.requests ?? (opts.root === null || opts.root === undefined ? [] : safeRequests(opts.root, fromMs));
   try {
     t3 = new Sqlite(path, { readOnly: true, timeout: 2000 });
     const from = new Date(fromMs).toISOString();
-    const found = t3
-      .prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND json_extract(payload_json, '$.senderThreadId') IS NOT NULL ORDER BY created_at")
-      .all(from) as unknown as { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }[];
-    for (const r of found) {
-      const m = parseMessage(r);
+    const sent = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND json_extract(payload_json, '$.senderThreadId') IS NOT NULL ORDER BY created_at");
+    // Row by row, and a message's text is dropped once it is classified and measured: T3's messages are never all in memory.
+    for (const r of sent.iterate(from) as Iterable<unknown>) {
+      const m = parseMessage(r as T3Record);
       if (m !== null) {
-        messages.push(m);
+        const { text, ...rest } = m;
+        messages.push({ ...rest, kind: classify(text), length: text.length });
       }
     }
     // The messages that carry a request (a wake, a hand-off text naming it) need not have a sender thread: the board sends them.
-    const byText = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND payload_json LIKE ? ESCAPE '\\' ORDER BY created_at LIMIT 5");
-    for (const q of requests.slice(0, 400)) {
-      const needles = needlesOf(q);
-      for (const n of needles) {
-        for (const r of byText.all(new Date(Date.parse(q.at) - 60_000).toISOString(), `%${n.replace(/[\\%_]/g, "\\$&")}%`) as unknown as { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }[]) {
-          const m = parseMessage(r);
-          if (m !== null) {
-            carriers.set(m.id, m);
-          }
-        }
-      }
+    for (const [id, m] of carriersOf(t3, requests)) {
+      carriers.set(id, m);
     }
     const ids = new Set<string>();
     for (const m of [...messages, ...carriers.values()]) {
@@ -239,7 +245,7 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     }
   }
   const who = resolver(db, natives);
-  const wakeOf = (m: T3Msg): NonNullable<Row["wake"]> => ({ thread: who(m.thread).thread, run: m.run, sessions: natives.get(m.thread) ?? [] });
+  const wakeOf = (m: Pick<T3Msg, "thread" | "run">):NonNullable<Row["wake"]> => ({ thread: who(m.thread).thread, run: m.run, sessions: natives.get(m.thread) ?? [] });
   // Each request event's carrier: the nearest T3 message after it that names the request, used once.
   const used = new Set<string>();
   const rows: Row[] = [];
@@ -252,7 +258,7 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     if (used.has(m.id)) {
       continue;
     }
-    rows.push({ key: `t3msg:${m.id}`, at: m.at, project: null, braid: null, strand: null, sender: who(m.sender), receiver: who(m.thread), channel: "t3", kind: classify(m.text), length: m.text.length, wake: wakeOf(m) });
+    rows.push({ key: `t3msg:${m.id}`, at: m.at, project: null, braid: null, strand: null, sender: who(m.sender), receiver: who(m.thread), channel: "t3", kind: m.kind, length: m.length, wake: wakeOf(m) });
   }
   // Everything is read and costed before the write lock: a collect holds it only to write, and other writers don't wait long.
   const kept = rows.filter((r) => r.at >= cutoff).map((r) => ({ row: r, id: idOf(r.key), end: r.wake?.run == null ? null : (runEnd.get(r.wake.run) ?? null) }));
@@ -402,8 +408,120 @@ function safeRequests(root: string, fromMs: number): Request[] {
   }
 }
 
+/**
+ * The T3 messages that carry the requests, found in one pass: for each name of each of the first 400 requests, the first 5 by
+ * time, from 1 minute before the request, whose payload holds the name. They are what one search per request and name with
+ * `payload_json LIKE '%name%' ORDER BY created_at LIMIT 5` gives: the raw JSON text, ignoring the case of ASCII letters.
+ * A message that can't be read still counts towards the 5.
+ */
+export function carriersOf(t3: DatabaseSync, requests: readonly Request[]): Map<string, T3Msg> {
+  interface Search {
+    readonly from: string;
+    readonly found: { readonly at: string; readonly m: T3Msg | null }[];
+  }
+  const searches: Search[] = [];
+  const byName = new Map<string, Search[]>();
+  for (const q of requests.slice(0, SEARCHED_REQUESTS)) {
+    const from = new Date(Date.parse(q.at) - 60_000).toISOString();
+    for (const n of needlesOf(q)) {
+      const search: Search = { from, found: [] };
+      searches.push(search);
+      const name = foldAscii(n);
+      byName.set(name, [...(byName.get(name) ?? []), search]);    }
+  }
+  const carriers = new Map<string, T3Msg>();
+  if (searches.length === 0) {
+    return carriers;
+  }
+  const first = searches.map((s) => s.from).sort()[0] as string;
+  const lists = [...byName.values()];
+  const find = finder([...byName.keys()]);
+  // No ORDER BY: it would copy every payload into a sorter. Each search keeps its own earliest as they are read.
+  const rows = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ?");
+  for (const row of rows.iterate(first) as Iterable<unknown>) {
+    const r = row as T3Record;
+    let m: T3Msg | null | undefined;
+    for (const name of find(r.payload_json)) {
+      for (const { from, found } of lists[name] as Search[]) {
+        const last = found[CARRIERS_PER_NAME - 1];
+        if (r.created_at < from || (last !== undefined && r.created_at >= last.at)) {
+          continue;
+        }
+        m = m === undefined ? parseMessage(r) : m;
+        const later = found.findIndex((f) => f.at > r.created_at);
+        found.splice(later < 0 ? found.length : later, 0, { at: r.created_at, m });
+        found.length = Math.min(found.length, CARRIERS_PER_NAME);
+      }
+    }
+  }
+  // In the order of the requests and their names: `requestRows` takes the first of two messages of one time.
+  for (const { found } of searches) {
+    for (const { m } of found) {
+      if (m !== null) {
+        carriers.set(m.id, m);
+      }
+    }
+  }
+  return carriers;
+}
+
+/** `A` to `Z` as `a` to `z`, every other character as it is: the letters whose case SQLite's LIKE ignores. */
+const foldAscii = (text: string): string => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** A search for many names (folded, not empty) in one read of a text (Aho-Corasick): the indices of the names it holds. */
+function finder(names: readonly string[]): (text: string) => ReadonlySet<number> {
+  interface Node {
+    readonly next: Map<number, Node>;
+    fail: Node | null;
+    ends: number[];
+  }
+  const node = (): Node => ({ next: new Map(), fail: null, ends: [] });
+  const root = node();
+  names.forEach((name, i) => {
+    let at = root;
+    for (let c = 0; c < name.length; c++) {
+      const code = name.charCodeAt(c);
+      const next = at.next.get(code) ?? node();
+      at.next.set(code, next);
+      at = next;
+    }
+    at.ends.push(i);
+  });
+  // Breadth first: a node's fail link is the longest proper suffix of its path that is also a path.
+  const queue = [root];
+  for (const parent of queue) {
+    for (const [code, child] of parent.next) {
+      let f = parent.fail;
+      while (f !== null && !f.next.has(code)) {
+        f = f.fail;
+      }
+      child.fail = f?.next.get(code) ?? root;
+      child.ends = child.ends.concat(child.fail.ends);
+      queue.push(child);
+    }
+  }
+  return (text) => {
+    const hits = new Set<number>();
+    let at = root;
+    for (let c = 0; c < text.length; c++) {
+      let code = text.charCodeAt(c);
+      code = code >= 65 && code <= 90 ? code + 32 : code;
+      let next = at.next.get(code);
+      while (next === undefined && at.fail !== null) {
+        at = at.fail;
+        next = at.next.get(code);
+      }
+      at = next ?? root;
+      for (const i of at.ends) {
+        hits.add(i);
+      }
+    }
+    return hits;
+  };
+}
+
 /** A message payload read into its parts; the text stays in this value only as long as it is being classified and measured. */
-function parseMessage(r: { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }): T3Msg | null {
+function parseMessage(r: T3Record): T3Msg | null {
   try {
     const p = JSON.parse(r.payload_json) as Record<string, unknown>;
     const at = Date.parse(r.created_at);
