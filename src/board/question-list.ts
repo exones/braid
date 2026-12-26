@@ -305,9 +305,12 @@ export function countByKind(acts: readonly (string | undefined)[]): KindCount[] 
   });
 }
 
+/** A bold label (`**Where**`, `__Where__`), the source of the patterns for a line of a context that opens a part. */
+export const BOLD = "(?<bold>\\*\\*|__)[^\\n]+?\\k<bold>";
+
 /** An option that starts with its own letter (`A: both`, `A) both`), without it: the letter is shown beside it already. */
 export function withoutOwnLetter(option: string, letter: string): string {
-  const rest = option.replace(new RegExp(`^(?:\\(${letter}\\)\\s*|${letter}\\s*[:)]\\s*|${letter}\\s*\\.\\s+|${letter}\\s+[—–-]\\s+)`), "");
+  const rest = option.replace(new RegExp(`^(?:\\(${letter}\\)\\s*|${letter}\\s*[:)]\\s*|${letter}\\s*\\.\\s+)`), "");
   return rest === "" ? option : rest;
 }
 

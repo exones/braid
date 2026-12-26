@@ -1,4 +1,8 @@
 import Markdown from "react-markdown";
+import { BOLD } from "../../src/board/question-list.ts";
+
+/** A line break before a line that opens with a bold label. */
+const BEFORE_LABEL = new RegExp(`([^\\n])\\n(?=${BOLD})`, "g");
 
 /** Briefs, reports and logs are Markdown; raw HTML in them is not rendered as HTML. */
 export function Md({ text, empty }: { text: string | null; empty: string }) {
@@ -16,7 +20,7 @@ export function Md({ text, empty }: { text: string | null; empty: string }) {
 export function ContextMd({ text }: { text: string }) {
   return (
     <div className="context">
-      <Md text={text.replace(/([^\n])\n(?=\*\*[^*\n]+\*\*)/g, "$1\n\n")} empty="" />
+      <Md text={text.replace(BEFORE_LABEL, "$1\n\n")} empty="" />
     </div>
   );
 }

@@ -15,6 +15,7 @@ const Rec: any = await load("../../dist/braids/requests.js");
 const list: any = await load("../../dist/board/question-list.js");
 const model: any = await load("../../dist/board/model.js");
 const plans: any = await load("../../dist/board/plans.js");
+const programme: any = await load("../../dist/board/programme.js");
 const holds: any = await load("../../dist/braids/holds.js");
 const signals: any = await load("../../dist/board/signals.js");
 
@@ -34,7 +35,7 @@ await build({
       resolveId: (id) => (id.endsWith("question-first-entry") ? "\0entry" : null),
       load: (id) =>
         id === "\0entry"
-          ? `export { Opened } from ${JSON.stringify(join(web, "src/Questions.tsx").replaceAll("\\", "/"))}; export { ContextBox } from ${JSON.stringify(join(web, "src/Md.tsx").replaceAll("\\", "/"))}; export { RequestChip, QuestionsContext } from ${JSON.stringify(join(web, "src/RequestChip.tsx").replaceAll("\\", "/"))}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";`
+          ? `export { Opened, QuestionsPanel } from ${JSON.stringify(join(web, "src/Questions.tsx").replaceAll("\\", "/"))}; export { ContextBox } from ${JSON.stringify(join(web, "src/Md.tsx").replaceAll("\\", "/"))}; export { RequestChip, QuestionsContext } from ${JSON.stringify(join(web, "src/RequestChip.tsx").replaceAll("\\", "/"))}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";`
           : null,
     },
   ],
@@ -61,6 +62,9 @@ test("the roomy card draws the question, then the context, then the options; an 
   at("A new rule");
   // A line that opens with a bold label is its own paragraph.
   assert.equal(html.match(/<p>/g)?.length, 2);
+  // Both spellings of bold open a part, as the command's rule reads them.
+  const under: string = renderToStaticMarkup(h(app.ContextBox, { text: "__Where__: here\n__What__: that" }));
+  assert.equal(under.match(/<p>/g)?.length, 2, under);
   // An old context of one paragraph shows whole.
   const old: string = renderToStaticMarkup(h(app.ContextBox, { text: "One long **bold** line\nand its second line." }));
   assert.ok(old.includes("and its second line.") && old.match(/<p>/g)?.length === 1, old);
@@ -70,8 +74,7 @@ test("an option's own letter is dropped only when it is its own letter; the stor
   assert.equal(list.withoutOwnLetter("A: both directions", "A"), "both directions");
   assert.equal(list.withoutOwnLetter("B) one way", "B"), "one way");
   assert.equal(list.withoutOwnLetter("(C) neither", "C"), "neither");
-  assert.equal(list.withoutOwnLetter("A - both", "A"), "both");
-  for (const kept of ["A new plan", "A.I. does it", "B: the other option", "Both", "A:"]) {
+  for (const kept of ["A - B testing", "A — B testing", "A new plan", "A.I. does it", "B: the other option", "Both", "A:"]) {
     assert.equal(list.withoutOwnLetter(kept, "A"), kept);
   }
   const r = { options: ["A: both directions", "Only one"] };
@@ -134,6 +137,51 @@ test("the programme card's chip counts its Not active requests when it has nothi
   const questions = b.questions.map((q: any) => ({ ...q, project: "agento" }));
   const chip: string = renderToStaticMarkup(h(app.QuestionsContext.Provider, { value: questions }, h(app.RequestChip, { owner: { programme: "agento/run" }, emptyText: "No open requests" })));
   assert.ok(chip.includes("❓ 1 · not active") && chip.includes("qprogramme="), chip);
+});
+
+test("a programme filter with nothing active unfolds Not active in the panel", () => {
+  const questions = board([pm("0012")]).questions.map((q: any) => ({ ...q, project: "agento" }));
+  const panel = (search: string): string => {
+    (globalThis as any).location.search = search;
+    const props = { questions, decided: [], open: true, setOpen: () => {}, refresh: () => {}, phone: false, width: { now: 400, max: 800, set: () => {} }, projects: ["agento"] };
+    return renderToStaticMarkup(h(Tooltip.Provider, null, h(app.QuestionsPanel, props)));
+  };
+  assert.ok(!panel("").includes("a question on pm/run"), "folded without a filter");
+  assert.ok(panel("?qprogramme=agento/run").includes("a question on pm/run"));
+  (globalThis as any).location.search = "";
+});
+
+// A PM idle for ten minutes and nudged ten minutes ago: a stall shows now.
+const PM_THREAD = "thread-pm-12345678";
+const stalling = (open: any[], lines: string[] = ["state: running"], waits: any[] = []): any => {
+  const read = plans.planOf("run", "pm/run", ["---", "programme: run", "title: run", "goal: g", `thread: ${PM_THREAD}`, ...lines, "rows:", "  - P3 | 0012 | Twelve | queued", "queue:", "  - 0012", "---", ""].join("\n"));
+  const idle = { ...t3, states: new Map([[PM_THREAD, "idle"]]), coordinators: new Map() };
+  const run = (seen: Record<string, string>): any => {
+    const clock = signals.brokeClock(seen, NOW);
+    const sig = { now: NOW, requests: new Map(), asks: new Map(), open: [], programmes: open, plans: [read], pauses: holds.withHolds([read], new Map(), NOW), closed: [], waits, alarm: clock.alarm, nudged: clock.nudged };
+    const gh = { status: { state: "ok" }, prs: new Map() };
+    const cards = model.toBoard("agento", BRAIDS, gh, idle, sig).braids;
+    const alarms: unknown[] = [];
+    const [shown] = programme.toProgrammes("agento", [read], cards, idle, sig, gh, alarms);
+    clock.settle(alarms);
+    return { ...shown, due: clock.due() };
+  };
+  const key = "agento/run pm stalled";
+  return { first: run({ [key]: ago(11) }), after: run({ [key]: ago(25), [`${key} nudged`]: ago(11) }) };
+};
+
+test("a Not active question keeps neither the nudge nor the stall off; an active one, a hold and a wait do", () => {
+  const folded = stalling([pm("0012")]);
+  assert.equal(folded.first.due.length, 1, "the nudge");
+  assert.deepEqual([folded.after.section, folded.after.need?.kind], ["needs", "stalled"]);
+  const quiet: [string, any][] = [
+    ["an active question", stalling([pm("0012", { beforeStart: true })])],
+    ["held", stalling([pm("0012")], ["state: held", `hold: ${ago(60)} wait`])],
+    ["an open wait", stalling([pm("0012")], ["state: running"], [req("pm/run", { to: "self", doneWhen: `time:${new Date(NOW.getTime() + 3_600_000).toISOString()}` })])],
+  ];
+  for (const [name, p] of quiet) {
+    assert.deepEqual([p.first.due.length, p.after.need?.kind === "stalled"], [0, false], name);
+  }
 });
 
 test("braid ask --about a braid that isn't running says the question is folded, unless it is before start", () => {

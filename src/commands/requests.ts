@@ -6,7 +6,7 @@ import { threadShort } from "../braids/logs.js";
 import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
-import { kindWord } from "../board/question-list.js";
+import { BOLD, kindWord } from "../board/question-list.js";
 import { statusWord } from "../braids/brief.js";
 import { holdsAt } from "../braids/holds.js";
 import { reasonOf } from "../braids/pauses.js";
@@ -92,7 +92,7 @@ const needsParts = (command: string, length: number): string => `${command}: the
 **What your answer unblocks**: <what happens next>`;
 
 /** A bold label opening a part: the first thing of a line, after a list marker too. */
-const BOLD_LABEL = /^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?(\*\*|__)[^\n]+?\1/m;
+const BOLD_LABEL = new RegExp(`^[ \\t]*(?:(?:[-*+]|\\d+\\.)[ \\t]+)?${BOLD}`, "m");
 
 /** A request without an asking thread opens all the same (a person may ask from a terminal), said loudly on standard error. */
 function warnNoThread(opts: RequestOptions, handle: string, id: string, again: string): void {

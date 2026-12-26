@@ -361,12 +361,27 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // The programme snoozed, or a question of it or its braids snoozed (0183/C): the PM waits for the user on purpose, so it isn't stalled or nudged.
   const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
   const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
+  // Only an active request, by the panel's own rule (`inactiveOf`), puts the programme in Needs You and keeps the stall and its
+  // nudge off: a Not active one stays listed, and nobody can answer it usefully now.
+  const dormant = (r: Request | undefined): boolean => {
+    if (r === undefined) {
+      return false;
+    }
+    const about = r.about === undefined ? undefined : /^P\d+$/.test(r.about) ? (plan.rows.find((x) => x.row === r.about)?.braid ?? undefined) : r.about;
+    const braid = r.id === `pm/${read.slug}` ? (about?.slice(0, 4) ?? null) : r.id.slice(0, 4);
+    return inactiveOf(r, braid, braid === null ? undefined : cards.get(braid), { slug: read.slug, held: over ? null : one }, sig) !== null;
+  };
+  const open_ = openItemRequests(sig);
+  const byCode = (code: string | undefined): Request | undefined => open_.find((r) => r.code === code);
+  const askedNow = asks.find((n) => n.kind !== "look" && !dormant(requests.find((r) => r.code === n.code))) ?? null;
+  const forwarded = forwards.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
+  const theirsNow = theirs.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
   // An unread T3 or GitHub, or a thread of an open braid T3 wasn't asked about yet, neither starts nor stops the clock, and tells nothing of what changed.
   const failed = turnFailed(thread, pmState);
   const elsewhere = mine.some((c) => busy(c, t3)) || checking;
   // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
   const retrying = pmRunning && failed && sig.nudged?.(stallKey) === true && !elsewhere;
-  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : retrying ? null : !(pmRunning || elsewhere);
+  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || askedNow !== null || forwarded.some((f) => f.need.kind !== "look" && f.inactive !== true) || theirsNow.some((f) => f.inactive !== true) ? false : retrying ? null : !(pmRunning || elsewhere);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
@@ -382,20 +397,6 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const long = over || held || pmSnooze !== null ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
   const t3Need = pmNeedsYou(theirs);
-  // Needs You is for active requests only, by the panel's own rule (`inactiveOf`); a Not active one stays listed.
-  const dormant = (r: Request | undefined): boolean => {
-    if (r === undefined) {
-      return false;
-    }
-    const about = r.about === undefined ? undefined : /^P\d+$/.test(r.about) ? (plan.rows.find((x) => x.row === r.about)?.braid ?? undefined) : r.about;
-    const braid = r.id === `pm/${read.slug}` ? (about?.slice(0, 4) ?? null) : r.id.slice(0, 4);
-    return inactiveOf(r, braid, braid === null ? undefined : cards.get(braid), { slug: read.slug, held: over ? null : one }, sig) !== null;
-  };
-  const open_ = openItemRequests(sig);
-  const byCode = (code: string | undefined): Request | undefined => open_.find((r) => r.code === code);
-  const askedNow = asks.find((n) => n.kind !== "look" && !dormant(requests.find((r) => r.code === n.code))) ?? null;
-  const forwarded = forwards.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
-  const theirsNow = theirs.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
   const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
