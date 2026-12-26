@@ -25,7 +25,7 @@ Needs the user:
 ## Impact
 
 - components: the `braid` CLI and the board's Metrics page. New: `braid trace repair`, `stats --metric paperwork`. Gone: `--metric reacting`, and the factor fields of `stats --window --json`. `coordination` has other columns; `--json` gains `untagged`, `remote`, `project`, `warnings` and `points`. Handled in the strands; no skill reads any of them.
-- data: schema 5; `meta` entries for the plans' digests and the receivers' sessions; a file of kept records beside the database; projects and empty programmes are filled at the first collect. Wrong programmes wait for `repair --write` (owner: the user's go, through the PM).
+- data: schema 5; `meta` entries for the plans' digests and the receivers' sessions; a file of kept records beside the database; the first collect after the install names projects and fills empty programmes, without a backup of its own, so a copy is made first. `messages` rows keep an old project hash (read from the code). Wrong programmes wait for `repair --write` (owner: the user's go, through the PM).
 - upgrade: a database at schema 1 to 4 loads and is brought to 5 at the first write.
 - install: no change to the package or the scripts.
 - docs: `README.md`, `docs/cli.md`, `docs/board.md`, `docs/getting-started.md`, `docs/decisions.md`, `docs/decisions-history.md`, `docs/roadmap.md` and the help text, brought together in 0201/E.
@@ -44,7 +44,7 @@ All on scratch copies of the real database, made read-only and deleted afterward
 | This project's programme, usage | 1,155M | 1,157M (+0.1%) | 1,470M (+27%) |
 | This project's programme, ratio | 0.66 | 0.660 | 0.65 |
 
-- X's ratio as stored is 0.003 outside the band. The difference is explained thread by thread (log, 2026-12-26, `Measured:`): 27 fast-lane threads of eight braids, 47.9M, stand in no plan and so have no programme (leftover 2026-12-26-dd24). With them X is 1,949M and 0.721.
+- X's ratio as stored is 0.003 outside the band. The difference is accounted for (log, 2026-12-26, `Measured:`, with the usage of each braid): 27 fast-lane threads of eight braids, 47.9M, stand in no plan and so have no programme (leftover 2026-12-26-dd24). With them X is 1,949M and 0.721.
 - The uncorrected copy no longer reads 1,280M and 1,488M, as the brief expected: X's empty threads have since been filled. It still fails both usage bands.
 - A second repair of the corrected copy says "Nothing to correct."
 
