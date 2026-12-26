@@ -1,0 +1,27 @@
+{
+  "code": "q-l6v2",
+  "item": "0209",
+  "kind": "plan",
+  "text": "The phone app stays private to you: is the plan fine then?",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209 (braid on the phone as an app: a notification opens its question).\n\n**Your answer to the plan was:** \"I don't want to go super public, just for me so far\".\n\n**It stays just for you.** The app works only on your own devices, inside your private Tailscale network, and only for your sign-in. It is in no store, and nobody else can open it.\n\n**What \"public\" meant in the plan:** only the computer's network name, in the public list of all https certificates. Nobody gets access through it, and no content is there.\n\n**What was checked:** this computer already has such a certificate, for another app on it, since 20 December at the latest. It carries the public list's receipts. So the name is on that list already, and this plan adds nothing new to it.\n\n**What your answer unblocks:** the plan of 0209 is stored. Nothing starts before you queue it.",
+  "options": [
+    "Yes, approve all of it (recommended)",
+    "Approve, but no answer buttons on notifications",
+    "No: no certificate at all, improve ntfy instead",
+    "Change something"
+  ],
+  "words": "tidy kettle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:17:46.522Z",
+      "by": "pm",
+      "beforeStart": true
+    }
+  ]
+}
