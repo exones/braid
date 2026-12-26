@@ -6,6 +6,20 @@
       "at": "2026-12-26T04:49:24.865Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/B-the-ratio-usage-by-role-and-wake-cost"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T11:01:57.406Z",
+      "head": "df946ef03009b714071d3649c42ba199d3ce4d41",
+      "review": "https://github.com/exones/braid/pull/819#issuecomment-8086105446",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T11:01:58.166Z",
+      "pr": 819,
+      "merge": "6ef0d29b93cfa11b86f92a995c899c1f43fa6dab",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
