@@ -209,7 +209,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     let turn: Turn | undefined;
     if (own || t.why === null) {
       const again = goesOn(w, gate.now);
-      const place = claimPlace(ask, over ? "over-places" : again ? "relaunch" : null, gate);
+      const place = claimPlace(fromLine ? { ...ask, fromLine } : ask, over ? "over-places" : again ? "relaunch" : null, gate);
       if (place.kind === "none" && !over && !again) {
         const sent = place.sentBack === true;
         const said = sent ? `${number} goes back to the queue: more braids are at work on ${ask.provider} than it has places (${place.places}), and it is among the lowest` : noPlaceWords(ask, place);

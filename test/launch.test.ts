@@ -774,6 +774,10 @@ for (const marked of [true, false]) {
     assert.ok(out.json);
     git(root, "fetch", "-q", "origin");
     assert.equal(git(root, "rev-parse", "origin/pm/demo"), tip, "the braid stays in the line, at its position");
+    // Only the item that goes on passes: the strand to start is refused by the line, with the places full and with one free.
+    for (const places of [1, 3]) {
+      await assert.rejects(launch("0001/C", { home: pacedHome({ places, taken: [mine, { project: "api", id: "0009" }].slice(0, places === 1 ? 1 : 2) }) }), /stands in the line/, `${places} places`);
+    }
     for (const mode of ["shadow", "off"]) {
       await assert.rejects(launch("0001/B", { home: full(mode) }), /has started and stands in the line/, mode);
     }
@@ -782,6 +786,21 @@ for (const marked of [true, false]) {
     await assert.rejects(launch("0001/B", { home: h }), /freeze/);
   });
 }
+
+test("a relaunch from the line leaves the braid's turn for the free place (0135/P)", async () => {
+  const { root, opts } = await parallel();
+  const mine = { project: projectName(root, home()), id: "0001/B" };
+  const h = pacedHome({ places: 1, taken: [mine] });
+  const launch = (item: string) => run(root, [item, "--role", "worker", "--thread", THREAD], { ...opts, home: h, gh: () => ok([]) });
+  assert.equal((await launch("0001/C")).code, 4);
+  const turn = { project: mine.project, programme: "demo", braid: "0001", started: true, state: "told", at: NOW.toISOString() };
+  PaceState.updatePace((pace: any) => ({ pace: { ...pace, providers: { claude_ok: { ...pace.providers.claude_ok, places: 2, turns: [turn] } } }, result: undefined }), h);
+  assert.equal((await launch("0001/B")).code, 0);
+  assert.deepEqual(PaceState.readPace(h).providers.claude_ok.turns, [turn]);
+  assert.equal(queueCommand(root, ["--take"], { gh: () => ok([]), now: () => NOW, env: {}, limited: () => false, home: h }).stdout, "0001\n");
+  const out = await launch("0001/C");
+  assert.deepEqual([out.code, PaceState.readPace(h).providers.claude_ok.turns], [0, []], out.stderr);
+});
 
 test("finishing never waits: a braid in the line with only a recent item is taken and relaunched without a place (0135/P)", async () => {
   const { root, opts } = await parallel(false);
