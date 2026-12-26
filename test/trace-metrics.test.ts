@@ -131,6 +131,26 @@ test("cost per merged strand by tier counts only merged strands, from their own 
   assert.equal(run("cost-per-strand", ctxOf(db)).note, "no data: items not given");
 });
 
+test("usage per merged strand leaves out coordinators and PMs, also of a story without strands; unknown roles stay", () => {
+  const story = (thread: string, role: string, braid = "0003"): ThreadSpec => ({ thread, role, braid });
+  const { db } = fixture(
+    [story("sw", "worker"), story("sr", "reviewer"), story("su", "unknown"), story("sc", "coordinator"), story("sp", "pm"), story("only", "coordinator", "0004"), { thread: "a", role: "worker", braid: "0001", strand: "A" }],
+    [
+      { thread: "sw", input: 4000 },
+      { thread: "sr", input: 1000 },
+      { thread: "su", input: 500 },
+      { thread: "sc", input: 100_000 },
+      { thread: "sp", input: 200_000 },
+      { thread: "only", input: 700 },
+      { thread: "a", input: 3000 },
+    ],
+  );
+  const items = FACTS({ "0001/A": "2026-12-05T12:00:00", "0003": "2026-12-05T13:00:00", "0004": "2026-12-05T14:00:00" });
+  const m = run("cost-per-strand", ctxOf(db, { items }));
+  assert.deepEqual(m.rows.map((r) => [r.key, r.values["strands"], r.values["effective"]]), [["M", 2, 8500], ["no calls", 1, null]]);
+  assert.ok(row(m, "no calls").note?.includes("0004"));
+});
+
 test("reviews: cost per review, every yield unknown; fix rounds are reviews after the first of an item", () => {
   const { db } = fixture(
     [{ thread: "rv1", role: "reviewer", braid: "0001", strand: "A" }, { thread: "rv2", role: "reviewer", braid: "0001", strand: "A" }, { thread: "rv3", role: "reviewer", braid: "0001", strand: "B" }, { thread: "rv4", role: "reviewer" }],

@@ -36,13 +36,21 @@ Expected size: about 80 lines in 6 files.
 
 - Skills, `AGENTS.md`, `CLAUDE.md` and `BRAID.md`.
 
+## Plan
+
+1. A "Reading the figures" section in `docs/cli.md` is the one place; board, getting-started and README link it.
+2. The repair's losses, older-braid backup, copied `trace.json`, the title rule and the second-run exception in `docs/cli.md`; losses in `src/trace/repair.ts`.
+3. Help text wording, decision pointers and a history line.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; the link check passes.
-- [ ] The help text and the docs use the same words as the page
+- [x] The help text and the docs use the same words as the page
   Proof: the texts side by side in report.md.
-- [ ] The worker gate from BRAID.md passes
+- [x] Usage per merged strand leaves out coordinator and PM usage, also of a story without strands
+  Proof: a new test in `test/trace-metrics.test.ts` fails before the change and passes after.
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

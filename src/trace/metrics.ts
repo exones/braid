@@ -112,7 +112,7 @@ function grouped(calls: readonly EffectiveCall[], by: By | null, range: readonly
 
 const turnsNote = (turns: number): string => (turns === 0 ? "" : `; ${turns} T3 per-turn rows are left out`);
 
-const COORDINATION_ROLES: readonly string[] = ["pm", "coordinator"];
+export const COORDINATION_ROLES: readonly string[] = ["pm", "coordinator"];
 const WORK_ROLES: readonly string[] = ["worker", "reviewer", "researcher", "checker", "sprinter"];
 
 /**

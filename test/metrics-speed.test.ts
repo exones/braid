@@ -226,7 +226,7 @@ test("the strands merged are priced from the calls of their braids only, to the 
   thread.run("w1", "prog-a", "0001", "A", "worker", "w1");
   thread.run("r1", "prog-a", "0001", "A", "reviewer", "r1");
   thread.run("w2", "prog-a", "0001", "B", "worker", "w2");
-  thread.run("c2", "prog-b", "0002", null, "coordinator", "c2");
+  thread.run("c2", "prog-b", "0002", null, "worker", "c2");
   thread.run("w3", "prog-a", "0003", "A", "worker", "w3");
   thread.run("pm", "prog-a", null, null, "pm", "pm");
   const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, model, at, input, cache_read, output, context) VALUES (?, 'claude', 'call', ?, ?, 'claude-sonnet-5-5', ?, ?, 1000, 100, 0)");
