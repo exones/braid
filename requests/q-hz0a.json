@@ -1,0 +1,23 @@
+{
+  "code": "q-hz0a",
+  "item": "0211",
+  "kind": "review",
+  "text": "review PR #833 at 70640f6",
+  "context": "**Where:** the braid project; story 0211, \"The six gates test names each run's record on its own\", a small fix to one test.\n\n**What this is about:** the test \"six gates of two projects\" failed once on `main` although all six runs had ended well: it found five records instead of six. Each run named its record by its process id, and runs in one folder could share a name if the system reused an id. PR #833 gives each run's record a unique random name. Only `test/gate.test.ts` changes, plus this story's own records; the product code and the test's assertions are unchanged.\n\n**What was checked:**\n- With the process id forced to one value, two runs left one record before the change and leave two after.\n- With one of the six runs ending well but leaving no record, the test still fails at the count.\n- CI is green on Windows and Ubuntu, and this test's passing line is in both logs. The last commit changes only the story's records.\n- An independent review found nothing blocking, and a re-check covered the last commit.\n\n**What is not proven:** that a reused process id caused the failure on `main`. It is inferred; the failure was not reproduced. A second attempt of that CI run passed on the same code, which fits a chance failure.\n\n**What your answer unblocks:** merging #833 into `main` finishes this story. Nothing else waits on it.",
+  "words": "salty donkey",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A7f4c45ae-baa7-47ac-b0f2-dc46c6ade190%3Adelegate-task%3Apm-0211-sprinter-1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:833",
+  "pr": 833,
+  "head": "70640f62282dfd9f184b3009c1ee9acd74a8e5cf",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T17:23:55.874Z",
+      "by": "coordinator"
+    }
+  ]
+}
