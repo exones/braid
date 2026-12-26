@@ -135,9 +135,12 @@ export function workedLately(braid: Braid, id: string, src: WorkSource, runs: re
   return [...signsOf(item, ownRecords(src.records, id), src.life.get(id)), ...answersOf(src.answers, id), ...runs].some(recent) || (item !== undefined && src.logged(item).some(recent));
 }
 
-/** The items of a braid that go on without a free place: a worker is recorded or the start is on the record, and it was worked on in the last 24 hours. */
-export const goingOn = (braid: Braid, src: WorkSource) => (id: string): boolean =>
-  (src.records.some((r) => r.id === id && childRole(r) === "worker") || startedOnRecord(src.life.get(id))) && workedLately(braid, id, src);
+/** Whether the item had a worker before, as far as the record shows: a worker's launch record or its start. */
+export const startedBefore = (id: string, src: Pick<WorkSource, "records" | "life">): boolean =>
+  src.records.some((r) => r.id === id && childRole(r) === "worker") || startedOnRecord(src.life.get(id));
+
+/** The items of a braid that go on without a free place: started before, and worked on in the last 24 hours. */
+export const goingOn = (braid: Braid, src: WorkSource) => (id: string): boolean => startedBefore(id, src) && workedLately(braid, id, src);
 
 /**
  * The started items of one project, those that take a place and the quiet ones. `records` are the project's launch records (`braid launch
@@ -257,19 +260,21 @@ export function workerProvider(lines: readonly ModelLine[], labels: readonly str
 export const isWorker = (l: Pick<ModelLine, "role">): boolean => l.role === "worker" || l.role.startsWith("worker.");
 
 /**
- * The item a waiting braid would start next, with its worker's provider; null when its next step needs no place (0135/J): an item of it
- * already has a worker and isn't quiet (its PR, its fixes; `going`, see `goingOn`), or every item is done and the final PR is left. The
- * statuses are as every reader sees them.
+ * The item a braid in the line needs a free place for, with its worker's provider; null when its next step needs none (0135/J). It needs
+ * one while it has a strand to start, also beside one that goes on: the launch of that strand is refused without a place, so the take and
+ * the board wait with it (0135/P). A strand to start is a Planned one, or a Working one that doesn't go on (`going`, see `goingOn`), whose
+ * dependencies among the braid's strands are done. With none, a braid with an item going on only finishes it, and one with every item
+ * done has its final PR left. The statuses are as every reader sees them.
  */
 export function nextStart(braid: Braid, going: (id: string) => boolean, lines: readonly ModelLine[]): { readonly id: string; readonly provider: string | null } | null {
   const word = (s: Status): Status => statusWord(s) ?? s;
   const items = braid.strands.length > 0 ? braid.strands.map((s) => ({ ...s.brief, id: `${braid.number}/${s.letter}` })) : [{ ...braid.brief, id: braid.number }];
   const open = items.filter((i) => !finished(word(i.status)));
-  if (open.length === 0 || open.some((i) => word(i.status) === "Working" && going(i.id))) {
-    return null;
-  }
   const status = new Map(items.map((i) => [i.id, word(i.status)]));
+  const goes = (i: (typeof open)[number]): boolean => word(i.status) === "Working" && going(i.id);
   // What another braid holds is not this check's: only the order among its own strands counts.
-  const next = open.find((i) => dependencyBlock(i.dependencies.filter((d) => status.has(d)), (d) => status.get(d)) === null) ?? open[0];
+  const free = (i: (typeof open)[number]): boolean => dependencyBlock(i.dependencies.filter((d) => status.has(d)), (d) => status.get(d)) === null;
+  const start = open.find((i) => word(i.status) !== "Backlog" && !goes(i) && free(i));
+  const next = start ?? (open.some(goes) ? undefined : (open.find(free) ?? open[0]));
   return next === undefined ? null : { id: next.id, provider: workerProvider(lines, next.labels) };
 }
