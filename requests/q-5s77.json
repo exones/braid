@@ -1,0 +1,25 @@
+{
+  "code": "q-5s77",
+  "item": "0201",
+  "kind": "decision",
+  "text": "Fix the figure that shows how much usage goes into reacting to messages?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\", 0201 (The usage figures can be trusted). You asked: why does it need messages, and what is the problem now?\n\n**Why messages:** agents wake each other with messages. At each wake an agent works through its whole conversation again, and that uses part of your weekly allowance. braid shows how much goes into this: \"the share of usage spent reacting to messages\". For that it must know which message started which work.\n\n**The problem now:** for the questions and handovers on the board, braid looks up the message only for the oldest 400. This project has about 800. So the newest ones are missing, and this one figure says little about the last weeks.\n\n**What is not affected:** your weekly usage, the forecast and the places. They don't use messages.\n\n**The fix:** one small step looks up all of them. It adds entries to the usage file on this computer; nothing leaves it. How much the figure changes is measured on a copy first.\n\n**Why it is worth it:** the figure shows whether \"fewer messages\", tried until 1 January, saves anything.",
+  "options": [
+    "Yes, fix it (recommended)",
+    "Leave it for later"
+  ],
+  "words": "tiny river",
+  "key": "data",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T16:24:49.896Z",
+      "by": "pm"
+    }
+  ]
+}
