@@ -48,6 +48,20 @@ export function withProgrammes(db: DatabaseSync, items: readonly ItemFact[], all
   });
 }
 
+/** The threads tied to one of these items, in its project (a thread with no project of its own may be: its calls say). */
+function threadsOfItems(db: DatabaseSync, items: readonly ItemFact[]): string[] {
+  const braids = [...new Set(items.map((i) => braidOf(i.id)))];
+  const rows = db.prepare(`SELECT thread, braid, strand, project FROM threads WHERE braid IN (${braids.map(() => "?").join(", ")})`).all(...braids) as unknown as { thread: string; braid: string; strand: string | null; project: string | null }[];
+  const ids = new Set(items.map((i) => i.id));
+  const wanted = new Set(items.map((i) => (i.project === undefined ? i.id : `${i.project} ${i.id}`)));
+  return rows
+    .filter((r) => {
+      const id = r.strand === null || r.strand === "" ? r.braid : `${r.braid}/${r.strand}`;
+      return wanted.has(id) || (r.project === null ? ids.has(id) : wanted.has(`${r.project} ${id}`));
+    })
+    .map((r) => r.thread);
+}
+
 /**
  * The strands merged in the range with the effective usage tied to each (and the ids with no traced call). A call counts for the strand of
  * its own project only; the programme and project filters pick strands by the item's own project and programme. An item that names no
@@ -59,9 +73,10 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
     const had = cost.get(key);
     cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });
   };
-  // Only the calls of the braids the merged strands belong to can be summed into one of them (`keyOf(c, "strand")` starts with the call's braid): reading the whole history to throw most of it away took seconds on the Metrics page (0141).
-  const braids = [...new Set(merged.map((i) => i.id.split("/")[0] ?? i.id))];
-  for (const c of braids.length === 0 ? [] : readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined, braids }).calls) {
+  // Only the calls of the merged strands' own threads are summed into one of them: reading the whole history to throw most of it away
+  // took seconds on the Metrics page (0141), and so did reading every thread of their braids once every project's braids counted (0201/C).
+  const threads = merged.length === 0 ? [] : threadsOfItems(ctx.db, merged);
+  for (const c of threads.length === 0 ? [] : readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined, threads }).calls) {
     const key = keyOf(c, "strand");
     add(key, c);
     add(`${projectOf(c)} ${key}`, c);

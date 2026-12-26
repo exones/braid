@@ -133,6 +133,8 @@ export interface Query {
   readonly thread?: string | undefined;
   /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
   readonly braids?: readonly string[] | undefined;
+  /** Only the calls of these threads (by their index, so only those calls are read). */
+  readonly threads?: readonly string[] | undefined;
 }
 
 export interface EffectiveCall {
@@ -220,7 +222,7 @@ export function sharedOnce<T>(key: object, compute: () => T): T {
 
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids, q.threads]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
@@ -273,6 +275,10 @@ function filterOf(q: Query): { where: string; args: (string | number)[] } {
   if (q.provider !== undefined) {
     where.push("t.provider = ?");
     args.push(q.provider);
+  }
+  if (q.threads !== undefined) {
+    where.push("c.thread IN (SELECT value FROM json_each(?))");
+    args.push(JSON.stringify(q.threads));
   }
   if (q.braids !== undefined) {
     where.push(`t.braid IN (${q.braids.map(() => "?").join(", ")})`);
