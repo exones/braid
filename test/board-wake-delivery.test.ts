@@ -2,7 +2,7 @@
 // while it can still go. A request the PM forwarded also wakes the PM's thread, once.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { brief, git, load, world } from "./support/done-fixtures.ts";
@@ -12,7 +12,8 @@ const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Board: any = await load("../../dist/commands/board.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
-const { waker }: any = await load("../../dist/board/wake.js");
+const { setPause }: any = await load("../../dist/braids/pauses.js");
+const { pausedNow, waker }: any = await load("../../dist/board/wake.js");
 const { rowOf }: any = await load("../../dist/board/record.js");
 const { decidedOf }: any = await load("../../dist/board/questions.js");
 
@@ -259,4 +260,88 @@ test("the PM's own question about a braid with strands reaches its coordinator: 
   f.answer([byTitle, "Yes"]);
   await f.run(new Date(), { ...good(), t3: { states: new Map(), coordinators: new Map(), idleCoordinators: new Map([["0001", { id: "titled-coordinator-4444" }]]) } });
   assert.deepEqual(f.threads().slice(4), [ASKER, "titled-coordinator-4444"]);
+});
+// 0199: a hold keeps the held braid's own agents still; the PM hears the user's answer whatever is held or paused.
+
+const COORD = "braid-coordinator-3333";
+const HOLD = { provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", reason: "hold", words: "wait", by: "pm", who: "user" };
+
+/** `setup` with braid 0001 started by a coordinator, so the PM's own request about it has a follower. */
+function held0001() {
+  const f = setup();
+  Life.recordEvent(f.w.root, "0001", { kind: "started", at: new Date().toISOString(), thread: COORD, branch: "braid/0001-alpha" });
+  return { ...f, pmAsk: () => f.ask("0001", "--by", "pm", "--thread", PM), hold: (more: object = {}) => setPause(f.w.root, { ...HOLD, braid: "0001", at: new Date().toISOString(), ...more }) };
+}
+
+test("the PM's own request answered from the page on a held braid, or under Hold all, reaches the PM at once; the coordinator hears it when the hold ends, once", async () => {
+  for (const more of [{}, { all: new Date().toISOString() }]) {
+    const f = held0001();
+    f.hold(more);
+    assert.equal(await pausedNow(f.w.root, { id: "0001" }), true, "the hold is one the board reads");
+    const code = f.pmAsk();
+    await f.press({ handle: code, text: "Go on." });
+    assert.deepEqual(f.threads(), [PM]);
+    await f.run(new Date(), good(["0001"]));
+    assert.deepEqual([f.threads(), f.reasons(code)], [[PM], ["braid held"]]);
+    assert.equal(Rec.undelivered(f.record(code)), "to the coordinator thread: braid held; the PM was told, the coordinator hears it when the braid resumes");
+    await f.run();
+    await f.run();
+    assert.deepEqual(f.threads(), [PM, COORD]);
+  }
+});
+
+test("a forwarded request on a held braid, answered or dismissed: the refresh tells the PM at once, the coordinator on resume, once", async () => {
+  const f = setup();
+  const code = f.forwarded();
+  f.answer([code, "Half-up."]);
+  await f.run(new Date(), good(["0001"]));
+  await f.run(new Date(), good(["0001"]));
+  assert.deepEqual(f.threads(), [PM]);
+  assert.equal(f.sent[0]?.text, `${f.name(code)} answered by the user: Half-up (the asker ${ASKER} does not have it yet (its braid is held or paused))`);
+  assert.equal(Rec.undelivered(f.record(code)), "braid held; the PM was told, the asking thread hears it when the braid resumes");
+  await f.run();
+  await f.run();
+  assert.deepEqual(f.threads(), [PM, ASKER]);
+
+  setPause(f.w.root, { ...HOLD, braid: "0001", at: new Date().toISOString() });
+  const dismissed = f.forwarded();
+  const out = await f.press({ handle: dismissed, close: "dismiss" });
+  assert.match(out.wake, /^braid held/, "the asking thread's send is what the page is told of");
+  assert.deepEqual(f.threads(), [PM, ASKER, PM]);
+});
+
+test("a held programme's own request reaches the PM from a refresh", async () => {
+  const f = setup();
+  git(f.w.root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(f.w.root, "pm"), { recursive: true });
+  writeFileSync(join(f.w.root, "pm", "demo.md"), ["---", "programme: demo", "title: Demo", "goal: g", "state: running", `thread: ${PM}`, "rows:", "  - P1 | 0001 | Alpha | running", "---", ""].join("\n"));
+  git(f.w.root, "add", "pm/demo.md");
+  git(f.w.root, "commit", "-q", "-m", "docs(pm): plan");
+  git(f.w.root, "switch", "-q", "-");
+  const code = f.ask("pm/demo", "--thread", PM);
+  f.answer([code, "Yes."]);
+  const held = good(["0001"]);
+  held.sig.plans = [{ slug: "demo", plan: { state: "running", hold: null, thread: PM, rows: [{ braid: "0001", state: "running" }] } }];
+  await f.run(new Date(), held);
+  assert.deepEqual(f.threads(), [PM]);
+});
+
+test("an answer an older board recorded as held back for the PM goes at the next refresh, once, as a late one", async () => {
+  const f = held0001();
+  const code = f.pmAsk();
+  f.answer([code, "Go on."]);
+  await Rec.markAnswerFailedAsync(f.w.root, code, new Date().toISOString(), "asker", "braid held");
+  await f.run(new Date(), good(["0001"]));
+  await f.run(new Date(), good(["0001"]));
+  assert.deepEqual(f.threads(), [PM]);
+  assert.match(f.sent[0]?.text ?? "", /answered by the user: Go on\. It was given .*held back until now by a hold or pause/);
+});
+
+test("a coordinator's request asked from the PM's own thread counts as the PM's: sent while its braid is held", async () => {
+  const f = setup();
+  const code = f.ask("0001/A", "--to", "pm", "--thread", PM);
+  f.answer([code, "Half-up."]);
+  await f.run(new Date(), good(["0001"]));
+  assert.deepEqual(f.threads(), [PM]);
+  assert.ok(Rec.answerWoken(f.record(code)));
 });

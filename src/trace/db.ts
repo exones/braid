@@ -6,7 +6,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const BUSY_MS = 5_000;
 
 export class TraceError extends Error {}
@@ -21,10 +21,10 @@ export const ALLOWED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   limits: ["id", "at", "provider", "window", "used_pct", "resets_at"],
   prices: ["model", "since", "input", "cache_read", "cache_write_5m", "cache_write_1h", "output", "reasoning"],
   cursors: ["file", "session", "agent", "project", "size", "offset", "head", "title", "hint", "role"],
-  pace_decisions: ["id", "at", "provider", "window", "gap", "band", "slots_before", "slots_after", "in_use", "kind", "project", "braid", "strand", "role", "thread", "stage", "rank", "wait_ms", "budget_used", "elapsed", "used_before", "used_after"],
+  pace_decisions: ["id", "at", "provider", "window", "gap", "band", "slots_before", "slots_after", "in_use", "kind", "project", "braid", "strand", "role", "thread", "stage", "rank", "wait_ms", "budget_used", "elapsed", "used_before", "used_after", "event", "why", "speed_low", "speed_high", "forecast_low", "forecast_high"],
 };
 
-/** The verdicts and moves the pace logs (0135, decision 17, S4, S6): labels only. */
+/** The kinds the pace's log was made with (0135/A); since version 4 `event` says what a row is, and `kind` holds one of these (its CHECK stays). */
 export const PACE_KINDS = ["move", "start", "resume", "granted", "would-queue", "queued", "reserved", "expired", "seen-working", "asker-idle", "child-recorded", "reading-drop", "in-use-unknown", "no-board", "unreadable", "served-by-age"] as const;
 
 /**
@@ -32,6 +32,8 @@ export const PACE_KINDS = ["move", "start", "resume", "granted", "would-queue", 
  * 2 (0135, decided by the user 2026-12-05): the pace's decision log, one row per slot move and per launch verdict.
  * 3 (0135/B): the numbers the board's decision lines print (all nullable): the deciding window's budget used and time gone, and a
  * reading drop's used share before and after.
+ * 4 (0135/C): what a row is (`event`), why, and the speed and forecast it was decided on. `slots_before`, `slots_after` and `in_use`
+ * hold the places before, after and taken.
  */
 export const MIGRATIONS: Readonly<Record<number, string>> = {
   2: `
@@ -49,6 +51,14 @@ ALTER TABLE pace_decisions ADD COLUMN budget_used REAL;
 ALTER TABLE pace_decisions ADD COLUMN elapsed REAL;
 ALTER TABLE pace_decisions ADD COLUMN used_before REAL;
 ALTER TABLE pace_decisions ADD COLUMN used_after REAL;
+`,
+  4: `
+ALTER TABLE pace_decisions ADD COLUMN event TEXT;
+ALTER TABLE pace_decisions ADD COLUMN why TEXT;
+ALTER TABLE pace_decisions ADD COLUMN speed_low REAL;
+ALTER TABLE pace_decisions ADD COLUMN speed_high REAL;
+ALTER TABLE pace_decisions ADD COLUMN forecast_low REAL;
+ALTER TABLE pace_decisions ADD COLUMN forecast_high REAL;
 `,
 };
 

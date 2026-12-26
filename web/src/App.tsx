@@ -12,7 +12,7 @@ import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, p
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
-import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox, LinesContext, ProgrammeBanners, SwitchMarks } from "./Hold.tsx";
+import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HeldNote, HoldingBox, LinesContext, StartProgramme, SwitchMarks } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, workingOrder, type GroupScope } from "./Groups.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
 import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
@@ -27,8 +27,6 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { PACE_PILL, SlotWaitDetails, SlotWaitLines } from "./Pace.tsx";
-import { waitsForSlot } from "../../src/board/pace-view.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
@@ -1140,11 +1138,11 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${waitsForSlot(braid) && braid.lane === "Queued" ? "border-dashed border-violet-500 bg-violet-50" : braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : waitsForSlot(braid) && braid.lane === "Queued" ? "" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue?.outside === true && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside />}
+        {braid.lane === "Queued" && braid.queue?.outside === true && <PlaceBadge place={braid.queue.place} of={braid.queue.of} outside />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
@@ -1190,11 +1188,10 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
-      {braid.lane === "Queued" && !waitsForSlot(braid) && braid.queue !== null && braid.queue.outside !== true && (
+      {braid.lane === "Queued" && braid.queue !== null && braid.queue.outside !== true && (
         <div className="mt-1 text-xs"><span className="rounded-full bg-slate-100 px-2 font-semibold whitespace-nowrap text-slate-700 text-[11px]">⏳ waiting for the PM</span> #{braid.queue.place} of {braid.queue.of}</div>
       )}
-      <SlotWaitLines braid={braid} now={new Date()} />
-      {braid.lane === "Queued" && !waitsForSlot(braid) && <StartedLine braid={braid} />}
+      {braid.lane === "Queued" && <StartedLine braid={braid} />}
       <SwitchMarks braid={braid} />
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
       {braid.stale === true && (
@@ -1794,7 +1791,6 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
         </div>
       )}
       {item.pause !== null && <PauseBox pause={item.pause} />}
-      {!item.id.includes("/") && item.braid.slotWait !== undefined && <SlotWaitDetails wait={item.braid.slotWait} now={new Date()} />}
       <dl className="my-3 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -2509,12 +2505,15 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
   return p.hold !== null ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
 }
 
-/**
- * Hold on a programme's card (0086/E, frame 5): Hold on a programme that runs and has braids. A held programme's one Release is its
- * banner above the lanes (0180, design point 4), so its card has none.
- */
-function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
-  return p.held !== null || p.section === null || p.section === "finished" || p.braids.length === 0 ? null : (
+/** A programme's one button (0086/E, frame 5; 0200): Start on a held one, else Hold on one that runs and has braids. */
+export function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
+  if (p.section === "finished") {
+    return null;
+  }
+  if (p.held !== null) {
+    return <StartProgramme p={p} />;
+  }
+  return p.section === null || p.braids.length === 0 ? null : (
     <HoldButton
       project={p.project}
       tip="Hold: stop the PM and its open braids"
@@ -2525,19 +2524,40 @@ function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
   );
 }
 
+/** The title of a braid or strand of one project; null for one the page doesn't have. */
+export function titleOf(braids: readonly TaggedCard[], project: string, id: string): string | null {
+  const braid = braids.find((b) => b.project === project && b.id === id.split("/")[0]);
+  return (id.includes("/") ? braid?.strands.find((s) => s.id === id)?.title : braid?.title) ?? null;
+}
+
+/** The hold and its button near the top of a programme's details: the panel folded to icons has no card. */
+export function ProgrammeHoldRow({ p }: { p: TaggedProgramme }) {
+  if (p.section === null || p.section === "finished" || (p.hold === null && p.braids.length === 0)) {
+    return null;
+  }
+  const sent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
+  return (
+    <div data-programme-hold className="my-2 flex items-start gap-2">
+      <div className="min-w-0 flex-1 text-[13px]">
+        {p.held !== null ? <HeldNote p={p} /> : <span className="text-slate-500">{p.hold === null ? "Not held" : `⏸ ${p.status}`}</span>}
+        {sent !== null && <GoSentLine sent={sent} />}
+      </div>
+      <ProgrammeHoldGo p={p} />
+    </div>
+  );
+}
+
 // The card-chip test renders Card with the panel's list.
 export { QuestionsContext };
 
-/** The two waits of a programme, as two pills: braids in its line, launches waiting for a slot. */
-export function ProgrammeWaits({ p }: { p: { readonly queued: number; readonly slotWaiting?: number | undefined } }) {
-  const slots = p.slotWaiting ?? 0;
-  if (p.queued === 0 && slots === 0) {
+/** The braids in a programme's line, as a pill. */
+export function ProgrammeWaits({ p }: { p: { readonly queued: number } }) {
+  if (p.queued === 0) {
     return null;
   }
   return (
     <div data-programme-waits className="mt-1 flex flex-wrap gap-1 text-[11px] font-semibold">
-      {slots > 0 && <span className={`rounded-full px-2 ${PACE_PILL.slot}`}>{slots} {slots === 1 ? "launch" : "launches"} waiting for a slot</span>}
-      {p.queued > 0 && <span className="rounded-full bg-slate-100 px-2 text-slate-700">{p.queued} {p.queued === 1 ? "braid" : "braids"} waiting for the PM</span>}
+      <span className="rounded-full bg-slate-100 px-2 text-slate-700">{p.queued} {p.queued === 1 ? "braid" : "braids"} waiting for the PM</span>
     </div>
   );
 }
@@ -2556,7 +2576,7 @@ export function NextLine({ text }: { text: string }) {
 const showsNext = (p: TaggedProgramme): boolean => p.need?.kind !== "stalled" && p.next !== null && p.status === `Next: ${p.next}`;
 
 /** One programme in the panel. */
-function ProgrammeCard({ p }: { p: TaggedProgramme }) {
+export function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
   const dim = filter.key !== null && filter.key !== p.key;
@@ -2588,7 +2608,8 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.error === null && <ProgrammeWaits p={p} />}
-      {p.error === null && p.hold !== null && (
+      {p.error === null && <HeldNote p={p} />}
+      {p.error === null && p.held === null && p.hold !== null && (
         <div className={`mt-1.5 rounded-md border-l-[3px] px-2 py-1 text-[12.5px] leading-snug ${p.resume?.pending === true ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
           ⏸ {p.status}
           {p.resume !== null && <small className="mt-px block text-[11px] text-slate-500">{p.resume.note}</small>}
@@ -2882,10 +2903,10 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
 /** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
-function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[]; needsYou: number }) {
+export function PhoneProgrammes({ list, needsYou, initiallyOpen = false }: { list: readonly TaggedProgramme[]; needsYou: number; initiallyOpen?: boolean }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
@@ -2920,6 +2941,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                 </div>
                 {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
+                {p.error === null && <HeldNote p={p} />}
                 {p.autonomy != null && (
                   <div className="mt-1.5">
                     <AutonomyChip p={p} />
@@ -2929,6 +2951,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                 <div className="mt-2 flex gap-2">
                   <PmThread p={p} big />
                   <OnlyThese p={p} short />
+                  {p.error === null && p.held !== null && <ProgrammeHoldGo p={p} />}
                 </div>
                 <ProgrammeSnooze p={p} phone />
               </div>
@@ -2936,20 +2959,28 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
             {working.map((p) => {
               const c = colourOf(scope.projects.get(p.project)?.index ?? 0);
               return (
-                <div key={p.key} className="mb-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2">
-                  {scope.several && <span className={`size-2 flex-none rounded-full ${c.dot}`} />}
-                  <button type="button" data-opens-details onClick={() => goProgramme(p.key)} className="min-w-0 flex-1 cursor-pointer text-left">
-                    <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
-                    <span className="block truncate text-xs text-slate-500">
-                      {scope.several ? `${p.project} · ` : ""}
-                      {p.snoozed != null ? `snoozed until ${untilWords(p.snoozed.until)} · ` : ""}
-                      {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} waiting for the PM` : ""}${(p.slotWaiting ?? 0) > 0 ? ` · ${p.slotWaiting} waiting for a slot` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
-                      {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
-                      {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
-                    </span>
-                  </button>
-                  <PmThread p={p} icon />
-                  <OnlyThese p={p} icon />
+                <div key={p.key} className="mb-2 rounded-lg border border-slate-200 bg-white p-2">
+                  <div className="flex items-center gap-2">
+                    {scope.several && <span className={`size-2 flex-none rounded-full ${c.dot}`} />}
+                    <button type="button" data-opens-details onClick={() => goProgramme(p.key)} className="min-w-0 flex-1 cursor-pointer text-left">
+                      <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
+                      <span className="block truncate text-xs text-slate-500">
+                        {scope.several ? `${p.project} · ` : ""}
+                        {p.snoozed != null ? `snoozed until ${untilWords(p.snoozed.until)} · ` : ""}
+                        {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} waiting for the PM` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
+                        {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
+                        {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
+                      </span>
+                    </button>
+                    <PmThread p={p} icon />
+                    <OnlyThese p={p} icon />
+                  </div>
+                  {p.error === null && p.held !== null && p.section !== "finished" && (
+                    <div className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1"><HeldNote p={p} /></div>
+                      <ProgrammeHoldGo p={p} />
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -3004,6 +3035,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
             <p className="m-6 rounded-lg bg-red-50 p-4 text-red-800">No programme {name} on this board.</p>
           ) : (
             <div className="min-h-0 flex-1 overflow-auto px-5 py-3 max-md:px-4">
+              {p.error === null && <ProgrammeHoldRow p={p} />}
               <AutonomySection p={p} />
               {p.snoozed != null && <ProgrammeSnoozed p={p} />}
               {p.snoozed == null && p.section !== null && p.section !== "finished" && <div className="my-2 md:hidden"><ProgrammeSnooze p={p} phone /></div>}
@@ -3259,7 +3291,7 @@ export function App() {
     all: new Map(shown.flatMap((i) => (i.holdAll?.on == null ? [] : [[i.name, i.holdAll.on] as const]))),
     project: (name) => <ProjectTag name={name} />,
   };
-  // Every braid and row of the projects shown, whatever the programme filter: what a programme's banner and its dialogs name.
+  // Every braid and row of the projects shown, whatever the programme filter: what a programme's Start and its dialogs name.
   const lines = all.state === "ready" ? { braids: all.data.braids.filter((b) => selected.includes(b.project)), rows: all.data.queueRows.filter((r) => selected.includes(r.project)).map(rowItem) } : { braids: [], rows: [] };
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
@@ -3310,7 +3342,7 @@ export function App() {
           </button>
         </header>
         {(limits !== null || t3 != null) && <LimitsStrip view={limits} now={now} onOpen={toggleLimits} lead={t3 == null ? undefined : <T3Button view={t3} remote={remoteNow} now={now} phone />} />}
-        {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} titles={(n) => (all.state === "ready" ? (all.data.braids.find((b) => b.id === n)?.title ?? null) : null)} />}
+        {limitsOpen && limits !== null && <LimitsPanel view={limits} now={now} onClose={() => setLimitsOpen(false)} project={single?.name ?? null} ask={infos[0]?.name ?? null} titles={(project, id) => (all.state === "ready" ? titleOf(all.data.braids, project, id) : null)} />}
         {several && !nothingRead(infos) && <ProjectsBar infos={infos} selected={selected} onSelect={setSelected} />}
         {firstRead !== null && !onMetrics && (
           <div role="note" aria-label="Projects on their first read" className="border-b border-slate-300 bg-slate-50 px-5 py-2 text-xs text-slate-700">
@@ -3343,7 +3375,6 @@ export function App() {
           </div>
         )}
         {all.state === "ready" && <HoldAllBanner infos={infos} programmes={programmes} open={holdAllOpen} setOpen={setHoldAllOpen} />}
-        {all.state === "ready" && !onMetrics && <ProgrammeBanners programmes={programmes} tagged={scope.tagged} />}
         {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={shownCount(questions, panelView.view.filter)} escalated={waiting.some((q) => q.rank === "escalated")} />}
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />

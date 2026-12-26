@@ -19,7 +19,7 @@ const { launchCommand } = (await load("../../dist/commands/launch.js")) as {
   launchCommand: (root: string, args: string[], opts?: object) => Promise<{ stdout: string; stderr: string; code: number }>;
 };
 const { traceTicker } = (await load("../../dist/trace/ticker.js")) as { traceTicker: (opts: object) => () => void };
-const { ALLOWED_COLUMNS, openTrace } = (await load("../../dist/trace/db.js")) as { ALLOWED_COLUMNS: Record<string, string[]>; openTrace: (path: string) => DatabaseSync };
+const { ALLOWED_COLUMNS, SCHEMA_VERSION, openTrace } = (await load("../../dist/trace/db.js")) as { ALLOWED_COLUMNS: Record<string, string[]>; SCHEMA_VERSION: number; openTrace: (path: string) => DatabaseSync };
 const { collectClaude } = (await load("../../dist/trace/collect.js")) as { collectClaude: (db: DatabaseSync, config: object, opts?: object) => Promise<{ added: number }> };
 const { readTrace } = (await load("../../dist/trace/config.js")) as { readTrace: (home: string) => object };
 const { recordThread } = (await load("../../dist/trace/record.js")) as { recordThread: (row: () => object, home: string) => void };
@@ -298,7 +298,7 @@ test("a database from a newer braid is refused and left unchanged", async () => 
   db.close();
   const out = await traceCommand(["collect"], deps(p));
   assert.equal(out.code, 1);
-  assert.match(out.stderr, /schema version 99, newer than this braid's 3/);
+  assert.match(out.stderr, new RegExp(`schema version 99, newer than this braid's ${SCHEMA_VERSION};`));
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 0);
   // A launch never fails for it: the failure is counted.
   const { root } = project();
@@ -326,8 +326,8 @@ const TEXT_OK = new Set([
   "limits.provider", "limits.window",
   "prices.model", "prices.since",
   ...["file", "session", "agent", "project", "head", "title", "hint", "role"].map((c) => `cursors.${c}`),
-  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, role, stage) and ids.
-  ...["provider", "window", "band", "kind", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
+  // 0135: the pace's decision log: a provider id, a window id, labels (band, kind, event, why, role, stage) and ids.
+  ...["provider", "window", "band", "kind", "event", "why", "project", "braid", "strand", "role", "thread", "stage"].map((c) => `pace_decisions.${c}`),
 ]);
 
 function schemaProblems(file: string): string[] {

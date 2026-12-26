@@ -42,15 +42,18 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/F | Hard cases of the pacing design: a spike that attacks this design before any code (lagging and jumping readings, resets mid-run, several providers, two machines, lost reservations and threads, holds and the two queues, parallel strands, aging against rank, the PM's `limit`, usage by roles without a slot, T3 blind, the threshold pause, windows of different lengths, what the user sees), with a replay of the controller over the recorded history; report only | spike, M | none |
 | 0135/A | Pace and slots, in shadow: the pace of every window, `braid pace`, the slot controller on the acting board, the machine setting `braid pace off\|shadow\|on`, `braid launch` asking for a slot and printing the would-be verdict, the decision log, the machine-wide thresholds for the pace and the pause | story, L | none |
 | 0135/B | The pace on the board: mockups first (the pace bar per window, slots in use, the queue, a queued card, the programme order, a step-by-step walk-through of how the pacing slows and stops the work), the user approves them, then the bar, the slots and the shadow decisions on the board | story, M, ui | A |
-| 0135/C | The gate: queued launches, priority and aging: with `braid pace on`, a launch with no free slot is queued (exit code 4), the board ranks the queue, reserves a freed slot for the first item and wakes the thread that asked; held and queued kept apart; programme rank; the maximum wait | story, L | A, B |
-| 0135/D | Room for new braids, and the skills: `braid pace room` for the PM, braid-pm's fixed `limit` gives way to it, braid and braid-pm learn the queued exit and the wake | story, L | C |
+| 0135/C | Speed, forecast and places (rewritten 2026-12-25): the real speed from the times the percent steps, the forecast at the reset as a range, the number of places by the forecast rule, a fresh reading asked from T3, the new panel; it only measures and shows; early to `main` | story, L, ui | A, B |
+| 0135/L | Only items with recent work take a place (new 2026-12-25, from the live check of #808): work within 24 hours counts, quiet items are named apart; "Read again" shows the new reading at once; goes into `main` with #808 | story, L | C |
+| 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
+| 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
+| 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
 
 **Shadow first, early on `main`.** After 0135/B merges into the braid branch, the coordinator proposes an early PR of the braid branch into `main` (the user merges it, AGENTS.md), so the user's installed braid shows the pace and logs what it would queue while 0135/C is built. The gate ships in shadow; the user turns it on with `braid pace on` after watching. Decided by the user (2026-12-05, salty-button-6kjn).
 
-B is apart from A because it starts with mockups the user reviews (a converge loop) while A's engine is plain code; C is apart from A because it is the step that changes behaviour (launches wait), with its own failure modes, after the user has seen the shadow numbers.
+B is apart from A because it starts with mockups the user reviews (a converge loop) while A's engine is plain code; C is apart from A because it is the step that changes behaviour (new braids wait), with its own failure modes, after the user has seen the shadow numbers.
 
 ## Already decided
 
@@ -132,6 +135,47 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 | `braid pace on` | The waits above happen | As above | `braid pace shadow` or `off` at any time |
 | `braid pace off` | Nothing computed, shown or gated: braid as before 0135. The threshold pause stays in every mode | No pace bar | `braid pace shadow` to see it again |
 
+**Amended by the user, 2026-12-24** (brown-camel-rgqx A, and the PM's bright-monkey-kbn5 A; this wins over everything above where they differ):
+- **The pace holds back braids, not launches.** Over pace no braid leaves the line; braids in Working finish, and their workers, reviewers and fix rounds never wait. Why (the user): many braids sharing few agents all get slow; few that finish deliver more.
+- **One priority order over Working and Queued**, per programme. A braid keeps its place when it is taken and can be dragged in either lane. The user or the PM can send a started braid back to the queue by hand; it then waits like a new one.
+- **Not built:** the launch queue with its reservations, wakes and exit 4 (decisions 5, 6, 8 to 13, S6 to S10 where they speak of it), aging and `max-wait` (decision 12), the ranked list of programmes (decision 11, Q3, Q5), `braid pace room` (decision 14, S10). The programme's `limit` stays the cap on braids at once.
+- **Later, only if the measurements show the need:** moving the lowest braid back to the queue by itself, and a cap on workers. The slot moves and launch verdicts stay in the log, unseen, as evidence for that choice.
+- **Before 0135/C launches** (the coordinator, from the shadow log; leftovers 2026-12-23-7mc9 and -j47u): a few plain lines to the user through the PM: which braids would have waited and for how long; how much of the usage came from coordinators and PMs, and whether that share falls in hours with few workers; and so whether holding back new braids can hold the pace at all. Known on 2026-12-23: roles other than workers and reviewers spent 76% of the tokens in 24 hours, and launches "would queue" with the week 29 points under pace, because the slots rise slowly. Nothing is switched on before the user has seen this.
+
+**What happens when, from 2026-12-24** (replaces the table above; the mode is `shadow` until the user turns it `on`):
+
+| When | What braid does | What you can do |
+| --- | --- | --- |
+| Under or on pace | New braids start from the line in order, up to the programme's limit | Drag to change the order |
+| Over pace (more than 5 points ahead of the clock) | No braid leaves the line, and the take says why. Braids in Working finish | Send a braid back to the queue, or start one by name |
+| The pace is back | The PM gets one message and takes the next in the order | Nothing |
+| At the limit's threshold | The existing pause of all agents on that provider, unchanged | Wait for the reset, or Resume now |
+| No fresh reading, or no readable pace | Nothing is held back, and the take says so | Nothing |
+| A braid you held | Stays held; the pace never lifts or sets a hold | Release it when you want |
+| `shadow` / `off` | Only shows and logs what it would do / nothing at all | `braid pace on` after seeing the measurements |
+
+**Amended by the user, 2026-12-25** (sleepy-tiger-qfi2 A, "1, 2, 3 all A"; this wins over everything above where they differ; the measurements and reasons: [plan-change-2026-12-25.md](plan-change-2026-12-25.md)):
+- **The rule is the forecast.** The only question is whether the usage lasts until the reset at the present speed, aiming at about 95% used. The speed comes from the times at which the provider's percent steps, never from tokens, and is shown as a range. This replaces the gap, the bands and the slots (decisions 1 to 5, S1 to S5).
+- **Places, not slots.** A place is one story or strand from its first worker's launch until its PR is merged, closed or waits only for the user; its reviews, fixes and CI use the same place. The whole forecast above 95%: one place fewer. Its middle under 90%, its whole range under 95% and every place in use most of the time: one more. Otherwise no change, however long. At least 4 hours between changes; 1 to 4 places; all of it settings.
+- **The next strand of a running braid waits for a free place too.** This replaces the first point of 2026-12-24. Reviews, fix rounds, coordinators, PMs and anything running never wait. No separate queue of launches: a refused launch puts the braid back in its programme's line.
+- **A free place goes** to a started braid before a new one, and to the programme with fewer places in use.
+- **braid asks T3 for a fresh reading** when the last is older than 15 minutes, with a sign-in that can only read and lasts 5 minutes.
+- **Order:** 0135/C, J, D, K, E. After 0135/C the coordinator proposes an early PR into `main`, so its forecast can be compared with the PM's hand log before anything waits. The user turns the rule on after seeing that. It is judged by where the full week from 2026-12-31 to 2027-01-07 ends: close to 95%, without reaching the pause at 98%.
+
+**What happens when, from 2026-12-25** (replaces both tables above; the mode is `shadow` until the user turns it `on`):
+
+| When | What braid does | What you can do |
+| --- | --- | --- |
+| The usage lasts until the reset, close to 95% | Nothing changes, however long | Nothing |
+| At this speed 95% is reached before the reset | One place fewer, at most every 4 hours. What runs goes on; the next story or strand waits for a free place | Start one by name anyway |
+| More than 10% would be left, and every place was in use | One place more, up to 4 | Nothing |
+| A place becomes free | The PM whose turn it is gets one message; a started braid goes before a new one | Drag to change the order |
+| At the limit's threshold | The existing pause of all agents on that provider, unchanged | Wait for the reset, or Resume now |
+| No fresh reading | braid asks T3 for one; until it comes the places stay | Read again |
+| A reset or a restart of the board | The number of places stays; the speed is measured anew after a reset | Nothing |
+| A braid you held | Stays held | Release it when you want |
+| `shadow` / `off` | Only measures and shows / nothing at all | `braid pace on` |
+
 **Related braids:**
 - Depends on 0132 (Metrics: what the work costs and how it flows, held after 0132/A, on `braid/0132-metrics-what-the-work-costs-and-how-it`): the decision log and the trace database's `limits` snapshots. 0135 starts after 0132 merges into `main`. 0132's schema v1 (at 0892387c) is its contract: 0135 adds, never changes, v1's tables.
 - Supersedes the outline 0115 (The board paces work to the weekly usage limit, on `main`), decided by the user (2026-12-05, salty-button-6kjn): 0135 covers its pace and its "run the work accordingly", without its holds of running braids (the user: the scheduler never sets a hold); its "narrower changes when over pace" and per-braid spend (0132/E's) are not in 0135. The final PR records 0115 as superseded by 0135 (0135/E: 0115's brief and the roadmap).
@@ -146,39 +190,46 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 - Choosing a cheaper model when over pace (noted for later).
 - Narrower changes when over pace (0115's item 3).
 - Stopping, pausing or holding running agents for pace; any write to holds.
-- A cost model or forecast driving the slots; 0132's metrics only explain them.
+- Tokens or prices in the speed or the forecast; 0132's metrics only explain them.
 - Changing how the threshold pause and resume work (0064, 0074): only where their threshold is read from changes (the user's point 1); the fast lane's cap of three sprinters per PM.
 
 ## Completion
 
-- [ ] `braid pace` shows, per provider window, the budget used, the time elapsed, the gap, the band and the slots (in use, free, queued), and the board shows the same as T3's pace bar
-  Proof: 0135/A and 0135/B's verified sections; at Finish, `braid pace` and the board on the user's machine at the same minute as T3's own usage panel, the numbers matching to a point.
-- [ ] Slots follow the pace: they grow under pace with no fixed ceiling, hold on pace, shrink over pace, drop to 1 considerably over, never below 1 nor more than one above use
-  Proof: 0135/A's controller tests on a fake clock and readings (each band, the dead band, the floor, the one-spare rule); and at least 24 hours of the shadow log on the user's machine with the slot moves and the gaps that caused them.
-- [ ] With `braid pace on`, a launch with no free slot is queued and started later by its own thread, in priority order, none waiting longer than the maximum wait plus one free slot, and a held braid is never granted
-  Proof: 0135/C's verified section: the queue tests (order, aging, held skipped and restored, reservation expiry, board restart keeps the queue, no board grants) and one live queued launch on the user's machine woken by the board.
-- [ ] The PM starts a new braid only when `braid pace room` says there is room, and no fixed braid count remains in the skills
+- [ ] `braid pace` and the board show the speed as a range, the speed that lasts until the reset, the forecast at the reset, and the places with what takes them, in plain words
+  Proof: 0135/C's verified section; at Finish, both on the user's machine at the same minute, the used percent matching T3's own usage panel.
+- [ ] The number of places follows only the forecast rule of 2026-12-25
+  Proof: 0135/C's rule tests; the decision log of at least 24 hours on the user's machine beside the PM's hand log, each difference explained.
+- [ ] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
+  Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
+- [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
+  Proof: 0135/J's verified section; the PM's live check.
+- [ ] Each programme has one order over Working and Queued, kept through a take and a return to the queue, draggable in both lanes
+  Proof: 0135/K's plan tests and screenshots; at Finish, one braid taken and sent back on the user's board, at its old place.
+- [ ] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
-- [ ] Every scheduler decision is in the decision log, and the board says why a queued item waits
-  Proof: 0135/A and 0135/C's log tests; at Finish, the log rows of the live queued launch, matched to the card's "queued · pace · Nth in line · waiting …".
+- [ ] Every start held back is in the decision log, and the board says why the line waits
+  Proof: 0135/J's log and board tests.
 - [ ] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
   Proof: 0135/A's threshold tests (seeded from the lowest of two projects, a later key edit ignored with its note, the pause reading the machine value over a project's own); at Finish, `braid limits` in two projects on the user's machine showing the same thresholds.
-- [ ] The docs say what the pace is, how slots and the queue work, how to turn the gate on, rank programmes and read the log, with the "What happens when" table
+- [ ] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
   Proof: 0135/E's report lists each doc checked.
 
 ## Working at the end
 
-The board shows a pace bar per provider window with the current slots. With the user away for a day:
-- the programmes run with the number of agents varying with the pace;
-- nothing hits the threshold;
+The board shows how fast the week's usage goes and whether it lasts until the reset. With the user away for a day:
+- when it would not last, fewer stories and strands start, and what runs is finished;
+- when much would be left and every place is in use, one more may start;
 - finished work lands through the day rather than at once;
-- a queued strand shows "queued · pace · 3rd in line · waiting 2 h";
 - a user-held braid stays held throughout.
 
-`braid pace` prints the same, and the decision log answers why each wait happened.
+`braid pace` says the same, and the decision log answers why each braid waited.
 
-Expected size: about 3,000 lines in 32 files over four work strands and a docs strand.
+Expected size: about 4,500 lines, about 3,000 of them built by 2026-12-24.
 
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+**Trial until 2027-01-01** (the user, 2026-12-25), only for what is really local. The coordinator decides, logs (`Decided:`) and goes on when all of this holds: it concerns only this braid's own files, it is easily undone, and the goal and every Completion box stay as strong as they are. Examples: a strand larger than expected without new scope, the order or split of strands, an added small fix strand, the inner shape of the code, another proof that shows the same thing at least as well. Everything else is asked as before, through the PM: stored data (optional new fields too), security, anything outside this braid, a changed format or command, and a still blocking review after two fix rounds. When unsure: ask.
+
+The PM's points for 0135 (2026-12-25): tell the PM, without waiting, when 0135/J is merged into the braid's branch; stop and ask the PM before anything turns the pace on for real.
