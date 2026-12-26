@@ -18,6 +18,7 @@ const { statsCommand } = (await load("../../dist/commands/stats.js")) as { stats
 const { launchCommand } = (await load("../../dist/commands/launch.js")) as { launchCommand: (root: string, args: string[], opts: object) => Promise<Out> };
 const { metricsView } = (await load("../../dist/board/metrics.js")) as { metricsView: (programme: string | null, days: number, home: string, now: Date, options: object) => Record<string, any> };
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
+const { recordThread } = (await load("../../dist/trace/record.js")) as { recordThread: (row: () => object, home: string) => void };
 const { spyOnGit } = (await load("../../dist/braids/gitio.js")) as { spyOnGit: (observer?: (args: readonly string[]) => void) => void };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-programmes-"));
@@ -185,6 +186,26 @@ test("a kept record that can't be used is counted and dropped, the others are wr
   await p.collect();
   assert.equal(p.failures(), 3);
   assert.ok(existsSync(`${p.path}.kept.jsonl`), "left for someone to look at");
+});
+
+test("a kept record never overwrites a newer title or launch of the same thread", async () => {
+  const a = project("alpha", { "prog-a": ["0007"], "prog-b": ["0008"] });
+  for (const tied of ["title", "launch"]) {
+    const p = place({ a });
+    const row = { thread: "t", project: "alpha", tied };
+    writeFileSync(`${p.path}.kept.jsonl`, `${JSON.stringify({ ...row, programme: "prog-a", braid: "0007", strand: "A", role: "worker", title: "old", at: 5 })}\n`);
+    recordThread(() => ({ ...row, programme: "prog-b", braid: "0008", strand: "B", role: "reviewer", title: "new", at: 9 }), p.home);
+    const seen = () => p.rows("SELECT programme, braid, strand, role, title, first_seen FROM threads");
+    const newer = [{ programme: "prog-b", braid: "0008", strand: "B", role: "reviewer", title: "new", first_seen: 5 }];
+    await p.collect();
+    assert.deepEqual(seen(), newer);
+    // The other way round: a record kept after the stored one still counts, though the collector saw the thread busy later.
+    p.use((db) => db.prepare("UPDATE threads SET last_seen = 100").run());
+    writeFileSync(`${p.path}.kept.jsonl`, `${JSON.stringify({ ...row, programme: "prog-a", braid: "0007", strand: "A", role: "worker", title: "newest", at: 20 })}\n`);
+    await p.collect();
+    assert.deepEqual(seen(), [{ programme: "prog-a", braid: "0007", strand: "A", role: "worker", title: "newest", first_seen: 5 }]);
+    assert.equal(p.failures(), 0);
+  }
 });
 
 test("events get their programme from project and braid, or from the thread that made them; a programme filter then finds them", async () => {

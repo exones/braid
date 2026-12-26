@@ -7,7 +7,7 @@ The collector matched a thread's braid number with the plans of whichever checko
 - **Ties by project and braid.** A collect reads the plans of every project in braid's list and gives a programme only where project and braid both match. A PM thread is still tied by its thread id; the programme's name in a PM's title counts only within the thread's own project. No match: no programme.
 - **A hash becomes a project's name** when its transcript folder or T3 project belongs to a listed project's checkout or worktree. Only the name is stored.
 - **Events** get their programme the same way, or from the thread that made them (compactions). The board's own pause and resume events now store their project.
-- **Launch and title records that can't be written are kept** in `<database>.kept.jsonl`, counted as a failure, and written once at the next collect. A record the table refuses is counted and dropped.
+- **Launch and title records that can't be written are kept** in `<database>.kept.jsonl`, counted as a failure, and written once at the next collect, or before the next launch or title that can be written, so an older record never overwrites a newer one. A record the table refuses is counted and dropped.
 - **`braid trace repair [--write]`** shows what is stored wrong and, with `--write`, backs the database up and corrects it in one transaction.
 - **`braid stats` and the Metrics page** say how much of the range's usage has no programme, in units and percent, also with a programme chosen.
 - **One `git` process per unmoved project and collect:** a digest per plan branch is kept in `meta`.
@@ -36,13 +36,14 @@ The other project's 70 threads left over, by kind:
 
 199 threads lost a programme over the whole database; none is named by its own project's plan. 414 moved to another programme.
 
-**The backup and the way back.** The backup's rows equal the copy's before the correction, by count and by a hash over every table: threads 6,241, calls 248,937, events 14,580, messages 22,428, limits 11,346, prices 4, cursors 4,490, meta 9, pace decisions 645. Tried once: delete `trace.sqlite-wal` and `trace.sqlite-shm`, copy `trace.before-repair-<date>-<time>.sqlite` over `trace.sqlite`, then `braid trace status` opens it and all hashes equal the backup's. Repaired again after that, with the same result. The copies are deleted. The real database was only read.
+**The backup and the way back.** The backup's rows equal the copy's before the correction, by count and by a hash over every table: threads 6,241, calls 248,937, events 14,580, messages 22,428, limits 11,346, prices 4, cursors 4,490, meta 9, pace decisions 645. Tried once: delete `trace.sqlite-wal` and `trace.sqlite-shm`, copy `trace.before-repair-<date>-<time>.sqlite` over `trace.sqlite`, then `braid trace status` opens it and all hashes equal the backup's. Repaired again after that, with the same result. The copies are deleted. The real database was only read. Going back loses the events and the launch and title rows recorded after the backup; calls are read again.
 
 ## Decisions
 
 - Events get their programme at the next collect, not when written: a braid may join a plan later, and no command should pay for reading the plans.
 - Plan digests live in `meta` by commit, so threads that never match don't cost a full read at each collect.
 - The repair clears or replaces a programme only when the thread's own project could be read. An unreadable plan leaves things as they are.
+- A launch or title that can be written writes the kept records first, then its own, so the rows are as if nothing had waited. Comparing with `last_seen` instead would drop kept records that are the newer ones: the collector moves `last_seen` at every activity of the thread.
 - Two listed checkouts of one repository name count as one project; a braid their plans disagree on is left out.
 
 ## Docs checked
@@ -69,18 +70,20 @@ Needs the user: data: the stored figures are still wrong until `braid trace repa
 
 ## Verified
 
-- Two projects with one braid number, from each checkout: `test/trace-programmes.test.ts`, 15 of 15 pass. The same file against the code before this change: 14 of 15 fail (the passing one pins the behaviour without a list), the first with the other project's thread and the unlisted ones all in `prog-a`.
+- Two projects with one braid number, from each checkout: `test/trace-programmes.test.ts`, 16 of 16 pass. The first 15 against the code before this change: 14 fail (the passing one pins the behaviour without a list), the first with the other project's thread and the unlisted ones all in `prog-a`.
+- A kept record never overwrites a newer title or launch of the same thread: a test in the same file, which fails without the fix (the old braid, role and programme came back).
 - Every failure mode of the brief: a test each in the same file. The kills are real (`SIGKILL` of a child process after the backup and before the commit); the full disk is SQLite's own error raised by a stand-in.
 - `git` processes: 3 for 3 unmoved projects, one with ten plans, with a thread still untied (same file).
 - The repair on the copy: log 2026-12-26, `Plan:` (readiness) and `Measured:`; repeated with the final build, 0 of 6,241 threads differ from the first trial, the dry run's text equals the real run's, a second run says "Nothing to correct."
 - Events filtered by this project's programme, before and after on the copy: asks 0 and 205, answers 0 and 162, CI waits 0 and 59, holds 0 and 8.
 - Type check (the worker gate): `npm run typecheck` ends without an error.
-- Test files run here, one at a time, all passing: trace-programmes 15, stats 11, trace 11, trace-events 12, metrics-page 9, metrics-speed 17, trace-metrics 9, stats-compare 11, trace-calibrate 7, sprinters 12.
+- Test files run here, one at a time, all passing: trace-programmes 16, stats 11, trace 11, trace-events 12, metrics-page 9, metrics-speed 17, trace-metrics 9, stats-compare 11, trace-calibrate 7, sprinters 12.
 - The Metrics page's note: seen in headless Edge on made-up data.
 - Links in the changed docs: `node scripts/check-markdown-links.mjs` finds none broken.
 
 ## Assumed or not checked
 
+- inferred: if a record gives up on the lock in the same moment as a newer one of the same thread succeeds, it can still be kept after it and win at the next collect; there is no stored time of a tie to tell them apart without a schema change.
 - inferred: the collector is what holds the lock; its transaction was timed on the copy, but no launch was caught failing on it.
 - not checked: 4 of the 414 moved threads that an independent check by braid number didn't explain; they go by the PM thread rules, and I didn't look at each.
 - not checked: the board's own pause and resume events with their project; the type check covers the call, no test asserts the row.

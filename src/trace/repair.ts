@@ -120,7 +120,7 @@ export function repairTrace(path: string, write: boolean, opts: RepairOptions): 
     db.close();
   }
   return {
-    stdout: `${text}Corrected. The database as it was: ${backup}\nTo go back: stop the board, delete ${path}-wal and ${path}-shm, copy the backup over ${path}, start the board. The next collect reads the calls since then again; events recorded since then are lost.\n`,
+    stdout: `${text}Corrected. The database as it was: ${backup}\nTo go back: stop the board, delete ${path}-wal and ${path}-shm, copy the backup over ${path}, start the board. The next collect reads the calls since then again; the events and the launches and titles recorded since then are lost.\n`,
     stderr: "",
     code: 0,
   };

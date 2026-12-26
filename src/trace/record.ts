@@ -111,7 +111,7 @@ export function writeKept(db: DatabaseSync, path: string, home: string = braidHo
 
 /**
  * Writes the row built by `row()` when tracing is on; `row` runs only then. Never throws. A row that can't be written now is counted
- * as a failure and kept for the next collect (`writeKept`).
+ * as a failure and kept (`writeKept`) for the next collect or the next record that can be written.
  */
 export function recordThread(row: () => ThreadRow, home: string = braidHome()): void {
   let config;
@@ -129,6 +129,8 @@ export function recordThread(row: () => ThreadRow, home: string = braidHome()): 
     built = row();
     const db = openTrace(path);
     try {
+      // Older records first, as if none had waited: written later they would overwrite this one.
+      writeKept(db, path, home);
       upsertThread(db, built);
     } finally {
       db.close();
