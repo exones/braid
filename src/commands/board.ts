@@ -91,6 +91,7 @@ import { traceTicker } from "../trace/ticker.js";
 import { itemFacts } from "../board/item-facts.js";
 import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, sampleMetrics, warmMetrics } from "../board/metrics.js";
 import { logLoopDelay } from "../board/loop-delay.js";
+import { tapLine } from "../board/tap.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -1012,7 +1013,15 @@ function actionLog(req: IncomingMessage, listener: Listener): (words: string) =>
 
 /** `postAction`, logged: arrived, then done, refused (with the reason) or failed, and a page that went away before the reply. */
 async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
-  const log = actionLog(req, listener);
+  const written = actionLog(req, listener);
+  // A Take back writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
+  // which could quote what was sent.
+  const quiet = url.pathname === "/api/action/tap";
+  const log = (words: string): void => {
+    if (!quiet) {
+      written(words);
+    }
+  };
   const began = Date.now();
   const after = (): string => `after ${((Date.now() - began) / 1000).toFixed(1)} s`;
   log("arrived");
@@ -1022,19 +1031,23 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
     }
   });
   try {
-    const out = await postAction(req, url, listener, pick);
+    const out = await postAction(req, url, listener, pick, written);
     const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
-    log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
+    if (out.status === 200) {
+      log(`done ${after()}`);
+    } else {
+      written(`refused ${out.status} ${after()}${quiet ? "" : why}`);
+    }
     return out;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    log(`failed ${after()}: ${message}`);
+    written(`failed ${after()}: ${message}`);
     // In words, so the page can say it; a bare "error" told no one anything.
     return json(500, { error: `The board couldn't do it: ${message.split("\n")[0] ?? "unknown error"}` });
   }
 }
 
-async function postAction(req: IncomingMessage, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
+async function postAction(req: IncomingMessage, url: URL, listener: Listener, pick: Pick, log: (words: string) => void): Promise<Reply> {
   const refusal = actionRefused(req, listener);
   if (refusal !== null) {
     return refusal;
@@ -1056,6 +1069,17 @@ async function postAction(req: IncomingMessage, url: URL, listener: Listener, pi
   const target = pick(body);
   if (typeof target === "string") {
     return json(400, { error: target });
+  }
+  // A tap from the phone layout leaves its numbers in this log, whatever becomes of the answer (docs/board.md).
+  if (name === "answer" || name === "tap") {
+    const sent = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    const line = tapLine(sent["handle"], sent["tap"]);
+    if (line !== null) {
+      log(line);
+    }
+  }
+  if (name === "tap") {
+    return json(200, { ok: true });
   }
   const action = target.src.action(name);
   if (action === undefined) {
