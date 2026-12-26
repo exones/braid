@@ -27,6 +27,7 @@ import { nothingRead, readingLine, stillLoading } from "./reading.ts";
 import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
+import { useSettleWaits } from "./waits.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
@@ -3251,6 +3252,8 @@ export function App() {
   // Every project's open requests, whatever the filter shows: what a send is checked against.
   const openList = all.state === "ready" ? all.data.questions : null;
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
+  // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
+  useSettleWaits(all.state === "ready" ? all.data : null);
   const staleReads = new Map(infos.flatMap((i) => {
     const note = staleReadNote(i);
     return note === null ? [] : [[i.name, note] as const];

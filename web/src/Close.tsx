@@ -1,10 +1,12 @@
 // Acknowledge and Dismiss (docs/board.md, "Acknowledge and Dismiss"; the 0084/C mockups): one click closes a request
 // without an answer, with words on the button and no confirmation. Acknowledge is for an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { goneLine, mayPress, sendKey, sentWord, type Closed, type Send } from "../../src/board/sends.ts";
 import { retryWake } from "./api.ts";
 import { dropSend, submit, useSends } from "./sends.ts";
+import { isPhone, scrollSelf, takeBack, tapOf, useGuard, useSecondsLeft, useWait, useWaits, waits } from "./waits.ts";
+import type { Wait } from "../../src/board/tap.ts";
 
 /** Reads the board again after an action; the app provides it. */
 export const RefreshContext = createContext<() => void>(() => {});
@@ -42,7 +44,7 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
   // When the reply comes, the buttons above go and the line moves: keep it on screen.
   useEffect(() => {
     if ((before.current === "sending" || before.current === "still") && (at === "sent" || at === "failed" || at === "closed")) {
-      line.current?.scrollIntoView({ block: "nearest" });
+      scrollSelf(line.current);
     }
     before.current = at;
   }, [at]);
@@ -69,12 +71,23 @@ export function SendLine({ send, at }: { send: Send | null; at: ReturnType<typeo
  */
 export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> }) {
   const { sends } = useSends();
+  const taps = useWaits();
+  const stopped = taps.filter((w) => w.state === "closed");
   const gone = sends.filter((s) => s.gone !== null);
-  if (gone.length === 0) {
+  // A line at the bottom must not cover a Take back.
+  if ((gone.length === 0 && stopped.length === 0) || taps.some((w) => w.state === "waiting")) {
     return null;
   }
   return (
     <div className="fixed inset-x-3 bottom-3 z-40 max-h-[40vh] overflow-y-auto md:left-auto md:w-96">
+      {stopped.map((w) => (
+        <div key={w.key} role="status" className="mt-2 flex items-start gap-2 break-words rounded-lg border border-amber-600 bg-amber-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
+          <span className="min-w-0 flex-1">
+            <b className="font-mono text-[11.5px]">{w.handle}</b> Nothing was sent: {w.why}
+          </span>
+          <button type="button" aria-label={`Hide the line of ${w.handle}`} onClick={() => waits.dismiss(w.key)} className="cursor-pointer text-slate-500 max-md:min-h-11 max-md:px-2">✕</button>
+        </div>
+      ))}
       {gone.map((s) => (
         <div key={sendKey(s.project, s.handle)} role="status" className="mt-2 flex items-start gap-2 break-words rounded-lg border border-green-600 bg-green-50 px-2.5 py-1.5 text-[12.5px] text-slate-900 shadow-lg">
           <span className="min-w-0 flex-1">
@@ -88,7 +101,38 @@ export function SendNotices({ closed }: { closed: ReadonlyMap<string, Closed> })
   );
 }
 
-export function CloseButton({ close, disabled, sending = false, onClose, handle }: { close: "ack" | "dismiss"; disabled: boolean; sending?: boolean; onClose: () => void; handle: string }) {
+/**
+ * A phone tap that may still be taken back: what will go out, the time left and Take back. The whole card takes back, well
+ * below the visible button, so a tap that lands too low still does.
+ */
+export function WaitCard({ wait, onTakeBack }: { wait: Wait; onTakeBack?: () => void }) {
+  const left = useSecondsLeft(wait.due);
+  const card = useRef<HTMLButtonElement>(null);
+  useEffect(() => scrollSelf(card.current), []);
+  return (
+    <button
+      ref={card}
+      type="button"
+      data-waiting={wait.handle}
+      onClick={(e) => {
+        e.stopPropagation();
+        takeBack(wait, e);
+        onTakeBack?.();
+      }}
+      className="mb-2 flex w-full cursor-pointer flex-col items-center rounded-xl border-2 border-blue-600 bg-blue-50 px-4 pt-3 pb-[88px] text-center text-slate-900 shadow-md"
+    >
+      <span className="font-mono text-[11.5px] text-slate-500">{wait.handle}</span>
+      <span role="status" className="my-1.5 line-clamp-4 break-words text-[22px] font-bold leading-snug">{wait.label}</span>
+      <span className="text-[15px] text-slate-600">sends in {left} s</span>
+      <span className="mt-3 flex min-h-14 w-full items-center justify-center rounded-lg border-2 border-slate-800 bg-white text-[19px] font-bold">Take back</span>
+    </button>
+  );
+}
+
+/** After a Take back, on the card that shows its answers again. */
+export const TakenBack = () => <div role="status" data-taken-back className="my-1.5 rounded-md border-l-[3px] border-slate-500 bg-slate-100 px-2 py-1 text-[13px] font-semibold text-slate-800">Taken back: nothing was sent.</div>;
+
+export function CloseButton({ close, disabled, sending = false, onClose, handle }: { close: "ack" | "dismiss"; disabled: boolean; sending?: boolean; onClose: (event: MouseEvent<HTMLElement>) => void; handle: string }) {
   const ack = close === "ack";
   return (
     <button
@@ -98,7 +142,7 @@ export function CloseButton({ close, disabled, sending = false, onClose, handle 
       aria-label={sending ? `Sending ${handle}` : `${ack ? "Acknowledge" : "Dismiss"} ${handle}`}
       onClick={(e) => {
         e.stopPropagation();
-        onClose();
+        onClose(e);
       }}
       className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold hover:border-blue-600 disabled:cursor-wait max-md:min-h-11 max-md:px-3.5 max-md:text-[13px] ${sending ? "" : "disabled:opacity-60"} ${ack ? "border-green-600 bg-green-50 text-slate-900" : "border-slate-200 bg-white text-slate-700"}`}
     >
@@ -111,13 +155,31 @@ export function CloseButton({ close, disabled, sending = false, onClose, handle 
 export function CardActions({ project, handle, look, children }: { project: string; handle: string; look: boolean; children?: ReactNode }) {
   const refresh = useContext(RefreshContext);
   const { send, at, disabled, done, sending } = useRequestSend(project, handle);
-  const press = (close: "ack" | "dismiss") => void submit(project, handle, close, close === "ack" ? "Acknowledge" : "Dismiss", refresh);
+  const wait = useWait(project, handle);
+  const guard = useGuard();
+  const press = (close: "ack" | "dismiss", event: MouseEvent<HTMLElement>) => {
+    if (!guard.allows()) {
+      return;
+    }
+    const label = close === "ack" ? "Acknowledge" : "Dismiss";
+    const tap = tapOf(event, close);
+    waits.start({ project, handle, press: close, label, send: (closing) => void submit(project, handle, close, label, refresh, undefined, { tap, closing }) }, isPhone());
+  };
+  if (wait?.state === "waiting") {
+    return (
+      <div className="mt-1.5" onClick={(e) => e.stopPropagation()}>
+        <WaitCard wait={wait} />
+        {children}
+      </div>
+    );
+  }
   return (
     // A click here must not open the card.
-    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+    <div ref={guard.ref} onPointerDown={guard.onPointerDown} className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+      {wait?.state === "back" && <div className="basis-full"><TakenBack /></div>}
       {children}
-      {!done && look && <CloseButton close="ack" handle={handle} disabled={disabled} sending={sending("ack")} onClose={() => press("ack")} />}
-      {!done && <CloseButton close="dismiss" handle={handle} disabled={disabled} sending={sending("dismiss")} onClose={() => press("dismiss")} />}
+      {!done && look && <CloseButton close="ack" handle={handle} disabled={disabled} sending={sending("ack")} onClose={(e) => press("ack", e)} />}
+      {!done && <CloseButton close="dismiss" handle={handle} disabled={disabled} sending={sending("dismiss")} onClose={(e) => press("dismiss", e)} />}
       <SendLine send={send} at={at} />
     </div>
   );
