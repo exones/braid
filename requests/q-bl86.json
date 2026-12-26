@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-26T11:09:44.493Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T11:10:05.107Z",
+      "by": "pm",
+      "text": "Recommended: A, approve. The links open the briefs on GitHub; a short version of each, and the picture, are in the PM's chat: press Thread."
     }
   ]
 }
