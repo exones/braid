@@ -1,0 +1,27 @@
+{
+  "code": "q-x1m8",
+  "item": "0201",
+  "kind": "decision",
+  "text": "Add a strand to 0201 (The usage figures can be trusted): a trace collect takes seconds, not 8 minutes",
+  "context": "**Where:** the project braid, programme \"autonomous dev machine\", braid 0201 (The usage figures can be trusted). A new strand after 0201/F (The collector never locks the trace for seconds), before 0201/C (Merged strands and flow of every project).\n\n**What this is about:** the board starts a trace collect every 5 minutes, never two at once. On the real board a collect now takes longer than that, so the next one starts as soon as one ends.\n\n**What was checked:** two collects of the real board, timed from the process list, reading only:\n- 500 s, with 488 s of processor time; the next started 10 s later\n- 477 s, with 467 s of processor time; the next started 4 s later\n\nSo one core is busy without a break, as long as I watched (about 17 minutes). On a copy, nearly all of that time was one text search through T3's messages per request, up to 400 of them. With those answers cached, the same collect took about 6 s. That the real board spends its time there too is inferred.\n\n**The proposal:** read T3's messages once and match the requests in memory. Tier M, about 150 lines in 2 or 3 files, no change to stored data. Proof on a copy: a whole collect takes under 30 s, and every message row is the same as before.\n\n**When it helps:** the real board gets it only once 0201 is in main and installed. A separate small story into main would be sooner, but it changes the same code as 0201/F, so one of the two must then merge the other.\n\n**What your answer unblocks:** the next worker. Without the strand that is 0201/C.",
+  "options": [
+    "Add it before 0201/C",
+    "Separate story into main",
+    "Leave it as a leftover"
+  ],
+  "words": "gentle blanket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T12:33:14.300Z",
+      "by": "coordinator"
+    }
+  ]
+}
