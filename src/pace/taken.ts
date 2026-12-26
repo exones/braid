@@ -11,20 +11,22 @@ import { dependencyBlock, finished, statusWord, type Status } from "../braids/br
 import type { BraidCard, StrandCard } from "../board/model.js";
 import { roleLines, type ModelLine } from "../braids/limits.js";
 import type { Lifecycle } from "../braids/lifecycle.js";
-import { closing, isQueued, isWait, outcomeOf, type Request } from "../braids/requests.js";
+import { closing, isQueued, isTimedWait, isWait, outcomeOf, type Request } from "../braids/requests.js";
 import { childRole, type ReviewRecord } from "../braids/reviews.js";
 import { eventTimes, STALE_MS } from "../braids/stale.js";
 import type { Braid, Item } from "../braids/store.js";
-import { QUIET_MS, type TakenPlace } from "./places.js";
+import { isWhy, QUIET_MS, type TakenPlace } from "./places.js";
 
 /** What the count reads of a project's snapshot. */
-export type PlaceSource = Pick<Good, "braids" | "github" | "t3" | "board"> & { readonly sig: Pick<Good["sig"], "lifecycle" | "closed"> };
+export type PlaceSource = Pick<Good, "braids" | "github" | "t3" | "board"> & { readonly sig: Pick<Good["sig"], "lifecycle" | "closed" | "open" | "waits"> };
 
 /** A started item: it takes a place, or is quiet. */
 export interface CountedItem extends TakenPlace {
   /** The provider its worker runs on. */
   readonly provider: string | null;
   readonly quiet: boolean;
+  /** When it was first started (ms), from its start and launch records; absent: not known. Not kept in `pace.json`. */
+  readonly startedAt?: number;
 }
 
 /** Why a snapshot can't be counted; null when it can: agents come from T3, a merged or waiting PR from GitHub. */
@@ -87,6 +89,26 @@ export function answeredAt(requests: readonly Request[], now: number): Map<strin
 /** The answers that count for an item: its own and its braid's. */
 const answersOf = (answers: ReadonlyMap<string, readonly number[]>, id: string): readonly number[] => [...(answers.get(id) ?? []), ...(id.includes("/") ? (answers.get(id.slice(0, id.indexOf("/"))) ?? []) : [])];
 
+/**
+ * What an item waits for, from the open requests and waits on it or its braid: the user before the PM before another braid before a
+ * time. A look blocks nothing and a queued record is the line. Absent: nothing is on the record.
+ */
+export function waitsFor(open: readonly Request[], id: string): string | undefined {
+  const braid = id.includes("/") ? id.slice(0, id.indexOf("/")) : id;
+  const found = open
+    .filter((r) => (r.id === id || r.id === braid) && r.kind !== "look" && !(r.to !== undefined && isQueued({ to: r.to, queue: r.queue })))
+    .map((r): readonly [number, string] => {
+      if (!isWait(r)) {
+        return r.forwarded !== undefined || r.to !== "pm" ? [0, "user"] : [1, "pm"];
+      }
+      const time = /^time:(.+)$/.exec(r.doneWhen)?.[1];
+      return isTimedWait(r) ? [3, `time:${time ?? ""}`] : [2, r.to ?? ""];
+    })
+    .filter(([, why]) => isWhy(why))
+    .sort((a, b) => a[0] - b[0]);
+  return found[0]?.[1];
+}
+
 /** Whether the item's start is on the record (`braid start`, also the one a launch makes). */
 const startedOnRecord = (life: Lifecycle | undefined): boolean => life?.events.some((e) => e.kind === "started") === true;
 
@@ -127,6 +149,7 @@ export const goingOn = (braid: Braid, src: WorkSource) => (id: string): boolean 
  */
 export function takenIn(project: string, good: PlaceSource, records: readonly ReviewRecord[], lines: readonly ModelLine[], now: number, logged: (item: Item) => readonly number[]): CountedItem[] {
   const answers = answeredAt(good.sig.closed ?? [], now);
+  const asked = [...(good.sig.open ?? []), ...(good.sig.waits ?? [])];
   return good.board.braids.flatMap((b) => {
     // A limit pause (`pause` without `hold`) stops the agents for a while; the work keeps its place.
     if (b.lane === "Done" || b.lane === "Queued" || b.pause?.hold !== undefined || b.heldWith !== undefined || (b.lane === "Held" && (b.pause === null || b.heldFrom === "Queued"))) {
@@ -136,7 +159,7 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
     // The time under a limit pause is no quiet time of the item.
     const until = b.pause === null ? now : Math.min(now, Date.parse(b.pause.record.at) || now);
     const items: readonly (BraidCard | StrandCard)[] = b.strands.length > 0 ? b.strands : [b];
-    return items.flatMap((c) => {
+    return items.flatMap((c): CountedItem[] => {
       const item = c === b ? braid : braid?.strands.find((s) => `${b.id}/${s.letter}` === c.id);
       const own = ownRecords(records, c.id);
       const worker = (good.t3.threads.get(c.id) ?? []).find((t) => t.role === "worker");
@@ -147,7 +170,8 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
       if (!started || over || onlyTheUser(c)) {
         return [];
       }
-      const place = { project, id: c.id, provider: worker?.provider ?? idle[0]?.provider ?? workerProvider(lines, item?.brief.labels ?? []) };
+      const starts = [...(good.sig.lifecycle?.get(c.id)?.events ?? []).flatMap((e) => (e.kind === "started" ? [Date.parse(e.at)] : [])), ...own.map((r) => Date.parse(r.at))].filter(Number.isFinite);
+      const place = { project, id: c.id, provider: worker?.provider ?? idle[0]?.provider ?? workerProvider(lines, item?.brief.labels ?? []), ...(starts.length === 0 ? {} : { startedAt: Math.min(...starts) }) };
       // Nothing here shows an agent of it: it may run on another computer, or as a subagent nobody recorded.
       const unseen = onRecord && own.length === 0 && (good.t3.threads.get(c.id) ?? []).length === 0 && (good.t3.idle?.get(c.id) ?? []).length === 0;
       const window = unseen ? STALE_MS : QUIET_MS;
@@ -169,7 +193,12 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
       if (!unread && unseen && c.pr === null) {
         return [];
       }
-      return [{ ...place, quiet: !unread, ...(unread ? { unchecked: true as const } : {}) }];
+      if (unread) {
+        return [{ ...place, quiet: false, unchecked: true as const }];
+      }
+      const times = [...signs, ...entries].filter(Number.isFinite);
+      const why = waitsFor(asked, c.id);
+      return [{ ...place, quiet: true, ...(times.length === 0 ? {} : { since: new Date(Math.max(...times)).toISOString() }), ...(why === undefined ? {} : { why }) }];
     });
   });
 }

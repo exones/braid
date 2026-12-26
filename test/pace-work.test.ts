@@ -138,3 +138,28 @@ test("just after a board's start the panel doesn't say that this board acts whil
   assert.deepEqual(Limits.actingText({ acting: acting("acting"), pace: pace(false) }), [], "the pace's read is from before it was taken");
   assert.deepEqual(Limits.actingText({ acting: acting("acting"), pace: pace(true) }), said);
 });
+
+test("what an item waits for: the user before the PM, another braid and a time; a look and the line are nothing", () => {
+  const open = (id: string, more: Record<string, unknown> = {}) => request(id, "open", null, more);
+  const on = (...rs: object[]) => Taken.waitsFor(rs, "0001/A");
+  assert.equal(on(open("0001/A")), "user");
+  assert.equal(on(open("0001", { to: "pm" })), "pm");
+  assert.equal(on(open("0001/A", { to: "pm", forwarded: ago(1) })), "user");
+  assert.equal(on(open("0001", { to: "self", doneWhen: `time:${ago(-1)}` }), open("0001", { to: "0002", doneWhen: "braid:0002" })), "0002");
+  assert.equal(on(open("0001", { to: "self", doneWhen: `time:${ago(-1)}` })), `time:${ago(-1)}`);
+  assert.equal(on(open("0001/A", { to: "pm" }), open("0001")), "user");
+  assert.equal(on(open("0001/B"), open("0001", { kind: "look" }), open("0001", { to: "self", queue: { for: "pm", until: null } })), undefined);
+});
+
+test("the paused line says what each waits for and since when, else that nobody has worked on it", () => {
+  const p = { runsWorkers: true, places: 2, taken: [], quiet: [] as object[], unread: [], takenAt: null, acting: true };
+  const line = (more: Record<string, unknown>): string => Pace.placesNotes({ ...p, quiet: [{ project: "demo", id: "0050/G", ...more }] }, new Date(NOW), "demo")[0];
+  assert.equal(line({ since: ago(3), why: "user" }), "Paused, holds no place: 0050/G waits for your answer, 3 h.");
+  assert.equal(line({ since: ago(5), why: "pm" }), "Paused, holds no place: 0050/G waits for the PM’s answer, 5 h.");
+  assert.equal(line({ since: ago(3), why: "0002" }), "Paused, holds no place: 0050/G waits for braid 0002, 3 h.");
+  assert.match(line({ since: ago(4), why: `time:${ago(-1)}` }), /^Paused, holds no place: 0050\/G waits until .*\d\d:\d\d, 4 h\.$/);
+  assert.equal(line({ since: ago(72) }), "Paused, holds no place: 0050/G nobody has worked on it for 3 d.");
+  assert.equal(line({}), "Paused, holds no place: 0050/G nobody has worked on it.");
+  const over = { ...p, places: 1, taken: [{ project: "demo", id: "0001" }, { project: "api", id: "0002", back: true }] };
+  assert.equal(Pace.placesNotes(over, new Date(NOW), "demo")[0], "2 at work, 1 place: overbooked by 1, because api 0002 came back. Nobody is stopped.");
+});

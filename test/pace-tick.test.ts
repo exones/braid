@@ -308,11 +308,12 @@ test("a quiet item is named apart by the tick and braid pace, and takes a place 
   const tick = (good: any, hour = 100): void => T.paceTick([{ name: "shop", root, good: { ...good, sig: { ...good.sig, now: new Date(at(hour)) } } }], new Date(at(hour)), () => true, { home, caches });
   const now = new Date(at(100.02));
   tick(still("0001", "0002"));
-  assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [1, [{ project: "shop", id: "0001" }], [{ project: "shop", id: "0002" }]], "the first number leaves it out");
+  const since = iso(10);
+  assert.deepEqual([everix(home).places, everix(home).taken, everix(home).quiet], [1, [{ project: "shop", id: "0001" }], [{ project: "shop", id: "0002", since }]], "the first number leaves it out");
   const said = paceCommand(root, [], { home, caches, now }).stdout;
   assert.match(said, /1 taken: shop 0001\n/);
-  assert.match(said, /Quiet, holds no place \(no work for 2 hours\): shop 0002\./);
-  assert.deepEqual(JSON.parse(paceCommand(root, ["--json"], { home, caches, now }).stdout).providers[0].quiet, [{ project: "shop", id: "0002" }]);
+  assert.match(said, /Paused, holds no place: shop 0002 nobody has worked on it for 3 d\./);
+  assert.deepEqual(JSON.parse(paceCommand(root, ["--json"], { home, caches, now }).stdout).providers[0].quiet, [{ project: "shop", id: "0002", since }]);
   launch(root, [record("0001", 99), record("0002", 100)]);
   tick(still("0001", "0002"), 100.05);
   assert.deepEqual([idsOf(everix(home).taken), everix(home).quiet], [["0001", "0002"], []]);
@@ -320,7 +321,7 @@ test("a quiet item is named apart by the tick and braid pace, and takes a place 
   unsure.t3.unanswered = ["worker-0002"];
   launch(root, [record("0001", 99), record("0002", 10)]);
   tick(unsure, 100.1);
-  assert.deepEqual(everix(home).taken, [{ project: "shop", id: "0001" }, { project: "shop", id: "0002", unchecked: true }]);
+  assert.deepEqual(everix(home).taken, [{ project: "shop", id: "0001" }, { project: "shop", id: "0002", unchecked: true, back: true }]);
   assert.match(paceCommand(root, [], { home, caches, now: new Date(at(100.1)) }).stdout, /Counted, but the last work on it couldn’t be checked: shop 0002\./);
 });
 
@@ -564,3 +565,59 @@ for (const [version, missing] of [["2", ["budget_used", "elapsed", "used_before"
     again.close();
   });
 }
+
+test("returning items over the number are noted until none is over, a new item never counts, and braid pace sums up", () => {
+  const [home, caches] = setup();
+  const db = traced(home);
+  const root = launchedIn([record("0001", 99), record("0002", 99), record("0003", 10)]);
+  S.updatePace((pace: any) => ({ pace: { ...pace, providers: { Claude_Everix: { ...S.NEW_PROVIDER, places: 2 } } }, result: undefined }), home);
+  const tick = (hour: number, on: readonly string[], quiet: readonly string[] = []): void => {
+    cacheAt(caches, hour, 10, 160);
+    const good = busy(hour, ...on, ...quiet);
+    for (const card of good.board.braids.filter((b: any) => quiet.includes(b.id))) {
+      Object.assign(card, { running: false, activity: null });
+      good.t3.threads.delete(card.id);
+    }
+    T.paceTick([{ name: "shop", root, good }], new Date(at(hour)), () => true, { home, caches });
+  };
+  const rows = (): any[] => Log.readPaceLog(0, home).filter((r: any) => r.event.startsWith("overbooked")).map((r: any) => [r.event, r.braid, r.taken - r.placesAfter]);
+  const back = (): string[] => everix(home).taken.filter((t: any) => t.back === true).map((t: any) => t.id);
+  tick(100, ["0001", "0002"], ["0003"]);
+  assert.deepEqual([everix(home).quiet.map((t: any) => t.id), rows()], [["0003"], []], "paused: it holds no place");
+  // 0003 comes back over the two places; then a new item starts, which is not overbooking.
+  tick(100 + 1 / 15, ["0001", "0002", "0003"]);
+  assert.deepEqual([rows(), back()], [[["overbooked", "0003", 1]], ["0003"]]);
+  launch(root, [record("0001", 99), record("0002", 99), record("0003", 10), record("0004", 100 + 1.5 / 15)]);
+  tick(100 + 2 / 15, ["0001", "0002", "0003", "0004"]);
+  assert.deepEqual([rows().length, back()], [1, ["0003"]]);
+  tick(100 + 3 / 15, ["0002", "0003", "0004"]);
+  assert.deepEqual(rows().length, 1, "still over by the one that came back");
+  tick(100 + 4 / 15, ["0003", "0004"]);
+  assert.deepEqual([rows().slice(1), back()], [[["overbooked-end", null, 0]], []]);
+  // A new item past the number, and nothing that came back: not overbooking.
+  launch(root, [record("0003", 10), record("0004", 100), record("0005", 100 + 4.5 / 15)]);
+  tick(100 + 5 / 15, ["0003", "0004", "0005"]);
+  assert.equal(rows().length, 2);
+  const now = new Date(at(100 + 5 / 15));
+  assert.match(paceCommand(root, [], { home, caches, now }).stdout, /Overbooked by returning items: once in the last 7 days, by up to 1, 12 min in all\./);
+  const base = new DatabaseSync(db);
+  assert.equal((base.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value: string }).value, "4", "no migration");
+  base.close();
+});
+
+test("a pace.json without the new fields loads as before, and a missing or odd value reads as not known", () => {
+  const [home] = setup();
+  const item = (more: object) => ({ project: "shop", id: "0001", ...more });
+  const load = (taken: object, quiet: object) => {
+    writeFileSync(join(home, "pace.json"), JSON.stringify({ version: 1, mode: "shadow", settings: {}, providers: { Claude_Everix: { places: 2, taken: [taken], quiet: [quiet] } } }));
+    const p = everix(home);
+    return [p.taken[0], p.quiet[0]];
+  };
+  assert.deepEqual(load(item({}), item({})), [item({}), item({})]);
+  assert.deepEqual(load(item({ back: "yes" }), item({ since: "yesterday", why: "please answer this soon" })), [item({}), item({})]);
+  assert.deepEqual(load(item({ back: true }), item({ since: iso(1), why: "0002" })), [item({ back: true }), item({ since: iso(1), why: "0002" })]);
+  for (const why of ["user", "pm", `time:${iso(2)}`]) {
+    assert.equal(load(item({}), item({ why }))[1].why, why);
+  }
+  assert.equal(load(item({}), item({ why: "time:soon" }))[1].why, undefined);
+});

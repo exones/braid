@@ -15,7 +15,7 @@ import { logTimes } from "../braids/stale.js";
 import { braidHome } from "../notify/config.js";
 import { COUNT_STALE_MS, liveClaims, takenNow, turnsAfter, type Waiter } from "./gate.js";
 import { logPace, type PaceRow } from "./log.js";
-import { addSpan, decide, middle, shareOf, type TakenPlace } from "./places.js";
+import { addSpan, decide, middle, overbooked, shareOf, type TakenPlace } from "./places.js";
 import { linesOf, pacedProviders, pacedWindows, paceReading, workerProviders, type PacedWindow, type PaceReading } from "./read.js";
 import { ASK_EVERY_MS, mayAsk, type Refresher } from "./refresh.js";
 import { LOOK_BACK_HOURS } from "./speed.js";
@@ -121,7 +121,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
       for (const id of ids) {
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
-        const mine = (items: readonly CountedItem[]): TakenPlace[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
+        const mine = (items: readonly CountedItem[]): Counting[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
         const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null }, pace.settings, at);
         providers[id] = next.state;
         rows.push(...next.rows);
@@ -147,7 +147,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
 interface StepInput {
   readonly reading: PaceReading;
   readonly windows: readonly PacedWindow[];
-  readonly taken: readonly TakenPlace[];
+  readonly taken: readonly Counting[];
   readonly quiet: readonly TakenPlace[];
   readonly unread: readonly string[];
   /** The provider runs workers in one of the projects. */
@@ -155,6 +155,32 @@ interface StepInput {
   readonly paused: boolean;
   /** Who waits for a place; null: nothing waits (the mode isn't `on`). */
   readonly waiters: readonly Waiter[] | null;
+}
+
+/** A counted item as the step reads it: `startedAt` tells a new one from one that comes back, and is not kept. */
+type Counting = TakenPlace & { readonly startedAt?: number };
+
+const samePlace = (a: TakenPlace, b: TakenPlace): boolean => a.project === b.project && a.id === b.id;
+
+/**
+ * The taken items with `back` set on those that came back and took the count over the number, and the ones newly so. A returning item
+ * was started before the last count and held no place at it; an item started since is new, and what it adds is never called
+ * overbooking. An item keeps its mark until no returning item is over any more.
+ */
+function marked(was: ProviderState, taken: readonly Counting[], places: number | null): { readonly taken: readonly TakenPlace[]; readonly newly: readonly TakenPlace[] } {
+  const lastCount = was.takenAt === null ? Number.NaN : Date.parse(was.takenAt);
+  const before = (t: TakenPlace): TakenPlace | undefined => was.taken.find((x) => samePlace(x, t));
+  const fresh = (t: Counting): boolean => before(t) === undefined && t.startedAt !== undefined && t.startedAt > lastCount;
+  const kept = taken.filter((t) => before(t)?.back === true);
+  const returning = Number.isNaN(lastCount)
+    ? []
+    : taken.filter((t) => before(t) === undefined && !was.unread.includes(t.project) && !fresh(t) && (t.startedAt !== undefined || was.quiet.some((q) => samePlace(q, t))));
+  const room = places === null ? 0 : Math.max(0, taken.length - taken.filter(fresh).length - places - kept.length);
+  const newly = returning.slice(0, room);
+  const back = new Set<TakenPlace>([...kept, ...newly]);
+  const plain = taken.map(({ startedAt: _s, ...t }): TakenPlace => t);
+  const out = taken.map((t, i): TakenPlace => (back.has(t) ? { ...(plain[i] as TakenPlace), back: true } : (plain[i] as TakenPlace)));
+  return overbooked(out, places) > 0 ? { taken: out, newly } : { taken: plain, newly: [] };
 }
 
 /** One provider's step: what is kept of its windows, its places, and the rows of the log. Pure. */
@@ -211,11 +237,26 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   } else if (noted === "no-reading" && input.reading.fresh) {
     noted = null;
   }
+  const { taken, newly } = marked(was, input.taken, made.places);
+  const over = overbooked(taken, made.places);
+  const wasOver = overbooked(was.taken, was.places);
+  // The count at work in these rows leaves out what new items add, so `taken` less `placesAfter` is by how many returning items are over.
+  const overRow = { placesBefore: made.places, placesAfter: made.places, taken: (made.places ?? 0) + over };
+  if (over > 0) {
+    for (const t of newly) {
+      row("overbooked", { ...overRow, project: t.project, item: t.id });
+    }
+    if (newly.length === 0 && over !== wasOver) {
+      row("overbooked", overRow);
+    }
+  } else if (wasOver > 0) {
+    row("overbooked-end", overRow);
+  }
   // A launch's place is its own until the count shows it.
-  const claims = input.waiters === null ? [] : liveClaims(was, now).filter((c) => !input.taken.some((t) => t.project === c.project && t.id === c.id));
-  const line = input.waiters === null ? { turns: [], next: null } : turnsAfter(was.turns, { places: made.places, taken: takenNow({ taken: input.taken, claims }, now), waiters: input.waiters, stay: input.paused || input.unread.length > 0 }, at);
+  const claims = input.waiters === null ? [] : liveClaims(was, now).filter((c) => !taken.some((t) => t.project === c.project && t.id === c.id));
+  const line = input.waiters === null ? { turns: [], next: null } : turnsAfter(was.turns, { places: made.places, taken: takenNow({ taken, claims }, now), waiters: input.waiters, stay: input.paused || input.unread.length > 0 }, at);
   return {
-    state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken: input.taken, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
+    state: { claims, ...line, places: made.places, change: moved ? { at: iso, from: was.places, to: made.places as number, why: made.why } : change, taken, quiet: input.quiet, takenAt: iso, unread: input.unread, full, windows, asked: was.asked, noted },
     rows,
   };
 }
