@@ -23,7 +23,7 @@ Expected size: about 400 lines in 9 files, half of it tests.
 
 ## Change
 
-1. **An item fact names its project and programme.** The facts are read for every listed project, and for the checkout the command runs in when it isn't listed. The programme comes from the project's own plans, not from its calls.
+1. **An item fact names its project and programme.** The facts are read for every listed project, and for the checkout the command runs in when it isn't listed. The programme comes from the project's own plans; a plan always wins. When no plan of its project names a braid, its item takes the programme its own calls carry in that project, if they carry exactly one; with none or several it has no programme (2026-12-26, the coordinator).
 2. **Match on project and id** wherever a call meets an item: usage per strand, fix rounds, the By braid table and its opened rows.
 3. **`flow` follows the programme and project filters**, for the item times as well.
 4. **Two projects in one range:** the By braid rows and `--by braid|strand` name the project ("web 0138") when the range holds more than one; with one project they look as today. `--json` has the project as a field of its own.
@@ -49,6 +49,7 @@ Expected size: about 400 lines in 9 files, half of it tests.
 1. `loadItemFacts` reads every listed project (plus the checkout when not listed), one after another: each fact carries `project` (repository name, as `threads.project`) and `programme` (from that project's plans); unreadable projects and a PR list cut at 1000 come back as notes.
 2. `EffectiveCall` gets `project`; strand spend, fix rounds, By braid rows, drill and the flow events match on project and id; names are prefixed only when the range holds more than one project.
 3. `flow` item times filtered by the programme and project filters; notes shown under the figures (CLI, `--json`, page).
+5. Fix round: a braid no plan names takes its calls' one programme (cost, fix rounds, By braid, flow); a goal's own pull request is no strand; fixed texts instead of error messages; the pending state on By braid and Control.
 4. Tests: two repositories with equal ids; unreadable project; cut list. Then a corrected copy of the real database, pictures, docs.
 
 ## Completion
