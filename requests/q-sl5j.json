@@ -43,6 +43,12 @@
       "at": "2026-12-26T12:42:08.829Z",
       "by": "board",
       "text": "answer to send to the PM or coordinator thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T12:42:22.092Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread"
     }
   ]
 }
