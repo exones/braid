@@ -28,6 +28,24 @@
       "at": "2026-12-26T15:38:17.590Z",
       "by": "pm",
       "text": "The PM recommends A: without it, part of the usage figures is worked out from old messages only. It adds rows to the usage file on your computer, nothing leaves it, and the effect is measured on a copy first."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T16:24:01.315Z",
+      "by": "user",
+      "text": "I didn't get why it need messages And what the problem is now"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T16:24:01.315Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T16:24:01.315Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
