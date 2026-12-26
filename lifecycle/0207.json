@@ -6,6 +6,12 @@
       "at": "2026-12-26T11:24:36.697Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0207-braid-pr-wait-outlasts-a-short-github"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-26T11:26:04.380Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A8480dc28-6e71-40a0-a9e8-2ee80388b8aa%3Adelegate-task%3A76a6e61b-34d4-4ae6-ae97-1d4289d443b0",
+      "branch": "braid/0207-braid-pr-wait-outlasts-a-short-github"
     }
   ]
 }
