@@ -1,0 +1,21 @@
+{
+  "code": "q-lrgu",
+  "item": "0201",
+  "kind": "action",
+  "text": "Fresh session from the hand-off for 0201 (The usage figures can be trusted)",
+  "context": "hand-off 2026-12-26T130802Z-after-F.md; a fresh session is needed. It starts 0201/G (A trace collect takes seconds, not minutes).",
+  "words": "lazy kitten",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:08:11.090Z",
+      "by": "coordinator"
+    }
+  ]
+}
