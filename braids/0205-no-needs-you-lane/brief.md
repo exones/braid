@@ -1,7 +1,7 @@
 ---
 id: '0205'
 title: "The board has no Needs You lane: what waits for you is in the Questions panel"
-status: Backlog
+status: Planned
 labels: ["kind:goal", "ui"]
 dependencies: []
 related: ['0135', '0202', '0204', '0208', '0209', '0183']
