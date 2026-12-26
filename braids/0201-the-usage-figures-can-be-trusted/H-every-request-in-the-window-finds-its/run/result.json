@@ -1,0 +1,1544 @@
+{
+ "builds": {
+  "before": "d4237600",
+  "after": "d4237600+nolimit"
+ },
+ "window": {
+  "from": "2026-11-05T18:57:04.895Z",
+  "requests": 808,
+  "pastFirst400": 408,
+  "withMessage": {
+   "before": {
+    "all": 334,
+    "past400": 5
+   },
+   "after": {
+    "all": 669,
+    "past400": 340
+   }
+  },
+  "inCopy": {
+   "all": 334,
+   "past400": 5
+  }
+ },
+ "rows": {
+  "copy vs before, first": {
+   "rowsA": 24480,
+   "rowsB": 24499,
+   "new": {
+    "t3 answer (other)": 4,
+    "t3 handoff (other)": 6,
+    "request ask (request, past 400)": 3,
+    "t3 report (other)": 4,
+    "request report (request, past 400)": 2
+   },
+   "gone": {},
+   "changed": {
+    "t3 handoff (other)": 1
+   },
+   "changedColumns": {
+    "t3 handoff (other): woken_calls woken_input woken_cache_read woken_cache_write_1h woken_output woken_reasoning": 1
+   }
+  },
+  "before vs after, first": {
+   "rowsA": 24499,
+   "rowsB": 24499,
+   "new": {},
+   "gone": {},
+   "changed": {
+    "request answer (request, past 400)": 242,
+    "request ask (request, past 400)": 266,
+    "request report (request, past 400)": 72
+   },
+   "changedColumns": {
+    "request answer (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 64,
+    "request answer (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 172,
+    "request ask (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 146,
+    "request ask (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 101,
+    "request report (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 51,
+    "request report (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 21,
+    "request answer (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 4,
+    "request ask (request, past 400): receiver_thread woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 6,
+    "request ask (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 10,
+    "request ask (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_1h woken_output woken_reasoning run_end": 2,
+    "request answer (request, past 400): receiver_thread woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 2,
+    "request ask (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_1h woken_output woken_reasoning run_end": 1
+   }
+  },
+  "before vs after, second": {
+   "rowsA": 24499,
+   "rowsB": 24499,
+   "new": {},
+   "gone": {},
+   "changed": {
+    "request answer (request, past 400)": 242,
+    "request ask (request, past 400)": 266,
+    "request report (request, past 400)": 72
+   },
+   "changedColumns": {
+    "request answer (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 64,
+    "request answer (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 172,
+    "request ask (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 146,
+    "request ask (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 101,
+    "request report (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 51,
+    "request report (request, past 400): woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 21,
+    "request answer (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 4,
+    "request ask (request, past 400): receiver_thread woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 6,
+    "request ask (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 10,
+    "request ask (request, past 400): receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_1h woken_output woken_reasoning run_end": 2,
+    "request answer (request, past 400): receiver_thread woken_calls woken_input woken_cache_read woken_cache_write_5m woken_cache_write_1h woken_output woken_reasoning run_end": 2,
+    "request ask (request, past 400): project receiver_thread receiver_role woken_calls woken_input woken_cache_read woken_cache_write_1h woken_output woken_reasoning run_end": 1
+   }
+  },
+  "after first vs after second": {
+   "rowsA": 24499,
+   "rowsB": 24499,
+   "new": {},
+   "gone": {},
+   "changed": {},
+   "changedColumns": {}
+  },
+  "known bad (one value changed)": {
+   "rowsA": 24499,
+   "rowsB": 24499,
+   "new": {},
+   "gone": {},
+   "changed": {
+    "t3 other (other)": 1
+   },
+   "changedColumns": {
+    "t3 other (other): woken_input": 1
+   }
+  }
+ },
+ "metaDifferent": [
+  "receiver_sessions"
+ ],
+ "twice": {
+  "before first": {
+   "used": 542,
+   "alsoOwnRow": 318,
+   "ownRowAlreadyInCopy": 318,
+   "ownRowsAtRun": 318
+  },
+  "before second": {
+   "used": 542,
+   "alsoOwnRow": 318,
+   "ownRowAlreadyInCopy": 318,
+   "ownRowsAtRun": 318
+  },
+  "after first": {
+   "used": 1119,
+   "alsoOwnRow": 608,
+   "ownRowAlreadyInCopy": 608,
+   "ownRowsAtRun": 608
+  },
+  "after second": {
+   "used": 1119,
+   "alsoOwnRow": 608,
+   "ownRowAlreadyInCopy": 608,
+   "ownRowsAtRun": 608
+  }
+ },
+ "figures": {
+  "coordination": {
+   "compared": 2,
+   "moved": 0
+  },
+  "cache": {
+   "compared": 2,
+   "moved": 0
+  },
+  "cold": {
+   "compared": 2,
+   "moved": 0
+  },
+  "context": {
+   "compared": 2,
+   "moved": 0
+  },
+  "cost-per-strand": {
+   "compared": 2,
+   "moved": 0
+  },
+  "reviews": {
+   "compared": 2,
+   "moved": 0
+  },
+  "fix-rounds": {
+   "compared": 2,
+   "moved": 0
+  },
+  "live-checks": {
+   "compared": 2,
+   "moved": 0
+  },
+  "communication": {
+   "compared": 36,
+   "moved": 36
+  },
+  "reacting": {
+   "compared": 36,
+   "moved": 36
+  },
+  "answers": {
+   "compared": 36,
+   "moved": 36
+  },
+  "flow": {
+   "compared": 2,
+   "moved": 0
+  },
+  "handoff": {
+   "compared": 2,
+   "moved": 0
+  },
+  "idle-wake": {
+   "compared": 2,
+   "moved": 0
+  },
+  "burn": {
+   "compared": 2,
+   "moved": 0
+  },
+  "usage": {
+   "compared": 2,
+   "moved": 0
+  }
+ },
+ "reacting": [
+  {
+   "label": "all programmes 7d",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 2633,
+     "woken": 300099205.3666664,
+     "own": 489275979.7333313,
+     "share": 0.6133536445631943
+    },
+    {
+     "key": "coordinator",
+     "messages": 2305,
+     "woken": 455597982.30000085,
+     "own": 1070204963.2666656,
+     "share": 0.4257109599915754
+    },
+    {
+     "key": "both",
+     "messages": 4938,
+     "woken": 755697187.6666654,
+     "own": 1559480942.9999993,
+     "share": 0.48458250872429276
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 2757,
+     "woken": 328534554.4333328,
+     "own": 489275979.7333313,
+     "share": 0.6714708427182406
+    },
+    {
+     "key": "coordinator",
+     "messages": 2327,
+     "woken": 490632259.4666675,
+     "own": 1070204963.2666656,
+     "share": 0.4584470043654763
+    },
+    {
+     "key": "both",
+     "messages": 5084,
+     "woken": 819166813.9000001,
+     "own": 1559480942.9999993,
+     "share": 0.5252817083639094
+    }
+   ]
+  },
+  {
+   "label": "all programmes all",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 8067,
+     "woken": 1332830266.5333228,
+     "own": 1969876795.5499942,
+     "share": 0.6766059022291256
+    },
+    {
+     "key": "coordinator",
+     "messages": 6405,
+     "woken": 1499594573.8666694,
+     "own": 3308095783.749962,
+     "share": 0.45331050607209816
+    },
+    {
+     "key": "both",
+     "messages": 14472,
+     "woken": 2832424840.400026,
+     "own": 5277972579.299941,
+     "share": 0.5366501621301929
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 8239,
+     "woken": 1351536447.6666532,
+     "own": 1969876795.5499942,
+     "share": 0.6861020195373696
+    },
+    {
+     "key": "coordinator",
+     "messages": 6426,
+     "woken": 1536313747.8666694,
+     "own": 3308095783.749962,
+     "share": 0.46441029773483417
+    },
+    {
+     "key": "both",
+     "messages": 14665,
+     "woken": 2887850195.5333643,
+     "own": 5277972579.299941,
+     "share": 0.5471514207670254
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-20",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 66,
+     "woken": 8879714.833333334,
+     "own": 23689614.99999999,
+     "share": 0.3748357596074625
+    },
+    {
+     "key": "coordinator",
+     "messages": 47,
+     "woken": 12410288.666666673,
+     "own": 25073058.16666668,
+     "share": 0.4949650969647374
+    },
+    {
+     "key": "both",
+     "messages": 113,
+     "woken": 21290003.499999996,
+     "own": 48762673.16666663,
+     "share": 0.43660451975699927
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 72,
+     "woken": 9073356.5,
+     "own": 23689614.99999999,
+     "share": 0.38300987584644175
+    },
+    {
+     "key": "coordinator",
+     "messages": 46,
+     "woken": 12609101.500000006,
+     "own": 25073058.16666668,
+     "share": 0.5028944381728092
+    },
+    {
+     "key": "both",
+     "messages": 118,
+     "woken": 21682457.999999993,
+     "own": 48762673.16666663,
+     "share": 0.44465277623093413
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-21",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 192,
+     "woken": 19727242.83333333,
+     "own": 40324031.83333337,
+     "share": 0.4892180155712019
+    },
+    {
+     "key": "coordinator",
+     "messages": 109,
+     "woken": 20427335.83333333,
+     "own": 72670275.66666655,
+     "share": 0.28109616546704846
+    },
+    {
+     "key": "both",
+     "messages": 301,
+     "woken": 40154578.6666667,
+     "own": 112994307.50000027,
+     "share": 0.35536815575126746
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 203,
+     "woken": 21992442.16666668,
+     "own": 40324031.83333337,
+     "share": 0.5453929373323947
+    },
+    {
+     "key": "coordinator",
+     "messages": 109,
+     "woken": 20920903.16666666,
+     "own": 72670275.66666655,
+     "share": 0.2878880391568813
+    },
+    {
+     "key": "both",
+     "messages": 312,
+     "woken": 42913345.33333333,
+     "own": 112994307.50000027,
+     "share": 0.37978324999543206
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-22",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 596,
+     "woken": 70292796.80000003,
+     "own": 105818996.26666649,
+     "share": 0.6642738948577857
+    },
+    {
+     "key": "coordinator",
+     "messages": 487,
+     "woken": 95588774.30000015,
+     "own": 223096072.1333333,
+     "share": 0.428464622375205
+    },
+    {
+     "key": "both",
+     "messages": 1083,
+     "woken": 165881571.10000005,
+     "own": 328915068.4,
+     "share": 0.504329497298276
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 620,
+     "woken": 76458734.23333327,
+     "own": 105818996.26666649,
+     "share": 0.7225426145666264
+    },
+    {
+     "key": "coordinator",
+     "messages": 493,
+     "woken": 100424455.96666682,
+     "own": 223096072.1333333,
+     "share": 0.45013995542982116
+    },
+    {
+     "key": "both",
+     "messages": 1113,
+     "woken": 176883190.2000001,
+     "own": 328915068.4,
+     "share": 0.5377777037107009
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-23",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 744,
+     "woken": 95870070.59999983,
+     "own": 129754887.56666662,
+     "share": 0.7388551783896606
+    },
+    {
+     "key": "coordinator",
+     "messages": 819,
+     "woken": 160892283.6666667,
+     "own": 332047471.9666663,
+     "share": 0.4845460280535381
+    },
+    {
+     "key": "both",
+     "messages": 1563,
+     "woken": 256762354.26666677,
+     "own": 461802359.53333247,
+     "share": 0.5560005248265387
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 763,
+     "woken": 97870629.59999985,
+     "own": 129754887.56666662,
+     "share": 0.7542731640818925
+    },
+    {
+     "key": "coordinator",
+     "messages": 821,
+     "woken": 174163633.9999999,
+     "own": 332047471.9666663,
+     "share": 0.5245142598690946
+    },
+    {
+     "key": "both",
+     "messages": 1584,
+     "woken": 272034263.6000004,
+     "own": 461802359.53333247,
+     "share": 0.5890707528538844
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-24",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 522,
+     "woken": 51811936.80000007,
+     "own": 79154558.1666668,
+     "share": 0.6545666857353374
+    },
+    {
+     "key": "coordinator",
+     "messages": 548,
+     "woken": 85583649.66666664,
+     "own": 239733564.6666662,
+     "share": 0.35699485712676526
+    },
+    {
+     "key": "both",
+     "messages": 1070,
+     "woken": 137395586.46666685,
+     "own": 318888122.8333333,
+     "share": 0.4308582748266124
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 537,
+     "woken": 54831172.766666725,
+     "own": 79154558.1666668,
+     "share": 0.6927102372451492
+    },
+    {
+     "key": "coordinator",
+     "messages": 550,
+     "woken": 93826152.66666679,
+     "own": 239733564.6666662,
+     "share": 0.3913767886325217
+    },
+    {
+     "key": "both",
+     "messages": 1087,
+     "woken": 148657325.43333364,
+     "own": 318888122.8333333,
+     "share": 0.46617391739932973
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-25",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 283,
+     "woken": 32291264.500000007,
+     "own": 61788789.30000003,
+     "share": 0.5226071730135031
+    },
+    {
+     "key": "coordinator",
+     "messages": 177,
+     "woken": 47657342.49999995,
+     "own": 111020705.33333343,
+     "share": 0.42926535511471897
+    },
+    {
+     "key": "both",
+     "messages": 460,
+     "woken": 79948607.00000001,
+     "own": 172809494.63333336,
+     "share": 0.4626401296389109
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 302,
+     "woken": 36206042.00000003,
+     "own": 61788789.30000003,
+     "share": 0.5859645804712347
+    },
+    {
+     "key": "coordinator",
+     "messages": 181,
+     "woken": 52319722.833333336,
+     "own": 111020705.33333343,
+     "share": 0.4712609479127907
+    },
+    {
+     "key": "both",
+     "messages": 483,
+     "woken": 88525764.83333327,
+     "own": 172809494.63333336,
+     "share": 0.5122737325351652
+    }
+   ]
+  },
+  {
+   "label": "all programmes 2026-12-26",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 230,
+     "woken": 20694436.166666664,
+     "own": 48745101.59999999,
+     "share": 0.42454391287322024
+    },
+    {
+     "key": "coordinator",
+     "messages": 118,
+     "woken": 27839481.166666687,
+     "own": 66563815.333333276,
+     "share": 0.41823746170880116
+    },
+    {
+     "key": "both",
+     "messages": 348,
+     "woken": 48533917.33333337,
+     "own": 115308916.93333352,
+     "share": 0.4209034186089314
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 260,
+     "woken": 30833536.49999998,
+     "own": 48745101.59999999,
+     "share": 0.6325463582580776
+    },
+    {
+     "key": "coordinator",
+     "messages": 127,
+     "woken": 31269076.333333343,
+     "own": 66563815.333333276,
+     "share": 0.46976087798973676
+    },
+    {
+     "key": "both",
+     "messages": 387,
+     "woken": 62102612.83333334,
+     "own": 115308916.93333352,
+     "share": 0.5385759790740061
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 7d",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 1236,
+     "woken": 110145445.8999998,
+     "own": 193773218.9333338,
+     "share": 0.5684245042030008
+    },
+    {
+     "key": "coordinator",
+     "messages": 947,
+     "woken": 190430039.16666654,
+     "own": 461791959.8000007,
+     "share": 0.4123719244681969
+    },
+    {
+     "key": "both",
+     "messages": 2183,
+     "woken": 300575485.06666595,
+     "own": 655565178.7333373,
+     "share": 0.45849824673029244
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 1358,
+     "woken": 138133864.03333303,
+     "own": 193773218.9333338,
+     "share": 0.7128635463338044
+    },
+    {
+     "key": "coordinator",
+     "messages": 969,
+     "woken": 225464316.33333293,
+     "own": 461791959.8000007,
+     "share": 0.48823785591888635
+    },
+    {
+     "key": "both",
+     "messages": 2327,
+     "woken": 363598180.366666,
+     "own": 655565178.7333373,
+     "share": 0.5546331503897128
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine all",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 3393,
+     "woken": 504721281.93333244,
+     "own": 638406562.033337,
+     "share": 0.7905953853697644
+    },
+    {
+     "key": "coordinator",
+     "messages": 2326,
+     "woken": 509274109.5333343,
+     "own": 1167251111.5166645,
+     "share": 0.4363020985875185
+    },
+    {
+     "key": "both",
+     "messages": 5719,
+     "woken": 1013995391.4666662,
+     "own": 1805657673.5500064,
+     "share": 0.5615656867412218
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 3563,
+     "woken": 523427463.06666505,
+     "own": 638406562.033337,
+     "share": 0.8198967463610315
+    },
+    {
+     "key": "coordinator",
+     "messages": 2347,
+     "woken": 545993283.5333343,
+     "own": 1167251111.5166645,
+     "share": 0.46775991742162437
+    },
+    {
+     "key": "both",
+     "messages": 5910,
+     "woken": 1069420746.6000009,
+     "own": 1805657673.5500064,
+     "share": 0.5922610704483482
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-20",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 46,
+     "woken": 6201947.833333335,
+     "own": 13965758.500000002,
+     "share": 0.44408242010867754
+    },
+    {
+     "key": "coordinator",
+     "messages": 33,
+     "woken": 7438058.33333333,
+     "own": 15620109.833333325,
+     "share": 0.4761847651967535
+    },
+    {
+     "key": "both",
+     "messages": 79,
+     "woken": 13640006.166666668,
+     "own": 29585868.33333335,
+     "share": 0.461031125163866
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 52,
+     "woken": 6395589.5,
+     "own": 13965758.500000002,
+     "share": 0.4579478801670528
+    },
+    {
+     "key": "coordinator",
+     "messages": 32,
+     "woken": 7636871.166666664,
+     "own": 15620109.833333325,
+     "share": 0.4889127700222425
+    },
+    {
+     "key": "both",
+     "messages": 84,
+     "woken": 14032460.666666672,
+     "own": 29585868.33333335,
+     "share": 0.4742960560957001
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-21",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 77,
+     "woken": 8919528.666666664,
+     "own": 18551579.999999993,
+     "share": 0.4807961729764617
+    },
+    {
+     "key": "coordinator",
+     "messages": 40,
+     "woken": 2746715.833333333,
+     "own": 14771146.166666655,
+     "share": 0.1859514354770733
+    },
+    {
+     "key": "both",
+     "messages": 117,
+     "woken": 11666244.499999994,
+     "own": 33322726.166666705,
+     "share": 0.3500987416710803
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 88,
+     "woken": 11184727.999999996,
+     "own": 18551579.999999993,
+     "share": 0.602898944456483
+    },
+    {
+     "key": "coordinator",
+     "messages": 40,
+     "woken": 3240283.1666666665,
+     "own": 14771146.166666655,
+     "share": 0.21936572356035985
+    },
+    {
+     "key": "both",
+     "messages": 128,
+     "woken": 14425011.166666659,
+     "own": 33322726.166666705,
+     "share": 0.43288808648243926
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-22",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 213,
+     "woken": 15796888.833333328,
+     "own": 28104089.76666667,
+     "share": 0.5620850546837313
+    },
+    {
+     "key": "coordinator",
+     "messages": 164,
+     "woken": 30051967.333333347,
+     "own": 70366296.50000003,
+     "share": 0.427078997021441
+    },
+    {
+     "key": "both",
+     "messages": 377,
+     "woken": 45848856.166666664,
+     "own": 98470386.2666666,
+     "share": 0.46561060543119903
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 236,
+     "woken": 21515895.333333336,
+     "own": 28104089.76666667,
+     "share": 0.7655788005222154
+    },
+    {
+     "key": "coordinator",
+     "messages": 170,
+     "woken": 34887649,
+     "own": 70366296.50000003,
+     "share": 0.4958005570180887
+    },
+    {
+     "key": "both",
+     "messages": 406,
+     "woken": 56403544.33333337,
+     "own": 98470386.2666666,
+     "share": 0.5727970252963925
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-23",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 378,
+     "woken": 31789823.9,
+     "own": 44567996.900000006,
+     "share": 0.7132881464547041
+    },
+    {
+     "key": "coordinator",
+     "messages": 361,
+     "woken": 72139773.8333333,
+     "own": 164539580.80000004,
+     "share": 0.43843416570399624
+    },
+    {
+     "key": "both",
+     "messages": 739,
+     "woken": 103929597.7333333,
+     "own": 209107577.70000014,
+     "share": 0.49701497610209866
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 397,
+     "woken": 33790382.89999999,
+     "own": 44567996.900000006,
+     "share": 0.7581759390222895
+    },
+    {
+     "key": "coordinator",
+     "messages": 363,
+     "woken": 85411124.16666664,
+     "own": 164539580.80000004,
+     "share": 0.5190916602035407
+    },
+    {
+     "key": "both",
+     "messages": 760,
+     "woken": 119201507.06666663,
+     "own": 209107577.70000014,
+     "share": 0.570048720270105
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-24",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 241,
+     "woken": 22156116.333333325,
+     "own": 34837787.633333325,
+     "share": 0.6359794303394287
+    },
+    {
+     "key": "coordinator",
+     "messages": 199,
+     "woken": 33152441.666666675,
+     "own": 121299913.49999999,
+     "share": 0.2733096892659093
+    },
+    {
+     "key": "both",
+     "messages": 440,
+     "woken": 55308558.00000006,
+     "own": 156137701.13333324,
+     "share": 0.3542293603565324
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 256,
+     "woken": 25175352.29999999,
+     "own": 34837787.633333325,
+     "share": 0.72264497863555
+    },
+    {
+     "key": "coordinator",
+     "messages": 201,
+     "woken": 41394944.66666666,
+     "own": 121299913.49999999,
+     "share": 0.34126112271849773
+    },
+    {
+     "key": "both",
+     "messages": 457,
+     "woken": 66570296.966666654,
+     "own": 156137701.13333324,
+     "share": 0.4263563283144484
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-25",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 119,
+     "woken": 13076041.00000001,
+     "own": 26751271.166666646,
+     "share": 0.48880073468409146
+    },
+    {
+     "key": "coordinator",
+     "messages": 75,
+     "woken": 25813615.000000004,
+     "own": 46197442.1666667,
+     "share": 0.5587671911979915
+    },
+    {
+     "key": "both",
+     "messages": 194,
+     "woken": 38889656.000000015,
+     "own": 72948713.3333334,
+     "share": 0.5331095535886533
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 137,
+     "woken": 16990818.50000001,
+     "own": 26751271.166666646,
+     "share": 0.6351406030069845
+    },
+    {
+     "key": "coordinator",
+     "messages": 79,
+     "woken": 30475995.333333347,
+     "own": 46197442.1666667,
+     "share": 0.659690101962463
+    },
+    {
+     "key": "both",
+     "messages": 216,
+     "woken": 47466813.83333334,
+     "own": 72948713.3333334,
+     "share": 0.6506874715724933
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 2026-12-26",
+   "before": [
+    {
+     "key": "pm",
+     "messages": 162,
+     "woken": 11873349.833333347,
+     "own": 26994734.96666666,
+     "share": 0.4398394667698966
+    },
+    {
+     "key": "coordinator",
+     "messages": 75,
+     "woken": 13966405.833333327,
+     "own": 28997470.833333366,
+     "share": 0.4816422064395551
+    },
+    {
+     "key": "both",
+     "messages": 237,
+     "woken": 25839755.66666665,
+     "own": 55992205.79999999,
+     "share": 0.46148843928321637
+    }
+   ],
+   "after": [
+    {
+     "key": "pm",
+     "messages": 192,
+     "woken": 22012450.166666668,
+     "own": 26994734.96666666,
+     "share": 0.8154349429193447
+    },
+    {
+     "key": "coordinator",
+     "messages": 84,
+     "woken": 17396001.000000004,
+     "own": 28997470.833333366,
+     "share": 0.5999144235711357
+    },
+    {
+     "key": "both",
+     "messages": 276,
+     "woken": 39408451.16666661,
+     "own": 55992205.79999999,
+     "share": 0.7038203014796502
+    }
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "label": "all programmes 7d",
+   "rows": [
+    {
+     "key": "all",
+     "before": {
+      "answers": 404,
+      "forwards": 371,
+      "share": 0.47870967741935483
+     },
+     "after": {
+      "answers": 404,
+      "forwards": 318,
+      "share": 0.4404432132963989
+     }
+    }
+   ]
+  },
+  {
+   "label": "all programmes all",
+   "rows": [
+    {
+     "key": "all",
+     "before": {
+      "answers": 973,
+      "forwards": 1114,
+      "share": 0.53378054623862
+     },
+     "after": {
+      "answers": 973,
+      "forwards": 1050,
+      "share": 0.5190311418685121
+     }
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 7d",
+   "rows": [
+    {
+     "key": "all",
+     "before": {
+      "answers": 152,
+      "forwards": 173,
+      "share": 0.5323076923076923
+     },
+     "after": {
+      "answers": 152,
+      "forwards": 120,
+      "share": 0.4411764705882353
+     }
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine all",
+   "rows": [
+    {
+     "key": "all",
+     "before": {
+      "answers": 309,
+      "forwards": 400,
+      "share": 0.5641748942172073
+     },
+     "after": {
+      "answers": 309,
+      "forwards": 336,
+      "share": 0.5209302325581395
+     }
+    }
+   ]
+  }
+ ],
+ "communicationByRolePair": [
+  {
+   "label": "all programmes 7d",
+   "rows": [
+    {
+     "key": "pm -> coordinator",
+     "before": {
+      "messages": 1566,
+      "calls": 5892,
+      "effective": 374176869.9666663,
+      "perMessage": 306953.95403336035
+     },
+     "after": {
+      "messages": 1565,
+      "calls": 6156,
+      "effective": 388335758.96666634,
+      "perMessage": 298719.8145897433
+     }
+    },
+    {
+     "key": "coordinator -> pm",
+     "before": {
+      "messages": 1976,
+      "calls": 4006,
+      "effective": 220966512.76666647,
+      "perMessage": 151346.9265525113
+     },
+     "after": {
+      "messages": 2032,
+      "calls": 4011,
+      "effective": 221214778.49999985,
+      "perMessage": 135299.55871559624
+     }
+    },
+    {
+     "key": "coordinator -> coordinator",
+     "before": {
+      "messages": 542,
+      "calls": 1123,
+      "effective": 74302374.5,
+      "perMessage": 204689.73691460054
+     },
+     "after": {
+      "messages": 560,
+      "calls": 1355,
+      "effective": 86821293.66666664,
+      "perMessage": 222049.34441602722
+     }
+    },
+    {
+     "key": "pm -> pm",
+     "before": {
+      "messages": 231,
+      "calls": 769,
+      "effective": 48390045.76666666,
+      "perMessage": 209480.71760461756
+     },
+     "after": {
+      "messages": 283,
+      "calls": 1112,
+      "effective": 67270200.93333331,
+      "perMessage": 237703.8902237926
+     }
+    }
+   ]
+  },
+  {
+   "label": "all programmes all",
+   "rows": [
+    {
+     "key": "coordinator -> worker",
+     "before": {
+      "messages": 3633,
+      "calls": 57023,
+      "effective": 2603673312.016663,
+      "perMessage": 716870.4052909315
+     },
+     "after": {
+      "messages": 3634,
+      "calls": 57023,
+      "effective": 2603673312.016663,
+      "perMessage": 716673.0834067336
+     }
+    },
+    {
+     "key": "pm -> coordinator",
+     "before": {
+      "messages": 4632,
+      "calls": 19065,
+      "effective": 1241606068.8333302,
+      "perMessage": 317221.7855987047
+     },
+     "after": {
+      "messages": 4633,
+      "calls": 19357,
+      "effective": 1256703922.8333294,
+      "perMessage": 313783.75101955794
+     }
+    },
+    {
+     "key": "coordinator -> pm",
+     "before": {
+      "messages": 5684,
+      "calls": 10170,
+      "effective": 527520997.5666678,
+      "perMessage": 115431.29049598858
+     },
+     "after": {
+      "messages": 5766,
+      "calls": 10171,
+      "effective": 527581149.46666765,
+      "perMessage": 110234.25605237519
+     }
+    },
+    {
+     "key": "user -> pm",
+     "before": {
+      "messages": 731,
+      "calls": 8350,
+      "effective": 395579151.53333324,
+      "perMessage": 6820330.198850573
+     },
+     "after": {
+      "messages": 737,
+      "calls": 8409,
+      "effective": 398461234.5999999,
+      "perMessage": 4107847.7793814423
+     }
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine 7d",
+   "rows": [
+    {
+     "key": "pm -> coordinator",
+     "before": {
+      "messages": 705,
+      "calls": 2978,
+      "effective": 191196066.33333337,
+      "perMessage": 329648.3902298851
+     },
+     "after": {
+      "messages": 704,
+      "calls": 3242,
+      "effective": 205354955.33333334,
+      "perMessage": 310673.1548159355
+     }
+    },
+    {
+     "key": "coordinator -> pm",
+     "before": {
+      "messages": 867,
+      "calls": 1709,
+      "effective": 86597830.1333333,
+      "perMessage": 135098.01892875708
+     },
+     "after": {
+      "messages": 923,
+      "calls": 1717,
+      "effective": 87006461.46666664,
+      "perMessage": 106625.56552287578
+     }
+    },
+    {
+     "key": "pm -> pm",
+     "before": {
+      "messages": 228,
+      "calls": 755,
+      "effective": 48275835.79999999,
+      "perMessage": 211736.12192982453
+     },
+     "after": {
+      "messages": 280,
+      "calls": 1098,
+      "effective": 67155990.96666664,
+      "perMessage": 239842.82488095228
+     }
+    },
+    {
+     "key": "coordinator -> coordinator",
+     "before": {
+      "messages": 159,
+      "calls": 458,
+      "effective": 30862020.833333332,
+      "perMessage": 252967.3838797814
+     },
+     "after": {
+      "messages": 177,
+      "calls": 690,
+      "effective": 43380940,
+      "perMessage": 289206.26666666666
+     }
+    }
+   ]
+  },
+  {
+   "label": "autonomous-dev-machine all",
+   "rows": [
+    {
+     "key": "coordinator -> worker",
+     "before": {
+      "messages": 1365,
+      "calls": 24057,
+      "effective": 1093109268.5333345,
+      "perMessage": 801399.7569892482
+     },
+     "after": {
+      "messages": 1366,
+      "calls": 24057,
+      "effective": 1093109268.5333345,
+      "perMessage": 800812.6509401718
+     }
+    },
+    {
+     "key": "pm -> coordinator",
+     "before": {
+      "messages": 1695,
+      "calls": 7957,
+      "effective": 466010576.7333325,
+      "perMessage": 311296.3104431079
+     },
+     "after": {
+      "messages": 1696,
+      "calls": 8249,
+      "effective": 481108430.7333324,
+      "perMessage": 302965.00675902545
+     }
+    },
+    {
+     "key": "pm -> pm",
+     "before": {
+      "messages": 659,
+      "calls": 5303,
+      "effective": 276038183.0833333,
+      "perMessage": 420149.4415271435
+     },
+     "after": {
+      "messages": 720,
+      "calls": 5511,
+      "effective": 288153685.58333343,
+      "perMessage": 401328.2529015786
+     }
+    },
+    {
+     "key": "coordinator -> pm",
+     "before": {
+      "messages": 2176,
+      "calls": 4195,
+      "effective": 213025426.71666697,
+      "perMessage": 119008.61827746758
+     },
+     "after": {
+      "messages": 2258,
+      "calls": 4199,
+      "effective": 213245944.21666703,
+      "perMessage": 106304.05992854787
+     }
+    }
+   ]
+  }
+ ],
+ "requestStartAgainstMessage": {
+  "before": {
+   "carriers": 542,
+   "minutesFromRequestToMessage": {
+    "p50": 0.8,
+    "p75": 3.3,
+    "p90": 50.8,
+    "max": 31102.8
+   },
+   "over10min": 86,
+   "over1h": 43,
+   "rowsMoved": 542,
+   "shareAsStored": {
+    "all 7d": {
+     "pm": 61.3,
+     "coordinator": 42.6,
+     "both": 48.5
+    },
+    "all 2026-12-26": {
+     "pm": 42.5,
+     "coordinator": 41.8,
+     "both": 42.1
+    },
+    "autonomous-dev-machine 7d": {
+     "pm": 56.8,
+     "coordinator": 41.2,
+     "both": 45.8
+    },
+    "autonomous-dev-machine 2026-12-26": {
+     "pm": 44,
+     "coordinator": 48.2,
+     "both": 46.1
+    }
+   },
+   "shareFromMessageTime": {
+    "all 7d": {
+     "pm": 61.3,
+     "coordinator": 42.6,
+     "both": 48.5
+    },
+    "all 2026-12-26": {
+     "pm": 42.5,
+     "coordinator": 41.8,
+     "both": 42.1
+    },
+    "autonomous-dev-machine 7d": {
+     "pm": 56.8,
+     "coordinator": 41.3,
+     "both": 45.9
+    },
+    "autonomous-dev-machine 2026-12-26": {
+     "pm": 44,
+     "coordinator": 48.2,
+     "both": 46.1
+    }
+   }
+  },
+  "after": {
+   "carriers": 1119,
+   "minutesFromRequestToMessage": {
+    "p50": 0.5,
+    "p75": 1.9,
+    "p90": 23.2,
+    "max": 31102.8
+   },
+   "over10min": 142,
+   "over1h": 69,
+   "rowsMoved": 1119,
+   "shareAsStored": {
+    "all 7d": {
+     "pm": 67.1,
+     "coordinator": 45.8,
+     "both": 52.5
+    },
+    "all 2026-12-26": {
+     "pm": 63.3,
+     "coordinator": 47,
+     "both": 53.9
+    },
+    "autonomous-dev-machine 7d": {
+     "pm": 71.3,
+     "coordinator": 48.8,
+     "both": 55.5
+    },
+    "autonomous-dev-machine 2026-12-26": {
+     "pm": 81.5,
+     "coordinator": 60,
+     "both": 70.4
+    }
+   },
+   "shareFromMessageTime": {
+    "all 7d": {
+     "pm": 64.5,
+     "coordinator": 44.9,
+     "both": 51.1
+    },
+    "all 2026-12-26": {
+     "pm": 55.9,
+     "coordinator": 46,
+     "both": 50.2
+    },
+    "autonomous-dev-machine 7d": {
+     "pm": 64.9,
+     "coordinator": 46.6,
+     "both": 52
+    },
+    "autonomous-dev-machine 2026-12-26": {
+     "pm": 68.3,
+     "coordinator": 57.8,
+     "both": 62.8
+    }
+   }
+  }
+ }
+}

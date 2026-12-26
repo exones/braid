@@ -60,3 +60,7 @@ To say what a question or an answer cost, the collector looks in T3's messages f
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Measure on copies, with and without the limit (`run/`). Done: it surprised (see the log), so it stops here for a decision.
