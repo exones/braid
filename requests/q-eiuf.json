@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T11:44:17.391Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T11:51:33.499Z",
+      "by": "pm",
+      "text": "Replaced by two test questions and a new test page"
     }
   ]
 }
