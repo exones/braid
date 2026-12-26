@@ -1,13 +1,15 @@
 ---
 id: '0115'
 title: "The board paces work to the weekly usage limit"
-status: Outline
+status: Dropped
 labels: ["kind:goal"]
 dependencies: []
 delivery: epic
 ---
 
 ## Goal
+
+Superseded by 0135 (Work at the pace of the usage), decided by the user on 2026-12-05. Not in 0135, and so not built: narrower changes when over pace (item 3 below), and spend per braid (item 4), which is 0132/E's.
 
 Programme pm/autonomous-dev-machine. The user, 2026-12-03: "the board could survey the weekly limit and whether we are on pace, over pace or under pace, and run the work accordingly. This would be amazing, because last week we overspent early and sat without work for almost two days. This would make prioritization more precise and also limit how broad the changes agents make are."
 
