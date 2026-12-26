@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge #833 (0211); then Go 0204 when a place is free; 0135/P, then #834"
+next: "0135/P, then the user merges #834; Go 0204 when a place is free; the user: red merges, the http gap, Opus test"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1526,3 +1526,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 19:12: live check of #834 (0135) at cbc1029a: waiting, going back and the rest pass; zbjx is real, in two forms, with 0135/P; the used percent beside T3's own panel not shown (needs a sign-in), so the user is asked to read it. The checker's isolation probe read T3's sign-in store once and called the real gh once, before any run of braid; the value was not printed, saved or used; the gap (worker threads) is closed: use the tools in live-check-834/evidence/tools from now on.
 - 2026-12-26 19:12: the user asked whether Opus workers would pay off. Published tests: Sonnet as good on ordinary tasks at about half the cost, Opus ahead on the hardest. Own records, this project, 30 days, list prices: Sonnet workers 685 dollars on 258 items, all their repeat reviews 116, so Opus can't earn back its price on ordinary items; not a fair comparison (Opus gets the hard ones). Proposed: a fair test on about 10 medium items, once 0201 is finished; the models stay until the user answers.
 - 2026-12-26 19:16: `main`'s CI on c751be31 (0208) green, first run on the Mac cancelled again by GitHub (0 steps). Installed on this computer from c751be31: 0207, 0208 and 0210 are in use, the board runs. The user is asked to try Take back and the locked phone. The second computer still has ad039cb6.
+- 2026-12-26 19:20: the user on salty-donkey-hz0a (from the board): merge #833. 0211 (The six gates test names each run's record on its own) merged at 70640f62 as 72873da4 by its sprinter, which cleans up. `main`'s CI on it to check.
