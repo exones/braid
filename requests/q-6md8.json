@@ -58,6 +58,25 @@
       "at": "2026-12-26T11:02:43.836Z",
       "by": "board",
       "text": "answer sent to the PM or coordinator thread"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:03:24.153Z",
+      "by": "user",
+      "text": "A. Yes, after ten minutes"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:03:24.153Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:03:24.153Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
