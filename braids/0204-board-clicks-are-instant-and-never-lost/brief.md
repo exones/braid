@@ -4,10 +4,9 @@ title: "Board clicks are instant and never lost: the git work happens behind the
 status: Backlog
 labels: ["kind:goal", "ui"]
 dependencies: []
+related: ['0097', '0135', '0194', '0202']
 delivery: epic
 ---
-
-Outline by the PM, before planning. The coordinator that plans it checks everything here and makes the strands.
 
 ## Goal
 
@@ -19,26 +18,67 @@ The user clicks on the board and goes on at once. The board does the git work, t
 - The user, 2026-12-25: "same for snooze and other actions actually. but of course there should be robust not to lose answers and not leave them unsent in any case...".
 - The user, 2026-12-25: "yes, we need some kind of "outgoiing" queur or smth. BTW would be nice to see it in the UI if needed".
 - The user, 2026-12-25, on planning it right after 0202: "A".
+- The user on snooze: "I press and nothing happens".
 
-## The PM's reading, given to the user, who agreed to have it planned
+## How it works
 
-1. Answer, acknowledge, dismiss, snooze, queue, change the order, hold and release: the page shows the result as soon as the click is saved on this computer.
-2. The saved clicks are a list of what is owed, on disk. An entry leaves it only when the record has it, it is pushed and the agent is told. A crash, a restart or an update of the board takes the list up where it stopped.
-3. Each click has its own id, so trying again never does it twice. The order is kept, for example hold before release.
-4. The board tries again by itself. If that keeps failing, the item comes back with the answer kept, the reason in plain words and Retry. One that was answered or withdrawn meanwhile comes back too, saying by whom and with what.
-5. That list is the **Outgoing** queue, and the user can see it: a small line such as "Outgoing: 2" shows only while something is in it, turns red when an entry fails, and a click opens the list. Each entry says what was clicked and when, how far it is (saved here, on the record, pushed, agent told), the error in plain words, and has Retry. What went out leaves it by itself. What stays unsent for long pushes the user once.
-6. Merge and Start show "under way" until they have really happened. Hold shows "holding" until the agents have been told.
+1. **Saved first.** A click goes to the board, which checks what it already knows (a closed request, a private detail in the text), saves the click on this computer and replies. The page shows the result then. Nothing before the reply runs `git`, `gh` or `t3`.
+2. **One list.** The saved clicks are the outgoing list, one file per click. A runner in the board works through a project's list in the order of the clicks: write the record, push, tell the agent. A file leaves the list only when all three are done, or the user took it back or closed it.
+3. **Done once.** Every click has an id. The record commit it makes names that id, so a try after a crash first looks whether the click is on the record already.
+4. **Tried again.** A failed step is tried again by itself: after 5 s, then slower, at most every 5 minutes, with no end. A push that failed is now tried again too: today the commit stays on this computer until somebody's next write.
+5. **The agent is told once the record on this computer has the answer**, after the write's own push try, as today. A push that fails doesn't hold the agent back. It is never told before the record has it: its own `braid` commands would still read the question as open.
+6. **Refused is not failed.** A click the record refuses (answered by somebody else, no longer held, no programme) isn't tried again: it comes back with the reason, by whom and with what.
+7. **Not written after a minute:** the question or card comes back with the answer kept, the reason and Retry, while the board goes on trying.
+8. **Merge, Start and Hold** show "under way" until they have really happened.
 
-## To settle when planning
+## What it is built from
 
-- Whether the agent is told once the answer is saved here, before the push. What another board or `braid` command on a second computer then sees, and who wins when both answer.
-- What there is already and can carry this: the marks for who is still to be told (D126), the sends the browser keeps (`braid-sends`), the commit kept on the local `braid-records` when a push fails, the delivery file of holds. One list instead of a fifth one: the user wants no "spaghetti states".
-- Stored data: the list's file, its form and what an update does with it. It goes to the user with the plan.
-- A second step, not confirmed by the user: `braid ask` hands an agent's question to the running board in the same way and works as today without one.
-- Mockups first for what the page shows: under way, came back with an error, the Outgoing line and its list, on a desktop and on a phone. Also whether an entry can be taken back while it hasn't gone out.
+No fifth list beside the others. Checked against `main` at 154ae21d:
 
-## What is known
+| Today | After |
+| --- | --- |
+| `braid-sends` in the browser: what the page knows of its own sends | Only a click the board hasn't confirmed as saved; it leaves the browser then |
+| D126's marks on the record: who is still to be told | Stay the only truth for "agent told"; the list reads them |
+| A commit kept on the local `braid-records` after a failed push | Stays; the runner pushes it |
+| `.braid/hold-delivery.json`: who is still owed a hold or go text | Stays the only truth for holds; the list reads it |
+| (none) | `.braid/outgoing/`: the clicks themselves |
 
-- An opened card waits today until the git record has the answer: a median of 2.9 s in 0097/E's measurement, 10 s and more on a busy computer (`docs/board.md`, "While it sends"). Only telling the agent runs behind it, with Retry.
-- On 2026-12-25 git pushes failed several times on a short network fault and went through on the next try.
-- Related: 0097 (The board never waits on git or t3), 0190 (Sweep #3), 0194 (Answers can be changed, and the board restarts sessions itself), 0202 (On the board the question stands above its context); idea 2026-12-25-n3u4.
+So an entry stores the click, its tries and its last error, and works out how far it is from the record, `origin` and those marks. An agent that isn't told on purpose (its braid is held) keeps no entry on the list: the record owes it, as today.
+
+## Already decided
+
+- An opened card still waits for the record on today's `main`: 0202 changed what it shows, not the wait (`submit` in `web/src/sends.ts` awaits the `answer` action, which awaits `boardAnswer`; read in the code). Measured by the PM on this computer's board log: a snooze 8.5 s, an answer 3.7 s.
+- **Two computers.** The first answer on `origin` wins; the second comes back with who and what, and can be sent as a change (0194). Two answers given while one computer was offline: the record keeps both and the newest counts, as today (`mergeRecord`); the one that doesn't count comes back too.
+- **Two boards on one computer** share the list; a lock lets one work a project's list at a time. It doesn't depend on the limits pause, so clicks go out with `--no-pause` too.
+- **Board off:** nothing goes out until it runs again; stopping it finishes the step that runs and says what is still outgoing.
+- An answer can still reach an agent twice in the rare cases `docs/board.md` names (T3 took it and never said so). "Done once" is about the record.
+- Drop, Close programme, the autonomy change and Promote keep their dialogs, which wait for the check of what runs. They aren't on the list.
+- Mockups, desktop and phone, on made-up data: [mockups/outgoing.png](mockups/outgoing.png) ([page](mockups/outgoing.html)). They are part of this plan's approval; B, C and D build them without another stop.
+- Related to 0202 (On the board the question stands above its context), merged: this starts from its cards.
+- Related to 0194 (Answers can be changed, and the board restarts sessions itself), in `main` as far as this needs it: an answer that came second is sent as its change.
+- Related to 0097 (The board never waits on git or t3): its reply before the send (0097/E) and its threads for actions are what this builds on.
+- Related to 0135 (Work at the pace of the usage), running: 0135/K (One order over Working and Queued) changes the line's file, the moves and both lanes. 0204/C starts after 0135/K is in `main`; A and B touch none of it.
+- 0205 (The board has no Needs You lane), an outline: it touches the same pages and starts after this braid is in `main`. This braid adds nothing that depends on that lane.
+- 0201 (The usage figures can be trusted), running: the metrics pages; the only shared files are `src/commands/board.ts` and `docs/board.md`, in other parts. Whoever merges second takes in `main`.
+- 0101 (The update story) is before this in the line. The list's rule for an update (0204/A) is written so that 0101 has nothing to add for it.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+## Out of scope
+
+- `braid ask` handing an agent's question to the running board the same way: not now, noted as an idea (the PM, 2026-12-26, green-acorn-27cx).
+- Clicks made in a chat or on the command line.
+- Making the git work itself faster.
+
+## Completion
+
+- [ ] A click on Answer, Acknowledge, Dismiss, Snooze, Queue, the order, Hold or Release shows its result without waiting for `git`, `gh` or `t3`
+  Proof: tests with a `git`, `gh` and `t3` that never answer: each action still replies within 1 s and the page's data shows the result; they fail on `main`. After the install, the board's log of the PM's live check shows the reply times.
+- [ ] No click is lost, left unsent or done twice when the board stops, crashes or is updated at any step
+  Proof: 0204/A's and 0204/C's tests that stop the board after each step and start it again; the record then has the click once.
+- [ ] What fails comes back with the answer kept, the reason in words and Retry, and the Outgoing line shows what is owed
+  Proof: 0204/B's page tests and screenshots beside the approved mockups, desktop and phone.
+- [ ] Merge, Start and Hold show under way until they have happened
+  Proof: 0204/C's and 0204/D's tests and screenshots.

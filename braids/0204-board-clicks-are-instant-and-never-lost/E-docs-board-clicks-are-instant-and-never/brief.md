@@ -1,0 +1,35 @@
+---
+id: '0204/E'
+title: "Docs: Board clicks are instant and never lost"
+status: Planned
+labels: ["kind:task", "tier:S"]
+dependencies: ['0204/A', '0204/B', '0204/C', '0204/D']
+order: 50
+---
+
+## Goal
+
+The docs describe the board's clicks and the outgoing list as they now work, as a whole, for someone who reads them for the first time.
+
+Expected size: about 200 lines in 7 files.
+
+## Start here
+
+- Everything the braid changed, from 0204/A on: the reports and the diff against `main`.
+- `docs/board.md`: "Answer from the board", "While it sends", "Wakes", "Snooze", "Moving cards", "Hold and Go", "Notifications".
+
+## Change
+
+- `docs/board.md`: one section on the outgoing list; the sections above say only what differs and link to it. The new screenshots.
+- `docs/braids-format.md`: the files in `.braid/outgoing/`, the `Braid-Click:` line, what an update does.
+- `docs/decisions.md`: why the click is saved first, why the agent isn't told before the record has it, why one list.
+- `README.md`, `docs/getting-started.md`, `docs/roadmap.md`, `docs/cli.md`, the help text: checked, changed where untrue.
+
+## Completion
+
+- [ ] Each doc from BRAID.md `docs` is true after this braid
+  Proof: report.md lists each one as updated or unchanged; the link check passes.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
