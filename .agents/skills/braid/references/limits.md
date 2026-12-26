@@ -1,12 +1,23 @@
 # Provider limits
 
-How a braid's agents stop cleanly before a provider's usage limit and start again after the reset. The running board pauses and resumes by code: it sends each working agent on a provider over its threshold its own pause text, reads the `Paused:` replies in their threads, and resumes them after the reset, early when usage drops, or on the user's Resume now. Its texts are self-contained; do what they say. A busy agent gets the text at its next turn. Coordinators and PMs keep no limits check task, schedule no resume and run no `braid pause` for a limit. `braid help` lists `braid limits` and `braid resume --limit`.
+How a braid's agents stop cleanly before a provider's usage limit and start again after the reset. The running board pauses and resumes by code: it sends each working agent on a provider over its threshold its own pause text, reads the `Paused:` replies in their threads, and resumes them after the reset, early when usage drops, or on the user's Resume now. Its texts are self-contained; do what they say. A busy agent gets the text at its next turn. Coordinators and PMs keep no limits check task, schedule no resume and run no `braid pause` for a limit. `braid help` lists `braid limits` and `braid resume --limit`. The `session` and `weekly` thresholds are this machine's, for every project on it; the user changes them with `braid limits set session|weekly "<n>% left"`, not in `BRAID.md`.
 
 ## Check before launch
 
 `braid launch` checks the limits for the agent's model; a coordinator's launch is checked with `braid limits --role coordinator`. `unknown` (stale cache, no numbers, an `unsupported` provider such as `cursor`; also with a `blind since` line) never pauses: launch, and say so in one line.
 
 - Exit 3, `pause`: launch nothing on that provider, say so once with the provider, window and resume time it prints, and end the turn. A PM-run coordinator also sends its PM `<number>: <provider> <window> over its threshold, resumes <time>; launching nothing` once per window. Don't poll or schedule anything.
+
+## No free place
+
+With `braid pace on` the board works out how many stories and strands (places) fit, so that the week's usage lasts until the reset. The mode is the machine's and the user's to change; `braid pace` shows it. In `shadow` (the default) and `off` nothing waits.
+
+- **Not a pause, not a hold.** The places hold back only new work, and what runs goes on; a pause stops every agent on a provider at its limit; a hold is the user's or the PM's word.
+- **What waits:** the worker of a new story or strand, or of an item with no work for 24 hours. **What never waits:** reviewers, researchers, checkers, coordinators, PMs and sprinters themselves, messages and fixes to an item's worker, CI, merges, and the relaunch of an item worked on in the last 24 hours.
+- **Exit 4** of `braid launch --role worker` (`no free place on <provider>: 2 allowed, 3 taken (…). Nothing launched.`): no branch was made, no status changed, and the braid `waits in its programme's line`. Don't launch again, and add no `braid wait` or `braid ask`. Finish what runs (reviews, fixes, CI, merges), say once that the braid waits for a free place, and end the turn. The board tells the PM when a place is free; the PM's `Go: …` wakes you, and you launch then.
+- **`<number> is in no line, so nobody is told …`:** under a PM, send it that line and end the turn (a sprinter: [fast lane](fast-lane.md)). Without one, `braid wait <number> "a free place" --until 2h --thread <your thread id>`, tell the user, end the turn, and launch once at the board's `Wake:`; refused again, the same again.
+- **`--over-places`** launches without a free place: only for a braid the user asked for by name, or when the PM's go says so. Never on your own.
+- **`note: the places on <provider> aren't known (…)`:** the launch went ahead; go on.
 
 ## On the board's texts
 

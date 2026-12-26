@@ -28,7 +28,7 @@ import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../b
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
-import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
+import { lineCoordinatorWaker, queueWaker, waitersOf } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { userFirst } from "../board/userfirst.js";
@@ -774,7 +774,7 @@ function refuseKnownClosed(good: Good | undefined, handle: string): void {
   throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
 }
 
-/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh, the timed one and one somebody asked for, and once T3 read the usage again. */
 const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
 
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null): Sources {
@@ -858,12 +858,13 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
   return { ...own, ...(limits === undefined ? {} : { limits }), action, act: (good) => steer.observe({ name, root, repo: own.repo, folder: () => own.project() }, good) };
 }
 
-/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, and T3 asked for old readings. */
+/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, who waits for a place, and T3 asked for old readings. */
 export const paceHook =
   (o: Omit<PaceTickOptions, "served"> & { readonly served: () => readonly { readonly name: string }[] }) =>
-  (projects: readonly PaceProject[], at: Date, acts: (provider: string | null) => boolean): void => {
+  (projects: readonly (PaceProject & { readonly good: Good })[], at: Date, acts: (provider: string | null) => boolean): void => {
     const served = o.served();
-    paceTick(projects.filter((p) => served.some((s) => s.name === p.name)), at, acts, { ...o, served });
+    const mine = projects.filter((p) => served.some((s) => s.name === p.name));
+    paceTick(mine, at, acts, { waiters: () => waitersOf(mine), ...o, served });
   };
 
 const ASK_SAID: Readonly<Record<AskOutcome["state"], string>> = {
@@ -882,6 +883,9 @@ export function withPaceRead(own: Sources, refresh: Refresher): Sources {
       throw new UsageError("name a provider the limits panel shows");
     }
     const { state } = await refresh(shown.instanceId, "user");
+    if (state === "read") {
+      sharedPace.clear();
+    }
     return { ok: state === "read", state, said: ASK_SAID[state] };
   };
   return { ...own, action: (name) => (name === "pace-read" ? read : own.action(name)) };
@@ -1366,6 +1370,7 @@ export function startBoardWith(
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
     if (fresh) {
+      sharedPace.clear();
       sync();
     }
     if (url.pathname === "/api/all" || url.pathname === "/api/projects") {

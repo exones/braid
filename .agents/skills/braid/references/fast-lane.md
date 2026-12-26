@@ -10,7 +10,7 @@ A sprinter runs one small, diagnosed fix as a subagent of the PM and hands the P
 ## Steps
 
 - Optionally, a researcher or explorer subagent for a missing fact.
-- The worker: "Launch a subagent", `braid launch <id> --role worker --thread <your thread id>`. Its PR goes into `main`.
+- The worker: "Launch a subagent", `braid launch <id> --role worker --thread <your thread id>`. Its PR goes into `main`. Exit 4 (no free place): end your run with `no free place: <the command's first line>`; the PM tells you when to launch again.
 - The reviewer: a fresh subagent on the PR's head (`--role review --pr <n>`), started at once, while CI runs.
 - Blocking findings and a red CI result go to the same worker, one message per round. At most 2 rounds; still blocking: tell the PM "not small after all" and stop.
 

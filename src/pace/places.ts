@@ -2,12 +2,31 @@
 // the page uses it too. What takes a place is in taken.ts.
 import type { Forecast } from "./speed.js";
 
+/** A started item holds no place once nothing has worked on it for this long (0135/M); the board's 24 hours (`STALE_MS`) stay for its stale mark and for who goes on without a free place. */
+export const QUIET_MS = 2 * 60 * 60_000;
+
 /** A story or strand that takes a place. */
 export interface TakenPlace {
   /** The served project's name, as the board's page names it. */
   readonly project: string;
   /** `0135/C`, or `0033` for a story. */
   readonly id: string;
+  /** Counted because a sign of its last work couldn't be read (0135/L). */
+  readonly unchecked?: true;
+  /** Of a taken item: it came back after holding no place and took the count over the number (0135/M). */
+  readonly back?: true;
+  /** Of a quiet item: when it was last worked on (ISO; 0135/M). Absent: not known. */
+  readonly since?: string;
+  /** Of a quiet item: what it waits for, `user`, `pm`, a braid's number or `time:<iso>` (0135/M). Absent: nothing on the record. */
+  readonly why?: string;
+}
+
+/** A `why` of a quiet item that can be read; any other text reads as none. */
+export const isWhy = (v: unknown): v is string => typeof v === "string" && (/^(user|pm|\d{4})$/.test(v) || (v.startsWith("time:") && !Number.isNaN(Date.parse(v.slice(5)))));
+
+/** How many of the taken items are over the number because they came back; 0 without a number. */
+export function overbooked(taken: readonly TakenPlace[], places: number | null): number {
+  return places === null ? 0 : Math.max(0, Math.min(taken.length - places, taken.filter((t) => t.back === true).length));
 }
 
 export interface PlaceRule {

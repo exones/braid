@@ -1,5 +1,5 @@
 // The pace's per-machine state (0135/A, 0135/C): `~/.braid/pace.json`. The mode (`off`, `shadow`, `on`; `shadow` by default), the
-// settings, and per provider account the number of places, its last change, what takes the places, what was read of its windows and
+// settings, and per provider account the number of places, its last change, what takes the places and what is quiet, what was read of its windows and
 // the last time braid asked T3 for a reading. Written like the other per-machine files: under a lock next to it, re-read, a
 // temporary file renamed over it. A file braid can't read (corrupt, a newer version) is reported and never rewritten.
 // A file of the slots' time (0135/A) loads with its mode; its other keys mean something else (its `aim` was points below the
@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
-import { VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
+import { isWhy, VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
 import type { Measure, Run } from "./speed.js";
 
 export const PACE_VERSION = 1;
@@ -55,16 +55,42 @@ export interface PlacesChange {
   readonly why: Verdict;
 }
 
+/** A place a launch took that the board's count doesn't show yet (0135/J, src/pace/gate.ts). */
+export interface Claim extends TakenPlace {
+  /** ISO. */
+  readonly at: string;
+}
+
+/** A programme whose turn a free place is (0135/J): only it is told, and the place is kept for it for a while. */
+export interface Turn {
+  /** The served project's name. */
+  readonly project: string;
+  readonly programme: string;
+  readonly braid: string;
+  /** The braid had started before. */
+  readonly started: boolean;
+  /** `new`: its PM isn't told yet; `told`; `taken`: its PM took the braid from the line, its launch comes. */
+  readonly state: "new" | "told" | "taken";
+  /** Since when it is in that state (ISO). */
+  readonly at: string;
+}
+
 export interface ProviderState {
   /** Null until the first count. */
   readonly places: number | null;
   readonly change: PlacesChange | null;
   /** What takes the places, at the last count. */
   readonly taken: readonly TakenPlace[];
+  /** The started items that take none at the last count: no agent and no sign of work for a day (0135/L). */
+  readonly quiet: readonly TakenPlace[];
   /** When they were last counted (ISO); null when never. */
   readonly takenAt: string | null;
   /** The projects the last count couldn't read: with one, `taken` may be low. */
   readonly unread: readonly string[];
+  readonly claims: readonly Claim[];
+  readonly turns: readonly Turn[];
+  /** The waiting braid the next free place goes to; null when none waits. */
+  readonly next: TakenPlace | null;
   /** When every place was taken, over the last 24 hours. */
   readonly full: readonly Span[];
   /** What was read of each window. */
@@ -74,7 +100,7 @@ export interface ProviderState {
   readonly noted: Verdict | null;
 }
 
-export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
+export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], claims: [], turns: [], next: null, full: [], windows: {}, asked: null, noted: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -133,17 +159,40 @@ function changeOf(raw: unknown): PlacesChange | null {
   return o === null || at === null || !finite(o.to) ? null : { at, from: finite(o.from) ? o.from : null, to: o.to, why: verdict(o.why) ?? "start" };
 }
 
+function placeOf(raw: unknown): TakenPlace | null {
+  const o = obj(raw);
+  if (o === null || typeof o.project !== "string" || typeof o.id !== "string") {
+    return null;
+  }
+  const since = time(o.since);
+  return { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true as const } : {}), ...(o.back === true ? { back: true as const } : {}), ...(since === null ? {} : { since }), ...(isWhy(o.why) ? { why: o.why } : {}) };
+}
+
+function turnOf(raw: unknown): Turn[] {
+  const o = obj(raw);
+  const at = time(o?.at);
+  const state = (["new", "told", "taken"] as const).find((s) => s === o?.state);
+  return o === null || at === null || state === undefined || typeof o.project !== "string" || typeof o.programme !== "string" || typeof o.braid !== "string"
+    ? []
+    : [{ project: o.project, programme: o.programme, braid: o.braid, started: o.started === true, state, at }];
+}
+
 function providerOf(raw: unknown): ProviderState {
   const o = obj(raw) ?? {};
   return {
     places: finite(o.places) && Number.isInteger(o.places) && o.places >= 1 ? o.places : null,
     change: changeOf(o.change),
-    taken: list(o.taken).flatMap((t) => {
-      const x = obj(t);
-      return x !== null && typeof x.project === "string" && typeof x.id === "string" ? [{ project: x.project, id: x.id }] : [];
-    }),
+    taken: list(o.taken).flatMap((t) => placeOf(t) ?? []),
+    quiet: list(o.quiet).flatMap((t) => placeOf(t) ?? []),
     takenAt: time(o.takenAt),
     unread: list(o.unread).filter((p) => typeof p === "string"),
+    claims: list(o.claims).flatMap((c) => {
+      const place = placeOf(c);
+      const at = time(obj(c)?.at);
+      return place === null || at === null ? [] : [{ ...place, at }];
+    }),
+    turns: list(o.turns).flatMap(turnOf),
+    next: placeOf(o.next),
     full: (list(o.full) as Span[]).filter((s) => Array.isArray(s) && s.length === 2 && s.every(finite) && s[0] <= s[1]),
     windows: Object.fromEntries(
       Object.entries(obj(o.windows) ?? {}).flatMap(([id, m]) => {

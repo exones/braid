@@ -499,6 +499,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
               error: null,
               activeRun: str(detail?.["activeRunId"]),
               runStartedAt: infos.get(thread)?.startedAt ?? null,
+              updatedAt: str(state?.["updatedAt"]),
               questions: infos.get(thread)?.questions ?? null,
               // Its read failed now, or its pending questions couldn't be read (signed in, T3 gives them unless that fails).
               unread: failed.has(thread) || (typeof pending === "number" && pending > 0 && infos.get(thread)?.questions === null),

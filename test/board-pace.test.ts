@@ -116,7 +116,7 @@ test("the demo shows the five approved states in their words", () => {
   const fast = said("Claude_Backup");
   assert.match(fast.head, /^95% reached \d+ to \d+ hours before the reset$/);
   assert.deepEqual([fast.pill, fast.places], [{ tone: "warn", text: "3 → 2 places" }, "3 at work, 2 places"]);
-  assert.deepEqual(fast.notes, ["3 at work, 2 places: nobody is stopped."]);
+  assert.deepEqual(fast.notes, ["3 at work, 2 places: overbooked by 1, because demo 0009/A came back. Nobody is stopped."]);
   assert.match(fast.facts[2], /^95% on \w{3} \d\d:\d\d to \w{3} \d\d:\d\d$/);
   assert.deepEqual(fast.changes, ["3 → 2 places: at this speed 95% is reached before the reset"]);
   const room = said("Claude_Fresh");
@@ -153,6 +153,9 @@ test("the count's notes: a project that can't be read, an old count, no board ac
   assert.match(V.placesNotes({ ...p, takenAt: new Date(now.getTime() - 10 * 60_000).toISOString() }, now)[0], /^Counted /);
   assert.match(V.placesNotes({ ...p, acting: false }, now)[0], /^No board acts for it/);
   assert.match(V.placesNotes({ ...p, places: null, unread: ["api"] }, now)[0], /^No number of places yet: api can’t be read\.$/);
+  const items = [{ project: "demo", id: "0001/C" }, { project: "api", id: "0002" }];
+  assert.deepEqual(V.placesNotes({ ...p, quiet: items }, now, "demo"), ["Paused, holds no place: 0001/C nobody has worked on it; api 0002 nobody has worked on it."]);
+  assert.deepEqual(V.placesNotes({ ...p, taken: [{ ...items[0], unchecked: true }, items[1]] }, now), ["Counted, but the last work on it couldn’t be checked: demo 0001/C."]);
 });
 
 test("what came of asking T3: in progress, each failure in plain words, nothing once a reading came", () => {

@@ -1,10 +1,10 @@
 // The provider limits on the page (docs/board.md, "Provider limits"): the header chips, the phone strip and the limits panel.
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { percent, thresholdText } from "../../src/braids/percent.ts";
+import { percent, thresholdText, usedWhole } from "../../src/braids/percent.ts";
 import { actingText, agentsText, badgeText, blindReason, chipNote, chipText, chipTitle, meterOf, resetText, STATE_TONE, repliesLine } from "../../src/board/limits-view.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
-import { chipPace, chipPlaces, mainWindow, ONLY_MEASURING, paceLine, placesPill, spanOf, type PaceBoard, type PaceProviderView } from "../../src/board/pace-view.ts";
+import { chipPace, chipPlaces, mainWindow, MODE_WORDS, paceLine, placesPill, spanOf, type PaceBoard, type PaceProviderView } from "../../src/board/pace-view.ts";
 import { ChipWindow, PACE_CHIP, PACE_PILL, PaceSection, ReadAgain, type Titles } from "./Pace.tsx";
 import type { LimitsView, ProviderView, WindowReading } from "./api.ts";
 
@@ -171,7 +171,7 @@ export function ProviderBlock({ p, pace, watching, page, ask, titles, now }: { p
       {v !== null && main !== null && pace !== null && settings !== null && <PaceSection p={v} w={main} board={pace} settings={settings} watching={watching} page={page} titles={titles} now={now} />}
       {rows.map((w) => <WindowRow key={w.id} w={w} state={p.state} pace={paceLineOf(w.id)} now={now} />)}
       {others.filter((w) => !rows.some((r) => r.id === w.id)).map((w) => (
-        <p key={w.id} className="mt-1.5 text-xs text-slate-600">{w.label}: {Math.round(w.used)}% used at the last reading.</p>
+        <p key={w.id} className="mt-1.5 text-xs text-slate-600">{w.label}: {usedWhole(w.used)}% used at the last reading.</p>
       ))}
       {p.state === "unmeasured" && <p className="mt-1.5 text-xs text-slate-600">T3 can’t read this provider’s usage; its agents are never paused for it.</p>}
       {p.state === "blind" && (
@@ -270,7 +270,7 @@ export function LimitsPanel({ view, now, onClose, project = null, ask = null, ti
           )}
           {pace !== null && pace.mode !== null && (
             <p className="mb-2 text-xs text-slate-600" data-pace-mode={pace.mode}>
-              {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : ONLY_MEASURING}
+              {pace.mode === "off" ? <>The pace is off (<code className={code}>braid pace shadow</code> turns it on).</> : MODE_WORDS[pace.mode]}
             </p>
           )}
           {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}

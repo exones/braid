@@ -28,7 +28,6 @@ Mockups first (`ui`): the Working lane with places and dragging, and "N at work,
 - A started braid not in the list (plans written before this change) shows after the listed ones, oldest start first; nothing is rewritten until someone moves it.
 - Working is sorted by this order within a programme, with the place on the card, draggable as Queued is; `braid queue` lists both parts and `--order` takes both. A drag changes the order only: it never starts, stops or queues a braid.
 - The count beside Working: "N at work, M waiting" against the programme's limit. At work: an agent or a run works on it now. Waiting: only CI, a recorded wait, or nothing going on. Small fixes are counted apart. A braid in the line is never also in Working.
-- The count of places (`src/pace/taken.ts`, `tick.ts`): while T3 hasn't been asked about every recorded thread of a project (`T3.unasked`, 0097), its count isn't known, so the first number of places isn't set from it and the places stay. Otherwise a first count that is too low would stay in force.
 - Shared: the plan file's `queue:` list, read by every programme's board and PM.
 
 ## Already decided
@@ -62,4 +61,4 @@ Mockups first (`ui`): the Working lane with places and dragging, and "N at work,
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
-Tests also cover: a taken braid counted as in the line, so its worker launches are refused (`lineRefusal`); two writers of the plan file at once (a drag during a take: neither change lost); a braid taken but never started; a snapshot with threads T3 wasn't asked about yet, which sets no first number of places.
+Tests also cover: a taken braid counted as in the line, so its worker launches are refused (`lineRefusal`); two writers of the plan file at once (a drag during a take: neither change lost); a braid taken but never started.
