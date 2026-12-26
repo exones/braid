@@ -99,13 +99,15 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
       const f = figure(m, key, col);
       return { id, label, value: "text" in f ? f.text : "-", detail, note: "why" in f ? f.why : null };
     };
+    const ratio = run("coordination", ctx);
+    const unknown = (ratio.rows[0]?.values["unknown"] as number | undefined) ?? 0;
     const strand = run("cost-per-strand", ctx);
     const strands = strand.rows.filter((r) => typeof r.values["effective"] === "number" && typeof r.values["strands"] === "number");
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
       { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null ? `${pct(share)}%` : k(total), detail: `${k(total)} effective${noShare}${paceText}`, note: null },
-      tile("coordination", "Coordination ratio", run("coordination", ctx), "all", "ratio", "PM + coordinators per unit of worker usage"),
+      tile("coordination", "Coordination ratio", ratio, "all", "ratio", `PM + coordinators per unit of all other work${unknown > 0 ? ` · ${k(unknown)} of unknown role on neither side` : ""}`),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),
       strandCount > 0

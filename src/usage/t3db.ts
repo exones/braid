@@ -541,3 +541,72 @@ export function readT3Turns(dbPath: string, since: Date): T3TurnResult {
     }
   }
 }
+
+/** A child T3 ran on another computer: its local id, its parent app thread (and that thread's provider sessions), title and start. */
+export interface T3RemoteChild {
+  readonly id: string;
+  readonly parentThread: string | null;
+  readonly parentSessions: readonly string[];
+  readonly title: string | null;
+  readonly at: number;
+}
+
+const SUBAGENTS = "orchestration_v2_projection_subagents";
+
+/**
+ * The remote children started at or after `since` (`driver` "remote", `remoteChild` in the payload). Nothing of the other
+ * computer is returned. Never throws: any surprise gives `{ unavailable: <reason> }`.
+ */
+export function readT3RemoteChildren(dbPath: string, since: Date): { readonly children: T3RemoteChild[] } | { readonly unavailable: string } {
+  if (!existsSync(dbPath)) {
+    return { unavailable: "database file not found" };
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: BUSY_MS });
+    const cols = requireTable(db, SUBAGENTS);
+    const missing = ["subagent_id", "thread_id", "driver", "started_at", "updated_at"].filter((c) => !cols.includes(c));
+    if (missing.length > 0) {
+      return { unavailable: `table ${SUBAGENTS} has no ${missing.join(", ")} column` };
+    }
+    const rows = db
+      .prepare(`SELECT subagent_id AS id, thread_id AS parent, COALESCE(started_at, updated_at) AS at, payload_json FROM ${SUBAGENTS} WHERE driver = 'remote' AND COALESCE(started_at, updated_at) >= ?`)
+      .all(since.toISOString()) as { id: string; parent: string | null; at: string; payload_json: unknown }[];
+    const sessions = db.prepare(`SELECT json_extract(payload_json, '$.nativeThreadRef.nativeId') AS native FROM ${THREADS} WHERE thread_id = ?`);
+    const ofParent = new Map<string, string[]>();
+    const children: T3RemoteChild[] = [];
+    let marked = 0;
+    for (const r of rows) {
+      const p = parseRow(r.payload_json);
+      const at = Date.parse(r.at);
+      if (p === null || !isObj(p.remoteChild) || Number.isNaN(at)) {
+        continue;
+      }
+      marked++;
+      let natives = r.parent === null ? [] : ofParent.get(r.parent);
+      if (natives === undefined) {
+        natives = [];
+        try {
+          natives = (sessions.all(r.parent) as { native: unknown }[]).flatMap((s) => (typeof s.native === "string" ? [s.native] : []));
+        } catch {
+          // no provider threads: the parent is found by its thread id alone
+        }
+        ofParent.set(r.parent as string, natives);
+      }
+      children.push({ id: r.id, parentThread: r.parent === null ? null : stable(r.parent), parentSessions: natives, title: text(p.title) ?? text(p.remoteChild.title), at });
+    }
+    if (rows.length > 0 && marked === 0) {
+      return { unavailable: "no remote child has the expected remoteChild field (T3 storage layout changed?)" };
+    }
+    return { children };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { unavailable: reason.split("\n")[0] ?? "unreadable" };
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // Nothing to do: the handle is going away.
+    }
+  }
+}

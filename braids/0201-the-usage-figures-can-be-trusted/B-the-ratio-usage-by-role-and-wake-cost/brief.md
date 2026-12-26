@@ -43,19 +43,27 @@ Expected size: about 350 lines in 9 files, half of it tests.
 - Reading the other computer's trace, and guessing the size of its work.
 - The per-strand figure (0201/C) and the weekly share (0201/D).
 
+## Plan
+
+1. One `coordinationOf` in `src/trace/metrics.ts`, read by the metric, the tile and `compare.ts`.
+2. The page's view carries usage by role (`computeStats`), shown under the tiles.
+3. `src/trace/claims.ts` reads the stored messages and calls and gives each call to one message; `communication` and `reacting` read it, rows of one thread joined by their sessions.
+4. `src/trace/collect-remote.ts` turns T3's remote children into `remote-child` events after the tie; the page and `braid stats` count them.
+5. Tests in `test/trace-figures.test.ts`, the trial on a copy, pictures on made-up data, docs.
+
 ## Completion
 
-- [ ] The ratio is PM + coordinators over all other known roles in `braid stats`, the tile and the comparison
+- [x] The ratio is PM + coordinators over all other known roles in `braid stats`, the tile and the comparison
   Proof: one test with every role, unknown included, that reads all three; it fails on today's code.
-- [ ] The Overview shows usage by role for the range, equal to `braid stats --by role`
+- [x] The Overview shows usage by role for the range, equal to `braid stats --by role`
   Proof: a test, and pictures of the page before and after at phone and desktop width, light and dark, on made-up data.
-- [ ] The share of usage spent reacting is at most 100% for each role, and the wake cost of a thread's messages is at most its usage
+- [x] The share of usage spent reacting is at most 100% for each role, and the wake cost of a thread's messages is at most its usage
   Proof: tests for several messages in one run, a message sent while an earlier run still works, and a thread with two rows. On a copy of the real database for the study's seven days about 5,039 of the PMs' 11,193 calls are covered; the old way gives 16,397.
-- [ ] A range with children on another computer says how many runs are missing, and a range without says nothing
+- [x] A range with children on another computer says how many runs are missing, and a range without says nothing
   Proof: tests with a T3 database that has such children, has none, and has a changed layout (skipped with a reason, the collect goes on). On the copy, the seven days give about 342 runs with no filter.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -50,8 +50,10 @@ export type ProjectOf = (hash: string | null, ids: readonly string[]) => string 
 
 const words = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** A thread id in one form: T3's encoding undone, without the `t3:` or `claude:` the collector puts in front. */
-const idOf = (thread: string): string => stable(thread.replace(/^(?:t3|claude|codex):/, "")).toLowerCase();
-const idsOf = (r: Pick<TieRow, "thread" | "sessions">): string[] => [idOf(r.thread), ...(r.sessions ?? "").split(",").filter((s) => s !== "").map((s) => s.toLowerCase())];
+export const idOfThread = (thread: string): string => stable(thread.replace(/^(?:t3|claude|codex):/, "")).toLowerCase();
+/** The provider sessions of a thread row, in the same form. */
+export const sessionsOf = (sessions: string | null): string[] => (sessions ?? "").split(",").filter((s) => s !== "").map((s) => s.toLowerCase());
+export const idsOfRow = (r: Pick<TieRow, "thread" | "sessions">): string[] => [idOfThread(r.thread), ...sessionsOf(r.sessions)];
 
 /**
  * What each thread and event should carry. A thread's programme: the plan of its own project that lists its braid; for a PM thread
@@ -78,11 +80,11 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
   const settle = (stored: string | null, wrong: boolean, given: string | undefined, project: string | null): string | null => (stored !== null && !wrong ? stored : (given ?? (whole(project) ? null : stored)));
 
   const rows = db.prepare("SELECT thread, sessions, project, programme, braid, role, title FROM threads ORDER BY rowid").all() as unknown as TieRow[];
-  const project = new Map(rows.map((r) => [r.thread, named(r.project) ? r.project : (projectOf(r.project, idsOf(r)) ?? r.project)]));
+  const project = new Map(rows.map((r) => [r.thread, named(r.project) ? r.project : (projectOf(r.project, idsOfRow(r)) ?? r.project)]));
   const wrong = new Set(correct ? rows.filter((r) => r.programme !== null && foreign(r.programme, project.get(r.thread) ?? null)).map((r) => r.thread) : []);
   const given = new Map<string, string>();
   const bySession = new Map<string, string>();
-  const note = (r: TieRow, programme: string): void => idsOf(r).forEach((id) => bySession.set(id, programme));
+  const note = (r: TieRow, programme: string): void => idsOfRow(r).forEach((id) => bySession.set(id, programme));
   rows.filter((r) => r.programme !== null && !wrong.has(r.thread)).forEach((r) => note(r, r.programme as string));
   const open = rows.filter((r) => r.programme === null || wrong.has(r.thread));
   const pass = (which: readonly TieRow[], find: (r: TieRow, p: string | null) => string | undefined): void => {
@@ -96,8 +98,8 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
     }
   };
   const pms = open.filter((r) => r.role === "pm");
-  pass(open, (r, p) => listed(p, r.braid) ?? (r.role === "pm" ? pmOf(p, idOf(r.thread)) : undefined));
-  pass(pms, (r, p) => idsOf(r).map((id) => bySession.get(id)).find((s) => s !== undefined && !foreign(s, p)));
+  pass(open, (r, p) => listed(p, r.braid) ?? (r.role === "pm" ? pmOf(p, idOfThread(r.thread)) : undefined));
+  pass(pms, (r, p) => idsOfRow(r).map((id) => bySession.get(id)).find((s) => s !== undefined && !foreign(s, p)));
   pass(pms, (r, p) => {
     const title = ` ${words(r.title ?? "")} `;
     return [...(own(p)?.slugs ?? [])].sort((a, b) => b.length - a.length).find((s) => title.includes(` ${words(s)} `));
@@ -108,9 +110,9 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
   });
 
   // An event: by its own project and braid, else its thread's programme when it names no other braid or project than the thread's.
-  const byId = new Map(threads.flatMap((t) => idsOf(t.row).map((id) => [id, t] as const)));
+  const byId = new Map(threads.flatMap((t) => idsOfRow(t.row).map((id) => [id, t] as const)));
   const events = (db.prepare("SELECT id, project, programme, braid, actor_thread FROM events").all() as unknown as EventRow[]).map((row): Tied<EventRow> => {
-    const actor = row.actor_thread === null ? undefined : byId.get(idOf(row.actor_thread));
+    const actor = row.actor_thread === null ? undefined : byId.get(idOfThread(row.actor_thread));
     const p = named(row.project) ? row.project : (projectOf(row.project, []) ?? actor?.project ?? row.project);
     const isWrong = correct && row.programme !== null && foreign(row.programme, p);
     const same = actor !== undefined && actor.project === p && (row.braid === null || row.braid === actor.row.braid);

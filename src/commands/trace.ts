@@ -9,6 +9,7 @@ import { collectCodex } from "../trace/collect-codex.js";
 import { collectT3 } from "../trace/collect-t3.js";
 import { findRoot } from "../braids/store.js";
 import { collectMessages } from "../trace/messages.js";
+import { collectRemote } from "../trace/collect-remote.js";
 import { snapshotLimits } from "../trace/snapshots.js";
 import { keptFile, writeKept } from "../trace/record.js";
 import { repairTrace } from "../trace/repair.js";
@@ -164,6 +165,8 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
         const messages = collectMessages(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now, since, root: rootOf(deps.cwd ?? process.cwd()) });
         // Threads and events without a project or programme get theirs from the plans of every project in braid's list.
         tieProgrammes(db, deps.cwd ?? process.cwd(), { home, t3Path: deps.t3Path, configDir: deps.configDir });
+        // After the tie: a child on another computer takes its parent's project and programme.
+        collectRemote(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now });
         const said = (name: string, s: { status: string; reason?: string; added: number; updated: number; covered: number }, what: string) =>
           s.status === "ok" ? `Collected ${name}: ${s.added} ${what} added, ${s.updated} updated${s.covered > 0 ? `, ${s.covered} already counted from finer data` : ""}.
 ` : `Skipped ${name}: ${s.reason ?? "unreadable"}.
@@ -217,7 +220,7 @@ function status(home: string): string {
       const back = db.prepare("SELECT MIN(at) AS a, MAX(at) AS b, COUNT(*) AS n FROM calls WHERE backfilled = 1").get() as { a: number | null; b: number | null; n: number };
       const by = db.prepare("SELECT source, granularity, COUNT(*) AS n, MIN(at) AS a, MAX(at) AS b FROM calls GROUP BY source, granularity ORDER BY source").all() as { source: string; granularity: string; n: number; a: number; b: number }[];
       lines.push(`Sources: ${by.length === 0 ? "none" : by.map((s) => `${s.source} ${s.n} per ${s.granularity} (${iso(s.a).slice(0, 10)} to ${iso(s.b).slice(0, 10)})`).join(", ")}.`);
-      for (const [name, key] of [["Codex session files", "codex_status"], ["T3 database (Claude threads without transcripts, Codex without session files, Cursor)", "t3_status"]] as const) {
+      for (const [name, key] of [["Codex session files", "codex_status"], ["T3 database (Claude threads without transcripts, Codex without session files, Cursor)", "t3_status"], ["T3's list of agents on another computer", "remote_status"]] as const) {
         const st = meta.get(key);
         lines.push(`${name}: ${st === undefined ? "not read yet" : st === "ok" ? "read" : st}.`);
       }
