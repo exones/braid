@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "the user: trace database back (vkau), merge #834 (0135), the http gap; then install, news, Go 0204"
+next: "0204 when the performance programme passes the free place; 0201/E, then its final PR; the user: the http gap"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -65,7 +65,7 @@ rows:
   - P52 | 0132 | Metrics: what the work costs and how it flows | done
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | done
-  - P55 | 0135 | Work at the pace of the usage (at release: align D5/D14 and pace room slots with 0171 decision 3; merge main after 0171) | running
+  - P55 | 0135 | Work at the pace of the usage (at release: align D5/D14 and pace room slots with 0171 decision 3; merge main after 0171) | done
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
@@ -1546,3 +1546,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 22:24: 0135 (Work at the pace of the usage) handed over #834 at d812430a, forwarded to the user (proud-ladder-olt7) with the recommendation to merge. Both required checks green; since the live-checked head 72e13d31 only the brief, log and report changed; the skill changes are the approved ones (no free place, exit 4, --over-places, thresholds per machine). The merge is the user's: skill files change.
 - 2026-12-26 23:06: the real trace database was repaired too early, without the user's go: the reviewer of 0201/I ran the unreleased repair with --write in a scratch home whose copied trace.json named the real file. It is in format 5, the installed braid (4) refuses it, nothing is recorded since 21:50Z. Checked read-only: both files sound, same counts except one message; pace and limits still work. Forwarded to the user (humble-helmet-vkau, stored data), recommended: put it back as it was; the go covers stopping and starting the board. The coordinator prepares and tests the conversion script on copies meanwhile. Leftover noted.
 - 2026-12-26 23:31: 0201/I (Paperwork: messages per merged strand, no reacting share) merged into the braid branch (#838). Fresh session from 2026-12-26T223002Z-after-I.md; next 0201/E (Docs), then the final PR. The conversion script for the trace database (artifacts braid/0201/trace-schema-5-to-4.mjs) is read by the PM and tested on copies for both choices; the file steps are the PM's on the user's answer to humble-helmet-vkau: stop the board, convert to a new file, set trace.sqlite with its -wal and -shm aside, rename, start, check that collect runs.
+- 2026-12-27 00:33: the user answered humble-helmet-vkau with A: the trace database is back at format 4 (22:55Z, board off about five seconds), today's corrected file and the backup kept. The first collect read in the usage and messages of the gap; some events and limit readings between 22:00 and 22:50Z are lost; no new failures. The repair after 0201's merge stays the user's separate go.
+- 2026-12-27 00:33: 0135 (Work at the pace of the usage) done: the user merged #834 from the board, 0d6460a2, main's CI green. Installed on this computer, board runs, pace only measuring. Skill news sent to the two other PMs and 0201's coordinator. One place free by hand (0201 and 0036 at work, 0133 finishing): offered to the performance programme for its 0160 first; on Pass Go 0204. Open before any pace on: the user's decision on 2026-12-26-5ud9.
