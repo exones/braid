@@ -14,7 +14,7 @@ type Out = { stdout: string; stderr: string; code: number };
 export const BASELINE_USAGE = 'usage: braid stats baseline save <name> --since <date|iso|7d> [--until <date|iso|1d>] [--programme <slug>] [--project <name>]   |   braid stats baseline list [--json]   |   braid stats baseline delete <name>   |   braid stats compare <name> [--since <date>] [--until <date>] [--programme <slug>] [--project <name>] [--json]';
 
 export interface CompareDeps {
-  readonly items?: { readonly facts: readonly ItemFact[] } | { readonly unavailable: string };
+  readonly items?: { readonly facts: readonly ItemFact[]; readonly notes?: readonly string[] } | { readonly unavailable: string };
   readonly cwd?: string;
 }
 
@@ -143,8 +143,8 @@ export function compareCommand(positionals: readonly string[], p: Parsed, home: 
   }
   try {
     const later = laterPeriod(baseline, p.since, p.until, now);
-    const loaded = deps.items ?? loadItemFacts(deps.cwd ?? process.cwd());
-    const result = compare({ db: opened.db, baseline, ...later, programme: p.programme, project: p.project, items: "facts" in loaded ? loaded.facts : null, itemsNote: "unavailable" in loaded ? loaded.unavailable : "" });
+    const loaded = deps.items ?? loadItemFacts(deps.cwd ?? process.cwd(), undefined, home);
+    const result = compare({ db: opened.db, baseline, ...later, programme: p.programme, project: p.project, items: "facts" in loaded ? loaded.facts : null, itemsNote: "unavailable" in loaded ? loaded.unavailable : "", itemNotes: "facts" in loaded ? loaded.notes : [] });
     return { stdout: p.json ? `${JSON.stringify(result, null, 2)}\n` : renderComparison(result), stderr: "", code: 0 };
   } finally {
     opened.db.close();

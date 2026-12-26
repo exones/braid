@@ -4,7 +4,7 @@
 // (tier, PR and merge times), the event metrics (metrics-events.ts) read events, messages and limits.
 import type { DatabaseSync } from "node:sqlite";
 import { pushTo } from "./group.js";
-import { keyOf, readEffective, type By, type EffectiveCall, type Query } from "./stats.js";
+import { grouping, readEffective, type By, type EffectiveCall, type GroupName, type Query } from "./stats.js";
 
 export type ColKind = "int" | "usage" | "share" | "pct" | "ratio" | "dur" | "text";
 export interface Col {
@@ -17,6 +17,8 @@ export interface MetricRow {
   readonly key: string;
   /** A short form of the key for a table (a thread's title with its id tail); `key` stays whole for `--json`. */
   readonly label?: string;
+  /** The project of a `braid` or `strand` row. */
+  readonly project?: string;
   readonly values: Readonly<Record<string, Cell>>;
   /** Why this row has no figure (printed as "no data: ..."), else absent. */
   readonly note?: string;
@@ -30,12 +32,17 @@ export interface Metric {
   readonly note: string | null;
   /** One line on how it was counted. */
   readonly how: string;
+  /** What the figures leave out (a project that can't be read, a list cut at its limit). */
+  readonly warnings?: readonly string[];
 }
 
 /** What an item metric reads about an item: its tier and the times of its launch, PR and merge (ISO), from `braid times`'s sources. */
 export interface ItemFact {
   /** `0132/E` for a strand, `0105` for a story without strands. */
   readonly id: string;
+  /** The repository name, as `threads.project` has it, and the programme its own plans give the braid. Unknown when left out. */
+  readonly project?: string;
+  readonly programme?: string | null;
   readonly tier: string | null;
   readonly launched: string | null;
   readonly prOpened: string | null;
@@ -50,6 +57,7 @@ export interface Ctx {
   /** The items, or null with `itemsNote` saying why they could not be read. */
   readonly items: readonly ItemFact[] | null;
   readonly itemsNote: string;
+  readonly itemNotes?: readonly string[] | undefined;
   readonly now: Date;
 }
 
@@ -77,7 +85,7 @@ export const median = (xs: readonly number[]): number | null => {
 };
 
 /** The calls the per-call metrics may read: T3 turns are totals, not calls, so they have no gap or context to read. */
-function perCall(ctx: Ctx): { calls: EffectiveCall[]; turns: number } | { note: string } {
+function perCall(ctx: Ctx): { calls: EffectiveCall[]; turns: number; range: readonly EffectiveCall[] } | { note: string } {
   const all = readEffective(ctx.db, ctx.q).calls;
   const calls = all.filter((c) => c.granularity === "call");
   if (all.length === 0) {
@@ -86,16 +94,18 @@ function perCall(ctx: Ctx): { calls: EffectiveCall[]; turns: number } | { note: 
   if (calls.length === 0) {
     return { note: `the ${all.length} calls in this range are T3 per-turn totals, which carry no per-call tokens, gaps or context sizes` };
   }
-  return { calls, turns: all.length - calls.length };
+  return { calls, turns: all.length - calls.length, range: all };
 }
 
-function grouped(calls: readonly EffectiveCall[], by: By | null): Map<string, EffectiveCall[]> {
+/** `range` (every call of the range) decides whether a braid or strand row names its project. */
+function grouped(calls: readonly EffectiveCall[], by: By | null, range: readonly EffectiveCall[] = calls): [GroupName, EffectiveCall[]][] {
+  const group = grouping(by, range);
   const out = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
-    const key = by === null ? "all" : keyOf(c, by);
-    pushTo(out, key, c);
+    pushTo(out, group.of(c), c);
   }
-  return by === "day" ? new Map([...out].sort((a, b) => a[0].localeCompare(b[0]))) : out;
+  const all = [...out].map(([id, cs]): [GroupName, EffectiveCall[]] => [group.name(id), cs]);
+  return by === "day" ? all.sort((a, b) => a[0].key.localeCompare(b[0].key)) : all;
 }
 
 const turnsNote = (turns: number): string => (turns === 0 ? "" : `; ${turns} T3 per-turn rows are left out`);
@@ -134,9 +144,9 @@ export function coordinationRatio(ctx: Ctx): Metric {
     return noData(name, title, how, "no calls in this range");
   }
   const rows: MetricRow[] = [];
-  for (const [key, cs] of grouped(all, ctx.by === "role" ? null : ctx.by)) {
+  for (const [name, cs] of grouped(all, ctx.by === "role" ? null : ctx.by)) {
     const values = coordinationOf(cs);
-    rows.push(values.ratio !== null ? { key, values } : { key, values, note: "no work usage in this group, so no ratio" });
+    rows.push(values.ratio !== null ? { ...name, values } : { ...name, values, note: "no work usage in this group, so no ratio" });
   }
   return {
     name,
@@ -163,10 +173,10 @@ export function cacheHitRate(ctx: Ctx): Metric {
     return noData(name, title, how, read.note);
   }
   const rows: MetricRow[] = [];
-  for (const [key, cs] of grouped(read.calls, ctx.by)) {
+  for (const [name, cs] of grouped(read.calls, ctx.by, read.range)) {
     const cache = sum(cs.map((c) => c.tokens.cache_read));
     const total = sum(cs.map((c) => c.tokens.input + c.tokens.cache_read + c.tokens.cache_write_5m + c.tokens.cache_write_1h));
-    rows.push(total > 0 ? { key, values: { calls: cs.length, input: total, rate: cache / total } } : { key, values: { calls: cs.length, input: 0, rate: null }, note: "no input tokens" });
+    rows.push(total > 0 ? { ...name, values: { calls: cs.length, input: total, rate: cache / total } } : { ...name, values: { calls: cs.length, input: 0, rate: null }, note: "no input tokens" });
   }
   return {
     name,
@@ -192,10 +202,10 @@ export function coldRereads(ctx: Ctx): Metric {
     return noData(name, title, how, read.note);
   }
   const rows: MetricRow[] = [];
-  for (const [key, cs] of grouped(read.calls, ctx.by)) {
+  for (const [name, cs] of grouped(read.calls, ctx.by, read.range)) {
     const cold = cs.filter(isCold);
     const total = sum(cs.map((c) => c.effective));
-    rows.push({ key, values: { calls: cs.length, cold: cold.length, effective: sum(cold.map((c) => c.effective)), share: total > 0 ? sum(cold.map((c) => c.effective)) / total : null } });
+    rows.push({ ...name, values: { calls: cs.length, cold: cold.length, effective: sum(cold.map((c) => c.effective)), share: total > 0 ? sum(cold.map((c) => c.effective)) / total : null } });
   }
   return {
     name,
@@ -265,10 +275,10 @@ export function idleWake(ctx: Ctx): Metric {
     return noData(name, title, how, read.note);
   }
   const rows: MetricRow[] = [];
-  for (const [key, cs] of grouped(read.calls, ctx.by ?? "role")) {
+  for (const [name, cs] of grouped(read.calls, ctx.by ?? "role", read.range)) {
     const idle = cs.filter((c) => c.gapMs !== null && c.gapMs > ttlOf(c));
     const total = sum(cs.map((c) => c.effective));
-    rows.push({ key, values: { calls: cs.length, idle: idle.length, effective: sum(idle.map((c) => c.effective)), share: total > 0 ? sum(idle.map((c) => c.effective)) / total : null } });
+    rows.push({ ...name, values: { calls: cs.length, idle: idle.length, effective: sum(idle.map((c) => c.effective)), share: total > 0 ? sum(idle.map((c) => c.effective)) / total : null } });
   }
   rows.sort((a, b) => ((b.values["effective"] as number) ?? 0) - ((a.values["effective"] as number) ?? 0));
   return {

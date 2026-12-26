@@ -5,7 +5,7 @@ import { metricsHash, metricsRoute, type MetricsRoute } from "../../src/board/ro
 import { remoteNote } from "../../src/trace/remote-note.ts";
 import { useMetrics, type MetricsPageView, type Tick } from "./api.ts";
 import { Braids } from "./MetricsBraids.tsx";
-import { Legend, axisLabel, fmt, niceTicks, roleColour, useTip } from "./MetricsKit.tsx";
+import { ItemNotes, Legend, axisLabel, fmt, niceTicks, roleColour, useTip } from "./MetricsKit.tsx";
 import { ControlTab } from "./MetricsControl.tsx";
 import { TraceTab } from "./MetricsTrace.tsx";
 
@@ -136,6 +136,7 @@ function Overview({ view }: { view: MetricsPageView }) {
   return (
     <>
       <Tiles view={view} />
+      <ItemNotes notes={view.itemNotes} />
       <RoleTable view={view} />
       <div className="card">
         {view.roles.length === 0 ? (

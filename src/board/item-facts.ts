@@ -8,6 +8,8 @@ import type { ItemFact } from "../trace/metrics.js";
 export interface Facts {
   readonly items: readonly ItemFact[] | null;
   readonly itemsNote: string;
+  /** Projects that couldn't be read and lists cut at their limit. */
+  readonly notes?: readonly string[];
   /** True while the very first read is still running: `items` is null for that reason only, and the answer should be asked for again. */
   readonly pending?: boolean;
 }
@@ -18,13 +20,13 @@ const PENDING: Facts = { items: null, itemsNote: "no data: reading the item reco
 let cached: { at: number; facts: Facts } | null = null;
 let loading = false;
 
-type Loaded = { facts: ItemFact[] } | { unavailable: string };
+type Loaded = { facts: ItemFact[]; notes: string[] } | { unavailable: string };
 
 function start(cwd: string, at: number): void {
   loading = true;
   const done = (loaded: Loaded | Error): void => {
     loading = false;
-    const facts: Facts = loaded instanceof Error ? { items: null, itemsNote: `no data: the item records can't be read here: ${loaded.message.split(/\r?\n/)[0] ?? ""}` } : "facts" in loaded ? { items: loaded.facts, itemsNote: "" } : { items: null, itemsNote: loaded.unavailable };
+    const facts: Facts = loaded instanceof Error ? { items: null, itemsNote: `no data: the item records can't be read here: ${loaded.message.split(/\r?\n/)[0] ?? ""}` } : "facts" in loaded ? { items: loaded.facts, itemsNote: "", notes: loaded.notes } : { items: null, itemsNote: loaded.unavailable };
     cached = { at: Math.max(at, Date.now()), facts };
   };
   try {

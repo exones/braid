@@ -44,23 +44,30 @@ Expected size: about 400 lines in 9 files, half of it tests.
 - Splitting coordinators' usage over strands.
 - Reading pull requests another way (an idea in the inbox).
 
+## Plan
+
+1. `loadItemFacts` reads every listed project (plus the checkout when not listed), one after another: each fact carries `project` (repository name, as `threads.project`) and `programme` (from that project's plans); unreadable projects and a PR list cut at 1000 come back as notes.
+2. `EffectiveCall` gets `project`; strand spend, fix rounds, By braid rows, drill and the flow events match on project and id; names are prefixed only when the range holds more than one project.
+3. `flow` item times filtered by the programme and project filters; notes shown under the figures (CLI, `--json`, page).
+4. Tests: two repositories with equal ids; unreadable project; cut list. Then a corrected copy of the real database, pictures, docs.
+
 ## Completion
 
-- [ ] Two projects with the same braid and strand numbers have separate figures, in the tile, the table, an opened row and `braid stats`
+- [x] Two projects with the same braid and strand numbers have separate figures, in the tile, the table, an opened row and `braid stats`
   Proof: a test with two repositories and equal ids; it fails on today's code.
-- [ ] The same command gives the same strands from two different checkouts
+- [x] The same command gives the same strands from two different checkouts
   Proof: a test; and on a corrected copy of the real database `braid stats --metric cost-per-strand` for the other project's main programme, from both checkouts: equal, and close to the 36 strands with a mean of 13.0M the study found from that project's own checkout. Today, from this one: 4 strands, 21M.
-- [ ] Flow times under a programme count only its items
+- [x] Flow times under a programme count only its items
   Proof: a test, and on the copy the number of items with and without the filter.
-- [ ] A project that can't be read, and a list cut at its limit, are said and stop nothing
+- [x] A project that can't be read, and a list cut at its limit, are said and stop nothing
   Proof: a test for each.
-- [ ] The page opens as fast as before
+- [x] The page opens as fast as before
   Proof: `test/metrics-speed.test.ts` passes unchanged in CI.
-- [ ] The By braid table reads well with one and with two projects
+- [x] The By braid table reads well with one and with two projects
   Proof: pictures on made-up data in the PR, phone and desktop width.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

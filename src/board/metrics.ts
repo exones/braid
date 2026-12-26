@@ -70,6 +70,8 @@ export interface MetricsPageView extends MetricsView {
   readonly compare: { readonly since: string; readonly until: string } | null;
   /** True while the item records are still being read for the first time: the strand figures wait for them and the page asks again. */
   readonly itemsPending: boolean;
+  /** What the strand figures leave out: a project that can't be read, a list cut at its limit. */
+  readonly itemNotes: readonly string[];
 }
 
 export interface PageOptions {
@@ -85,7 +87,7 @@ export interface PageOptions {
 const views = new Map<string, { readonly at: number; readonly facts: Facts; readonly view: MetricsPageView }>();
 const VIEW_KEPT_MS = 300_000;
 
-const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], untagged: { effective: 0, of: 0 }, remote: 0, byRole: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], untagged: { effective: 0, of: 0 }, remote: 0, byRole: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false, itemNotes: [] });
 
 /** What each Metrics request answers on a demo board: no data, and why. Nothing is read. */
 export function sampleMetrics(path: string, group: string | null, now: Date = new Date()): object {
@@ -217,6 +219,7 @@ export function metricsView(programme: string | null, days: number, home: string
         braids: braidRows(db, q, facts, now),
         compare: prev === null ? null : { since: prev.since.toISOString(), until: prev.until.toISOString() },
         itemsPending: facts.pending === true,
+        itemNotes: facts.notes ?? [],
       };
       views.delete(key);
       views.set(key, { at: now.getTime(), facts, view });
@@ -273,7 +276,7 @@ export function metricsControl(baseline: string | null, home: string = braidHome
         return { ...base, on: true, note: "No baseline is saved yet. Save a period to compare later ones with: braid stats baseline save <name> --since <date> --until <date> [--programme <slug>].", comparison: null };
       }
       const later = laterPeriod(chosen, null, null, now);
-      return { ...base, on: true, note: null, comparison: sharingReads(() => compare({ db, baseline: chosen, ...later, items: facts.items, itemsNote: facts.itemsNote })) };
+      return { ...base, on: true, note: null, comparison: sharingReads(() => compare({ db, baseline: chosen, ...later, items: facts.items, itemsNote: facts.itemsNote, itemNotes: facts.notes })) };
     },
   );
 }

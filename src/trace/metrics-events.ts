@@ -3,7 +3,7 @@
 // 0132/D hooks installed; a period before that has none).
 import type { DatabaseSync } from "node:sqlite";
 import { claimsOf, threadsOf, type Claims } from "./claims.js";
-import { DEFAULT_PRICE, effectiveOf, loadPrices, priceFor } from "./stats.js";
+import { DEFAULT_PRICE, effectiveOf, loadPrices, priceFor, projectOf, type GroupName } from "./stats.js";
 import { median, type Cell, type Ctx, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
@@ -12,6 +12,7 @@ const WEEK_MS = 7 * 86_400_000;
 interface MessageRow {
   readonly id: number;
   readonly at: number;
+  readonly project: string | null;
   readonly braid: string | null;
   readonly strand: string | null;
   readonly sender_role: string | null;
@@ -36,7 +37,7 @@ function wakes(db: DatabaseSync, ctx: Ctx): { messages: { row: MessageRow; known
   const threads = threadsOf(db);
   const programme = (thread: string | null): string | null => threads.programmeOf(threads.keyOf(thread));
   const rows = (
-    db.prepare(`SELECT id, at, braid, strand, sender_role, sender_thread, receiver_role, receiver_thread, kind, woken_calls FROM messages WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as MessageRow[]
+    db.prepare(`SELECT id, at, project, braid, strand, sender_role, sender_thread, receiver_role, receiver_thread, kind, woken_calls FROM messages WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as MessageRow[]
   ).filter((m) => ctx.q.programme === undefined || programme(m.receiver_thread) === ctx.q.programme || programme(m.sender_thread) === ctx.q.programme);
   const claims = claimsOf(db, ctx.q, threads);
   return { claims, messages: rows.map((row) => ({ row, known: row.woken_calls !== null && !claims.lost.has(row.id), ...(claims.byMessage.get(row.id) ?? { calls: 0, effective: 0 }) })) };
@@ -47,6 +48,23 @@ const dayOf = (ms: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/** `grouping` for rows that carry their own braid and project: messages and request rows. */
+function itemNames(by: Ctx["by"], rows: readonly { readonly braid: string | null; readonly project: string | null }[]): { of(r: { readonly braid: string | null; readonly project: string | null }, base: string): string; name(id: string): GroupName } {
+  const projects = new Set(rows.filter((r) => r.braid !== null).map(projectOf));
+  const only = projects.size === 1 ? [...projects][0] : undefined;
+  const items = by === "braid" || by === "strand";
+  return {
+    of: (r, base) => (projects.size > 1 && r.braid !== null ? `${projectOf(r)}\u0001${base}` : base),
+    name: (id) => {
+      const at = id.indexOf("\u0001");
+      if (at >= 0) {
+        return { key: id.slice(at + 1), label: `${id.slice(0, at)} ${id.slice(at + 1)}`, project: id.slice(0, at) };
+      }
+      return items && only !== undefined && id !== "none" ? { key: id, project: only } : { key: id };
+    },
+  };
+}
+
 /** Messages and wake cost per role pair (or per braid, strand, day, receiving thread with --by). */
 export function communication(ctx: Ctx): Metric {
   const name = "communication";
@@ -56,12 +74,13 @@ export function communication(ctx: Ctx): Metric {
   if (ms.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no messages in this range (the messages table is filled by `braid trace collect`)" };
   }
+  const items = itemNames(ctx.by, ms.map((m) => m.row));
   const key = (m: MessageRow): string => {
     switch (ctx.by) {
       case "braid":
-        return m.braid ?? "none";
+        return items.of(m, m.braid ?? "none");
       case "strand":
-        return m.braid === null ? "none" : m.strand === null || m.strand === "" ? m.braid : `${m.braid}/${m.strand}`;
+        return items.of(m, m.braid === null ? "none" : m.strand === null || m.strand === "" ? m.braid : `${m.braid}/${m.strand}`);
       case "day":
         return dayOf(m.at);
       case "thread":
@@ -81,7 +100,7 @@ export function communication(ctx: Ctx): Metric {
   }
   const rows: MetricRow[] = [...groups]
     .sort(ctx.by === "day" ? (a, b) => a[0].localeCompare(b[0]) : (a, b) => b[1].effective - a[1].effective)
-    .map(([k, g]): MetricRow => g.known === 0 ? { key: k, values: { messages: g.n, calls: null, effective: null, perMessage: null }, note: "no data: the run each message woke is unknown (no receiver thread)" } : { key: k, values: { messages: g.n, calls: g.calls, effective: g.effective, perMessage: g.effective / g.known }, ...(g.known < g.n ? { note: `wake cost known for ${g.known} of ${g.n} messages; per message is over those` } : {}) });
+    .map(([id, g]): MetricRow => g.known === 0 ? { ...items.name(id), values: { messages: g.n, calls: null, effective: null, perMessage: null }, note: "no data: the run each message woke is unknown (no receiver thread)" } : { ...items.name(id), values: { messages: g.n, calls: g.calls, effective: g.effective, perMessage: g.effective / g.known }, ...(g.known < g.n ? { note: `wake cost known for ${g.known} of ${g.n} messages; per message is over those` } : {}) });
   return {
     name,
     title,
@@ -130,6 +149,7 @@ export function reactingShare(ctx: Ctx): Metric {
 
 interface EventRow {
   readonly at: number;
+  readonly project: string | null;
   readonly braid: string | null;
   readonly strand: string | null;
   readonly kind: string;
@@ -149,11 +169,11 @@ function events(db: DatabaseSync, ctx: Ctx, kinds: readonly string[], extend = 0
     where.push("programme = ?");
     args.push(ctx.q.programme);
   }
-  return db.prepare(`SELECT at, braid, strand, kind, actor_thread, duration_ms FROM events WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as EventRow[];
+  return db.prepare(`SELECT at, project, braid, strand, kind, actor_thread, duration_ms FROM events WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as EventRow[];
 }
 
 /** The PM's request rows of the range: its answers, and its forwards to the user (a request put to the user). */
-function pmRequestRows(db: DatabaseSync, ctx: Ctx): { at: number; braid: string | null; kind: "answer" | "forward" }[] {
+function pmRequestRows(db: DatabaseSync, ctx: Ctx): { at: number; project: string | null; braid: string | null; kind: "answer" | "forward" }[] {
   const where = ["m.channel = 'request'", "m.sender_role = 'pm'", "m.at >= ?", "m.at < ?", "(m.kind = 'answer' OR (m.kind = 'ask' AND m.receiver_role = 'user'))"];
   const args: (string | number)[] = [ctx.q.since.getTime(), ctx.q.until.getTime()];
   if (ctx.q.project !== undefined) {
@@ -165,9 +185,9 @@ function pmRequestRows(db: DatabaseSync, ctx: Ctx): { at: number; braid: string 
     args.push(ctx.q.programme, ctx.q.programme);
   }
   const rows = db
-    .prepare(`SELECT m.at, m.braid, m.kind FROM messages m LEFT JOIN threads r ON r.thread = m.receiver_thread LEFT JOIN threads s ON s.thread = m.sender_thread WHERE ${where.join(" AND ")}`)
-    .all(...args) as unknown as { at: number; braid: string | null; kind: string }[];
-  return rows.map((r) => ({ at: r.at, braid: r.braid, kind: r.kind === "answer" ? "answer" : "forward" }));
+    .prepare(`SELECT m.at, m.project, m.braid, m.kind FROM messages m LEFT JOIN threads r ON r.thread = m.receiver_thread LEFT JOIN threads s ON s.thread = m.sender_thread WHERE ${where.join(" AND ")}`)
+    .all(...args) as unknown as { at: number; project: string | null; braid: string | null; kind: string }[];
+  return rows.map((r) => ({ at: r.at, project: r.project, braid: r.braid, kind: r.kind === "answer" ? "answer" : "forward" }));
 }
 
 /** PM answers against forwards to the user: from the request rows of `messages` (they also cover the days before the events existed), else from the `answer` and `forward` events. */
@@ -181,13 +201,14 @@ export function answersAndForwards(ctx: Ctx): Metric {
     return { name, title, how, columns: [], rows: [], note: "no PM answer or forward in this range (neither request messages nor answer and forward events)" };
   }
   const groups = new Map<string, { answers: number; forwards: number }>();
+  const items = itemNames(ctx.by, evs);
   for (const e of evs) {
-    const key = ctx.by === "braid" ? (e.braid ?? "none") : ctx.by === "day" ? dayOf(e.at) : "all";
+    const key = ctx.by === "braid" ? items.of(e, e.braid ?? "none") : ctx.by === "day" ? dayOf(e.at) : "all";
     const g = groups.get(key) ?? { answers: 0, forwards: 0 };
     g[e.kind === "answer" ? "answers" : "forwards"] += 1;
     groups.set(key, g);
   }
-  const rows: MetricRow[] = [...groups].map(([key, g]) => ({ key, values: { answers: g.answers, forwards: g.forwards, share: g.answers + g.forwards > 0 ? g.forwards / (g.answers + g.forwards) : null } }));
+  const rows: MetricRow[] = [...groups].map(([id, g]) => ({ ...items.name(id), values: { answers: g.answers, forwards: g.forwards, share: g.answers + g.forwards > 0 ? g.forwards / (g.answers + g.forwards) : null } }));
   return {
     name,
     title,
@@ -208,7 +229,7 @@ const stat = (xs: readonly number[]): Record<string, Cell> => ({ n: xs.length ==
 function pairs(evs: readonly EventRow[], open: string, close: string, until: number): { spans: number[]; unclosed: number } {
   const spans: number[] = [];
   let unclosed = 0;
-  const same = (a: EventRow, b: EventRow): boolean => a.braid === b.braid && (a.strand === b.strand || b.strand === null || a.strand === null);
+  const same = (a: EventRow, b: EventRow): boolean => (a.project === b.project || a.project === null || b.project === null) && a.braid === b.braid && (a.strand === b.strand || b.strand === null || a.strand === null);
   evs.forEach((o, i) => {
     if (o.kind !== open || o.at >= until) {
       return;
@@ -234,14 +255,15 @@ export function flowTimes(ctx: Ctx): Metric {
   const until = ctx.q.until.getTime();
   const within = (iso: string | null): boolean => iso !== null && Date.parse(iso) >= since && Date.parse(iso) < until;
   const rows: MetricRow[] = [];
+  const mine = (ctx.items ?? []).filter((i) => (ctx.q.project === undefined || i.project === undefined || i.project === ctx.q.project) && (ctx.q.programme === undefined || i.programme === undefined || i.programme === ctx.q.programme));
   const line = (key: string, xs: readonly number[], why: string, extra = ""): void => {
     rows.push(xs.length === 0 ? { key, values: stat(xs), note: why.startsWith("no data") ? why : `no data: ${why}` } : { key, values: stat(xs), ...(extra === "" ? {} : { note: extra }) });
   };
   if (ctx.items === null) {
     rows.push({ key: "launch to PR", values: stat([]), note: ctx.itemsNote }, { key: "PR to merge", values: stat([]), note: ctx.itemsNote });
   } else {
-    line("launch to PR", ctx.items.filter((i) => within(i.prOpened)).flatMap((i) => ms(i.launched, i.prOpened) ?? []).filter((d) => d >= 0), "no item with a launch record opened a PR in this range");
-    line("PR to merge", ctx.items.filter((i) => within(i.merged)).flatMap((i) => ms(i.prOpened, i.merged) ?? []).filter((d) => d >= 0), "no PR merged in this range");
+    line("launch to PR", mine.filter((i) => within(i.prOpened)).flatMap((i) => ms(i.launched, i.prOpened) ?? []).filter((d) => d >= 0), "no item with a launch record opened a PR in this range");
+    line("PR to merge", mine.filter((i) => within(i.merged)).flatMap((i) => ms(i.prOpened, i.merged) ?? []).filter((d) => d >= 0), "no PR merged in this range");
   }
   const none = "no such events in this range (recorded by a braid with the 0132/D hooks installed)";
   const evs = events(ctx.db, ctx, ["ask", "answer", "ci-wait", "hold", "resume"], 7 * 86_400_000);
@@ -255,6 +277,7 @@ export function flowTimes(ctx: Ctx): Metric {
     title,
     how,
     note: null,
+    ...(ctx.itemNotes === undefined || ctx.itemNotes.length === 0 ? {} : { warnings: ctx.itemNotes }),
     columns: [
       { id: "n", label: "n", kind: "int" },
       { id: "median", label: "median", kind: "dur" },

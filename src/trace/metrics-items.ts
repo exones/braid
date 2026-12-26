@@ -1,34 +1,43 @@
 // The item metrics of 0132/E: cost per merged strand by tier, cost per review with its yield, fix rounds. They need what the
 // trace tables don't hold (a strand's tier and merge), so they read an injected list of item facts (`braid stats` loads it
 // from the briefs and `braid times`'s sources); without it they say why, never a zero.
-import { keyOf, readEffective, type EffectiveCall } from "./stats.js";
+import { grouping, keyOf, projectOf, readEffective, type EffectiveCall, type GroupName } from "./stats.js";
 import { pushTo } from "./group.js";
 import { median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 
-/** The strands merged in the range with the effective usage tied to each (and the ids with no traced call); the programme filter picks strands by the programme their calls are tied to. */
+/**
+ * The strands merged in the range with the effective usage tied to each (and the ids with no traced call). A call counts for the strand of
+ * its own project only; the programme and project filters pick strands by the item's own project and programme. An item that names no
+ * project or programme (a caller's own list) is matched by id alone, and its programme by the calls tied to it.
+ */
 export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spent: { item: ItemFact; effective: number }[]; without: string[] } {
   const cost = new Map<string, { effective: number; programme: string | null }>();
+  const add = (key: string, c: EffectiveCall): void => {
+    const had = cost.get(key);
+    cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });
+  };
   // Only the calls of the braids the merged strands belong to can be summed into one of them (`keyOf(c, "strand")` starts with the call's braid): reading the whole history to throw most of it away took seconds on the Metrics page (0141).
   const braids = [...new Set(merged.map((i) => i.id.split("/")[0] ?? i.id))];
   for (const c of braids.length === 0 ? [] : readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined, braids }).calls) {
     const key = keyOf(c, "strand");
-    const had = cost.get(key);
-    cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });
+    add(key, c);
+    add(`${projectOf(c)} ${key}`, c);
   }
   const spent: { item: ItemFact; effective: number }[] = [];
   const without: string[] = [];
+  const several = new Set(merged.map((i) => i.project)).size > 1;
   for (const i of merged) {
-    const found = cost.get(i.id);
-    if (found !== undefined && ctx.q.programme !== undefined && found.programme !== ctx.q.programme) {
+    if (ctx.q.project !== undefined && i.project !== undefined && i.project !== ctx.q.project) {
       continue;
     }
-    if (found === undefined && ctx.q.programme !== undefined) {
+    const found = cost.get(i.project === undefined ? i.id : `${i.project} ${i.id}`);
+    if (ctx.q.programme !== undefined && (i.programme !== undefined ? i.programme : (found?.programme ?? null)) !== ctx.q.programme) {
       continue;
     }
     if (found === undefined) {
-      without.push(i.id);
+      without.push(several && i.project !== undefined ? `${i.project} ${i.id}` : i.id);
       continue;
     }
     spent.push({ item: i, effective: found.effective });
@@ -40,13 +49,14 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
 export function costPerMergedStrand(ctx: Ctx): Metric {
   const name = "cost-per-strand";
   const title = "Cost per merged strand, by tier";
-  const how = "effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; braid-level coordinator and PM usage is not split across strands";
+  const how = "the strand's own threads, without its coordinator and PM: effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; braid-level coordinator and PM usage is not split across strands";
+  const warnings = ctx.itemNotes === undefined || ctx.itemNotes.length === 0 ? {} : { warnings: ctx.itemNotes };
   if (ctx.items === null) {
-    return { name, title, how, columns: [], rows: [], note: ctx.itemsNote };
+    return { name, title, how, columns: [], rows: [], note: ctx.itemsNote, ...warnings };
   }
   const merged = ctx.items.filter((i) => i.merged !== null && Date.parse(i.merged) >= ctx.q.since.getTime() && Date.parse(i.merged) < ctx.q.until.getTime());
   if (merged.length === 0) {
-    return { name, title, how, columns: [], rows: [], note: `no strand merged in this range (of ${ctx.items.length} items with a launch or PR record)` };
+    return { name, title, how, columns: [], rows: [], note: `no strand merged in this range (of ${ctx.items.length} items with a launch or PR record)`, ...warnings };
   }
   const { spent, without } = mergedStrandSpend(ctx, merged);
   const tiers = new Map<string, number[]>();
@@ -65,6 +75,7 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
     title,
     how,
     note: null,
+    ...warnings,
     columns: [
       { id: "strands", label: "strands", kind: "int" },
       { id: "effective", label: "effective", kind: "usage" },
@@ -78,20 +89,27 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
 interface ReviewThread {
   readonly thread: string;
   readonly group: string;
+  /** The item it reviews, told apart by project; `none` when tied to none. */
   readonly item: string;
   readonly effective: number;
 }
 
 /** The reviewer threads with calls in the range, each once, with the item it reviews. */
-function reviewerThreads(ctx: Ctx): ReviewThread[] {
+function reviewerThreads(ctx: Ctx): { threads: ReviewThread[]; name(group: string): GroupName } {
+  const range = readEffective(ctx.db, ctx.q).calls;
+  const calls = range.filter((x) => x.role === "reviewer");
+  // The whole range decides whether rows name their project, also when only one project has reviewers.
+  const group = grouping(ctx.by, range);
   const byThread = new Map<string, EffectiveCall[]>();
-  for (const c of readEffective(ctx.db, ctx.q).calls.filter((x) => x.role === "reviewer")) {
+  for (const c of calls) {
     pushTo(byThread, c.thread, c);
   }
-  return [...byThread].map(([thread, calls]) => {
-    const first = calls[0] as EffectiveCall;
-    return { thread, group: ctx.by === null ? "all" : keyOf(first, ctx.by), item: keyOf(first, "strand"), effective: sum(calls.map((c) => c.effective)) };
+  const threads = [...byThread].map(([thread, own]) => {
+    const first = own[0] as EffectiveCall;
+    const item = keyOf(first, "strand");
+    return { thread, group: group.of(first), item: item === "none" ? item : `${projectOf(first)} ${item}`, effective: sum(own.map((c) => c.effective)) };
   });
+  return { threads, name: group.name };
 }
 
 /** Cost per review and review yield. The review record holds no finding count, so each review is an unknown yield, not zero findings. */
@@ -99,7 +117,7 @@ export function reviews(ctx: Ctx): Metric {
   const name = "reviews";
   const title = "Cost per review and review yield";
   const how = "a review is a reviewer thread with calls in the range; its cost is its effective usage; yield (blocking findings) is counted only where the review record holds a count: none does, so every review is \"unknown yield\"";
-  const threads = reviewerThreads(ctx);
+  const { threads, name: nameOf } = reviewerThreads(ctx);
   if (threads.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no reviewer thread has calls in this range" };
   }
@@ -107,7 +125,7 @@ export function reviews(ctx: Ctx): Metric {
   for (const t of threads) {
     pushTo(groups, t.group, t);
   }
-  const rows: MetricRow[] = [...groups].map(([key, ts]) => ({ key, values: { reviews: ts.length, effective: sum(ts.map((t) => t.effective)), perReview: sum(ts.map((t) => t.effective)) / ts.length, yield: `unknown (${ts.length})` } }));
+  const rows: MetricRow[] = [...groups].map(([group, ts]) => ({ ...nameOf(group), values: { reviews: ts.length, effective: sum(ts.map((t) => t.effective)), perReview: sum(ts.map((t) => t.effective)) / ts.length, yield: `unknown (${ts.length})` } }));
   return {
     name,
     title,
@@ -128,7 +146,8 @@ export function fixRounds(ctx: Ctx): Metric {
   const name = "fix-rounds";
   const title = "Fix rounds (reviews of an item after its first)";
   const how = "per item, reviewer threads with calls in the range minus one; reviewer threads tied to no item are not counted";
-  const threads = reviewerThreads(ctx).filter((t) => t.item !== "none");
+  const read = reviewerThreads(ctx);
+  const threads = read.threads.filter((t) => t.item !== "none");
   if (threads.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no reviewer thread tied to an item has calls in this range" };
   }
@@ -138,10 +157,10 @@ export function fixRounds(ctx: Ctx): Metric {
     items.set(t.item, (items.get(t.item) ?? 0) + 1);
     groups.set(t.group, items);
   }
-  const rows: MetricRow[] = [...groups].map(([key, items]) => {
+  const rows: MetricRow[] = [...groups].map(([group, items]) => {
     const counts = [...items.values()];
     const rounds = sum(counts.map((n) => n - 1));
-    return { key, values: { items: counts.length, reviews: sum(counts), rounds, perItem: rounds / counts.length } };
+    return { ...read.name(group), values: { items: counts.length, reviews: sum(counts), rounds, perItem: rounds / counts.length } };
   });
   return {
     name,
