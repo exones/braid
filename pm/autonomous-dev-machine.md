@@ -113,7 +113,7 @@ rows:
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | queued
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
-  - P103 | 0209 | braid on the phone as an app: a notification opens its question | backlog
+  - P103 | 0209 | braid on the phone as an app: a notification opens its question | planned
 queue:
   - 0204 2026-12-26T11:27:37.673Z
   - 0205 2026-12-26T13:27:18.460Z
@@ -1503,3 +1503,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:25: the user, sleepy-cactus-v9ha: "A. Approve": the plan of 0205 (The board has no Needs You lane), its waiting times (10, 20 and 40 minutes, 60 for a merge), the changed pushes and the new keys in the local alarm file included. Its coordinator stores the plan and sets it Planned; then it goes into the line right after 0204.
 - 2026-12-26 14:27: 0205 (The board has no Needs You lane) is Planned (planning PR #826) and in the line at place 2, right after 0204, by the user's word of 2026-12-25. It has no dependency in its brief that the line checks: don't give it its Go before 0135, 0208 and 0204 are in main; until then the next in the line goes first.
 - 2026-12-26 14:31: the user, tidy-kettle-l6v2: "A. Yes, approve all of it (recommended)": the plan of 0209 (braid on the phone as an app) stands as first written, with the public certificate and answer buttons on notifications for simple two-option questions. Its coordinator stores the plan. Its place in the line is the user's; proposed: after 0205, with 0209/A (the try on the phone) beside 0204 if a place is free.
+- 2026-12-26 14:35: 0209 (braid on the phone as an app) is Planned (planning PR #828). Asked the user for its place in the line: fancy-forest-avmn, recommended right after 0204 and before 0205, since 0205 waits for 0204 and 0209/A (Try it on the phone) doesn't. 0209/A needs the user's phone for about a day and a night.
