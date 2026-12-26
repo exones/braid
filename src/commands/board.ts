@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { paceTick } from "../pace/tick.js";
+import { paceTick, type PaceProject, type PaceTickOptions } from "../pace/tick.js";
+import { refresher, type AskOutcome, type Refresher } from "../pace/refresh.js";
 import { PACE_MODES, type PaceMode } from "../pace/state.js";
 import { gitAsync } from "../braids/gitio.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -102,7 +103,6 @@ const TYPES: Readonly<Record<string, string>> = {
   ".map": "application/json; charset=utf-8",
 };
 
-/** `dist/web`, next to the compiled `dist/commands/board.js`. */
 /** A warning that prints once per key and text: a changed reason is said again. One without a key always prints. */
 export function keyedWarn(write: (line: string) => void = (l) => void process.stderr.write(l)): (line: string, once?: string) => void {
   const told = new Set<string>();
@@ -116,6 +116,7 @@ export function keyedWarn(write: (line: string) => void = (l) => void process.st
   };
 }
 
+/** `dist/web`, next to the compiled `dist/commands/board.js`. */
 export function defaultWebDir(): string {
   return fileURLToPath(new URL("../web", import.meta.url));
 }
@@ -773,7 +774,7 @@ function refuseKnownClosed(good: Good | undefined, handle: string): void {
   throw new UsageError(`Answer: ${done.handle} (${done.id}) is already ${state} by ${done.by === "pm" ? "the PM" : "the user"} at ${done.at.slice(0, 10)} ${done.at.slice(11, 16)}Z${what}; nothing changed`);
 }
 
-/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh. */
+/** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh, the timed one and one somebody asked for, and once T3 read the usage again. */
 const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
 
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null): Sources {
@@ -855,6 +856,38 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
         };
   };
   return { ...own, ...(limits === undefined ? {} : { limits }), action, act: (good) => steer.observe({ name, root, repo: own.repo, folder: () => own.project() }, good) };
+}
+
+/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, and T3 asked for old readings. */
+export const paceHook =
+  (o: Omit<PaceTickOptions, "served"> & { readonly served: () => readonly { readonly name: string }[] }) =>
+  (projects: readonly PaceProject[], at: Date, acts: (provider: string | null) => boolean): void => {
+    const served = o.served();
+    paceTick(projects.filter((p) => served.some((s) => s.name === p.name)), at, acts, { ...o, served });
+  };
+
+const ASK_SAID: Readonly<Record<AskOutcome["state"], string>> = {
+  read: "T3 read the usage again",
+  failed: "T3 gave no new reading; the panel says why",
+  "too-soon": "braid asked T3 less than a minute ago",
+  off: "asking T3 for a new reading is off (braid pace set refresh on)",
+};
+
+/** The panel's "Read again" (`pace-read`), beside a project's own actions: only for a provider the board shows. */
+export function withPaceRead(own: Sources, refresh: Refresher): Sources {
+  const read: Action = async (body, board) => {
+    const provider = typeof body === "object" && body !== null ? (body as { provider?: unknown }).provider : undefined;
+    const shown = (await board?.())?.limits?.pace?.providers.find((p) => p.instanceId === provider);
+    if (shown === undefined) {
+      throw new UsageError("name a provider the limits panel shows");
+    }
+    const { state } = await refresh(shown.instanceId, "user");
+    if (state === "read") {
+      sharedPace.clear();
+    }
+    return { ok: state === "read", state, said: ASK_SAID[state] };
+  };
+  return { ...own, action: (name) => (name === "pace-read" ? read : own.action(name)) };
 }
 
 /** The start line of the limits pause: which mode is on. */
@@ -1336,6 +1369,7 @@ export function startBoardWith(
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
     if (fresh) {
+      sharedPace.clear();
       sync();
     }
     if (url.pathname === "/api/all" || url.pathname === "/api/projects") {
@@ -1848,6 +1882,9 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
     }
   };
   const paceWarn = keyedWarn();
+  // Asking T3 for a usage reading and stepping the pace: only in a real run, so no test asks the real T3 or writes ~/.braid/pace.json.
+  const asking = demo || run.t3 !== undefined ? null : refresher();
+  let servedNow = (): readonly { readonly name: string }[] => [{ name: titleRepoName(root) }];
   const steer = pausing
     ? steerer({
         t3,
@@ -1857,8 +1894,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         live: () => hub.live(LIVE_FOR_STOP_MS),
         wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run, queue, (thread) => (swamped?.(thread) ?? null) !== null), snoozeTeller(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), userFirst(() => signedIn?.client() ?? null, queue), ...(worklist === null ? [] : [queueSweeper({ mcp: () => signedIn?.client() ?? null, queue, runs: worklist.runs, store: worklist.store, ...(run.notifier === undefined ? { push: (root, p) => pusherOf(root)(p) } : {}) })]), tidier({ mcp: () => signedIn?.client() ?? null }), sweeper({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
-        // The pace (0135): the acting board steps each provider's slots; only in a real run, so no test writes ~/.braid/pace.json.
-        ...(run.t3 === undefined ? { pace: (projects: Parameters<typeof paceTick>[0], at: Date, acts: (provider: string | null) => boolean) => paceTick(projects, at, acts, { warn: paceWarn }) } : {}),
+        ...(asking === null ? {} : { pace: paceHook({ served: () => servedNow(), warn: paceWarn, refresh: asking }) }),
         ...(run.notifier === undefined
           ? {
               push: (root: string, p: Parameters<ReturnType<typeof limitPusher>>[0]) => pusherOf(root)(p),
@@ -1868,7 +1904,10 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
           : {}),
       })
     : null;
-  const act = (name: string, root: string, own: Sources): Sources => (steer === null ? own : acting(name, root, own, steer, leases));
+  const act = (name: string, root: string, own: Sources): Sources => {
+    const src = asking === null ? own : withPaceRead(own, asking);
+    return steer === null ? src : acting(name, root, src, steer, leases);
+  };
   // The problems printed at startup are each first snapshot's own: no second read of GitHub.
   const firsts: { name: string; problems: Promise<Problem[]> }[] = [];
   const printing = (name: string, own: Sources): Sources => {
@@ -1890,6 +1929,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
     // One Sources and one notifier per listed project, kept while its name and path stay; the list is read again at each refresh.
     let cache = new Map<string, Member>();
     let listedNow: readonly Project[] = list;
+    servedNow = () => listedNow.filter((p) => only === undefined || p.name === only);
     const repoNames = new Map<string, string>();
     const repoOf = (p: Project): string => {
       const known = repoNames.get(p.path);

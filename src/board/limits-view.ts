@@ -135,7 +135,7 @@ export function actingText(view: LimitsView): string[] | null {
   if (watching.length === 0) {
     return ["This board acts for the pauses, resumes and wakes."];
   }
-  // A paced provider's line is its blue note in its block ("… moves the slots for X"), not a line here.
+  // A paced provider's line is its blue note in its block ("… measures X"), not a line here.
   const paced = new Set(view.pace?.mode === "shadow" || view.pace?.mode === "on" ? view.pace.providers.map((p) => p.instanceId) : []);
   return watching.filter((l) => l.key.startsWith("repo-") || !paced.has(l.label)).map((l) => `Watching: ${l.by ?? "another board acts"} for ${l.key.startsWith("repo-") ? `the wakes and reminders of ${l.label}` : `the pause and resume of ${l.label}`}.`);
 }

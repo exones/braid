@@ -3,7 +3,7 @@
 // group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, type QuestionGroup } from "../../src/board/question-list.ts";
+import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, onceLettered, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, withoutOwnLetter, type QuestionGroup } from "../../src/board/question-list.ts";
 import { KEY_STEP, QUESTIONS_FIRST, QUESTIONS_MIN, SHIFT_STEP, TWO_LINES_BELOW, keyWidth } from "../../src/board/widths.ts";
 import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
@@ -12,7 +12,7 @@ import { ANSWER_MAX } from "./api.ts";
 import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { submit } from "./sends.ts";
 import { boxText, openedAfter, refusedText, sendKey, type After, type Closed } from "../../src/board/sends.ts";
-import { Md } from "./Md.tsx";
+import { ContextMd } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { clock } from "../../src/board/time.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
@@ -282,16 +282,16 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
       <SnoozedLine q={q} refresh={refresh} />
       <HeldNote q={q} />
       <StaleNote note={stale} />
+      <div className="my-3 break-words text-[15.5px] font-semibold leading-snug">{q.text}</div>
+      {q.note !== null && <div className="mb-2 text-xs text-slate-500">The PM's note: {q.note}</div>}
       {q.context !== null && (
-        <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+        <div className="mb-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <button type="button" aria-expanded={context} onClick={() => setContext(!context)} className="block w-full cursor-pointer text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500 max-md:min-h-11">
             {context ? "▾" : "▸"} Context
           </button>
-          {context && <div className="break-words text-[13px] text-slate-700"><Md text={q.context} empty="" /></div>}
+          {context && <div className="break-words text-[13px] text-slate-700"><ContextMd text={q.context} /></div>}
         </div>
       )}
-      <div className="my-3 break-words text-[15.5px] font-semibold leading-snug">{q.text}</div>
-      {q.note !== null && <div className="mb-2 text-xs text-slate-500">The PM's note: {q.note}</div>}
       <MergeLine q={q} />
       {q.t3 ? (
         <div className="mt-2"><OpenInT3 link={q.link} /></div>
@@ -323,7 +323,7 @@ export function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuest
                 className={`flex w-full cursor-pointer items-baseline gap-2.5 rounded-lg border bg-white px-3 py-2 text-left hover:border-blue-600 hover:bg-slate-50 disabled:cursor-wait max-md:min-h-11 ${sending(OPTION_LETTERS[i] ?? option) ? "border-blue-600" : "border-slate-200 disabled:opacity-60"}`}
               >
                 <b className="rounded border border-slate-400 px-1.5 text-xs">{OPTION_LETTERS[i]}</b>
-                <span className="min-w-0 break-words">{option}</span>
+                <span className="min-w-0 break-words">{withoutOwnLetter(option, OPTION_LETTERS[i] ?? "")}</span>
                 {sending(OPTION_LETTERS[i] ?? option) && <span className="ml-auto flex-none text-xs font-semibold"><Sending /></span>}
               </button>
             ))}
@@ -368,7 +368,7 @@ function DecidedRow({ d }: { d: TaggedDecided }) {
         <span className="ml-auto whitespace-nowrap text-[11.5px] text-slate-500">{when(d.at)}</span>
       </div>
       <div className="my-0.5 break-words text-[13.5px] font-semibold">{d.text}</div>
-      <div className={`mt-1 break-words rounded border-l-[3px] bg-slate-50 px-2 py-0.5 ${dismissed ? "border-slate-400 text-slate-700" : "border-green-600"}`}>{d.outcome === null ? <><b>Answer:</b> {d.answer}</> : outcomeText(d.outcome, d.handle)}</div>
+      <div className={`mt-1 break-words rounded border-l-[3px] bg-slate-50 px-2 py-0.5 ${dismissed ? "border-slate-400 text-slate-700" : "border-green-600"}`}>{d.outcome === null ? <><b>Answer:</b> {onceLettered(d.answer)}</> : outcomeText(d.outcome, d.handle)}</div>
       {d.reason !== null && <div className="mt-1 break-words rounded border-l-[3px] border-slate-400 bg-slate-50 px-2 py-0.5 text-slate-700"><b>{d.by === "pm" ? "PM's reason:" : "Reason:"}</b> {d.reason}</div>}
       <Undelivered project={d.project} handle={d.handle} why={d.undelivered} retry={d.retry} />
       <div className="mt-1"><Who q={d} /></div>
@@ -397,7 +397,7 @@ function useAnswering(questions: readonly TaggedQuestion[], order: readonly stri
   const send = (q: TaggedQuestion, text: string) => {
     const letter = OPTION_LETTERS.indexOf(text as (typeof OPTION_LETTERS)[number]);
     const option = letter >= 0 ? q.options[letter] : undefined;
-    return option !== undefined ? go(q, text, `${text} · ${option}`) : go(q, "text", text.trim(), text);
+    return option !== undefined ? go(q, text, `${text} · ${withoutOwnLetter(option, text)}`) : go(q, "text", text.trim(), text);
   };
   const close = (q: TaggedQuestion, how: "ack" | "dismiss") => go(q, how, how === "ack" ? "Acknowledge" : "Dismiss");
   return { opened, open, send, close };
@@ -594,16 +594,18 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) => setShut((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
-  // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), until folded again.
+  // Not active unfolds by itself when a braid's chip filters the panel to braids with such questions (decision 9), or a programme's
+  // chip to one that has nothing else, until folded again.
   const [kept, keep] = useRemembered(NOT_ACTIVE_KEY, "0");
   const braids = f.braids.join(",");
   const [foldedFor, setFoldedFor] = useState<string | null>(null);
-  const auto = braids !== "" && foldedFor !== braids && shownNotActive.length > 0;
+  const filtered = braids === "" ? f.programmes.join(",") : braids;
+  const auto = filtered !== "" && foldedFor !== filtered && shownNotActive.length > 0 && (braids !== "" || shown.length === 0);
   const notActiveOpen = kept === "1" || auto;
   const toggleNotActive = () => {
     if (notActiveOpen) {
       keep("0");
-      setFoldedFor(braids === "" ? null : braids);
+      setFoldedFor(filtered === "" ? null : filtered);
     } else {
       keep("1");
     }

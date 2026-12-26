@@ -89,7 +89,7 @@ export interface SteererOptions {
   /** Where the machine thresholds are read (`~/.braid` unless given). */
   readonly home?: string;
   /** The pace (0135, src/pace/tick.ts): run once per tick after the pause steps with the snapshots and the providers this board acts for; absent: none. */
-  readonly pace?: (projects: readonly { readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
+  readonly pace?: (projects: readonly { readonly name: string; readonly root: string; readonly good: Good }[], at: Date, acts: (provider: string | null) => boolean) => Promise<void> | void;
 }
 
 export interface Steerer {
@@ -1006,7 +1006,7 @@ ${c.pause.provider ?? ""}`;
       warn(`the limits pause failed this refresh (${error instanceof Error ? error.message : String(error)})`, "tick");
     }
     try {
-      await opts.pace?.(readable.map((s) => ({ root: s.project.root, good: s.good })), now(), acts);
+      await opts.pace?.(readable.map((s) => ({ name: s.project.name, root: s.project.root, good: s.good })), now(), acts);
     } catch (error) {
       warn(`the pace failed this refresh (${error instanceof Error ? error.message : String(error)})`, "pace");
     }

@@ -1,22 +1,20 @@
-// `braid pace` (0135, decisions 15 and 17, S11): the pace of every provider window the slotted roles use, and per provider the
-// slots, the agents in use and the reservations, from `~/.braid/pace.json` (the acting board keeps them) and T3's caches.
-//   braid pace [--json]                  the pace and the slots
-//   braid pace off|shadow|on             the machine's mode (`shadow` by default: computes, shows and logs; gates nothing)
-//   braid pace set <key> <value>         aim, pace-stale, floor, period, reservation
+// `braid pace` (0135/C): how fast the usage is spent, where it stands at the reset, and how many places (stories or strands worked on
+// at once) fit, from `~/.braid/pace.json` (the acting board keeps it) and T3's caches. Nothing waits for it yet (0135/J).
+//   braid pace [--json]                  the speed, the forecast and the places
+//   braid pace off|shadow|on             the machine's mode (`shadow` and `on` both only measure until 0135/J)
+//   braid pace set <key> <value>         aim, room, hours, min, max, pace-stale, refresh
 //   braid pace log [--since <iso|2h|1d>] [--json]  the decision log (tracing on)
-import type { PaceProviderView } from "../board/pace-view.js";
-import { readMachineLimits, type MachineLimits } from "../braids/machine-limits.js";
-import { percent, thresholdText } from "../braids/percent.js";
+import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, ONLY_MEASURING, outlook, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
+import { readMachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
-import { countOf, IN_USE_STALE_MS } from "../pace/count.js";
-import { PACE_MODES, PaceFileError, readPace, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
+import { DEFAULT_SETTINGS, PACE_MODES, PaceFileError, readPace, SETTING_BOUNDS, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
 import { paceViews } from "../pace/view.js";
 import { parse, str } from "./args.js";
 import { thresholdLines } from "./limits.js";
 import { UsageError } from "./usage-error.js";
 
-const USAGE = "usage: braid pace [--json] | braid pace off|shadow|on | braid pace set aim|pace-stale|floor|period|reservation <value> | braid pace log [--since <iso|2h|1d>] [--json]";
+const USAGE = "usage: braid pace [--json] | braid pace off|shadow|on | braid pace set aim|room|hours|min|max|pace-stale|refresh <value> | braid pace log [--since <iso|2h|1d>] [--json]";
 
 export interface PaceOptions {
   readonly home?: string;
@@ -32,37 +30,51 @@ interface Said {
 }
 
 const MODE_TEXT: Record<PaceMode, string> = {
-  off: "off: nothing is computed, shown or gated (the threshold pause stays)",
-  shadow: "shadow: computes, shows and logs what it would do; no launch waits",
-  on: "on: a launch with no free slot waits (0135/C; until then it behaves as shadow)",
+  off: "Off: nothing is measured or shown, and T3 is not asked for readings (the pause at the limit stays).",
+  shadow: ONLY_MEASURING,
+  on: ONLY_MEASURING,
 };
 
-const signed = (n: number): string => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}`;
-const minutes = (ms: number): string => `${Math.max(0, Math.round(ms / 60_000))} min`;
+const settingsText = (s: PaceSettings): string =>
+  `aim ${points(s.aim)}% used at the reset, room ${points(s.room)}, hours ${points(s.hours)} between two changes, min ${s.min}, max ${s.max} places, pace-stale ${Math.round(s.staleMs / 60_000)} min, refresh ${s.refresh ? "on" : "off"}`;
 
-function settingsText(s: PaceSettings): string {
-  return `aim ${thresholdText(s.aim)} points below the threshold, pace-stale ${minutes(s.staleMs)}, floor ${s.floor}, period ${minutes(s.periodMs)}, reservation ${minutes(s.reservationMs)}`;
+/** A line of the terminal's block: `  speed     …`. */
+const line = (name: string, text: string): string => `  ${name.padEnd(10)}${text}`;
+
+function longWindow(p: PaceProviderView, w: PaceWindowView, settings: PaceSettings, now: Date): string[] {
+  const measured = w.speed === null ? "" : `, measured over ${Math.round(w.hours)} h`;
+  const lasts = w.lasts === null ? "" : `; ${lastsWords(w)} lasts until the reset`;
+  const look = outlook(w, settings.room);
+  const said = headline(p, w, settings.room, now);
+  // Above the aim the times say more than the headline alone; elsewhere the range stands before it.
+  const forecast = w.forecast === null ? said : look === "above" ? `${said} (${forecastWords(w, now)})` : `${forecastWords(w, now)}: ${said.charAt(0).toLowerCase()}${said.slice(1)}`;
+  const reset = w.resetsAt === null ? "no reset shown" : `resets ${whenOf(w.resetsAt, now)}`;
+  const age = p.ageMinutes === null ? "no reading" : `reading ${Math.round(p.ageMinutes)} min old`;
+  return [`${p.instanceId}, ${spanOf(w)} (${w.label}): ${Math.round(w.used)}% used, ${reset} (${age})`, line("speed", `${speedWords(w, now)}${measured}${lasts}`), line("forecast", forecast), line("aim", aimWords(w, settings))];
 }
 
-function providerText(v: Omit<PaceProviderView, "windows" | "decisions" | "waiting" | "resumedAt">, now: Date): string {
-  const count = countOf(v.inUse, v.inUseAt, now);
-  const counted = count.ageMs === null ? "never counted" : `counted ${minutes(count.ageMs)} ago${count.ageMs > IN_USE_STALE_MS ? ": in use unknown" : ""}`;
-  const slots = v.slots === null ? "slots: not yet set (no acting board has run its pace)" : `slots ${v.slots}, in use ${v.inUse ?? "unknown"}, reserved ${v.reserved}, free ${v.free ?? "unknown"} (${counted})`;
-  const pace = v.pace.gap === null ? `no pace: ${v.pace.why ?? ""}` : `gap ${signed(v.pace.gap)} (${v.pace.band ?? ""}; set by ${v.pace.window ?? ""})`;
-  const age = v.ageMinutes === null ? "no reading" : `reading ${minutes(v.ageMinutes * 60_000)} old${v.frozen ? ", frozen" : ""}`;
-  const lines = [`${v.instanceId}  ${pace}; ${age}${v.paused ? "; paused for its limit: slots hold" : ""}`, `  ${slots}${v.acting ? "" : "; no board acts for it: a launch grants"}`];
-  for (const w of v.pace.windows) {
-    lines.push(`  ${w.id}`.padEnd(22) + ` ${percent(w.budgetUsed)}% of the aim (${thresholdText(w.aim)}% used) at ${percent(w.elapsed)}% of the window: gap ${signed(w.gap)}, ${w.band}${w.short ? " (short: counts only over pace)" : ""}`);
+function placesLines(p: PaceProviderView, now: Date): string[] {
+  if (!p.runsWorkers) {
+    return [];
   }
-  if (v.unslottedShare !== null) {
-    lines.push(`  roles without a slot spent ${percent(100 * v.unslottedShare)}% of its tokens in the last 24 h (coordinators, PMs, checkers, …)`);
-  }
-  return lines.join("\n");
+  const was = p.change === null || p.change.from === null ? "" : ` (was ${p.change.from} until ${whenOf(p.change.at, now)})`;
+  const taken = p.taken.length === 0 ? "none taken" : `${p.taken.length} taken: ${p.taken.map((t) => `${t.project} ${t.id}`).join(", ")}`;
+  return [...(p.places === null ? [] : [line("places", `${p.places}${was}, ${taken}`)]), ...placesNotes(p, now).map((n) => line(p.places === null ? "places" : "", n))];
 }
 
-function aimSource(machine: MachineLimits, aim: number): string {
-  const at = (left: number) => thresholdText(Math.max(1, 100 - left - aim));
-  return `the aim is the machine's threshold minus ${thresholdText(aim)} points: session ${at(machine.sessionLeft)}% used, weekly ${at(machine.weeklyLeft)}% used`;
+function providerText(p: PaceProviderView, settings: PaceSettings, now: Date): string {
+  const long = p.windows.filter((w) => w.long);
+  const short = p.windows.filter((w) => !w.long);
+  const none = p.windows.length > 0 ? [] : [`${p.instanceId}: ${p.measured ? "no usage reading yet" : "T3 cannot measure its usage"}`];
+  const asked = askedWords(p, settings, now);
+  return [
+    ...none,
+    ...long.flatMap((w) => longWindow(p, w, settings, now)),
+    ...(long.length === 0 && short.length > 0 ? [p.instanceId] : []),
+    ...short.map((w) => line(w.label, shortLine(p, w, now))),
+    ...placesLines(p, now),
+    ...(asked === null ? [] : [line("reading", asked)]),
+  ].join("\n");
 }
 
 function status(root: string, json: boolean, opts: PaceOptions, home: string, now: Date): Said {
@@ -71,31 +83,43 @@ function status(root: string, json: boolean, opts: PaceOptions, home: string, no
     pace = readPace(home);
   } catch (error) {
     if (error instanceof PaceFileError) {
-      return { stdout: "", stderr: `braid pace: ${error.message}; a launch grants and says so, and nothing rewrites the file\n`, code: 1 };
+      return { stdout: "", stderr: `braid pace: ${error.message}; nothing rewrites the file, and no launch waits for it\n`, code: 1 };
     }
     throw error;
   }
   const machine = readMachineLimits(home, root);
   if (pace.mode === "off") {
-    return json ? { stdout: `${JSON.stringify({ mode: "off" }, null, 2)}\n`, stderr: "" } : { stdout: `pace ${MODE_TEXT.off}\n`, stderr: "" };
+    return json ? { stdout: `${JSON.stringify({ mode: "off" }, null, 2)}\n`, stderr: "" } : { stdout: `pace: ${MODE_TEXT.off}\n`, stderr: "" };
   }
-  // The page's extra fields (its printed windows, its decisions, its queue) are not part of this command's output.
-  const list = paceViews(root, pace, machine, { home, now, ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.alive === undefined ? {} : { alive: opts.alive }) }).map(({ windows: _w, decisions: _d, waiting: _q, resumedAt: _r, ...rest }) => rest);
+  const list = paceViews(root, pace, machine, { home, now, ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.alive === undefined ? {} : { alive: opts.alive }) });
   if (json) {
-    return { stdout: `${JSON.stringify({ mode: pace.mode, settings: pace.settings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source }, providers: list }, null, 2)}\n`, stderr: "" };
+    // The page's extra fields (the readings it draws, the log's rows) are not part of this command's output.
+    const providers = list.map(({ changes: _c, windows, ...p }) => ({ ...p, windows: windows.map(({ line: _l, ...w }) => w) }));
+    return { stdout: `${JSON.stringify({ mode: pace.mode, settings: pace.settings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source }, providers }, null, 2)}\n`, stderr: "" };
   }
-  const head = [`pace ${MODE_TEXT[pace.mode]}`, `settings: ${settingsText(pace.settings)}`, ...thresholdLines(machine, []), aimSource(machine, pace.settings.aim)];
-  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, now))].join("\n\n")}\n`, stderr: "" };
+  const head = [`pace: ${MODE_TEXT[pace.mode]}`, `settings: ${settingsText(pace.settings)}`, ...thresholdLines(machine, [])];
+  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, pace.settings, now))].join("\n\n")}\n`, stderr: "" };
 }
 
-const SETTERS: Record<string, (v: string, s: PaceSettings) => PaceSettings | null> = {
-  aim: (v, s) => (/^\d+(\.\d+)?$/.test(v) && Number(v) <= 50 ? { ...s, aim: Number(v) } : null),
-  "pace-stale": (v, s) => (/^\d+$/.test(v) && Number(v) >= 1 ? { ...s, staleMs: Number(v) * 60_000 } : null),
-  floor: (v, s) => (v === "0" || v === "1" ? { ...s, floor: v === "0" ? 0 : 1 } : null),
-  period: (v, s) => (/^\d+$/.test(v) && Number(v) >= 1 ? { ...s, periodMs: Number(v) * 60_000 } : null),
-  reservation: (v, s) => (/^\d+$/.test(v) && Number(v) >= 1 ? { ...s, reservationMs: Number(v) * 60_000 } : null),
-};
-const SET_HELP = "aim <points from 0 to 50>, pace-stale <minutes>, floor 0|1, period <minutes>, reservation <minutes>";
+const BOUNDED = ["aim", "room", "hours", "min", "max"] as const;
+
+/** The settings with one changed; null when the value doesn't fit. */
+function withSetting(key: string, v: string, s: PaceSettings): PaceSettings | null {
+  const bounded = BOUNDED.find((k) => k === key);
+  if (bounded !== undefined) {
+    const [low, high] = SETTING_BOUNDS[bounded];
+    const n = Number(v);
+    const whole = bounded === "min" || bounded === "max";
+    const next = { ...s, [bounded]: n };
+    return (whole ? /^\d+$/ : /^\d+(\.\d+)?$/).test(v) && n >= low && n <= high && next.min <= next.max ? next : null;
+  }
+  if (key === "pace-stale") {
+    return /^\d+$/.test(v) && Number(v) >= 1 ? { ...s, staleMs: Number(v) * 60_000 } : null;
+  }
+  return v === "on" || v === "off" ? { ...s, refresh: v === "on" } : null;
+}
+const SET_KEYS: readonly string[] = [...BOUNDED, "pace-stale", "refresh"];
+const SET_HELP = "aim <percent used at the reset, 1 to 100>, room <points, 0 to 50>, hours <1 to 24>, min <places>, max <places, not under min>, pace-stale <minutes>, refresh on|off";
 
 /** `--since` as an ISO time or `2h`, `30m`, `1d` back from now. */
 function sinceOf(text: string | undefined, now: Date): number {
@@ -113,11 +137,26 @@ function sinceOf(text: string | undefined, now: Date): number {
   return t;
 }
 
-function rowText(r: LoggedRow): string {
-  const item = r.braid === null ? "" : ` ${r.strand === null ? r.braid : `${r.braid}/${r.strand}`}`;
-  const slots = r.slotsBefore === null && r.slotsAfter === null ? "" : ` slots ${r.slotsBefore ?? "-"}→${r.slotsAfter ?? "-"}`;
-  const gap = r.gap === null ? "" : ` gap ${signed(r.gap)} ${r.band ?? ""}`;
-  return `${new Date(r.at).toISOString().slice(0, 16).replace("T", " ")}Z  ${r.provider}  ${r.kind}${item}${r.role === null ? "" : ` ${r.role}`}${slots}${r.inUse === null ? "" : ` in use ${r.inUse}`}${gap}${r.window === null ? "" : ` (${r.window})`}`;
+function rowText(r: LoggedRow, settings: PaceSettings): string {
+  const at = `${new Date(r.at).toISOString().slice(0, 16).replace("T", " ")}Z  ${r.provider}`;
+  if (r.old) {
+    // A row from before the places: its numbers were slots and running agents.
+    const item = r.braid === null ? "" : ` ${r.strand === null ? r.braid : `${r.braid}/${r.strand}`}`;
+    const slots = r.placesBefore === null && r.placesAfter === null ? "" : ` ${r.placesBefore ?? "-"}→${r.placesAfter ?? "-"} slots`;
+    return `${at}  (before the places) ${r.event}${item}${r.role === null ? "" : ` ${r.role}`}${slots}${r.taken === null ? "" : `, ${r.taken} running`}`;
+  }
+  const speed = r.speedLow === null || r.speedHigh === null ? "" : `, ${r.speedLow.toFixed(2)} to ${r.speedHigh.toFixed(2)}% an hour`;
+  const forecast = r.forecastLow === null || r.forecastHigh === null ? "" : `, ${Math.round(r.forecastLow)} to ${Math.round(r.forecastHigh)}% at the reset`;
+  return `${at}  ${changeWords(r, settings.aim, settings.room)}${r.taken === null ? "" : ` (${r.taken} taken${speed}${forecast})`}`;
+}
+
+/** The settings for the log's words; the defaults when the file can't be read. */
+function settingsNow(home: string): PaceSettings {
+  try {
+    return readPace(home).settings;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
 }
 
 export function paceCommand(root: string, args: readonly string[], opts: PaceOptions = {}): Said {
@@ -136,17 +175,16 @@ export function paceCommand(root: string, args: readonly string[], opts: PaceOpt
       }
       throw error;
     }
-    return { stdout: `pace ${MODE_TEXT[first as PaceMode]}\n`, stderr: "" };
+    return { stdout: `pace: ${MODE_TEXT[first as PaceMode]}\n`, stderr: "" };
   }
   if (first === "set") {
     const [key = "", value = "", ...more] = rest;
-    const setter = SETTERS[key];
-    if (setter === undefined || more.length > 0) {
+    if (!SET_KEYS.includes(key) || more.length > 0) {
       throw new UsageError(`braid pace set: give ${SET_HELP}`);
     }
     try {
       const settings = updatePace((pace) => {
-        const next = setter(value, pace.settings);
+        const next = withSetting(key, value, pace.settings);
         if (next === null) {
           throw new UsageError(`braid pace set ${key}: give ${SET_HELP}; got: ${value === "" ? "nothing" : value}`);
         }
@@ -165,11 +203,12 @@ export function paceCommand(root: string, args: readonly string[], opts: PaceOpt
     if (positionals.length > 0) {
       throw new UsageError(USAGE);
     }
+    const settings = settingsNow(home);
     const rows = readPaceLog(sinceOf(str(values, "since"), now), home);
     if (rows === null) {
       return { stdout: "", stderr: "braid pace log: tracing is off, so no decision is logged (braid trace on turns it on); braid pace shows the pace now\n", code: 1 };
     }
-    return values.json === true ? { stdout: `${JSON.stringify(rows, null, 2)}\n`, stderr: "" } : { stdout: rows.length === 0 ? "no pace decisions in that range\n" : `${rows.map(rowText).join("\n")}\n`, stderr: "" };
+    return values.json === true ? { stdout: `${JSON.stringify(rows, null, 2)}\n`, stderr: "" } : { stdout: rows.length === 0 ? "no pace decisions in that range\n" : `${rows.map((r) => rowText(r, settings)).join("\n")}\n`, stderr: "" };
   }
   const { positionals, values } = parse("braid pace", args, { json: { type: "boolean" } });
   if (positionals.length > 0) {
