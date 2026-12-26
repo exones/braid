@@ -1,0 +1,19 @@
+{
+  "code": "q-nenf",
+  "item": "0202",
+  "kind": "question",
+  "text": "CI's Windows job on PR #816 is slow; everything else is green and reviewed",
+  "words": "shiny tiger",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A9560da91-8c2b-4330-bca0-f6f35ddad4bd%3Adelegate-task%3A024a1156-158a-4b4b-99ae-929e97d7b41b",
+  "to": "self",
+  "doneWhen": "time:2026-12-26T01:25:50.079Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T01:00:50.492Z",
+      "by": "coordinator"
+    }
+  ]
+}
