@@ -12,6 +12,13 @@
       "at": "2026-12-26T13:17:33.999Z",
       "thread": "thread:delegated-task:command%3Amcp%3A34f707eb-df8f-46f0-a474-a0109d6fa98d%3Adelegate-task%3Apm-0210-sprinter-1",
       "branch": "braid/0210-the-windows-tests-run-on-three-machines"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T14:21:06.602Z",
+      "head": "47becac5c1829737bfb59795472618858fb04417",
+      "review": "https://github.com/exones/braid/pull/825#issuecomment-8095184606",
+      "thread": "thread:delegated-task:command%3Amcp%3A34f707eb-df8f-46f0-a474-a0109d6fa98d%3Adelegate-task%3Apm-0210-sprinter-1"
     }
   ]
 }
