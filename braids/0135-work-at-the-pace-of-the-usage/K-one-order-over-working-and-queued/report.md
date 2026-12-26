@@ -34,13 +34,15 @@ With `braid pace on` and more braids at work than places, the lowest go back to 
 - Type check (the worker gate, `braid gate`): exit 0.
 - `braid gate -- npm run test -- test/pace-goes-back.test.ts`: 24 tests, 24 pass.
 - `braid gate -- npm run test -- test/launch.test.ts`: 42 tests, 42 pass, among them the marked braid's refused launch and place in the line, and the timed wait that passed while still open (from #817's review).
+- `braid gate -- npm run test -- test/pace-gate.test.ts`: 12 tests, 12 pass; `test/pace-tick.test.ts`: 39 tests, 39 pass.
+- CI at 7249aff5 (`verify node 24 (ubuntu-latest)`) had 28 failures of 3,246, all in those two files: `betweenStrands` read `queue` of a card that has none. Such a card now counts as not in the line, and `between` and the ranks are worked out only with the mode `on`. No test's expectation was changed.
 - `braid check`: braids OK.
 - The full suites on Windows and Ubuntu: CI on this PR.
 
 ## Assumed or not checked
 
 - inferred: the tests fail on the code before this change: the order and the marks didn't exist, and the count kept no place between strands. They weren't run against the old code.
-- assumed: the other pace test files still pass; CI runs them.
+- not checked here: the test files other than the four above; CI runs them.
 - Not tried live: the pace was not turned on and this computer's pace settings weren't changed.
 
 For later items: none

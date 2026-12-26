@@ -219,7 +219,7 @@ export function rankOf(project: string, braid: Braid, programme: string | null, 
 export function betweenStrands(project: string, good: PlaceSource, lines: readonly ModelLine[], now: number): { readonly project: string; readonly id: string; readonly provider: string | null }[] {
   const word = (s: Status): Status => statusWord(s) ?? s;
   return good.board.braids.flatMap((b) => {
-    const inLine = b.queue !== null && b.queue.outside !== true;
+    const inLine = b.queue != null && b.queue.outside !== true;
     if (b.strands.length === 0 || b.lane === "Done" || b.lane === "Queued" || b.lane === "Held" || inLine || b.pause?.hold !== undefined || b.heldWith !== undefined) {
       return [];
     }

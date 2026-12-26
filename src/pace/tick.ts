@@ -45,8 +45,8 @@ export interface PaceTickOptions {
   readonly warn?: (line: string, once?: string) => void;
 }
 
-/** The places taken over the projects, each story or strand once, the started items that are quiet, and the projects that couldn't be counted (a snapshot older than `COUNT_STALE_MS` isn't); also the braids between two strands and the order's facts of each braid. */
-export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number): { readonly taken: CountedItem[]; readonly quiet: CountedItem[]; readonly unread: string[]; readonly between: ReturnType<typeof betweenStrands>; readonly ranks: BraidRank[] } {
+/** The places taken over the projects, each story or strand once, the started items that are quiet, and the projects that couldn't be counted (a snapshot older than `COUNT_STALE_MS` isn't); with `paced` (the mode is `on`) also the braids between two strands and the order's facts of each braid. */
+export function countPlaces(projects: readonly PaceProject[], served: readonly { readonly name: string }[], now: number, paced = false): { readonly taken: CountedItem[]; readonly quiet: CountedItem[]; readonly unread: string[]; readonly between: ReturnType<typeof betweenStrands>; readonly ranks: BraidRank[] } {
   const items = new Map<string, CountedItem>();
   const between: ReturnType<typeof betweenStrands> = [];
   const ranks: BraidRank[] = [];
@@ -61,9 +61,12 @@ export function countPlaces(projects: readonly PaceProject[], served: readonly {
     const records = loadReviews(p.root);
     const lines = linesOf([p.root]);
     const life = p.good.sig.lifecycle ?? new Map();
-    const programmes = new Map((p.good.sig.plans ?? []).flatMap((r) => (r.plan !== null && planRuns(r.plan) ? r.plan.rows.flatMap((x) => (x.braid === null ? [] : [[x.braid, r.slug] as const])) : [])));
-    between.push(...betweenStrands(p.name, p.good, lines, now));
-    ranks.push(...p.good.braids.map((b) => rankOf(p.name, withStatuses(b, life, p.good.github.prs), programmes.get(b.number) ?? null, records, life)));
+    // Only the pace that acts reads these, so a fault in them never stops the measuring.
+    if (paced) {
+      const programmes = new Map((p.good.sig.plans ?? []).flatMap((r) => (r.plan !== null && planRuns(r.plan) ? r.plan.rows.flatMap((x) => (x.braid === null ? [] : [[x.braid, r.slug] as const])) : [])));
+      between.push(...betweenStrands(p.name, p.good, lines, now));
+      ranks.push(...p.good.braids.map((b) => rankOf(p.name, withStatuses(b, life, p.good.github.prs), programmes.get(b.number) ?? null, records, life)));
+    }
     for (const t of takenIn(p.name, p.good, records, lines, now, (item) => logTimes(p.root, item))) {
       const key = `${checkout}\n${t.id}`;
       const had = items.get(key);
@@ -119,7 +122,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
       return;
     }
     const waiters = mode === "on" ? (opts.waiters?.(projects) ?? []) : [];
-    const { taken, quiet, unread, between, ranks } = countPlaces(projects, opts.served ?? [], now);
+    const { taken, quiet, unread, between, ranks } = countPlaces(projects, opts.served ?? [], now, mode === "on");
     const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
     const workers = workerProviders(lines);
     ask = updatePace((pace) => {
