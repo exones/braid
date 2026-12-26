@@ -175,7 +175,7 @@ export interface MetricRequest {
 export function runMetrics(req: MetricRequest, deps: MetricDeps = {}): Metric[] {
   const chosen = req.names === "all" ? METRICS : req.names.map((n) => METRICS.find((m) => m.name === n) ?? (() => { throw new UsageError(`unknown metric: ${n}; the metrics are ${METRIC_NAMES.join(", ")}`); })());
   // Under a programme, fix rounds pick the items by the item's programme too.
-  const needsItems = chosen.some((m) => m.name === "cost-per-strand" || m.name === "flow" || (m.name === "fix-rounds" && req.q.programme !== undefined));
+  const needsItems = chosen.some((m) => m.name === "cost-per-strand" || m.name === "paperwork" || m.name === "flow" || (m.name === "fix-rounds" && req.q.programme !== undefined));
   const loaded = !needsItems ? { unavailable: "" } : (deps.items ?? loadItemFacts(deps.cwd ?? process.cwd(), deps.gh, deps.home ?? braidHome()));
   const ctx = { db: req.db, q: req.q, by: req.by, items: "facts" in loaded ? loaded.facts : null, itemsNote: "unavailable" in loaded ? loaded.unavailable : "", itemNotes: "facts" in loaded ? (loaded.notes ?? []) : [], now: req.now };
   const out = chosen.map((m) => m.run(ctx));

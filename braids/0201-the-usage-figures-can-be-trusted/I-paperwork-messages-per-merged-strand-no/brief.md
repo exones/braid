@@ -30,6 +30,13 @@ Expected size: about 250 lines in 9 files, half of it tests.
 5. **`communication`** counts a board question and the message that carried it as two when both are stored: its text says so.
 - Shared: `METRICS`, read by the page and `braid stats`; the merged strands of `mergedStrandSpend`, read by the page, `braid stats` and the comparison.
 
+## Plan
+
+1. On a copy of the trace database: count the T3 messages between the PM and the coordinators, check their roles against the thread rows and their programmes (done: the count holds, every message has a programme).
+2. `paperwork` metric in `src/trace/metrics-events.ts` (all, one row per programme), over the merged strands of the range as `cost-per-strand` takes them; a tile beside the coordination ratio.
+3. Remove `reactingShare` and what only it read in `claims.ts`; say in `communication` that a board question and its message can count twice.
+4. Tests in `test/trace-figures.test.ts`; docs; counts by hand against the page and `braid stats` on the copy.
+
 ## Already decided
 
 - The user, 2026-12-26 (snowy-mango-ita8): "A. Yes, drop it and show paperwork (recommended)".
@@ -49,15 +56,15 @@ Expected size: about 250 lines in 9 files, half of it tests.
 
 ## Completion
 
-- [ ] The figure counts each T3 message between the PM and the coordinators once, per merged strand, for the chosen programme and period
+- [x] The figure counts each T3 message between the PM and the coordinators once, per merged strand, for the chosen programme and period
   Proof: tests with a message in each direction, one between coordinators, one to a worker, a board question whose message is stored too, another programme's message, and a range without a merged strand. On a copy: counted by hand (a plain query written apart from the code, and the list of merged strands) for one programme and one 7-day period, equal to the page and to `braid stats`.
-- [ ] The reacting share is gone from `braid stats`, its help and the page, and no stored row changed
+- [x] The reacting share is gone from `braid stats`, its help and the page, and no stored row changed
   Proof: a search of `src`, `web/src` and the help finds none; `--metric reacting` answers like an unknown name (test); no write to `messages` is in the diff.
-- [ ] The page says what the figure counts and that it doesn't judge whether a message was needed
+- [x] The page says what the figure counts and that it doesn't judge whether a message was needed
   Proof: a picture of the tile, on made-up data, in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; the decision that defined the reacting share (D0201.3) is marked for what is left of it.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

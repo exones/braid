@@ -1,6 +1,6 @@
 // The metrics `braid stats --metric <name>` knows, in the order `--metrics` prints them (0132/E).
 import { cacheHitRate, coldRereads, contextTax, coordinationRatio, idleWake, type Ctx, type Metric } from "./metrics.js";
-import { burnRate, answersAndForwards, communication, flowTimes, handoffEffect, reactingShare } from "./metrics-events.js";
+import { burnRate, answersAndForwards, communication, flowTimes, handoffEffect, paperwork } from "./metrics-events.js";
 import { costPerMergedStrand, fixRounds, liveCheckFailures, reviews } from "./metrics-items.js";
 
 export const METRICS: readonly { readonly name: string; readonly run: (ctx: Ctx) => Metric }[] = [
@@ -13,7 +13,7 @@ export const METRICS: readonly { readonly name: string; readonly run: (ctx: Ctx)
   { name: "fix-rounds", run: fixRounds },
   { name: "live-checks", run: () => liveCheckFailures() },
   { name: "communication", run: communication },
-  { name: "reacting", run: reactingShare },
+  { name: "paperwork", run: paperwork },
   { name: "answers", run: answersAndForwards },
   { name: "flow", run: flowTimes },
   { name: "handoff", run: handoffEffect },

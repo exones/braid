@@ -1,4 +1,4 @@
-// What reacting to messages cost (0201/B), computed from the stored rows: each call counts once, under the newest message to
+// What a message woke (0201/B), computed from the stored rows: each call counts once, under the newest message to
 // its thread that was sent before it and whose run covers it. A message's own stored cost (`woken_*`) runs from the message to
 // its run's end, so messages of one run, and of runs that overlap, counted the same calls again. Read-only.
 import type { DatabaseSync } from "node:sqlite";
@@ -96,20 +96,11 @@ export interface Cost {
   effective: number;
 }
 
-export interface OwnCall {
-  readonly role: string;
-  readonly effective: number;
-  /** A message sent in the range claims it. */
-  readonly claimed: boolean;
-}
-
 export interface Claims {
   /** The cost of each message that woke a run which was read, by message id (none claimed: no entry). */
   readonly byMessage: ReadonlyMap<number, Cost>;
   /** Messages whose stored cost counted calls, though none of its receiver's is in its span: unknown, not zero. */
   readonly lost: ReadonlySet<number>;
-  /** The calls of the query's range, project and programme (not its provider, thread or braids: no caller passes them), each said whether a message claims it. */
-  readonly own: readonly OwnCall[];
 }
 
 interface CallRow extends CallTokens {
@@ -117,8 +108,6 @@ interface CallRow extends CallTokens {
   readonly thread: string | null;
   readonly session: string | null;
   readonly model: string | null;
-  readonly role: string | null;
-  readonly project: string | null;
 }
 
 interface Span {
@@ -158,14 +147,12 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
   }
   const rows = db
     .prepare(
-      `SELECT c.at, c.thread, c.session, c.model, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, t.role, COALESCE(t.project, c.project) AS project
-       FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE c.at >= ? AND c.at < ? ORDER BY c.at`,
+      "SELECT at, thread, session, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM calls WHERE at >= ? AND at < ? ORDER BY at",
     )
     .all(since, last) as unknown as CallRow[];
   const priceOf = priceIndex(loadPrices(db));
   const byMessage = new Map<number, Cost>();
   const times = new Map<string, { at: number; session: string | null }[]>();
-  const own: OwnCall[] = [];
   // Per thread, in time order: the messages sent so far whose run may still cover a call, the newest on top.
   const open = new Map<string, { next: number; stack: Span[] }>();
   for (const c of rows) {
@@ -198,9 +185,6 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
       cost.effective += effective;
       byMessage.set(claim.id, cost);
     }
-    if (c.at < until && (q.project === undefined || c.project === q.project) && (q.programme === undefined || threads.programmeOf(key) === q.programme)) {
-      own.push({ role: c.role ?? "unknown", effective, claimed: claim !== undefined && claim.at >= since });
-    }
   }
   const lost = new Set<number>();
   for (const m of messages) {
@@ -224,5 +208,5 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
       }
     }
   }
-  return { byMessage, lost, own };
+  return { byMessage, lost };
 }

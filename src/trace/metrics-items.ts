@@ -101,6 +101,9 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
   return { spent, without };
 }
 
+/** The items whose PR merged in the range: the merged strands of every figure per merged strand. */
+export const mergedInRange = (q: Ctx["q"], items: readonly ItemFact[]): ItemFact[] => items.filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
+
 /** Cost per merged strand by tier: every call tied to a strand (worker, reviewer and researcher threads; coordinators and PMs are tied to the braid, not split) of the strands merged in the range. A strand not merged is not counted. */
 export function costPerMergedStrand(ctx: Ctx): Metric {
   const name = "cost-per-strand";
@@ -110,7 +113,7 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
   if (ctx.items === null) {
     return { name, title, how, columns: [], rows: [], note: ctx.itemsNote, ...warnings };
   }
-  const merged = ctx.items.filter((i) => i.merged !== null && Date.parse(i.merged) >= ctx.q.since.getTime() && Date.parse(i.merged) < ctx.q.until.getTime());
+  const merged = mergedInRange(ctx.q, ctx.items);
   if (merged.length === 0) {
     return { name, title, how, columns: [], rows: [], note: `no strand merged in this range (of ${ctx.items.length} items with a launch or PR record)`, ...warnings };
   }

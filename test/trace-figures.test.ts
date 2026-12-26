@@ -7,8 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { load } from "./support/start-fixtures.ts";
 
-// The figures of 0201/B on fixture databases: the coordination ratio's one definition, usage by role on the page, the usage a
-// message's run covers (each call once) and the runs of agents on another computer. Every database is temporary; the real
+// The figures of 0201/B and 0201/I on fixture databases: the coordination ratio's one definition, usage by role on the page, the
+// usage a message's run covers (each call once), messages per merged strand and the runs of agents on another computer. Every database is temporary; the real
 // ~/.braid and T3 are never read. Prices: the seeded Sonnet weights (input 1).
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
 const { statsCommand } = (await load("../../dist/commands/stats.js")) as { statsCommand(args: string[], deps?: object): { stdout: string } };
@@ -102,11 +102,9 @@ test("each call counts once, under the newest message sent before it whose run c
   message(f.db, "pm", 100_000, 101_000);
   const c = metric("communication", ctx(f.db));
   assert.deepEqual([rowOf(c, "coordinator -> pm")["calls"], rowOf(c, "coordinator -> pm")["effective"]], [3, 100 + 200 + 800], "no call twice: at most what the receiver used");
-  const share = rowOf(metric("reacting", ctx(f.db)), "pm");
-  assert.deepEqual([share["woken"], share["own"], share["share"]], [1100, 3100, 1100 / 3100]);
-  // A message sent before the range is not one of the range's: a call it covers is in the usage, not in the wake cost.
-  const later = rowOf(metric("reacting", { ...ctx(f.db), q: { since: new Date(T0 + 95_000), until } }), "pm");
-  assert.deepEqual([later["woken"], later["own"]], [0, 2400]);
+  // A message sent before the range is not one of the range's: a call it covers is in no wake cost of the range.
+  const later = rowOf(metric("communication", { ...ctx(f.db), q: { since: new Date(T0 + 95_000), until } }), "coordinator -> pm");
+  assert.deepEqual([later["messages"], later["effective"]], [1, null], "the covering run is an earlier message's");
 });
 
 test("a thread with two rows is one thread with one programme", () => {
@@ -116,10 +114,8 @@ test("a thread with two rows is one thread with one programme", () => {
     [{ thread: "claude:abc", input: 1000, at: 1_000, session: "abc" }, { thread: "mcp:one", input: 500, at: 2_000 }, { thread: "claude:abc", input: 3000, at: 50_000, session: "abc" }],
   );
   message(f.db, "mcp:one", 0, 10_000, "coordinator");
-  const share = rowOf(metric("reacting", ctx(f.db, { programme: "prog-a" })), "coordinator");
-  assert.deepEqual([share["woken"], share["own"], share["messages"]], [1500, 4500, 1]);
   assert.equal(rowOf(metric("communication", ctx(f.db, { programme: "prog-a" })), "coordinator -> coordinator")["effective"], 1500);
-  assert.equal(metric("reacting", ctx(f.db, { programme: "prog-b" })).rows.length, 0, "none of it is prog-b's");
+  assert.equal(metric("communication", ctx(f.db, { programme: "prog-b" })).rows.length, 0, "none of it is prog-b's");
 });
 
 test("a receiver row without the session that ran is joined with T3's sessions, for messages already stored too", async () => {
@@ -150,8 +146,60 @@ test("a receiver row without the session that ran is joined with T3's sessions, 
   const row = metric("communication", ctx(f.db)).rows.find((r) => r.key === "coordinator -> coordinator")!;
   assert.deepEqual([row.values["messages"], row.values["calls"], row.values["effective"], row.values["perMessage"]], [3, 2, 300, 150]);
   assert.match(row.note ?? "", /known for 2 of 3/);
-  assert.equal(rowOf(metric("reacting", ctx(f.db)), "coordinator")["share"], 1);
   assert.deepEqual(f.db.prepare("SELECT thread, sessions FROM threads WHERE thread NOT LIKE 't3:thread:gone' ORDER BY thread").all().map((r) => ({ ...r })), before, "threads.sessions, which decides ties, is left as it is");
+});
+
+/** A merged (or not) strand of `programme`, as the item records give it. */
+const strand = (id: string, programme: string | null, merged: string | null = "2026-12-05T12:00:00") => ({ id, project: "braid", programme, tier: null, launched: null, prOpened: null, merged });
+const STRANDS = [strand("0001/A", "prog-a"), strand("0001/B", "prog-a"), strand("0002/A", "prog-b"), strand("0001/C", "prog-a", null), strand("0001/D", "prog-a", "2026-12-01T12:00:00")];
+
+function paperworkFixture(): ReturnType<typeof fixture> {
+  // The PM's own programme is prog-b: a message counts for its coordinator's.
+  const f = fixture(
+    [{ thread: "pm", role: "pm", programme: "prog-b" }, { thread: "co-a", role: "coordinator", programme: "prog-a" }, { thread: "co-b", role: "coordinator", programme: "prog-b" }, { thread: "w", role: "worker" }],
+    [{ thread: "co-a", input: 1 }],
+  );
+  const role: Record<string, string> = { pm: "pm", "co-a": "coordinator", "co-b": "coordinator", w: "worker" };
+  const put = f.db.prepare("INSERT INTO messages (at, project, sender_thread, sender_role, receiver_thread, receiver_role, channel, kind, length) VALUES (?, 'braid', ?, ?, ?, ?, ?, 'ask', 1)");
+  const send = (from: string, to: string, channel = "t3") => put.run(T0, from, role[from]!, to, role[to]!, channel);
+  send("pm", "co-a");
+  send("co-a", "pm");
+  send("co-a", "co-b"); // between coordinators
+  send("co-a", "w"); // to a worker
+  send("co-a", "pm", "request"); // a board question ...
+  send("co-a", "pm"); // ... whose message is stored too
+  send("pm", "co-b"); // another programme's
+  return f;
+}
+
+test("messages between the PM and the coordinators per merged strand: each T3 message once, by the coordinator's programme", () => {
+  const f = paperworkFixture();
+  const rows = (extra: object = {}) => metric("paperwork", { ...ctx(f.db, extra), items: STRANDS }).rows.map((r) => [r.key, r.values["messages"], r.values["strands"], r.values["perStrand"]]);
+  assert.deepEqual(rows(), [["all", 4, 3, 4 / 3], ["prog-a", 3, 2, 1.5], ["prog-b", 1, 1, 1]]);
+  assert.deepEqual(rows({ programme: "prog-a" }), [["all", 3, 2, 1.5]]);
+  assert.deepEqual(rows({ programme: "prog-b" }), [["all", 1, 1, 1]]);
+  assert.deepEqual(rows({ project: "other" }), [["all", 0, 0, null]]);
+  // No merged strand in the range: no figure, with the reason, the messages still said.
+  const none = metric("paperwork", { ...ctx(f.db, { programme: "prog-a" }), items: [STRANDS[3]] }).rows[0]!;
+  assert.deepEqual([none.values["messages"], none.values["strands"], none.values["perStrand"]], [3, 0, null]);
+  assert.match(none.note ?? "", /^no data: no strand merged/);
+
+  const printed = JSON.parse(statsCommand(["--metric", "paperwork", "--since", "7d", "--programme", "prog-a", "--json"], { ...deps(f), items: { facts: STRANDS } }).stdout) as { how: string; rows: { values: Record<string, number> }[] };
+  // Seven days take the older strand in too.
+  assert.equal(printed.rows[0]!.values["perStrand"], 1);
+  const tile = (items: object[]) => metricsView("prog-a", 7, f.home, NOW, { facts: { items, itemsNote: "" } })["tiles"].find((t: { id: string }) => t.id === "paperwork");
+  assert.equal(tile(STRANDS).value, "1");
+  // The page and braid stats say what is counted in the same words.
+  const words = "messages between the PM and the coordinators sent through T3, not the board's questions and answers; it doesn't judge whether a message was needed";
+  assert.ok(printed.how.startsWith(words));
+  assert.equal(tile(STRANDS).detail, `3 over 3 merged · ${words}`);
+  const empty = tile([]);
+  assert.deepEqual([empty.value, empty.note], ["-", "no strand merged in this range"]);
+});
+
+test("the reacting share is gone: its name is unknown", () => {
+  const f = paperworkFixture();
+  assert.throws(() => statsCommand(["--metric", "reacting", "--since", "1d"], deps(f)), /unknown metric: reacting; the metrics are /);
 });
 
 /** A fixture T3 database with a coordinator's children: `children` are [id, driver, title, startedAt]. */
