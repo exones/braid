@@ -23,6 +23,12 @@
       "at": "2026-12-26T13:12:26.991Z",
       "by": "coordinator",
       "beforeStart": true
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T13:13:13.919Z",
+      "by": "pm",
+      "text": "The PM recommends A: step 1 tries the riskiest part on your own phone first, and nothing of the product is built until you have seen it. Approving starts nothing; you queue it."
     }
   ]
 }
