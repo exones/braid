@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-26T10:09:19.231Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T10:10:29.711Z",
+      "by": "pm",
+      "text": "A. Not now: note it as an idea. The other three requests of 0204 are with the user.",
+      "reason": "Leave agents' questions out of 0204 and note it as an idea, because the user asked for their own clicks and nobody watches an agent wait, instead of changing the command every agent uses before the list has proved itself"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T10:10:29.712Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
