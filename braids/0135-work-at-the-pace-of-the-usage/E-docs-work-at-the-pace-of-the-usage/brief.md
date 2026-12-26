@@ -35,13 +35,17 @@ Expected size: about 200 lines in 8 files.
 
 - Code and skill changes.
 
+## Plan
+
+Read the braid's amendments and the strands' reports, check the claims against the code, bring the docs of BRAID.md `docs` in step, record 0115 as superseded, and report what only code or a skill can change.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are brought up to date as a whole for what 0135 changed
+- [x] Docs from BRAID.md `docs` are brought up to date as a whole for what 0135 changed
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] 0115 reads as superseded by 0135 in its brief and in the roadmap
+- [x] 0115 reads as superseded by 0135 in its brief and in the roadmap
   Proof: the diff of 0115's brief and `docs/roadmap.md`; `braid check` passes.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

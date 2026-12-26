@@ -48,6 +48,10 @@ Needs the user: none
 
 ## Verified
 
+- The worker gate passes: `braid gate` ran `npm run typecheck` (both TypeScript projects) on 2026-12-26 at 16:30 local, exit 0, no errors. It is only the type check and has no test counts.
+- The braids are valid and 0115 reads Dropped: `braid check` printed `braids OK: 194 braids, 444 strands`; `braid view 0115` shows `Status: Dropped`.
+- The statements added to the docs were read against the code: the seed's write (`paceTick`, `src/pace/tick.ts`), the rule (`decide`, `src/pace/places.ts`), a braid's position when sent back (`placeInLine`, `src/pace/order.ts`), the log's lines (`rowText`, `src/commands/pace.ts`), the held card's words (`heldNoteOf`, `src/board/model.ts`).
+
 ## Assumed or not checked
 
 - not checked: tests. None ran on this computer; the gate is the type check only, and CI on this PR (the full suite, as `src/cli.ts` changed) is the proof.
