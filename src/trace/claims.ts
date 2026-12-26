@@ -74,6 +74,7 @@ export interface Cost {
 export interface OwnCall {
   readonly role: string;
   readonly effective: number;
+  /** A message sent in the range claims it. */
   readonly claimed: boolean;
 }
 
@@ -149,7 +150,7 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
       byMessage.set(claim.id, cost);
     }
     if (c.at < until && (q.project === undefined || c.project === q.project) && (q.programme === undefined || threads.programmeOf(key) === q.programme)) {
-      own.push({ role: c.role ?? "unknown", effective, claimed: claim !== undefined });
+      own.push({ role: c.role ?? "unknown", effective, claimed: claim !== undefined && claim.at >= since });
     }
   }
   return { byMessage, own };

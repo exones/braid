@@ -101,7 +101,7 @@ export function communication(ctx: Ctx): Metric {
 export function reactingShare(ctx: Ctx): Metric {
   const name = "reacting";
   const title = "Share of PM and coordinator usage spent reacting to messages";
-  const how = "the role's calls in the range that the run of a message sent before them covers, each counted once, over all its effective usage";
+  const how = "the role's calls in the range that the run of a message sent in the range, before them, covers, each counted once, over all its effective usage";
   const { messages, claims } = wakes(ctx.db, ctx);
   if (messages.length === 0) {
     return { name, title, how, columns: [], rows: [], note: "no messages in this range" };

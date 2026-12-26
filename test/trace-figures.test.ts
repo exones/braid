@@ -104,6 +104,9 @@ test("each call counts once, under the newest message sent before it whose run c
   assert.deepEqual([rowOf(c, "coordinator -> pm")["calls"], rowOf(c, "coordinator -> pm")["effective"]], [3, 100 + 200 + 800], "no call twice: at most what the receiver used");
   const share = rowOf(metric("reacting", ctx(f.db)), "pm");
   assert.deepEqual([share["woken"], share["own"], share["share"]], [1100, 3100, 1100 / 3100]);
+  // A message sent before the range is not one of the range's: a call it covers is in the usage, not in the wake cost.
+  const later = rowOf(metric("reacting", { ...ctx(f.db), q: { since: new Date(T0 + 95_000), until } }), "pm");
+  assert.deepEqual([later["woken"], later["own"]], [0, 2400]);
 });
 
 test("a thread with two rows is one thread with one programme", () => {
