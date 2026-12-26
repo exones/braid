@@ -1,0 +1,26 @@
+{
+  "code": "q-dy4i",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Which working braid goes back to the queue first when there are too few places?",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), strand 0135/K (One order over Working and Queued).\n\n**What this is about:** you asked for ideas on how to choose which working braid goes back to the queue first, to free usage. This is about the time when the pace is turned on; today it only measures.\n\n**What happens today with the pace on:** when more braids work than there are places, no agent is stopped. The first braid that finishes a strand gets no place for its next one and goes back to the queue. So chance picks it, not you.\n\n**The idea: the order in Working decides.** 1 is kept longest, the last number goes back first.\n\n- Nothing is stopped halfway. A braid goes back only when it has finished a strand, with that strand's review and fixes.\n- When a high braid finishes a strand and a lower one is still at work, the high one goes on. The lower one goes back when its own strand is finished.\n- Each lane counts for itself. A braid sent back goes to the front of the queue, so it is the first to continue.\n- Between programmes, the one with the most places in use gives one back first, as the reverse of how free places are given out today.\n\n**Good to know:**\n\n- The order picks who goes back. How much usage is freed depends on the number of places.\n- It can take a little longer until the number at work is down, because a high braid goes on meanwhile.\n\n**How the order comes about:**\n\n- **By start, and you can drag:** the oldest is on top until you move one. Your order is stored in the plan file, so every computer needs the new version first.\n- **By start only:** no new stored data. You can still send a braid back by hand with the button.\n- **As today:** the first to finish a strand goes back; the numbers in Working only show the start order.\n\n**Not advised:** stopping an agent in the middle of its work. It saves little, and what it had read must be paid for again.\n\n**What was checked:** the rule for a launch without a free place, read in the code. The new rule is not built or tried.\n\n**What your answer unblocks:** 0135/K, the page strand 0135/N, then 0135/E (Docs) and the final PR.",
+  "options": [
+    "The last in Working; I can drag",
+    "The last in Working, by start only",
+    "The first to finish, as today"
+  ],
+  "words": "friendly mango",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T10:18:06.774Z",
+      "by": "coordinator"
+    }
+  ]
+}
