@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: go for two small fixes (taps that slip, pr wait), and 0204 first in the line?"
+next: "The user: does 0204 go first in the line (polite-ladder-01ee)? 0207 runs; the tap fix follows its diagnosis"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1473,3 +1473,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 12:17: 0204 (Board clicks are instant and never lost) is Planned: #820 merged into its braid branch. On the Go: 0204/A, then 0204/B; 0204/C needs 0135/K in main. Not in the line yet: the user is asked whether it goes first. The slipping taps are also idea 2026-12-26-dmo2, the same as leftover iv1e; 0204 doesn't fix them.
 - 2026-12-26 12:17: PM decision, windy-monkey-xv0k (0135/K, One order over Working and Queued): A, the key `braid pace set goes-back started|done`, the same setting as on the page; no stop case of the user's (no new stored data, an extra key only). K's worker is building; K (rule, marks, launch) and N (page) stay two strands.
 - 2026-12-26 12:20: the taps slipped again (Chrome, only on the phone): an answer to another project's question about old machines went out as B and is corrected to A there. A read-only diagnosis runs (child thread titled "taps on the phone land one button too low"): cause, smallest fix, a one-minute check for the user. One lead, inferred: the options are about 50 px apart and Chrome's address bar on Android is about 56 px high. The fix itself (iv1e) and the one for `braid pr wait` (3g89) still wait for the user's go, as does 0204's place in the line.
+- 2026-12-26 12:26: the user in chat, "1 a" and "2 clarify": go for both small fixes (raid pr wait now, the slipping taps once the cause is known, no further go needed); 0204's place in the line is explained and asked again (polite-ladder-01ee). 0207 (braid pr wait outlasts a short GitHub failure) runs in the fast lane, from leftover 2026-12-26-3g89. PM decision: exit 2 only after five failed reads in a row, instead of trying until the time limit, because a real outage should reach the PM within minutes. raid ci already goes on after a failed read (read in the code).
