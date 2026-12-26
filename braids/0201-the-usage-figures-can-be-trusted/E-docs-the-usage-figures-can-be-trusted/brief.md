@@ -3,7 +3,7 @@ id: '0201/E'
 title: "Docs: The usage figures can be trusted"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0201/A', '0201/B', '0201/C', '0201/D']
+dependencies: ['0201/A', '0201/B', '0201/C', '0201/D', '0201/F']
 order: 90
 ---
 
@@ -22,6 +22,7 @@ Expected size: about 80 lines in 6 files.
 ## Change
 
 - Bring the docs named in `BRAID.md` up to date for the whole braid: what each figure counts and leaves out, the ratio's definition and the date it changed, how to read it (per week, beside usage by role and per merged strand), `braid trace repair`, points of the weekly allowance over several windows, the weights and their sources.
+- Left from 0201/A: `docs/cli.md` says the trace database has schema version 1; name the present one or none. The way back from the repair's backup also loses the limit snapshots and the pace's decision log written after it (`docs/cli.md` and the text in `src/trace/repair.ts`).
 - Decision rows for what this braid decided, with the old ones marked as replaced and dated lines in `docs/decisions-history.md`.
 
 ## Already decided

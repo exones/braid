@@ -33,7 +33,7 @@ Found while planning, the same kind of fault as 2: the recorded events (holds, C
 
 ## Order
 
-A first: it gives every thread and event its project and programme. Then B, C, D, and E for the docs. B, C and D share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. 0200 (A programme's hold shows on its card, not above the board) and the part of 0135 (Work at the pace of the usage) that changes the trace database (#808, schema 4) are in `main`, checked at 496f810b on 2026-12-26. What 0135 still builds is in `src/pace/`, the queue commands and the lanes, not in `src/trace/`. `web/src/App.tsx`, `docs/board.md` and `docs/decisions.md` are still shared with it, and `docs/board.md` with 0202 (The question stands above its context, #816): whoever reaches `main` second merges `main` first.
+A first: it gives every thread and event its project and programme. Then B, F (the collector's long lock, found in A), C, D, and E for the docs. B, C and D share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. 0200 (A programme's hold shows on its card, not above the board) and the part of 0135 (Work at the pace of the usage) that changes the trace database (#808, schema 4) are in `main`, checked at 496f810b on 2026-12-26. What 0135 still builds is in `src/pace/`, the queue commands and the lanes, not in `src/trace/`. `web/src/App.tsx`, `docs/board.md` and `docs/decisions.md` are still shared with it, and `docs/board.md` with 0202 (The question stands above its context, #816): whoever reaches `main` second merges `main` first.
 
 ## After the merge into `main`
 
