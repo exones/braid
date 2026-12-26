@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: 4 answers, for 0135/K (who goes back to the queue first) and 0204 (plan, stored clicks, push)"
+next: "The user: 3 answers, for 0135/K (who goes back to the queue first) and 0204 (plan and look, push)"
 digest: "11:06 · 0202 done (#816 in main) · 2 running (0135, 0201), both wait for the user · 7 queued · 0204 being planned · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1460,3 +1460,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 11:22: reported from another project: `braid pr wait` ends at the first gh read that times out, so a sprinter lost both its CI waits. Confirmed in the code, noted as leftover 2026-12-26-3g89 with the fix; a candidate for the next fast fix, together with l1bg, hbfz, lwd1, ii1z, ghf7. Offered to the user, not started.
 - 2026-12-26 12:01: the user on windy-zebra-7ypg: "A. Keep the list as a new entry". 0201 (The usage figures can be trusted) goes on: #819 at df946ef0 into the braid branch, then 0201/F (The collector never locks the trace for seconds). It holds its place again (an answer counts as work), so the places may be overbooked for a while; nothing else starts. The pace tick ROOM of 11:40 (forecast 77% from 7.5 h) is not followed: short-window weakness.
 - 2026-12-26 12:01: main at 154ae21d: CI and First run green. The second computer is not updated yet: the performance programme's 0133/A runs a job there that watches free memory, and an install could disturb it. Look again at the 2026-12-27 09:00 check; at the latest before 0135's final install (way: the entry of 2026-12-25 11:40).
+- 2026-12-26 12:02: the user on orange-rocket-gt6v (0204, Board clicks are instant and never lost): "A. Yes, deleted once it is out". Its coordinator has the answer; 0204/A may store the clicks as planned. The plan itself (gentle-bridge-z0r1) and the late push (happy-violin-6md8) are still open.
