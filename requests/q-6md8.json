@@ -1,0 +1,27 @@
+{
+  "code": "q-6md8",
+  "item": "0204",
+  "kind": "decision",
+  "text": "One push to your phone when a click hasn't gone out for ten minutes?",
+  "context": "**What it is.** Project braid, braid 0204 (Board clicks are instant and never lost). When a click can't go out, for example without a network, the board goes on trying and its Outgoing line turns red. You don't see that when the board is closed.\n\n**The question.** May the board send one push to your phone then?\n\n**What the push says.** The project and how many clicks wait, for example \"braid: 2 clicks haven't gone out for 10 minutes\". Never the text of an answer. One push until everything is out again.\n\n**Good to know.** Without any network the push can't go either; it goes when the network is back, if something still waits.\n\n**What your answer unblocks.** A part of 0204/B, the second step.",
+  "options": [
+    "Yes, after ten minutes",
+    "Yes, after an hour",
+    "No push"
+  ],
+  "words": "happy violin",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T10:09:11.416Z",
+      "by": "coordinator"
+    }
+  ]
+}
