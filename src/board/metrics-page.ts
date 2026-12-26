@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { k } from "../commands/stats-format.js";
 import { cell } from "../commands/stats-metrics.js";
-import { ofAllowance, pointsText, shareOf, weeklyAllowanceKept } from "../trace/calibrate.js";
+import { comparable, leftOut, ofAllowance, pointsText, shareOf, sharedPct, weeklyAllowanceKept, type Share } from "../trace/calibrate.js";
 import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
 import { withProgrammes } from "../trace/metrics-items.js";
@@ -18,8 +18,10 @@ export interface Tile {
   /** The figure as `braid stats` prints it, or "-" when the metric has no data (then `note` says why). */
   readonly value: string;
   readonly detail: string;
-  /** The same figure for the compared range, when asked. */
+  /** The same figure for the compared range, when asked; usage with its unit, always the unit of `value`. */
   readonly was: string | null;
+  /** What `was` leaves out, when it does. */
+  readonly wasNote: string | null;
   readonly note: string | null;
 }
 
@@ -81,15 +83,28 @@ function figure(m: Metric, key: string, col: string): { text: string } | { why: 
 /** The five tiles of the Overview for a range, from the same metric functions `braid stats --metric` runs. */
 export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, prev: Query | null): Tile[] {
   const weekly = weeklyAllowanceKept(db);
-  const build = (range: Query): { id: string; label: string; value: string; detail: string; note: string | null }[] => {
-    const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, itemNotes: facts.notes, now };
+  const measure = (range: Query): { total: number; share: Share | null } => {
     const calls = readEffective(db, range).calls;
-    const total = sum(calls.map((c) => c.effective));
-    const share = weekly === null ? null : shareOf(weekly, calls, range);
-    // Points only for calls that count toward the Claude window and could be shared out: anything else is no 0 points of it.
-    const inPoints = share !== null && share.points > 0;
+    return { total: sum(calls.map((c) => c.effective)), share: weekly === null ? null : shareOf(weekly, calls, range) };
+  };
+  const mine = measure(q);
+  const old = prev === null ? null : measure(prev);
+  // Points only for calls that count toward the Claude window and could be shared out: anything else is no 0 points of it. Two ranges
+  // with usage take one unit, by the comparison's rule: effective usage unless both are covered by points.
+  const pair = old === null || old.total === 0 || mine.total === 0 ? null : [mine.share, old.share].flatMap((s) => (s === null ? [] : [s]));
+  const pointsOk = pair === null || comparable(pair);
+  const inPoints = (share: Share | null): Share | null => (share !== null && share.points > 0 && pointsOk ? share : null);
+  /** Why a range that has points is shown in effective usage. */
+  const whyUnits = (): string => {
+    const i = (pair ?? []).findIndex((s) => !comparable([s]));
+    const pct = pair?.[i] === undefined ? null : sharedPct(pair[i]);
+    return `in effective usage to compare: ${pct === null ? "no call" : `only ${pct}% of the usage`} ${i === 0 ? "of this range" : "of the range before"} ${pct === null ? "counts toward the Claude weekly window" : "has points"}`;
+  };
+  const build = (range: Query, { total, share }: { total: number; share: Share | null }): { id: string; label: string; value: string; detail: string; note: string | null }[] => {
+    const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, itemNotes: facts.notes, now };
     const notShared = share === null ? "" : `${share.unshared > 0 ? ` · ${k(share.unshared)} of it not shared out` : ""}${share.unseen > 0 ? ` · ${pointsText(share.unseen)} points gained with no usage seen on this computer` : ""}`;
-    const usageDetail = share !== null && inPoints ? `points ${ofAllowance(share.windows)} · ${k(total)} effective${notShared}` : `${k(total)} effective · ${share !== null && share.counted === 0 ? "no call counts toward the Claude weekly window" : `no points of the weekly allowance to share out${notShared}`}`;
+    const shown = inPoints(share);
+    const usageDetail = share !== null && share.points > 0 && !pointsOk ? `${whyUnits()} · ${pointsText(share.points)} points ${ofAllowance(share.windows)}${notShared}` : shown !== null ? `points ${ofAllowance(shown.windows)} · ${k(total)} effective${notShared}` : `${k(total)} effective · ${share !== null && share.counted === 0 ? "no call counts toward the Claude weekly window" : `no points of the weekly allowance to share out${notShared}`}`;
     const burn = run("burn", ctx);
     const pace = burn.note === null ? burn.rows.find((r) => /^claude/i.test(r.key)) : undefined;
     const elapsed = pace?.values["elapsed"] ?? null;
@@ -106,7 +121,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
-      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null && inPoints ? pointsText(share.points) : k(total), detail: `${usageDetail}${paceText}`, note: null },
+      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : shown !== null ? pointsText(shown.points) : k(total), detail: `${usageDetail}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", ratio, "all", "ratio", `PM + coordinators per unit of all other work${unknown > 0 ? ` · ${k(unknown)} of unknown role on neither side` : ""}`),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),
@@ -115,9 +130,14 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
         : { id: "strand", label: "Per merged strand (own threads)", value: "-", detail: "mean effective usage of a merged strand without coordinator and PM, median by tier", note: strand.note?.replace(/^no data: /, "") ?? "no strand merged in this range" },
     ];
   };
-  const now_ = build(q);
-  const before = prev === null ? null : build(prev);
-  return now_.map((t, i) => ({ ...t, was: before === null ? null : (before[i]?.value ?? null) }));
+  const now_ = build(q, mine);
+  if (prev === null || old === null) {
+    return now_.map((t) => ({ ...t, was: null, wasNote: null }));
+  }
+  const before = build(prev, old);
+  const was = inPoints(old.share);
+  const usage = was !== null ? { was: `${pointsText(was.points)} points`, left: leftOut(was) } : { was: old.total === 0 ? "-" : `${k(old.total)} effective`, left: "" };
+  return now_.map((t, i) => (t.id === "usage" ? { ...t, was: usage.was, wasNote: usage.left === "" ? null : `leaves out ${usage.left}` } : { ...t, was: before[i]?.value ?? null, wasNote: null }));
 }
 
 /** The user's marks and the recorded changes of a range, for the chart's markers. */

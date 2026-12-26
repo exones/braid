@@ -8,7 +8,8 @@ The weekly share used one factor over all history, so past days showed what they
 - **Windows.** A later reset time (by more than 5 minutes: the stored one jitters by 1.4 s) or a fall of more than 1 point starts a window at 0. A fall of 1 changes nothing.
 - **What can't be shared out is said:** points gained with no usage seen, and usage before the first snapshot or after a window's newest change. With no points the figure is in effective units.
 - **Label.** The tile reads "148.9, points of the weekly allowance, over 3 windows".
-- **Comparison.** Usage per day is in points when both periods have some, else in effective usage on both sides. Usage per strand is always in effective usage.
+- **Comparison.** Two ranges (the tile with "Compare with", and `braid stats compare`) are in points only when at least 90% of the counted usage of both has some, else both are in effective usage and the reason is said. The tile's figure before has its unit and names what its points leave out: "101.0 points, leaves out 2.0% of its usage, which could not be shared out". Usage per strand is always in effective usage.
+- **A renamed Claude instance.** The snapshots were read from the instance with the oldest one, so usage after a rename would have had no points. Now the one in use longest counts, and before its first snapshot the one used then. The real snapshots name a single instance, so no figure changes.
 - **Prices.** Schema 5 adds the brief's seven rows, for new and existing databases; the four old rows stay. Both sources were read again on 2026-12-26 and agree with the table ([sources.md](sources.md), S1 for the prices, S2 for the dates).
 
 ## Figures on a corrected copy
@@ -37,7 +38,17 @@ Usage per role, M effective units, old weights and new:
 | This project, old | 116 | 344 | 406 | 158 | 93 | 17 | 23 | 0 | 1157 | 0.660 |
 | This project, new | 93 | 290 | 335 | 131 | 86 | 17 | 23 | 0 | 975 | 0.648 |
 
-**X's ratio falls by 0.053, as the study expected (0.72 to 0.67), but from 0.775.** The start is not a matter of weights. Two PM sessions of another programme of that project (24.4M), whose titles name that programme, are filed under X after the repair, and about 46M of work that the study counted for X has no programme, about its fast lanes in no plan (it put them at 40M). With both put right the old weights give the study's 0.72.
+**X's ratio falls by 0.053, as the study expected (0.72 to 0.67), but from 0.775.** The start is not a matter of weights. Matched thread by thread, at the old weights:
+
+| Step | PM and coordinator, M | Work, M | Ratio |
+|---|---|---|---|
+| As stored after the repair | 840.824 | 1084.468 | 0.7753 |
+| Without two PM sessions of programme Y of the same project (19.686M and 4.730M) | 816.408 | 1084.468 | 0.7528 |
+| With 27 fast-lane threads that have no programme (47.940M, eight braids) | 816.408 | 1132.407 | **0.7209** |
+
+- The two sessions' titles and first messages name Y. Before the repair they carried this project's programme. The repair gives them X, because `planTies` (`src/trace/tie.ts`) looks up the braid number the collector took from the session's text, one on X's plan, before the PM's thread id, session and title. 0201/J changes that order.
+- X's plan log names all eight braids, no other plan of the project does, and the study's own rule, rerun on the copy, counts the same 27 threads and gives 0.7209 too.
+- Unexplained: the study's 22M of checker usage against 23.9M here, about 0.001 of the ratio.
 
 ## Time of the uncached page view
 
@@ -57,12 +68,14 @@ No median is higher; the ranges overlap, so no gain is claimed.
 - `window` in `braid stats --window --json` now holds provider, window, snapshots, windows and unseen; the factor, its spread and the stretch counts are gone, since the brief ends the one factor. Rows and totals gain `points`, the total `unshared`. `usageUnit` and `unit` in the comparison's `--json` say points.
 - Only the Claude weekly window is computed: nothing read the other windows' calibration.
 - The first snapshot starts the count, also when its reset time tells when the week began: the brief leaves usage before it out.
+- Points in a comparison only from 90% covered on: on the real data the ranges are 95% or more covered, or 76% or less, and a day without points has no figure, which turned verdicts into "can't decide" (log, 2026-12-26).
 - After an extra reset, points already there at the first reading belong to the time since the reading before it.
 - An exact model name beats a family row, so a family row someone adds later doesn't change the named models.
 
 ## Pictures (made-up data)
 
-- Two weeks, compared: [desktop](pictures/overview-desktop.png), [phone](pictures/overview-phone.png)
+- 7 days compared, both covered: [desktop](pictures/overview-desktop.png), [phone](pictures/overview-phone.png)
+- 14 days compared, the range before mostly older than the snapshots: [desktop](pictures/partly-covered-desktop.png)
 - One programme, 7 days: [desktop](pictures/programme-desktop.png)
 - Control view: [phone](pictures/control-phone.png)
 
@@ -73,7 +86,6 @@ No median is higher; the ranges overlap, so no gain is claimed.
 
 For later items:
 
-- For the braid's first Completion box (X at 0.72 ± 0.03 at the old weights): the copy gives 0.775, explained above. 0201/A's rules file a PM session under another programme of the same project although its title names its own (24.4M here).
 - A partial drop of more than 1 point without a real reset (a larger allowance in mid-week, say) would count as a window from 0 and add its whole percentage. The brief's rule; the data so far has no such case.
 
 Needs the user: none
@@ -88,11 +100,12 @@ Needs the user: none
 
 ## Verified
 
-- Points: the study's week (52, 74, 21), falls of 1 point as in the real snapshots, extra and regular resets, no reset time, a range cut inside a stretch, unseen points, parts that add up, and the page, `--window` and the comparison against each other: `braid gate -- npm run test -- test/trace-calibrate.test.ts`, pass 11, fail 0.
+- Points: the study's week (52, 74, 21), falls of 1 point as in the real snapshots, extra and regular resets, no reset time, a range cut inside a stretch, unseen points, parts that add up, and the page, `--window` and the comparison against each other: `braid gate -- npm run test -- test/trace-calibrate.test.ts`, pass 14, fail 0. The same file: what `--window` and the comparison's caveats say is left out, a baseline mostly older than the snapshots, a renamed and a second Claude instance.
+- The tile compared: a mostly covered, a partly covered and an uncovered range before, points on one side only, and what this range's own points leave out: `test/metrics-page.test.ts`.
 - Prices and migration: every schema from 1 to 4, opened twice; three processes at once; an own row kept; a failure half way; each model and date: the same command with `test/trace-prices.test.ts`, pass 9, fail 0.
-- The changed suites, one at a time: stats-compare 9, metrics-page 9, trace-metrics 9, stats 11, metrics-speed 17, fail 0 in each.
+- The changed suites, one at a time: stats-compare 9, metrics-page 10, trace-metrics 9, stats 11, metrics-speed 17, fail 0 in each.
 - The migration on the copy: 52 ms; calls, threads, events, messages, limits, cursors, pace_decisions and the old price rows equal by hash before and after. Log 2026-12-26, `Measured:`.
-- The figures on the copy: the same log. The real databases were only read.
+- The figures on the copy, and how much of each range has points: the same log. The real databases were only read.
 - `main` is still at schema 4, looked at before the first commit of the migration and before the last push.
 - Type check (the worker gate): `braid gate`, `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`, exit 0.
 - Links in the changed docs: `node scripts/check-markdown-links.mjs`, none broken.
@@ -100,6 +113,6 @@ Needs the user: none
 ## Assumed or not checked
 
 - assumed: the other suites pass on Windows and Ubuntu; CI runs them.
-- inferred: the 46M of work without a programme are the study's fast lanes; the sizes fit, the threads were not matched one by one.
 - not checked: the release notes before 2026-09-10; no row is that old.
-- not checked: two Claude accounts on one computer. As before, the first one's window is read and all Claude usage counts toward it.
+- not checked on real data: two Claude accounts used at once. The one in use longest is read and all Claude usage counts toward it, as before.
+- not measured again: the page's times above, taken before the review round; the round adds no read of the calls.

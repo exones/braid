@@ -248,3 +248,73 @@ test("the page, braid stats --window and the comparison give the same points", (
   stats(["baseline", "save", "early", "--since", "2026-11-01", "--until", "2026-11-06"]);
   assert.equal((JSON.parse(stats(["compare", "early", "--since", "2026-12-08", "--until", "2026-12-13", "--json"]).stdout) as { usageUnit: string }).usageUnit, "effective usage");
 });
+
+/** A home with one worker's calls and Claude snapshots, by local day of December 2026 and hour. */
+function homeWith(name: string, calls: [day: number, input: number][], limits: [day: number, hour: number, pct: number][]): (args: string[]) => string {
+  const home = join(scratch, name);
+  mkdirSync(home, { recursive: true });
+  const path = join(home, "trace.sqlite");
+  const db = openTrace(path);
+  db.prepare("INSERT INTO threads (thread, project, programme, role, tied, first_seen, last_seen) VALUES ('a', 'web', 'prog-a', 'worker', 'launch', 1, 1)").run();
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, project, model, at, input) VALUES (?, 'claude', 'call', 's', 'a', 'web', ?, ?, ?)");
+  calls.forEach(([d, input], i) => call.run(`c${i}`, MODEL, new Date(2026, 11, d, 10).getTime(), input));
+  const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'Claude_X', 'seven_day', ?, ?)");
+  limits.forEach(([d, h, pct]) => lim.run(new Date(2026, 11, d, h).getTime(), pct, new Date(2026, 11, 30).getTime()));
+  db.close();
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  return (args) => statsCommand(args, { home, now: new Date(2026, 11, 20, 12), items: { facts: [] } }).stdout;
+}
+
+test("braid stats --window says what could not be shared out, and nothing when all was", () => {
+  const range = ["--window", "--since", "2026-12-01", "--until", "2026-12-07"];
+  // The 1st is before the first snapshot; the 3rd gained 2 points with no usage.
+  const some = homeWith("said", [[1, 5000], [2, 95_000]], [[2, 9, 10], [2, 11, 14], [3, 11, 16]])(range);
+  assert.match(some, /^4\.00 points of the weekly allowance: /m);
+  assert.match(some, /^Not shared out: 2\.00 points gained while no usage was seen on this computer; 5\.0k of the usage above, from before the first snapshot or after a window's newest change\.$/m);
+  assert.doesNotMatch(homeWith("whole", [[2, 95_000]], [[2, 9, 10], [2, 11, 14]])(range), /Not shared out/);
+});
+
+test("the comparison is in points only when both periods are covered, and its caveat says what they leave out or why not", () => {
+  type Result = { usageUnit: string; caveats: string[]; metrics: { id: string; verdict: string; before: { n: number } }[] };
+  const compared = (name: string, first: number, uncovered = 100): Result => {
+    // Usage halves from the 8th on. Snapshots cover every day from `first`; the 1st used `uncovered`.
+    const days = Array.from({ length: 14 }, (_, i) => i + 1);
+    const run = homeWith(name, days.map((d) => [d, d === 1 ? uncovered : d < 8 ? 1000 : 500]), days.filter((d) => d >= first).flatMap((d): [number, number, number][] => [[d, 9, 2 * d], [d, 11, 2 * d + (d < 8 ? 2 : 1)]]));
+    run(["baseline", "save", "b", "--since", "2026-12-01", "--until", "2026-12-07"]);
+    return JSON.parse(run(["compare", "b", "--since", "2026-12-08", "--until", "2026-12-14", "--json"])) as Result;
+  };
+  const usage = (r: Result) => r.metrics.find((m) => m.id === "usage") as Result["metrics"][number];
+  // One small day of the baseline is before the first snapshot: points, and the caveat says how much they leave out.
+  const small = compared("small", 2);
+  assert.equal(small.usageUnit, "points of the weekly allowance");
+  assert.ok(small.caveats.some((c) => c.startsWith("the baseline's points leave out 1.6% of its usage, which could not be shared out")), small.caveats.join(" | "));
+  assert.equal(usage(small).before.n, 6);
+  // Most of the baseline is before it: in points 2 days would have a figure ("can't decide"); effective usage has all 7 and decides.
+  const most = compared("most", 6, 1000);
+  assert.equal(most.usageUnit, "effective usage");
+  assert.ok(most.caveats.includes("usage per day is in effective usage, not in points of the weekly allowance: 28% of the baseline's usage has points, and both periods need 90%"), most.caveats.join(" | "));
+  assert.equal(usage(most).before.n, 7);
+  assert.equal(usage(most).verdict, "better");
+});
+
+test("a Claude instance that was renamed or taken over: its snapshots count until the next one's, and no point comes from the change", () => {
+  const db = openTrace(join(scratch, "rename.sqlite"));
+  open.push(db);
+  const lim = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, ?, 'seven_day', ?, ?)");
+  const put = (provider: string, points: Point[]) => points.forEach((p) => lim.run(p.at, provider, p.usedPct, p.resetsAt));
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, model, at, input) VALUES (?, 'claude', 'call', ?, ?, 100)");
+  for (let h = 0; h < 80; h++) {
+    call.run(`h${h}`, MODEL, START + h * HOUR + 30 * MIN);
+  }
+  const cuts = () => { const a = cal.weeklyAllowance(db) as Allowance; return [a.provider, a.snapshots, a.stretches.map((s) => [(s.from - START) / HOUR, (s.to - START) / HOUR, s.window, s.points, s.used])]; };
+  put("Claude_Old", readings([10, 12]));
+  // Renamed: the same reset time, so the same window; 12 to 40 across the gap is no gain.
+  put("Claude_New", readings([40, 41], RESET, START + 50 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_New", 4, [[0, 1, 0, 2, 100], [50, 51, 0, 1, 100]]]);
+  // A third one with another reset time (another account) is another window.
+  put("Claude_Third", readings([70, 73], RESET + 3 * DAY, START + 78 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_Third", 6, [[0, 1, 0, 2, 100], [50, 51, 0, 1, 100], [78, 79, 1, 3, 100]]]);
+  // Two in use at once: the one in use longest counts, whichever was read last, and the other adds nothing.
+  put("Claude_Old", readings([20, 25], RESET, START + 78.5 * HOUR));
+  assert.deepEqual(cuts(), ["Claude_Old", 4, [[0, 1, 0, 2, 100], [1, 78.5, 0, 8, 7800], [78.5, 79.5, 0, 5, 100]].map((x) => x)]);
+});

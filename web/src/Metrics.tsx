@@ -91,7 +91,7 @@ function Tiles({ view }: { view: MetricsPageView }) {
           <div className="l">{t.label}</div>
           <div className="v">{t.value}</div>
           <div className="d">{t.detail}</div>
-          {t.was !== null && <div className="d">before: <b>{t.was}</b></div>}
+          {t.was !== null && <div className="d">before: <b>{t.was}</b>{t.wasNote !== null && <>, {t.wasNote}</>}</div>}
           {t.note !== null && <div className="d" role="note">no data: {t.note}</div>}
         </div>
       ))}

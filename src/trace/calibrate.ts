@@ -53,6 +53,10 @@ export interface Share {
 const WEEK_MS = 7 * 86_400_000;
 /** `resetsAt` jitters by a second or two between snapshots; a later window is days later. */
 const RESET_JITTER_MS = 300_000;
+/** A provider instance whose newest snapshot is within a day of the newest one of all is still in use. */
+const IN_USE_MS = 86_400_000;
+/** Two ranges are compared in points only when at least this part of each one's counted usage has points (see `comparable`). */
+export const MIN_SHARED = 0.9;
 
 /** The stretches of a weekly window from its snapshots and the usage that counts toward it; both lists in any order. */
 export function stretchesOf(points: readonly Point[], usage: readonly Usage[]): Stretch[] {
@@ -156,22 +160,65 @@ export function shareOf(a: Allowance, calls: readonly (Usage & { readonly model:
   return { points, counted, unshared, ...gainedIn(a, range.since, range.until) };
 }
 
+/**
+ * Whether ranges can be compared in points: each has some, and at least MIN_SHARED of its usage could be shared out. Else the part
+ * without points would read as less usage, and its days would have no figure though effective usage gives one.
+ */
+export const comparable = (shares: readonly Share[]): boolean => shares.every((s) => s.points > 0 && s.unshared <= (1 - MIN_SHARED) * s.counted);
+
+/** The part of a range's counted usage that has points, as a whole percentage rounded down; null when no call counts toward the window. */
+export const sharedPct = (s: Share): number | null => (s.counted === 0 ? null : Math.floor(100 * (1 - s.unshared / s.counted)));
+
+/** What a range's points leave out, in words; "" for nothing. */
+export const leftOut = (s: Share): string =>
+  [...(s.unshared > 0 ? [`${((100 * s.unshared) / s.counted).toFixed(1)}% of its usage, which could not be shared out`] : []), ...(s.unseen > 0 ? [`${pointsText(s.unseen)} points gained with no usage seen`] : [])].join(" and ");
+
 /** "of the weekly allowance", with the number of windows when there is more than one: then more than 100 points explain themselves. */
 export const ofAllowance = (windows: number): string => `of the weekly allowance${windows > 1 ? `, over ${windows} windows` : ""}`;
 
 export const pointsText = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
 
-/** The Claude weekly window with its stretches (`seven_day` first, else any weekly-looking window), or null with no snapshot of one. */
+/** The Claude provider instances' snapshots of the weekly window (`seven_day`, else a weekly-looking one), each with its first and newest time. */
+function instancesOf(db: DatabaseSync): { provider: string; window: string; first: number; last: number }[] {
+  const all = (db.prepare("SELECT provider, window, MIN(at) AS first, MAX(at) AS last FROM limits WHERE used_pct IS NOT NULL GROUP BY provider, window ORDER BY first").all() as unknown as { provider: string; window: string; first: number; last: number }[]).filter((w) => w.provider.toLowerCase().includes("claude"));
+  const window = (all.find((w) => w.window === "seven_day") ?? all.find((w) => /seven_day$|week/i.test(w.window)))?.window;
+  return all.filter((w) => w.window === window);
+}
+
+/**
+ * The Claude weekly window with its stretches, or null with no snapshot of one. Of several provider instances the one in use longest
+ * counts; the time before its first snapshot is read from the instance used then (it was renamed, or another took over), each cut
+ * into stretches by itself, so no point is gained by going from one to the other.
+ */
 export function weeklyAllowance(db: DatabaseSync): Allowance | null {
-  const claude = (db.prepare("SELECT provider, window FROM limits WHERE used_pct IS NOT NULL GROUP BY provider, window ORDER BY MIN(at)").all() as unknown as { provider: string; window: string }[]).filter((w) => w.provider.toLowerCase().includes("claude"));
-  const w = claude.find((c) => c.window === "seven_day") ?? claude.find((c) => /seven_day$|week/i.test(c.window));
-  if (w === undefined) {
+  const all = instancesOf(db);
+  const newest = Math.max(...all.map((w) => w.last));
+  const main = all.find((w) => w.last >= newest - IN_USE_MS);
+  if (main === undefined) {
     return null;
   }
-  const points = db.prepare("SELECT at, used_pct AS usedPct, resets_at AS resetsAt FROM limits WHERE provider = ? AND window = ? AND used_pct IS NOT NULL ORDER BY at").all(w.provider, w.window) as unknown as Point[];
+  const read = db.prepare("SELECT at, used_pct AS usedPct, resets_at AS resetsAt FROM limits WHERE provider = ? AND window = ? AND used_pct IS NOT NULL AND at < ? ORDER BY at");
   // Usage before the first snapshot or after the last is in no stretch.
-  const usage = readUsage(db, new Date((points[0] as Point).at), new Date((points[points.length - 1] as Point).at + 1));
-  return { provider: w.provider, window: w.window, snapshots: points.length, stretches: stretchesOf(points, usage.filter((c) => countsFor(w.provider, w.window, c.model))) };
+  const usage = readUsage(db, new Date(Math.min(...all.map((w) => w.first))), new Date(main.last + 1)).filter((c) => countsFor(main.provider, main.window, c.model));
+  let points = read.all(main.provider, main.window, main.last + 1) as unknown as Point[];
+  let snapshots = points.length;
+  let stretches = stretchesOf(points, usage);
+  for (const w of all.filter((o) => o !== main).sort((a, b) => b.last - a.last)) {
+    const start = points[0] as Point;
+    const older = read.all(w.provider, w.window, start.at) as unknown as Point[];
+    const end = older[older.length - 1];
+    if (end === undefined) {
+      continue;
+    }
+    const before = stretchesOf(older, usage);
+    // The same reset time goes on in the same window: the instance was renamed.
+    const same = end.resetsAt !== null && start.resetsAt !== null && Math.abs(end.resetsAt - start.resetsAt) <= RESET_JITTER_MS;
+    const shift = (before[before.length - 1]?.window ?? 0) + (same ? 0 : 1);
+    stretches = [...before, ...stretches.map((s) => ({ ...s, window: s.window + shift }))];
+    snapshots += older.length;
+    points = older;
+  }
+  return { provider: main.provider, window: main.window, snapshots, stretches };
 }
 
 let kept: { readonly key: string; readonly value: Allowance | null } | null = null;

@@ -256,3 +256,57 @@ test("the usage tile gives points of the Claude window only for calls that count
   assert.notEqual(cursor.value, "-");
   assert.match(cursor.detail, /no call counts toward the Claude weekly window/);
 });
+
+test("the usage tile's figure before has its unit and says what it leaves out; two units are never set side by side", () => {
+  const f = fixture("tile-before");
+  const db = openTrace(f.path);
+  // Now: 2026-11-29 to 12-05; before: 11-22 to 11-28. The Claude calls of the fixture are all in the first.
+  const reset = Date.parse("2026-12-20T00:00:00");
+  const limit = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', ?, ?)");
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, project, model, at, input) VALUES (?, 'claude', 'call', 's', 't-w', 'braid', 'claude-sonnet-5-5', ?, ?)");
+  const at = (text: string) => Date.parse(`2026-11-${text}:00`);
+  type Usage = { value: string; detail: string; was: string; wasNote: string | null };
+  const usage = (): Usage => page.metricsView("prog-a", 7, f.home, NOW, { facts: FACTS, compare: true }).tiles.find((t: { id: string }) => t.id === "usage");
+  limit.run(at("24T09:00"), 10, reset);
+  limit.run(at("24T11:00"), 13, reset);
+  limit.run(at("25T11:00"), 15, reset); // 2 points with no usage seen
+  limit.run(T0 - MIN, 15, reset);
+  limit.run(T0 + 2 * 3_600_000, 19, reset);
+  assert.deepEqual([usage().value, usage().was, usage().wasNote], ["4.00", "-", null], "no usage before: nothing to compare, and nothing left out of it");
+
+  // Mostly covered: 95 of 100 units lie between two changes.
+  call.run("in", at("24T10:00"), 95_000);
+  call.run("early", at("23T10:00"), 5_000);
+  const most = usage();
+  assert.equal(most.value, "4.00");
+  assert.match(most.detail, /^points of the weekly allowance · /);
+  assert.equal(most.was, "3.00 points");
+  assert.equal(most.wasNote, "leaves out 5.0% of its usage, which could not be shared out and 2.00 points gained with no usage seen");
+
+  // Partly covered (95 of 215): effective usage on both sides, and the detail says why and keeps the points.
+  call.run("earlier", at("22T10:00"), 115_000);
+  const part = usage();
+  assert.equal(part.was, "215k effective");
+  assert.equal(part.wasNote, null);
+  assert.notEqual(part.value, "4.00");
+  assert.match(part.detail, /^in effective usage to compare: only 44% of the usage of the range before has points · 4\.00 points of the weekly allowance · /);
+  assert.equal(page.metricsView("prog-a", 7, f.home, NOW, { facts: FACTS }).tiles[0].value, "4.00", "with nothing to compare the points stay");
+
+  // Only this range has points, then only the range before.
+  db.prepare("DELETE FROM limits WHERE at < ?").run(T0 - MIN);
+  assert.equal(usage().was, "215k effective");
+  assert.match(usage().detail, /only 0% of the usage of the range before has points/);
+  db.prepare("DELETE FROM limits").run();
+  limit.run(at("22T09:00"), 1, reset);
+  limit.run(at("24T11:00"), 9, reset);
+  assert.equal(usage().was, "215k effective");
+  assert.match(usage().detail, /no points of the weekly allowance to share out · .* of it not shared out/);
+  // The range on show says what its own points leave out.
+  db.prepare("DELETE FROM limits").run();
+  limit.run(T0 + 85 * MIN, 1, reset);
+  limit.run(T0 + 2 * 3_600_000, 2, reset);
+  limit.run(T0 + 3 * 3_600_000, 3, reset);
+  db.close();
+  const alone = page.metricsView("prog-a", 7, f.home, NOW, { facts: FACTS }).tiles[0] as Usage;
+  assert.match(alone.detail, /^points of the weekly allowance · .* effective · .* of it not shared out · 1\.00 points gained with no usage seen on this computer/);
+});

@@ -9,7 +9,7 @@
 //     beyond the baseline's own spread (its max minus min) and beyond THRESHOLD of the baseline's median; the direction says which;
 //   - anything else is "can't decide": the change is inside the day-to-day noise.
 import type { DatabaseSync } from "node:sqlite";
-import { pointsText, shareOf, weeklyAllowance, type Allowance } from "./calibrate.js";
+import { comparable, leftOut, MIN_SHARED, shareOf, sharedPct, weeklyAllowance, type Allowance } from "./calibrate.js";
 import { pushTo } from "./group.js";
 import type { Baseline } from "./baselines.js";
 import { coordinationOf, isCold, median, type ItemFact } from "./metrics.js";
@@ -68,7 +68,7 @@ export interface Comparison {
   readonly unlike: readonly string[];
   /** Things to know that do not stop a verdict (weekday mix, overlap, days with no calls). */
   readonly caveats: readonly string[];
-  /** What usage per day is in: points of the weekly allowance when both periods have some, else effective usage. */
+  /** What usage per day is in: points of the weekly allowance when most of both periods' usage has some (`comparable`), else effective usage. */
   readonly usageUnit: "points of the weekly allowance" | "effective usage";
   readonly metrics: readonly MetricVerdict[];
 }
@@ -229,13 +229,17 @@ export function compare(input: CompareInput): Comparison {
   };
   const old = read(bSince, bUntil, before);
   const now = read(input.since, input.until, after);
-  // Points only when both periods have some: a side in effective units would not be like for like.
+  // Points only when both periods are covered: a side in effective units, or with days that have no points, would not be like for like.
   const allowance = weeklyAllowance(db);
   const shares = allowance === null ? [] : [old, now].map((r) => shareOf(allowance, r.calls, r.q));
-  const weekly = shares.length > 0 && shares.every((s) => s.points > 0) ? allowance : null;
+  const weekly = shares.length > 0 && comparable(shares) ? allowance : null;
   shares.forEach((s, i) => {
-    if (weekly !== null && (s.unshared > 0 || s.unseen > 0)) {
-      caveats.push(`${i === 0 ? "the baseline" : "the later period"}'s points leave out ${[...(s.unshared > 0 ? [`${((100 * s.unshared) / s.counted).toFixed(1)}% of its usage, which could not be shared out`] : []), ...(s.unseen > 0 ? [`${pointsText(s.unseen)} points gained with no usage seen`] : [])].join(" and ")}`);
+    const side = i === 0 ? "the baseline" : "the later period";
+    const left = leftOut(s);
+    if (weekly !== null && left !== "") {
+      caveats.push(`${side}'s points leave out ${left}`);
+    } else if (weekly === null && s.counted > 0 && !comparable([s])) {
+      caveats.push(`usage per day is in effective usage, not in points of the weekly allowance: ${sharedPct(s)}% of ${side}'s usage has points, and both periods need ${MIN_SHARED * 100}%`);
     }
   });
   const mk = (since: Date, until: Date, r: { q: Query; calls: EffectiveCall[] }): { days: string[]; series: Map<string, Series> } => ({ days: daysOf(since, until), series: seriesFor(db, r.q, r.calls, input.items, input.itemsNote, weekly) });
