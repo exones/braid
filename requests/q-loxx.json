@@ -1,0 +1,23 @@
+{
+  "code": "q-loxx",
+  "item": "0208",
+  "kind": "review",
+  "text": "review PR #824 at 4cab1b3",
+  "context": "**Where:** braid (the CLI and its board), programme \"Autonomous dev machine\", fast-lane story 0208 (A slipped tap on the phone can be taken back). PR #824 goes into main.\n\n**What this is about:** on the phone, taps sometimes landed one option too low and the wrong answer went out at once. With this PR a tapped option, Dismiss or Acknowledge waits 5 seconds on the phone. The card shows what will go out, with a large Take back button. On a wide screen a click still sends at once.\n\n**How it behaves:**\n- If the page is hidden or closed during the 5 seconds, the answer goes out at once.\n- If the request was answered or withdrawn elsewhere, nothing is sent and the card says why.\n- A tap is ignored when the buttons moved by themselves just before it.\n- Each tap on the phone writes one line of names and numbers to the board's own log, so the next slip can show its cause. It holds no question or answer text.\n\n**What was checked:**\n- An independent review found one blocking fault: CI skipped 3 of the new tests. It is fixed, and the re-check found nothing blocking.\n- CI is green on Windows and Ubuntu at 4cab1b31. The optional macOS \"first run\" check is red because GitHub had no macOS machine for it.\n- In a computer's browser at two phone sizes, taps 56 and 76 px below the middle of Take back still took the answer back.\n\n**Not checked:** a real phone, and hiding the page by locking it or switching apps. The cause of the shifted taps is still unknown; this PR makes a slip harmless and records it.\n\n**Size:** about 370 lines of code and 270 of tests before the review fixes, against an estimate of 170 and 170. It is still one PR with the agreed scope.\n\n**What your answer unblocks:** the merge finishes 0208. Strand B of 0204 (Board clicks are instant and never lost) builds on it.",
+  "words": "hungry kitten",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A2bf974a9-ff95-48ea-8c30-700fd975ee6f%3Adelegate-task%3Af94e2052-0fc5-4320-b4c2-cc10367e8d42",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:824",
+  "pr": 824,
+  "head": "4cab1b31df9cf541ab1a4f596dee5fca69188612",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:39:20.331Z",
+      "by": "coordinator"
+    }
+  ]
+}
