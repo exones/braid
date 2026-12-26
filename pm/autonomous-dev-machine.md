@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: 0201/B stored list (windy-zebra-7ypg), order in Working for 0135/K, merge 0202 (#816)"
+next: "The user: 0201/B stored list (windy-zebra-7ypg), order in Working for 0135/K. 0204 is being planned"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -108,7 +108,7 @@ rows:
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | done
   - P97 | 0201 | The usage figures can be trusted | running
-  - P98 | 0202 | The question stands above its context, easy to read | running
+  - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
@@ -1448,3 +1448,6 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 06:45: the xva-mc-performance PM takes its agent place back: 0133/A starts now instead of 13:00, the test machine is free. Counted by hand on both computers: 4 of 4 places in use (0201/B's review, two of sfil-v5, one of XVA), so nothing of ours has to stop; no reply sent (none asked). We start no further braid until a place frees.
 - 2026-12-26 07:03: PM mistake: spicy-dolphin-srti (0201/B, a new receiver_sessions entry in the trace database's meta table) answered A by the PM at 07:01, but it is a stop case data, always the user's. Corrected at 07:03: the coordinator is told to treat it as not answered and not to merge #819 (still open then, CI running); asked to the user as windy-zebra-7ypg, recommendation A. Lesson: read the request's stop case and the preset before answering, not in the same command.
 - 2026-12-26 09:00: daily pacing check: 30% used, +14 in 24 h; forecast from the last 24 hours 99% (94 to 104), while method 2 said 83 and braid's own 61 to 64: both look back over too short a time and take a night or a day for the whole. No change today (method 2 is 2 days old this evening), caps stay, 4 places. Planned for 2026-12-27, method 3: forecast from the last 24 hours, one more place only when all were in use. For 0135: its own forecast (11 h window) has the same weakness.
+- 2026-12-26 11:00: the user merged P98 · 0202 (The question stands above its context, easy to read) from the board: #816 at 40b95ef1, merge commit 154ae21d. Not checked live. Main's CI on it still runs. Install here started; afterwards the news on the context layout goes to the running coordinators and PMs.
+- 2026-12-26 11:05: coordinator launched to plan P100 · 0204 (Board clicks are instant and never lost): thread mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282, with the measured waits (snooze 8.5 s, answer 3.7 s), leftover 4n63, and stored data, security and the page's look for the user. It only plans; "fewer messages" trial text included.
+- 2026-12-26 09:10: pace tick ROOM (forecast 73% from 5.5 h) not followed: it has the short-window weakness; the last 24 hours say 99%.
