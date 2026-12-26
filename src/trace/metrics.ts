@@ -59,6 +59,8 @@ export interface Ctx {
   readonly itemsNote: string;
   readonly itemNotes?: readonly string[] | undefined;
   readonly now: Date;
+  /** The reader shows only a metric's row for everything, so one that has rows per group besides may leave them out. */
+  readonly totalOnly?: boolean;
 }
 
 export const TTL_5M_MS = 5 * 60_000;

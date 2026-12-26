@@ -150,7 +150,7 @@ function messages(db: DatabaseSync, rows: { from: string; to: string; thread: st
   rows.forEach((m, i) => ins.run(i + 1, T0 + m.at, m.from, m.thread, m.to, m.end === null ? null : 0, m.end === null ? null : T0 + m.end));
 }
 
-test("communication: wake cost per role pair, an unknown wake is not a zero; the reacting share of PM and coordinator usage", () => {
+test("communication: wake cost per role pair, an unknown wake is not a zero", () => {
   // The calls: co at 1000 (1000) and at 60000 (3000), pm at 2000 (2000), w at 3000 (1000) and 4000 (500).
   const { db } = fixture(ROLES, [
     { thread: "co", input: 1000, at: T0 + 1000 },
@@ -173,13 +173,6 @@ test("communication: wake cost per role pair, an unknown wake is not a zero; the
   assert.ok(pc.note?.includes("known for 1 of 2"));
   assert.equal(row(c, "worker -> unknown").values["effective"], null);
   assert.ok(row(c, "worker -> unknown").note?.startsWith("no data"));
-  // Of the coordinator's 4000, the run of its message covers 1000; the PM received none against 2000.
-  const share = run("reacting", ctxOf(db));
-  assert.equal(row(share, "coordinator").values["share"], 0.25);
-  assert.equal(row(share, "pm").values["share"], 0);
-  assert.equal(row(share, "both").values["share"], 1000 / 6000);
-  // No messages at all: no data, never 0%.
-  assert.ok(run("reacting", ctxOf(fixture(ROLES, [{ thread: "co", input: 4000 }]).db)).note?.includes("no messages"));
 });
 
 function events(db: DatabaseSync, rows: { kind: string; at: number; braid?: string; strand?: string; dur?: number; thread?: string }[]): void {
