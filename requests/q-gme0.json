@@ -1,0 +1,23 @@
+{
+  "code": "q-gme0",
+  "item": "0210",
+  "kind": "review",
+  "text": "review PR #825 at 47becac",
+  "context": "**Where:** the braid project, 0210 (The Windows tests run on three machines at once), a fast-lane fix. PR #825 into `main`.\n\n**What this is about:** the Windows check on a pull request took 41 to 71 minutes. The Windows tests now run on three GitHub machines at once. The check `verify (windows-latest)` keeps its name: it runs a third of the tests itself, then waits up to 15 minutes for the other two parts and is red unless both passed.\n\n**What was checked:**\n- Two full runs: green 25.7 and 23.7 minutes after the push.\n- The same tests as before: 245 test files, none twice, and 3190 tests, as on Ubuntu.\n- With one test broken on purpose in part 2, the check went red. That test is out again.\n- A change to `braids/` only still passes in under a minute.\n- Independent review of the final code: nothing blocking. CI is green.\n\n**Known limits:**\n- If someone re-runs only part 2 or 3 after everything was green, and that part then fails, the check stays green. The docs say to re-run all jobs instead.\n- If a part is still unfinished 15 minutes after part 1 is done, the check goes red with no test failed. \"Re-run failed jobs\", once the parts have passed, should cure it; this was not tried.\n\n**What your answer unblocks:** the merge. Pull requests that take up this change then wait about 25 minutes for Windows, going by the two runs measured.",
+  "words": "brown helmet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A34f707eb-df8f-46f0-a474-a0109d6fa98d%3Adelegate-task%3Apm-0210-sprinter-1",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:825",
+  "pr": 825,
+  "head": "47becac5c1829737bfb59795472618858fb04417",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T14:21:16.656Z",
+      "by": "coordinator"
+    }
+  ]
+}
