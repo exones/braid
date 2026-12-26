@@ -131,7 +131,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -930,7 +930,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:45Z: P0 is 0068; the PM approved its plan.
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
-Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that hand-off) and continue from its Next.
 - 2026-12-16: PM resumed in its own thread (9b3a8157) from hand-off 2026-12-16T1030Z-after-0162 after a context reset; board matches it: 0168/B waits on muddy-robot-o1i4 (keys), 0169 plan lucky-candle-1rck with the user, queue empty. Row P71 set to running (0168 Working on the board).
 - 2026-12-16: the user: lucky-candle-1rck C (brief shown in chat), then friendly-lantern-xakl A: 0169's plan approved; it waits for the user's queue. On muddy-robot-o1i4 the user asked what to do (has a consumer Google AI subscription); PM explained the keys in chat.
 - 2026-12-16: the user: "Queue one sixty nine": 0169 queued, taken (slot free, limits ok: Claude weekly 12% left, holds at 10%) and started; its coordinator launches the Sonnet worker.
@@ -1452,3 +1452,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 11:05: coordinator launched to plan P100 · 0204 (Board clicks are instant and never lost): thread mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282, with the measured waits (snooze 8.5 s, answer 3.7 s), leftover 4n63, and stored data, security and the page's look for the user. It only plans; "fewer messages" trial text included.
 - 2026-12-26 09:10: pace tick ROOM (forecast 73% from 5.5 h) not followed: it has the short-window weakness; the last 24 hours say 99%.
 - 2026-12-26 11:03: braid 154ae21d (0202) installed here, board back on its port. Context-layout news sent to the sfil-v5 and xva-mc-performance PMs, who pass it on; 0135 and 0201 are idle and get it with the user's next answer; 0204's coordinator started during the install and learns it from the command's refusal. Second computer still at ad039cb6: nothing runs there; update it once main's CI is green, at the latest before 0135's final PR is installed.
+- 2026-12-26 11:04: hand-off 2026-12-26T1004Z-limit.md written at the board's request (thread past 3,000 items); the board starts the fresh session.
