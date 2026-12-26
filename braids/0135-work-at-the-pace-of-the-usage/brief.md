@@ -51,6 +51,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/N | The page of one order over Working and Queued (new 2026-12-26): the setting in the usage panel, Working by programme and sorted by the rule, the marks, "N at work, M waiting", held braids dimmed in Queued; the pictures are approved | story, M, ui | K |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
 | 0135/O | Skill text: a braid that goes back waits too (new 2026-12-26, clever-button-wx16): one sentence of the braid skill; before the final PR | task, L | K |
+| 0135/P | A refused braid waits for a place, no go and refusal in turn (new 2026-12-26, from the review of the final PR): the take, the board and the launch agree on what needs a place | task, M | K |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
 
