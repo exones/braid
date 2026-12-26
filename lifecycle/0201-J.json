@@ -6,6 +6,20 @@
       "at": "2026-12-26T20:11:46.672Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/J-a-pm-session-keeps-the-programme-its"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T21:05:06.530Z",
+      "head": "eecd4795243c09306bda346f1653cebade19714a",
+      "review": "https://github.com/exones/braid/pull/837#issuecomment-8102822006",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T21:05:09.020Z",
+      "pr": 837,
+      "merge": "1d7dd25a0cafca280d3c7a3f512992afd781ec66",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
