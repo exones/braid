@@ -63,7 +63,7 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
   Proof: a test with a value of the wrong shape; it fails on the code before.
 - [x] An event written during a collect is stored
   Proof: a test with a writer beside a collect over enough messages to fail on the code before.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
