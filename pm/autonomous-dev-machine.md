@@ -114,7 +114,6 @@ rows:
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
 queue:
-  - 0201 2026-12-25T15:40:48.826Z
   - 0101 2026-12-24T15:20:50.521Z
   - 0193 2026-12-24T07:37:37.710Z
   - 0190 2026-12-24T03:17:41.373Z
