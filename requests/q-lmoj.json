@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-26T11:51:36.811Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:55:16.870Z",
+      "by": "user",
+      "text": "B. Second button"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:55:16.870Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
