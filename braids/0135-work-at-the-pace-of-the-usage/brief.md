@@ -212,7 +212,7 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
   Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
 - [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
   Proof: 0135/J's verified section; the PM's live check.
-- [ ] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it
+- [x] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it
   Proof: 0135/K's gate and count tests, 0135/N's board tests and screenshots; at Finish, the rule changed on the user's board and Working sorted by it.
 - [x] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
