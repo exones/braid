@@ -1,0 +1,28 @@
+{
+  "code": "q-xegb",
+  "item": "0209",
+  "kind": "plan",
+  "text": "Approve the plan: braid as an app on your phone, tried on your phone first",
+  "context": "**Where:** braid itself, programme \"autonomous dev machine\", braid 0209 (braid on the phone as an app: a notification opens its question).\n\n**What you get:** braid as an app on your Android phone: an icon, full screen, questions first, the whole board behind them. A notification opens exactly its question. No native app.\n\n**The steps, and what you can try after each**\n1. **Try it on your phone (0209/A).** The mockups are installed as an app, with made-up questions and real test pushes. You look at the design, and leave the phone lying still for two stretches and a night, so we see whether pushes arrive then. Nothing is built before you approve this.\n2. **The board over https (0209/B).** Today's board as an installed app; each question gets its own address.\n3. **braid's own pushes (0209/C).** Real ones, beside ntfy, for a trial week.\n4. **The new phone layout (0209/D)**, as you approved it, then the docs (0209/E).\n\n**What you agree to by approving**\n- **A public name.** An app needs https, and its certificate puts this computer's Tailscale name on a public list for ever: the name only, no access. It is very likely there already, because another app here uses https.\n- **Google.** Android pushes go through Google. It sees when and how big, never the text. Installing tells it the app's address.\n- **A change to your November choice** (no Board button on pushes). That was to keep the board's address out of ntfy. ntfy stays as it is; only braid's own encrypted pushes open the board.\n- **ntfy stays on** until you turn it off, after seeing the week's numbers.\n\n**The one real choice: answering on the notification itself.** For simple questions with two options, with a few seconds to take it back. Merges, plans and sensitive questions always open the app. The catch: it works while the phone is locked, so anyone holding it could answer such a question. I recommend it, since only simple questions get the buttons.\n\n**The main risk:** Android may hold pushes back while the phone lies still, unless Chrome's battery setting is \"Unrestricted\". Step 1 measures that on your phone. If pushes are late even then, you decide again before anything is built.\n\n**What was checked:** the code on `main`, and the documentation and source of Tailscale, Chrome and Android. Nothing was tried on a phone yet.\n\n**What your answer unblocks:** the plan is stored; the work starts later, when the PM gives the go.",
+  "options": [
+    "Approve all of it",
+    "Approve, no answer buttons",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "proud mango",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:12:26.991Z",
+      "by": "coordinator",
+      "beforeStart": true
+    }
+  ]
+}
