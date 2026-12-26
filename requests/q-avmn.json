@@ -22,6 +22,24 @@
       "at": "2026-12-26T13:31:42.506Z",
       "by": "pm",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T13:45:33.953Z",
+      "by": "user",
+      "text": "A. Right after 0204, before 0205 (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T13:45:33.953Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T13:45:33.953Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
