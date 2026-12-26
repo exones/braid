@@ -110,7 +110,7 @@ rows:
   - P97 | 0201 | The usage figures can be trusted | running
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
-  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
+  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | planned
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
 queue:
@@ -1470,3 +1470,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 12:15: the user on noisy-lantern-m34n (0135/K, the setting): "C. Change something", without words; perhaps a slip on the phone again (iv1e). Asked in chat what they mean; the coordinator waits and builds nothing.
 - 2026-12-26 12:16: the user corrected noisy-lantern-m34n in chat: "Noisy lantern B", build two, my order later (recorded as a changed answer). 0135/K and 0135/N are built now with the rules started first (default) and closest to done; "My order" becomes an idea. Stored: the rule and the mark, in the computer's own pace file. Places by hand: 0201/F, one of the release programme (0052/C), one of the performance programme (0133/A); 0135/K takes the fourth. 0204's planning PR is #820, in CI.
 - 2026-12-26 12:16: the user on the slipping taps (2026-12-26-iv1e): "When I click I systematically click on the button below while I clearly click on the on above". So the likely cause in iv1e (the page moves at the wrong moment) doesn't fit: it is a fixed offset, each time one button too low. Read in the code, not tried on a phone: the Questions tab on a phone is a plain scrolling page with no own touch handling, no shifted layer and no zoom, so nothing there explains an offset; the browser on the phone may draw the page and take the touch at different heights. Asked the user for the phone, the browser and whether other buttons and sites do it too. For the fix's brief: Take back must be big and stand alone, because the same offset would miss it as well.
+- 2026-12-26 12:17: 0204 (Board clicks are instant and never lost) is Planned: #820 merged into its braid branch. On the Go: 0204/A, then 0204/B; 0204/C needs 0135/K in main. Not in the line yet: the user is asked whether it goes first. The slipping taps are also idea 2026-12-26-dmo2, the same as leftover iv1e; 0204 doesn't fix them.
