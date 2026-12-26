@@ -42,6 +42,10 @@ A pull request waits much less for its Windows check, because the Windows tests 
 
 - Making tests faster, or fewer; Ubuntu; the `first run` and `node floor` workflows.
 
+## Plan
+
+No job gets `needs:`. A matrix dimension `part` gives Windows on 26 three jobs: part 1 keeps the name `verify (windows-latest)`, runs the docs gate, typecheck, build, Pester, shard 1 and the package proof, then reads the other two parts' jobs of this run attempt and waits at most 15 minutes (`scripts/Wait-WindowsParts.ps1`). `Verify.ps1 -Full -Part i/n` is one machine's share; `Test-Node.ps1` does the `--test-shard` split itself, prints the files and fails on none. Round 1: split, draft PR, check the name is reported within 5 minutes. Round 2: red proof, fast-path proof, second full run, report.md.
+
 ## Completion
 
 - [ ] Every test that ran on Windows before still runs, exactly once
