@@ -46,13 +46,18 @@ Each needs a test: the title and the text name different programmes; the title n
 
 ## Completion
 
-- [ ] The title wins over a braid number from the text, for the collect and the repair
+- [x] The title wins over a braid number from the text, for the collect and the repair
   Proof: a test with a title and a braid number of different programmes, through both; it fails before the change and passes after. The tests of the failure modes pass.
-- [ ] The repair moves exactly the two known sessions differently, and nothing else
+- [x] The repair moves exactly the two known sessions differently, and nothing else
   Proof: two equal copies of the real database, one repaired by the present build and one by the changed one, all rows of `threads`, `calls` and `events` compared: exactly the two PM sessions of the log's entry differ in their programme, with events of theirs named one by one, and both stand in the table that `braid trace repair` prints without `--write`. One changed value is caught by the comparison. If any other thread moves, stop and report it.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `planTies`: for a PM thread whose title names exactly one programme of its own project, the first pass doesn't take the braid number; a name inside a longer one is not a name of its own. Test through collect and repair, red before.
+2. Repair two copies of one `VACUUM INTO` snapshot, one with the build of eebe7a15 and one with the change; compare all rows of `threads`, `calls` and `events`.
