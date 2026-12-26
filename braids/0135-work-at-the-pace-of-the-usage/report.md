@@ -29,7 +29,7 @@ For later items, before `braid pace on`:
 - 2026-12-26-u3qq: after a change of the rule for who goes back, the old marks stand until the next count, up to 23 seconds.
 - 2026-12-26-gash, -ayoi, -9xrk, -xed1: four rare cases of the take, the board and the launch, named by 0135/P.
 
-For later items, any time: 2026-12-26-mw46 (the command line's word "place" for a position in the line), 2026-12-26-28c4 (a table in the workflow skill names one of the two refusals), 2026-12-25-zqi0 (nobody is told of a free place when a braid is in no line), 2026-12-26-w793 (the rule's radio button); idea 2026-12-26-ay93 (an order in Working the user drags).
+For later items, any time: 2026-12-26-mw46 (the command line's word "place" for a position in the line), 2026-12-26-28c4 (a table in the workflow skill names one of the two refusals), 2026-12-25-zqi0 (nobody is told of a free place when a braid is in no line), 2026-12-26-w793 (the rule's radio button), 2026-12-26-baxm (a refused `braid queue --take <n>` says "stays in the line" for a braid in no line); idea 2026-12-26-ay93 (an order in Working the user drags).
 Needs the user: the merge into `main` (skill files change).
 
 ## Impact
@@ -45,14 +45,29 @@ Needs the user: the merge into `main` (skill files change).
 
 - Every strand's PR was reviewed without a blocking finding left, and both `verify` checks were green on its merged head: the log's `merged` entries.
 - One threshold for every project: `braid limits` in three projects on the user's computer, 2026-12-26, prints the same line, session and weekly at 2% left.
-- An old reading is refreshed by braid itself: `braid pace log`, 2026-12-25 21:13Z to 2026-12-26 16:17Z, has 96 requests to T3, every one answered; in the night from 22:25Z to 07:55Z about every half hour, within 5 seconds. Braid asks only when the last reading is older than 15 minutes. The box asks for a live check with T3 left unused for an hour; this log is taken instead. Not separated out: the PM's own script asked T3 every half hour in the same night. The token appears nowhere: 0135/C's tests.
+- An old reading is refreshed by braid itself: `braid pace log`, 2026-12-25 21:56Z to 2026-12-26 16:17Z, has 93 requests to T3, every one answered; in the night from 22:25Z to 07:55Z about every half hour, within 5 seconds. Braid asks only when the last reading is older than 15 minutes. The box asks for a live check with T3 left unused for an hour; this log is taken instead. Not separated out: the PM's own script asked T3 every half hour in the same night. The token appears nowhere: 0135/C's tests.
 - The speed, the forecast and the panel: the PM's live checks of #808 at 6b20884d and 0ab70397 (worked out again by hand). On 2026-12-26 `braid pace` reads 36% used, 0.49 to 0.51% an hour, 90 to 92% at the reset, 4 places, and names what takes them.
 - The skills and the docs: the reviews of #815, #830 and #832 compared their quotes and statements with the code.
-- Waiting and going back, with the mode `on`: the PM's live check of this PR at cbc1029a, on a temporary home. A new story and a new strand got exit 4 and stood in the line; a reviewer and a relaunch went ahead; a held braid was refused by the launch, skipped by the take and not offered by the board; a freed place went to the next braid. 7 at work with 4 and with 5 places marked exactly 3 and 2, under both rules, changed on the board's page. That board was a temporary one with this PR's code, not the user's own, which can't run it before the merge. The check also reproduced the go and refusal in turn, fixed since by 0135/P; the fixed part is checked again.
+- Waiting and going back, with the mode `on`: the PM's live check of this PR at cbc1029a, on a temporary home. A new story and a new strand got exit 4 and stood in the line; a reviewer and a relaunch went ahead; a held braid was refused by the launch, skipped by the take and not offered by the board; a freed place went to the next braid. 7 at work with 4 and with 5 places marked exactly 3 and 2, under both rules, changed on the board's page. That board was a temporary one with this PR's code, not the user's own, which can't run it before the merge. It sorted Working by the rule after each change. The check also reproduced the go and refusal in turn, fixed since by 0135/P.
+- The fix, by the PM's second live check at 72e13d31, on a temporary home: with no place free the launch and both takes refuse the braid and the board sends nothing; once a place is free the PM gets one message, the take gives the braid and its launch goes ahead. A relaunch of its running strand goes ahead from the line at three positions, the line unchanged. A held braid stays held, and in `shadow` nothing waits.
+- The used percent beside T3's own panel: on 2026-12-26 at 19:49Z the user read 61% left there for Claude's week, and `braid pace` said 39% used 16 seconds later. T3 shows what is left, braid what is used.
 - Every start held back is in the decision log, and the board says why the line waits: 0135/J's log and board tests, in the green CI of #810.
+- The number of places follows the forecast rule: `braid pace log` from 2026-12-25 21:13Z to 2026-12-26 21:15Z beside the PM's hand log of the same time. Braid changed the number once, and by the rule: at 19:43Z from 4 to 3, when the whole range (96 to 97% at the reset) was above the aim of 95%. Every difference:
+
+  | Time (UTC) | Braid | By hand | Why they differ |
+  | --- | --- | --- | --- |
+  | 21:13 to 23:10 | 4 | 2 | Braid's first number is what is at work at that moment (6), at most 4. |
+  | 23:10 to 03:10 | 4 | 3 | The same; by hand one more at a forecast of 70%. Braid's speed was not known until about 02:10. |
+  | 03:10 to 14:10 | 4 | 4 | No difference; by hand one more at 59%. Braid's forecast (28 to 84%) had room too, but 4 is the maximum. |
+  | 14:10 to 19:43 | 4 | 3 | By hand 106%, measured over the 11 hours since its own last change. Braid measured from 21:13, the quiet night included, and said 89 to 90%, then 90 to 94%. |
+  | 19:43 to 21:15 | 3 | 3 | No difference. |
+
+  So the rule corrected itself once it had 22 and a half hours, five and a half hours after the hand log. After each change it measures anew and the same can happen again: leftover 2026-12-26-5ud9, to be decided before `braid pace on`.
 
 ## Assumed or not checked
 
-- not checked: a real board with the mode `on`. The tests cover it.
-- not checked yet: the used percent beside T3's own usage panel, which needs a browser sign-in; the user is asked to read it. T3's cache file says the same percent, but braid reads that file, so it proves nothing.
-- not checked yet: 24 hours of the decision log beside the PM's hand log. The new count wrote its first number on 2026-12-25 at 21:13Z.
+- not checked: the mode `on` with a real T3 and GitHub; both live checks used a temporary home.
+- not run live, only tested: the next strand of a braid marked to go back, refused at its launch.
+- not run live: a braid in the line with only its final PR left; a story in the line with an open PR, taken and launched; two programmes or two provider accounts.
+- not checked: whether the week from 2026-12-31 to 2027-01-07 ends close to 95% with the pace on; that is the judgement the user set, after this PR.
+- not seen in those 24 hours: the rule giving one place more. It stood at its maximum of 4 the whole time it had room; 0135/C's rule tests cover it.
