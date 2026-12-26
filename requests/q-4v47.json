@@ -38,6 +38,19 @@
       "at": "2026-12-26T11:37:03.261Z",
       "by": "board",
       "text": "answer sent to the asking thread"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:38:42.043Z",
+      "by": "user",
+      "text": "Discard my answer. Slipped again"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:38:42.043Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
