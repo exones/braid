@@ -26,6 +26,7 @@ import { limitsHere } from "../braids/machine-limits.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, landed, loadPauses, oweGo, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { titleRepoName } from "../braids/title.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { holdsNow, lateGo, latePmGo, reread, sendOwed, type Read, type Sender } from "./released.js";
@@ -517,7 +518,7 @@ ${c.pause.provider ?? ""}`;
       const claimed: Held[] = wanted.flatMap((x) => claimPauses(x.at.project.root, x.records).map((pause) => ({ at: x.at, pause })));
       for (const h of claimed) {
         // A board pause is a state change the CLI wrapper never sees (0132/D).
-        recordEventRow(() => ({ at: Date.now(), kind: "pause", braid: h.pause.braid, actorThread: null, exitCode: 0 }));
+        recordEventRow(() => ({ at: Date.now(), kind: "pause", project: titleRepoName(h.at.project.root), braid: h.pause.braid, actorThread: null, exitCode: 0 }));
       }
       const first = wanted.find((x) => claimed.some((h) => h.at === x.at));
       if (first === undefined || claimed.length === 0) {

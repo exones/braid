@@ -53,23 +53,32 @@ Each needs a test: two projects with the same braid number; the database locked 
 
 ## Completion
 
-- [ ] Two projects that share a braid number each keep their own programme, and a thread that matches no project has none
+- [x] Two projects that share a braid number each keep their own programme, and a thread that matches no project has none
   Proof: a test with two repositories and equal numbers, run from each checkout; it fails on today's code.
-- [ ] A launch during a lock ends up in the trace with its programme after the next collect, once
+- [x] A launch during a lock ends up in the trace with its programme after the next collect, once
   Proof: a test that locks the database, launches, unlocks and collects twice.
-- [ ] Threads titled before their braid stood in a plan get their programme later, also in a project other than the collector's
+- [x] Threads titled before their braid stood in a plan get their programme later, also in a project other than the collector's
   Proof: a test for each.
-- [ ] Events filtered by programme hold that programme's holds, asks and CI waits
+- [x] Events filtered by programme hold that programme's holds, asks and CI waits
   Proof: a test, and the counts before and after on the copy.
-- [ ] `braid trace repair` is right on a copy of the real database
+- [x] `braid trace repair` is right on a copy of the real database
   Proof: readiness first (the copy's row counts equal the original's at the time of the copy). Then the table before and after for the study's seven days against its hand count, which the launch message names: the wrongly filed usage (332M) goes to 0, the usage with no programme (462M in the other project) falls under 5% of that project's usage, and the sum over all programmes and "none" stays the same to the unit. The threads left over are listed by kind with why. It fails if any thread loses a tag its own project's plan gives it.
-- [ ] The backup opens, holds the same rows as before the correction, and the way back is tried once on the copy
+- [x] The backup opens, holds the same rows as before the correction, and the way back is tried once on the copy
   Proof: the counts and the commands in report.md.
-- [ ] A collect starts no more `git` processes than point 7 allows
+- [x] A collect starts no more `git` processes than point 7 allows
   Proof: the counts in a test with a stand-in for `git`, three projects, one of them with ten plans.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/trace/plans.ts` (new): the plans of every listed project, by repository name; each `pm/*` branch reduced to a digest kept in `meta` by commit, so an unmoved project costs one `git for-each-ref`, whatever threads are still open.
+2. `src/trace/tie.ts` (new): `planTies` decides project and programme of every thread and event without writing; `writeTies` writes it. The collector fills what is empty, the repair also corrects. A project hash becomes a name through T3's project folder (thread or session id), else the transcript folder's name.
+3. `src/trace/record.ts`: a launch or title record that can't be written goes to `<database>.kept.jsonl`; the next collect writes it first, once.
+4. `src/trace/repair.ts` (new) and `braid trace repair [--write]`: dry run on a read-only connection; backup, then one transaction.
+5. `untagged` in `computeStats` and the Metrics view, added up in SQL so the page stays as fast.
+6. Tests in `test/trace-programmes.test.ts`; the trial on a copy; docs.

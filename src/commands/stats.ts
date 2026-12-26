@@ -32,11 +32,16 @@ function when(text: string, now: Date, end = false): Date | null {
 /** The last day a period covers: its end is exclusive, so a period ending at a midnight ends the day before. */
 const lastDay = (until: string): string => day(new Date(Date.parse(until) - 1).toISOString());
 
+/** How much of the range has no programme, for every view: a programme's figures leave it out. */
+const untaggedLine = (u: Stats["untagged"]): string =>
+  `No programme: ${k(u.effective)} of the range's ${k(u.of)} (${u.of === 0 ? "0" : ((100 * u.effective) / u.of).toFixed(1)}%), in no programme's figures`;
+
 export function renderStats(s: Stats): string {
   const head = [s.by, "calls", "effective", "share"];
   const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`]);
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%"]);
   const lines = [`Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}: tokens weighted by price ratios (Sonnet uncached input = 1), the price in force at each call`, table(head, rows)];
+  lines.push(untaggedLine(s.untagged));
   if (s.unpriced.length > 0) {
     lines.push(`Unpriced, counted at the default weights: ${s.unpriced.map((u) => `${u.model} (${u.calls} calls)`).join(", ")}`);
   }
@@ -62,6 +67,7 @@ export function renderWindow(s: Stats, cal: Calibration | null, windowStart: Dat
     `Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
     table(head, rows),
     `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, ${spread ? `quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread)` : `no spread (${cal.stretches} stretch)`}, from ${cal.stretches} ${cal.stretches === 1 ? "stretch" : "stretches"} between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
+    untaggedLine(s.untagged),
     ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
     ...(windowStart !== null && new Date(s.since).getTime() < windowStart.getTime() ? [`The range starts before the current window began (${windowStart.toISOString().slice(0, 16).replace("T", " ")} UTC): one factor, the current window's, is applied to all of it, so the shares can add up to more than the 100% a single window holds. For one window, start at that time.`] : []),
     "",

@@ -1,4 +1,4 @@
-// `braid trace on [--path <p>] [--keep <days>] | off | status | collect [--since <when>]` (0132/A): the opt-in trace
+// `braid trace on [--path <p>] [--keep <days>] | off | status | collect [--since <when>] | repair [--write]` (0132/A): the opt-in trace
 // database. `on` and `off` write `~/.braid/trace.json`; `off` leaves the database in place. `status` and `collect` open the
 // database only when tracing is on.
 import { existsSync } from "node:fs";
@@ -10,7 +10,9 @@ import { collectT3 } from "../trace/collect-t3.js";
 import { findRoot } from "../braids/store.js";
 import { collectMessages } from "../trace/messages.js";
 import { snapshotLimits } from "../trace/snapshots.js";
-import { tieProgrammes } from "../trace/record.js";
+import { keptFile, writeKept } from "../trace/record.js";
+import { repairTrace } from "../trace/repair.js";
+import { tieProgrammes } from "../trace/tie.js";
 import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace, traceFile, traceOn, writeTrace } from "../trace/config.js";
 import { insertEvent } from "../trace/events.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
@@ -18,7 +20,7 @@ import { parseSince } from "../usage/transcripts.js";
 import { UsageError } from "./usage-error.js";
 import { parse, str } from "./args.js";
 
-const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] [--quiet] | mark \"<label>\" [--programme <slug>] [--at <iso>]";
+const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] [--quiet] | repair [--write] | mark \"<label>\" [--programme <slug>] [--at <iso>]";
 export const MARK_MAX = 60;
 
 export interface TraceDeps {
@@ -32,6 +34,9 @@ export interface TraceDeps {
   readonly cwd?: string;
   /** T3's provider caches folder (tests); default `<T3CODE_HOME or ~/.t3>/caches`. */
   readonly caches?: string;
+  /** Test hooks of `repair` (`RepairOptions`). */
+  readonly afterBackup?: (file: string) => void;
+  readonly beforeCommit?: () => void;
 }
 
 export interface TraceOut {
@@ -116,6 +121,21 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
     return ok(`Marked ${iso(at.getTime())}: ${label}
 `);
   }
+  if (sub === "repair") {
+    const { positionals, values } = parse("braid trace repair", rest, { write: { type: "boolean" } });
+    if (positionals.length > 0) {
+      throw new UsageError(USAGE);
+    }
+    const config = readTrace(home);
+    if (config === null || !existsSync(config.path)) {
+      return { stdout: "", stderr: "There is no trace database to repair (braid trace on makes one).\n", code: 1 };
+    }
+    try {
+      return repairTrace(config.path, values.write === true, { home, cwd: deps.cwd ?? process.cwd(), now, t3Path: deps.t3Path, configDir: deps.configDir, afterBackup: deps.afterBackup, beforeCommit: deps.beforeCommit });
+    } catch (error) {
+      return { stdout: "", stderr: `trace repair failed, nothing was corrected: ${error instanceof Error ? error.message : String(error)}\n`, code: 1 };
+    }
+  }
   if (sub === "collect") {
     const { positionals, values } = parse("braid trace collect", rest, { since: { type: "string" }, quiet: { type: "boolean" } });
     if (positionals.length > 0) {
@@ -133,6 +153,8 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
     try {
       const db = openTrace(config.path, now);
       try {
+        // First the launches and titles recorded while the database was locked, so this collect's sessions find them.
+        writeKept(db, config.path, home);
         const r = await collectClaude(db, config, { ...(deps.configDir === undefined ? {} : { configDir: deps.configDir }), now, since });
         // Codex's session files, then T3's turns (which skip what the finer sources above already cover); a source that can't be read is skipped with its reason.
         const codex = collectCodex(db, config, { ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now, since });
@@ -140,8 +162,8 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
         // Limit snapshots (at most every 5 minutes), then the messages between agent threads: after T3, whose calls their woken cost sums. Claude, then Codex, then T3 stays the order.
         const snapshots = snapshotLimits(db, now, deps.caches);
         const messages = collectMessages(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now, since, root: rootOf(deps.cwd ?? process.cwd()) });
-        // Threads the collector only inferred get their programme from the plans of the checkout this runs in (none: unchanged).
-        tieProgrammes(db, deps.cwd ?? process.cwd());
+        // Threads and events without a project or programme get theirs from the plans of every project in braid's list.
+        tieProgrammes(db, deps.cwd ?? process.cwd(), { home, t3Path: deps.t3Path, configDir: deps.configDir });
         const said = (name: string, s: { status: string; reason?: string; added: number; updated: number; covered: number }, what: string) =>
           s.status === "ok" ? `Collected ${name}: ${s.added} ${what} added, ${s.updated} updated${s.covered > 0 ? `, ${s.covered} already counted from finer data` : ""}.
 ` : `Skipped ${name}: ${s.reason ?? "unreadable"}.
@@ -175,13 +197,14 @@ function rootOf(cwd: string): string | null {
 function status(home: string): string {
   const config = readTrace(home);
   const failures = readFailures(home);
+  const kept = config === null || !existsSync(keptFile(config.path)) ? "" : "Launch or title records wait for the next collect to write them.\n";
   const failed = failures.count === 0 ? "Failures: none" : `Failures: ${failures.count}, last ${failures.at ?? "?"}: ${failures.last ?? ""}`;
   if (config === null) {
-    return `Tracing: off (no ${traceFile(home)}; braid trace on turns it on).\n${failed}\n`;
+    return `Tracing: off (no ${traceFile(home)}; braid trace on turns it on).\n${failed}\n${kept}`;
   }
   const lines = [`Tracing: ${config.enabled ? "on" : "off"}. Database ${config.path}, keep ${config.keepDays} days, on since ${config.since}.`];
   if (!config.enabled) {
-    return `${lines.join("\n")}\n${failed}\n`;
+    return `${lines.join("\n")}\n${failed}\n${kept}`;
   }
   try {
     const db = openTrace(config.path);
@@ -215,5 +238,5 @@ function status(home: string): string {
   } catch (error) {
     lines.push(`The database can't be read: ${error instanceof Error ? error.message : String(error)}`);
   }
-  return `${lines.join("\n")}\n${failed}\n`;
+  return `${lines.join("\n")}\n${failed}\n${kept}`;
 }

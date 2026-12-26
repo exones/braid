@@ -241,8 +241,8 @@ export function readEffective(db: DatabaseSync, q: Query): Read {
   return read;
 }
 
-function readEffectiveNow(db: DatabaseSync, q: Query): Read {
-  const priceOf = priceIndex(loadPrices(db));
+/** The conditions of a query on `calls c LEFT JOIN threads t`. */
+function filterOf(q: Query): { where: string; args: (string | number)[] } {
   const where = ["c.at >= ?", "c.at < ?"];
   const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
   if (q.project !== undefined) {
@@ -270,10 +270,63 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
       args.push(q.thread);
     }
   }
+  return { where: where.join(" AND "), args };
+}
+
+/** Effective usage summed by a column of the call's thread (`t.…`) or of the call (`c.…`), added up in the database: no row per call is made. The same prices as `readEffective`. */
+export function usageBy(db: DatabaseSync, column: "t.programme IS NULL" | "c.thread", q: Query): Map<string | number | null, number> {
+  const priceOf = priceIndex(loadPrices(db));
+  const { where, args } = filterOf(q);
+  const rows = db
+    .prepare(
+      `SELECT ${column} AS key, c.model, c.at / 86400000 AS day, SUM(c.input) AS input, SUM(c.cache_read) AS cache_read, SUM(c.cache_write_5m) AS cache_write_5m, SUM(c.cache_write_1h) AS cache_write_1h, SUM(c.output) AS output, SUM(c.reasoning) AS reasoning
+       FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where} GROUP BY 1, 2, 3`,
+    )
+    .all(...args) as unknown as (CallTokens & { key: string | number | null; model: string | null; day: number })[];
+  const out = new Map<string | number | null, number>();
+  for (const r of rows) {
+    out.set(r.key, (out.get(r.key) ?? 0) + effectiveOf(r, priceOf(r.model, r.day * 86_400_000) ?? DEFAULT_PRICE));
+  }
+  return out;
+}
+
+/** How much usage of a range has no programme: a figure for one programme leaves it out, so it is said beside it. */
+export interface Untagged {
+  readonly effective: number;
+  /** All usage of the range, whatever its programme (the project and provider filters still count). */
+  readonly of: number;
+}
+
+/** Kept between the page's requests while the database is unchanged, as `keptReads` is. */
+const keptUntagged = new Map<string, Untagged>();
+
+export function untaggedUsage(db: DatabaseSync, q: Query): Untagged {
+  if (reads !== null) {
+    sharedFingerprint ??= dataFingerprint(db);
+  }
+  const key = reads === null || sharedFingerprint === null || sharedFingerprint === undefined ? null : JSON.stringify([sharedFingerprint, q.since.getTime(), q.until.getTime(), q.project, q.provider, q.thread, q.braids]);
+  const had = key === null ? undefined : keptUntagged.get(key);
+  if (had !== undefined) {
+    return had;
+  }
+  const by = usageBy(db, "t.programme IS NULL", { ...q, programme: undefined });
+  const out = { effective: by.get(1) ?? 0, of: (by.get(1) ?? 0) + (by.get(0) ?? 0) };
+  if (key !== null) {
+    keptUntagged.set(key, out);
+    if (keptUntagged.size > 50) {
+      keptUntagged.delete(keptUntagged.keys().next().value as string);
+    }
+  }
+  return out;
+}
+
+function readEffectiveNow(db: DatabaseSync, q: Query): Read {
+  const priceOf = priceIndex(loadPrices(db));
+  const { where, args } = filterOf(q);
   const rows = db
     .prepare(
       `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, c.context, c.gap_ms, c.granularity, t.role, t.braid, t.strand, t.programme, t.title
-       FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where.join(" AND ")} ORDER BY c.at`,
+       FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where} ORDER BY c.at`,
     )
     .all(...args) as unknown as CallRow[];
   const unpriced = new Map<string, number>();
@@ -373,6 +426,7 @@ export interface Stats {
   readonly effective: number;
   readonly rows: StatRow[];
   readonly unpriced: Read["unpriced"];
+  readonly untagged: Untagged;
   /** With a window filter: the effective usage of the calls that count toward it, in total. */
   readonly counted?: number;
 }
@@ -397,7 +451,7 @@ export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: Ef
   const labels = by === "thread" ? threadLabels([...groups].map(([id, g]) => ({ id, title: g.title ?? null }))) : null;
   const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) }));
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
-  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, ...(counts === undefined ? {} : { counted }) };
+  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), ...(counts === undefined ? {} : { counted }) };
 }
 
 export interface DayByRole {
@@ -418,10 +472,11 @@ export interface MetricsView {
   readonly days: DayByRole[];
   readonly total: number;
   readonly unpriced: Read["unpriced"];
+  readonly untagged: Untagged;
 }
 
 /** Effective usage per local day stacked by role, every day of the range present (a quiet day is 0). */
-export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "roles" | "days" | "total" | "unpriced"> {
+export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "roles" | "days" | "total" | "unpriced" | "untagged"> {
   const read = readEffective(db, q);
   const perDay = new Map<string, Record<string, number>>();
   const totals = new Map<string, number>();
@@ -438,7 +493,7 @@ export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "role
   }
   const roles = [...totals].sort((a, b) => b[1] - a[1]).map(([r]) => r);
   const days = [...perDay].sort((a, b) => a[0].localeCompare(b[0])).map(([day, r]) => ({ day, total: Object.values(r).reduce((s, n) => s + n, 0), roles: r }));
-  return { roles, days, total, unpriced: read.unpriced };
+  return { roles, days, total, unpriced: read.unpriced, untagged: untaggedUsage(db, q) };
 }
 
 /** The programmes any thread names, most recently active first. */

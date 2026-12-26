@@ -111,7 +111,7 @@ test("one stretch has no spread: no interval is computed and none is printed", (
   assert.ok(one.factor !== null);
   assert.equal(one.low, null, "a quartile of one value is not a spread");
   assert.equal(one.high, null);
-  const stats = { by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [] };
+  const stats = { by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [], untagged: { effective: 0, of: 0 } };
   const text = renderWindow(stats, one);
   assert.match(text, /no spread \(1 stretch\)/);
   assert.doesNotMatch(text, /quartiles/);
@@ -165,10 +165,10 @@ test("from the database: usage of the provider's own models only, a scoped windo
   assert.ok(claude !== null && claude.window === "seven_day");
   assert.ok(claude.factor !== null && Math.abs(claude.factor / 4e-8 - 1) < 0.05, `factor ${claude.factor}`);
   // braid stats --window prints the share with its spread and the number of stretches; with no factor it says why.
-  const text = renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [] }, claude);
+  const text = renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [], untagged: { effective: 0, of: 0 } }, claude);
   assert.match(text, /% of weekly window/);
   assert.match(text, /stretches between/);
-  assert.match(renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 0, effective: 0, rows: [], unpriced: [] }, null), /No share of the weekly window yet/);
+  assert.match(renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 0, effective: 0, rows: [], unpriced: [], untagged: { effective: 0, of: 0 } }, null), /No share of the weekly window yet/);
 });
 
 test("the printed factor lies inside its spread even when the pooled ratio does not", () => {

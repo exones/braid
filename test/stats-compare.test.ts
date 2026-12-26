@@ -138,7 +138,7 @@ test("the calibration spread weighs each stretch by its usage: a tiny stretch do
 test("--window says when its range starts before the current window began", async () => {
   const { renderWindow } = (await load("../../dist/commands/stats.js")) as { renderWindow: (s: object, cal: object | null, start: Date | null) => string };
   const cal = { provider: "claude", window: "seven_day", factor: 1e-6, low: null, high: null, stretches: 1, snapshots: 2, excluded: { noUsage: 0, fell: 0 }, unseenShare: null, note: null };
-  const s = { by: "role", since: new Date(2026, 11, 1).toISOString(), until: new Date(2026, 11, 8).toISOString(), calls: 1, effective: 1e6, counted: 1e6, rows: [{ key: "worker", calls: 1, effective: 1e6, share: 1, counted: 1e6 }], unpriced: [] };
+  const s = { by: "role", since: new Date(2026, 11, 1).toISOString(), until: new Date(2026, 11, 8).toISOString(), calls: 1, effective: 1e6, counted: 1e6, rows: [{ key: "worker", calls: 1, effective: 1e6, share: 1, counted: 1e6 }], unpriced: [], untagged: { effective: 0, of: 0 } };
   assert.match(renderWindow(s, cal, new Date(2026, 11, 4)), /starts before the current window began/);
   assert.doesNotMatch(renderWindow(s, cal, new Date(2026, 11, 1)), /starts before the current window began/);
   assert.doesNotMatch(renderWindow(s, cal, null), /starts before the current window began/);

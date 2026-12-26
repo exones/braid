@@ -381,6 +381,37 @@ function titlesOf(db: DatabaseSync): Map<string, string> {
   return out;
 }
 
+/**
+ * The folder of the T3 project each thread runs in, by its app thread id and by its provider's own session id (both in lower case).
+ * Read by the trace's ties to name a thread's project; the folder is compared, never stored. Empty when T3 can't be read.
+ */
+export function readT3Folders(dbPath: string): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!existsSync(dbPath)) {
+    return out;
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: BUSY_MS });
+    const apps = db.prepare(`SELECT t.thread_id AS id, p.workspace_root AS folder FROM ${APP_THREADS} t JOIN projection_projects p ON p.project_id = t.project_id`).all() as { id: string; folder: string }[];
+    for (const { id, folder } of apps) {
+      out.set(stable(id).toLowerCase(), folder);
+    }
+    const natives = db.prepare(`SELECT thread_id AS id, json_extract(payload_json, '$.nativeThreadRef.nativeId') AS native FROM ${THREADS}`).all() as { id: string | null; native: unknown }[];
+    for (const { id, native } of natives) {
+      const folder = id === null ? undefined : out.get(stable(id).toLowerCase());
+      if (folder !== undefined && typeof native === "string") {
+        out.set(native.toLowerCase(), folder);
+      }
+    }
+  } catch {
+    // T3's storage changed or is locked: the threads keep the hash they have
+  } finally {
+    db?.close();
+  }
+  return out;
+}
+
 /** One provider turn with its own total (0132/C): what the trace collector stores, one row per turn. */
 export interface T3Turn {
   /** T3's provider turn id (stable; a running turn is read again until it completes). */

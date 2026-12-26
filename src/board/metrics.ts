@@ -9,7 +9,7 @@ import { compare, type Comparison } from "../trace/compare.js";
 import { calibrateAllKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
 import { dataFingerprint } from "../trace/fingerprint.js";
-import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, type MetricsView } from "../trace/stats.js";
+import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, untaggedUsage, type MetricsView } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
 
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
@@ -75,7 +75,7 @@ export interface PageOptions {
 const views = new Map<string, { readonly at: number; readonly facts: Facts; readonly view: MetricsPageView }>();
 const VIEW_KEPT_MS = 300_000;
 
-const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], untagged: { effective: 0, of: 0 }, providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
 /** What each Metrics request answers on a demo board: no data, and why. Nothing is read. */
 export function sampleMetrics(path: string, group: string | null, now: Date = new Date()): object {
@@ -137,6 +137,7 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
         const { since, until } = rangeOf(7, now);
         const programme = programmesIn(db)[0];
         readEffective(db, { since, until, programme });
+        untaggedUsage(db, { since, until });
       });
       warmedFor = fingerprint;
     });
