@@ -132,12 +132,13 @@ function threadsKept(db: DatabaseSync): Threads {
 }
 
 /** What the paperwork figure counts, in the words `braid stats` and the page's tile both print. */
-export const PAPERWORK_COUNTS = "messages between the PM and the coordinators sent through T3, not the board's questions and answers; it doesn't judge whether a message was needed";
+export const PAPERWORK_COUNTS = "messages between the PM and the coordinators sent through T3, also one that tells of a board question or answer (the board's own record of it isn't counted); it doesn't judge whether a message was needed";
 
 /**
  * Messages between the PM and the coordinators per merged strand (0201/I), for the range, and by programme. A message counts for
- * the programme and project of its coordinator, whose strands it is divided by, so each counts once. Only channel `t3`: a board
- * question and the message that carried it can both be stored.
+ * the programme and project of its coordinator, whose strands it is divided by, so each counts once. Only channel `t3`: the
+ * `request` rows are the board's own records, and the message that carries one is stored as a `t3` row too. With `totalOnly` and
+ * no filter only the row "all" is made: a message's programme needn't be told then.
  */
 export function paperwork(ctx: Ctx): Metric {
   const name = "paperwork";
@@ -152,13 +153,14 @@ export function paperwork(ctx: Ctx): Metric {
   if (ctx.db.prepare("SELECT 1 FROM messages WHERE channel = 't3' AND at >= ? AND at < ? LIMIT 1").get(...(range as [number, number])) === undefined) {
     return none("no T3 messages in this range (the messages table is filled by `braid trace collect`)");
   }
-  const threads = threadsKept(ctx.db);
+  // `NOT INDEXED`: the range is most of the table, which a scan reads several times faster than the index on `at`.
   const sent = ctx.db
     .prepare(
-      `SELECT project, CASE sender_role WHEN 'coordinator' THEN sender_thread ELSE receiver_thread END AS coordinator, COUNT(*) AS n FROM messages
+      `SELECT project, CASE sender_role WHEN 'coordinator' THEN sender_thread ELSE receiver_thread END AS coordinator, COUNT(*) AS n FROM messages NOT INDEXED
        WHERE channel = 't3' AND at >= ? AND at < ? AND ((sender_role = 'pm' AND receiver_role = 'coordinator') OR (sender_role = 'coordinator' AND receiver_role = 'pm')) GROUP BY 1, 2`,
     )
     .all(...(range as [number, number])) as unknown as { project: string | null; coordinator: string | null; n: number }[];
+  const merged = mergedInRange(ctx.q, ctx.items);
   // Programme (null: none) to its counts.
   const counts = new Map<string | null, { messages: number; strands: number }>();
   const total = { messages: 0, strands: 0 };
@@ -171,17 +173,24 @@ export function paperwork(ctx: Ctx): Metric {
     total[what] += n;
     counts.set(programme, g);
   };
-  for (const m of sent) {
-    const key = threads.keyOf(m.coordinator);
-    add(threads.projectOf(key) ?? m.project, threads.programmeOf(key), "messages", m.n);
-  }
-  const merged = mergedInRange(ctx.q, ctx.items);
-  for (const i of withProgrammes(ctx.db, merged, ctx.items)) {
-    add(i.project, i.programme ?? null, "strands");
+  // Telling each programme apart reads every thread, a tenth of a second on a large trace.
+  const byProgramme = ctx.totalOnly !== true || ctx.q.programme !== undefined || ctx.q.project !== undefined;
+  if (byProgramme) {
+    const threads = threadsKept(ctx.db);
+    for (const m of sent) {
+      const key = threads.keyOf(m.coordinator);
+      add(threads.projectOf(key) ?? m.project, threads.programmeOf(key), "messages", m.n);
+    }
+    for (const i of withProgrammes(ctx.db, merged, ctx.items)) {
+      add(i.project, i.programme ?? null, "strands");
+    }
+  } else {
+    total.messages = sum(sent.map((m) => m.n));
+    total.strands = merged.length;
   }
   const row = (key: string, g: { messages: number; strands: number }): MetricRow =>
     g.strands > 0 ? { key, values: { ...g, perStrand: g.messages / g.strands } } : { key, values: { ...g, perStrand: null }, note: "no data: no strand merged in this range" };
-  const by = ctx.q.programme !== undefined ? [] : [...counts].sort((a, b) => (a[0] === null ? 1 : b[0] === null ? -1 : a[0].localeCompare(b[0])));
+  const by = !byProgramme || ctx.q.programme !== undefined ? [] : [...counts].sort((a, b) => (a[0] === null ? 1 : b[0] === null ? -1 : a[0].localeCompare(b[0])));
   return {
     name,
     title,

@@ -117,7 +117,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     };
     const ratio = run("coordination", ctx);
     const unknown = (ratio.rows[0]?.values["unknown"] as number | undefined) ?? 0;
-    const paper = run("paperwork", ctx);
+    const paper = run("paperwork", { ...ctx, totalOnly: true });
     const counted = paper.rows.find((r) => r.key === "all")?.values;
     const paperDetail = `${counted === undefined ? "" : `${counted["messages"]} over ${counted["strands"]} merged · `}${PAPERWORK_COUNTS}${range.provider === undefined ? "" : " · all providers"}`;
     const strand = run("cost-per-strand", ctx);

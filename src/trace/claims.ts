@@ -56,13 +56,14 @@ export function threadsOf(db: DatabaseSync): Threads {
     }
     return at;
   };
-  const idsOfRow = (r: (typeof rows)[number]): string[] => [idOfThread(r.thread), ...sessionsOf(r.sessions)];
+  // Each row's id once: normalising it again for every lookup below was most of this function's time on a large trace.
+  const own = new Map(rows.map((r) => [r, idOfThread(r.thread)]));
   const join = ([first, ...rest]: string[]): void => {
     for (const id of rest) {
       parent.set(find(id), find(first as string));
     }
   };
-  rows.forEach((r) => join(idsOfRow(r)));
+  rows.forEach((r) => join([own.get(r) as string, ...sessionsOf(r.sessions)]));
   for (const [thread, sessions] of Object.entries(receiverSessions(db))) {
     join([idOfThread(thread), ...sessions.map((s) => s.toLowerCase())]);
   }
@@ -71,7 +72,7 @@ export function threadsOf(db: DatabaseSync): Threads {
   const first = <T>(pick: (r: (typeof rows)[number]) => T | null): Map<string, T> => {
     const out = new Map<string, T>();
     for (const r of ranked) {
-      const key = find(idOfThread(r.thread));
+      const key = find(own.get(r) as string);
       const value = pick(r);
       if (value !== null && !out.has(key)) {
         out.set(key, value);

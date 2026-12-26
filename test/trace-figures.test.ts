@@ -190,9 +190,12 @@ test("messages between the PM and the coordinators per merged strand: each T3 me
   const tile = (items: object[]) => metricsView("prog-a", 7, f.home, NOW, { facts: { items, itemsNote: "" } })["tiles"].find((t: { id: string }) => t.id === "paperwork");
   assert.equal(tile(STRANDS).value, "1");
   // The page and braid stats say what is counted in the same words.
-  const words = "messages between the PM and the coordinators sent through T3, not the board's questions and answers; it doesn't judge whether a message was needed";
+  const words = "messages between the PM and the coordinators sent through T3, also one that tells of a board question or answer (the board's own record of it isn't counted); it doesn't judge whether a message was needed";
   assert.ok(printed.how.startsWith(words));
   assert.equal(tile(STRANDS).detail, `3 over 3 merged · ${words}`);
+  // With every programme the page makes only the total, the same as the row "all" of braid stats.
+  const all = metricsView("all", 7, f.home, NOW, { facts: { items: STRANDS, itemsNote: "" } })["tiles"].find((t: { id: string }) => t.id === "paperwork");
+  assert.deepEqual([all.value, all.detail], ["1", `4 over 4 merged · ${words}`]);
   const empty = tile([]);
   assert.deepEqual([empty.value, empty.note], ["-", "no strand merged in this range"]);
 });
