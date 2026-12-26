@@ -1,0 +1,27 @@
+{
+  "code": "q-avmn",
+  "item": "0209",
+  "kind": "decision",
+  "text": "Where does the phone app go in the line?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\". You just approved the plan of 0209 (braid on the phone as an app).\n\n**What this is about:** its place in the line. Only you put a braid in the line.\n\n**The line now:** 0204 (Board clicks are instant and never lost), 0205 (The board has no Needs You lane), then 0101 (Versions and updates) and six more.\n\n**Why right after 0204:**\n- 0205 can't start before 0204 is finished. The first step of 0209, trying the mockups and test notifications on your phone, can.\n- So a free place is used, and you see something on your phone soonest.\n\n**What your answer unblocks:** 0209 starts when a place is free. Its first step stops for your word before anything is built.",
+  "options": [
+    "Right after 0204, before 0205 (recommended)",
+    "After 0205",
+    "At the very front",
+    "Not in the line yet"
+  ],
+  "words": "fancy forest",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:31:42.506Z",
+      "by": "pm",
+      "beforeStart": true
+    }
+  ]
+}
