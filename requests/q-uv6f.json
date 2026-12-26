@@ -1,0 +1,21 @@
+{
+  "code": "q-uv6f",
+  "item": "0135",
+  "kind": "action",
+  "text": "Second live check of PR #834 at 72e13d31, and the percent in T3's own usage panel",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), its final PR #834 into `main`, head 72e13d31.\n\n**What is needed:**\n- the second live check, only of the fixed part: a refused braid waits for a place, gets one message when a place is free, and its launch then goes ahead; a relaunch of running work goes ahead from the line\n- the user's reading of the used percent in T3's own usage panel, with the time and `braid pace` of the same minute\n\n**What was checked already:** everything else of the first live check passed at cbc1029a, and that code hasn't changed.\n\n**What this unblocks:** the last Completion boxes and the handover of PR #834. The 24 hours of the decision log are full at 21:13Z today; the coordinator compares them itself.",
+  "words": "tidy zebra",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:39:46.491Z",
+      "by": "coordinator"
+    }
+  ]
+}
