@@ -60,25 +60,25 @@ Expected size: about 170 lines of code and 170 of tests.
 
 ## Completion
 
-- [ ] On the phone layout a tapped option, Dismiss or Acknowledge goes out once, 5 seconds later, and not at all after Take back
+- [x] On the phone layout a tapped option, Dismiss or Acknowledge goes out once, 5 seconds later, and not at all after Take back
   Proof: tests of the waiting logic with a fake clock, red without the change.
-- [ ] A refresh, another opened card and a request closed elsewhere behave as Change 4 and 6 say; a hidden page sends at once, once
+- [x] A refresh, another opened card and a request closed elsewhere behave as Change 4 and 6 say; a hidden page sends at once, once
   Proof: tests for each.
-- [ ] A tap just after the buttons moved by themselves sends nothing; a tap after the user's own scroll still counts
+- [x] A tap just after the buttons moved by themselves sends nothing; a tap after the user's own scroll still counts
   Proof: tests of the rule; and in a browser at phone size on demo data: the row above the open card removed, then a tap where A was, sends nothing (today it sends B).
-- [ ] A tap 56 px and 76 px below the middle of Take back still takes back
+- [x] A tap 56 px and 76 px below the middle of Take back still takes back
   Proof: tried in a browser at 360x640 and 412x785 on demo data, results in report.md.
-- [ ] On a wide screen a click sends at once as today
+- [x] On a wide screen a click sends at once as today
   Proof: the existing tests and one new one.
-- [ ] Each phone answer and Take back leaves one line in the board's log with the numbers of Change 8 and no text; a missing or malformed recording leaves the answer as it is
+- [x] Each phone answer and Take back leaves one line in the board's log with the numbers of Change 8 and no text; a missing or malformed recording leaves the answer as it is
   Proof: tests of the server's side with a good, a missing, an oversized and a malformed recording; one line from the browser check in report.md.
-- [ ] Pictures of the card during the 5 seconds and after Take back, at phone size
+- [x] Pictures of the card during the 5 seconds and after Take back, at phone size
   Proof: in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR; it says that a real phone was not tried.
 
 ## Plan

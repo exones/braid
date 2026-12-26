@@ -204,7 +204,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions } from ${src("Close.tsx")}; export { waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -233,6 +233,8 @@ test("a waiting tap shows on its request what will go out, with Take back; anoth
   assert.match(html, /data-waiting="calm-otter-7k2m"/);
   assert.match(html, /A · Build it now<\/span>.*sends in (<!-- -->)?5(<!-- -->)? s<.*Take back/);
   assert.equal(panel().includes("data-waiting"), true, "drawn again, still waiting");
+  const onCard = page.renderToStaticMarkup(page.createElement(page.CardActions, { project: "demo", handle: q.handle, look: false }));
+  assert.match(onCard, /data-waiting="calm-otter-7k2m".*Take back/, "a board card's request box waits with it");
   page.waits.takeBack("demo/calm-otter-7k2m");
   assert.equal(panel().includes("data-waiting"), false);
   page.waits.dismiss("demo/calm-otter-7k2m");
