@@ -33,11 +33,11 @@ Found while planning, the same kind of fault as 2: the recorded events (holds, C
 
 ## Order
 
-A first: it gives every thread and event its project and programme. Then B, F (the collector's long lock, found in A), G (the collector's long run, found in F), C, H (every request finds its message, found in G), D, and E for the docs. B, C and D share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. 0200 (A programme's hold shows on its card, not above the board) and the part of 0135 (Work at the pace of the usage) that changes the trace database (#808, schema 4) are in `main`, checked at 496f810b on 2026-12-26. What 0135 still builds is in `src/pace/`, the queue commands and the lanes, not in `src/trace/`. `web/src/App.tsx`, `docs/board.md` and `docs/decisions.md` are still shared with it, and `docs/board.md` with 0202 (The question stands above its context, #816): whoever reaches `main` second merges `main` first.
+A first: it gives every thread and event its project and programme. Then B, F (the collector's long lock, found in A), G (the collector's long run, found in F), C, D, J (a PM session keeps the programme its title names, found in D), I (paperwork instead of the reacting share), and E for the docs. H was dropped. B, C, D and I share `src/board/metrics-page.ts` and `src/trace/compare.ts`, so they run one after another. 0200 (A programme's hold shows on its card, not above the board) and the part of 0135 (Work at the pace of the usage) that changes the trace database (#808, schema 4) are in `main`, checked at 496f810b on 2026-12-26. What 0135 still builds is in `src/pace/`, the queue commands and the lanes, not in `src/trace/`. `web/src/App.tsx`, `docs/board.md` and `docs/decisions.md` are still shared with it, and `docs/board.md` with 0202 (The question stands above its context, #816): whoever reaches `main` second merges `main` first.
 
 ## After the merge into `main`
 
-The coordinator does this with the PM, not a worker, because an older collector would put wrong tags back: the PM first makes a copy of the real database (the first collect after the install already names projects and fills empty programmes, without a backup of its own), then braid is installed from `main` (the PM), `braid trace repair` runs without `--write` and its table goes to the PM, and on the user's go, which the PM gets, `braid trace repair --write` makes its backup and corrects the real database. Then the page and `braid stats` are read once more.
+The coordinator does this with the PM, not a worker, because an older collector would put wrong tags back: the PM first makes a copy of the real database (the first collect after the install already names projects and fills empty programmes, without a backup of its own), then braid is installed from `main` (the PM), `braid trace repair` runs without `--write` and its table goes to the PM (the two PM sessions of 0201/J stand in it), and on the user's go, which the PM gets, `braid trace repair --write` makes its backup and corrects the real database. Then the page and `braid stats` are read once more.
 
 ## Already decided
 
@@ -45,6 +45,7 @@ The coordinator does this with the PM, not a worker, because an older collector 
 - The user, 2026-12-25: "Propose fixes to measurements etc if something pops up"; to the proposal of one braid with these eight, right after 0200 (A programme's hold shows on its card, not above the board): A, yes.
 - The PM, 2026-12-25: few strands, the tags and the ratio first; stored tags are corrected on a copy first, and a backup is made before the real database; a visible change of the page is small, so pictures in the PR stand in for mockups.
 - Beside the ratio the page shows usage by role and usage per merged strand: the ratio alone also improves when workers waste more.
+- The user, 2026-12-26 (brown-forest-84yb): "Question response doesn't generate work, it just unblocks some development route. [...] What I meant in the beginning is if excessive message rerouting creates more paper work than needed, not which work it unblocks"; then (snowy-mango-ita8): "A. Yes, drop it and show paperwork". So the reacting share goes, and messages between the PM and the coordinators per merged strand come (0201/I).
 - Stored data keeps loading. No support for an older braid reading a newer database.
 - Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): its schema 4 in `src/trace/db.ts` is in `main` (#808), so 0201/D takes 5 unless `main` moved again. Still shared: see Order.
 - Related to 0200 (A programme's hold shows on its card, not above the board, on `braid/0200-a-programme-s-hold-shows-on-its-card-not`): in `main` (#812); no shared rule.
@@ -64,7 +65,9 @@ The coordinator does this with the PM, not a worker, because an older collector 
 - [ ] The page and `braid stats` give the same number for each figure, from any listed project's checkout
   Proof: both read on that copy, from two checkouts, in one table in report.md.
 - [ ] No share passes 100% unless its label says it spans several windows
-  Proof: the reacting share and the weekly share for 7, 14 and 30 days on the copy.
+  Proof: the weekly share for 7, 14 and 30 days on the copy.
+- [ ] The messages between the PM and the coordinators per merged strand stand beside the ratio, each message counted once
+  Proof: counted by hand on a copy for one programme and one period, equal to the page and `braid stats` (0201/I).
 - [ ] The docs agree with what the page and the commands now say
   Proof: 0201/E's report.
 
