@@ -1,0 +1,19 @@
+{
+  "code": "q-hcag",
+  "item": "0135",
+  "kind": "question",
+  "text": "24 hours of the decision log are full, then the comparison and the last boxes of PR #834",
+  "words": "happy mango",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "self",
+  "doneWhen": "time:2026-12-26T21:15:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:40:00.261Z",
+      "by": "coordinator"
+    }
+  ]
+}
