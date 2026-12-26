@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-26T19:40:38.507Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T19:50:22.132Z",
+      "by": "user",
+      "text": "A. Yes, once 0201 is finished (recommended)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:50:22.132Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
