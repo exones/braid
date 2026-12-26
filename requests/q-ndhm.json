@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T02:16:11.982Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T02:17:02.524Z",
+      "by": "pm",
+      "text": "Recommended: A. Three sentences in the PM's skill become untrue with 0135/K, and PMs would follow them. You see the exact words in the final PR and merge them there. It is yours because skills change only when you ask."
     }
   ]
 }
