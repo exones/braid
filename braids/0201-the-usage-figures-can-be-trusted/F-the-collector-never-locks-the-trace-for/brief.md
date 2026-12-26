@@ -11,7 +11,7 @@ order: 25
 
 No launch, title or event is lost because the trace's own collector holds the database: a collect holds the write lock only for a moment.
 
-Expected size: about 200 lines in 4 files, half of it tests.
+Expected size: about 260 lines in 5 files, half of it tests.
 
 ## Background
 
@@ -20,17 +20,22 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
 ## Start here
 
 - `src/trace/messages.ts`: `collectMessages`, `costOf`, and what 0201/B (The ratio, usage by role and wake cost say what they mean) changed about them.
+- `src/trace/claims.ts` (`threadsOf`, `claimsOf`) and the `meta` entry `receiver_sessions` that `src/trace/messages.ts` writes, both from 0201/B.
 - `src/commands/trace.ts` (`collect`: its order and transactions), `src/trace/db.ts` (`BUSY_MS`, `locked`), `src/trace/record.ts` (`writeKept`).
 
 ## Change
 
 - Measure first which steps of a collect hold the write lock, and how long, on a copy.
 - Cost only the messages that can still change (their run is open, or new calls joined it), and compute before taking the write lock. If another step holds it for long, shorten it too.
+- Build the list of receivers' sessions (`receiver_sessions`) before taking the write lock, where that is easy. It adds about 50 ms under the lock, 230 ms the first time.
+- A `receiver_sessions` value that is valid JSON of the wrong shape is ignored and written anew, instead of failing every message collect.
+- Sibling threads: `claims.ts` joins thread rows that share a session, and on a copy 413 such keys held several T3 threads, 17 of them with mixed roles (review of #819). Find out whether a message to one of them claims calls of another. If it does, fix it in `claims.ts`; if it doesn't, the report says why.
 - Shared: `collectMessages`, used by `braid trace collect` and the board's ticker.
 
 ## Already decided
 
-- The stored figures stay equal to what a full costing gives.
+- The stored figures stay equal to what a full costing gives. Since 0201/B the page and `braid stats` no longer read these columns (`woken_*`), only `braid stats sql` can. If no longer writing them is clearly simpler, stop and propose it: it is stored data, so the user decides.
+- `receiver_sessions` stays an entry of `meta` (the user, 2026-12-26, windy-zebra-7ypg). It is rebuilt from T3's data at each collect and can be dropped without loss.
 - No schema change, no longer wait for other commands, and events are not kept in a file: with a short lock they needn't be.
 - Nothing in the repository, the PR or a request names another project, its client, its programmes, a local path or a host: "another project", "programme X".
 - **The real trace database is read-only for you.** Run your build only with `HOME` and `USERPROFILE` pointing at a scratch folder. For a trial, copy the database there with one `VACUUM INTO` over a read-only connection, and delete the copy at the end.
@@ -45,6 +50,10 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
   Proof: on a copy of the real database, the longest write lock per collect before and after, three runs each with the spread, same copy and same new data. The known bad case: the code before this change, about 8.7 s.
 - [ ] Every message row has the same cost as a full costing gives
   Proof: on that copy, all rows compared, 0 different; and a test with a run that is still open, one that ends later and one that gets late calls.
+- [ ] A message to one T3 thread never claims the calls of another
+  Proof: on that copy, for the study's seven days, the number of calls claimed across two T3 threads, before and after (0 after); a test with two T3 threads whose rows share a session, or, if it can't happen, the reason with the query that shows it.
+- [ ] A damaged `receiver_sessions` entry doesn't stop a collect
+  Proof: a test with a value of the wrong shape; it fails on the code before.
 - [ ] An event written during a collect is stored
   Proof: a test with a writer beside a collect over enough messages to fail on the code before.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
