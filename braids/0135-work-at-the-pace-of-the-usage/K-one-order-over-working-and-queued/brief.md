@@ -47,21 +47,21 @@ Expected size: about 300 lines of source and docs in 12 files, and its tests.
 
 ## Completion
 
-- [ ] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other
+- [x] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other
   Proof: gate and count tests: 5 at work and 3 places with a marked and an unmarked braid ending a strand, in both orders; two programmes; equal programmes; a stopping braid; a braid in the line while a lower one is at work gets nothing; the number at work comes down to the places and stays. One of them fails on today's code.
-- [ ] Who is lowest follows the setting; the default is started first
+- [x] Who is lowest follows the setting; the default is started first
   Proof: tests of the order for both rules, equals and an unknown start, and the same data marked differently under each rule.
-- [ ] A braid keeps its place for 20 minutes between two strands
+- [x] A braid keeps its place for 20 minutes between two strands
   Proof: a test in which a started braid waits in the line when a strand merges: it is offered nothing before the 20 minutes are over; it fails on today's code.
-- [ ] A `pace.json` from before loads unchanged, and an unknown rule reads as started first
+- [x] A `pace.json` from before loads unchanged, and an unknown rule reads as started first
   Proof: tests with a file without the two fields and with `goesBack: "mine"`.
-- [ ] With the mode `shadow` or `off` nothing is marked, refused or sent back
+- [x] With the mode `shadow` or `off` nothing is marked, refused or sent back
   Proof: tests for both modes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
