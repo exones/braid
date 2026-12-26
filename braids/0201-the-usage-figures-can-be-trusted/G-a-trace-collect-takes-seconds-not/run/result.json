@@ -1,0 +1,386 @@
+{
+ "seed": 1,
+ "node": "v26.13.0",
+ "cpus": 24,
+ "builds": {
+  "before": "c1c3e596",
+  "after": "72bc44bb"
+ },
+ "runs": [
+  {
+   "run": 0,
+   "variant": "before",
+   "build": "before",
+   "inputs": "fixed",
+   "at": "2026-12-26T14:31:29.026Z",
+   "cpuBusyPct": 57,
+   "otherNodeProcesses": 5,
+   "freeGB": 135,
+   "first": {
+    "seconds": 356.28163190000004,
+    "cpuSeconds": 351.936,
+    "peakMB": 295.5078125,
+    "busyDuringPct": 36,
+    "probeLongestMs": 409,
+    "longestPauseWhileFreeMs": 79,
+    "claudeFiles": 0,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 0 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Skipped Codex: no Codex session folder.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 328.15963120000004,
+    "cpuSeconds": 324.124,
+    "peakMB": 344.39453125,
+    "busyDuringPct": 30,
+    "probeLongestMs": 419,
+    "longestPauseWhileFreeMs": 31,
+    "claudeFiles": 0,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 0 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Skipped Codex: no Codex session folder.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 0,
+   "variant": "after",
+   "build": "after",
+   "inputs": "fixed",
+   "at": "2026-12-26T14:43:07.240Z",
+   "cpuBusyPct": 12,
+   "otherNodeProcesses": 4,
+   "freeGB": 141,
+   "first": {
+    "seconds": 6.7494004,
+    "cpuSeconds": 6.968,
+    "peakMB": 236.86328125,
+    "busyDuringPct": 14,
+    "probeLongestMs": 236,
+    "longestPauseWhileFreeMs": 17,
+    "claudeFiles": 0,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 0 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Skipped Codex: no Codex session folder.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 6.384950000000001,
+    "cpuSeconds": 6.702,
+    "peakMB": 229.7265625,
+    "busyDuringPct": 13,
+    "probeLongestMs": 220,
+    "longestPauseWhileFreeMs": 17,
+    "claudeFiles": 0,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 0 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Skipped Codex: no Codex session folder.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 1,
+   "variant": "A",
+   "build": "before",
+   "inputs": "whole",
+   "at": "2026-12-26T14:46:18.745Z",
+   "cpuBusyPct": 11,
+   "otherNodeProcesses": 5,
+   "freeGB": 141,
+   "first": {
+    "seconds": 317.3070955,
+    "cpuSeconds": 313.405,
+    "peakMB": 248.359375,
+    "busyDuringPct": 26,
+    "probeLongestMs": 576,
+    "longestPauseWhileFreeMs": 247,
+    "claudeFiles": 16,
+    "claudeCalls": 179,
+    "said": [
+     "Collected Claude Code: 16 files read, 179 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 294.33302679999997,
+    "cpuSeconds": 292.671,
+    "peakMB": 297.3828125,
+    "busyDuringPct": 19,
+    "probeLongestMs": 280,
+    "longestPauseWhileFreeMs": 20,
+    "claudeFiles": 4,
+    "claudeCalls": 16,
+    "said": [
+     "Collected Claude Code: 4 files read, 16 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 1,
+   "variant": "B",
+   "build": "after",
+   "inputs": "whole",
+   "at": "2026-12-26T14:56:52.423Z",
+   "cpuBusyPct": 16,
+   "otherNodeProcesses": 6,
+   "freeGB": 136,
+   "first": {
+    "seconds": 9.1577205,
+    "cpuSeconds": 8.843,
+    "peakMB": 233.06640625,
+    "busyDuringPct": 22,
+    "probeLongestMs": 361,
+    "longestPauseWhileFreeMs": 17,
+    "claudeFiles": 19,
+    "claudeCalls": 201,
+    "said": [
+     "Collected Claude Code: 19 files read, 201 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 7.673092999999999,
+    "cpuSeconds": 7.702,
+    "peakMB": 235.87109375,
+    "busyDuringPct": 15,
+    "probeLongestMs": 281,
+    "longestPauseWhileFreeMs": 19,
+    "claudeFiles": 0,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 0 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 2,
+   "variant": "A",
+   "build": "before",
+   "inputs": "whole",
+   "at": "2026-12-26T14:57:29.768Z",
+   "cpuBusyPct": 14,
+   "otherNodeProcesses": 6,
+   "freeGB": 136,
+   "first": {
+    "seconds": 300.05588190000003,
+    "cpuSeconds": 296.233,
+    "peakMB": 300.3671875,
+    "busyDuringPct": 21,
+    "probeLongestMs": 578,
+    "longestPauseWhileFreeMs": 61,
+    "claudeFiles": 19,
+    "claudeCalls": 202,
+    "said": [
+     "Collected Claude Code: 19 files read, 202 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 332.5555445,
+    "cpuSeconds": 328.843,
+    "peakMB": 301.93359375,
+    "busyDuringPct": 30,
+    "probeLongestMs": 314,
+    "longestPauseWhileFreeMs": 79,
+    "claudeFiles": 3,
+    "claudeCalls": 4,
+    "said": [
+     "Collected Claude Code: 3 files read, 4 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 2,
+   "variant": "B",
+   "build": "after",
+   "inputs": "whole",
+   "at": "2026-12-26T15:10:48.548Z",
+   "cpuBusyPct": 27,
+   "otherNodeProcesses": 6,
+   "freeGB": 150,
+   "first": {
+    "seconds": 10.114439399999998,
+    "cpuSeconds": 9.468,
+    "peakMB": 232.16015625,
+    "busyDuringPct": 31,
+    "probeLongestMs": 359,
+    "longestPauseWhileFreeMs": 18,
+    "claudeFiles": 23,
+    "claudeCalls": 260,
+    "said": [
+     "Collected Claude Code: 23 files read, 260 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 8.187731300000001,
+    "cpuSeconds": 8.296,
+    "peakMB": 316.171875,
+    "busyDuringPct": 26,
+    "probeLongestMs": 313,
+    "longestPauseWhileFreeMs": 20,
+    "claudeFiles": 1,
+    "claudeCalls": 0,
+    "said": [
+     "Collected Claude Code: 1 files read, 0 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 3,
+   "variant": "B",
+   "build": "after",
+   "inputs": "whole",
+   "at": "2026-12-26T15:11:27.168Z",
+   "cpuBusyPct": 18,
+   "otherNodeProcesses": 5,
+   "freeGB": 150,
+   "first": {
+    "seconds": 10.770764,
+    "cpuSeconds": 10.109,
+    "peakMB": 230.4921875,
+    "busyDuringPct": 41,
+    "probeLongestMs": 424,
+    "longestPauseWhileFreeMs": 19,
+    "claudeFiles": 23,
+    "claudeCalls": 263,
+    "said": [
+     "Collected Claude Code: 23 files read, 263 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 8.6162622,
+    "cpuSeconds": 8.374,
+    "peakMB": 224.2421875,
+    "busyDuringPct": 28,
+    "probeLongestMs": 281,
+    "longestPauseWhileFreeMs": 18,
+    "claudeFiles": 3,
+    "claudeCalls": 2,
+    "said": [
+     "Collected Claude Code: 3 files read, 2 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  },
+  {
+   "run": 3,
+   "variant": "A",
+   "build": "before",
+   "inputs": "whole",
+   "at": "2026-12-26T15:12:07.055Z",
+   "cpuBusyPct": 22,
+   "otherNodeProcesses": 6,
+   "freeGB": 150,
+   "first": {
+    "seconds": 306.3352739,
+    "cpuSeconds": 303.124,
+    "peakMB": 306.96484375,
+    "busyDuringPct": 23,
+    "probeLongestMs": 391,
+    "longestPauseWhileFreeMs": 20,
+    "claudeFiles": 23,
+    "claudeCalls": 271,
+    "said": [
+     "Collected Claude Code: 23 files read, 271 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2205 already counted from finer data.",
+     "Collected limit snapshots: 5 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   },
+   "second": {
+    "seconds": 316.02258300000005,
+    "cpuSeconds": 313.389,
+    "peakMB": 262.6015625,
+    "busyDuringPct": 26,
+    "probeLongestMs": 326,
+    "longestPauseWhileFreeMs": 20,
+    "claudeFiles": 6,
+    "claudeCalls": 32,
+    "said": [
+     "Collected Claude Code: 6 files read, 32 calls added, 0 updated, 0 lines skipped, 0 pruned.",
+     "Collected Codex: 0 calls added, 0 updated.",
+     "Collected T3: 0 turns added, 0 updated, 2201 already counted from finer data.",
+     "Collected limit snapshots: 0 added.",
+     "Collected messages: 17873 T3, 1751 from requests (542 T3 messages carry a request and are counted once)."
+    ]
+   }
+  }
+ ],
+ "equality": {
+  "first collect, before vs after": {
+   "rowsA": 24387,
+   "rowsB": 24387,
+   "requestRows": 6139,
+   "rowsDifferent": 0,
+   "metaDifferent": []
+  },
+  "second collect, before vs after": {
+   "rowsA": 24387,
+   "rowsB": 24387,
+   "requestRows": 6139,
+   "rowsDifferent": 0,
+   "metaDifferent": []
+  },
+  "known bad (one value changed)": {
+   "rowsA": 24387,
+   "rowsB": 24387,
+   "requestRows": 6139,
+   "rowsDifferent": 1,
+   "metaDifferent": []
+  }
+ }
+}
