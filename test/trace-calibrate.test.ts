@@ -227,8 +227,8 @@ test("the page, braid stats --window and the comparison give the same points", (
     const scope = programme === "all" ? [] : ["--programme", programme];
     // The page's 7 days are the 8th to the 14th; the 14th has no usage yet.
     const tile = metricsView(programme, 7, home, now, { facts })["tiles"].find((t: { id: string }) => t.id === "usage") as { value: string; detail: string };
-    assert.equal(tile.value, `${points.toFixed(1)} points`);
-    assert.match(tile.detail, /^of the weekly allowance, over 3 windows · /);
+    assert.equal(tile.value, points.toFixed(1));
+    assert.match(tile.detail, /^points of the weekly allowance, over 3 windows · /);
     const range = ["--since", "2026-12-08", "--until", "2026-12-14"];
     const text = stats(["--window", ...range, ...scope]).stdout;
     assert.match(text, new RegExp(`^${points.toFixed(1)} points of the weekly allowance, over 3 windows: `, "m"));

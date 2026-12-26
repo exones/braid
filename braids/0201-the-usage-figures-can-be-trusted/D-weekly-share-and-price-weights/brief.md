@@ -72,19 +72,19 @@ Each needs a test: a database at every earlier schema version opens and gets the
 
 ## Completion
 
-- [ ] For the study's seven days the whole computer's usage gives 147 points over three windows, not 176
+- [x] For the study's seven days the whole computer's usage gives 147 points over three windows, not 176
   Proof: a test on that week's percentages alone (times and percents, no names): 52, then 74 after the extra reset, then 21. And on a copy of the real database: 147 ± 2, with the programmes, "no programme" and what can't be shared out adding up to it. The old way gives 176.
-- [ ] A 1-point fall changes nothing, and a real fall starts a window
+- [x] A 1-point fall changes nothing, and a real fall starts a window
   Proof: tests with the falls the braid brief names.
-- [ ] The page, `braid stats --window` and the comparison agree
+- [x] The page, `braid stats --window` and the comparison agree
   Proof: one test that reads all three; pictures of the tile in the PR.
-- [ ] Calls are weighed with the table's prices, in new and existing databases, and no old row changed
+- [x] Calls are weighed with the table's prices, in new and existing databases, and no old row changed
   Proof: tests per model and date, and the migration's tests. On the copy: usage per role before and after with the new weights, and the ratio, which the study expects to move from 0.72 to about 0.67 for the other project's main programme.
-- [ ] `sources.md` in the item folder names both pages with their dates, and report.md cites them
+- [x] `sources.md` in the item folder names both pages with their dates, and report.md cites them
   Proof: the file in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

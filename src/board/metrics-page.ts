@@ -89,7 +89,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     // Points only for calls that count toward the Claude window and could be shared out: anything else is no 0 points of it.
     const inPoints = share !== null && share.points > 0;
     const notShared = share === null ? "" : `${share.unshared > 0 ? ` · ${k(share.unshared)} of it not shared out` : ""}${share.unseen > 0 ? ` · ${pointsText(share.unseen)} points gained with no usage seen on this computer` : ""}`;
-    const usageDetail = share !== null && inPoints ? `${ofAllowance(share.windows)} · ${k(total)} effective${notShared}` : `${k(total)} effective · ${share !== null && share.counted === 0 ? "no call counts toward the Claude weekly window" : `no points of the weekly allowance to share out${notShared}`}`;
+    const usageDetail = share !== null && inPoints ? `points ${ofAllowance(share.windows)} · ${k(total)} effective${notShared}` : `${k(total)} effective · ${share !== null && share.counted === 0 ? "no call counts toward the Claude weekly window" : `no points of the weekly allowance to share out${notShared}`}`;
     const burn = run("burn", ctx);
     const pace = burn.note === null ? burn.rows.find((r) => /^claude/i.test(r.key)) : undefined;
     const elapsed = pace?.values["elapsed"] ?? null;
@@ -106,7 +106,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
-      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null && inPoints ? `${pointsText(share.points)} points` : k(total), detail: `${usageDetail}${paceText}`, note: null },
+      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null && inPoints ? pointsText(share.points) : k(total), detail: `${usageDetail}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", ratio, "all", "ratio", `PM + coordinators per unit of all other work${unknown > 0 ? ` · ${k(unknown)} of unknown role on neither side` : ""}`),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),

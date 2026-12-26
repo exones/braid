@@ -384,7 +384,7 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
   return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
 }
 
-/** What the calibration reads of every call in a range: when it happened, the model and its effective usage, priced as `readEffective` prices it. No join, no per-call object beyond three fields: the calibration reads every call from a week before the first limit snapshot, which is most of the database. */
+/** What the weekly allowance reads of every call in a range: when it happened, the model and its effective usage, priced as `readEffective` prices it. No join, no per-call object beyond three fields: it reads every call since the first limit snapshot, which is most of the database. */
 export function readUsage(db: DatabaseSync, since: Date, until: Date): { at: number; model: string; effective: number }[] {
   const priceOf = priceIndex(loadPrices(db));
   const rows = db
