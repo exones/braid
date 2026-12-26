@@ -6,6 +6,20 @@
       "at": "2026-12-26T13:10:56.281Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/N-the-page-of-one-order-over-working-and"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T15:08:44.496Z",
+      "head": "e4ad731eee38ae4bb56c93f2de590eede90281ad",
+      "review": "https://github.com/exones/braid/pull/829#issuecomment-8094887967",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T15:08:45.168Z",
+      "pr": 829,
+      "merge": "3dd92b97686a0cfff27520ff0885fdb7ed62528b",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
