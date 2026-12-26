@@ -61,9 +61,9 @@ Expected size: about 40 lines of code and 80 of tests.
 
 ## Plan
 
-1. Tests first, pushed alone to a draft PR so CI shows them red.
-2. The count of failed reads in the loop, and one small function that says whether an error can pass.
-3. `docs/cli.md`, D131.
+1. Tests first in `test/pr-wait.test.ts`, run red as the one test file on this computer (without the change).
+2. In `src/commands/pr-wait.ts`: a count of failed reads in the loop, and `cantPass` for the errors that end the wait at once (reusing `noGithub` and `rateLimited` from `src/board/ghfailure.ts`).
+3. `docs/cli.md`, D131; report.md; draft PR, then ready.
 
 ## Autonomy
 

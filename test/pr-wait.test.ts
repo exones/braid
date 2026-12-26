@@ -233,3 +233,74 @@ test("a PR URL names its repository in the gh call", async () => {
   assert.equal(url.code, 0);
   assert.deepEqual(w.calls[0]?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
 });
+
+type Answer = { status: number | null; stdout: string; stderr: string; error?: Error };
+const ok = (rows: Check[] = green): Answer => ({ status: 0, stdout: JSON.stringify({ state: "OPEN", headRefOid: H1, statusCheckRollup: rows }), stderr: "" });
+const refused = (stderr: string): Answer => ({ status: 1, stdout: "", stderr });
+const spawnError = (code: string): Answer => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error(`spawnSync gh ${code}`), { code }) });
+const SERVER = refused("HTTP 502: Bad Gateway (https://api.github.com/graphql)\n");
+const UNREADABLE: Answer = { status: 0, stdout: "not json", stderr: "" };
+
+/** Like `world`, with `gh`'s raw answers (the last repeats). */
+function flaky(answers: Answer[]) {
+  const w = world([null]);
+  let calls = 0;
+  const gh = () => {
+    calls++;
+    return answers.length > 1 ? answers.shift()! : answers[0]!;
+  };
+  return { ...w, opts: { ...w.opts, gh }, reads: () => calls };
+}
+
+for (const [what, bad] of [["a timeout", spawnError("ETIMEDOUT")], ["a server error", SERVER], ["an unreadable answer", UNREADABLE], ["a network error", refused("error connecting to api.github.com\n")], ["a host that doesn't resolve", refused("dial tcp: lookup api.github.com: Could not resolve host\n")], ["a rate limit", refused("HTTP 403: API rate limit exceeded\n")], ["an error it doesn't know", refused("something odd\n")]] as const) {
+  test(`one failed read (${what}) is tried again at the next poll`, async () => {
+    const w = flaky([bad, ok()]);
+    const r = await prWaitCommand(w.root, ["7"], w.opts);
+    assert.equal(r.code, 0, r.stdout);
+    assert.equal(w.reads(), 2);
+    assert.equal(w.minutes(), 0.25);
+  });
+}
+
+test("five failed reads in a row are exit 2, naming the last error and the number of tries", async () => {
+  const w = flaky([SERVER, SERVER, SERVER, SERVER, spawnError("ETIMEDOUT")]);
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 2);
+  assert.equal(w.reads(), 5);
+  assert.match(r.stdout, /PR #7 5 times in a row.*spawnSync gh ETIMEDOUT/);
+});
+
+test("a good read starts the count of failed reads again", async () => {
+  const four = [SERVER, SERVER, SERVER, SERVER];
+  const w = flaky([...four, ok([running(NAMES[0]!)]), ...four, ok()]);
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(w.reads(), 10);
+});
+
+for (const [what, bad] of [
+  ["no such PR", refused("GraphQL: Could not resolve to a PullRequest with the number of 99. (repository.pullRequest)\n")],
+  ["no such repository", refused("GraphQL: Could not resolve to a Repository with the name 'o/data'. (repository)\n")],
+  ["not signed in", refused("To get started with GitHub CLI, please run:  gh auth login\n")],
+  ["a rejected token", refused("HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login\n")],
+  ["no permission", refused("GraphQL: Resource not accessible by personal access token (repository.pullRequest)\n")],
+  ["no GitHub remote", refused("no git remotes found\n")],
+  ["gh not installed", spawnError("ENOENT")],
+] as const) {
+  test(`${what} ends the wait at once with exit 2`, async () => {
+    const w = flaky([bad, ok()]);
+    const r = await prWaitCommand(w.root, ["7"], w.opts);
+    assert.equal(r.code, 2, r.stdout);
+    assert.equal(w.reads(), 1);
+    assert.match(r.stdout, /gh could not read PR #7/);
+  });
+}
+
+test("a time limit that passes during failed reads is exit 3 and says GitHub could not be read", async () => {
+  for (const answers of [[SERVER], [ok([running(NAMES[0]!), running(NAMES[1]!)]), SERVER]]) {
+    const w = flaky([...answers]);
+    const r = await prWaitCommand(w.root, ["7", "--timeout", "0.5"], w.opts);
+    assert.equal(r.code, 3, r.stdout);
+    assert.match(r.stdout, /timeout after 0\.5 minutes.*GitHub could not be read at the last poll.*HTTP 502/);
+  }
+});
