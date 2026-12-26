@@ -44,19 +44,19 @@ Expected size: about 40 lines of code and 80 of tests.
 
 ## Completion
 
-- [ ] One failed read (a timeout, a server error, an unreadable answer) followed by a green read ends with exit 0
+- [x] One failed read (a timeout, a server error, an unreadable answer) followed by a green read ends with exit 0
   Proof: a test for each, red without the change.
-- [ ] Five failed reads in a row end with exit 2, naming the last error and the number of tries; a good read in between starts the count again
+- [x] Five failed reads in a row end with exit 2, naming the last error and the number of tries; a good read in between starts the count again
   Proof: tests with four failures, a good read and four more, and with five in a row.
-- [ ] No such PR, not signed in and `gh` not installed still end at once with exit 2
+- [x] No such PR, not signed in and `gh` not installed still end at once with exit 2
   Proof: tests that count the calls to `gh`: one.
-- [ ] A time limit that passes during failed reads ends with exit 3 and says GitHub could not be read
+- [x] A time limit that passes during failed reads ends with exit 3 and says GitHub could not be read
   Proof: a test.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
 - [ ] CI's full suite is green on Windows and Ubuntu at the final head; it stands in for the local gate
   Proof: the run's link.
-- [ ] report.md written, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
