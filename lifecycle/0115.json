@@ -1,0 +1,11 @@
+{
+  "id": "0115",
+  "events": [
+    {
+      "kind": "dropped",
+      "at": "2026-12-26T15:12:32.240Z",
+      "why": "Superseded by 0135 (Work at the pace of the usage), decided by the user on 2026-12-05",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    }
+  ]
+}
