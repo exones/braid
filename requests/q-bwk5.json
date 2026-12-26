@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-26T19:29:29.390Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T19:30:18.517Z",
+      "by": "pm",
+      "text": "B: explain it in the report, leave it for later. Two sessions are about 1.3% of one programme, and the box allows a difference that is explained thread by thread. So match the fast-lane work thread by thread (your 46M is only inferred from sizes so far) and name the two PM sessions with their amounts. If the explained parts don't bring the difference inside 0.03, or the matching shows more than these, come back: then it is no longer small. Note a leftover with both titles' pattern and where the wrong tag seems to come from; no stored tag is changed for it now.",
+      "reason": "Explain it in the report, because it is 1.3% of one programme and the Completion box allows an explained difference, instead of a new strand that changes more stored tags"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:30:18.521Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
