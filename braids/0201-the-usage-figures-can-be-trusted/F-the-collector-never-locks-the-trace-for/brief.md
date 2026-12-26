@@ -55,17 +55,17 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
 
 - [ ] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
   Proof: on a copy of the real database, the longest write lock per collect before and after, three runs each with the spread, same copy and same new data. The known bad case: the code before this change, about 8.7 s.
-- [ ] Every message row has the same cost as a full costing gives
+- [x] Every message row has the same cost as a full costing gives
   Proof: on that copy, all rows compared, 0 different; and a test with a run that is still open, one that ends later and one that gets late calls.
-- [ ] A message to one T3 thread never claims the calls of another
+- [x] A message to one T3 thread never claims the calls of another
   Proof: on that copy, for the study's seven days, the number of calls claimed across two T3 threads, before and after (0 after); a test with two T3 threads whose rows share a session, or, if it can't happen, the reason with the query that shows it.
-- [ ] A damaged `receiver_sessions` entry doesn't stop a collect
+- [x] A damaged `receiver_sessions` entry doesn't stop a collect
   Proof: a test with a value of the wrong shape; it fails on the code before.
-- [ ] An event written during a collect is stored
+- [x] An event written during a collect is stored
   Proof: a test with a writer beside a collect over enough messages to fail on the code before.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
