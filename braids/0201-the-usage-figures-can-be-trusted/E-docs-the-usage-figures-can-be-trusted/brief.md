@@ -3,7 +3,7 @@ id: '0201/E'
 title: "Docs: The usage figures can be trusted"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0201/A', '0201/B', '0201/C', '0201/D', '0201/F', '0201/G', '0201/I']
+dependencies: ['0201/A', '0201/B', '0201/C', '0201/D', '0201/F', '0201/G', '0201/I', '0201/J']
 order: 90
 ---
 
