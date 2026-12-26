@@ -1,7 +1,7 @@
 ---
 id: '0204'
 title: "Board clicks are instant and never lost: the git work happens behind them"
-status: Backlog
+status: Planned
 labels: ["kind:goal", "ui"]
 dependencies: []
 related: ['0097', '0135', '0194', '0202']
