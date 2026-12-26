@@ -125,6 +125,8 @@ export function agentsText(p: ProviderView): { readonly paused: string; readonly
 /**
  * Which board acts (0074/B): "This board acts for the pauses, resumes and wakes." when it holds every key, else one line per key
  * another board holds: "Watching: the board on port <p> (pid <n>) acts for <what>." Null when the board pauses nothing.
+ * Just after a board's start a lease may not be taken yet, and the pace then says "No board acts for it": nothing is claimed here
+ * meanwhile (0135/M).
  */
 export function actingText(view: LimitsView): string[] | null {
   const lines = view.acting;
@@ -133,7 +135,8 @@ export function actingText(view: LimitsView): string[] | null {
   }
   const watching = lines.filter((l) => l.state === "watching");
   if (watching.length === 0) {
-    return ["This board acts for the pauses, resumes and wakes."];
+    const unheld = lines.some((l) => l.state !== "acting") || view.pace?.providers.some((p) => p.runsWorkers && !p.acting) === true;
+    return unheld ? [] : ["This board acts for the pauses, resumes and wakes."];
   }
   // A paced provider's line is its blue note in its block ("… measures X"), not a line here.
   const paced = new Set(view.pace?.mode === "shadow" || view.pace?.mode === "on" ? view.pace.providers.map((p) => p.instanceId) : []);

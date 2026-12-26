@@ -8,7 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
-import { VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
+import { GOES_BACK, type GoesBack } from "./order.js";
+import { isWhy, VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
 import type { Measure, Run } from "./speed.js";
 
 export const PACE_VERSION = 1;
@@ -23,9 +24,11 @@ export interface PaceSettings extends PlaceRule {
   readonly staleMs: number;
   /** Whether braid asks T3 for a new reading. */
   readonly refresh: boolean;
+  /** Which braids at work go back first when there are more of them than places (0135/K). */
+  readonly goesBack: GoesBack;
 }
 
-export const DEFAULT_SETTINGS: PaceSettings = { aim: 95, room: 5, hours: 4, min: 1, max: 4, staleMs: 60 * 60_000, refresh: true };
+export const DEFAULT_SETTINGS: PaceSettings = { aim: 95, room: 5, hours: 4, min: 1, max: 4, staleMs: 60 * 60_000, refresh: true, goesBack: "started" };
 
 /** The bounds of a setting (both ends allowed); `max` is also never under `min`. */
 export const SETTING_BOUNDS = { aim: [1, 100], room: [0, 50], hours: [1, 24], min: [1, 50], max: [1, 50] } as const;
@@ -55,18 +58,42 @@ export interface PlacesChange {
   readonly why: Verdict;
 }
 
+/** A place a launch took that the board's count doesn't show yet (0135/J, src/pace/gate.ts). */
+export interface Claim extends TakenPlace {
+  /** ISO. */
+  readonly at: string;
+}
+
+/** A programme whose turn a free place is (0135/J): only it is told, and the place is kept for it for a while. */
+export interface Turn {
+  /** The served project's name. */
+  readonly project: string;
+  readonly programme: string;
+  readonly braid: string;
+  /** The braid had started before. */
+  readonly started: boolean;
+  /** `new`: its PM isn't told yet; `told`; `taken`: its PM took the braid from the line, its launch comes. */
+  readonly state: "new" | "told" | "taken";
+  /** Since when it is in that state (ISO). */
+  readonly at: string;
+}
+
 export interface ProviderState {
   /** Null until the first count. */
   readonly places: number | null;
   readonly change: PlacesChange | null;
   /** What takes the places, at the last count. */
   readonly taken: readonly TakenPlace[];
-  /** The started items that take none at the last count: no agent and no sign of work for a day (0135/L). */
+  /** The started items that take none at the last count: no agent and no sign of work for 2 hours (0135/L, 0135/M). */
   readonly quiet: readonly TakenPlace[];
   /** When they were last counted (ISO); null when never. */
   readonly takenAt: string | null;
   /** The projects the last count couldn't read: with one, `taken` may be low. */
   readonly unread: readonly string[];
+  readonly claims: readonly Claim[];
+  readonly turns: readonly Turn[];
+  /** The waiting braid the next free place goes to; null when none waits. */
+  readonly next: TakenPlace | null;
   /** When every place was taken, over the last 24 hours. */
   readonly full: readonly Span[];
   /** What was read of each window. */
@@ -76,7 +103,7 @@ export interface ProviderState {
   readonly noted: Verdict | null;
 }
 
-export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], full: [], windows: {}, asked: null, noted: null };
+export const NEW_PROVIDER: ProviderState = { places: null, change: null, taken: [], quiet: [], takenAt: null, unread: [], claims: [], turns: [], next: null, full: [], windows: {}, asked: null, noted: null };
 
 export interface PaceFile {
   readonly version: number;
@@ -112,6 +139,7 @@ function settingsOf(raw: unknown): PaceSettings {
     max: Math.max(min, within("max", o.max, true)),
     staleMs: finite(o.staleMs) && o.staleMs >= 60_000 ? o.staleMs : DEFAULT_SETTINGS.staleMs,
     refresh: o.refresh !== false,
+    goesBack: GOES_BACK.find((r) => r === o.goesBack) ?? "started",
   };
 }
 
@@ -137,7 +165,20 @@ function changeOf(raw: unknown): PlacesChange | null {
 
 function placeOf(raw: unknown): TakenPlace | null {
   const o = obj(raw);
-  return o !== null && typeof o.project === "string" && typeof o.id === "string" ? { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true } : {}) } : null;
+  if (o === null || typeof o.project !== "string" || typeof o.id !== "string") {
+    return null;
+  }
+  const since = time(o.since);
+  return { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true as const } : {}), ...(o.back === true ? { back: true as const } : {}), ...(o.goesBack === true ? { goesBack: true as const } : {}), ...(since === null ? {} : { since }), ...(isWhy(o.why) ? { why: o.why } : {}) };
+}
+
+function turnOf(raw: unknown): Turn[] {
+  const o = obj(raw);
+  const at = time(o?.at);
+  const state = (["new", "told", "taken"] as const).find((s) => s === o?.state);
+  return o === null || at === null || state === undefined || typeof o.project !== "string" || typeof o.programme !== "string" || typeof o.braid !== "string"
+    ? []
+    : [{ project: o.project, programme: o.programme, braid: o.braid, started: o.started === true, state, at }];
 }
 
 function providerOf(raw: unknown): ProviderState {
@@ -149,6 +190,13 @@ function providerOf(raw: unknown): ProviderState {
     quiet: list(o.quiet).flatMap((t) => placeOf(t) ?? []),
     takenAt: time(o.takenAt),
     unread: list(o.unread).filter((p) => typeof p === "string"),
+    claims: list(o.claims).flatMap((c) => {
+      const place = placeOf(c);
+      const at = time(obj(c)?.at);
+      return place === null || at === null ? [] : [{ ...place, at }];
+    }),
+    turns: list(o.turns).flatMap(turnOf),
+    next: placeOf(o.next),
     full: (list(o.full) as Span[]).filter((s) => Array.isArray(s) && s.length === 2 && s.every(finite) && s[0] <= s[1]),
     windows: Object.fromEntries(
       Object.entries(obj(o.windows) ?? {}).flatMap(([id, m]) => {

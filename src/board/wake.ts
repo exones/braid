@@ -233,6 +233,8 @@ export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[]
 export interface WakeProject {
   readonly root: string;
   readonly good: Good;
+  /** The served project's name, as the page and `pace.json` name it. */
+  readonly name?: string;
 }
 
 /** One project's wake step, run after a good read; `warn` reports what it couldn't do. */

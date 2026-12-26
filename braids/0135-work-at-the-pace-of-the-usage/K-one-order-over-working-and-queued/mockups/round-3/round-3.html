@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>braid board — who goes back first (mockup, round 3)</title>
+<style>
+  :root { --s50:#f8fafc; --s100:#f1f5f9; --s200:#e2e8f0; --s300:#cbd5e1; --s400:#94a3b8; --s500:#64748b; --s600:#475569; --s700:#334155; --s900:#0f172a; --blue:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px 18px 20px; background:var(--s100); color:var(--s900); font:14px/1.4 ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+  h2 { font-size:15px; margin:0 0 2px; }
+  p.cap { margin:0 0 12px; color:var(--s600); max-width:105ch; }
+  .lanes { display:grid; grid-template-columns:36px 410px 410px 36px 36px 36px; gap:10px; align-items:start; }
+  .lane { background:rgb(226 232 240 / .7); border-radius:12px; padding:10px; min-width:0; }
+  .strip { background:rgb(226 232 240 / .7); border-radius:12px; min-height:220px; display:flex; flex-direction:column; align-items:center; gap:8px; padding:12px 0; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--s500); }
+  .strip span:last-child { writing-mode:vertical-rl; }
+  .lanehead { display:flex; justify-content:space-between; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--s500); padding:0 4px; margin-bottom:8px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:99px; margin-right:6px; }
+  .total { margin:-4px 4px 4px; font-size:12.5px; color:var(--s700); } .total b { color:var(--s900); }
+  .sorted { margin:0 4px 9px; font-size:12.5px; color:var(--s600); }
+  .sorted a { color:#1d4ed8; text-decoration:underline; }
+  .note { margin:-2px 4px 8px; font-size:12.5px; color:var(--s600); }
+  .group { background:#fff; border:1px solid var(--s200); border-radius:8px; padding:6px 8px; font-size:13px; margin-bottom:8px; }
+  .group.holding { border-color:#7dd3fc; background:#f0f9ff; }
+  .group .top { display:flex; align-items:center; gap:6px; } .group .top b { font-weight:600; }
+  .group .top .n { margin-left:auto; font-size:12px; color:var(--s500); }
+  .group .sub { padding-left:16px; font-size:12px; color:var(--s600); } .group .sub b { color:var(--s900); }
+  .group .hint { padding-left:16px; font-size:11.5px; color:var(--s500); }
+  .wrap { position:relative; }
+  .handle { position:absolute; left:-9px; top:12px; color:var(--s400); letter-spacing:-3px; font-size:13px; }
+  .card { background:#fff; border:1px solid var(--s200); border-radius:8px; padding:10px; margin-bottom:8px; box-shadow:0 1px 2px rgb(0 0 0 / .05); }
+  .card.q { background:var(--s50); border-color:var(--s300); }
+  .card.held { opacity:.5; border-style:dashed; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .pos { display:inline-flex; width:20px; height:20px; flex:none; align-items:center; justify-content:center; border-radius:99px; background:var(--s900); color:#fff; font-size:11px; font-weight:700; }
+  .pos.next { background:var(--blue); }
+  .id { font-size:12px; color:var(--s500); } .id b { color:var(--s900); }
+  .badge { font-size:11px; border-radius:99px; background:var(--s200); color:var(--s700); padding:1px 8px; }
+  .spacer { flex:1; }
+  .title { font-weight:600; margin:4px 0; }
+  .bar { display:flex; align-items:center; gap:6px; margin-top:4px; font-size:12px; color:var(--s500); white-space:nowrap; }
+  .bar i { flex:1; height:6px; border-radius:4px; background:var(--s200); overflow:hidden; } .bar i u { display:block; height:100%; background:#16a34a; }
+  .bar b { color:var(--s900); }
+  .state { margin-top:6px; font-size:12px; color:var(--s600); } .state.work { color:#1d4ed8; }
+  .back { margin-top:6px; border-left:3px solid var(--blue); background:#eff6ff; color:#1e3a8a; border-radius:6px; padding:4px 6px; font-size:12px; font-weight:600; }
+  .hold { margin-top:6px; border-left:3px solid #0284c7; background:#f0f9ff; color:#0c4a6e; border-radius:6px; padding:4px 6px; font-size:12px; }
+  .hold small { display:block; font-size:11.5px; }
+  .acts { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .btn { border:1px solid var(--s200); background:#fff; color:var(--s700); border-radius:6px; font-size:12px; padding:2px 8px; }
+  .btn.red { border-color:#fecaca; color:#b91c1c; }
+  .off { opacity:.3; }
+  .phones { display:flex; gap:24px; align-items:flex-start; }
+  .phone { width:390px; flex:none; border:8px solid var(--s900); border-radius:30px; overflow:hidden; background:var(--s100); }
+  .phone h3 { margin:0; padding:6px 0 0; font-size:12px; text-align:center; background:#fff; }
+  .tabs { display:flex; background:#fff; border-bottom:1px solid var(--s200); }
+  .tabs div { flex:1; text-align:center; font-size:11px; color:var(--s500); padding:6px 0; border-bottom:3px solid transparent; }
+  .tabs div b { display:block; font-size:16px; color:var(--s900); }
+  .tabs div.on { border-color:#f59e0b; color:var(--s900); font-weight:600; }
+  .phone .lane { margin:12px; }
+  .phone .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 8px; white-space:nowrap; }
+  .phone .btn svg { display:block; }
+  /* the usage panel (web/src/Limits.tsx, Pace.tsx) */
+  .panel { background:#fff; border:1px solid var(--s200); border-radius:12px; box-shadow:0 10px 25px rgb(0 0 0 / .18); padding:14px 16px; width:700px; }
+  .phone .panel { width:auto; border:0; border-radius:0; box-shadow:none; }
+  .ph { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:600; }
+  .x { margin-left:auto; width:28px; height:28px; border:1px solid var(--s200); border-radius:6px; display:flex; align-items:center; justify-content:center; font-weight:400; }
+  .phone .x { width:44px; height:44px; }
+  .small { font-size:12px; color:var(--s500); margin:2px 0 8px; }
+  code { background:var(--s100); border-radius:4px; padding:0 4px; font-size:11px; }
+  .mode { font-size:12px; color:var(--s600); margin:0 0 8px; }
+  fieldset { border:1px solid var(--blue); border-radius:8px; margin:0 0 10px; padding:8px 10px; }
+  legend { font-size:13px; font-weight:600; padding:0 4px; }
+  .opt { display:flex; gap:8px; padding:4px 0; align-items:flex-start; }
+  .phone .opt { min-height:44px; padding:8px 0; }
+  .radio { flex:none; width:14px; height:14px; margin-top:3px; border-radius:99px; border:2px solid var(--s400); }
+  .radio.on { border:5px solid var(--blue); }
+  .opt b { font-size:13px; } .opt span.w { display:block; font-size:12px; color:var(--s600); }
+  .applies { font-size:11.5px; color:var(--s500); margin-top:4px; }
+  .prov { border-top:1px solid var(--s100); padding-top:10px; }
+  .pill { border-radius:99px; padding:0 8px; font-size:11px; font-weight:600; background:#fef3c7; color:#92400e; }
+  .head { font-size:15px; font-weight:600; margin:6px 0 0; }
+  .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
+  .phone .facts { grid-template-columns:1fr; }
+  .fact { background:var(--s50); border-radius:6px; padding:4px 8px; } .fact span { display:block; font-size:11px; color:var(--s500); } .fact b { font-size:13px; }
+  .places { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; font-size:12px; }
+  .chip { border:1px solid var(--s300); border-radius:6px; padding:1px 6px; }
+  .line { font-size:12px; color:var(--s600); margin:4px 0 0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// One set of made-up braids for every picture; only the rule differs. Each braid at work holds one place; 3 places, 5 at work.
+const BRAIDS = {
+  "0204": { title: "Pay with two cards", tier: "L", done: 1, of: 5, who: "worker on 0204/B" },
+  "0212": { title: "Guest checkout without an account", tier: "M", done: 3, of: 4, who: "reviewer on 0212/D" },
+  "0215": { title: "Keep the basket across devices", tier: "M", done: 1, of: 3, who: "worker on 0215/B" },
+  "0219": { title: "Gift cards at checkout", tier: "M", done: 0, of: 3, who: "worker on 0219/A" },
+  "0230": { title: "Restore a backup every night as a test", tier: "M", done: 0, of: 2, who: "worker on 0230/A" },
+  "0231": { title: "Receipts while offline", tier: "S", done: 1, of: 2, waiting: "paused, holds no place", stopping: true },
+};
+const RULES = {
+  started: { name: "started first", says: "The one that started last goes back first.", order: { "faster-checkout": ["0204", "0212", "0215", "0219"] }, back: ["0215", "0219"] },
+  closest: { name: "closest to done", says: "The one with the most strands left goes back first; of equals, the one started last.", order: { "faster-checkout": ["0212", "0215", "0219", "0204"] }, back: ["0219", "0204"] },
+  mine: { name: "my order", says: "The one at the bottom of your order goes back first. A newly started braid joins at the bottom.", order: { "faster-checkout": ["0219", "0215", "0204", "0212"] }, back: ["0204", "0212"] },
+};
+const GROUPS = [
+  { slug: "faster-checkout", limit: 4 },
+  { slug: "mobile-app", limit: 1, held: "release week", fixed: ["0231"] },
+  { slug: "ops-tooling", limit: 2, fixed: ["0230"] },
+];
+const QUEUED = {
+  "faster-checkout": [
+    { id: "0221", title: "Address lookup as you type", tier: "S" },
+    { id: "0224", title: "Loyalty points at checkout", tier: "M", held: "held by you · yesterday 16:10", words: "wait for the points rules" },
+    { id: "0225", title: "Pay later in three parts", tier: "L", held: "held by the PM · today 09:05", words: "after the provider contract" },
+    { id: "0226", title: "Refund status page", tier: "M" },
+  ],
+  "ops-tooling": [{ id: "0233", title: "Alert when the payment provider is slow", tier: "S" }],
+};
+const PAUSE = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>';
+const svg = (d) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+const ICON = { back: svg("M9 7L4 12l5 5M4 12h10a6 6 0 016 6"), drop: svg("M6 6l12 12M18 6L6 18"), open: svg("M8 16L17 7M9 7h8v8"), up: svg("M6 15l6-6 6 6"), down: svg("M6 9l6 6 6-6") };
+const idHtml = (id) => '<span class="id">' + id[0] + '<b>' + id.slice(1) + '</b></span>';
+const head = (id, b, pos, of, next) => '<div class="row"><span class="pos' + (next ? ' next' : '') + '" title="Position ' + pos + ' of ' + of + '">' + pos + '</span>' + idHtml(id) + '<span class="badge">tier:' + b.tier + '</span><span class="spacer"></span></div><div class="title">' + b.title + '</div>';
+
+function working(rule, phone) {
+  const R = RULES[rule];
+  const drag = rule === "mine";
+  let h = phone ? '' : '<div class="lanehead"><span><span class="dot" style="background:#2563eb"></span>Working</span><span>6 «</span></div>';
+  h += '<div class="total"><b>5</b> at work, <b>1</b> waiting</div>';
+  h += '<div class="sorted">Sorted by: <a href="#">' + R.name + '</a>' + (drag ? (phone ? ' · ▲▼ to change' : ' · drag to change') : '') + '</div>';
+  for (const g of GROUPS) {
+    const ids = R.order[g.slug] ?? g.fixed;
+    const atWork = ids.filter((id) => !BRAIDS[id].waiting).length;
+    h += '<div class="group' + (g.held ? ' holding' : '') + '"><div class="top"><span style="font-size:10px;color:var(--s500)">▾</span><b>' + g.slug + '</b><span class="n">' + ids.length + '</span></div><div class="sub"><b>' + atWork + '</b> at work, <b>' + (ids.length - atWork) + '</b> waiting · limit ' + g.limit + '</div>' + (g.held ? '<div class="sub">' + PAUSE + ' held: ' + g.held + '</div>' : '') + '</div>';
+    ids.forEach((id, i) => {
+      const b = BRAIDS[id];
+      let c = head(id, b, i + 1, ids.length, false);
+      c += '<div class="bar"><i><u style="width:' + 100 * b.done / b.of + '%"></u></i>' + b.done + '/' + b.of + (rule === "closest" ? ' · <b>' + (b.of - b.done) + ' strand' + (b.of - b.done === 1 ? '' : 's') + ' left</b>' : '') + '</div>';
+      c += b.waiting ? '<div class="state">⏳ waiting · ' + b.waiting + '</div>' : '<div class="state work">● at work · ' + b.who + '</div>';
+      if (R.back.includes(id)) c += '<div class="back">↩ Goes back after this step</div>';
+      if (b.stopping) c += '<div class="hold"><b>' + PAUSE + ' Stopping for the hold</b><small>finishes its current step, then waits first in the queue</small></div>';
+      const btn = (label, icon, cls = '') => '<span class="btn' + cls + '" aria-label="' + label + '">' + (phone ? ICON[icon] : label) + '</span>';
+      c += '<div class="acts">' + btn("Back to the queue", "back") + btn("Drop", "drop", " red") + '<span class="btn" aria-label="Open thread">' + (phone ? ICON.open : '↗') + '</span>';
+      if (phone && drag && ids.length > 1) c += '<span class="btn' + (i === 0 ? ' off' : '') + '" aria-label="Move up">' + ICON.up + '</span><span class="btn' + (i === ids.length - 1 ? ' off' : '') + '" aria-label="Move down">' + ICON.down + '</span>';
+      c += '</div>';
+      h += '<div class="wrap">' + (drag && !phone && ids.length > 1 ? '<span class="handle">⋮⋮</span>' : '') + '<div class="card">' + c + '</div></div>';
+    });
+  }
+  return h;
+}
+
+function queued(rule) {
+  let h = '<div class="lanehead"><span><span class="dot" style="background:#64748b"></span>Queued</span><span>3 «</span></div>';
+  h += '<p class="note">Nothing new starts: 5 at work, 3 places. ' + RULES[rule].back.join(" and ") + ' join the front of the queue when they go back.</p>';
+  for (const [slug, list] of Object.entries(QUEUED)) {
+    const held = list.map((c, i) => (c.held ? i + 1 : 0)).filter(Boolean);
+    h += '<div class="group"><div class="top"><span style="font-size:10px;color:var(--s500)">▾</span><b>' + slug + '</b><span class="n">' + (list.length - held.length) + '</span></div>';
+    if (held.length) h += '<div class="sub">' + held.length + ' held braids in the line · 2nd and 3rd</div><div class="hint">Held: skipped when a place frees, and back at the same spot after Release</div>';
+    h += '</div>';
+    list.forEach((b, i) => {
+      let c = head(b.id, b, i + 1, list.length, slug === "faster-checkout" && i === 0);
+      if (b.held) c += '<div class="hold"><b>' + PAUSE + ' ' + b.held + '</b><small>“' + b.words + '”</small></div>';
+      else c += '<div class="acts"><span class="btn">Unqueue</span><span class="btn red">Drop</span><span class="btn">↗</span></div>';
+      h += '<div class="wrap"><span class="handle">⋮⋮</span><div class="card q' + (b.held ? ' held' : '') + '">' + c + '</div></div>';
+    });
+  }
+  return h;
+}
+
+const strip = (color, n, name) => '<div class="strip"><span class="dot" style="background:' + color + ';margin:0"></span><b>' + n + '</b><span>' + name + '</span></div>';
+const CAPTION = {
+  started: "The braid that started first is on top (the default). Too many at work: the two started last go back after their step.",
+  closest: "Fewest strands left on top. The two with the most left go back after their step.",
+  mine: "Your own order: drag in Working. The two at the bottom go back after their step.",
+};
+function desktop(rule) {
+  return '<h2>Working sorted by “' + RULES[rule].name + '”</h2><p class="cap">Made-up data, 5 at work, 3 places. ' + CAPTION[rule] + ' faster-checkout has the most places in use, so it gives both back.</p>'
+    + '<div class="lanes">' + strip("#f59e0b", 1, "Needs you") + '<div class="lane">' + working(rule, false) + '</div><div class="lane">' + queued(rule) + '</div>' + strip("#0284c7", 2, "Held") + strip("#cbd5e1", 5, "Not started") + strip("#16a34a", 41, "Done") + '</div>';
+}
+
+function panel(rule, phone) {
+  let h = '<div class="panel"><div class="ph">Provider limits<span class="x">✕</span></div>';
+  h += '<p class="small">From <code>braid limits</code> at each refresh (read 20 s ago). Holds at: session 10% left, weekly 10% left, for this machine (<code>braid limits set</code>); buffer 5 min (BRAID.md <code>limits</code>).</p>';
+  h += '<p class="mode">A new story or strand starts only when a place is free.</p>';
+  h += '<fieldset><legend>Too many at work: who goes back first?</legend>';
+  for (const [key, r] of Object.entries(RULES)) h += '<div class="opt"><span class="radio' + (key === rule ? ' on' : '') + '"></span><span><b>' + r.name[0].toUpperCase() + r.name.slice(1) + '</b><span class="w">' + r.says + '</span></span></div>';
+  h += '<div class="applies">Applies to every project on this computer.</div></fieldset>';
+  h += '<div class="prov"><div class="row"><b>Claude · week</b><span class="pill">5 → 3 places</span><span class="spacer"></span>' + (phone ? '' : '<span class="small" style="margin:0">coordinator, worker · reading 4 min old</span>') + '<span class="btn">Read again</span></div>';
+  h += '<p class="head">95% reached 25 to 39 hours before the reset</p>';
+  h += '<svg viewBox="' + (phone ? '-14 0 618 174' : '0 0 604 174') + '" style="width:100%;display:block;margin-top:4px" font-size="' + (phone ? 17 : 11) + '" fill="#64748b">'
+    + '<g stroke="#e2e8f0"><line x1="34" x2="594" y1="150" y2="150"/><line x1="34" x2="594" y1="82" y2="82"/><line x1="34" x2="594" y1="15" y2="15"/></g>'
+    + '<text x="30" y="154" text-anchor="end">0%</text><text x="30" y="86" text-anchor="end">50%</text><text x="30" y="19" text-anchor="end">100%</text>'
+    + '<line x1="34" x2="594" y1="22" y2="22" stroke="#475569" stroke-dasharray="4 3"/><text x="38" y="38" fill="#334155" font-weight="600">aim 95%</text><line x1="594" x2="594" y1="15" y2="150" stroke="#475569"/>'
+    + '<polygon points="330,62 505,15 594,15 560,15" fill="#2563eb" opacity=".2"/><polyline points="34,150 120,128 210,103 270,85 330,62" fill="none" stroke="#2563eb" stroke-width="2"/><circle cx="330" cy="62" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="2"/>'
+    + '<text x="322" y="54" text-anchor="end" fill="#334155" font-weight="600">65% used</text><text x="34" y="169">Mon</text><text x="274" y="169">Thu</text><text x="594" y="169" text-anchor="end">reset Mon 09:00</text></svg>';
+  h += '<div class="facts"><div class="fact"><span>Speed now</span><b>0.62 to 0.70% an hour</b></div><div class="fact"><span>Lasts until the reset at</span><b>0.34% an hour</b></div><div class="fact"><span>Forecast</span><b>95% on Sat 18:00 to Sun 08:00</b></div></div>';
+  h += '<div class="places"><b style="font-size:13px">Places: 3</b>' + ["0204/B", "0212/D", "0215/B", "0219/A", "0230/A"].map((i) => '<span class="chip">' + i + '</span>').join("") + '</div>';
+  h += '<p class="line">5 at work, 3 places: ' + RULES[rule].back.join(" and ") + ' go back after their step. Nothing is stopped midway.</p>';
+  h += '<p class="line">The aim is 95% used at the reset; agents are paused at 98%.</p></div></div>';
+  return h;
+}
+
+const q = new URLSearchParams(location.search);
+const view = q.get("view") ?? "all";
+const rule = q.get("rule") ?? "started";
+const views = {
+  setting: () => '<h2>The setting, in the usage panel</h2><p class="cap">Above the providers, since it is one setting for this computer. While the pace only measures, the line over it would read “Only measuring: nothing waits or goes back.” and no card is marked.</p>' + panel("started", false),
+  "setting-phone": () => '<div class="phone">' + panel("started", true) + '</div>',
+  working: () => desktop(rule),
+  phone: () => '<h2>Working on a phone, under each rule</h2><p class="cap">The same braids; only the order and the two marks differ. ▲▼ show only under “my order”.</p><div class="phones">'
+    + Object.keys(RULES).map((r) => '<div class="phone"><h3>' + RULES[r].name + '</h3><div class="tabs"><div><b>1</b>Needs you</div><div class="on"><b>6</b>Working</div><div><b>3</b>Queued</div><div><b>2</b>Held</div><div><b>5</b>Not started</div><div><b>41</b>Done</div></div><div class="lane">' + working(r, true) + '</div></div>').join("") + '</div>',
+};
+document.getElementById("root").innerHTML = view === "all"
+  ? [views.setting(), ...Object.keys(RULES).map(desktop), views.phone()].join('<div style="height:28px"></div>')
+  : views[view]();
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@ autonomy: free until 2026-12-19T18:00:00+01:00 then steady
 - `programme` (required): the slug, lower-case words joined by `-`; it must match the branch `pm/<slug>`.
 - `title`, `goal` (required): one line each; `goal` is the user's goal in short.
 - `thread`: the PM's T3 thread id (the PM thread button and the stall read it).
-- `limit`: how many braids run at once, a whole number.
+- `limit`: how many braids run at once, a whole number. The places of `braid pace on` come on top and are not in the plan.
 - `state` (required): `running`, or `stopped` when the user ends the programme (older plans: `held`, `done`).
 - `hold`: empty, or `<ISO time> <words>` while the programme is held, who holds it and what it waits for inside the words; it holds every open braid of the programme. Written only by `braid hold --programme` and cleared by `braid release --programme` (or the board's Hold and Release), never by hand.
 - `next`: what starts next. `digest`: the PM's latest one-line summary.

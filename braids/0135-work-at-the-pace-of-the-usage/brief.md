@@ -46,8 +46,12 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 | 0135/L | Only items with recent work take a place (new 2026-12-25, from the live check of #808): work within 24 hours counts, quiet items are named apart; "Read again" shows the new reading at once; goes into `main` with #808 | story, L | C |
 | 0135/J | A launch without a free place waits (new 2026-12-25): the check at `braid launch` and `braid queue --take`, the message when a place is free; only with `braid pace on` | story, L | C |
 | 0135/D | The skills: when no place is free (rewritten 2026-12-25): what a coordinator and a PM do then | story, L | J |
-| 0135/K | One order over Working and Queued (new 2026-12-25, taken out of the old 0135/C), and "N at work, M waiting" beside Working; its own mockups first | story, M, ui | C |
+| 0135/M | What holds a place once launches wait (new 2026-12-25, from the second live check of #808): an item keeps its place for 2 hours after its last work, an answer counts as work, work this computer can't see counts, the board says why an item is paused and when the places are overbooked; before the final PR | story, M | J |
+| 0135/K | One order over Working and Queued (changed 2026-12-26): with too many at work, the lowest in Working go back after their step; the setting for who is lowest (started first, closest to done), the marks, the launch, a kept place between two strands | story, M | J, M |
+| 0135/N | The page of one order over Working and Queued (new 2026-12-26): the setting in the usage panel, Working by programme and sorted by the rule, the marks, "N at work, M waiting", held braids dimmed in Queued; the pictures are approved | story, M, ui | K |
 | 0135/E | Docs: Work at the pace of the usage | task, S | all |
+| 0135/O | Skill text: a braid that goes back waits too (new 2026-12-26, clever-button-wx16): one sentence of the braid skill; before the final PR | task, L | K |
+| 0135/P | A refused braid waits for a place, no go and refusal in turn (new 2026-12-26, from the review of the final PR): the take, the board and the launch agree on what needs a place | task, M | K |
 
 **The spike first, then the re-plan** (the user, 2026-12-22: "First a spike to preventively find problems, hard cases of our approach"). 0135/F runs before any code; 0135/A depends on it. When its PR merges, the coordinator turns its proposed changes into changes to 0135/A to 0135/E (and any new strand) in one commit, logs why, and sends the amended plan to the PM for approval before 0135/A starts. The strands below already carry the settled model of 2026-12-22; the spike may change them further.
 
@@ -162,6 +166,10 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 - **braid asks T3 for a fresh reading** when the last is older than 15 minutes, with a sign-in that can only read and lasts 5 minutes.
 - **Order:** 0135/C, J, D, K, E. After 0135/C the coordinator proposes an early PR into `main`, so its forecast can be compared with the PM's hand log before anything waits. The user turns the rule on after seeing that. It is judged by where the full week from 2026-12-31 to 2027-01-07 ends: close to 95%, without reaching the pause at 98%.
 
+**Amended by the user, 2026-12-26** (noisy-lantern-m34n, B; built by 0135/K and 0135/N; this replaces the one order over Working and Queued of 2026-12-24): with more braids at work than places, as many of the lowest in Working as there are too many go back to the front of the queue after their step, and all others go on. A setting per computer says who is lowest: started first (the default) or closest to done. Each lane counts from 1. "My order", dragged by the user, is an idea for later.
+
+**Amended by the user, 2026-12-25** (golden-donkey-gf5d; built by 0135/M): a started item that nobody has worked on for 2 hours lets its place go, and a new one may start. When its answer comes it goes on at once, without waiting, so for a while more items can be at work than there are places ("a bit overbooked"); nothing new starts until the count is under the number again. The answer counts as work.
+
 **What happens when, from 2026-12-25** (replaces both tables above; the mode is `shadow` until the user turns it `on`):
 
 | When | What braid does | What you can do |
@@ -173,6 +181,7 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 | At the limit's threshold | The existing pause of all agents on that provider, unchanged | Wait for the reset, or Resume now |
 | No fresh reading | braid asks T3 for one; until it comes the places stay | Read again |
 | A reset or a restart of the board | The number of places stays; the speed is measured anew after a reset | Nothing |
+| Nobody has worked on an item for 2 hours, for example because it waits for your answer | Its place is free for another; the board says why it is paused | Answer: it goes on at once, even when the places are full |
 | A braid you held | Stays held | Release it when you want |
 | `shadow` / `off` | Only measures and shows / nothing at all | `braid pace on` |
 
@@ -195,23 +204,23 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
 
 ## Completion
 
-- [ ] `braid pace` and the board show the speed as a range, the speed that lasts until the reset, the forecast at the reset, and the places with what takes them, in plain words
+- [x] `braid pace` and the board show the speed as a range, the speed that lasts until the reset, the forecast at the reset, and the places with what takes them, in plain words
   Proof: 0135/C's verified section; at Finish, both on the user's machine at the same minute, the used percent matching T3's own usage panel.
-- [ ] The number of places follows only the forecast rule of 2026-12-25
+- [x] The number of places follows only the forecast rule of 2026-12-25
   Proof: 0135/C's rule tests; the decision log of at least 24 hours on the user's machine beside the PM's hand log, each difference explained.
-- [ ] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
+- [x] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
   Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
-- [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
+- [x] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
   Proof: 0135/J's verified section; the PM's live check.
-- [ ] Each programme has one order over Working and Queued, kept through a take and a return to the queue, draggable in both lanes
-  Proof: 0135/K's plan tests and screenshots; at Finish, one braid taken and sent back on the user's board, at its old place.
-- [ ] The skills of the PM and the coordinator say what to do when no place is free
+- [x] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it
+  Proof: 0135/K's gate and count tests, 0135/N's board tests and screenshots; at Finish, the rule changed on the user's board and Working sorted by it.
+- [x] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
-- [ ] Every start held back is in the decision log, and the board says why the line waits
+- [x] Every start held back is in the decision log, and the board says why the line waits
   Proof: 0135/J's log and board tests.
-- [ ] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
+- [x] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
   Proof: 0135/A's threshold tests (seeded from the lowest of two projects, a later key edit ignored with its note, the pause reading the machine value over a project's own); at Finish, `braid limits` in two projects on the user's machine showing the same thresholds.
-- [ ] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
+- [x] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
   Proof: 0135/E's report lists each doc checked.
 
 ## Working at the end

@@ -2,6 +2,9 @@ import { spawn } from "node:child_process";
 import { paceTick, type PaceProject, type PaceTickOptions } from "../pace/tick.js";
 import { refresher, type AskOutcome, type Refresher } from "../pace/refresh.js";
 import { PACE_MODES, type PaceMode } from "../pace/state.js";
+import { goesBackAction } from "../board/goes-back.js";
+import { projectName } from "../pace/gate.js";
+import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { gitAsync } from "../braids/gitio.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from "node:fs";
@@ -28,7 +31,7 @@ import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../b
 import { doneRecorder } from "../board/record-done.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
-import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
+import { lineCoordinatorWaker, queueWaker, waitersOf } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { userFirst } from "../board/userfirst.js";
@@ -40,7 +43,7 @@ import { snoozeAction } from "./snooze.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
-import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
+import { readGithubAsync, readPrStatesAsync, runGhAsync, type Github, type GhRunnerAsync, type PullRequest } from "../board/github.js";
 import { requireAnswered, Unanswered } from "../board/ghfailure.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
@@ -187,7 +190,9 @@ export interface Sources {
   /** What BRAID.md says about the main branch and the coordinator's model. */
   start(): StartContext;
   /** The providers' usage against their thresholds, from T3's caches (no `t3` call); absent: not shown. */
-  limits?(t3: T3, pauses: ReadonlyMap<string, Pause>): LimitsView | null;
+  limits?(t3: T3, pauses: ReadonlyMap<string, Pause>, prs?: ReadonlyMap<string, PullRequest>): LimitsView | null;
+  /** The recorded launches of workers and reviewers, which the Working lane's order reads for a braid's start (0135/N); absent: none. */
+  launches?(): readonly ReviewRecord[];
   /** The size valve's limits, records and usage source, for the long-thread marks (src/board/valve.ts); absent or null: no marks. */
   valve?(): { readonly limits: ValveLimits; readonly records: ValveRecords; readonly usage: UsageOf | null } | null;
   /** The "too much for one thread" mark of a coordinator's or PM's thread (src/board/worklist.ts), null for none; absent: no marks. */
@@ -777,6 +782,8 @@ function refuseKnownClosed(good: Good | undefined, handle: string): void {
 
 /** The pace of this refresh, shared by the projects' reads: it is the machine's. Cleared at each refresh, the timed one and one somebody asked for, and once T3 read the usage again. */
 const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
+/** By served project, the strands GitHub shows merged, with when (ms). */
+const mergedStrands = new Map<string, ReadonlyMap<string, number>>();
 
 export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
@@ -804,7 +811,20 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
-    limits: (threads, pauses) => readLimitsView(root, threads, pauses, new Date(), undefined, undefined, sharedPace),
+    limits: (threads, pauses, prs) => {
+      // The merged strands of this project, for the places the pace keeps before their `done` record (0135/N).
+      if (prs !== undefined) {
+        mergedStrands.set(projectName(root), new Map([...prs].flatMap(([id, p]) => (id.includes("/") && p.state === "merged" && p.mergedAt !== undefined ? [[id, Date.parse(p.mergedAt)] as const] : []))));
+      }
+      return readLimitsView(root, threads, pauses, new Date(), undefined, undefined, sharedPace, mergedStrands);
+    },
+    launches: () => {
+      try {
+        return loadReviews(root);
+      } catch {
+        return []; // the lifecycle's start events still order them
+      }
+    },
     valve: () => {
       try {
         return { limits: valveLimits(root), records: readValve(root), usage: boardUsage() };
@@ -826,7 +846,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   };
   // The actions that write run in a thread of their own: no `git`, `gh` or lock wait of theirs holds the board (0097/E).
   const threaded = (names: readonly ThreadedName[]): Record<string, Action> => Object.fromEntries(names.map((name) => [name, threadedAction(root, name, t3, () => lastT3)]));
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
+  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
   return src;
 }
 
@@ -837,8 +857,8 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
   const limits =
     inner === undefined || leases === null
       ? inner
-      : (threads: T3, pauses: ReadonlyMap<string, Pause>): LimitsView | null => {
-          const view = inner(threads, pauses);
+      : (threads: T3, pauses: ReadonlyMap<string, Pause>, prs?: ReadonlyMap<string, PullRequest>): LimitsView | null => {
+          const view = inner(threads, pauses, prs);
           if (view === null) {
             return null;
           }
@@ -859,12 +879,13 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
   return { ...own, ...(limits === undefined ? {} : { limits }), action, act: (good) => steer.observe({ name, root, repo: own.repo, folder: () => own.project() }, good) };
 }
 
-/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, and T3 asked for old readings. */
+/** The steerer's pace step (0135/C): the tick over the projects the board serves now, with its warning, who waits for a place, and T3 asked for old readings. */
 export const paceHook =
   (o: Omit<PaceTickOptions, "served"> & { readonly served: () => readonly { readonly name: string }[] }) =>
-  (projects: readonly PaceProject[], at: Date, acts: (provider: string | null) => boolean): void => {
+  (projects: readonly (PaceProject & { readonly good: Good })[], at: Date, acts: (provider: string | null) => boolean): void => {
     const served = o.served();
-    paceTick(projects.filter((p) => served.some((s) => s.name === p.name)), at, acts, { ...o, served });
+    const mine = projects.filter((p) => served.some((s) => s.name === p.name));
+    paceTick(mine, at, acts, { waiters: () => waitersOf(mine), ...o, served });
   };
 
 const ASK_SAID: Readonly<Record<AskOutcome["state"], string>> = {

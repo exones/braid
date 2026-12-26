@@ -1,9 +1,10 @@
 // The words and numbers of the pace (0135/C, docs/board.md "The pace"): the shapes the server sends and what the page and `braid
 // pace` print from them, as the approved mockups (pace-panel.html in the item's folder). Pure (no Node.js): the page uses it.
 import type { LoggedRow } from "../pace/log.js";
-import { above, middle, roomLeft, type TakenPlace } from "../pace/places.js";
+import { above, middle, overbooked, roomLeft, type TakenPlace } from "../pace/places.js";
 import type { Asked, AskFailure, PaceMode, PaceSettings, PlacesChange } from "../pace/state.js";
 import type { ChipState } from "./limits.js";
+import { usedWhole } from "../braids/percent.js";
 
 export interface PaceWindowView {
   readonly id: string;
@@ -54,9 +55,13 @@ export interface PaceProviderView {
   readonly places: number | null;
   readonly change: PlacesChange | null;
   readonly taken: readonly TakenPlace[];
-  /** Started items without an agent or a sign of work for a day: they take no place. */
+  /** Those of `taken` a braid keeps between two strands, where nobody works yet (0135/K); absent: none. Worked out, never stored. */
+  readonly kept?: readonly TakenPlace[];
+  /** Started items without an agent or a sign of work for 2 hours: they take no place. */
   readonly quiet: readonly TakenPlace[];
   readonly takenAt: string | null;
+  /** The waiting braid the next free place goes to (0135/J); null when none waits. */
+  readonly next: TakenPlace | null;
   /** The projects the last count couldn't read. */
   readonly unread: readonly string[];
   readonly asked: Asked | null;
@@ -80,8 +85,59 @@ export interface PaceBoard {
   readonly providers: readonly PaceProviderView[];
 }
 
-/** 0135/C only measures; launches wait from 0135/J on. */
-export const ONLY_MEASURING = "Only measuring: nothing waits today.";
+/** What the mode does; the page says `off` in its own words. */
+export const MODE_WORDS: Readonly<Record<Exclude<PaceMode, "off">, string>> = {
+  shadow: "Only measuring: nothing waits today.",
+  on: "A new story or strand starts only when a place is free.",
+};
+
+/** The Queued lane's lines while nothing new starts (0135/J): one per provider whose places are all taken and for which a braid waits. */
+export function queuedNotes(board: PaceBoard | null, several: boolean): string[] {
+  if (board === null || board.mode !== "on") {
+    return [];
+  }
+  const now = Date.parse(board.readAt);
+  return board.providers.flatMap((p) => {
+    const { next } = p;
+    if (p.places === null || !p.acting || p.takenAt === null || now - Date.parse(p.takenAt) > COUNT_LOST_MS || p.taken.length < p.places) {
+      return [];
+    }
+    const full = p.taken.length > p.places ? overWords(p, p.places) : p.places === 1 ? "the 1 place is taken" : `${p.places} of ${p.places} places are taken`;
+    // The braids sent back join their lines (0135/N), ahead of a new braid that waits.
+    const back = p.taken.length > p.places ? markedOf(p, several ? null : (p.taken[0]?.project ?? null)) : [];
+    if (back.length > 0) {
+      return [`Nothing new starts: ${full}. ${listed(back)} ${back.length === 1 ? "joins the queue when it goes back" : "join the queue when they go back"}.`];
+    }
+    return next === null ? [] : [`Nothing new starts: ${full}. The next free place goes to ${several ? `${next.project} ` : ""}${next.id}.`];
+  });
+}
+
+/** The braids `project/braid` the pace marked to go back after their step (0135/K); only with the mode `on`. */
+export function goesBackBraids(board: PaceBoard | null | undefined): Set<string> {
+  return new Set(board?.mode !== "on" ? [] : board.providers.flatMap((p) => p.taken.filter((t) => t.goesBack === true).map((t) => `${t.project}/${t.id.slice(0, 4)}`)));
+}
+
+/** The braids of a provider's marked places, `0215`, or `shop 0215` outside `page`; each once. */
+function markedOf(p: PaceProviderView, page: string | null): string[] {
+  return [...new Set(p.taken.filter((t) => t.goesBack === true).map((t) => (t.project === page ? t.id.slice(0, 4) : `${t.project} ${t.id.slice(0, 4)}`)))];
+}
+const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** The percent used now if the window were used evenly, from 0 at its start to the aim at its reset (0135/N); null when either isn't known or the window is over. It only shows. */
+export function evenUse(w: Pick<PaceWindowView, "startsAt" | "resetsAt" | "aim">, now: Date): number | null {
+  const start = w.startsAt === null ? Number.NaN : Date.parse(w.startsAt);
+  const reset = w.resetsAt === null ? Number.NaN : Date.parse(w.resetsAt);
+  if (!(reset > start) || now.getTime() > reset) {
+    return null;
+  }
+  return w.aim * Math.max(0, (now.getTime() - start) / (reset - start));
+}
+
+/** `Week: 68% left; even use would leave 69% now`; null without a start or a reset. */
+export function evenWords(w: PaceWindowView, now: Date): string | null {
+  const even = evenUse(w, now);
+  return even === null ? null : `${w.monthly ? "Month" : w.kind === "session" ? "Session" : "Week"}: ${Math.round(w.left)}% left; even use would leave ${Math.round(100 - even)}% now`;
+}
 
 export type PaceTone = "ok" | "warn" | "over" | "pause" | "plain" | "frozen";
 
@@ -198,19 +254,75 @@ export function placesPill(p: PaceProviderView, w: PaceWindowView | null, settin
 
 export const places = (n: number): string => `${n} place${n === 1 ? "" : "s"}`;
 
+/** `3 at work, 2 places`; with a place kept between two strands, where nobody works yet, `3 places taken, 2 allowed` (0135/K). */
+const overWords = (p: PaceProviderView, n: number): string => ((p.kept?.length ?? 0) === 0 ? `${p.taken.length} at work, ${places(n)}` : `${places(p.taken.length)} taken, ${n} allowed`);
+
+/** A count older than this holds no launch back (`COUNT_STALE_MS`, src/pace/gate.ts). */
+const COUNT_LOST_MS = 5 * 60_000;
 /** A count older than this is said to be old. */
 export const COUNT_OLD_MS = 2 * 60_000;
 
+/** `3 h`, `2 d`: since `iso`. */
+function since(iso: string, now: Date): string {
+  const min = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
+  return min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} d`;
+}
+
+/** `0050/G waits for your answer, 3 h`; without a reason on the record, that nobody has worked on it, and for how long. */
+function pausedWords(t: TakenPlace, name: string, now: Date): string {
+  const time = t.why?.startsWith("time:") === true ? t.why.slice(5) : null;
+  const what = t.why === undefined ? "nobody has worked on it" : t.why === "user" ? "waits for your answer" : t.why === "pm" ? "waits for the PM’s answer" : time !== null ? `waits until ${whenOf(time, now)}` : `waits for braid ${t.why}`;
+  return `${name} ${what}${t.since === undefined ? "" : `${t.why === undefined ? " for" : ","} ${since(t.since, now)}`}`;
+}
+
+/** The days `braid pace` sums up the overbooking over. */
+export const OVERBOOKED_DAYS = 7;
+
+/** `Overbooked by returning items: 2 times in the last 7 days, by up to 2, 4 h 10 min in all.`, from the log's rows of one provider. */
+export function overbookedWords(rows: readonly LoggedRow[], provider: string, now: Date): string {
+  const from = now.getTime() - OVERBOOKED_DAYS * 86_400_000;
+  const spans: { start: number; end: number; most: number }[] = [];
+  let open: { start: number; most: number } | null = null;
+  for (const r of rows.filter((x) => !x.old && x.provider === provider)) {
+    if (r.event === "overbooked") {
+      open ??= { start: r.at, most: 0 };
+      open.most = Math.max(open.most, (r.taken ?? 0) - (r.placesAfter ?? 0));
+    } else if (r.event === "overbooked-end" && open !== null) {
+      spans.push({ ...open, end: r.at });
+      open = null;
+    }
+  }
+  if (open !== null) {
+    spans.push({ ...open, end: now.getTime() });
+  }
+  const within = spans.filter((s) => s.end > from);
+  if (within.length === 0) {
+    return `Overbooked by returning items: not in the last ${OVERBOOKED_DAYS} days.`;
+  }
+  const min = Math.round(within.reduce((sum, s) => sum + s.end - Math.max(from, s.start), 0) / 60_000);
+  const long = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 === 0 ? "" : ` ${min % 60} min`}`;
+  return `Overbooked by returning items: ${within.length === 1 ? "once" : `${within.length} times`} in the last ${OVERBOOKED_DAYS} days, by up to ${Math.max(...within.map((s) => s.most))}, ${long} in all.`;
+}
+
 /** The lines under the places: what the number doesn't say by itself. `page`: the project whose items need no project name. */
-export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null): string[] {
+export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null, marks = false): string[] {
   if (!p.runsWorkers) {
     return [];
   }
   const out: string[] = [];
   if (p.places === null) {
     out.push(p.unread.length > 0 ? `No number of places yet: ${p.unread.join(", ")} can’t be read.` : "No number of places yet: no board has counted what is at work.");
+  } else if (p.taken.length > p.places && marks && markedOf(p, page).length > 0) {
+    const back = markedOf(p, page);
+    out.push(`${overWords(p, p.places)}: ${listed(back)} ${back.length === 1 ? "goes back after its step" : "go back after their step"}. Nothing is stopped midway.`);
   } else if (p.taken.length > p.places) {
-    out.push(`${p.taken.length} at work, ${places(p.places)}: nobody is stopped.`);
+    const over = overbooked(p.taken, p.places);
+    const came = p.taken.filter((t) => t.back === true).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`));
+    out.push(`${overWords(p, p.places)}: ${over === 0 ? "nobody is stopped." : `overbooked by ${over}, because ${came.join(", ")} came back. Nobody is stopped.`}`);
+  }
+  if ((p.kept?.length ?? 0) > 0) {
+    const list = (p.kept as readonly TakenPlace[]).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+    out.push(`Kept for the next strand, not launched yet: ${list}.`);
   }
   if (p.unread.length > 0 && p.places !== null) {
     out.push(`The count may be low: ${p.unread.join(", ")} can’t be read. The places stay.`);
@@ -222,13 +334,14 @@ export function placesNotes(p: PaceProviderView, now: Date, page: string | null 
   if (!p.acting) {
     out.push("No board acts for it, so the places don’t change.");
   }
-  const names = (items: readonly TakenPlace[]): string => items.map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+  const name = (t: TakenPlace): string => (t.project === page ? t.id : `${t.project} ${t.id}`);
+  const names = (items: readonly TakenPlace[]): string => items.map(name).join(", ");
   const unchecked = p.taken.filter((t) => t.unchecked === true);
   if (unchecked.length > 0) {
     out.push(`Counted, but the last work on it couldn’t be checked: ${names(unchecked)}.`);
   }
   if (p.quiet.length > 0) {
-    out.push(`Quiet, holds no place (no work for 24 hours): ${names(p.quiet)}.`);
+    out.push(`Paused, holds no place: ${p.quiet.map((t) => pausedWords(t, name(t), now)).join("; ")}.`);
   }
   return out;
 }
@@ -275,7 +388,7 @@ export const paceLine = (w: PaceWindowView, now: Date): string => [w.speed === n
 
 /** The one line of a window that changes no places: `31% used · 2.10 to 3.40% an hour · 40 to 52% at the reset`. */
 export const shortLine = (p: PaceProviderView, w: PaceWindowView, now: Date): string =>
-  [`${Math.round(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
+  [`${usedWhole(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
 
 /** The window a provider's panel draws: the one that decides, else its longest. */
 export const mainWindow = (p: PaceProviderView): PaceWindowView | null => p.windows.find((w) => w.id === p.decides) ?? p.windows.find((w) => w.kind === "weekly" || w.monthly) ?? p.windows[0] ?? null;
@@ -322,7 +435,7 @@ export function chipPace(p: PaceProviderView | null, board: PaceBoard | null, li
 
 /** The chip's words for the places: `2 of 3 places`, `3 at work, 2 places`; null without places. */
 export const chipPlaces = (p: PaceProviderView): string | null =>
-  p.places === null ? null : p.taken.length > p.places ? `${p.taken.length} at work, ${places(p.places)}` : `${p.taken.length} of ${places(p.places)}`;
+  p.places === null ? null : p.taken.length > p.places ? overWords(p, p.places) : `${p.taken.length} of ${places(p.places)}`;
 
 /** What the panel lists of the log: the changes and why nothing changed; the askings are in `braid pace log`. */
 export const LISTED: ReadonlySet<string> = new Set(["start", "places", "new-window", "reading-drop", "room-free", "no-reading"]);
@@ -332,7 +445,21 @@ const windowSpan = (window: string | null): string => (window === null ? "window
 /** One row of the log in plain words; `aim` and `room` are today's. */
 export function changeWords(r: LoggedRow, aim: number, room: number): string {
   const stay = r.placesAfter === null ? "" : `${places(r.placesAfter)} stay${r.placesAfter === 1 ? "s" : ""}`;
+  const item = `${r.project ?? ""} ${r.strand === null ? (r.braid ?? "") : `${r.braid ?? ""}/${r.strand}`}`.trim();
+  const of = `${r.taken ?? 0} of ${places(r.placesAfter ?? 0)} taken`;
   switch (r.event) {
+    case "overbooked":
+      return `overbooked by ${(r.taken ?? 0) - (r.placesAfter ?? 0)} (${places(r.placesAfter ?? 0)})${item === "" ? "" : `, because ${item} came back`}`;
+    case "overbooked-end":
+      return `no longer overbooked by returning items (${places(r.placesAfter ?? 0)})`;
+    case "refused":
+      return `${item} waits: ${r.role === "take" ? "not taken from the line" : "not launched"}, ${r.why === "kept" ? "the free place is kept for another programme" : of}`;
+    case "launched":
+      return `${item} launched${r.why === "over-places" ? ` over the places, as the user asked: ${of}` : r.why === "relaunch" ? ": it had its place before" : `: ${of} before it`}`;
+    case "given":
+      return `${item} taken from the line over the places, as the user asked: ${of}`;
+    case "told":
+      return `the PM of ${item} was told that a place is free: ${of}`;
     case "start":
       return `${places(r.placesAfter ?? 0)}: the first number, from what was at work`;
     case "places": {
