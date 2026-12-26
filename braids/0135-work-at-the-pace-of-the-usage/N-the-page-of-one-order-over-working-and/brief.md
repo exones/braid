@@ -9,44 +9,47 @@ order: 46
 
 ## Goal
 
-The board's page shows the one order that 0135/K stores: every braid of a programme has its position in Working and in Queued, the user drags it in either lane, and beside Working the board says how many braids are at work and how many wait.
+The board's page shows who goes back to the queue first when too many braids are at work, and lets the user choose the rule. Working is grouped by programme and sorted by that rule, and says how many braids are at work and how many wait. The title is from the first plan (one numbering over both lanes), which the user dropped on 2026-12-26.
 
-Expected size: about 450 lines of source, page and docs in 12 files, and its tests.
+Expected size: about 400 lines of source, page and docs in 12 files, and its tests.
 
 ## Start here
 
-- `braids/0135-work-at-the-pace-of-the-usage/K-one-order-over-working-and-queued/`: `mockups/` (the approved pictures, their `one-order.html` and `proposal.md`), the brief's "Already decided", and `report.md` (what the stored order gives the page).
-- `src/board/model.ts` (the lanes, `queueSlotOf`, `queueRowsOf`), `src/board/lane-moves.ts` (Order), `src/board/programme.ts` (the counts).
-- `web/src/Lanes.tsx` (`HeldFold`, the drag), `web/src/App.tsx`, `web/src/Hold.tsx`, `web/src/Groups.tsx`.
+- `braids/0135-work-at-the-pace-of-the-usage/K-one-order-over-working-and-queued/`: `mockups/round-3/` (the approved pictures, minus "My order"), and `report.md` (the order's function, the setting and the marks).
+- `src/board/model.ts` (the lanes), `src/board/programme.ts` (the counts), `src/board/pace-view.ts`, `src/commands/board.ts` (`postAction`, `actionRefused`).
+- `web/src/Lanes.tsx` (`HeldFold`), `web/src/App.tsx`, `web/src/Limits.tsx`, `web/src/Pace.tsx`, `web/src/Hold.tsx`, `web/src/Groups.tsx`.
 
 ## Change
 
-- Working is grouped by programme, as Queued is, sorted by the order, with the position in the round badge. Cards are dragged as in Queued; on a phone ▲ ▼. A drag changes the order only: it starts, stops and queues nothing.
-- "⇅ Order" on a programme's heading opens both lanes as one list. It also shows a braid that has a position but sits in neither lane (in Needs You, or taken and not started), marked with where it is.
-- "N at work, M waiting" under Working for all programmes and in each programme's heading against its limit. At work: an agent or a run works on it now. Waiting: only CI, a recorded wait, or nothing going on. Small fixes are counted apart.
-- A held braid of the line stands dimmed in Queued at its own position and isn't counted there; its full card with the buttons stays in Held. The fold on top goes. The heading says "2 held braids in the line · 7th and 8th", with the hint "Held: skipped when a place frees, and back at the same spot after Release".
-- A braid stopping for a hold says so on its card, with the position it keeps.
-- `docs/decisions.md`: D0180.8 (Working stays one mixed list) and D0180.7 (the fold) are changed by this; `docs/board.md` follows.
-- Shared: `src/board/model.ts`, `src/board/lane-moves.ts`, `web/src/App.tsx` and `docs/board.md` are also changed by 0202 (The question stands above its context, easy to read), and later by 0204 and 0205, which start after this braid's order is built.
+- **The setting** "Too many at work: who goes back first?" in the usage panel, above the providers: "Started first" and "Closest to done", each with its one line, and "Applies to every project on this computer."
+- **One new page action** that changes only this rule, behind the same guard as the other actions, on the phone too. It takes only the two known values and can't change the mode or any other setting.
+- **Working** is grouped by programme and sorted by the rule, with the position in the round badge, counted from 1 per programme. The lane says "Sorted by: started first", which opens the setting. Under closest to done each card says how many strands are left.
+- **The mark** "Goes back after this step" on the cards 0135/K marked, and the panel's line "5 at work, 3 places: 0215 and 0219 go back after their step. Nothing is stopped midway." No card is marked while the pace only measures.
+- **"N at work, M waiting"** under Working for all programmes and in each programme's heading against its limit. At work: an agent or a run works on it now. Waiting: only CI, a recorded wait, or nothing going on. Small fixes are counted apart.
+- **Queued** counts from 1 per programme. A held braid of the line stands dimmed at its own position and isn't counted there; its full card with the buttons stays in Held. The fold on top goes. The heading says "2 held braids in the line · 2nd and 3rd", with the hint "Held: skipped when a place frees, and back at the same spot after Release".
+- **"Back to the queue"** stays on every Working card, except one that is stopping for a hold, as today.
+- `docs/decisions.md`: what changes in D0180.8 (Working stays one mixed list) and D0180.7 (the fold); `docs/board.md` follows.
+- Shared: `src/board/model.ts`, `src/board/lane-moves.ts`, `web/src/App.tsx` and `docs/board.md`. 0204/C (Moves, Hold and Release go out the same way) waits for this in `main` and touches the same moves: keep the changes there small.
 
 ## Already decided
 
-- The user approved the pictures (busy-bridge-fso6 A, then tall-dolphin-mp67 A). No new mockup round: what the pictures don't show follows them, and the report names it with a screenshot.
-- The hint says "place", not "slot" (the user was told with the approval). "Place" is otherwise used only for the pace; the order says "position".
+- The user, 2026-12-26 (noisy-lantern-m34n, B): two rules, the pictures of round 3 and the page action, minus everything of "My order". No new mockup round: what the pictures don't show follows them, and the report names it with a screenshot.
+- The user's notes of 2026-12-25: "place" is the pace's word, "position" the order's; the same round number on every card of the line; held braids dimmed at their own spot.
 - The board has no dark theme.
-- The stored form and the commands are 0135/K's; this strand stores nothing new.
 
 ## Out of scope
 
-- The stored order, hold and release, and the commands (0135/K). Moving a braid back to the queue by itself. A ranked list of programmes. Skill texts.
+- "My order", dragging or ▲ ▼ in Working, one numbering over both lanes, the "Order" list. The order, the marks and the launch (0135/K). Turning the pace on from the page. Skill texts.
 
 ## Completion
 
-- [ ] A drag in either lane, and in "⇅ Order", changes only the order
-  Proof: board and page tests for each of the three, one of them checking that nothing was started, stopped or queued.
+- [ ] The rule can be changed on the page, on a desktop and a phone, and nothing else about the pace can
+  Proof: action tests: both values, an unknown value refused, another setting or the mode refused, a request without the guard's headers refused.
+- [ ] Working is sorted by the rule, and the marked cards are the ones 0135/K marked
+  Proof: board tests with the same data under both rules, and with the pace only measuring (no mark).
 - [ ] "N at work, M waiting" counts as described, and no braid counts in two lanes
   Proof: board tests: an agent at work, only CI, a timed wait, all work merged, a braid in the line, a held braid of the line, a small fix.
-- [ ] The page matches the mockups the user approved
+- [ ] The page matches the pictures the user approved
   Proof: screenshots of the built page on made-up data, desktop and phone, next to the approved pictures; every difference named in report.md.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
