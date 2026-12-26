@@ -30,7 +30,18 @@ const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const variants = { A: "before", "A'": "before", B: "after" };
 const home = join(data, "home");
 const work = join(data, "work");
-const out = { seed: firstSeed, node: process.version, runs: [], readiness: [] };
+const git = (dir, ...a) => {
+  const r = spawnSync("git", ["-C", dir, ...a], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git ${a.join(" ")} failed in ${dir}: ${r.stderr}`);
+  return r.stdout.trim();
+};
+/** The checkout a dist was built from: its head, the last commit that changed what is built, and whether that is edited. */
+const builtFrom = (dist) => {
+  const root = dirname(dist);
+  const product = ["src", "package.json", "package-lock.json", "tsconfig.json"];
+  return { head: git(root, "rev-parse", "HEAD"), productCommit: git(root, "log", "-1", "--format=%H", "--", ...product), productEdited: git(root, "status", "--porcelain", "--", ...product) !== "" };
+};
+const out = { seed: firstSeed, node: process.version, builds: Object.fromEntries(Object.entries(builds).map(([k, v]) => [k, builtFrom(v)])), runs: [] };
 
 const fresh = (dir) => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -95,7 +106,7 @@ function collect(build, extra = [], txlog) {
   if (r.status !== 0 || !/Collected messages: /.test(r.stdout)) {
     throw new Error(`collect (${build}) failed: ${r.status} ${r.stdout} ${r.stderr}`);
   }
-  return { seconds, said: r.stdout.match(/Collected messages: .*/)[0] };
+  return { seconds, callsAdded: Number(r.stdout.match(/(\d+) calls added/)?.[1] ?? 0), said: r.stdout.match(/Collected messages: .*/)[0] };
 }
 
 async function measured(build, db) {
@@ -111,7 +122,7 @@ async function measured(build, db) {
   await done;
   const lock = JSON.parse(text.trim().split("\n").pop());
   const tx = JSON.parse(readFileSync(txlog, "utf8")).sort((a, b) => b.ms - a.ms);
-  return { ...result, probeLongestMs: lock.longestMs, probeHolds: lock.holdsOver100ms, txLongestMs: Math.round(tx[0]?.ms ?? 0), txTop: tx.slice(0, 5).map((t) => `${t.by} ${Math.round(t.ms)}ms`) };
+  return { ...result, probeLongestMs: lock.longestMs, probeHolds: lock.holdsOver100ms, longestPauseWhileFreeMs: lock.longestPauseWhileFreeMs, txLongestMs: Math.round(tx[0]?.ms ?? 0), txTop: tx.slice(0, 5).map((t) => `${t.by} ${Math.round(t.ms)}ms`) };
 }
 
 const settled = (build) => join(data, `settled-${build}.sqlite`);
@@ -146,6 +157,7 @@ for (let run = 1; run <= runs; run++) {
     const s = statfsSync(data);
     const ready = { run, scenario, variant, build, cpuBusyPct: await cpuBusy(), otherNodeProcesses: otherNode(), freeGB: Math.round((s.bsize * s.bavail) / 1e9) };
     const result = await measured(build, db);
+    if (scenario === "an hour of new calls" && result.callsAdded === 0) throw new Error(`run ${run} ${variant}: the hour of new calls added no calls`);
     out.runs.push({ ...ready, ...result });
     console.log(JSON.stringify(out.runs.at(-1)));
     writeFileSync(join(data, "result.json"), JSON.stringify(out, null, 1));
@@ -188,7 +200,7 @@ const keep = (name) => {
 };
 reset(settled("before"));
 addHour();
-collect("before");
+if (collect("before").callsAdded === 0) throw new Error("the hour of new calls added no calls");
 const a = keep("eq-before");
 reset(settled("before"));
 addHour();
