@@ -15,6 +15,24 @@
       "event": "opened",
       "at": "2026-12-26T19:40:13.538Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T19:49:20.893Z",
+      "by": "user",
+      "text": "currently 61% left"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:49:20.893Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:49:20.893Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
