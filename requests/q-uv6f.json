@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-26T19:39:46.491Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T20:23:26.616Z",
+      "by": "coordinator",
+      "text": "both parts delivered by the PM: the second live check passes at 72e13d31, and the percent matches T3's panel"
     }
   ]
 }
