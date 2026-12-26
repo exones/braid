@@ -1,0 +1,25 @@
+{
+  "code": "q-01ee",
+  "item": "0204",
+  "kind": "decision",
+  "text": "Should 0204 (Board clicks are instant and never lost) start before the braids already waiting in the line?",
+  "context": "**Where:** braid, the programme \"Autonomous dev machine\".\n\n**What this is about:** braids wait in a line. When a place for work comes free, the first one in the line starts. 0204 (Board clicks are instant and never lost) is planned and approved, but it isn't in the line yet.\n\n**The line today:**\n- 0101\n- 0193\n- 0190\n- 0089\n- 0196\n- 0194\n- 0088\n\n**What \"first\" means:** 0204 starts at the next free place. The seven others keep their order and each waits one turn longer. Nothing that runs now is stopped.\n\n**What 0204 gives:** a click on the board shows at once and is not lost. It doesn't fix the taps that land one button too low on the phone: that is a separate small fix, already agreed.\n\n**What your answer unblocks:** the start of 0204.",
+  "options": [
+    "Yes, first in the line",
+    "At the end of the line",
+    "Not in the line yet"
+  ],
+  "words": "polite ladder",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:25:42.665Z",
+      "by": "pm"
+    }
+  ]
+}
