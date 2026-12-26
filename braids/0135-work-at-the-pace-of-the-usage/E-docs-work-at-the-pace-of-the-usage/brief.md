@@ -3,13 +3,13 @@ id: '0135/E'
 title: "Docs: Work at the pace of the usage"
 status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0135/A', '0135/B', '0135/C', '0135/J', '0135/D', '0135/K']
+dependencies: ['0135/A', '0135/B', '0135/C', '0135/J', '0135/D', '0135/K', '0135/M', '0135/N']
 order: 50
 ---
 
 ## Goal
 
-The docs say, as a whole, what braid 0135 changed: how the speed and the forecast are measured, what a place is and how their number changes, what waits (new stories and strands) and what never does, the one order over Working and Queued, the three modes and how to turn the rule on, how to read `braid pace` and the decision log, and how the pace relates to the pause at the limit.
+The docs say, as a whole, what braid 0135 changed: how the speed and the forecast are measured, what a place is and how their number changes, what waits (new stories and strands) and what never does, who goes back to the queue first when too many are at work, the three modes and how to turn the rule on, how to read `braid pace` and the decision log, and how the pace relates to the pause at the limit.
 
 Expected size: about 200 lines in 8 files.
 
@@ -20,7 +20,7 @@ Expected size: about 200 lines in 8 files.
 
 ## Change
 
-- Read everything the braid changed, from its first strand, and bring the docs in BRAID.md `docs` up to date as a whole: README and getting started (one paragraph on the pace), `docs/cli.md` (`braid pace`, `braid launch` and `braid queue --take` without a free place; "never from an empty project list" about the thresholds' seed is unclear, say it plainly), `docs/board.md` (the pace panel, the places, the order over Working and Queued, a line that waits for a place, queued vs held), `docs/autonomy.md` if a preset text names the fixed limit, `docs/decisions.md` (the braid's decisions with their reasons, among them why the forecast replaced the gap and the slots, why no tokens are used, why the next strand of a running braid waits too, and why braid asks T3 for the reading itself), `docs/roadmap.md` (status; 0115's place), `docs/braids-format.md` (`pace.json`), the help text.
+- Read everything the braid changed, from its first strand, and bring the docs in BRAID.md `docs` up to date as a whole: README and getting started (one paragraph on the pace), `docs/cli.md` (`braid pace`, `braid launch` and `braid queue --take` without a free place; "never from an empty project list" about the thresholds' seed is unclear, say it plainly), `docs/board.md` (the pace panel, the places, the order in Working and the setting for who goes back first, a line that waits for a place, queued vs held), `docs/autonomy.md` if a preset text names the fixed limit, `docs/decisions.md` (the braid's decisions with their reasons, among them why the forecast replaced the gap and the slots, why no tokens are used, why the next strand of a running braid waits too, and why braid asks T3 for the reading itself), `docs/roadmap.md` (status; 0115's place), `docs/braids-format.md` (`pace.json`), the help text.
 - `braids/0115-the-board-paces-work-to-the-weekly-usage/brief.md`: record 0115 as superseded by 0135 (the user, 2026-12-05): a first line under its Goal naming 0135 and what of 0115 stays out (narrower changes when over pace; per-braid spend is 0132/E's), and its status as the braid format allows for an outline that will not be run (check `docs/braids-format.md`; if it has no such status, keep `Outline` with that line and say so in report.md); the roadmap row of 0115 says the same.
 
 - From the spike (0135/F): the `monthly` kind takes the `session` threshold; antigravity's windows without a reset have no pace.
@@ -35,13 +35,17 @@ Expected size: about 200 lines in 8 files.
 
 - Code and skill changes.
 
+## Plan
+
+Read the braid's amendments and the strands' reports, check the claims against the code, bring the docs of BRAID.md `docs` in step, record 0115 as superseded, and report what only code or a skill can change.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are brought up to date as a whole for what 0135 changed
+- [x] Docs from BRAID.md `docs` are brought up to date as a whole for what 0135 changed
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] 0115 reads as superseded by 0135 in its brief and in the roadmap
+- [x] 0115 reads as superseded by 0135 in its brief and in the roadmap
   Proof: the diff of 0115's brief and `docs/roadmap.md`; `braid check` passes.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

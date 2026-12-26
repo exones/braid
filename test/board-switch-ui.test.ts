@@ -7,8 +7,8 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // 0180/B: the board shows the programme hold as one switch. The Queued lane has one heading and one number 1 per line, the braids
-// held on their own folded under it (no stubs, no cut titles), and drags that keep a held braid held; with no filter, Queued, Held and
-// Not started are grouped by project and programme, Needs You and Working mixed by urgency; "continue how?" sends "only", "first" or
+// held on their own dimmed among them (no stubs, no cut titles), and drags that keep a held braid held; with no filter, Queued, Held and
+// Not started are grouped by project and programme, Needs You mixed by urgency; "continue how?" sends "only", "first" or
 // nothing; a held programme says so on its card, with Start in the place of Hold (0200); Go all speaks by programme.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const web = fileURLToPath(new URL("../web", import.meta.url));
@@ -54,9 +54,9 @@ const placed = (id: string, programme: string, place: number, of: number, more: 
 const scope = (more: object = {}) => ({ heads: "programme", programmes: [], all: new Map(), ...more });
 const wrap = (node: any, groups: object = scope()) => renderToStaticMarkup(h(Tooltip.Provider, null, h(app.GroupContext, { value: groups }, node)));
 const count = (html: string, re: RegExp): number => html.match(re)?.length ?? 0;
-const badge = (n: number) => new RegExp(`title="(Next in line \\(1 of \\d+\\)|Place ${n} of \\d+)"[^>]*>${n}<`, "g");
+const badge = (n: number) => new RegExp(`title="(Next in line \\(1 of \\d+\\)|Position ${n} of \\d+)"[^>]*>${n}<`, "g");
 
-/** Two programmes: mobile has three braids held on their own (places 2, 4, 5); revamp is held, 0229 stops and joins at place 1, 0240 is held on its own. */
+/** Two programmes: mobile has three braids held on their own (places 2, 4, 5); revamp is held, 0229 stops and joins at position 1, 0240 is held on its own. */
 function twoLines() {
   const mobile = [placed("0318", "mobile", 1, 6), placed("0323", "mobile", 2, 6, { lane: "Held", pause: ownHold("wait for the security review") }), placed("0320", "mobile", 3, 6), placed("0325", "mobile", 4, 6, { lane: "Held", pause: ownHold("after the new design") }), placed("0327", "mobile", 5, 6, { lane: "Held", pause: ownHold("not before the summer release") }), placed("0322", "mobile", 6, 6)];
   const held = heldWith("revamp");
@@ -77,33 +77,28 @@ test("Queued: one heading and one number 1 per line, the held line below the one
   assert.equal(count(html, /data-group=/g), 2, "one heading per line");
   assert.equal(count(html, badge(1)), 1, "one number 1: the free line's; the held line's place 1 is 0229, still in Working");
   assert.match(html, /held: usage pause/);
-  assert.match(html, /0229 joins at place 1 when its step ends/);
-  assert.match(html, /<b>3 held braids keep a place<\/b> · places 2, 4, 5/);
-  assert.match(html, /<b>1 held braid keeps a place<\/b> · place 4/);
+  assert.match(html, /0229 joins at position 1 when its step ends/);
+  assert.match(html, /3 held braids in the line · 2nd, 4th and 5th/);
+  assert.match(html, /1 held braid in the line · 4th/);
   assert.ok(html.indexOf('data-group="shop/mobile"') < html.indexOf('data-group="shop/revamp"'));
   assert.doesNotMatch(html, /data-line-stub|keeps this place|joins here after this step/, "the stubs went");
   assert.doesNotMatch(html, /data-card="0323"|data-card="0229"/, "a held or Working braid is no card in Queued");
+  assert.match(html, /data-held-in-line="0323"/, "a held braid stands dimmed in its line");
 });
 
-test("Queued: the braids held on their own open to full titles and reasons, each a draggable row with labelled ▲▼", () => {
-  const { braids } = twoLines();
-  const members = braids.filter((b: any) => b.lane === "Held" && b.queue.programme === "mobile");
-  const closed = wrap(h(app.HeldFold, { members, all: braids, line: "shop/mobile" }));
-  assert.match(closed, /aria-expanded="false"/);
-  assert.doesNotMatch(closed, /Title of 0323/);
-  const open = wrap(h(app.HeldFold, { members, all: braids, line: "shop/mobile", initiallyOpen: true }));
-  const list = /<ul id="([^"]+)" aria-label="3 held braids keep a place"/.exec(open);
-  assert.ok(list, open);
-  assert.match(open, new RegExp(`aria-expanded="true" aria-controls="${list[1]}"`), "the fold says what it opens");
+test("Queued: the braids held on their own stand in their line with full titles and reasons, each a draggable row with labelled ▲▼", () => {
+  const { braids, programmes, queued } = twoLines();
+  const html = wrap(h(app.QueuedLane, { cards: queued, all: braids, braids, render: (b: any) => h("div", { "data-card": b.id }) }), scope({ programmes }));
   for (const id of ["0323", "0325", "0327"]) {
-    assert.match(open, new RegExp(`Title of ${id}, long enough that a cut would show`), `${id}: the whole title`);
-    assert.match(open, new RegExp(`aria-label="Move ${id} up"`));
-    assert.match(open, new RegExp(`aria-label="Move ${id} down"`));
+    const row = new RegExp(`data-held-in-line="${id}".*?</div></div></div>`).exec(html)?.[0] ?? "";
+    assert.match(row, new RegExp(`Title of ${id}, long enough that a cut would show`), `${id}: the whole title`);
+    assert.match(row, /held by you · 11:05/);
+    assert.doesNotMatch(row, /truncate|line-clamp/, `${id}: no cut title`);
+    assert.match(html, new RegExp(`draggable="true" data-qid="${id}"`));
+    assert.match(html, new RegExp(`aria-label="Move ${id} up"`));
+    assert.match(html, new RegExp(`aria-label="Move ${id} down"`));
   }
-  assert.doesNotMatch(open, /truncate|line-clamp/, "no cut title");
-  assert.equal(count(open, /draggable="true"/g), 3);
-  assert.match(open, /held by you · 11:05/);
-  assert.match(open, /“wait for the security review”/);
+  assert.match(html, /“wait for the security review”/);
   assert.deepEqual(app.stepInLine(braids, "shop/mobile", "0325", -1), ["0318", "0323", "0325", "0320", "0327", "0322"], "▲ moves a held braid one place up in the whole line");
   assert.equal(app.stepInLine(braids, "shop/mobile", "0318", -1), null);
 });
@@ -161,7 +156,7 @@ test("no filter: Not started and Held have one foldable heading per project and 
   assert.equal(count(wrap(h(app.HeldLane, { cards: held.slice(0, 1), details: false }), scope({ heads: "none" })), /data-group=/g), 0);
 });
 
-test("no filter: Needs You and Working stay mixed across projects, most urgent first; Done stays newest first", () => {
+test("no filter: Needs You stays mixed across projects, most urgent first", () => {
   const need = (who: string | null, since: string, act?: string) => ({ kind: act === "merge" ? "review" : "decision", who, since, act });
   const waiting = [
     card("a-merge-old", { project: "travel", lane: "Waiting", need: need(null, "2026-12-20T10:00:00Z", "merge") }),
@@ -170,13 +165,6 @@ test("no filter: Needs You and Working stay mixed across projects, most urgent f
     card("d-braid-old", { project: "webshop", lane: "Waiting", need: need(null, "2026-12-20T11:00:00Z") }),
   ];
   assert.deepEqual(app.needsYouOrder(waiting).map((c: any) => c.id), ["d-braid-old", "c-braid-new", "b-strand", "a-merge-old"]);
-  const working = [
-    card("w-short", { project: "travel", lane: "In Progress", stepSince: "2026-12-20T14:00:00Z" }),
-    card("w-unknown", { project: "webshop", lane: "In Progress" }),
-    card("w-long", { project: "webshop", lane: "In Progress", stepSince: "2026-12-20T13:00:00Z" }),
-    card("w-stopping", { project: "travel", lane: "In Progress", heldWith: heldWith("trip-planner", { stopping: true }) }),
-  ];
-  assert.deepEqual(app.workingOrder(working).map((c: any) => c.id), ["w-stopping", "w-long", "w-short", "w-unknown"]);
 });
 
 test("continue how?: Only sends { braid, only }, Release … first sends { programme, first }, Cancel sends nothing; the dialog names the line", () => {
