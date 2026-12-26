@@ -99,12 +99,44 @@ export function queuedNotes(board: PaceBoard | null, several: boolean): string[]
   const now = Date.parse(board.readAt);
   return board.providers.flatMap((p) => {
     const { next } = p;
-    if (p.places === null || next === null || !p.acting || p.takenAt === null || now - Date.parse(p.takenAt) > COUNT_LOST_MS || p.taken.length < p.places) {
+    if (p.places === null || !p.acting || p.takenAt === null || now - Date.parse(p.takenAt) > COUNT_LOST_MS || p.taken.length < p.places) {
       return [];
     }
     const full = p.taken.length > p.places ? overWords(p, p.places) : p.places === 1 ? "the 1 place is taken" : `${p.places} of ${p.places} places are taken`;
-    return [`Nothing new starts: ${full}. The next free place goes to ${several ? `${next.project} ` : ""}${next.id}.`];
+    // The braids sent back join their lines (0135/N), ahead of a new braid that waits.
+    const back = p.taken.length > p.places ? markedOf(p, several ? null : (p.taken[0]?.project ?? null)) : [];
+    if (back.length > 0) {
+      return [`Nothing new starts: ${full}. ${listed(back)} ${back.length === 1 ? "joins the queue when it goes back" : "join the queue when they go back"}.`];
+    }
+    return next === null ? [] : [`Nothing new starts: ${full}. The next free place goes to ${several ? `${next.project} ` : ""}${next.id}.`];
   });
+}
+
+/** The braids `project/braid` the pace marked to go back after their step (0135/K); only with the mode `on`. */
+export function goesBackBraids(board: PaceBoard | null | undefined): Set<string> {
+  return new Set(board?.mode !== "on" ? [] : board.providers.flatMap((p) => p.taken.filter((t) => t.goesBack === true).map((t) => `${t.project}/${t.id.slice(0, 4)}`)));
+}
+
+/** The braids of a provider's marked places, `0215`, or `shop 0215` outside `page`; each once. */
+function markedOf(p: PaceProviderView, page: string | null): string[] {
+  return [...new Set(p.taken.filter((t) => t.goesBack === true).map((t) => (t.project === page ? t.id.slice(0, 4) : `${t.project} ${t.id.slice(0, 4)}`)))];
+}
+const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** The percent used now if the window were used evenly, from 0 at its start to the aim at its reset (0135/N); null when either isn't known or the window is over. It only shows. */
+export function evenUse(w: Pick<PaceWindowView, "startsAt" | "resetsAt" | "aim">, now: Date): number | null {
+  const start = w.startsAt === null ? Number.NaN : Date.parse(w.startsAt);
+  const reset = w.resetsAt === null ? Number.NaN : Date.parse(w.resetsAt);
+  if (!(reset > start) || now.getTime() > reset) {
+    return null;
+  }
+  return w.aim * Math.max(0, (now.getTime() - start) / (reset - start));
+}
+
+/** `Week: 68% left; even use would leave 69% now`; null without a start or a reset. */
+export function evenWords(w: PaceWindowView, now: Date): string | null {
+  const even = evenUse(w, now);
+  return even === null ? null : `${w.monthly ? "Month" : w.kind === "session" ? "Session" : "Week"}: ${Math.round(w.left)}% left; even use would leave ${Math.round(100 - even)}% now`;
 }
 
 export type PaceTone = "ok" | "warn" | "over" | "pause" | "plain" | "frozen";
@@ -273,13 +305,16 @@ export function overbookedWords(rows: readonly LoggedRow[], provider: string, no
 }
 
 /** The lines under the places: what the number doesn't say by itself. `page`: the project whose items need no project name. */
-export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null): string[] {
+export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null, marks = false): string[] {
   if (!p.runsWorkers) {
     return [];
   }
   const out: string[] = [];
   if (p.places === null) {
     out.push(p.unread.length > 0 ? `No number of places yet: ${p.unread.join(", ")} can’t be read.` : "No number of places yet: no board has counted what is at work.");
+  } else if (p.taken.length > p.places && marks && markedOf(p, page).length > 0) {
+    const back = markedOf(p, page);
+    out.push(`${overWords(p, p.places)}: ${listed(back)} ${back.length === 1 ? "goes back after its step" : "go back after their step"}. Nothing is stopped midway.`);
   } else if (p.taken.length > p.places) {
     const over = overbooked(p.taken, p.places);
     const came = p.taken.filter((t) => t.back === true).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`));

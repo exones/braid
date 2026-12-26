@@ -47,21 +47,29 @@ Expected size: about 460 lines of source, page and docs in 12 files, and its tes
 
 - "My order", dragging or ▲ ▼ in Working, one numbering over both lanes, the "Order" list. The order, the marks and the launch (0135/K). Turning the pace on from the page. Skill texts.
 
+## Plan
+
+1. Pure page logic in `src/board/working.ts` (order, positions, counts, small fixes) and `pace-view.ts` (even use, marks, the panel and note lines).
+2. The server adds each Working card's order facts and "at work" (`src/board/rank.ts`, from the feed), so `model.ts` only gets two optional fields.
+3. The `pace-goes-back` action (the rule only); K's four re-check points (`view.ts`, `gate.ts`, `tick.ts`).
+4. The page: `web/src/Working.tsx`, the setting, the marker and line, the Queued lane's held braids.
+5. Tests of the changed modules, docs, screenshots on a temporary board.
+
 ## Completion
 
-- [ ] The rule can be changed on the page, on a desktop and a phone, and nothing else about the pace can
+- [x] The rule can be changed on the page, on a desktop and a phone, and nothing else about the pace can
   Proof: action tests: both values, an unknown value refused, another setting or the mode refused, a request without the guard's headers refused.
-- [ ] Working is sorted by the rule, and the marked cards are the ones 0135/K marked
+- [x] Working is sorted by the rule, and the marked cards are the ones 0135/K marked
   Proof: board tests with the same data under both rules, and with the pace only measuring (no mark).
-- [ ] "N at work, M waiting" counts as described, and no braid counts in two lanes
+- [x] "N at work, M waiting" counts as described, and no braid counts in two lanes
   Proof: board tests: an agent at work, only CI, a timed wait, all work merged, a braid in the line, a held braid of the line, a small fix.
-- [ ] The chip's bar and the week's chart show where even use would be now, clearly different from the pause threshold, and nothing else depends on it
+- [x] The chip's bar and the week's chart show where even use would be now, clearly different from the pause threshold, and nothing else depends on it
   Proof: tests at the window's start, middle and end and with an unknown start; pictures of the chip and the chart, desktop and phone, in the PR; `docs/board.md` says it.
-- [ ] The page matches the pictures the user approved
+- [x] The page matches the pictures the user approved
   Proof: screenshots of the built page on made-up data, desktop and phone, next to the approved pictures; every difference named in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; the CI runs on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

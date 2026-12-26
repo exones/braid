@@ -122,6 +122,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
       return;
     }
     const waiters = mode === "on" ? (opts.waiters?.(projects) ?? []) : [];
+    // A count acts only when the mode was `on` before it too: what it reads for that was read on the first mode (0135/N).
     const { taken, quiet, unread, between, ranks } = countPlaces(projects, opts.served ?? [], now, mode === "on");
     const paused = new Set(projects.flatMap((p) => (p.good.board.limits?.providers ?? []).filter((v) => v.state === "paused").map((v) => v.instanceId)));
     const workers = workerProviders(lines);
@@ -136,7 +137,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
         const mine = (items: readonly CountedItem[]): Counting[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
-        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null, between: between.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, ...t }) => t), ranks }, pace.settings, at);
+        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: mode === "on" && pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null, between: between.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, ...t }) => t), ranks }, pace.settings, at);
         providers[id] = next.state;
         rows.push(...next.rows);
         if (pace.settings.refresh && old(reading, now) && mayAsk(was.asked, "board", now)) {

@@ -310,6 +310,9 @@ export interface BraidCard {
   readonly section: NotStarted | null;
   /** In Done as dropped: why and when; null for a braid that wasn't dropped. */
   readonly dropped: DroppedMark | null;
+  /** On a Working card (0135/N): what the pace's order reads of it, and whether an agent or a run works on it now (absent while T3 isn't read); absent elsewhere (src/board/rank.ts). */
+  readonly rank?: { readonly startedAt?: number; readonly left: number };
+  readonly atWork?: boolean;
   /** A started Working card of a running programme not yet going back to the line: it offers "Back to the queue" (0171). */
   readonly requeue?: true;
   /** The switch over this braid (0180): its programme's hold or Hold all, whatever lane it is in; absent when neither holds it. A hold of its own is `pause`. */

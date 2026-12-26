@@ -6,6 +6,7 @@ import type { Sources } from "../commands/board.js";
 import type { Github } from "./github.js";
 import { deriveBoard, type BoardData, type StartContext } from "./model.js";
 import { readInputs } from "./inputs.js";
+import { withRanks } from "./rank.js";
 import { markLong } from "./valve.js";
 import { markSwamped } from "./sweep-queue.js";
 import type { ReadSignals } from "./signals.js";
@@ -44,8 +45,10 @@ export async function readSnapshot(src: Sources, fetch: boolean): Promise<Snapsh
     const inbox = await timed("inbox", () => src.inbox(fetch));
     const problems = await timed("readiness", async () => (await src.readiness?.(gh)) ?? []);
     const board = await timed("board", () => {
-      const limits = src.limits?.(threads, sig.pauses ?? new Map()) ?? null;
-      const { board: b, alarms } = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits, src.warnings?.() ?? []);
+      const limits = src.limits?.(threads, sig.pauses ?? new Map(), gh.prs) ?? null;
+      const derived = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits, src.warnings?.() ?? []);
+      const { alarms } = derived;
+      const b = withRanks(derived.board, braids, src.launches?.() ?? [], sig.lifecycle ?? new Map(), gh, threads);
       sig.commit(alarms);
       const valve = src.valve?.() ?? null;
       const marked = valve === null ? b : markLong(b, threads, sig, valve.usage, valve.limits, valve.records, sig.now);

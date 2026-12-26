@@ -172,7 +172,7 @@ function warnNoPace(root: string, error: unknown): void {
  * running providers only, with the reason in `note`. A pace that can't be computed is null with
  * one warning; the thresholds are then this project's own if the machine's seed can't be computed.
  */
-export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>): LimitsView {
+export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string, shared?: Map<string, PaceBoard>, merged?: ReadonlyMap<string, ReadonlyMap<string, number>>): LimitsView {
   let limits: Limits | null = null;
   let lines: ModelLine[] = [];
   let note: string | null = null;
@@ -205,7 +205,7 @@ export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string,
   let pace: PaceBoard | null = null;
   if (failed === null) {
     try {
-      pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches });
+      pace = shared?.get(key) ?? paceBoard(root, { home: paceHome(home), now, caches, ...(merged === undefined ? {} : { merged }) });
       shared?.set(key, pace);
     } catch (error) {
       failed = { error };
