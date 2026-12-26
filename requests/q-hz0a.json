@@ -24,6 +24,25 @@
       "at": "2026-12-26T17:24:35.691Z",
       "by": "pm",
       "text": "Merge it: a test-only fix, reviewed, both required checks green. Not checked live (nothing in the product changes). PR #833 at 70640f62282dfd9f184b3009c1ee9acd74a8e5cf"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T18:20:35.789Z",
+      "by": "user",
+      "text": "Merge #833 at 70640f62282dfd9f184b3009c1ee9acd74a8e5cf, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T18:20:35.791Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T18:20:35.791Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
