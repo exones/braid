@@ -759,6 +759,30 @@ for (const marked of [true, false]) {
   });
 }
 
+for (const marked of [true, false]) {
+  test(`the strand at work is relaunched while its braid waits in the line for another (${marked ? "marked to go back" : "no mark"}) (0135/P)`, async () => {
+    const { root, opts } = await parallel();
+    const mine = { project: projectName(root, home()), id: "0001/B" };
+    const full = (mode: string) => pacedHome({ mode, places: 1, taken: marked ? [{ ...mine, goesBack: true } as typeof mine, { project: "api", id: "0009" }] : [mine] });
+    const h = full("on");
+    const launch = (item: string, over: object) => run(root, [item, "--role", "worker", "--thread", THREAD], { ...opts, gh: () => ok([]), ...over });
+    assert.equal((await launch("0001/C", { home: h })).code, 4);
+    git(root, "fetch", "-q", "origin");
+    const tip = git(root, "rev-parse", "origin/pm/demo");
+    const out = await launch("0001/B", { home: h });
+    assert.equal(out.code, 0, out.stderr);
+    assert.ok(out.json);
+    git(root, "fetch", "-q", "origin");
+    assert.equal(git(root, "rev-parse", "origin/pm/demo"), tip, "the braid stays in the line, at its position");
+    for (const mode of ["shadow", "off"]) {
+      await assert.rejects(launch("0001/B", { home: full(mode) }), /has started and stands in the line/, mode);
+    }
+    const Holds: any = await load("../../dist/braids/holds.js");
+    Holds.holdBraid(root, "0001", { words: "freeze", who: "user", waitsFor: null, thread: "", at: NOW });
+    await assert.rejects(launch("0001/B", { home: h }), /freeze/);
+  });
+}
+
 test("finishing never waits: a braid in the line with only a recent item is taken and relaunched without a place (0135/P)", async () => {
   const { root, opts } = await parallel(false);
   const h = pacedHome();

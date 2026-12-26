@@ -213,6 +213,7 @@ test("what a braid starts next: nothing with a worker on it, or with only the fi
   assert.equal(next(braid(strand("A", "Working"), strand("B", "Backlog")), "0001/A"), null);
   assert.equal(next(braid(strand("A", "Working"), strand("B", "Planned")), "0001/A"), "0001/B", "B would be refused without a place (0135/P)");
   assert.equal(next(braid(strand("A", "Working"), strand("B", "Working")), "0001/A", "0001/B"), null);
+  assert.equal(next(braid(strand("A", "Working"), strand("B", "Working")), "0001/A"), "0001/B", "a quiet one beside one at work waits");
   assert.equal(next(braid(strand("A", "Done"), strand("B", "Dropped"))), null);
   assert.equal(next({ number: "0002", brief: { status: "Planned", labels: [], dependencies: [] }, strands: [] }), "0002");
 });

@@ -43,6 +43,7 @@ Expected size: about 60 lines of source and docs, and tests.
 - Failing tests first (`test/launch.test.ts`): launch refused, take, board tick, place free, take, launch, marked and unmarked; the start-on-record relaunch.
 - One rule in `nextStart` (`src/pace/taken.ts`), which every caller asks about a braid in the line: it needs a place while it has a strand to start (Planned, or Working but quiet, with its dependencies in the braid done), also beside an item at work. With none, finishing needs no place. No new field.
 - `braid launch` shares `startedBefore` with that rule (worker record or start on the record), so an item the take gives out to finish isn't refused.
+- With the mode `on`, a relaunch of an item that goes on passes the line refusal and leaves the braid where it stands (review of #835).
 - Can't be told apart on record: why a braid is in the line. One sent there by hand to finish an item while it has another strand to start waits for a place.
 
 ## Completion

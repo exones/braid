@@ -6,17 +6,20 @@ With `braid pace on`, a braid refused for a strand beside one at work was told i
 
 - `nextStart`: a braid in the line needs a place while it has a strand to start, also beside an item at work. So the plain take, `braid queue --take <number>` and the board's wake treat it as waiting, and it gets the "a place is free" turn. With no strand to start, finishing still needs no place.
 - `braid launch` now counts an item whose start is on the record, with no worker recorded, as started before, as the take does. It was refused without a place although the take gave it out.
+- With `braid pace on`, a worker's relaunch of an item that goes on passes the line: without this, the strand still at work could not be relaunched while its braid waited for a place for another strand (review of #835). The braid keeps its position and its wait; a hold still refuses; a strand not started is still refused.
 - No new stored field. `shadow` and `off` are unchanged.
 - The cost: the record doesn't say why a braid is in the line. One put there by hand to finish an item while it has another strand to start waits for a place; a message to a running thread still needs none.
 - One existing assertion in `test/pace-gate.test.ts` changed: it expected "needs none" for a Planned strand beside one at work, which is the fault. It now expects that for a strand that waits for the one at work.
 
 ## Docs
 
-- Updated: `docs/cli.md` ("Waiting for a place"), `docs/decisions.md` (D0135.11).
+- Updated: `docs/cli.md` ("Waiting for a place"), `docs/decisions.md` (D0135.13).
 - Unchanged, still true: `docs/board.md`, `docs/autonomy.md`, `README.md`, `docs/getting-started.md`, the help text, the other internal docs. The braid skill's `limits.md` "No free place" is true through the code now.
 
 For later items:
 - A braid whose brief says Planned while one of its strands is Done: the live check saw the board name it as next while `braid queue --take` gave another. `waitersOf` (`src/board/queuewake.ts`) and `progressOf` (the take's "started first") seem to judge "started" differently (inferred, not checked here; neither line is touched).
+- Strands of one braid on different provider accounts: the take and the board judge only the first strand to start (say provider X, free), while the coordinator may launch another one (provider Y, full). That launch is refused, the braid goes back in the line and can be given out again. The same when the first one is a quiet Working strand on another account. From reading the code in the review of #835, not run.
+- A Working strand quiet for 24 hours whose PR only waits for the user's merge counts as a strand to start in `nextStart`, so a braid in line to finish another strand waits for a place because of it. From reading the code in the review of #835, not run.
 
 Needs the user: none
 
@@ -27,8 +30,9 @@ Needs the user: none
 ## Verified
 
 - The new tests fail on the code before the change: `launch.test.ts` with the old `taken.ts` and `launch.ts`, 44 pass and 3 fail (the take gives `0001` with no place free, in both cases; the start-on-record relaunch exits 4).
-- They pass after it: `braid gate -- npm run test -- test/launch.test.ts` 47 pass, 0 fail; `test/pace-gate.test.ts` 12 pass; `test/queue-take-wake.test.ts` 20 pass, unchanged.
+- They pass after it: `braid gate -- npm run test -- test/launch.test.ts` 49 pass, 0 fail; `test/pace-gate.test.ts` 12 pass; `test/queue-take-wake.test.ts` 20 pass, unchanged.
 - Refused, take (plain and by number), board tick, place free, one message, take, launch, marked and unmarked: `launch.test.ts`, "a refused braid waits for a place".
+- The strand at work is relaunched from the line, marked and unmarked; refused with a hold and with `shadow` and `off`: `launch.test.ts`, "the strand at work is relaunched".
 - Finishing never waits from the line: `launch.test.ts`, "finishing never waits"; after an answer: `queue-take-wake.test.ts`, unchanged.
 - `shadow` and `off`: `launch.test.ts`, "with the pace only measuring or off, a braid in the line".
 - Worker gate: `braid gate` (`npm run typecheck`), exit 0.

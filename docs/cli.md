@@ -332,7 +332,7 @@ Claude_Backup, week (Weekly): 31% used, resets Wed 18:22 (reading 3 min old)
 
 ### Waiting for a place
 
-With `braid pace on` a worker's launch needs a free place (0135/J). Reviews, fix rounds, coordinators, PMs, researchers, a relaunch of an item worked on in the last 24 hours (an answer is work), and anything already running never wait. An item with no work for 24 hours waits like a new one, whether it has a worker or an open PR, though one quiet for 2 hours to 24 holds no place and still goes ahead; a message to its running thread needs none.
+With `braid pace on` a worker's launch needs a free place (0135/J). A relaunch of an item worked on in the last 24 hours also goes ahead while its braid stands in the line, and the braid keeps its position there. Reviews, fix rounds, coordinators, PMs, researchers, a relaunch of an item worked on in the last 24 hours (an answer is work), and anything already running never wait. An item with no work for 24 hours waits like a new one, whether it has a worker or an open PR, though one quiet for 2 hours to 24 holds no place and still goes ahead; a message to its running thread needs none.
 
 ```text
 $ braid launch 0034/A --role worker

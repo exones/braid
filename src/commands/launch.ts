@@ -25,6 +25,7 @@ import { t3Note, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { claimPlace, noPlaceWords, projectName, releaseClaim, uncheckedWords, type Ask } from "../pace/gate.js";
+import { paceMode } from "../pace/state.js";
 import { answeredAt, rankOf, startedBefore, workedLately } from "../pace/taken.js";
 import { placeInLine, type BraidRank } from "../pace/order.js";
 import type { Turn } from "../pace/state.js";
@@ -127,13 +128,33 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     checkedOutCheck(root, id);
     warning = programmeWarning(root, str(values, "thread") ?? "");
   }
+  // A worker's read of the project, made once. When each Done item was done is a history walk that nothing here shows (0152/F).
+  let project: Awaited<ReturnType<typeof read>> | undefined;
+  const readProject = async () => (project ??= await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number }));
+  /** Whether the item goes on without a free place: it had a worker or its PR, and was worked on in the last 24 hours. */
+  const goesOn = (w: Awaited<ReturnType<typeof read>>, now: Date): boolean => {
+    const records = loadReviews(root);
+    const card = (w.card.strands.length > 0 ? w.card.strands : [w.card]).find((c) => c.id === id);
+    const life = loadLifecycle(root);
+    // As the take and the board see it (`goingOn`), and an open PR says the same.
+    const had = card?.pr?.state === "open" || startedBefore(id, { records, life });
+    const runs = records.filter((x) => x.id === id && ["worker", "review"].includes(childRole(x))).flatMap((x) => w.t3.lastRuns?.get(x.thread) ?? []);
+    // An item not worked on in the last 24 hours holds no place, so it waits like a new one (0135/L). An answer is work (0135/M).
+    return had && (card?.running === true || workedLately(w.braid, id, { records, life, answers: answeredAt(loadRecord(root).requests, now.getTime()), now: now.getTime(), logged: (item) => logTimes(root, item) }, runs));
+  };
+  /** A relaunch that leaves its braid where it stands in the line. */
+  let fromLine = false;
   // A started braid standing in its programme's line starts no new worker until the PM's continue takes it out (0171, decision 4).
+  // With the pace on, an item that goes on is relaunched all the same: finishing never waits, and only a strand to start waits (0135/P).
   if (role === "worker") {
     // A held braid is refused as held, naming the hold, before the line's own refusal, which would not say why (0187/C, ro45).
     refuseHeld(root, number);
     const refusal = lineRefusal(root, number, opts.gh ?? runGh);
     if (refusal !== null) {
-      throw new UsageError(refusal);
+      fromLine = paceMode(opts.home) === "on" && goesOn(await readProject(), (opts.now ?? (() => new Date()))());
+      if (!fromLine) {
+        throw new UsageError(refusal);
+      }
     }
   }
   const refused = (await opts.preflight?.(root)) ?? [];
@@ -168,8 +189,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // 2. The worker's branch; the reviewer's PR; the researcher's question. Anything missing fails before a branch is made.
   let task: string;
   if (role === "worker") {
-    // When each Done item was done is a history walk that nothing here shows (0152/F).
-    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true, braidOf: number });
+    const w = await readProject();
     requireAnswered(w.github);
     const t = target(w, letter);
     // The place comes before the branch, so a refusal leaves nothing behind. An item that isn't ready gets `startBranch`'s own words.
@@ -188,14 +208,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     let released: readonly TakenPlace[] | undefined;
     let turn: Turn | undefined;
     if (own || t.why === null) {
-      const records = loadReviews(root);
-      const card = cards.find((c) => c.id === id);
-      const life = loadLifecycle(root);
-      // As the take and the board see it (`goingOn`), and an open PR says the same.
-      const had = card?.pr?.state === "open" || startedBefore(id, { records, life });
-      const runs = records.filter((x) => x.id === id && ["worker", "review"].includes(childRole(x))).flatMap((x) => w.t3.lastRuns?.get(x.thread) ?? []);
-      // An item not worked on in the last 24 hours holds no place, so it waits like a new one (0135/L). An answer is work (0135/M).
-      const again = had && (card?.running === true || workedLately(w.braid, id, { records, life, answers: answeredAt(loadRecord(root).requests, gate.now.getTime()), now: gate.now.getTime(), logged: (item) => logTimes(root, item) }, runs));
+      const again = goesOn(w, gate.now);
       const place = claimPlace(ask, over ? "over-places" : again ? "relaunch" : null, gate);
       if (place.kind === "none" && !over && !again) {
         const sent = place.sentBack === true;
@@ -265,8 +278,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // The go has come (0145): the braid's open queue is lifted where the launch happens, so nobody has a step to forget.
   // A start of a braid still in its programme's line takes it out (0162/B, decision 17): a worker's or sprinter's launch; a reviewer's or
   // researcher's leaves the line alone, so the current step's review runs while the braid keeps its place (0171, decision 4).
-  const unqueued = role === "worker" || role === "sprinter" ? unqueueOnStart(root, number) : "";
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueued}`, code: 0 };
+  const unqueued = !fromLine && (role === "worker" || role === "sprinter") ? unqueueOnStart(root, number) : "";
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${fromLine ? "" : liftOnLaunch(root, number, role, id, opts.now)}${unqueued}`, code: 0 };
 }
 
 /** Puts a braid refused for want of a place in its programme's line, as `braid wait --for pm` does; what it says of that. */
