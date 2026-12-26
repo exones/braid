@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-26T12:33:14.300Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T12:34:14.447Z",
+      "by": "pm",
+      "text": "A. Add it before 0201/C",
+      "reason": "a strand of 0201 before 0201/C, because the real board keeps one core busy without a break and the fix changes the same code as 0201/F, instead of a separate story that would have to merge with it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T12:34:14.448Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
