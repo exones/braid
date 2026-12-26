@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-26T11:25:42.665Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:27:32.529Z",
+      "by": "user",
+      "text": "A. Yes, first in the line"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:27:32.532Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:27:32.532Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
