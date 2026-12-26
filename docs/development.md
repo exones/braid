@@ -133,9 +133,14 @@ On Windows with Node.js 26 the full suite runs on three machines at once, becaus
 
 - The job named `verify (windows-latest)` is part 1: the docs gate, typecheck, build, Pester, a third of the test files and the package proof (and it uploads the package).
 - `verify windows part 2 of 3` and `verify windows part 3 of 3` build and run the other two thirds of the test files.
-- When its own work has passed, part 1 runs `scripts/Wait-WindowsParts.ps1`: it reads the jobs of this run attempt, waits at most 15 minutes for the other two, and is red unless each succeeded with its `Verify` step run. A part that failed, was cancelled, timed out or skipped its tests, a part that is still not finished at the limit, or jobs that can't be read, make it red. So `verify (windows-latest)` alone, the name in `BRAID.md` and the repository's required checks, says whether Windows passed.
+- When its own work has passed, part 1 runs `scripts/Wait-WindowsParts.ps1`: it reads the jobs of this run attempt, waits at most 15 minutes for the other two, and is red unless each succeeded with its `Verify` step run. A part that failed, was cancelled, timed out or skipped its tests, a part that is still not finished at the limit, or jobs that can't be read, make it red. So `verify (windows-latest)`, the name in `BRAID.md` that `braid pr wait` and `braid accept` read, says whether Windows passed, with one exception (from GitHub's documentation, not tried): re-running only the job of part 2 or 3 after part 1 passed doesn't run part 1 again, so it stays green even if that part then fails. After re-running a single part, re-run all jobs. (The board, and `ci: all`, read every check, so they show the part's own red check.)
 
-No job has `needs:`, because GitHub shows a job's check only after its needs finish, and `braid pr wait` gives up on a check not reported within 5 minutes. Each part decides the fast path itself, from the previous head's `verify (windows-latest)`. If part 1 was red only because the others weren't finished in time, "Re-run failed jobs" once they pass; otherwise "Re-run all jobs" is the safe choice.
+No job has `needs:`, because GitHub shows a job's check only after its needs finish, and `braid pr wait` gives up on a check not reported within 5 minutes. Each part decides the fast path itself, from the previous head's `verify (windows-latest)`.
+
+When part 1 is red though no test failed:
+
+- A part was still queued or running after 15 minutes: once the parts have passed, "Re-run failed jobs".
+- A part "succeeded without running its tests": the previous head's run turned green while this run was starting, so part 1 ran everything and a later part took the fast path. "Re-run all jobs".
 
 The split needs no list of files: `scripts/Test-Node.ps1` sorts every test file and gives part `i` of `n` every n-th one, prints them, and fails when a part gets none. To run one part by hand: `npm run verify:full -- -Part 2/3` (part 1 is the one with Pester and the package proof), or only its tests after a build: `npm run test -- --test-shard=2/3`.
 

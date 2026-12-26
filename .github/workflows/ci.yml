@@ -36,7 +36,8 @@ name: CI
 # is part 1 of 3: docs gate, typecheck, build, Pester, a third of the test files and the package proof. The jobs
 # `verify windows part 2 of 3` and `part 3 of 3` run the other two thirds. Part 1 then waits, at most 15 minutes, for the
 # other two in this run attempt and is red unless each succeeded and really ran its tests (scripts/Wait-WindowsParts.ps1),
-# so `verify (windows-latest)` alone is the answer for Windows. No job here has `needs:`: GitHub reports a job's check only
+# so `verify (windows-latest)` is the answer for Windows, except that re-running only part 2 or 3 after part 1 passed doesn't
+# run part 1 again: after re-running a single part, re-run all jobs. No job here has `needs:`: GitHub reports a job's check only
 # once its needs are done, and `braid pr wait` gives up on a check not reported within 5 minutes.
 # Each part decides the fast path by itself, always looking up the previous head's `verify (windows-latest)`; if one part
 # skips while part 1 runs everything, part 1 is red. By hand: `npm run verify:full -- -Part 2/3`.
