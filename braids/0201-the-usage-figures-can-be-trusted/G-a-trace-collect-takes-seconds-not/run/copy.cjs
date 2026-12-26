@@ -1,27 +1,16 @@
-// Copies the trace db (VACUUM INTO) and the T3 tables the collector reads (row by row), both over read-only connections.
+// Copies the trace database and T3's database, each with one VACUUM INTO over a read-only connection (0201/G). The copy of
+// T3 holds one read transaction for as long as it takes. Arguments: trace db, T3 db, the folder to write to.
 const { DatabaseSync } = require("node:sqlite");
-const { existsSync, rmSync } = require("node:fs");
-const [, , trace, t3, outTrace, outT3] = process.argv;
-for (const f of [outTrace, outT3]) if (existsSync(f)) rmSync(f);
-const src = new DatabaseSync(trace, { readOnly: true, timeout: 5000 });
-src.prepare("VACUUM INTO ?").run(outTrace);
-src.close();
-const from = new DatabaseSync(t3, { readOnly: true, timeout: 5000 });
-const to = new DatabaseSync(outT3);
-to.exec("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF");
-const tables = ["projection_projects", "orchestration_v2_projection_threads", "orchestration_v2_projection_runs", "orchestration_v2_projection_provider_threads", "orchestration_v2_projection_provider_turns", "orchestration_v2_projection_messages", "orchestration_v2_projection_subagents"];
-from.exec("BEGIN");
-for (const t of tables) {
-  to.exec(from.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(t).sql);
-  const cols = from.prepare(`PRAGMA table_info(${t})`).all().map((c) => `"${c.name}"`);
-  const put = to.prepare(`INSERT INTO ${t} (${cols}) VALUES (${cols.map(() => "?")})`);
-  to.exec("BEGIN");
-  let n = 0;
-  for (const row of from.prepare(`SELECT ${cols} FROM ${t}${t.endsWith("_messages") ? " WHERE role = 'user'" : ""}`).iterate()) {
-    put.run(...Object.values(row));
-    n++;
-  }
-  for (const i of from.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL").all(t)) to.exec(i.sql);
-  to.exec("COMMIT");
-  console.log(t, n);
+const { mkdirSync, rmSync, statSync } = require("node:fs");
+const { join } = require("node:path");
+const [, , trace, t3, out] = process.argv;
+mkdirSync(out, { recursive: true });
+for (const [from, name] of [[trace, "trace.sqlite"], [t3, "t3.sqlite"]]) {
+  const to = join(out, name);
+  rmSync(to, { force: true });
+  const started = performance.now();
+  const db = new DatabaseSync(from, { readOnly: true, timeout: 5000 });
+  db.prepare("VACUUM INTO ?").run(to);
+  db.close();
+  console.log(`${name}: ${Math.round(statSync(to).size / 1e6)} MB in ${Math.round((performance.now() - started) / 1000)} s`);
 }
