@@ -37,7 +37,7 @@ A first: it gives every thread and event its project and programme. Then B, C, D
 
 ## After the merge into `main`
 
-The coordinator does this with the PM, not a worker, because an older collector would put wrong tags back: braid is installed from `main` (the PM), `braid trace repair` runs without `--write` and its table goes to the PM, and on the PM's go `braid trace repair --write` makes its backup and corrects the real database. Then the page and `braid stats` are read once more.
+The coordinator does this with the PM, not a worker, because an older collector would put wrong tags back: the PM first makes a copy of the real database (the first collect after the install already names projects and fills empty programmes, without a backup of its own), then braid is installed from `main` (the PM), `braid trace repair` runs without `--write` and its table goes to the PM, and on the user's go, which the PM gets, `braid trace repair --write` makes its backup and corrects the real database. Then the page and `braid stats` are read once more.
 
 ## Already decided
 
