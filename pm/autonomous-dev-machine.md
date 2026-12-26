@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold:
 
-next: "The user: the setting of 0135/K (noisy-lantern-m34n); go for two small fixes (taps that slip, pr wait)"
-digest: "11:06 · 0202 done (#816 in main) · 2 running (0135, 0201), both wait for the user · 7 queued · 0204 being planned · 4 places by hand"
+next: "The user: go for two small fixes (taps that slip, pr wait), and 0204 first in the line?"
+digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -1468,3 +1468,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 12:12: 0204 (Board clicks are instant and never lost): the user asked for the briefs (gentle-bridge-z0r1 C); asked again with links as clever-table-bl86, forwarded, recommended A. 0135/K (One order over Working and Queued): noisy-lantern-m34n forwarded, recommended A: the setting with three rules, all stored in the computer's own pace file (rule, a mark "goes back" per place, the user's order), the plan file keeps its form; a new page action for rule and order behind the usual guard; the Completion box changes. Pictures checked by the PM against the rules.
 - 2026-12-26 12:15: the user approved the plan and look of 0204 (Board clicks are instant and never lost): clever-table-bl86 A, after a slip to B: "Clever table A idk why it slips all the time on the phone". Its coordinator merges the planning PR; then 0204 is Planned. In the line only on the user's word. The second B instead of A in a quarter of an hour, so noted as leftover 2026-12-26-iv1e with a likely, unproven cause (the page moves up under the finger). Proposed to the user as a fast fix, together with 3g89 (braid pr wait gives up at the first failed read); neither is started.
 - 2026-12-26 12:15: the user on noisy-lantern-m34n (0135/K, the setting): "C. Change something", without words; perhaps a slip on the phone again (iv1e). Asked in chat what they mean; the coordinator waits and builds nothing.
+- 2026-12-26 12:16: the user corrected noisy-lantern-m34n in chat: "Noisy lantern B", build two, my order later (recorded as a changed answer). 0135/K and 0135/N are built now with the rules started first (default) and closest to done; "My order" becomes an idea. Stored: the rule and the mark, in the computer's own pace file. Places by hand: 0201/F, one of the release programme (0052/C), one of the performance programme (0133/A); 0135/K takes the fourth. 0204's planning PR is #820, in CI.
