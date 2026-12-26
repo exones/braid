@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-26T14:21:16.656Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T14:21:58.870Z",
+      "by": "pm",
+      "text": "The PM recommends merging PR #825 at 47becac5. I read the workflow change too: when a part fails or its result is unknown, the check goes red. Windows waited about 25 minutes instead of 41 to 71."
     }
   ]
 }
