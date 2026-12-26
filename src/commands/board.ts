@@ -1014,7 +1014,8 @@ function actionLog(req: IncomingMessage, listener: Listener): (words: string) =>
 /** `postAction`, logged: arrived, then done, refused (with the reason) or failed, and a page that went away before the reply. */
 async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
   const written = actionLog(req, listener);
-  // A Take back writes its one line, the tap's; no "arrived" and "done" around it.
+  // A Take back writes its one line, the tap's; no "arrived" and "done" around it, and a refusal without its words,
+  // which could quote what was sent.
   const quiet = url.pathname === "/api/action/tap";
   const log = (words: string): void => {
     if (!quiet) {
@@ -1032,7 +1033,11 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
   try {
     const out = await postAction(req, url, listener, pick, written);
     const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
-    log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
+    if (out.status === 200) {
+      log(`done ${after()}`);
+    } else {
+      written(`refused ${out.status} ${after()}${quiet ? "" : why}`);
+    }
     return out;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

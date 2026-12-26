@@ -66,7 +66,8 @@ globalThis.addEventListener?.("pageshow", (event) => {
 /** The numbers of a phone tap, all from the click itself; undefined off the phone, and never in the way of the answer. */
 export function tapOf(event: MouseEvent<HTMLElement>, button: string, of?: string): Tap | undefined {
   try {
-    if (!isPhone()) {
+    // `detail` 0: Enter or the keyboard's "Go" made this click, so there is no tap whose place could be recorded.
+    if (!isPhone() || event.detail === 0) {
       return undefined;
     }
     const box = event.currentTarget.getBoundingClientRect();

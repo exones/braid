@@ -7,7 +7,7 @@ On the phone layout (below 768 px) a tapped option, Dismiss or Acknowledge sends
 - A hidden or closed page sends at once, in a request that outlives the page. A refresh of the board's data and another opened card leave the wait alone; no card opens by itself meanwhile.
 - A request answered or withdrawn elsewhere during the wait is not sent; the card in the Questions panel and a line at the bottom say why. A project whose latest read failed stops no wait: the board then refuses a closed request itself.
 - A tap on these buttons is ignored when they moved within 400 ms without the user scrolling, or while the finger was down.
-- Each phone answer, Dismiss, Acknowledge, typed answer (➤) and Take back writes one line of names and numbers to the board's own log. The server keeps only known names and numbers in range.
+- Each phone answer, Dismiss, Acknowledge, typed answer (➤) and Take back writes one line of names and numbers to the board's own log. The server keeps only known names and numbers in range. A click no pointer made (Enter or the keyboard's "Go" in the answer field) has no place and writes no line; a refused Take back is logged with its status and no reason, which could quote what was sent.
 
 Code: `src/board/tap.ts` (waiting, moving and recording rules), `web/src/waits.ts` (the browser side), `web/src/Close.tsx` (the card), `web/src/Questions.tsx`, `src/commands/board.ts` (the log line). About 370 lines of product code and 270 of tests, over the brief's estimate of 170 and 170.
 
@@ -42,8 +42,10 @@ braid board: 2026-12-26T12:26:36.842Z POST /api/action/tap from local <peer>: ta
 
 ## Validation
 
-- `test/board-tap.test.ts`: 15 tests, all pass on Windows. Against a stub that behaves like before (commit `75cd7166`), 10 of the first 11 failed; the one that passed is "a wide screen sends at once".
+- `npm run build`, then `braid gate -- npm run test -- test/board-tap.test.ts`: 16 tests, 16 pass, 0 fail, on Windows. Every top-level `await` stands above the first test; before that the project's runner reported 12 of 15 and passed.
+- Against a stub that behaves like before (commit `75cd7166`), 10 of the first 11 tests failed; the one that passed is "a wide screen sends at once".
 - `npm run typecheck`: passes.
+- Enter in the answer field, on the demo board at 360x640: the click on ➤ had `detail` 0 and `screenX` 0, the answer arrived and no `tap` line was written.
 - CI: the PR's checks at the final head.
 
 ## Docs
@@ -54,6 +56,7 @@ braid board: 2026-12-26T12:26:36.842Z POST /api/action/tap from local <peer>: ta
 ## Open
 
 - Related 0204 (Board clicks are instant and never lost): its strand B builds on this once merged.
+- The review's findings (the skipped tests, the zero position after Enter, the unlogged refused Take back) are fixed.
 - Running the new test from a lower-case drive path (`c:\…`) on Windows bundles React twice and fails one render test; from `C:\…` and in CI it passes. Other tests that build the page the same way are built the same, so this is assumed to apply to them too.
 
 For later items: none.
@@ -82,3 +85,4 @@ Needs the user: none.
 - not checked: hiding the page (another app, a locked screen) in a browser; only a reload was tried, and the tests call the same flush.
 - not checked: Take back on a board card's request box in a browser (the demo's cards show request chips, not those boxes); a test renders it.
 - not checked: "answered elsewhere" in a browser; tests cover the rule.
+- not checked: the phone keyboard's "Go" on a real phone; inferred to be the same implicit submit as Enter.

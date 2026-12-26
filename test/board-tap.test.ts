@@ -11,6 +11,38 @@ import { load, scratch, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Tap: any = await load("../../dist/board/tap.js");
+// Every top-level await stands above the first test: the runner's --test-force-exit drops tests registered after one.
+// The page's own modules in one bundle, so they share one list of waits and sends.
+const web = fileURLToPath(new URL("../web", import.meta.url));
+const out = join(scratch, "tap-page");
+const { build } = await import("vite");
+const { default: react } = await import("@vitejs/plugin-react");
+const src = (f: string) => JSON.stringify(join(web, "src", f).replaceAll("\\", "/"));
+await build({
+  root: web,
+  configFile: false,
+  logLevel: "silent",
+  plugins: [
+    react(),
+    {
+      name: "entry",
+      resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions } from ${src("Close.tsx")}; export { tapOf, waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+    },
+  ],
+  ssr: { noExternal: true },
+  build: { ssr: "tap-entry", outDir: out, emptyOutDir: true, rollupOptions: { output: { entryFileNames: "app.mjs" } } },
+});
+const store = () => {
+  const kept = new Map<string, string>();
+  return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+};
+const session = store();
+Object.assign(globalThis, { location: { search: "", pathname: "/", hash: "" }, localStorage: store(), sessionStorage: session });
+const page: any = await import(pathToFileURL(join(out, "app.mjs")).href);
+const realFetch = globalThis.fetch;
+after(() => void (globalThis.fetch = realFetch));
+
 
 function fake(): { now: () => number; later: (ms: number, run: () => void) => () => void; pass: (ms: number) => void } {
   let at = 0;
@@ -189,37 +221,6 @@ test("a closed request says what closed it", () => {
   assert.equal(Tap.closedWords(undefined), "it was withdrawn or is no longer open");
 });
 
-// The page's own modules in one bundle, so they share one list of waits and sends.
-const web = fileURLToPath(new URL("../web", import.meta.url));
-const out = join(scratch, "tap-page");
-const { build } = await import("vite");
-const { default: react } = await import("@vitejs/plugin-react");
-const src = (f: string) => JSON.stringify(join(web, "src", f).replaceAll("\\", "/"));
-await build({
-  root: web,
-  configFile: false,
-  logLevel: "silent",
-  plugins: [
-    react(),
-    {
-      name: "entry",
-      resolveId: (id) => (id.endsWith("tap-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { CardActions } from ${src("Close.tsx")}; export { waits } from ${src("waits.ts")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
-    },
-  ],
-  ssr: { noExternal: true },
-  build: { ssr: "tap-entry", outDir: out, emptyOutDir: true, rollupOptions: { output: { entryFileNames: "app.mjs" } } },
-});
-const store = () => {
-  const kept = new Map<string, string>();
-  return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
-};
-const session = store();
-Object.assign(globalThis, { location: { search: "", pathname: "/", hash: "" }, localStorage: store(), sessionStorage: session });
-const page: any = await import(pathToFileURL(join(out, "app.mjs")).href);
-const realFetch = globalThis.fetch;
-after(() => void (globalThis.fetch = realFetch));
-
 const question = (handle: string): any => ({
   code: handle, handle, id: "0001", project: "demo", act: "decide", kind: "question", text: "When?", who: "coordinator of 0001", asker: "coordinator", programme: null, about: null, inactive: null, snoozed: null, back: null, badge: null, rank: "none",
   blocks: [], since: "2026-12-20T10:00:00Z", age: "1h", escalated: null, held: null, note: null, context: null, options: ["Build it now", "Later"], link: null, t3: false, pr: null, merge: null, owner: { programme: null, braid: "0001", title: "Braid" },
@@ -254,6 +255,18 @@ test("a page being closed sends before it gets another turn, in a request that o
   assert.equal((calls[0]?.init.headers as Record<string, string>)["x-braid-token"], "t0ken");
   assert.deepEqual(JSON.parse(String(calls[0]?.init.body)), { project: "demo", handle: "lazy-lynx-9a9a", close: "dismiss", tap: { button: "dismiss", pageY: 5 } });
   globalThis.fetch = realFetch;
+});
+
+test("a click no pointer made (Enter, the keyboard's Go) records no position", () => {
+  const event = (detail: number): any => ({ detail, pageX: 10, pageY: 20, screenX: 10, screenY: 20, currentTarget: { getBoundingClientRect: () => ({ top: 5, height: 44 }) } });
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }), window: { innerHeight: 640, scrollY: 0, visualViewport: null } });
+  try {
+    assert.equal(page.tapOf(event(1), "send")?.button, "send");
+    assert.equal(page.tapOf(event(0), "send"), undefined);
+  } finally {
+    delete (globalThis as any).matchMedia;
+    delete (globalThis as any).window;
+  }
 });
 
 test("the board writes one line for a phone tap, and a missing or broken recording leaves the answer as it is", async () => {
@@ -296,6 +309,11 @@ test("the board writes one line for a phone tap, and a missing or broken recordi
     assert.equal(back.status, 200);
     assert.equal(written.length, 1, written.join(""));
     assert.match(written[0] as string, /tap calm-otter-7k2m button=take-back of=B pageY=700\n$/);
+    written.length = 0;
+    const refused = await post("tap", { project: "the secret plan", handle: "calm-otter-7k2m", tap: { button: "take-back" } });
+    assert.equal(refused.status, 400);
+    assert.equal(written.length, 1, written.join(""));
+    assert.match(written[0] as string, /POST \/api\/action\/tap from local .*: refused 400 after [0-9.]+ s\n$/);
   } finally {
     process.stderr.write = write;
     await started.close();
