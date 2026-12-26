@@ -1,0 +1,26 @@
+{
+  "code": "q-v9ha",
+  "item": "0205",
+  "kind": "plan",
+  "text": "Approve the plan of 0205 (The board has no Needs You lane)?",
+  "context": "**Where**\nProject braid, programme Autonomous dev machine, goal 0205 (The board has no Needs You lane). You decided on 2026-12-25 that the lane goes. This is the plan for it. Nothing is built yet.\n\n**What you get**\n- One place for what waits for you: the Questions panel, with questions, merges and the alarms nobody acted on. The header, the phone and the programmes show its count.\n- Every card stays in its real lane. A mark says \"waits for you\" or \"something broke\".\n- An alarm goes to an agent first and mostly never reaches you.\n\n**When an alarm reaches you** (failed checks, a stall, a long turn, a brief that can't be read, a failed pause)\n- After 10 minutes the coordinator is told, after 20 the PM, after 40 you: one row in the panel and one push. A long turn starts after its first hour, as now.\n- A braid without a PM: the coordinator is told and you see the row at once. A stall gives the coordinator 10 minutes first, as now.\n- At once, because only you can act: a weekly limit (one row per provider), a permission an agent waits for, a PM that is silent.\n- \"Leave it\" on a row takes it away until that fault ends.\n\n**The steps, and what you can try after each**\n1. 0205/A (Mockups): pictures and a page to click, desktop and phone. The work stops there for your word.\n2. 0205/B (An alarm goes first to the agent that can act on it): nothing new to click; a card says who was told and when.\n3. 0205/C (What nobody acted on comes to the Questions panel): the demo board with alarm rows and \"Leave it\".\n4. 0205/D (The lane is gone): the demo board without the lane, desktop and phone.\n5. 0205/E (Docs): the docs and the words in the skills. You merge the skills, with the final PR.\n\nEverything reaches your real board together, at the end.\n\n**What you also approve with this**\n- **On the phone:** fewer pushes for long turns and failed pauses. New ones for failed checks, stalls, broken waits and unreadable briefs that nobody acted on, and for a merge with no question behind it. The title says what it is instead of \"Needs You\". How they are sent doesn't change.\n- **Stored data:** a small file on your computer also keeps who was told and what you left. Nothing new goes to the public record, and old files still load.\n\n**What was checked**\nEvery case that puts a card in the lane today has a new place in the plan. Three of them (failed checks, an unreadable brief, a merge with no question behind it) are told to nobody today and aren't in the panel.\n\n**Order**\nIt starts after 0135 (Work at the pace of the usage), 0208 (A slipped tap on the phone can be taken back) and 0204 (Board clicks are instant and never lost) are in main. The new phone layout belongs to 0209 (braid on the phone as an app).\n\n**What your answer unblocks**\nThe plan is saved, and 0205 can take its place in the line. It starts only on the PM's go, with the mockups.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "sleepy cactus",
+  "by": "coordinator",
+  "thread": "mcp:launch:761fa12bd4640ed274aa1c9a30f657570bad25ec5b081498b5ddc3d24618ee6b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T13:21:19.628Z",
+      "by": "coordinator"
+    }
+  ]
+}
