@@ -6,6 +6,20 @@
       "at": "2026-12-26T15:39:31.800Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/C-merged-strands-and-flow-of-every-project"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T17:25:46.587Z",
+      "head": "b93ed562ae590165e77c49b9bb784d38bd42ae57",
+      "review": "https://github.com/exones/braid/pull/831#issuecomment-8098911873",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T17:25:48.003Z",
+      "pr": 831,
+      "merge": "9db054c3f514cccf1faf43590b3bef341c8c7c44",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
