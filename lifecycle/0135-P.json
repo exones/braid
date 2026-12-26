@@ -1,0 +1,11 @@
+{
+  "id": "0135/P",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T17:43:17.350Z",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+      "branch": "braid/0135/P-a-refused-braid-waits-for-a-place-no-go"
+    }
+  ]
+}
