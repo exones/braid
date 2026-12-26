@@ -1,0 +1,26 @@
+{
+  "code": "q-wx16",
+  "item": "0135",
+  "kind": "decision",
+  "text": "May 0135 complete one sentence in the braid skill about what waits when no place is free?",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage). Its last strand, 0135/E (Docs: Work at the pace of the usage), is in review; the final PR into `main` comes next.\n\n**What this is about:** one sentence in the braid skill (`references/limits.md`, \"No free place\") became incomplete through 0135/K (One order over Working and Queued). Skill files change only when you ask for it.\n\n- **Today:** \"What waits: the worker of a new story or strand, or of an item with no work for 24 hours.\"\n- **Missing:** when too many are at work, a braid marked to go back to the queue doesn't get its next strand either. The launch then says \"goes back to the queue\", a message the skill doesn't name.\n- **Proposed addition:** \"…, or of the next strand of a braid marked to go back to the queue (exit 4 then says `<number> goes back to the queue: …`; do the same as for `no free place`).\"\n\n**What was checked:** the worker compared the skills with the code, and an independent reviewer confirmed this gap. The other skill sentences about the line and the places are true.\n\n**If it stays:** little harm. The refusal explains itself, and what a coordinator does next is the same. It matters only once the pace is switched on; it is in `shadow` now.\n\n**What your answer unblocks:** the final PR of 0135. With a yes, the sentence goes in as its own small, reviewed change before it, and you merge it with the final PR.",
+  "options": [
+    "Yes, complete it",
+    "Leave the skill as it is"
+  ],
+  "words": "clever button",
+  "key": "process",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T15:34:25.573Z",
+      "by": "coordinator"
+    }
+  ]
+}
