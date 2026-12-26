@@ -26,6 +26,14 @@
 .md pre { background: #eef0f5; padding: 0.6rem 0.8rem; border-radius: 0.4rem; overflow: auto; }
 .md pre code { background: none; padding: 0; }
 .md a { color: #3b5bdb; text-decoration: underline; }
+/* A request's context: its parts read apart, also in the small boxes. */
+.context p,
+.context ul,
+.context ol { margin: 0.55rem 0; }
+.context li { margin: 0.15rem 0; }
+.context strong { font-weight: 700; }
+.context .md > :first-child { margin-top: 0; }
+.context .md > :last-child { margin-bottom: 0; }
 
 @keyframes wob {
   50% {

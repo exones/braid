@@ -130,7 +130,7 @@ const notStarted = (card: BraidCard): boolean => card.status === "Planned" || ca
  * started. A braid paused for a usage limit, a plan, a `--before-start` request, a T3 approval, a coordinator's question on a braid it is still planning, and any request whose
  * braid the board doesn't know stay. A programme's own question, or one about a plan row with no braid yet, goes when its programme is held (decision 18).
  */
-function inactiveOf(r: Request, braid: string | null, card: BraidCard | undefined, programme: Programme | undefined, sig: Signals): Inactive | null {
+export function inactiveOf(r: Request, braid: string | null, card: BraidCard | undefined, programme: { readonly slug: string; readonly held?: unknown } | undefined, sig: Signals): Inactive | null {
   if (isT3Request(r) || r.kind === "plan" || r.beforeStart === true) {
     return null;
   }

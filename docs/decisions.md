@@ -329,3 +329,11 @@ Approved by the user with the 0100 plan (2026-12-23): the two command names, wha
 - `scripts/Install-Skills.ps1` refuses a ref whose braid has no `skills install --from`, instead of keeping a second copying path: that duplicate is what one installer removes (0100/E).
 - One list of setup checks serves `braid doctor`, the end of `braid init` and the checks before a start, so they never disagree, and it keeps no new state (0100/D). It is in `braid doctor` beside the leftovers, because a person who asks what is wrong doesn't know which kind it is, and it is read-only. A check that can't tell never blocks; `braid launch` refuses only a missing or too old T3 and a placeholder in `BRAID.md`, under a time limit, so it stays fast; `braid board` starts anyway; the board, the wait settings and the `CLAUDE.md` section are advice.
 - On a Node.js outside `engines` every command stops with one line, because npm only warns at the install and a command would fail later with another error (0100/C).
+
+## Reading a request (0202)
+
+The user, 2026-12-25: the question stands above its context, because an opened context could push the question out of view; contexts are formatted so their sections are easy to read; and a programme is not under Needs You while it has no request to answer.
+
+- A context is laid out in short parts that each open with a bold label, lists for more than two facts. The command holds the rule rather than only the skills: past 400 characters with no bold label opening a part, `braid ask` and `braid handover` open nothing and show the layout to copy. Requests braid's own code opens and stored ones are not checked.
+- An option that starts with its own letter is shown with the letter once; the stored text and the recorded answer are unchanged.
+- A programme is in Needs You only for an active request, by the same rule that folds a request under Not active (0183/B).
