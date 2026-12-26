@@ -1,0 +1,63 @@
+---
+id: '0204/B'
+title: "The page: the Outgoing line, its list, and what comes back"
+status: Planned
+labels: ["kind:story", "tier:M", "ui"]
+dependencies: ['0204/A']
+order: 20
+---
+
+## Goal
+
+The user sees at a glance what is still going out, and what failed comes back to where it was, with the answer kept and one button to send it again.
+
+Expected size: about 600 lines in 10 files.
+
+## Start here
+
+- [The approved mockups](../mockups/outgoing.png), frames 1 to 4 ([page](../mockups/outgoing.html)).
+- 0204/A's report: the list in `/api/all`, the new actions.
+- `web/src/sends.ts`, `src/board/sends.ts`: today's list in the browser. `SendNotices` in `web/src/Close.tsx`: the line at the bottom of the window.
+- `web/src/Questions.tsx`, `web/src/QuestionControls.tsx`, `web/src/Snooze.tsx`.
+- `src/notify/`, `src/board/notices.ts` and `docs/board.md`, "Notifications".
+
+## Change
+
+- **The line:** "Outgoing: 2" at the bottom left, a bar at the bottom on a phone. It is there only while the list has something, turns red when an entry fails, and opens the list. It takes the place of today's line at the bottom of the window.
+- **The list:** what was clicked, when, the four steps, the error in words with the next try, Retry now, and Take back while the click is only saved.
+- **After a click** the question leaves and the next one opens at once; a snoozed one goes to Snoozed. "Sending…" and "still sending" go.
+- **Came back:** the card at the top of its group with the reason, the answer kept and marked, and "Send again". Somebody else was first: who, what and when, with "Keep theirs" and "Change it to mine" (0194's change, with its facts first).
+- **The board doesn't answer:** the click stays in the browser under its id and is sent again when the board answers, for ten minutes; after that it asks before it sends. A board that was started anew refuses an old tab's token: the page says so and keeps the click.
+- **The snooze sheet** closes at the click. A failed save comes back on the question, so closing the sheet hides nothing (leftover 2026-12-26-4n63).
+- **One push** to the phone when something has been outgoing for ten minutes: the project and how many, never the text of an answer. One per spell, cleared when the list is empty.
+- `braid board --demo` shows the states: outgoing, failing, came back.
+- Shared: `web/src/sends.ts` (the Questions panel and the cards).
+
+## Already decided
+
+- The page's look: the mockups, approved with the plan. A change to them goes to the coordinator first.
+- The user, 2026-12-26 (happy-violin-6md8), on the push: A, after ten minutes ("Missed the button, I meant A", correcting B).
+- Errors are in plain words; what git said goes to the board's log.
+
+## Out of scope
+
+- The cards in the lanes (0204/C, 0204/D). The Needs You lane (0205).
+
+## Completion
+
+- [ ] The page matches frames 1 to 4, on a desktop and on a phone
+  Proof: screenshots from the demo beside the mockups, in the PR.
+- [ ] After a click the question is gone and the next one open before the record is written, also in a second tab
+  Proof: a page test with a record write that never ends; it fails on `main`.
+- [ ] A failed save shows on the question after the snooze sheet was closed
+  Proof: a test that closes the sheet, then lets the save fail; it fails on `main` (leftover 2026-12-26-4n63).
+- [ ] A click made while the board is away arrives once
+  Proof: a test with the board stopped, then started with the same list: one entry. The same after a reply that got lost.
+- [ ] A list that stays unsent pushes once, without the answer's text
+  Proof: notifier tests at 9 and 11 minutes, after a restart, and after the list was empty and filled again.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
