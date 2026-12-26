@@ -137,7 +137,7 @@ export function paceTick(projects: readonly PaceProject[], at: Date, acts: (prov
         const was = providerState(pace, id);
         const reading = paceReading(id, lines, machine, pace.settings, at, caches, roots[0] ?? null);
         const mine = (items: readonly CountedItem[]): Counting[] => items.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, quiet: _q, ...t }) => t);
-        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: mode === "on" && pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null, between: between.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, ...t }) => t), ranks }, pace.settings, at);
+        const next = stepOf(id, was, { reading, windows: pacedWindows(was, reading, pace.settings, at), taken: mine(taken), quiet: mine(quiet), unread, runs: workers.includes(id), paused: paused.has(id), waiters: mode === "on" && pace.mode === "on" ? waiters.filter((w) => (w.provider ?? workers[0]) === id) : null, claiming: pace.mode === "on", between: between.filter((t) => t.provider === id || (t.provider === null && id === workers[0])).map(({ provider: _p, ...t }) => t), ranks }, pace.settings, at);
         providers[id] = next.state;
         rows.push(...next.rows);
         if (pace.settings.refresh && old(reading, now) && mayAsk(was.asked, "board", now)) {
@@ -170,6 +170,8 @@ interface StepInput {
   readonly paused: boolean;
   /** Who waits for a place; null: nothing waits (the mode isn't `on`). */
   readonly waiters: readonly Waiter[] | null;
+  /** Launches take places (the mode is `on` now, also turned on during this count): their claims stay. */
+  readonly claiming: boolean;
   /** The braids between two strands, with the next strand's id (0135/K). */
   readonly between?: readonly TakenPlace[];
   /** The order's facts of the braids (0135/K). */
@@ -277,7 +279,7 @@ export function stepOf(provider: string, was: ProviderState, input: StepInput, s
   }
   // A launch's place is its own until the count shows it.
   // A kept place doesn't end its launch's claim: the worker may not be counted when the 20 minutes are over.
-  const claims = input.waiters === null ? [] : liveClaims(was, now).filter((c) => !input.taken.some((t) => t.project === c.project && t.id === c.id));
+  const claims = !input.claiming ? [] : liveClaims(was, now).filter((c) => !input.taken.some((t) => t.project === c.project && t.id === c.id));
   const line = input.waiters === null ? { turns: [], next: null } : turnsAfter(was.turns, { places: made.places, taken: takenNow({ taken, claims }, now), waiters: input.waiters, stay: input.paused || input.unread.length > 0 }, at);
   // Too many at work: the lowest are marked to go back after their step. Only while the pace is on and every project is counted.
   const marks = input.waiters !== null && !input.paused && input.unread.length === 0 && made.places !== null;

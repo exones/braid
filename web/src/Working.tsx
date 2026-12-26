@@ -26,7 +26,10 @@ function whoWorks(b: TaggedCard): string {
   if (strands.length > 0) {
     return strands.join(", ");
   }
-  return b.running || b.activity === "agent" || b.activity === "review" ? (b.threadRole ?? "agent") : "coordinator";
+  if (b.running || b.activity === "agent" || b.activity === "review") {
+    return b.threadRole ?? "agent";
+  }
+  return b.pmCheck === true ? "the PM's live check" : "coordinator";
 }
 
 /** The line under a card's progress; `shown`: the card already says why it waits (its waits badge). */

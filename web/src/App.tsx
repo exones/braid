@@ -1075,7 +1075,7 @@ export function QueuedLine({ queue }: { queue: WaitsView }) {
 function BackLine({ place }: { place: number | null }) {
   return (
     <div role="note" className="mt-1.5 rounded-md border-l-[3px] border-blue-600 bg-blue-50 px-1.5 py-1 text-xs leading-snug text-blue-900">
-      <b>↩ Going back to the queue</b> after this step{place !== null && <> · place {place}</>}
+      <b>↩ Going back to the queue</b> after this step{place !== null && <> · position {place}</>}
     </div>
   );
 }

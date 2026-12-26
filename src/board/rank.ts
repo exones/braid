@@ -5,7 +5,7 @@ import type { ReviewRecord } from "../braids/reviews.js";
 import type { Braid } from "../braids/store.js";
 import { rankOf } from "../pace/taken.js";
 import type { Github } from "./github.js";
-import type { BoardData, BraidCard } from "./model.js";
+import { pmChecked, type BoardData, type BraidCard } from "./model.js";
 import type { T3 } from "./t3.js";
 
 export function withRanks(board: BoardData, braids: readonly Braid[], records: readonly ReviewRecord[], life: ReadonlyMap<string, Lifecycle>, gh: Github, t3: T3): BoardData {
@@ -19,7 +19,9 @@ export function withRanks(board: BoardData, braids: readonly Braid[], records: r
         return c;
       }
       const { startedAt, left } = rankOf("", withStatuses(braid, life, gh.prs), c.programme, records, life);
-      return { ...c, rank: { left, ...(startedAt === undefined ? {} : { startedAt }) }, ...(t3.status.state === "ok" ? { atWork: atWork(c) } : {}) };
+      const own = atWork(c);
+      const work = own ? { atWork: true } : pmChecked(c.id, t3) ? { atWork: true, pmCheck: true as const } : { atWork: false };
+      return { ...c, rank: { left, ...(startedAt === undefined ? {} : { startedAt }) }, ...(t3.status.state === "ok" ? work : {}) };
     }),
   };
 }

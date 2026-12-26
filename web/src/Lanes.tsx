@@ -469,13 +469,13 @@ export function linesOf(cards: readonly LineCard[], braids: readonly TaggedCard[
   return [...lines.filter((l) => l.hold === null), ...lines.filter((l) => l.hold !== null)];
 }
 
-/** "0229 joins at place 1 when its step ends" for the Working braids a hold sends back to the line. */
+/** "0229 joins at position 1 when its step ends" for the Working braids a hold sends back to the line. */
 const joinsWords = (joining: readonly TaggedCard[]): string | null => {
   if (joining.length === 0) {
     return null;
   }
   const first = joining[0]?.queue?.place ?? 1;
-  return joining.length === 1 ? `${joining[0]?.id} joins at place ${first} when its step ends` : `${joining.map((b) => b.id).join(", ")} join at places ${joining.map((b) => b.queue?.place ?? "").join(", ")} when their steps end`;
+  return joining.length === 1 ? `${joining[0]?.id} joins at position ${first} when its step ends` : `${joining.map((b) => b.id).join(", ")} join at positions ${joining.map((b) => b.queue?.place ?? "").join(", ")} when their steps end`;
 };
 
 /**

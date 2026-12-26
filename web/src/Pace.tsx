@@ -1,6 +1,6 @@
 // The pace on the page (0135/C, docs/board.md "The pace"): the headline, the week's line with its forecast, the places and the last
 // changes, as the approved mockup (pace-panel.html in the item's folder). The words and numbers are in src/board/pace-view.ts.
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { aimWords, askedWords, changeWords, dayTime, evenUse, forecastWords, headline, lastsWords, placesNotes, speedWords, type PaceBoard, type PaceProviderView, type PaceTone, type PaceWindowView } from "../../src/board/pace-view.ts";
 import type { PaceSettings } from "../../src/pace/state.ts";
 import type { GoesBack } from "../../src/pace/order.ts";
@@ -116,19 +116,26 @@ const RULES: readonly { readonly value: GoesBack; readonly name: string; readonl
 /** The one setting of the pace the page changes (0135/N): who goes back first when too many braids are at work, for the whole computer. */
 export function GoesBackSetting({ rule, project }: { rule: GoesBack; project: string | null }) {
   const refresh = useContext(RefreshContext);
-  const [busy, setBusy] = useState<GoesBack | null>(null);
+  const [busy, setBusy] = useState(false);
+  // The choice stays shown until the board read after it brings the new rule, or the action is refused.
+  const [picked, setPicked] = useState<GoesBack | null>(null);
+  useEffect(() => setPicked(null), [rule]);
   const choose = (value: GoesBack): void => {
-    setBusy(value);
+    setBusy(true);
+    setPicked(value);
     postAction("pace-goes-back", { ...(project === null ? {} : { project }), value })
-      .then(refresh, (err: unknown) => toast(`Who goes back first: ${err instanceof Error ? err.message : "failed"}`, true))
-      .finally(() => setBusy(null));
+      .then(refresh, (err: unknown) => {
+        setPicked(null);
+        toast(`Who goes back first: ${err instanceof Error ? err.message : "failed"}`, true);
+      })
+      .finally(() => setBusy(false));
   };
   return (
     <fieldset data-goes-back-setting className="mb-2 rounded-lg border border-blue-600 px-2.5 pb-2 text-xs">
       <legend className="px-1 text-[13px]">Too many at work: who goes back first?</legend>
       {RULES.map((r) => (
         <label key={r.value} className="flex cursor-pointer items-start gap-2 py-1 max-md:min-h-11">
-          <input type="radio" name="goes-back" value={r.value} checked={(busy ?? rule) === r.value} disabled={busy !== null} onChange={() => choose(r.value)} className="mt-0.5" />
+          <input type="radio" name="goes-back" value={r.value} checked={(picked ?? rule) === r.value} disabled={busy} onChange={() => choose(r.value)} className="mt-0.5" />
           <span>
             <b className="block text-[13px]">{r.name}</b>
             <span className="text-slate-600">{r.says}</span>

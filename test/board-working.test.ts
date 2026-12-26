@@ -117,18 +117,20 @@ test("N at work, M waiting: an agent, CI, a timed wait, all work merged, a small
 
 test("the server's facts: at work by an agent, a run or a coordinator, not by CI alone; only Working cards; none without T3", () => {
   const braid = (number: string) => ({ number, brief: { status: "Working", labels: [], dependencies: [] }, strands: [{ letter: "A", brief: { status: "Done" } }, { letter: "B", brief: { status: "Planned" } }] });
-  const board = { braids: [card("0001", { running: true }), card("0002", { activity: "checks" }), card("0003", { activity: "review" }), card("0004"), card("0005", { lane: "Queued" })].map(({ atWork: _, ...c }: any) => c) };
-  const braids = ["0001", "0002", "0003", "0004", "0005"].map(braid);
+  const board = { braids: [card("0001", { running: true }), card("0002", { activity: "checks" }), card("0003", { activity: "review" }), card("0004"), card("0005", { lane: "Queued" }), card("0006")].map(({ atWork: _, ...c }: any) => c) };
+  const braids = ["0001", "0002", "0003", "0004", "0005", "0006"].map(braid);
   const records = [{ id: "0001", thread: "w", at: "2026-12-26T09:00:00Z" }];
   const life = new Map([["0001", { id: "0001", events: [{ kind: "started", at: "2026-12-26T10:00:00Z" }] }]]);
   const gh = { prs: new Map() };
-  const t3 = { status: { state: "ok" }, coordinators: new Map([["0004", {}]]) };
+  const t3 = { status: { state: "ok" }, coordinators: new Map([["0004", {}]]), pmChecks: ["Live check of 0006/A on main"] };
   const made = withRanks(board, braids, records, life, gh, t3).braids;
-  assert.deepEqual(made.map((c: any) => c.atWork), [true, false, true, true, undefined]);
+  assert.deepEqual(made.map((c: any) => c.atWork), [true, false, true, true, undefined, true]);
+  assert.deepEqual(made.map((c: any) => c.pmCheck === true), [false, false, false, false, false, true]);
+  assert.match(app.workLine({ ...made[5], strands: [], running: false, activity: null }, false, false).text, /^at work · the PM's live check$/);
   assert.equal(made[0].rank.left, 1, "one strand not finished");
   assert.equal(made[0].rank.startedAt, Date.parse("2026-12-26T09:00:00Z"), "the earliest of the records and the start");
   assert.equal(made[4].rank, undefined);
-  assert.deepEqual(withRanks(board, braids, records, life, gh, { status: { state: "unavailable" } }).braids.map((c: any) => c.atWork), [undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(withRanks(board, braids, records, life, gh, { status: { state: "unavailable" } }).braids.map((c: any) => c.atWork), [undefined, undefined, undefined, undefined, undefined, undefined]);
 });
 
 test("Queued: a held braid of the line stands dimmed at its own position and isn't counted", () => {
@@ -241,7 +243,9 @@ test("a kept place is named only with the pace on, also between the merge and th
 
 test("a count for which the pace was turned on halfway only measures", () => {
   const d = paced("shadow", { places: 1, takenAt: NOW.toISOString() });
-  const turnOn = () => S.updatePace((pace: any) => ({ pace: { ...pace, mode: "on" }, result: 0 }), d);
+  // A launch in the same seconds takes a place with a claim.
+  const claim = { project: "shop", id: "0003", at: NOW.toISOString() };
+  const turnOn = () => S.updatePace((pace: any) => ({ pace: { ...pace, mode: "on", providers: { [P]: { ...pace.providers[P], claims: [claim] } } }, result: 0 }), d);
   const items = ["0001", "0002"];
   const good = {
     braids: items.map((id) => ({ number: id, brief: { status: "Working", labels: [], dependencies: [] }, source: null, logs: [], strands: [] })),
@@ -261,6 +265,7 @@ test("a count for which the pace was turned on halfway only measures", () => {
   T.paceTick([{ name: "shop", root, good }], NOW, () => true, { home: d, caches: join(d, "caches"), served: [{ name: "shop" }] });
   const now = S.readPace(d);
   assert.deepEqual([now.mode, now.providers[P].taken.length, now.providers[P].taken.some((t: any) => t.goesBack)], ["on", 2, false]);
+  assert.deepEqual(now.providers[P].claims, [claim], "the launch keeps its place");
 });
 
 test("on the board the action needs the guard's headers, like every other", async () => {

@@ -56,7 +56,7 @@ const wrap = (node: any, groups: object = scope()) => renderToStaticMarkup(h(Too
 const count = (html: string, re: RegExp): number => html.match(re)?.length ?? 0;
 const badge = (n: number) => new RegExp(`title="(Next in line \\(1 of \\d+\\)|Position ${n} of \\d+)"[^>]*>${n}<`, "g");
 
-/** Two programmes: mobile has three braids held on their own (places 2, 4, 5); revamp is held, 0229 stops and joins at place 1, 0240 is held on its own. */
+/** Two programmes: mobile has three braids held on their own (places 2, 4, 5); revamp is held, 0229 stops and joins at position 1, 0240 is held on its own. */
 function twoLines() {
   const mobile = [placed("0318", "mobile", 1, 6), placed("0323", "mobile", 2, 6, { lane: "Held", pause: ownHold("wait for the security review") }), placed("0320", "mobile", 3, 6), placed("0325", "mobile", 4, 6, { lane: "Held", pause: ownHold("after the new design") }), placed("0327", "mobile", 5, 6, { lane: "Held", pause: ownHold("not before the summer release") }), placed("0322", "mobile", 6, 6)];
   const held = heldWith("revamp");
@@ -77,7 +77,7 @@ test("Queued: one heading and one number 1 per line, the held line below the one
   assert.equal(count(html, /data-group=/g), 2, "one heading per line");
   assert.equal(count(html, badge(1)), 1, "one number 1: the free line's; the held line's place 1 is 0229, still in Working");
   assert.match(html, /held: usage pause/);
-  assert.match(html, /0229 joins at place 1 when its step ends/);
+  assert.match(html, /0229 joins at position 1 when its step ends/);
   assert.match(html, /3 held braids in the line · 2nd, 4th and 5th/);
   assert.match(html, /1 held braid in the line · 4th/);
   assert.ok(html.indexOf('data-group="shop/mobile"') < html.indexOf('data-group="shop/revamp"'));
