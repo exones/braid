@@ -21,11 +21,17 @@ export const RECEIVER_SESSIONS = "receiver_sessions";
 
 export function receiverSessions(db: DatabaseSync): Record<string, string[]> {
   const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(RECEIVER_SESSIONS) as { value: string } | undefined;
+  let value: unknown;
   try {
-    return row === undefined ? {} : (JSON.parse(row.value) as Record<string, string[]>);
+    value = row === undefined ? {} : JSON.parse(row.value);
   } catch {
     return {};
   }
+  // Anything but lists of names is left out, and the next collect writes the value anew.
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(value).filter((e): e is [string, string[]] => Array.isArray(e[1]) && e[1].every((s) => typeof s === "string")));
 }
 
 export interface Threads {
@@ -119,7 +125,11 @@ interface Span {
   readonly id: number;
   readonly at: number;
   readonly end: number;
+  /** The provider sessions T3 lists for the message's receiver; a call of any other session is another thread's. */
+  readonly sessions: ReadonlySet<string> | undefined;
 }
+
+const covers = (s: Span, at: number, session: string | null): boolean => s.end >= at && (s.sessions === undefined || session === null || s.sessions.has(session.toLowerCase()));
 
 export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
   const since = q.since.getTime();
@@ -128,11 +138,21 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
     .prepare("SELECT id, at, run_end, receiver_thread, woken_calls FROM messages WHERE run_end IS NOT NULL AND woken_calls IS NOT NULL AND run_end >= ? ORDER BY at, id")
     .all(since - END_SLACK_MS) as unknown as { id: number; at: number; run_end: number; receiver_thread: string | null; woken_calls: number }[];
   const spans = new Map<string, Span[]>();
+  const listed = receiverSessions(db);
+  const sessionsFor = new Map<string, ReadonlySet<string>>();
+  for (const [thread, sessions] of Object.entries(listed)) {
+    if (sessions.length > 0) {
+      sessionsFor.set(thread, new Set(sessions.map((s) => s.toLowerCase())));
+    }
+  }
+  const spanOf = new Map<number, Span>();
   let last = until;
   for (const m of messages) {
     const key = threads.keyOf(m.receiver_thread);
     if (key !== null) {
-      pushTo(spans, key, { id: m.id, at: m.at, end: m.run_end + END_SLACK_MS });
+      const span = { id: m.id, at: m.at, end: m.run_end + END_SLACK_MS, sessions: sessionsFor.get(m.receiver_thread as string) };
+      spanOf.set(m.id, span);
+      pushTo(spans, key, span);
       last = Math.max(last, m.run_end + END_SLACK_MS + 1);
     }
   }
@@ -144,7 +164,7 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
     .all(since, last) as unknown as CallRow[];
   const priceOf = priceIndex(loadPrices(db));
   const byMessage = new Map<number, Cost>();
-  const times = new Map<string, number[]>();
+  const times = new Map<string, { at: number; session: string | null }[]>();
   const own: OwnCall[] = [];
   // Per thread, in time order: the messages sent so far whose run may still cover a call, the newest on top.
   const open = new Map<string, { next: number; stack: Span[] }>();
@@ -152,7 +172,7 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
     const key = threads.keyOf(c.thread, c.session);
     const mine = key === null ? undefined : spans.get(key);
     if (mine !== undefined) {
-      pushTo(times, key as string, c.at);
+      pushTo(times, key as string, c);
     }
     let claim: Span | undefined;
     if (mine !== undefined) {
@@ -161,11 +181,15 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
       for (let m = mine[state.next]; m !== undefined && m.at <= c.at; m = mine[++state.next]) {
         state.stack.push(m);
       }
-      // A run that ended before this call ended before every later one.
-      while (state.stack.length > 0 && (state.stack[state.stack.length - 1] as Span).end < c.at) {
-        state.stack.pop();
+      // The newest message whose run covers the call and whose receiver ran it. A run that ended before this call ended before every later one.
+      for (let i = state.stack.length - 1; i >= 0 && claim === undefined; i--) {
+        const s = state.stack[i] as Span;
+        if (s.end < c.at) {
+          state.stack.splice(i, 1);
+        } else if (covers(s, c.at, c.session)) {
+          claim = s;
+        }
       }
-      claim = state.stack[state.stack.length - 1];
     }
     const effective = effectiveOf(c, priceOf(c.model, c.at) ?? DEFAULT_PRICE);
     if (claim !== undefined) {
@@ -187,9 +211,15 @@ export function claimsOf(db: DatabaseSync, q: Query, threads: Threads): Claims {
       let high = at.length;
       while (low < high) {
         const mid = (low + high) >> 1;
-        [low, high] = (at[mid] as number) < m.at ? [mid + 1, high] : [low, mid];
+        [low, high] = (at[mid] as { at: number }).at < m.at ? [mid + 1, high] : [low, mid];
       }
-      if (!((at[low] ?? Infinity) <= m.run_end + END_SLACK_MS)) {
+      const span = spanOf.get(m.id);
+      let found = false;
+      for (let i = low; span !== undefined && !found && i < at.length && (at[i] as { at: number }).at <= span.end; i++) {
+        const call = at[i] as { at: number; session: string | null };
+        found = covers(span, call.at, call.session);
+      }
+      if (!found) {
         lost.add(m.id);
       }
     }

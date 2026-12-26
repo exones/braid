@@ -14,6 +14,7 @@ import { END_SLACK_MS, RECEIVER_SESSIONS, receiverSessions } from "./claims.js";
 import { DAY_MS } from "./collect.js";
 import { cleanReason } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
+import { inTransaction } from "./db.js";
 import { idOf } from "./events.js";
 import { idOfThread } from "./tie.js";
 
@@ -253,31 +254,24 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     }
     rows.push({ key: `t3msg:${m.id}`, at: m.at, project: null, braid: null, strand: null, sender: who(m.sender), receiver: who(m.thread), channel: "t3", kind: classify(m.text), length: m.text.length, wake: wakeOf(m) });
   }
-  // The receiver's calls: its thread row's, and those of the provider sessions behind its T3 thread (each call once).
-  const costOf = (thread: string | null, sessions: readonly string[], from: number, to: number): Cost =>
-    db
-      .prepare(
-        `SELECT COUNT(*) AS calls, COALESCE(SUM(input), 0) AS input, COALESCE(SUM(cache_read), 0) AS cacheRead, COALESCE(SUM(cache_write_5m), 0) AS write5m, COALESCE(SUM(cache_write_1h), 0) AS write1h, COALESCE(SUM(output), 0) AS output, COALESCE(SUM(reasoning), 0) AS reasoning FROM calls WHERE (thread = ?${sessions.map(() => " OR session = ?").join("")}) AND at >= ? AND at <= ?`,
-      )
-      .get(thread, ...sessions, from, to) as unknown as Cost;
+  // Everything is read and costed before the write lock: a collect holds it only to write, and other writers don't wait long.
+  const kept = rows.filter((r) => r.at >= cutoff).map((r) => ({ row: r, id: idOf(r.key), end: r.wake?.run == null ? null : (runEnd.get(r.wake.run) ?? null) }));
+  const costs = wokenCosts(db, kept);
+  const sessions = receiverSessionsValue(db, kept, cutoff, every, who);
+  // A row is written only when something in it differs. The project is its sender's thread's, else its receiver's.
+  const columns = ["at", "project", "braid", "strand", "sender_thread", "sender_role", "receiver_thread", "receiver_role", "channel", "kind", "length", "woken_calls", "woken_input", "woken_cache_read", "woken_cache_write_5m", "woken_cache_write_1h", "woken_output", "woken_reasoning", "run_end"];
   const put = db.prepare(
-    "INSERT OR REPLACE INTO messages (id, at, project, braid, strand, sender_thread, sender_role, receiver_thread, receiver_role, channel, kind, length, woken_calls, woken_input, woken_cache_read, woken_cache_write_5m, woken_cache_write_1h, woken_output, woken_reasoning, run_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO messages (id, ${columns.join(", ")}) VALUES (?, ?, COALESCE((SELECT project FROM threads WHERE thread = ?), (SELECT project FROM threads WHERE thread = ?)), ${columns.slice(2).map(() => "?").join(", ")}) ` +
+      `ON CONFLICT (id) DO UPDATE SET ${columns.map((c) => `${c} = excluded.${c}`).join(", ")} WHERE (${columns.join(", ")}) IS NOT (${columns.map((c) => `excluded.${c}`).join(", ")})`,
   );
   let nT3 = 0;
   let nRequests = 0;
   let newest = watermark;
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    for (const r of rows) {
-      if (r.at < cutoff) {
-        continue;
-      }
-      const end = r.wake?.run == null ? null : (runEnd.get(r.wake.run) ?? null);
-      let cost: Cost | null = null;
-      if (end !== null && r.wake !== null) {
-        cost = costOf(r.wake.thread, r.wake.sessions, r.at, end + END_SLACK_MS);
-      }
-      put.run(idOf(r.key), r.at, r.project, r.braid, r.strand, r.sender.thread, r.sender.role, r.receiver.thread, r.receiver.role, r.channel, r.kind, r.length, cost?.calls ?? null, cost?.input ?? null, cost?.cacheRead ?? null, cost?.write5m ?? null, cost?.write1h ?? null, cost?.output ?? null, cost?.reasoning ?? null, end);
+  inTransaction(db, () => {
+    for (const k of kept) {
+      const r = k.row;
+      const cost = costs.get(k) ?? null;
+      put.run(k.id, r.at, r.sender.thread, r.receiver.thread, r.braid, r.strand, r.sender.thread, r.sender.role, r.receiver.thread, r.receiver.role, r.channel, r.kind, r.length, cost?.calls ?? null, cost?.input ?? null, cost?.cacheRead ?? null, cost?.write5m ?? null, cost?.write1h ?? null, cost?.output ?? null, cost?.reasoning ?? null, k.end);
       if (r.channel === "t3") {
         nT3 += 1;
       } else {
@@ -288,45 +282,115 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     if (newest > 0) {
       db.prepare("INSERT INTO meta (key, value) VALUES ('messages_watermark', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(newest));
     }
-    // The project of a row is its sender's thread's, else its receiver's; rows written before this existed are filled here too, with no re-read.
+    // Rows written before the project existed are filled here, with no re-read.
     db.exec("UPDATE messages SET project = COALESCE((SELECT project FROM threads WHERE thread = messages.sender_thread), (SELECT project FROM threads WHERE thread = messages.receiver_thread)) WHERE project IS NULL");
     db.prepare("DELETE FROM messages WHERE at < ?").run(cutoff);
-    keepReceiverSessions(db, every, who);
+    db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value").run(RECEIVER_SESSIONS, sessions);
     mark.run("ok");
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  });
   return { status: "ok", t3: nT3, requests: nRequests, carried: used.size };
 }
 
+interface Kept {
+  readonly row: Row;
+  readonly id: number;
+  readonly end: number | null;
+}
+
 /**
- * Records T3's sessions of every stored message's receiver (`RECEIVER_SESSIONS`), of old messages too. A receiver is the row
- * the thread resolves to now, or a stored id that still names the thread or one of its sessions. Entries already there stay
- * while a message names them: T3 may forget a thread before the trace does.
+ * The woken cost of every message whose run has ended: the receiver's calls (its thread row's and those of the provider
+ * sessions behind its T3 thread, each call once) from the message to the run's end. The calls of one receiver are read once
+ * and summed in memory, so costing every message again stays cheap.
  */
-function keepReceiverSessions(db: DatabaseSync, natives: ReadonlyMap<string, readonly string[]>, who: (id: string | null) => Who): void {
-  const receivers = (db.prepare("SELECT DISTINCT receiver_thread AS id FROM messages WHERE receiver_thread IS NOT NULL").all() as { id: string }[]).map((r) => r.id);
-  const stored = new Set(receivers);
-  const byId = new Map<string, string[]>();
-  for (const r of receivers) {
-    const id = idOfThread(r.replace(/^mcp:/, ""));
-    byId.set(id, [...(byId.get(id) ?? []), r]);
+function wokenCosts(db: DatabaseSync, kept: readonly Kept[]): Map<Kept, Cost> {
+  const groups = new Map<string, { thread: string | null; sessions: readonly string[]; rows: (Kept & { readonly end: number })[] }>();
+  for (const k of kept) {
+    const { end, row } = k;
+    if (end === null || row.wake === null) {
+      continue;
+    }
+    const key = JSON.stringify([row.wake.thread, ...row.wake.sessions]);
+    const group = groups.get(key) ?? { thread: row.wake.thread, sessions: row.wake.sessions, rows: [] };
+    groups.set(key, group);
+    group.rows.push(k as Kept & { readonly end: number });
   }
-  const had = receiverSessions(db);
-  const found = new Map(Object.entries(had).filter(([r]) => stored.has(r)).map(([r, list]) => [r, new Set(list)]));
-  for (const [thread, sessions] of natives) {
-    const named = [thread, ...sessions].flatMap((id) => byId.get(idOfThread(id)) ?? []);
-    const now = who(thread).thread;
-    for (const r of new Set(now !== null && stored.has(now) ? [...named, now] : named)) {
-      const list = found.get(r) ?? new Set<string>();
-      sessions.forEach((s) => list.add(s));
-      found.set(r, list);
+  const out = new Map<Kept, Cost>();
+  for (const { thread, sessions, rows } of groups.values()) {
+    const from = rows.reduce((a, k) => Math.min(a, k.row.at), Number.POSITIVE_INFINITY);
+    const to = rows.reduce((a, k) => Math.max(a, k.end + END_SLACK_MS), 0);
+    const calls = db
+      .prepare(`SELECT at, input, cache_read AS cacheRead, cache_write_5m AS write5m, cache_write_1h AS write1h, output, reasoning FROM calls WHERE (thread = ?${sessions.map(() => " OR session = ?").join("")}) AND at >= ? AND at <= ? ORDER BY at`)
+      .all(thread, ...sessions, from, to) as unknown as (Omit<Cost, "calls"> & { at: number })[];
+    // sums[i]: the cost of the first i calls in time order.
+    const sums: Cost[] = [{ calls: 0, input: 0, cacheRead: 0, write5m: 0, write1h: 0, output: 0, reasoning: 0 }];
+    for (const c of calls) {
+      const s = sums[sums.length - 1] as Cost;
+      sums.push({ calls: s.calls + 1, input: s.input + c.input, cacheRead: s.cacheRead + c.cacheRead, write5m: s.write5m + c.write5m, write1h: s.write1h + c.write1h, output: s.output + c.output, reasoning: s.reasoning + c.reasoning });
+    }
+    /** How many calls are before `at`. */
+    const before = (at: number): number => {
+      let low = 0;
+      let high = calls.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        [low, high] = (calls[mid] as { at: number }).at < at ? [mid + 1, high] : [low, mid];
+      }
+      return low;
+    };
+    for (const k of rows) {
+      const first = sums[before(k.row.at)] as Cost;
+      const last = sums[Math.max(before(k.row.at), before(k.end + END_SLACK_MS + 1))] as Cost;
+      out.set(k, { calls: last.calls - first.calls, input: last.input - first.input, cacheRead: last.cacheRead - first.cacheRead, write5m: last.write5m - first.write5m, write1h: last.write1h - first.write1h, output: last.output - first.output, reasoning: last.reasoning - first.reasoning });
     }
   }
-  const value = JSON.stringify(Object.fromEntries([...found].map(([r, list]) => [r, [...list]])));
-  db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(RECEIVER_SESSIONS, value);
+  return out;
+}
+
+/**
+ * The value of `RECEIVER_SESSIONS`: T3's sessions of every stored message's receiver, of old messages too. A receiver that is
+ * itself a T3 thread, or one of its sessions, takes that thread's sessions only: other rows list sessions of other threads of
+ * the same title. Any other receiver takes those of the threads that resolve to it or name it. An entry T3 no longer knows
+ * stays as it is while a message names it: T3 may forget a thread before the trace does.
+ */
+function receiverSessionsValue(db: DatabaseSync, kept: readonly Kept[], cutoff: number, natives: ReadonlyMap<string, readonly string[]>, who: (id: string | null) => Who): string {
+  const replaced = new Set(kept.map((k) => k.id));
+  const stored = new Set(
+    (db.prepare("SELECT id, receiver_thread AS r FROM messages WHERE receiver_thread IS NOT NULL AND at >= ?").all(cutoff) as { id: number; r: string }[]).filter((m) => !replaced.has(m.id)).map((m) => m.r),
+  );
+  kept.forEach((k) => k.row.receiver.thread !== null && stored.add(k.row.receiver.thread));
+  const plain = (id: string): string => idOfThread(id).replace(/^mcp:/, "");
+  const own = new Map<string, string[]>();
+  const listing = new Map<string, string[]>();
+  for (const [thread, sessions] of natives) {
+    own.set(plain(thread), [...(own.get(plain(thread)) ?? []), ...sessions]);
+    for (const s of sessions) {
+      listing.set(plain(s), [...(listing.get(plain(s)) ?? []), ...sessions]);
+    }
+  }
+  const byId = new Map<string, string[]>();
+  for (const r of stored) {
+    byId.set(plain(r), [...(byId.get(plain(r)) ?? []), r]);
+  }
+  const rest = new Map<string, Set<string>>();
+  for (const [thread, sessions] of natives) {
+    const now = who(thread).thread;
+    const named = [thread, ...sessions].flatMap((id) => byId.get(plain(id)) ?? []);
+    for (const r of now !== null && stored.has(now) ? [...named, now] : named) {
+      const list = rest.get(r) ?? new Set<string>();
+      sessions.forEach((s) => list.add(s));
+      rest.set(r, list);
+    }
+  }
+  const had = receiverSessions(db);
+  const value: Record<string, string[]> = {};
+  for (const r of stored) {
+    const now = own.get(plain(r)) ?? listing.get(plain(r)) ?? [...(rest.get(r) ?? [])];
+    const sessions = now.length > 0 ? [...new Set(now)] : had[r];
+    if (sessions !== undefined) {
+      value[r] = sessions;
+    }
+  }
+  return JSON.stringify(value);
 }
 
 /** The requests, open or closed, with an event since `fromMs`: answers, forwards and withdrawals are on closed ones. None when the checkout holds no record or can't be read. */

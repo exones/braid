@@ -44,21 +44,28 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
 
 - The Codex and T3 collectors' missing calls (an inbox entry).
 
+## Plan
+
+1. Measure the lock times per step on a copy: a probe that tries to write (what another writer sees) and a preload that times each transaction by its caller. The base build shows where the time goes.
+2. `collectMessages`: read everything and compute every cost before the write lock (one query per receiver, then sums in memory), and write under it only the rows that differ. Any other step that holds the lock for 1 s or more is shortened the same way.
+3. `receiver_sessions`: built before the lock; a value of the wrong shape is ignored and written anew.
+4. Sibling threads: find on the copy whether a message claims the calls another T3 thread ran; fix in `claims.ts` if it does.
+5. Tests in `test/trace-messages.test.ts` (and one in `test/trace-figures.test.ts`), docs, report; the lock times last, in a quiet moment agreed with the PM.
 ## Completion
 
-- [ ] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
+- [x] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
   Proof: on a copy of the real database, the longest write lock per collect before and after, three runs each with the spread, same copy and same new data. The known bad case: the code before this change, about 8.7 s.
-- [ ] Every message row has the same cost as a full costing gives
+- [x] Every message row has the same cost as a full costing gives
   Proof: on that copy, all rows compared, 0 different; and a test with a run that is still open, one that ends later and one that gets late calls.
-- [ ] A message to one T3 thread never claims the calls of another
+- [x] A message to one T3 thread never claims the calls of another
   Proof: on that copy, for the study's seven days, the number of calls claimed across two T3 threads, before and after (0 after); a test with two T3 threads whose rows share a session, or, if it can't happen, the reason with the query that shows it.
-- [ ] A damaged `receiver_sessions` entry doesn't stop a collect
+- [x] A damaged `receiver_sessions` entry doesn't stop a collect
   Proof: a test with a value of the wrong shape; it fails on the code before.
-- [ ] An event written during a collect is stored
+- [x] An event written during a collect is stored
   Proof: a test with a writer beside a collect over enough messages to fail on the code before.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

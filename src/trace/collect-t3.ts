@@ -30,7 +30,7 @@ export const cleanReason = (text: string): string => text.replace(/(?:[A-Za-z]:)
 
 /** Removes the T3 rows of sessions a finer source (transcripts, Codex files) now covers. */
 function dropCovered(db: DatabaseSync): void {
-  db.prepare("DELETE FROM calls WHERE source = 't3' AND session IN (SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL)").run();
+  db.prepare("DELETE FROM calls WHERE source = 't3' AND EXISTS (SELECT 1 FROM calls AS finer WHERE finer.session = calls.session AND finer.source IN ('claude', 'codex'))").run();
 }
 
 /** Re-read this far before the newest turn collected, so a turn that was still running is updated when it completes. */
@@ -53,11 +53,12 @@ export function collectT3(db: DatabaseSync, config: TraceConfig, opts: T3Options
     return { status: "skipped", reason, added: 0, updated: 0, covered: 0 };
   }
   const since = Date.parse(config.since);
+  // Read before the write lock: a collect holds it only to write.
+  const fine = new Set((db.prepare("SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL").all() as { session: string }[]).map((r) => r.session));
   return inTransaction(db, () => {
     // Rows stored before a finer source covered their session.
     dropCovered(db);
     let covered = 0;
-    const fine = new Set((db.prepare("SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL").all() as { session: string }[]).map((r) => r.session));
     const has = db.prepare("SELECT input, cache_read, cache_write_5m, output, reasoning FROM calls WHERE id = ?");
     const insert = db.prepare(
       "INSERT INTO calls (id, source, granularity, session, agent, thread, project, model, at, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, context, backfilled) VALUES (?, 't3', 'turn', ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)",
@@ -94,8 +95,9 @@ export function collectT3(db: DatabaseSync, config: TraceConfig, opts: T3Options
         updated += 1;
       }
     }
+    const named = namedRows(db);
     for (const g of groups.values()) {
-      tieT3Thread(db, g.turn, g.ids, g.first, g.last);
+      tieT3Thread(db, named, g.turn, g.ids, g.first, g.last);
     }
     if (newest > 0) {
       db.prepare("INSERT INTO meta (key, value) VALUES ('t3_watermark', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(newest));
@@ -105,22 +107,46 @@ export function collectT3(db: DatabaseSync, config: TraceConfig, opts: T3Options
   });
 }
 
+/** A launched or titled thread row, as `tieT3Thread` matches it: its id decoded once, its sessions and when it was last seen. */
+interface Named {
+  readonly thread: string;
+  readonly id: string;
+  readonly title: string | null;
+  readonly sessions: Set<string>;
+  readonly launched: boolean;
+  lastSeen: number;
+}
+
+/** Read once per collect and kept up to date by `tieT3Thread`: reading them for each T3 thread held the write lock for seconds. */
+function namedRows(db: DatabaseSync): Named[] {
+  const rows = db.prepare("SELECT thread, title, sessions, tied, last_seen FROM threads WHERE tied IN ('launch', 'title') ORDER BY tied = 'launch' DESC, last_seen DESC").all() as { thread: string; title: string | null; sessions: string | null; tied: string; last_seen: number | null }[];
+  return rows.map((r) => ({ thread: r.thread, id: stable(r.thread), title: r.title, sessions: new Set((r.sessions ?? "").split(",")), launched: r.tied === "launch", lastSeen: r.last_seen ?? Number.NEGATIVE_INFINITY }));
+}
+
 /** Ties a T3 thread's turn rows (and a Codex session's calls) to a thread: a launched or titled one that names it, else an inferred row of its own. */
-function tieT3Thread(db: DatabaseSync, t: T3Turn, ids: readonly string[], first: number, last: number): void {
+function tieT3Thread(db: DatabaseSync, rows: readonly Named[], t: T3Turn, ids: readonly string[], first: number, last: number): void {
   const app = t.appThread;
-  const rows = db.prepare("SELECT thread, title, sessions, tied FROM threads WHERE tied IN ('launch', 'title') ORDER BY tied = 'launch' DESC, last_seen DESC").all() as { thread: string; title: string | null; sessions: string | null; tied: string }[];
-  const named = rows.find(
-    (r) =>
-      (app !== null && (stable(r.thread) === app || stable(r.thread) === app.replace(/^thread:/, ""))) ||
-      (t.nativeThread !== null && (r.sessions ?? "").split(",").includes(t.nativeThread)) ||
-      (t.title !== null && r.title !== null && (r.title === t.title || titleMatches(t.title, r.title))),
-  );
+  const bare = app?.replace(/^thread:/, "") ?? null;
+  // A launched row before a titled one, then the latest seen.
+  let named: Named | undefined;
+  for (const r of rows) {
+    if (
+      ((app !== null && (r.id === app || r.id === bare)) || (t.nativeThread !== null && r.sessions.has(t.nativeThread)) || (t.title !== null && r.title !== null && (r.title === t.title || titleMatches(t.title, r.title)))) &&
+      (named === undefined || Number(r.launched) > Number(named.launched) || (r.launched === named.launched && r.lastSeen > named.lastSeen))
+    ) {
+      named = r;
+    }
+  }
   const settings = { provider: t.provider, model: t.model === "unknown" ? null : t.model };
   let thread: string;
   if (named !== undefined) {
     thread = named.thread;
     upsertThread(db, { thread, sessions: t.nativeThread === null ? [] : [t.nativeThread], ...settings, role: "unknown", tied: "inferred", at: first });
     db.prepare("UPDATE threads SET last_seen = MAX(last_seen, ?) WHERE thread = ?").run(last, thread);
+    if (t.nativeThread !== null) {
+      named.sessions.add(t.nativeThread);
+    }
+    named.lastSeen = Math.max(named.lastSeen, last);
   } else {
     thread = `t3:${app ?? t.nativeThread ?? t.id}`;
     const inferred = inferThread(t.title, null);
