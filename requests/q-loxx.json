@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-26T13:39:20.331Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T13:40:10.102Z",
+      "by": "pm",
+      "text": "The PM recommends merging PR #824 at 4cab1b31. Reviewed with nothing blocking, CI green, not checked live on a phone. After the next install you can try it: tap an answer, then Take back."
     }
   ]
 }
