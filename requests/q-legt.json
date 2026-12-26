@@ -1,0 +1,25 @@
+{
+  "code": "q-legt",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Slipping taps come and go: build the 5-second safety net with a recording of the next slip?",
+  "context": "**Where:** braid, the programme \"Autonomous dev machine\", the Questions page on the phone.\n\n**What this is about:** taps on an answer sometimes land one button too low.\n\n**What was tested on the user's phone, 2026-12-26:**\n- Five test taps in a row landed exactly one button too low.\n- After locking and unlocking the phone the next one was right, and so were two later ones on the same board.\n- On a freshly opened copy of the page 24 of 24 were right.\n\n**What that means:** the fault is real, comes and goes, and something the phone does clears it. What starts it is not known, so a cure can't be tested yet.\n\n**What would be built:**\n- **Safety net:** on the phone, a tapped answer is shown in large text for 5 seconds with one large Take back, then it is sent.\n- **Recording:** with each answer from a phone the board's own log on the computer notes where the tap was counted and how large the page was. No text and nothing sent elsewhere. The next slip then shows the cause.\n\n**What your answer unblocks:** this one small fix.",
+  "options": [
+    "Both: net and recording",
+    "Only the recording",
+    "Neither for now"
+  ],
+  "words": "busy lamp",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:55:47.340Z",
+      "by": "pm"
+    }
+  ]
+}
