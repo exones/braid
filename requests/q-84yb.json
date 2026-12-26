@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T18:20:31.562Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T18:21:14.767Z",
+      "by": "pm",
+      "text": "Recommended: A. You said yes to counting every question. Doing it showed that today's count is itself slightly wrong in two ways, so A corrects both everywhere. It recalculates figures already stored (about 580 rows); no question, answer or message text changes, and it is tried on a copy first."
     }
   ]
 }
