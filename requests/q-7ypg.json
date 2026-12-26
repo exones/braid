@@ -1,0 +1,24 @@
+{
+  "code": "q-7ypg",
+  "item": "0201/B",
+  "kind": "decision",
+  "text": "0201/B (The ratio, usage by role and wake cost say what they mean): keep a new list of sessions in the usage database?",
+  "context": "**Project:** braid, programme autonomous-dev-machine, braid 0201 (The usage figures can be trusted). It makes the figures on the Metrics page mean what they say.\n\n**What it is about:** the page shows what it costs when a message wakes an agent. To work this out for older messages too, braid must know which sessions belong to each receiver. The new code keeps that list as one new entry in the usage database on this computer.\n\n**Why you are asked:** it changes what braid stores, and data decisions are always yours. The PM first answered \"keep\" by mistake; the coordinator was told to treat it as not answered.\n\n**What the coordinator reports:**\n- No new table or column, and no other stored row changes, compared on copies.\n- The list holds local ids only. It is rebuilt every 5 minutes, so it can be removed without losing anything.\n- It takes about 660 KB, and the database is locked about 50 ms longer each time.\n- The review found nothing blocking. CI was still running.\n\n**The other way:** fill an existing column. That column also decides which programme an agent's usage counts for, so other figures could move.\n\n**What the answer unblocks:** the merge of PR #819 into the braid's own branch (not main), then 0201/F (The collector never locks the trace for seconds).",
+  "options": [
+    "Keep the list as a new entry (recommended)",
+    "Use the existing column instead"
+  ],
+  "words": "windy zebra",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T06:02:50.712Z",
+      "by": "pm"
+    }
+  ]
+}
