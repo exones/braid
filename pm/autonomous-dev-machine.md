@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0201 runs. The user: the order in Working for 0135/K, and merge 0202 (#816). Then 0135/E and its final PR"
+next: "The user: 0201/B stored list (windy-zebra-7ypg), order in Working for 0135/K, merge 0202 (#816)"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1446,3 +1446,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 04:45: 0201 (The usage figures can be trusted) checked its plan and added 0201/F (The collector never locks the trace for seconds), after 0201/B: the board's trace collector holds the database's write lock about 9 s every 5 minutes, other commands give up after 5 s, so launch records, holds, asks and CI waits can be lost (measured on a copy; as the cause of the lost records: likely, not caught in the act). 0201/A waits for CI. FOR THE INSTALL after 0201's final PR: copy the real trace database first; the new build's first collect already renames projects and fills in programmes, without a backup of its own. Say this to the user with the final PR, because they were promised a separate go for corrections of the real database.
 - 2026-12-26 05:48: 0201/A (Every thread counts for its own programme) is merged into the braid branch. Fresh session of 0201's coordinator started from its hand-off (curly-island-6i90, which it closes itself); next 0201/B (The ratio, usage by role and wake cost say what they mean).
 - 2026-12-26 06:45: the xva-mc-performance PM takes its agent place back: 0133/A starts now instead of 13:00, the test machine is free. Counted by hand on both computers: 4 of 4 places in use (0201/B's review, two of sfil-v5, one of XVA), so nothing of ours has to stop; no reply sent (none asked). We start no further braid until a place frees.
+- 2026-12-26 07:03: PM mistake: spicy-dolphin-srti (0201/B, a new receiver_sessions entry in the trace database's meta table) answered A by the PM at 07:01, but it is a stop case data, always the user's. Corrected at 07:03: the coordinator is told to treat it as not answered and not to merge #819 (still open then, CI running); asked to the user as windy-zebra-7ypg, recommendation A. Lesson: read the request's stop case and the preset before answering, not in the same command.
