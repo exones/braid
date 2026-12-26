@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T19:05:47.574Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T19:06:32.455Z",
+      "by": "coordinator",
+      "text": "The PM asked the user the same decision on the board"
     }
   ]
 }
