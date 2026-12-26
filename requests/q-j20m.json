@@ -27,6 +27,26 @@
       "at": "2026-12-26T02:16:58.042Z",
       "by": "pm",
       "text": "Recommended: A. Without it a braid can't keep its number while it works, which you approved in the pictures. Old plan files still load. It is yours because it is stored data, and because both computers need the new braid before the first braid is taken with it; the PM does that right after the merge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T02:21:57.427Z",
+      "by": "pm",
+      "text": "Build nothing and store nothing yet. The user, 2026-12-26: \"I guess numbers in working should not be exactly is in queue, but relative to currently working lane..maybe I didn't think it through\".\nThey are right that one numbering decides nothing: a started braid always gets a free place before a new one, so Working always comes before Queued. I ask the user again, on 0135/K, with a simpler form that may need no stored change. You get their answer there; keep the worker stopped.",
+      "reason": "Not yet: the user doubts the one numbering this form exists for, instead of storing a form that may not be needed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T02:21:57.428Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T02:21:57.428Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
