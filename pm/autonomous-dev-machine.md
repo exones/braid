@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: approve 0209's plan (phone app)? 0205 joins the line after 0204 once Planned; 0208 waits for Windows CI"
+next: "The user: approve 0209's plan (phone app)? 0204/A at the next free place; 0208 waits for Windows CI"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -111,7 +111,7 @@ rows:
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | queued
-  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
+  - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | backlog
 queue:
@@ -1501,3 +1501,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:17: the user on 0209's plan (proud-mango-xegb): "I don't want to go super public, just for me so far". Not an approval. Measured on this computer: a public certificate with this computer's name exists already (since 2026-12-20 at the latest, with public-log receipts), so the plan makes nothing newly public. Asked again in clearer words: tidy-kettle-l6v2.
 - 2026-12-26 14:22: 0205's plan (The board has no Needs You lane) is ready and forwarded to the user (sleepy-cactus-v9ha), recommended A. An alarm goes to the coordinator after 10 minutes, the PM after 20, the user after 40; five strands, mockups first; it starts from a main with 0135, 0208 and 0204. Once approved and Planned it takes its agreed place in the line. Its coordinator counts 235 open leftovers and proposes a sweep: not started, for the next digest.
 - 2026-12-26 14:25: the user, sleepy-cactus-v9ha: "A. Approve": the plan of 0205 (The board has no Needs You lane), its waiting times (10, 20 and 40 minutes, 60 for a merge), the changed pushes and the new keys in the local alarm file included. Its coordinator stores the plan and sets it Planned; then it goes into the line right after 0204.
+- 2026-12-26 14:27: 0205 (The board has no Needs You lane) is Planned (planning PR #826) and in the line at place 2, right after 0204, by the user's word of 2026-12-25. It has no dependency in its brief that the line checks: don't give it its Go before 0135, 0208 and 0204 are in main; until then the next in the line goes first.
