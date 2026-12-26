@@ -32,11 +32,18 @@ Inferred, not reproduced: each stand-in records its run in `ran-<process id>` in
 
 ## Completion
 
-- [ ] Two stand-ins with the same process id leave two records
+- [x] Two stand-ins with the same process id leave two records
   Proof: a short run outside the suite, before and after the change, with the process id forced to one value: the old names leave one file, the new ones two. The commands and output are in report.md.
-- [ ] The test still catches a gate that didn't run
+- [x] The test still catches a gate that didn't run
   Proof: with one of the six runs made to end with 0 without its record, the test fails at the count; the change is taken out again. Output in report.md.
 - [ ] CI is green on Windows and Ubuntu, with this test run
   Proof: the PR's checks on the final code, and the test's name in the Windows log.
-- [ ] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections; each doc in `BRAID.md` `docs` is listed as updated or unchanged
+- [x] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections; each doc in `BRAID.md` `docs` is listed as updated or unchanged
   Proof: report.md in the PR.
+
+## Plan
+
+1. Before changing anything, run the current `SLEEPER` twice with the process id forced to one value (a preload in `run/`) and count the records.
+2. In `SLEEPER`, name `ran-` and `part-` with one `randomUUID()` per run; change nothing else.
+3. Run the same forced-id script again, then the known bad case (one of six runs ends with 0 without its record), then the unchanged test file once.
+4. Gate, report, PR; CI is the proof for Windows and Ubuntu.
