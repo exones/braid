@@ -1,0 +1,21 @@
+{
+  "code": "q-8q58",
+  "item": "0204",
+  "kind": "question",
+  "text": "What should change in the plan or the mockups of 0204 (Board clicks are instant and never lost)?",
+  "context": "**What it is.** Project braid, programme autonomous-dev-machine. Braid 0204 (Board clicks are instant and never lost). You answered \"Change something\" on its plan.\n\n**What I need.** Tell me in your own words what should be different. One line is enough, a rough one too.\n\n**To help you point at it:**\n- **The look:** [the mockups](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/mockups/outgoing.png), numbered 1 to 5: the line after a click, its list, when it can't go out, what comes back, the cards.\n- **How it works:** a click is saved on this computer, then recorded, pushed and told to the agent. See [the brief](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/brief.md), \"How it works\".\n- **The steps and their order:** answers and snoozes, the page, moves and holds, Merge and Start, the docs.\n- **What is left out:** agents' questions, and Drop, which keeps its dialog.\n\n**What happens next.** I change the plan and show you only what changed.\n\n**What your answer unblocks.** The plan's approval. Nothing is built before it.",
+  "words": "lazy violin",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:14:14.822Z",
+      "by": "coordinator"
+    }
+  ]
+}
