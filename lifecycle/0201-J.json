@@ -1,0 +1,11 @@
+{
+  "id": "0201/J",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T20:11:46.672Z",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+      "branch": "braid/0201/J-a-pm-session-keeps-the-programme-its"
+    }
+  ]
+}
