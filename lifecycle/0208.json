@@ -6,6 +6,12 @@
       "at": "2026-12-26T11:57:36.410Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "folder": "0208-a-slipped-tap-on-the-phone-can-be-taken"
+    },
+    {
+      "kind": "started",
+      "at": "2026-12-26T11:58:45.075Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A2bf974a9-ff95-48ea-8c30-700fd975ee6f%3Adelegate-task%3Af94e2052-0fc5-4320-b4c2-cc10367e8d42",
+      "branch": "braid/0208-a-slipped-tap-on-the-phone-can-be-taken"
     }
   ]
 }
