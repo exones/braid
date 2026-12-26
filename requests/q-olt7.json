@@ -1,0 +1,23 @@
+{
+  "code": "q-olt7",
+  "item": "0135",
+  "kind": "review",
+  "text": "review PR #834 at d812430",
+  "context": "**Where:** the project braid, programme autonomous-dev-machine. Braid 0135 (Work at the pace of the usage), its last PR into `main`, #834.\n\n**What this is about:** braid measures how fast a provider's week is spent, says where it will stand at the reset, and works out how many stories and strands fit at once (places). The measuring is in `main` already. This PR adds what follows from it:\n- with the pace on and no free place, a new story or strand waits in its programme's line; reviews, fixes and running work never wait;\n- with too many at work, the lowest go back to the line after their step; who is lowest is a setting;\n- the skills and the docs say the same.\n\n**What the merge does not do:** nothing waits after it. The pace only measures until the user runs `braid pace on`, a separate decision.\n\n**What was checked:**\n- the review of the final code and report found nothing blocking, and both required checks are green on the same commit;\n- the PM's two live checks on a temporary home; the second passes on every point;\n- 24 hours of braid's own count beside the count by hand: one change, by the rule, five and a half hours later than by hand.\n\n**Not checked live:** the pace switched on with a real T3 and GitHub, the rule adding a place, and some rare cases. The report lists them.\n\n**Why the user is needed:** the skill files `braid` and `braid-pm` change, and the user merges those.\n\n**What your answer unblocks:** the install with the news to running coordinators and PMs, 0204/C (Moves, Hold and Release go out the same way), and later the decision to turn the pace on. Before that one, look at leftover 2026-12-26-5ud9 (the forecast covers only part of a day after every change of places).",
+  "words": "proud ladder",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:834",
+  "pr": 834,
+  "head": "d812430adb769f71273ad03aad7cb1533be41c5d",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T21:22:01.139Z",
+      "by": "coordinator"
+    }
+  ]
+}
