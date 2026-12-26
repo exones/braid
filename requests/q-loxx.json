@@ -24,6 +24,25 @@
       "at": "2026-12-26T13:40:10.102Z",
       "by": "pm",
       "text": "The PM recommends merging PR #824 at 4cab1b31. Reviewed with nothing blocking, CI green, not checked live on a phone. After the next install you can try it: tap an answer, then Take back."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T17:45:33.507Z",
+      "by": "user",
+      "text": "Merge #824 at 4cab1b31df9cf541ab1a4f596dee5fca69188612, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T17:45:33.509Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T17:45:33.509Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
