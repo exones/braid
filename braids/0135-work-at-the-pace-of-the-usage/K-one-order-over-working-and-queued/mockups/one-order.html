@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>braid board — one order over Working and Queued (mockup)</title>
+<title>braid board — one order over Working and Queued (mockup, round 2)</title>
 <style>
   :root { --s50:#f8fafc; --s100:#f1f5f9; --s200:#e2e8f0; --s300:#cbd5e1; --s400:#94a3b8; --s500:#64748b; --s600:#475569; --s700:#334155; --s900:#0f172a; --blue:#2563eb; }
   * { box-sizing:border-box; }
@@ -48,6 +48,13 @@
   .acts { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .btn { border:1px solid var(--s200); background:#fff; color:var(--s700); border-radius:6px; font-size:12px; padding:2px 8px; }
   .btn.red { border-color:#fecaca; color:#b91c1c; }
+  .card.held { opacity:.5; border-style:dashed; }
+  .hold { margin-top:6px; border-left:3px solid #0284c7; background:#f0f9ff; color:#0c4a6e; border-radius:6px; padding:4px 6px; font-size:12px; }
+  .hold small { display:block; font-size:11.5px; }
+  .group.holding { border-color:#7dd3fc; background:#f0f9ff; }
+  .group .held-line { padding-left:16px; font-size:12px; color:var(--s700); }
+  .group .hint { padding-left:16px; font-size:11.5px; color:var(--s500); }
+  .note { margin:0 4px 8px; font-size:12.5px; color:var(--s600); }
   .drop { outline:2px dashed var(--blue); outline-offset:-2px; background:rgb(219 234 254 / .7); border-radius:8px; padding:4px; margin:-4px -4px 4px; }
   .insert { height:4px; border-radius:2px; background:var(--blue); margin:-2px 0 6px; }
   .ghost { transform:rotate(-1.5deg); box-shadow:0 10px 24px rgb(15 23 42 / .25); border-color:var(--blue); margin:0 -14px 8px 26px; opacity:.95; }
@@ -61,11 +68,11 @@
   .tabs div b { display:block; font-size:16px; color:var(--s900); }
   .tabs div.on { border-color:#f59e0b; color:var(--s900); font-weight:600; }
   .phone .lane { margin:14px; }
-  .phone .btn { min-height:44px; min-width:44px; font-size:14px; }
+  .phone .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; padding:0 12px; font-size:14px; line-height:1; }
+  .phone .btn svg { display:block; }
   .phone .total { margin-top:0; }
   .off { opacity:.3; }
-  .alts { display:grid; grid-template-columns:repeat(2, minmax(0, 420px)); gap:24px; align-items:start; }
-  .alts h3 { font-size:13px; margin:0 0 8px; }
+  .one { max-width:460px; }
   .dialog { background:#fff; border:1px solid var(--s300); border-radius:12px; padding:14px 16px; box-shadow:0 14px 40px rgb(15 23 42 / .25); }
   .dialog h4 { margin:0 0 2px; font-size:15px; }
   .dialog .sub { color:var(--s500); font-size:12.5px; margin-bottom:10px; }
@@ -73,19 +80,19 @@
   .li .g { color:var(--s400); letter-spacing:-3px; }
   .li .lane-of { margin-left:auto; font-size:11px; border-radius:99px; padding:1px 8px; white-space:nowrap; }
   .w { background:#dbeafe; color:#1e40af; } .qd { background:var(--s200); color:var(--s700); }
-  @media (max-width:800px) { .lanes { grid-template-columns:1fr; } .strip { display:none; } .alts { grid-template-columns:1fr; } section.view { padding:12px; } .phone { max-width:100%; } }
+  @media (max-width:800px) { .lanes { grid-template-columns:1fr; } .strip { display:none; } section.view { padding:12px; } .phone { max-width:100%; } }
 </style>
 </head>
 <body>
 
 <section class="view" id="desktop">
   <h2>1 · Desktop: one order per programme over Working and Queued</h2>
-  <p>Made-up data. A braid has one place in its programme's list; the two lanes show their share of the same numbers. The count stands under the lane's name (all programmes) and in each programme's heading (against its limit). Cards can be dragged here: try it.</p>
+  <p>Made-up data. A braid has one position in its programme's list; the two lanes show their share of the same numbers. faster-checkout has two braids held on their own, dimmed at their spots; ops-tooling is held as a programme while two of its braids finish a step. The count stands under the lane's name (all programmes) and in each programme's heading (against its limit). Cards can be dragged here: try it.</p>
   <div class="lanes">
     <div class="strip"><span class="dot" style="background:#f59e0b;margin:0"></span><b>1</b><span>Needs you</span></div>
     <div class="lane" id="d-working"></div>
     <div class="lane" id="d-queued"></div>
-    <div class="strip"><span class="dot" style="background:#0284c7;margin:0"></span><b>0</b><span>Held</span></div>
+    <div class="strip"><span class="dot" style="background:#0284c7;margin:0"></span><b>2</b><span>Held</span></div>
     <div class="strip"><span class="dot" style="background:#cbd5e1;margin:0"></span><b>5</b><span>Not started</span></div>
     <div class="strip"><span class="dot" style="background:#16a34a;margin:0"></span><b>41</b><span>Done</span></div>
   </div>
@@ -100,44 +107,35 @@
     <div class="lane" id="g-working"></div>
     <div class="lane" id="g-queued"></div>
   </div>
-  <div class="toast">Order: 0215 is now place 2 of faster-checkout. Nothing was started or stopped.</div>
+  <div class="toast">Order: 0215 is now position 2 of faster-checkout. Nothing was started or stopped.</div>
 </section>
 
 <section class="view" id="phone">
   <h2>3 · Phone</h2>
-  <p>The same groups and counts. No dragging on a phone: ▲▼ moves a card one step among the cards of its lane and programme, as Queued has it today.</p>
+  <p>The same groups and counts. No dragging on a phone: ▲▼ moves a card one step among the cards of its lane and programme, held ones included.</p>
   <div class="phones">
-    <div class="phone"><div class="tabs"><div><b>1</b>Needs you</div><div class="on"><b>8</b>Working</div><div><b>4</b>Queued</div><div><b>0</b>Held</div><div><b>5</b>Not started</div><div><b>41</b>Done</div></div><div class="lane" id="p-working"></div></div>
-    <div class="phone"><div class="tabs"><div><b>1</b>Needs you</div><div><b>8</b>Working</div><div class="on"><b>4</b>Queued</div><div><b>0</b>Held</div><div><b>5</b>Not started</div><div><b>41</b>Done</div></div><div class="lane" id="p-queued"></div></div>
+    <div class="phone"><div class="tabs"><div><b>1</b>Needs you</div><div class="on"><b>8</b>Working</div><div><b>4</b>Queued</div><div><b>2</b>Held</div><div><b>5</b>Not started</div><div><b>41</b>Done</div></div><div class="lane" id="p-working"></div></div>
+    <div class="phone"><div class="tabs"><div><b>1</b>Needs you</div><div><b>8</b>Working</div><div class="on"><b>4</b>Queued</div><div><b>2</b>Held</div><div><b>5</b>Not started</div><div><b>41</b>Done</div></div><div class="lane" id="p-queued"></div></div>
   </div>
 </section>
 
-<section class="view" id="choices">
-  <h2>4 · The two choices that change the picture</h2>
-  <p>Left: what is recommended for a Queued braid that should stand ahead of a Working one. Right: the other way to draw Working, without programme headings.</p>
-  <div class="alts">
-    <div>
-      <h3>A · “Order” on a programme's heading (recommended)</h3>
-      <div class="dialog">
-        <h4>Order of faster-checkout</h4>
-        <div class="sub">Working and Queued in one list. Drag (▲▼ on a phone). Changes the order only.</div>
-        <div id="dlg"></div>
-        <div class="row" style="justify-content:flex-end;margin-top:6px"><span class="btn">Close</span></div>
-      </div>
-    </div>
-    <div>
-      <h3>B · Working stays one mixed list (the alternative)</h3>
-      <div class="lane" id="m-working"></div>
-    </div>
+<section class="view" id="order">
+  <h2>4 · “⇅ Order” on a programme's heading</h2>
+  <p>Working and Queued in one list, held braids dimmed at their positions. This is how a Queued braid is put ahead of a Working one.</p>
+  <div class="one dialog">
+    <h4>Order of faster-checkout</h4>
+    <div class="sub">Working and Queued in one list. Drag (▲▼ on a phone). Changes the order only.</div>
+    <div id="dlg"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><span class="btn">Close</span></div>
   </div>
 </section>
 
 <script>
 const PROGRAMMES = [
   { slug: "faster-checkout", limit: 4 },
-  { slug: "ops-tooling", limit: 2 },
+  { slug: "ops-tooling", limit: 2, held: "release week" },
 ];
-// The programme's one list is the order of these entries; a lane shows its own entries with their place in the list.
+// The programme's one list is the order of these entries; a lane shows its own entries with their position in the list.
 let cards = [
   { id: "0212", p: "faster-checkout", lane: "w", title: "Guest checkout without an account", tier: "M", work: true, state: "worker on 0212/B", done: 1, of: 3 },
   { id: "0208", p: "faster-checkout", lane: "w", title: "Keep the basket across devices", tier: "M", work: false, state: "CI on PR #418", pr: 418, done: 2, of: 3 },
@@ -145,29 +143,36 @@ let cards = [
   { id: "0215", p: "faster-checkout", lane: "w", title: "Pay with two cards", tier: "M", work: true, state: "reviewer on PR #421", pr: 421 },
   { id: "0221", p: "faster-checkout", lane: "q", title: "Gift cards at checkout", tier: "L" },
   { id: "0209", p: "faster-checkout", lane: "w", title: "New receipt e-mails", tier: "S", work: false, state: "the PM's go, since 2 h" },
+  { id: "0203", p: "faster-checkout", lane: "q", title: "Loyalty points at checkout", tier: "M", held: "held by you · yesterday 16:10", words: "wait for the points rules" },
+  { id: "0219", p: "faster-checkout", lane: "q", title: "Pay later in three parts", tier: "L", held: "held by the PM · today 09:05", words: "after the provider contract" },
   { id: "0224", p: "faster-checkout", lane: "q", title: "Refund status page", tier: "M" },
-  { id: "0230", p: "ops-tooling", lane: "w", title: "Restore a backup every night as a test", tier: "M", work: true, state: "coordinator", done: 0, of: 2 },
+  { id: "0236", p: "faster-checkout", lane: "w", title: "Typo in the order e-mail", small: true, work: true, state: "sprinter" },
+  { id: "0230", p: "ops-tooling", lane: "w", title: "Restore a backup every night as a test", tier: "M", work: true, state: "coordinator", done: 0, of: 2, stopping: true },
   { id: "0233", p: "ops-tooling", lane: "q", title: "Alert when the payment provider is slow", tier: "S" },
-  { id: "0226", p: "ops-tooling", lane: "w", title: "Keep logs for 30 days", tier: "S", work: false, state: "nothing going on", done: 1, of: 2 },
-  { id: "0236", p: "ops-tooling", lane: "w", title: "Typo in the alert e-mail", small: true, work: true, state: "sprinter" },
+  { id: "0226", p: "ops-tooling", lane: "w", title: "Keep logs for 30 days", tier: "S", work: false, state: "CI on PR #425", pr: 425, done: 1, of: 2, stopping: true },
   { id: "0240", p: null, lane: "w", title: "Update the licence year", tier: "S", work: true, state: "worker" },
 ];
+const PAUSE = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg>';
+const svg = (d) => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+const ICON = { back: svg("M9 7L4 12l5 5M4 12h10a6 6 0 016 6"), unqueue: svg("M5 5v14M19 12H9m4-4l-4 4 4 4"), drop: svg("M6 6l12 12M18 6L6 18"), open: svg("M8 16L17 7M9 7h8v8"), up: svg("M6 15l6-6 6 6"), down: svg("M6 9l6 6 6-6") };
+const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 
 const idHtml = (id) => '<span class="id">' + id.slice(0, 1) + '<b>' + id.slice(1) + '</b></span>';
-const placeOf = (c) => c.p === null || c.small ? null : cards.filter((x) => x.p === c.p && !x.small).indexOf(c) + 1;
+const positionOf = (c) => c.p === null || c.small ? null : cards.filter((x) => x.p === c.p && !x.small).indexOf(c) + 1;
 const ofProgramme = (p) => cards.filter((x) => x.p === p && !x.small).length;
-const nextInLine = (p) => { const q = cards.filter((x) => x.p === p && x.lane === "q"); return q.find((x) => x.started) ?? q[0]; };
+const nextInLine = (p) => { const q = PROGRAMMES.find((x) => x.slug === p)?.held ? [] : cards.filter((x) => x.p === p && x.lane === "q" && !x.held); return q.find((x) => x.started) ?? q[0]; };
 function counts(list) {
   const own = list.filter((c) => !c.small);
   return { work: own.filter((c) => c.work).length, wait: own.filter((c) => !c.work).length, small: list.length - own.length };
 }
+const dimmed = (c) => c.held !== undefined;
 const countWords = (n) => '<b>' + n.work + '</b> at work' + ', <b>' + n.wait + '</b> waiting';
 
 function card(c, o = {}) {
-  const place = placeOf(c);
+  const at = positionOf(c);
   const next = c.lane === "q" && nextInLine(c.p) === c;
   let h = '<div class="row">';
-  if (place !== null) h += '<span class="place' + (next ? ' next' : '') + '" title="Place ' + place + ' of ' + ofProgramme(c.p) + '">' + place + '</span>';
+  if (at !== null) h += '<span class="place' + (next ? ' next' : '') + '" title="Position ' + at + ' of ' + ofProgramme(c.p) + '">' + at + '</span>';
   h += idHtml(c.id);
   if (c.tier) h += '<span class="badge">tier:' + c.tier + '</span>';
   if (c.small) h += '<span class="badge">small fix</span>';
@@ -176,33 +181,44 @@ function card(c, o = {}) {
   h += '<div class="title">' + c.title + '</div>';
   if (o.tag && c.p) h += '<div><span class="tag">🧭 ' + c.p + '</span></div>';
   if (c.of) h += '<div class="bar"><i><u style="width:' + 100 * c.done / c.of + '%"></u></i>' + c.done + '/' + c.of + '</div>';
-  if (c.lane === "w") h += '<div class="state' + (c.work ? ' work' : '') + '">' + (c.work ? '● at work · ' : '⏳ waiting · ') + c.state + '</div>';
+  if (dimmed(c)) h += '<div class="hold"><b>' + PAUSE + ' ' + c.held + '</b><small>“' + c.words + '”</small></div>';
+  else if (c.lane === "w") h += '<div class="state' + (c.work ? ' work' : '') + '">' + (c.work ? '● at work · ' : '⏳ waiting · ') + c.state + '</div>';
   else {
-    h += '<div class="state">#' + place + ' of ' + ofProgramme(c.p) + (next ? ' · <b>next in line</b>' : '') + '</div>';
+    h += '<div class="state">position ' + at + ' of ' + ofProgramme(c.p) + (next ? ' · <b>next in line</b>' : '') + '</div>';
     if (c.started) h += '<div class="state" style="margin-top:2px">' + c.started + '</div>';
   }
+  if (c.stopping) h += '<div class="hold"><b>' + PAUSE + ' Stopping for the hold</b><small>finishes its current step, then waits in Queued at position ' + at + '</small></div>';
   h += '<div class="acts">';
-  if (c.lane === "w" && c.p && !c.small) h += '<span class="btn" aria-label="Back to the queue">' + (o.steps ? '↩' : 'Back to the queue') + '</span>';
-  if (c.lane === "q") h += '<span class="btn" aria-label="Unqueue">' + (o.steps ? '⇤' : 'Unqueue') + '</span>';
-  h += '<span class="btn red" aria-label="Drop">' + (o.steps ? '✕' : 'Drop') + '</span><span class="btn">↗</span>';
-  if (o.steps && place !== null) h += '<span class="btn' + (o.first ? ' off' : '') + '">▲</span><span class="btn' + (o.last ? ' off' : '') + '">▼</span>';
+  const btn = (label, icon, cls = '') => '<span class="btn' + cls + '" aria-label="' + label + '">' + (o.steps ? ICON[icon] : label) + '</span>';
+  if (!dimmed(c)) {
+    if (c.lane === "w" && c.p && !c.small && !c.stopping) h += btn("Back to the queue", "back");
+    if (c.lane === "q") h += btn("Unqueue", "unqueue");
+    h += btn("Drop", "drop", " red") + '<span class="btn" aria-label="Open thread">' + (o.steps ? ICON.open : '↗') + '</span>';
+  }
+  if (o.steps && at !== null) h += '<span class="btn' + (o.first ? ' off' : '') + '" aria-label="Move up">' + ICON.up + '</span><span class="btn' + (o.last ? ' off' : '') + '" aria-label="Move down">' + ICON.down + '</span>';
   h += '</div>';
-  return '<div class="card' + (c.lane === "q" ? ' q' : '') + (o.cls ? ' ' + o.cls : '') + '">' + h + '</div>';
+  return '<div class="card' + (c.lane === "q" ? ' q' : '') + (dimmed(c) ? ' held' : '') + (o.cls ? ' ' + o.cls : '') + '">' + h + '</div>';
 }
 
 function laneHtml(lane, o = {}) {
-  const inLane = cards.filter((c) => c.lane === lane);
+  const shown = cards.filter((c) => c.lane === lane);
+  const inLane = shown.filter((c) => !dimmed(c));
   const name = lane === "w" ? "Working" : "Queued";
   let h = o.phone ? '' : '<div class="lanehead"><span><span class="dot" style="background:' + (lane === "w" ? '#2563eb' : '#64748b') + '"></span>' + name + '</span><span>' + inLane.length + ' «</span></div>';
   if (lane === "w") { const n = counts(inLane); h += '<div class="total">' + countWords(n) + (n.small ? ' · +' + n.small + ' small fix' : '') + '</div>'; }
+  if (lane === "q") h += '<p class="note">Nothing new starts: 4 of 4 places are taken. The next free place goes to 0217.</p>';
   for (const p of [...PROGRAMMES, { slug: null }]) {
-    const list = inLane.filter((c) => c.p === p.slug);
+    const list = shown.filter((c) => c.p === p.slug);
     if (!list.length) continue;
-    const n = counts(list);
-    h += '<div class="group"><div class="top"><span style="font-size:10px;color:var(--s500)">▾</span><b>' + (p.slug ?? 'No programme') + '</b><span class="n">' + list.length + '</span>';
+    const live = list.filter((c) => !dimmed(c));
+    const held = list.filter(dimmed);
+    const n = counts(live);
+    h += '<div class="group' + (p.held ? ' holding' : '') + '"><div class="top"><span style="font-size:10px;color:var(--s500)">▾</span><b>' + (p.slug ?? 'No programme') + '</b><span class="n">' + live.length + '</span>';
     if (p.slug) h += '<span class="btn" title="The whole order, Working and Queued">⇅ Order</span>';
     h += '</div>';
     if (lane === "w") h += '<div class="count">' + countWords(n) + (p.limit ? ' · limit ' + p.limit : '') + (n.small ? ' · +' + n.small + ' small fix' : '') + '</div>';
+    if (p.held) h += '<div class="held-line">' + PAUSE + ' held: ' + p.held + '</div>';
+    if (held.length) h += '<div class="held-line">' + held.length + ' held braids in the line · ' + held.map((c) => ordinal(positionOf(c))).join(' and ') + '</div><div class="hint">Held: skipped when a slot frees, and back at the same spot after Release</div>';
     h += '</div>';
     const ordered = list.filter((c) => !c.small);
     h += '<div data-zone="' + lane + ':' + p.slug + '">';
@@ -232,14 +248,10 @@ $("g-working").querySelector('[data-zone="w:faster-checkout"]').classList.add("d
 $("g-queued").innerHTML = laneHtml("q", { still: true });
 $("p-working").innerHTML = laneHtml("w", { phone: true });
 $("p-queued").innerHTML = laneHtml("q", { phone: true });
-$("dlg").innerHTML = cards.filter((c) => c.p === "faster-checkout").map((c, i) =>
-  '<div class="li"><span class="g">⋮⋮</span><span class="place">' + (i + 1) + '</span>' + idHtml(c.id) + '<span>' + c.title + '</span><span class="lane-of ' + (c.lane === "w" ? 'w">Working' : 'qd">Queued') + '</span></div>').join("");
-const mixed = cards.filter((c) => c.lane === "w");
-$("m-working").innerHTML = '<div class="lanehead"><span><span class="dot" style="background:#2563eb"></span>Working</span><span>' + mixed.length + ' «</span></div>'
-  + '<div class="group">' + countWords(counts(mixed)) + ' · +1 small fix<div class="count" style="padding:0">🧭 faster-checkout: 2 at work, 2 waiting · limit 4</div><div class="count" style="padding:0">🧭 ops-tooling: 1 at work, 1 waiting · limit 2 · +1 small fix</div></div>'
-  + mixed.slice(0, 5).map((c) => card(c, { tag: true })).join("");
+$("dlg").innerHTML = cards.filter((c) => c.p === "faster-checkout" && !c.small).map((c, i) =>
+  '<div class="li"' + (dimmed(c) ? ' style="opacity:.5"' : '') + '><span class="g">⋮⋮</span><span class="place">' + (i + 1) + '</span>' + idHtml(c.id) + '<span>' + c.title + '</span><span class="lane-of ' + (dimmed(c) ? 'qd">Held' : c.lane === "w" ? 'w">Working' : 'qd">Queued') + '</span></div>').join("");
 
-// Dragging in the first picture: within one programme's cards of one lane; the places that lane holds are dealt out again.
+// Dragging in the first picture: within one programme's cards of one lane; the positions that lane holds are dealt out again.
 let dragged = null;
 document.getElementById("desktop").addEventListener("dragstart", (e) => { dragged = e.target.closest(".wrap").dataset.id; });
 document.getElementById("desktop").addEventListener("dragover", (e) => {
@@ -259,10 +271,10 @@ document.getElementById("desktop").addEventListener("drop", (e) => {
   rest.splice(at, 0, c);
   slots.forEach((slot, i) => { cards[slot] = rest[i]; });
   draw();
-  $("toast").innerHTML = '<div class="toast">Order: ' + c.id + ' is now place ' + placeOf(c) + ' of ' + c.p + '. Nothing was started or stopped.</div>';
+  $("toast").innerHTML = '<div class="toast">Order: ' + c.id + ' is now position ' + positionOf(c) + ' of ' + c.p + '. Nothing was started or stopped.</div>';
 });
 
-// ?view=desktop|drag|phone|choices shows one picture alone (for the screenshots).
+// ?view=desktop|drag|phone|order shows one picture alone (for the screenshots).
 const only = new URLSearchParams(location.search).get("view");
 if (only) for (const s of document.querySelectorAll("section.view")) if (s.id !== only) s.style.display = "none";
 </script>
