@@ -439,7 +439,7 @@ test("braid stats and the Metrics page say how much usage has no programme, also
 
 test("a PM thread whose title names one programme of its project keeps it over a braid number from its text, for the collect and the repair (0201/J)", async () => {
   const a = project("alpha", { x: ["0007"], y: ["0008"], sim: ["0009"], "sim-v2": ["0010"] });
-  const b = project("beta", { z: ["0001"] });
+  const b = project("beta", { z: ["0001", "0007"] });
   const threads: Thread[] = [
     { thread: "pm", role: "pm", title: "PM y", braid: "0007" },
     { thread: "pm-two", role: "pm", title: "PM y after sim", braid: "0007" },
@@ -455,9 +455,11 @@ test("a PM thread whose title names one programme of its project keeps it over a
     for (const [kind, actor] of [["compaction", "pm"], ["compaction", "worker"], ["ask", "pm"]] as const) {
       p.event(kind, { project: "alpha", braid: "0007", actor });
     }
+    // Of another project than its thread: by its own project's braid.
+    p.event("compaction", { project: "beta", braid: "0007", actor: "pm" });
   };
   const tags = (p: ReturnType<typeof place>) => p.rows("SELECT kind, actor_thread, programme FROM events ORDER BY id").map((r) => `${r["kind"]} ${r["actor_thread"]} ${r["programme"]}`);
-  const expectedEvents = ["compaction pm y", "compaction worker x", "ask pm x"];
+  const expectedEvents = ["compaction pm y", "compaction worker x", "ask pm x", "compaction pm z"];
 
   const fresh = place({ a, b });
   fresh.add(...threads);
@@ -470,9 +472,31 @@ test("a PM thread whose title names one programme of its project keeps it over a
   const stored = place({ a, b });
   stored.add(...threads.map((t) => ({ ...t, programme: "z" })));
   events(stored);
-  stored.use((db) => db.prepare("UPDATE events SET programme = 'z'").run());
+  stored.use((db) => db.prepare("UPDATE events SET programme = 'z' WHERE project = 'alpha'").run());
   const out = await traceCommand(["repair", "--write"], stored.deps);
   assert.equal(out.code, 0, out.stderr);
   assert.deepEqual(stored.programmes(), expected);
   assert.deepEqual(tags(stored), expectedEvents);
+});
+
+test("a PM row of the same session with no name follows the row whose title wins, in one run (0201/J)", async () => {
+  const a = project("alpha", { x: ["0007"], y: ["0008"] });
+  const b = project("beta", { z: ["0001"] });
+  const rows: Thread[] = [
+    { thread: "named", role: "pm", title: "PM y", braid: "0007", project: "alpha", sessions: "s1" },
+    { thread: "plain", role: "pm", project: "alpha", sessions: "s1" },
+  ];
+  for (const order of [rows, [...rows].reverse()]) {
+    const fresh = place({ a, b });
+    fresh.add(...order);
+    await fresh.collect();
+    assert.deepEqual(fresh.programmes(), { named: "y", plain: "y" });
+
+    const stored = place({ a, b });
+    stored.add(...order.map((t) => ({ ...t, programme: "z" })));
+    const first = await traceCommand(["repair", "--write"], stored.deps);
+    assert.equal(first.code, 0, first.stderr);
+    assert.deepEqual(stored.programmes(), { named: "y", plain: "y" });
+    assert.match((await traceCommand(["repair"], stored.deps)).stdout, /^Nothing to correct\./);
+  }
 });

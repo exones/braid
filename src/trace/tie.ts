@@ -59,8 +59,8 @@ export const idsOfRow = (r: Pick<TieRow, "thread" | "sessions">): string[] => [i
 /**
  * What each thread and event should carry. A thread's programme: the plan of its own project that lists its braid; for a PM thread
  * its thread id (the plan's `thread:`, hand-offs and change log), the sessions of a PM thread already tied (a resumed session is
- * its own row), and last a slug of its own project that its title names. A PM thread whose title names exactly one such slug skips
- * the braid: the collector may have taken that number from the session's text (0201/J). With `correct`, a programme that belongs to another project
+ * its own row), and last a slug of its own project that its title names. A PM thread whose title names exactly one such slug takes
+ * it where it would have taken the braid's: the collector may have taken that number from the session's text (0201/J). With `correct`, a programme that belongs to another project
  * is replaced, or cleared when its own project is known, was read whole and gives none; any other programme stays, that of a plan
  * that is gone too.
  */
@@ -113,7 +113,17 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
     }
   };
   const pms = open.filter((r) => r.role === "pm");
-  pass(open, (r, p) => (r.role === "pm" ? ((namedIn(p, r.title).length === 1 ? undefined : listed(p, r.braid)) ?? pmOf(p, idOfThread(r.thread))) : listed(p, r.braid)));
+  // The title takes the braid number's place, not a later one, so what follows from a row's session is settled in one run.
+  const byRow = (r: TieRow, p: string | null): string | undefined => {
+    const programme = listed(p, r.braid);
+    if (r.role !== "pm") {
+      return programme;
+    }
+    const names = programme === undefined ? [] : namedIn(p, r.title);
+    const byThread = pmOf(p, idOfThread(r.thread));
+    return names.length === 1 ? (byThread ?? names[0]) : (programme ?? byThread);
+  };
+  pass(open, byRow);
   pass(pms, (r, p) => idsOfRow(r).map((id) => bySession.get(id)).find((s) => s !== undefined && !foreign(s, p)));
   pass(pms, (r, p) => namedIn(p, r.title)[0]);
   const threads = rows.map((row): Tied<TieRow> => {
@@ -129,7 +139,7 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
     const p = named(row.project) ? row.project : (projectOf(row.project, []) ?? actor?.project ?? row.project);
     const isWrong = correct && row.programme !== null && foreign(row.programme, p);
     const same = actor !== undefined && actor.project === p && (row.braid === null || row.braid === actor.row.braid);
-    const copied = row.kind === "compaction" && actor?.row.role === "pm" && row.braid === actor.row.braid && namedIn(actor.project, actor.row.title).length === 1;
+    const copied = row.kind === "compaction" && actor?.row.role === "pm" && actor.project === p && row.braid === actor.row.braid && namedIn(actor.project, actor.row.title).length === 1;
     return { row, project: p, programme: settle(row.programme, isWrong, (copied ? undefined : listed(p, row.braid)) ?? (same && actor.programme !== null && !foreign(actor.programme, p) ? actor.programme : undefined), p) };
   });
   return { threads, events };

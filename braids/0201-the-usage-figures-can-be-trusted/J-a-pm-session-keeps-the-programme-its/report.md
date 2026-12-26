@@ -2,7 +2,7 @@
 
 ## What changed
 
-- `planTies` (`src/trace/tie.ts`): a PM thread whose title names exactly one programme of its own project no longer takes the programme of the braid number on its row. A name inside a longer one counts as the longer one only. No name or several: as before. The thread id and session rules keep their place. Other roles are unchanged.
+- `planTies` (`src/trace/tie.ts`): a PM thread whose title names exactly one programme of its own project no longer takes the programme of the braid number on its row. A name inside a longer one counts as the longer one only. No name or several: as before. The title takes the braid number's place only where that number would have been used; the thread id rule keeps its place before it, and the later passes are unchanged, so a row that shares a session with such a thread is settled in the same run. Other roles are unchanged.
 - The same function's events: a PM thread's compaction events follow the thread in that case, because the collector copies the row's braid number onto them.
 
 ## Why
@@ -15,13 +15,13 @@ No programme is written before `planTies` sees the row. What is written is the b
 
 ## Validation
 
-Two copies of one `VACUUM INTO` snapshot of the real database, `braid trace repair --write` by the build of eebe7a15 and by this one:
+Two copies of one `VACUUM INTO` snapshot of the real database, `braid trace repair --write` by the build of eebe7a15 and by the final one:
 
 | Table | Rows | Differ | What differs |
 | --- | --- | --- | --- |
-| threads | 6421 | 2 | programme only: session 1 (19.686M) and session 2 (4.730M), X before, Y after |
-| calls | 254986 | 0 | |
-| events | 15983 | 4 | programme only, X before, Y after: see below |
+| threads | 6423 | 2 | programme only: session 1 (19.686M) and session 2 (4.730M), X before, Y after |
+| calls | 255059 | 0 | |
+| events | 16002 | 4 | programme only, X before, Y after: see below |
 
 The events, all `compaction`: session 1: `40690299058538`, `142481354450784`, `216788285267947`; session 2: `201070426970016`.
 
@@ -44,7 +44,8 @@ Needs the user: none
 
 ## Verified
 
-- A new test ties through collect and repair, with the failure modes: `test/trace-programmes.test.ts`, 17 of 17 pass. Without the thread rule it fails (`pm` and `pm-longer` get the braid's programme); without the event line it fails on `compaction pm`.
+- A new test ties through collect and repair, with the failure modes: `test/trace-programmes.test.ts`, 18 of 18 pass. Without the thread rule it fails (`pm` and `pm-longer` get the braid's programme); without the compaction line it fails on `compaction pm`. At 94489e03 two tests fail: a nameless PM row of the same session gets no programme, and a compaction event of another project gets none.
+- A second repair of the changed copy says `Nothing to correct.`
 - The repair moves only the two sessions and their four events: the log's `Measured:` entry of 2026-12-26 and the table above.
 - The comparison catches one changed value: one `calls.output` raised by one gave 1 differing row.
 - Gate `braid gate` (`npm run typecheck`, `tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit`): exit 0. CI runs the suites on the PR.
@@ -52,4 +53,4 @@ Needs the user: none
 ## Assumed or not checked
 
 - assumed: the real database still gives the same difference when the repair runs; the snapshot is from 2026-12-26.
-- The collect order (without `correct`) showed no difference on the snapshot because every row there already holds what it would fill; that path is covered by the test only.
+- Without `correct` (the collect's order) the two builds give the same programme for every thread and event of the snapshot; where they would differ is covered by the test only.
