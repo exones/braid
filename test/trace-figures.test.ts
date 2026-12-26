@@ -122,6 +122,38 @@ test("a thread with two rows is one thread with one programme", () => {
   assert.equal(metric("reacting", ctx(f.db, { programme: "prog-b" })).rows.length, 0, "none of it is prog-b's");
 });
 
+test("a receiver row without the session that ran is joined with T3's sessions, for messages already stored too", async () => {
+  // Two receivers, their calls under the transcript's rows: one row names no session, the other only an earlier one.
+  const f = fixture(
+    [
+      { thread: "t3:thread:none", role: "coordinator", tied: "inferred" },
+      { thread: "t3:thread:old", role: "coordinator", sessions: "earlier", tied: "inferred" },
+      { thread: "claude:ran-1", role: "coordinator", sessions: "ran-1", tied: "inferred" },
+      { thread: "claude:ran-2", role: "coordinator", sessions: "ran-2", tied: "inferred" },
+    ],
+    [{ thread: "claude:ran-1", input: 100, at: 1_000, session: "ran-1" }, { thread: "claude:ran-2", input: 200, at: 2_000, session: "ran-2" }],
+  );
+  message(f.db, "t3:thread:none", 0, 10_000, "coordinator");
+  message(f.db, "t3:thread:old", 0, 10_000, "coordinator");
+  // A receiver whose calls are nowhere: its cost is unknown, not zero.
+  message(f.db, "t3:thread:gone", 0, 10_000, "coordinator");
+  const path = t3("sessions", []);
+  const t3db = new DatabaseSync(path);
+  t3db.exec("CREATE TABLE orchestration_v2_projection_messages (message_id TEXT, thread_id TEXT, run_id TEXT, role TEXT, created_at TEXT, payload_json TEXT)");
+  t3db.exec("CREATE TABLE orchestration_v2_projection_runs (run_id TEXT, completed_at TEXT)");
+  for (const [thread, native] of [["thread:none", "ran-1"], ["thread:old", "earlier"], ["thread:old", "ran-2"]]) {
+    t3db.prepare("INSERT INTO orchestration_v2_projection_provider_threads VALUES (?, ?)").run(thread!, JSON.stringify({ nativeThreadRef: { nativeId: native } }));
+  }
+  t3db.close();
+  const before = f.db.prepare("SELECT thread, sessions FROM threads ORDER BY thread").all().map((r) => ({ ...r }));
+  assert.equal((await collect(f, path)).code, 0);
+  const row = metric("communication", ctx(f.db)).rows.find((r) => r.key === "coordinator -> coordinator")!;
+  assert.deepEqual([row.values["messages"], row.values["calls"], row.values["effective"], row.values["perMessage"]], [3, 2, 300, 150]);
+  assert.match(row.note ?? "", /known for 2 of 3/);
+  assert.equal(rowOf(metric("reacting", ctx(f.db)), "coordinator")["share"], 1);
+  assert.deepEqual(f.db.prepare("SELECT thread, sessions FROM threads WHERE thread NOT LIKE 't3:thread:gone' ORDER BY thread").all().map((r) => ({ ...r })), before, "threads.sessions, which decides ties, is left as it is");
+});
+
 /** A fixture T3 database with a coordinator's children: `children` are [id, driver, title, startedAt]. */
 function t3(name: string, children: [string, string, string, string][] | null): string {
   const path = join(scratch, `${name}.sqlite`);

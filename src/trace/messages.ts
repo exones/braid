@@ -10,11 +10,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { DatabaseSync as Sqlite } from "node:sqlite";
 import { handleOf, loadRecord, type Request } from "../braids/requests.js";
 import { stable, t3DbPath } from "../usage/t3db.js";
-import { END_SLACK_MS } from "./claims.js";
+import { END_SLACK_MS, RECEIVER_SESSIONS, receiverSessions } from "./claims.js";
 import { DAY_MS } from "./collect.js";
 import { cleanReason } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
 import { idOf } from "./events.js";
+import { idOfThread } from "./tie.js";
 
 export type MessageKind = "ask" | "answer" | "report" | "hold-go" | "nudge" | "handoff" | "other";
 
@@ -172,6 +173,7 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
   let t3: Sqlite | null = null;
   const runEnd = new Map<string, number | null>();
   const natives = new Map<string, string[]>();
+  const every = new Map<string, string[]>();
   const carriers = new Map<string, T3Msg>();
   const messages: T3Msg[] = [];
   const requests = opts.requests ?? (opts.root === null || opts.root === undefined ? [] : safeRequests(opts.root, fromMs));
@@ -206,18 +208,17 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
         ids.add(m.run);
       }
     }
-    // The provider sessions behind each message's thread (T3 keeps them in provider_threads): the calls of the woken run are found by them.
+    // The provider sessions behind each thread (T3 keeps them in provider_threads): the calls of a woken run are found by them.
     try {
-      const pt = t3.prepare("SELECT payload_json FROM orchestration_v2_projection_provider_threads WHERE thread_id = ?");
-      for (const id of new Set([...messages, ...carriers.values()].map((m) => m.thread))) {
-        const list: string[] = [];
-        for (const r of pt.all(id) as unknown as { payload_json: string }[]) {
-          const n = (JSON.parse(r.payload_json) as { nativeThreadRef?: { nativeId?: unknown } }).nativeThreadRef?.nativeId;
-          if (typeof n === "string") {
-            list.push(n);
-          }
+      const pt = t3.prepare("SELECT thread_id AS id, json_extract(payload_json, '$.nativeThreadRef.nativeId') AS native FROM orchestration_v2_projection_provider_threads");
+      for (const r of pt.all() as unknown as { id: string | null; native: unknown }[]) {
+        if (r.id !== null && typeof r.native === "string") {
+          every.set(r.id, [...(every.get(r.id) ?? []), r.native]);
         }
-        natives.set(id, list);
+      }
+      // `natives`, which the rows are resolved and counted by, holds the messages' own threads only.
+      for (const m of [...messages, ...carriers.values()]) {
+        natives.set(m.thread, every.get(m.thread) ?? []);
       }
     } catch {
       // no provider_threads table: the woken cost is found by the thread row alone
@@ -290,6 +291,7 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     // The project of a row is its sender's thread's, else its receiver's; rows written before this existed are filled here too, with no re-read.
     db.exec("UPDATE messages SET project = COALESCE((SELECT project FROM threads WHERE thread = messages.sender_thread), (SELECT project FROM threads WHERE thread = messages.receiver_thread)) WHERE project IS NULL");
     db.prepare("DELETE FROM messages WHERE at < ?").run(cutoff);
+    keepReceiverSessions(db, every, who);
     mark.run("ok");
     db.exec("COMMIT");
   } catch (error) {
@@ -297,6 +299,34 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     throw error;
   }
   return { status: "ok", t3: nT3, requests: nRequests, carried: used.size };
+}
+
+/**
+ * Records T3's sessions of every stored message's receiver (`RECEIVER_SESSIONS`), of old messages too. A receiver is the row
+ * the thread resolves to now, or a stored id that still names the thread or one of its sessions. Entries already there stay
+ * while a message names them: T3 may forget a thread before the trace does.
+ */
+function keepReceiverSessions(db: DatabaseSync, natives: ReadonlyMap<string, readonly string[]>, who: (id: string | null) => Who): void {
+  const receivers = (db.prepare("SELECT DISTINCT receiver_thread AS id FROM messages WHERE receiver_thread IS NOT NULL").all() as { id: string }[]).map((r) => r.id);
+  const stored = new Set(receivers);
+  const byId = new Map<string, string[]>();
+  for (const r of receivers) {
+    const id = idOfThread(r.replace(/^mcp:/, ""));
+    byId.set(id, [...(byId.get(id) ?? []), r]);
+  }
+  const had = receiverSessions(db);
+  const found = new Map(Object.entries(had).filter(([r]) => stored.has(r)).map(([r, list]) => [r, new Set(list)]));
+  for (const [thread, sessions] of natives) {
+    const named = [thread, ...sessions].flatMap((id) => byId.get(idOfThread(id)) ?? []);
+    const now = who(thread).thread;
+    for (const r of new Set(now !== null && stored.has(now) ? [...named, now] : named)) {
+      const list = found.get(r) ?? new Set<string>();
+      sessions.forEach((s) => list.add(s));
+      found.set(r, list);
+    }
+  }
+  const value = JSON.stringify(Object.fromEntries([...found].map(([r, list]) => [r, [...list]])));
+  db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(RECEIVER_SESSIONS, value);
 }
 
 /** The requests, open or closed, with an event since `fromMs`: answers, forwards and withdrawals are on closed ones. None when the checkout holds no record or can't be read. */

@@ -39,7 +39,7 @@ function wakes(db: DatabaseSync, ctx: Ctx): { messages: { row: MessageRow; known
     db.prepare(`SELECT id, at, braid, strand, sender_role, sender_thread, receiver_role, receiver_thread, kind, woken_calls FROM messages WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as MessageRow[]
   ).filter((m) => ctx.q.programme === undefined || programme(m.receiver_thread) === ctx.q.programme || programme(m.sender_thread) === ctx.q.programme);
   const claims = claimsOf(db, ctx.q, threads);
-  return { claims, messages: rows.map((row) => ({ row, known: row.woken_calls !== null, ...(claims.byMessage.get(row.id) ?? { calls: 0, effective: 0 }) })) };
+  return { claims, messages: rows.map((row) => ({ row, known: row.woken_calls !== null && !claims.lost.has(row.id), ...(claims.byMessage.get(row.id) ?? { calls: 0, effective: 0 }) })) };
 }
 
 const dayOf = (ms: number): string => {
