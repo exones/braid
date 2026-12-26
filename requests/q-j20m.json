@@ -1,0 +1,26 @@
+{
+  "code": "q-j20m",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Store taken in the programme's list, so a braid keeps its position?",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), strand 0135/K (One order over Working and Queued).\n\n**What this is about:** in the approved pictures a braid keeps its number when it is taken from the line. Today a take removes it from the programme's stored list, so its number is lost. The list is stored data, so its new form needs a yes before it is written.\n\n**The proposal:** a taken braid stays in the list and its line gets one word at the end, `taken`:\n\n- waiting: `- 0217 2026-12-24T11:00:00.000Z`\n- taken: `- 0212 2026-12-26T09:00:00.000Z taken`\n\nGoing back to the queue removes the word. A drag only moves lines. A finished or dropped braid leaves the list at the next write.\n\n**What was checked:**\n\n- Every reader and writer of the list was searched for and is named in the strand's brief.\n- A plan file from before loads unchanged. Nothing is rewritten until the list changes.\n- Two changes at once are both kept, because each is redone on the newest version.\n- A mistyped word stops the plan from loading, and the error names the line. That is how a bad line behaves today.\n\n**Good to know:**\n\n- An older braid can't read a plan with this word: its board shows the programme as unreadable. So every computer that uses the programme needs the new version before the first braid is taken with it.\n- `braid queue` then lists the whole order, and its messages say \"position\". `--at` counts positions of the whole order. No option is added or removed.\n- The work is over twice the expected size, so it is built as two strands: first the stored order and the commands, then the page. The goal stays the same.\n\n**Rejected:** a second list for the order or for the taken braids (two lists that must agree), and a stored number per braid (every drag would rewrite all of them).\n\n**What your answer unblocks:** building 0135/K, then the page strand and 0135/E (Docs: Work at the pace of the usage).",
+  "options": [
+    "Add the word taken",
+    "Change the form"
+  ],
+  "words": "curly donkey",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T02:16:04.342Z",
+      "by": "coordinator"
+    }
+  ]
+}
