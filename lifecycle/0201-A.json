@@ -1,0 +1,11 @@
+{
+  "id": "0201/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T03:12:06.157Z",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+      "branch": "braid/0201/A-every-thread-counts-for-its-own"
+    }
+  ]
+}
