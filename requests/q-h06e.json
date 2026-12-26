@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-26T11:39:59.996Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T11:40:47.082Z",
+      "by": "pm",
+      "text": "The user tests on their own phone with test questions first"
     }
   ]
 }
