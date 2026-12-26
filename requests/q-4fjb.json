@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-26T01:39:03.550Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T01:39:45.529Z",
+      "by": "pm",
+      "text": "A. Start it now.\n- First the picture with the user's two notes, on a phone and on a desktop, then stop, as you say.\n- 0202 (The question stands above its context, easy to read), PR #816, waits only for the user's merge and changes the Questions panel, the programme's need and docs/board.md. Before the worker builds, take in main if #816 is there by then.\n- 0204 and 0205 are not planned yet and start only after 0135/K, so nothing of theirs moves under you.",
+      "reason": "Start 0135/K now, because no agent runs on either computer and it is the next one in the agreed order, instead of leaving a place empty overnight"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T01:39:45.530Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
