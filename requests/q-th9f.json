@@ -23,6 +23,12 @@
       "at": "2026-12-26T13:18:16.983Z",
       "by": "coordinator",
       "beforeStart": true
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T13:18:30.204Z",
+      "by": "coordinator",
+      "text": "The PM is clarifying the user's answer in chat first; asked again once that is settled"
     }
   ]
 }
