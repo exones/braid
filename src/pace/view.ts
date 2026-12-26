@@ -21,6 +21,8 @@ export interface PaceViewOptions {
   readonly now: Date;
   readonly home: string;
   readonly alive?: (pid: number) => boolean;
+  /** The strands whose PR GitHub shows merged, with when (ms), by project: a kept place is named before the strand's `done` record (0135/N). Absent: the records only. */
+  readonly merged?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
@@ -57,7 +59,7 @@ export function windowView(p: PacedWindow, fresh: boolean, now: Date): PaceWindo
  * The places a braid keeps between two strands (0135/K), worked out from the records, so nothing of it is stored: a strand with no
  * start and no worker on record, beside one done under 20 minutes ago. Nobody works on it yet.
  */
-function keptPlaces(root: string, home: string, now: Date): (places: readonly TakenPlace[]) => TakenPlace[] {
+function keptPlaces(root: string, home: string, now: Date, merged: PaceViewOptions["merged"]): (places: readonly TakenPlace[]) => TakenPlace[] {
   const paths = new Map([[projectName(root, home), root], ...machineProjects(home, root).map((p) => [p.name, p.root] as const)]);
   return (places) =>
     places.filter((t) => {
@@ -68,7 +70,10 @@ function keptPlaces(root: string, home: string, now: Date): (places: readonly Ta
       try {
         const life = loadLifecycle(path);
         const braid = t.id.slice(0, t.id.indexOf("/") + 1);
-        const done = [...life].some(([id, l]) => id.startsWith(braid) && l.events.some((e) => e.kind === "done" && now.getTime() - Date.parse(e.at) < BETWEEN_MS));
+        const lately = (at: number): boolean => now.getTime() - at < BETWEEN_MS;
+        const done =
+          [...life].some(([id, l]) => id.startsWith(braid) && l.events.some((e) => e.kind === "done" && lately(Date.parse(e.at)))) ||
+          [...(merged?.get(t.project) ?? [])].some(([id, at]) => id.startsWith(braid) && id !== t.id && lately(at));
         return done && life.get(t.id)?.events.some((e) => e.kind === "started") !== true && !loadReviews(path).some((r) => r.id === t.id && childRole(r) === "worker");
       } catch {
         return false;
@@ -81,7 +86,7 @@ export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, 
   const caches = opts.caches ?? join(t3Home(), "caches");
   const lines = linesOf([...new Set([root, ...machineProjects(home, root).map((p) => p.root)])]);
   const workers = workerProviders(lines);
-  const keptOf = keptPlaces(root, home, now);
+  const keptOf = keptPlaces(root, home, now, opts.merged);
   return [...new Set([...pacedProviders(lines), ...Object.keys(pace.providers)])].map((id) => {
     const reading = paceReading(id, lines, machine, pace.settings, now, caches, root);
     const s = providerState(pace, id);
@@ -99,7 +104,8 @@ export function paceViews(root: string, pace: PaceFile, machine: MachineLimits, 
       places: runsWorkers ? s.places : null,
       change: runsWorkers ? s.change : null,
       taken: held,
-      ...(runsWorkers && keptOf(held).length > 0 ? { kept: keptOf(held) } : {}),
+      // Only the pace that acts keeps places; the records are read once per provider.
+      ...((kept) => (kept.length > 0 ? { kept } : {}))(runsWorkers && pace.mode === "on" ? keptOf(held) : []),
       // A quiet item launched since the count holds a place.
       quiet: s.quiet.filter((q) => !held.some((t) => t.project === q.project && t.id === q.id)),
       next: s.next,

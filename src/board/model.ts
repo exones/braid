@@ -310,11 +310,16 @@ export interface BraidCard {
   readonly section: NotStarted | null;
   /** In Done as dropped: why and when; null for a braid that wasn't dropped. */
   readonly dropped: DroppedMark | null;
+  /** On a Working card (0135/N): what the pace's order reads of it, and whether an agent or a run works on it now (absent while T3 isn't read); absent elsewhere (src/board/rank.ts). */
+  readonly rank?: { readonly startedAt?: number; readonly left: number };
+  readonly atWork?: boolean;
+  /** It is at work by the PM's live check alone: no thread of its own runs. */
+  readonly pmCheck?: true;
   /** A started Working card of a running programme not yet going back to the line: it offers "Back to the queue" (0171). */
   readonly requeue?: true;
   /** The switch over this braid (0180): its programme's hold or Hold all, whatever lane it is in; absent when neither holds it. A hold of its own is `pause`. */
   readonly heldWith?: HeldWith;
-  /** On a Working card: when the oldest turn of its threads that runs now began (ISO), for "the longest-running step first" (0180/B); absent when T3 doesn't say. */
+  /** On a Working card: when the oldest turn of its threads that runs now began (ISO): a turn runs, so the braid is at work (src/board/rank.ts); absent when T3 doesn't say. */
   readonly stepSince?: string;
   /** It runs while its programme (null: Hold all) stays held: let go alone ("Only <n>"), since when (ISO). Absent otherwise. */
   readonly despite?: { readonly programme: string | null; readonly since: string };
@@ -1363,6 +1368,9 @@ const timeAhead = (r: Request, now: Date): boolean => {
 /** The open waits of braid `number` and its strands: on another braid, a timed wait whose time is still to come, or a queued record (open until lifted, 0145). Each is the coordinator waiting on purpose. */
 const waits = (number: string, sig: Signals): Request[] => (sig.waits ?? []).filter((r) => braidOfId(r.id) === number && (!isTimedWait(r) || isQueued(r) || timeAhead(r, sig.now)));
 
+/** Whether a live check of the PM's that names braid `number` runs now. */
+export const pmChecked = (number: string, t3: T3): boolean => (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text));
+
 /**
  * Whether something of braid `number` runs now (0145): its coordinator's thread (a sprinter's too), an agent of one of its items, the PM's
  * checker naming it, or a PR of it (its planning PR too) with checks pending. Working means this; started alone is not.
@@ -1371,7 +1379,7 @@ export function runsNow(number: string, gh: Github, t3: T3): boolean {
   return (
     t3.coordinators?.has(number) === true ||
     [...t3.threads].some(([key, agents]) => key.slice(0, 4) === number && agents.length > 0) ||
-    (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text)) ||
+    pmChecked(number, t3) ||
     [...gh.prs].some(([key, p]) => key.slice(0, 4) === number && p.state === "open" && p.checks === "pending") ||
     gh.planning?.get(number)?.checks === "pending"
   );
@@ -1392,7 +1400,7 @@ function threadIds(number: string, t3: T3): string[] {
   return [...(coordinator === undefined ? [] : [coordinator.id]), ...[...t3.threads].flatMap(([key, agents]) => (key.slice(0, 4) === number ? agents.map((a) => a.id) : []))];
 }
 
-/** When the oldest turn of braid `number`'s threads that runs now began (0180/B, the order of Working); nothing when T3 doesn't say. */
+/** When the oldest turn of braid `number`'s threads that runs now began (0180/B); nothing when T3 doesn't say. */
 function stepSinceOf(number: string, t3: T3): { readonly stepSince?: string } {
   const first = threadIds(number, t3).flatMap((id) => {
     const at = t3.turns?.get(id)?.startedAt ?? null;
@@ -1610,7 +1618,7 @@ function heldNoteOf(c: BraidCard, rowed: boolean): { readonly heldNote?: { reado
     return {};
   }
   if (c.queue !== null && c.queue.outside !== true) {
-    return { heldNote: { was: `was Queued (place ${c.queue.place})`, go: `back to its place, ${c.queue.place}` } };
+    return { heldNote: { was: `was Queued (position ${c.queue.place})`, go: `back to its position, ${c.queue.place}` } };
   }
   return (statusWord(c.status) ?? c.status) === "Working" || c.done > 0 ? { heldNote: { was: "was Working", go: "to the front of the line" } } : {};
 }

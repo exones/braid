@@ -27,6 +27,7 @@ import { refuseHeld, startBranch, target } from "./start.js";
 import { claimPlace, noPlaceWords, projectName, releaseClaim, uncheckedWords, type Ask } from "../pace/gate.js";
 import { answeredAt, rankOf, workedLately } from "../pace/taken.js";
 import { placeInLine, type BraidRank } from "../pace/order.js";
+import type { Turn } from "../pace/state.js";
 import { readPace } from "../pace/state.js";
 import type { PullRequest } from "../board/github.js";
 import type { TakenPlace } from "../pace/places.js";
@@ -185,6 +186,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       unstarted: new Set(cards.filter((c) => c.lane !== "Done" && (statusWord(c.status) ?? c.status) !== "Working").map((c) => c.id)),
     };
     let released: readonly TakenPlace[] | undefined;
+    let turn: Turn | undefined;
     if (own || t.why === null) {
       const records = loadReviews(root);
       const card = cards.find((c) => c.id === id);
@@ -198,7 +200,9 @@ export async function launchCommand(root: string, args: readonly string[], opts:
         const said = sent ? `${number} goes back to the queue: more braids are at work on ${ask.provider} than it has places (${place.places}), and it is among the lowest` : noPlaceWords(ask, place);
         return { stdout: "", stderr: `${warning}${said}. Nothing launched.\n${backInLine(root, number, opts, sent ? sentBackPlace(root, number, w.github.prs, opts.home) : undefined)}`, code: NO_PLACE_EXIT };
       }
-      released = place.kind === "has" || place.kind === "free" || place.kind === "none" ? place.released : undefined;
+      if (place.kind === "has" || place.kind === "free" || place.kind === "none") {
+        ({ released, turn } = place);
+      }
       // A marked braid's relaunch, fix or review goes ahead without a word: it goes back at its next step.
       warning += place.kind === "unknown" ? uncheckedWords(ask.provider, place.why) : place.kind === "none" && (place.sentBack !== true || over) ? `${noPlaceWords(ask, place)}; launched all the same (${over ? "--over-places" : "it had its place before"})\n` : "";
     }
@@ -206,7 +210,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     try {
       b = startBranch(root, w, t, id, letter, false, thread);
     } catch (error) {
-      releaseClaim(ask, gate, released);
+      releaseClaim(ask, gate, released, turn);
       throw error;
     }
     warning += t3Note(w.t3);
