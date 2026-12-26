@@ -24,6 +24,25 @@
       "at": "2026-12-26T12:41:09.405Z",
       "by": "pm",
       "text": "Recommendation: merge PR #821 at 9fe6eb1. Reviewed, CI green, not checked live (GitHub's failures are simulated in the tests)."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T12:42:08.828Z",
+      "by": "user",
+      "text": "Merge #821 at 9fe6eb145d9446309bf4146bd968f54d96def33a, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T12:42:08.829Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T12:42:08.829Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
