@@ -23,6 +23,7 @@ Expected size: about 80 lines in 6 files.
 
 - Bring the docs named in `BRAID.md` up to date for the whole braid: what each figure counts and leaves out, the ratio's definition and the date it changed, how to read it (per week, beside usage by role and per merged strand), `braid trace repair`, points of the weekly allowance over several windows, the weights and their sources.
 - Left from 0201/A: `docs/cli.md` says the trace database has schema version 1; name the present one or none. The way back from the repair's backup also loses the limit snapshots and the pace's decision log written after it (`docs/cli.md` and the text in `src/trace/repair.ts`).
+- Left from 0201/J (A PM session keeps the programme its title names): `docs/cli.md` doesn't say that a PM title naming one programme also outranks an already tied session where the row's braid number is listed in a plan; and a second repair can still find work in one rare case (leftover 2026-12-26-bf2a), so "A second run finds nothing" is true only without it.
 - Decision rows for what this braid decided, with the old ones marked as replaced and dated lines in `docs/decisions-history.md`.
 
 ## Already decided
