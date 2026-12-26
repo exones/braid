@@ -55,7 +55,7 @@ export interface PaceProviderView {
   readonly places: number | null;
   readonly change: PlacesChange | null;
   readonly taken: readonly TakenPlace[];
-  /** Started items without an agent or a sign of work for a day: they take no place. */
+  /** Started items without an agent or a sign of work for 2 hours: they take no place. */
   readonly quiet: readonly TakenPlace[];
   readonly takenAt: string | null;
   /** The waiting braid the next free place goes to (0135/J); null when none waits. */

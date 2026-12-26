@@ -40,6 +40,8 @@ export interface Ask {
   readonly started: boolean;
   /** Items the asker knows are finished, which an older count may still show. */
   readonly finished?: ReadonlySet<string>;
+  /** Items the asker knows aren't started: a place counted under one is the one its braid keeps between two strands (0135/K). */
+  readonly unstarted?: ReadonlySet<string>;
 }
 
 export interface Counted {
@@ -49,8 +51,8 @@ export interface Counted {
   readonly kept: readonly Turn[];
 }
 
-/** `off`: nothing waits (the mode isn't `on`); `unknown`: it goes ahead, with why; `has`: the item has its place already. */
-export type Answer = { readonly kind: "off" } | { readonly kind: "unknown"; readonly why: string } | ({ readonly kind: "has" | "free" | "none" } & Counted);
+/** `off`: nothing waits (the mode isn't `on`); `unknown`: it goes ahead, with why; `has`: the item has its place already. `sentBack`: its braid goes back to its line (0135/K). */
+export type Answer = { readonly kind: "off" } | { readonly kind: "unknown"; readonly why: string } | ({ readonly kind: "has" | "free" | "none"; readonly sentBack?: true } & Counted);
 
 const same = (a: TakenPlace, b: TakenPlace): boolean => a.project === b.project && a.id === b.id;
 const within = (at: string, ms: number, now: number): boolean => Math.abs(now - Date.parse(at)) < ms;
@@ -88,6 +90,30 @@ export function judge(s: ProviderState, ask: Ask, now: number): Answer {
   });
   return { kind: free > kept.length ? "free" : "none", places, taken, kept: free > 0 ? kept : [] };
 }
+
+/** A counted place of the braid that no strand works in: the strand is finished, or not started yet (the kept place). */
+const spare = (t: TakenPlace, ask: Ask): boolean => ask.finished?.has(t.id) === true || ask.unstarted?.has(t.id) === true;
+
+/**
+ * A launch's answer (0135/K): a marked braid's next strand is refused, and a braid whose places are all spare goes on in one of them,
+ * also while overbooked. Takes are judged by `judge` alone, so a braid from the line needs a really free place.
+ */
+function forLaunch(s: ProviderState, ask: Ask, now: number): Answer {
+  const answer = judge(s, ask, now);
+  if (answer.kind === "off" || answer.kind === "unknown") {
+    return answer;
+  }
+  const counted = s.taken.filter((t) => ofBraid(t, ask));
+  // A strand already at work is no next strand.
+  if (counted.some((t) => t.goesBack === true) && !counted.some((t) => t.id === ask.item && !spare(t, ask))) {
+    return { ...answer, kind: "none", sentBack: true };
+  }
+  // A launch the count doesn't show yet uses its place already.
+  const launched = liveClaims(s, now).some((c) => ofBraid(c, ask) && c.id !== ask.item && ask.finished?.has(c.id) !== true);
+  return answer.kind === "none" && !launched && counted.length > 0 && counted.every((t) => spare(t, ask)) ? { ...answer, kind: "has" } : answer;
+}
+
+const ofBraid = (t: TakenPlace, ask: Ask): boolean => t.project === ask.project && braidOf(t.id) === braidOf(ask.item);
 
 /** The state to judge by, or why there is none. Reads only. */
 function look(provider: string, o: GateOptions): { readonly state: ProviderState } | Extract<Answer, { kind: "off" | "unknown" }> {
@@ -143,7 +169,12 @@ export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o:
   }
   let answer: Answer = { kind: "off" };
   const failed = change(ask.provider, o, (s) => {
-    answer = judge(s, ask, now);
+    answer = forLaunch(s, ask, now);
+    if (answer.kind === "none" && answer.sentBack === true && goes === null) {
+      // Its place is let go now, so nothing before the next count takes the braid for one that has a place.
+      const gone = (t: TakenPlace): boolean => ofBraid(t, ask) && (t.id === ask.item || ask.finished?.has(t.id) === true);
+      return { ...s, taken: s.taken.filter((t) => !gone(t)), claims: s.claims.filter((c) => !gone(c)) };
+    }
     if (answer.kind === "unknown" || (answer.kind === "none" && goes === null)) {
       return null;
     }
@@ -151,7 +182,9 @@ export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o:
     // The braid's own turn ends, or else the one its programme was offered.
     const used = s.turns.find((t) => mine(t) && t.braid === braidOf(ask.item)) ?? s.turns.find((t) => mine(t) && t.state !== "taken");
     const place = { project: ask.project, id: ask.item };
-    return { ...s, claims: [...liveClaims(s, now).filter((c) => !same(c, place)), { ...place, at: at.toISOString() }], turns: s.turns.filter((t) => t !== used) };
+    // The kept place becomes this launch's.
+    const kept = (t: TakenPlace): boolean => answer.kind === "has" && ofBraid(t, ask) && t.id !== ask.item && ask.unstarted?.has(t.id) === true;
+    return { ...s, taken: s.taken.filter((t) => !kept(t)), claims: [...liveClaims(s, now).filter((c) => !same(c, place)), { ...place, at: at.toISOString() }], turns: s.turns.filter((t) => t !== used) };
   });
   if (failed !== null) {
     return { kind: "unknown", why: failed };

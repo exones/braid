@@ -656,3 +656,31 @@ for (const [name, paced, why] of UNKNOWN) {
     assert.equal(paceText(h), file);
   });
 }
+
+test("a marked braid's next strand is refused and the braid goes to the front of its line (0135/K)", async () => {
+  const { root, opts } = project();
+  inProgramme(root);
+  git(root, "switch", "-q", "pm/demo");
+  const plan = join(root, "pm", "demo.md");
+  writeFileSync(plan, readFileSync(plan, "utf8").replace("  - P1 | 0001 | Alpha | running", "  - P1 | 0001 | Alpha | running\n  - P2 | 0002 | Beta | planned\nqueue:\n  - 0002"));
+  git(root, "commit", "-q", "-m", "docs(pm): a line", "pm/demo.md");
+  git(root, "push", "-q", "origin", "pm/demo");
+  git(root, "switch", "-q", "main");
+  const marked = [{ project: projectName(root, home()), id: "0001/A", goesBack: true }];
+  const out = await run(root, WORKER, { ...opts, home: pacedHome({ taken: marked }), gh: () => ok([]) });
+  assert.equal(out.code, 4, out.stderr);
+  assert.match(out.stderr, /^0001 goes back to the queue: more braids are at work on claude_ok than it has places \(1\), and it is among the lowest\. Nothing launched\./);
+  assert.equal(branchB(root), "");
+  git(root, "fetch", "-q", "origin");
+  assert.match(git(root, "show", "origin/pm/demo:pm/demo.md"), /queue:\n {2}- 0001 .*\n {2}- 0002/);
+});
+
+test("a quiet item whose timed wait has passed, still open on the record, goes ahead without a free place (0135/K)", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const { root, opts } = project();
+  recordReview(root, "0001/B", "mcp:child:worker0042", hours(48), null, "worker");
+  const Rec = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown };
+  Rec.openRequest(root, { id: "0001/B", kind: "question", text: "until the release", at: hours(47), thread: null, to: "self", doneWhen: `time:${hours(0.1)}` });
+  const out = await run(root, WORKER, { ...opts, home: pacedHome() });
+  assert.equal(out.code, 0, out.stderr);
+});

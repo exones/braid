@@ -25,8 +25,12 @@ import { t3Note, type T3Runner } from "../board/t3.js";
 import type { SignIn } from "../t3/live.js";
 import { refuseHeld, startBranch, target } from "./start.js";
 import { claimPlace, noPlaceWords, projectName, releaseClaim, uncheckedWords, type Ask } from "../pace/gate.js";
-import { answeredAt, workedLately } from "../pace/taken.js";
-import { loadLifecycle } from "../braids/lifecycle.js";
+import { answeredAt, rankOf, workedLately } from "../pace/taken.js";
+import { placeInLine, type BraidRank } from "../pace/order.js";
+import { readPace } from "../pace/state.js";
+import type { PullRequest } from "../board/github.js";
+import type { Braid } from "../braids/store.js";
+import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { logTimes } from "../braids/stale.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
@@ -177,6 +181,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       programme: programmeOf(root, number),
       started: (statusWord(w.card.status) ?? w.card.status) === "Working" || w.card.done > 0,
       finished: new Set(cards.filter((c) => c.lane === "Done").map((c) => c.id)),
+      unstarted: new Set(cards.filter((c) => c.lane !== "Done" && (statusWord(c.status) ?? c.status) !== "Working").map((c) => c.id)),
     };
     if (own || t.why === null) {
       const records = loadReviews(root);
@@ -187,9 +192,12 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       const again = had && (card?.running === true || workedLately(w.braid, id, { records, life: loadLifecycle(root), answers: answeredAt(loadRecord(root).requests, gate.now.getTime()), now: gate.now.getTime(), logged: (item) => logTimes(root, item) }, runs));
       const place = claimPlace(ask, over ? "over-places" : again ? "relaunch" : null, gate);
       if (place.kind === "none" && !over && !again) {
-        return { stdout: "", stderr: `${warning}${noPlaceWords(ask, place)}. Nothing launched.\n${backInLine(root, number, opts)}`, code: NO_PLACE_EXIT };
+        const sent = place.sentBack === true;
+        const said = sent ? `${number} goes back to the queue: more braids are at work on ${ask.provider} than it has places (${place.places}), and it is among the lowest` : noPlaceWords(ask, place);
+        return { stdout: "", stderr: `${warning}${said}. Nothing launched.\n${backInLine(root, number, opts, sent ? sentBackPlace(root, number, w.github.prs, opts.home) : undefined)}`, code: NO_PLACE_EXIT };
       }
-      warning += place.kind === "unknown" ? uncheckedWords(ask.provider, place.why) : place.kind === "none" ? `${noPlaceWords(ask, place)}; launched all the same (${over ? "--over-places" : "it had its place before"})\n` : "";
+      // A marked braid's relaunch, fix or review goes ahead without a word: it goes back at its next step.
+      warning += place.kind === "unknown" ? uncheckedWords(ask.provider, place.why) : place.kind === "none" && (place.sentBack !== true || over) ? `${noPlaceWords(ask, place)}; launched all the same (${over ? "--over-places" : "it had its place before"})\n` : "";
     }
     let b;
     try {
@@ -253,14 +261,41 @@ export async function launchCommand(root: string, args: readonly string[], opts:
 }
 
 /** Puts a braid refused for want of a place in its programme's line, as `braid wait --for pm` does; what it says of that. */
-function backInLine(root: string, number: string, opts: LaunchOptions): string {
+function backInLine(root: string, number: string, opts: LaunchOptions, at?: number): string {
   try {
     if (lineOf(root, number) === null) {
-      pmWaitCommand(root, [number, "a free place", "--for", "pm"], { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.gh === undefined ? {} : { gh: opts.gh }) });
+      pmWaitCommand(root, [number, "a free place", "--for", "pm", ...(at === undefined ? [] : ["--at", String(at)])], { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.gh === undefined ? {} : { gh: opts.gh }) });
     }
     return `${number} waits in its programme's line; its PM is told when a place is free.\n`;
   } catch (error) {
     return `${number} is in no line, so nobody is told when a place is free: launch it again later, or with --over-places when the user asked for it by name (${error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error)}).\n`;
+  }
+}
+
+/**
+ * Where a braid sent back stands in its programme's line (0135/K): behind the started braids there that the setting puts higher.
+ * Undefined, the end of the line, when the braid is in no running programme or a file can't be read.
+ */
+function sentBackPlace(root: string, number: string, prs: ReadonlyMap<string, PullRequest>, home: string | undefined): number | undefined {
+  try {
+    const plan = readPlansSync(root).map((p) => p.plan).find((p) => planRuns(p) && p.rows.some((r) => r.braid === number));
+    const rule = readPace(home).settings.goesBack;
+    const life = loadLifecycle(root);
+    const records = loadReviews(root);
+    const braids = new Map(loadKnownBraids(root).map((b) => [b.number, withStatuses(b, life, prs)]));
+    const rank = (b: Braid): BraidRank => rankOf("", b, null, records, life);
+    const started = (b: Braid): boolean => (statusWord(b.brief.status) ?? b.brief.status) === "Working" || b.strands.some((s) => (statusWord(s.brief.status) ?? s.brief.status) === "Done");
+    const self = braids.get(number);
+    if (plan === undefined || plan === null || self === undefined) {
+      return undefined;
+    }
+    const line = plan.queue.map((e) => {
+      const b = e.braid === null ? undefined : braids.get(e.braid);
+      return b !== undefined && started(b) ? rank(b) : null;
+    });
+    return placeInLine(line, rank(self), rule);
+  } catch {
+    return undefined;
   }
 }
 

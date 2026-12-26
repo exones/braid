@@ -15,7 +15,8 @@ import { closing, isQueued, isTimedWait, isWait, outcomeOf, type Request } from 
 import { childRole, type ReviewRecord } from "../braids/reviews.js";
 import { eventTimes, STALE_MS } from "../braids/stale.js";
 import type { Braid, Item } from "../braids/store.js";
-import { isWhy, QUIET_MS, type TakenPlace } from "./places.js";
+import type { BraidRank } from "./order.js";
+import { BETWEEN_MS, isWhy, QUIET_MS, type TakenPlace } from "./places.js";
 
 /** What the count reads of a project's snapshot. */
 export type PlaceSource = Pick<Good, "braids" | "github" | "t3" | "board"> & { readonly sig: Pick<Good["sig"], "lifecycle" | "closed" | "open" | "waits"> };
@@ -200,6 +201,45 @@ export function takenIn(project: string, good: PlaceSource, records: readonly Re
       const why = waitsFor(asked, c.id);
       return [{ ...place, quiet: true, ...(times.length === 0 ? {} : { since: new Date(Math.max(...times)).toISOString() }), ...(why === undefined ? {} : { why }) }];
     });
+  });
+}
+
+/** The order's facts of a braid (0135/K): `braid` with its statuses as every reader sees them. */
+export function rankOf(project: string, braid: Braid, programme: string | null, records: readonly ReviewRecord[], life: ReadonlyMap<string, Lifecycle>): BraidRank {
+  const ids = [braid.number, ...braid.strands.map((s) => `${braid.number}/${s.letter}`)];
+  const starts = ids.flatMap((id) => [...(life.get(id)?.events ?? []).flatMap((e) => (e.kind === "started" ? [Date.parse(e.at)] : [])), ...ownRecords(records, id).map((r) => Date.parse(r.at))]).filter(Number.isFinite);
+  const left = braid.strands.filter((s) => !finished(statusWord(s.brief.status) ?? s.brief.status)).length;
+  return { project, braid: braid.number, programme, ...(starts.length === 0 ? {} : { startedAt: Math.min(...starts) }), left: braid.strands.length === 0 ? 1 : left };
+}
+
+/**
+ * The braids between two strands (0135/K): a strand was done under 20 minutes ago and another is there to start, under whose id the
+ * braid keeps the place it had. Whether it had one is for the caller, which knows the count before.
+ */
+export function betweenStrands(project: string, good: PlaceSource, lines: readonly ModelLine[], now: number): { readonly project: string; readonly id: string; readonly provider: string | null }[] {
+  const word = (s: Status): Status => statusWord(s) ?? s;
+  return good.board.braids.flatMap((b) => {
+    const inLine = b.queue !== null && b.queue.outside !== true;
+    if (b.strands.length === 0 || b.lane === "Done" || b.lane === "Queued" || b.lane === "Held" || inLine || b.pause?.hold !== undefined || b.heldWith !== undefined) {
+      return [];
+    }
+    const braid = good.braids.find((x) => x.number === b.id);
+    const merged = b.strands.flatMap((c) => {
+      if (c.lane !== "Done") {
+        return [];
+      }
+      const done = (good.sig.lifecycle?.get(c.id)?.events ?? []).flatMap((e) => (e.kind === "done" ? [Date.parse(e.at)] : []));
+      return [...done, ...(c.pr?.state === "merged" && c.pr.mergedAt !== undefined ? [Date.parse(c.pr.mergedAt)] : [])];
+    });
+    if (braid === undefined || !merged.some((at) => now - at < BETWEEN_MS)) {
+      return [];
+    }
+    const open = new Map(b.strands.map((c) => [c.id, c.lane === "Done" ? "Done" : word(c.status as Status)]));
+    const next = braid.strands.find((s) => {
+      const status = open.get(`${braid.number}/${s.letter}`);
+      return status !== undefined && status !== "Working" && !finished(status as Status) && dependencyBlock(s.brief.dependencies.filter((d) => open.has(d)), (d) => open.get(d) as Status) === null;
+    });
+    return next === undefined ? [] : [{ project, id: `${braid.number}/${next.letter}`, provider: workerProvider(lines, next.brief.labels) }];
   });
 }
 
