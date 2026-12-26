@@ -1,0 +1,27 @@
+{
+  "code": "q-758l",
+  "item": "0201",
+  "kind": "decision",
+  "text": "Add a small strand so that every request gets its carrier message, not only the oldest 400?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201 (The usage figures can be trusted).\n\n**What this is about:** the trace looks for the T3 message that carried a request (a question or handover) for only the oldest 400 requests in its window. This project's record had about 800 on 2026-12-26, so the newest get none.\n- Inferred, not measured: the figures on what reacting to messages costs then miss recent request messages.\n- The window reaches back to early November because one T3 message's run has no end stored.\n- 0201/G (A trace collect takes seconds, not minutes) kept the limit, because lifting it changes stored rows. Since G the search is one pass, so the limit saves little time.\n\n**What was checked:** the review of PR #827 counted the requests. How much the figures move is not known.\n\n**The proposal:** one small strand after 0201/C (Merged strands and flow of every project). It measures the effect on a copy first, then searches every request in the window. The next collect adds the missing message rows; no format changes. New stored rows are a data case, so this is the user's to decide.\n\n**What your answer unblocks:** only that strand; 0201/C doesn't wait for it. Until then it stays leftover 2026-12-26-75vb.",
+  "options": [
+    "Add the strand",
+    "Measure first, then decide",
+    "Leave it for later"
+  ],
+  "words": "wild cookie",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T15:37:17.621Z",
+      "by": "coordinator"
+    }
+  ]
+}
