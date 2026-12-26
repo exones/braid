@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-26T12:40:37.487Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T12:41:09.405Z",
+      "by": "pm",
+      "text": "Recommendation: merge PR #821 at 9fe6eb1. Reviewed, CI green, not checked live (GitHub's failures are simulated in the tests)."
     }
   ]
 }
