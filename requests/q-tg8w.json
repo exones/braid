@@ -1,0 +1,19 @@
+{
+  "code": "q-tg8w",
+  "item": "0201",
+  "kind": "question",
+  "text": "CI of PR #839 (0201/E, Docs: The usage figures can be trusted) must finish before its one flaky Ubuntu check can run again",
+  "words": "ancient acorn",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "self",
+  "doneWhen": "time:2026-12-26T23:29:02.666Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T23:09:04.320Z",
+      "by": "coordinator"
+    }
+  ]
+}
