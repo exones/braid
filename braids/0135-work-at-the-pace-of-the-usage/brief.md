@@ -207,19 +207,19 @@ Also decided by the user, 2026-12-22: pacing is on the usage percentage alone, w
   Proof: 0135/C's verified section; at Finish, both on the user's machine at the same minute, the used percent matching T3's own usage panel.
 - [ ] The number of places follows only the forecast rule of 2026-12-25
   Proof: 0135/C's rule tests; the decision log of at least 24 hours on the user's machine beside the PM's hand log, each difference explained.
-- [ ] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
+- [x] An old reading is refreshed by braid itself, with a read-only sign-in whose token appears nowhere
   Proof: 0135/C's tests against a fake T3; the PM's live check with T3 left unused for an hour.
 - [ ] With `braid pace on` and no free place, no new story or strand starts and its braid waits in the line; reviews, fixes and running work go on; a held braid is never started
   Proof: 0135/J's verified section; the PM's live check.
 - [ ] With the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it
   Proof: 0135/K's gate and count tests, 0135/N's board tests and screenshots; at Finish, the rule changed on the user's board and Working sorted by it.
-- [ ] The skills of the PM and the coordinator say what to do when no place is free
+- [x] The skills of the PM and the coordinator say what to do when no place is free
   Proof: 0135/D's verified section and its skill diff.
-- [ ] Every start held back is in the decision log, and the board says why the line waits
+- [x] Every start held back is in the decision log, and the board says why the line waits
   Proof: 0135/J's log and board tests.
-- [ ] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
+- [x] Each window kind's threshold is one machine-wide setting, used by the pace and the pause in every project; `BRAID.md`'s `session` and `weekly` keys only seed it once, and a `BRAID.md` with them still loads
   Proof: 0135/A's threshold tests (seeded from the lowest of two projects, a later key edit ignored with its note, the pause reading the machine value over a project's own); at Finish, `braid limits` in two projects on the user's machine showing the same thresholds.
-- [ ] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
+- [x] The docs say how the speed and the forecast are measured, what waits and what never does, how the order works, how to turn the rule on and read the log, with the "What happens when" table of 2026-12-25
   Proof: 0135/E's report lists each doc checked.
 
 ## Working at the end
