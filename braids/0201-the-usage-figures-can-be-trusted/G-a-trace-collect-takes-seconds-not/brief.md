@@ -60,3 +60,9 @@ Measured on the real board on 2026-12-26, from the process list: two collects in
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/trace/messages.ts`: one streamed pass over T3's user messages finds every request's names at once (ignoring ASCII case, on the raw JSON, 5 per name from 1 minute before the request, first 400 requests); agents' messages are streamed too and keep only a label and a length.
+2. Tests: the pass against one `LIKE` search per request and name on the limits; many large messages under a small heap. Both fail on the code before.
+3. Draft PR, then a trial of `run/measure.mjs` on a copy; the measurement in a quiet moment on the coordinator's go.
