@@ -1,0 +1,21 @@
+{
+  "code": "q-j47r",
+  "item": "0135",
+  "kind": "action",
+  "text": "Live check of the final PR #834, and the notes of the places given by hand",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), its final PR #834 into `main`.\n\n**What is needed:** the live check of PR #834, beside its review, and the notes of the places given by hand since 2026-12-25 21:13Z.\n\n**What the check shows:**\n- the used percent equals the one in T3's own usage panel in the same minute\n- with the mode `on` in a temporary home: new work waits without a free place, a reviewer launch goes ahead, a held braid isn't started\n- with too many at work, exactly as many of the lowest are marked; changing the rule re-sorts Working\n\n**What was checked already:** every strand's review and CI; the measuring part passed two live checks with #808. The computer's real setting stays `shadow`.\n\n**What this unblocks:** four Completion boxes of the braid, and with them the handover of PR #834.",
+  "words": "gentle feather",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T17:36:34.749Z",
+      "by": "coordinator"
+    }
+  ]
+}
