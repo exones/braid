@@ -1,0 +1,25 @@
+{
+  "code": "q-4v47",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Build the safety net for slipping taps now, although the cause isn't proven yet?",
+  "context": "**Where:** braid, the programme \"Autonomous dev machine\", the Questions page on the phone.\n\n**What this is about:** on the phone, taps on an answer sent the option below it, four times on 2026-12-26. You agreed to a fix once the cause is known. The search is done, and the cause is not proven.\n\n**What was checked, on an imitated phone:**\n- On a still page, 198 of 198 taps sent the right answer.\n- When a row above the open card disappeared just before the tap, the answers jumped up and B was sent instead of A, in 5 of 5 tries. This is a real fault of the page, but it needs unlucky timing, so it probably doesn't explain all four.\n- Most likely the phone's browser counts the touch lower than it draws the page. Only a real phone can show that.\n\n**What would be built now:**\n- After a tap, the card shows the chosen answer in large text for 5 seconds before it goes out, with one large Take back that also works when a tap lands too low.\n- A tap is ignored when the answers have just moved by themselves.\n\n**What your answer unblocks:** the start of this small fix. A cure for the browser's offset follows only if a check on the phone confirms it.",
+  "options": [
+    "Build it now",
+    "Only after the check on the phone",
+    "Don't build it"
+  ],
+  "words": "fancy violin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:35:35.360Z",
+      "by": "pm"
+    }
+  ]
+}
