@@ -1,7 +1,6 @@
 // Programmes on the board (docs/board.md, "Programmes"): one per `pm/<slug>` plan, derived at each read from the
 // plan's front matter, the braid cards, the programme's open request, T3 and the broke clock. Pure apart from the
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
-import { waitsForSlot } from "./pace-view.js";
 import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
@@ -18,6 +17,7 @@ import type { PlanRead } from "./plans.js";
 import { kindWord } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
+import { inactiveOf } from "./questions.js";
 import { programmeSnooze, snoozedNow } from "./snoozed.js";
 
 /**
@@ -79,8 +79,6 @@ export interface Programme {
   readonly running: number;
   /** Its braids in the Queued lane (0162/D): the line the runner starts from, a sprinter's item too. */
   readonly queued: number;
-  /** Its braids with a launch waiting for a slot (0135); not counted in `queued`. Absent: none. */
-  readonly slotWaiting?: number;
   /** Its Working braids that wait on purpose (the waits badge, 0145): nothing of them runs, and they stall nothing. */
   readonly waiting: number;
   /** Its braids in the Held lane. */
@@ -150,6 +148,8 @@ export interface ProgrammeResume {
 }
 
 export interface Forward {
+  /** Not active (`inactiveOf`): it doesn't put the programme in Needs You. */
+  readonly inactive?: true;
   /** The item the request is on (`0069/B`). */
   readonly id: string;
   /** The braid's (or strand's) title, for a push body. */
@@ -316,8 +316,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
-  const slotWaiting = mine.filter(waitsForSlot).length;
-  const queued = mine.filter((c) => c.lane === "Queued" && !waitsForSlot(c)).length;
+  const queued = mine.filter((c) => c.lane === "Queued").length;
   // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
   const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.waitsOn.reason !== "hold" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
@@ -362,12 +361,27 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   // The programme snoozed, or a question of it or its braids snoozed (0183/C): the PM waits for the user on purpose, so it isn't stalled or nudged.
   const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
   const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
+  // Only an active request, by the panel's own rule (`inactiveOf`), puts the programme in Needs You and keeps the stall and its
+  // nudge off: a Not active one stays listed, and nobody can answer it usefully now.
+  const dormant = (r: Request | undefined): boolean => {
+    if (r === undefined) {
+      return false;
+    }
+    const about = r.about === undefined ? undefined : /^P\d+$/.test(r.about) ? (plan.rows.find((x) => x.row === r.about)?.braid ?? undefined) : r.about;
+    const braid = r.id === `pm/${read.slug}` ? (about?.slice(0, 4) ?? null) : r.id.slice(0, 4);
+    return inactiveOf(r, braid, braid === null ? undefined : cards.get(braid), { slug: read.slug, held: over ? null : one }, sig) !== null;
+  };
+  const open_ = openItemRequests(sig);
+  const byCode = (code: string | undefined): Request | undefined => open_.find((r) => r.code === code);
+  const askedNow = asks.find((n) => n.kind !== "look" && !dormant(requests.find((r) => r.code === n.code))) ?? null;
+  const forwarded = forwards.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
+  const theirsNow = theirs.map((f) => (dormant(byCode(f.need.code)) ? { ...f, inactive: true as const } : f));
   // An unread T3 or GitHub, or a thread of an open braid T3 wasn't asked about yet, neither starts nor stops the clock, and tells nothing of what changed.
   const failed = turnFailed(thread, pmState);
   const elsewhere = mine.some((c) => busy(c, t3)) || checking;
   // A nudged PM whose last turn failed and runs again: not yet going on, so the stall and its nudge stay as they are (zbia).
   const retrying = pmRunning && failed && sig.nudged?.(stallKey) === true && !elsewhere;
-  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : retrying ? null : !(pmRunning || elsewhere);
+  const holds = !(t3ok && ghOk) || open.some((c) => t3.unasked?.has(c.id) === true) ? null : over || held || onWait || asleep || askedNow !== null || forwarded.some((f) => f.need.kind !== "look" && f.inactive !== true) || theirsNow.some((f) => f.inactive !== true) ? false : retrying ? null : !(pmRunning || elsewhere);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line or
@@ -383,7 +397,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const long = over || held || pmSnooze !== null ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
   const t3Need = pmNeedsYou(theirs);
-  const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
+  const need = over ? null : (askedNow ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
     ? one !== null && one.words !== null
@@ -394,7 +408,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
-      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} waiting for the PM` : ""}${slotWaiting > 0 ? ` · ${slotWaiting} waiting for a slot` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
+      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} waiting for the PM` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
       : plan.next === null
         ? `${running} braid${running === 1 ? "" : "s"} running`
         : `Next: ${plan.next}`;
@@ -404,7 +418,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : pmSnooze !== null ? "snoozed" : held ? "held" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwarded.some((f) => f.need.kind !== "look" && f.inactive !== true) || theirsNow.some((f) => f.inactive !== true) ? "needs" : pmSnooze !== null ? "snoozed" : held ? "held" : "working",
     thread,
     link,
     pmState,
@@ -424,14 +438,13 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     closed,
     running,
     queued,
-    ...(slotWaiting > 0 ? { slotWaiting } : {}),
     waiting,
     onHold,
     need,
     long,
     asks: over ? [] : asks,
-    forwards,
-    requests: theirs,
+    forwards: forwarded,
+    requests: theirsNow,
     status,
     handling,
     seen: stall === null ? null : `${pmWords} · no braid running: no agent thread, no check, no PR checks pending`,

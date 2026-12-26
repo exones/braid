@@ -1,37 +1,42 @@
-// The pace's decision log (0135, decision 17): rows in the trace database's `pace_decisions` table (migration 2), written only
-// when tracing is on. Only numbers, ids, roles and labels (0132's privacy rule). A failure is counted, never thrown: the log
-// never stops a launch or a tick.
+// The pace's decision log (0135, decision 17): rows in the trace database's `pace_decisions` table (migrations 2 to 4), written only
+// when tracing is on: one per change of places, per reading asked of T3, and per first time the places stay for a reason worth
+// telling. Only numbers, ids and labels (0132's privacy rule). A failure is counted, never thrown: the log never stops a tick.
+// Rows of the slots' time (0135/A: launches, slot moves) have no `event`; `braid pace log` still prints them.
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "../trace/config.js";
 import { openTrace, readTrace, type PACE_KINDS } from "../trace/db.js";
 
-export type PaceKind = (typeof PACE_KINDS)[number];
+/** What a row is, with the kind it is stored under (the table's CHECK knows only the first version's). */
+const KIND_OF = {
+  start: "start",
+  places: "move",
+  "new-window": "reading-drop",
+  "reading-drop": "reading-drop",
+  "room-free": "move",
+  "no-reading": "unreadable",
+  asked: "unreadable",
+} as const satisfies Record<string, (typeof PACE_KINDS)[number]>;
+
+export type PaceEvent = keyof typeof KIND_OF;
 
 export interface PaceRow {
   readonly at: number;
   readonly provider: string;
-  readonly kind: PaceKind;
+  readonly event: PaceEvent;
+  /** A label: the rule's verdict, or how an asking ended. */
+  readonly why?: string | null;
   readonly window?: string | null;
-  readonly gap?: number | null;
-  readonly band?: string | null;
-  readonly slotsBefore?: number | null;
-  readonly slotsAfter?: number | null;
-  readonly inUse?: number | null;
-  readonly project?: string | null;
-  readonly braid?: string | null;
-  readonly strand?: string | null;
-  readonly role?: string | null;
-  readonly thread?: string | null;
-  /** The launch's queue stage and rank; empty in shadow, filled once launches queue (0135's later strands). */
-  readonly stage?: string | null;
-  readonly rank?: number | null;
-  readonly waitMs?: number | null;
-  /** The deciding window's share of its aim used and share of time gone, in percent (migration 3). */
-  readonly budgetUsed?: number | null;
-  readonly elapsed?: number | null;
-  /** A reading drop's used share before and after (migration 3). */
+  readonly placesBefore?: number | null;
+  readonly placesAfter?: number | null;
+  readonly taken?: number | null;
+  readonly speedLow?: number | null;
+  readonly speedHigh?: number | null;
+  readonly forecastLow?: number | null;
+  readonly forecastHigh?: number | null;
   readonly usedBefore?: number | null;
   readonly usedAfter?: number | null;
+  /** How long an asking took. */
+  readonly waitMs?: number | null;
 }
 
 /** Writes the rows when tracing is on; nothing otherwise. Returns whether tracing was on. */
@@ -52,12 +57,12 @@ export function logPace(rows: readonly PaceRow[], home: string = braidHome()): b
     const db = openTrace(config.path);
     try {
       const insert = db.prepare(
-        "INSERT INTO pace_decisions (at, provider, window, gap, band, slots_before, slots_after, in_use, kind, project, braid, strand, role, thread, stage, rank, wait_ms, budget_used, elapsed, used_before, used_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO pace_decisions (at, provider, kind, event, why, window, slots_before, slots_after, in_use, speed_low, speed_high, forecast_low, forecast_high, used_before, used_after, wait_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       );
       db.exec("BEGIN IMMEDIATE");
       try {
         for (const r of rows) {
-          insert.run(r.at, r.provider, r.window ?? null, r.gap ?? null, r.band ?? null, r.slotsBefore ?? null, r.slotsAfter ?? null, r.inUse ?? null, r.kind, r.project ?? null, r.braid ?? null, r.strand ?? null, r.role ?? null, r.thread ?? null, r.stage ?? null, r.rank ?? null, r.waitMs ?? null, r.budgetUsed ?? null, r.elapsed ?? null, r.usedBefore ?? null, r.usedAfter ?? null);
+          insert.run(r.at, r.provider, KIND_OF[r.event], r.event, r.why ?? null, r.window ?? null, r.placesBefore ?? null, r.placesAfter ?? null, r.taken ?? null, r.speedLow ?? null, r.speedHigh ?? null, r.forecastLow ?? null, r.forecastHigh ?? null, r.usedBefore ?? null, r.usedAfter ?? null, r.waitMs ?? null);
         }
         db.exec("COMMIT");
       } catch (error) {
@@ -73,62 +78,51 @@ export function logPace(rows: readonly PaceRow[], home: string = braidHome()): b
   return true;
 }
 
-export interface LoggedRow extends Required<Omit<PaceRow, "kind">> {
-  readonly kind: string;
+export interface LoggedRow {
+  readonly at: number;
+  readonly provider: string;
+  /** What the row is; an old row's kind. */
+  readonly event: string;
+  readonly why: string | null;
+  readonly window: string | null;
+  /** The places before and after; the slots in an old row. */
+  readonly placesBefore: number | null;
+  readonly placesAfter: number | null;
+  /** The places taken; the agents running in an old row. */
+  readonly taken: number | null;
+  readonly speedLow: number | null;
+  readonly speedHigh: number | null;
+  readonly forecastLow: number | null;
+  readonly forecastHigh: number | null;
+  readonly usedBefore: number | null;
+  readonly usedAfter: number | null;
+  readonly waitMs: number | null;
+  /** Of an old row: the launch's item and role. */
+  readonly braid: string | null;
+  readonly strand: string | null;
+  readonly role: string | null;
+  /** Written before the places (0135/A). */
+  readonly old: boolean;
 }
 
 /** The rows since `since` (ms), oldest first; null when tracing is off. `readOnly` (the board) neither creates nor migrates the
- * database, and reads no rows from one without them. */
+ * database, and reads no rows from one that isn't migrated yet. */
 export function readPaceLog(since: number, home: string = braidHome(), readOnly = false): LoggedRow[] | null {
   const config = traceOn(home);
   if (config === null) {
     return null;
   }
-  const db = readOnly ? readTrace(config.path, 3) : openTrace(config.path);
+  const db = readOnly ? readTrace(config.path, 4) : openTrace(config.path);
   if (db === null) {
     return [];
   }
   try {
     const rows = db
       .prepare(
-        "SELECT at, provider, window, gap, band, slots_before AS slotsBefore, slots_after AS slotsAfter, in_use AS inUse, kind, project, braid, strand, role, thread, stage, rank, wait_ms AS waitMs, budget_used AS budgetUsed, elapsed, used_before AS usedBefore, used_after AS usedAfter FROM pace_decisions WHERE at >= ? ORDER BY at, id",
+        "SELECT at, provider, COALESCE(event, kind) AS event, why, window, slots_before AS placesBefore, slots_after AS placesAfter, in_use AS taken, speed_low AS speedLow, speed_high AS speedHigh, forecast_low AS forecastLow, forecast_high AS forecastHigh, used_before AS usedBefore, used_after AS usedAfter, wait_ms AS waitMs, braid, strand, role, event IS NULL AS old FROM pace_decisions WHERE at >= ? ORDER BY at, id",
       )
-      .all(since);
-    return rows as unknown as LoggedRow[];
-  } finally {
-    db.close();
-  }
-}
-
-/**
- * The share of tokens spent in the last `hours` by threads of roles that take no slot (S11, case 12), per provider; null when
- * tracing is off or nothing was spent.
- */
-export function unslottedShare(now: number, hours = 24, home: string = braidHome()): Map<string, number> | null {
-  const config = traceOn(home);
-  if (config === null) {
-    return null;
-  }
-  // Read only: the board and `braid pace` never create or migrate the database.
-  const db = readTrace(config.path, 1);
-  if (db === null) {
-    return null;
-  }
-  try {
-    const rows = db
-      .prepare(
-        `SELECT t.provider AS provider, SUM(CASE WHEN t.role IN ('worker', 'reviewer') THEN 0 ELSE c.input + c.cache_read + c.cache_write_5m + c.cache_write_1h + c.output END) AS other,
-         SUM(c.input + c.cache_read + c.cache_write_5m + c.cache_write_1h + c.output) AS total
-         FROM calls c JOIN threads t ON t.thread = c.thread WHERE c.at >= ? AND t.provider IS NOT NULL GROUP BY t.provider`,
-      )
-      .all(now - hours * 3_600_000) as { provider: string; other: number; total: number }[];
-    const out = new Map<string, number>();
-    for (const r of rows) {
-      if (r.total > 0) {
-        out.set(r.provider, r.other / r.total);
-      }
-    }
-    return out.size === 0 ? null : out;
+      .all(since) as unknown as (Omit<LoggedRow, "old"> & { old: number })[];
+    return rows.map((r) => ({ ...r, old: r.old === 1 }));
   } finally {
     db.close();
   }
