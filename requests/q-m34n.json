@@ -1,0 +1,27 @@
+{
+  "code": "q-m34n",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Build the setting for which braid goes back to the queue first, as in the pictures?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\", braid 0135 (Work at the pace of the usage), strands 0135/K (One order over Working and Queued) and 0135/N (its page).\n\n**What this is about:** you said that which braid goes back to the queue first can be a setting. This is the plan for it. Nothing is built yet, and the pace still only measures.\n\n**The setting, \"Too many at work: who goes back first?\":**\n\n- **Started first** (the default): the braid that started last goes back first.\n- **Closest to done:** the one with the most strands left goes back first; of equals, the one that started last. A story counts as one strand.\n- **My order:** you drag in Working, on a phone with ▲ ▼. The lowest goes back first. A newly started braid joins at the bottom.\n\n**The same under each rule:**\n\n- Nothing is stopped midway. As many of the lowest as there are too many are marked \"Goes back after this step\", and go to the front of the queue then. All others go on.\n- The programme with the most places in use gives one back first.\n- Working is sorted by the rule. Working and Queued each count from 1.\n- \"Back to the queue\" by hand always works.\n\n**Pictures, desktop and phone, made-up data:** https://github.com/exones/braid/tree/177cadfbb70492c18cf3a4826b809109b07834ba/braids/0135-work-at-the-pace-of-the-usage/K-one-order-over-working-and-queued/mockups/round-3\n\n**What is stored:** three optional additions, all in braid's own pace file on each computer. They are never pushed, and old files still load.\n\n- the chosen rule\n- the mark \"goes back\" on a place in use (instead of the two fields named before)\n- your own order, once you drag\n\nThe programme's plan file stays as it is, so no older braid is locked out.\n\n**What that means for \"My order\":** it is kept on this computer only; another computer shows its own. A braid that comes back gets its old position again. If the file is lost, the order is \"started first\" again.\n\n**New on the page:** you can change the rule and the order there, on the phone too, with the same protection as the other buttons. The page still can't turn the pace on.\n\n**Size:** about 450 lines for the rules, the marks and the setting, and about 200 more for \"My order\" (estimates). Leaving \"My order\" for later saves those 200 lines now.\n\n**The changed Completion box:**\n\n- **Before:** each programme has one order over Working and Queued, kept through a take and a return, draggable in both lanes.\n- **After:** with the pace on and too many at work, exactly as many of the lowest go back after their step, and no other. Who is lowest follows the setting, and Working is sorted by it.\n\n**What falls away from the pictures you approved before:** one numbering over both lanes, and the \"Order\" list of both.\n\n**What was checked:** the coordinator read the pace's code and compared all six pictures with these rules. Nothing is tried yet.\n\n**What your answer unblocks:** building 0135/K and 0135/N, then the docs and the final PR of 0135.",
+  "options": [
+    "Build all three rules",
+    "Build two, my order later",
+    "Change something"
+  ],
+  "words": "noisy lantern",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:11:32.340Z",
+      "by": "coordinator"
+    }
+  ]
+}
