@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge #824 (0208), and 0209's place in the line; 0204/A at the next free place; 0210 is being built"
+next: "The user: merge #824 (0208); 0204/A at the next free place, then 0209/A; 0210 is being built"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -113,7 +113,7 @@ rows:
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | queued
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
-  - P103 | 0209 | braid on the phone as an app: a notification opens its question | planned
+  - P103 | 0209 | braid on the phone as an app: a notification opens its question | queued
 queue:
   - 0204 2026-12-26T11:27:37.673Z
   - 0209 2026-12-26T13:45:48.282Z
@@ -1506,3 +1506,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:31: the user, tidy-kettle-l6v2: "A. Yes, approve all of it (recommended)": the plan of 0209 (braid on the phone as an app) stands as first written, with the public certificate and answer buttons on notifications for simple two-option questions. Its coordinator stores the plan. Its place in the line is the user's; proposed: after 0205, with 0209/A (the try on the phone) beside 0204 if a place is free.
 - 2026-12-26 14:35: 0209 (braid on the phone as an app) is Planned (planning PR #828). Asked the user for its place in the line: fancy-forest-avmn, recommended right after 0204 and before 0205, since 0205 waits for 0204 and 0209/A (Try it on the phone) doesn't. 0209/A needs the user's phone for about a day and a night.
 - 2026-12-26 14:40: 0208 (A slipped tap on the phone can be taken back) is ready: PR #824 at 4cab1b31, reviewed with nothing blocking, CI green (Windows 63 minutes), not checked live on a phone; forwarded to the user (hungry-kitten-loxx). Its review found that CI skipped 3 of its own new tests without failing (fixed there); about 30 other test files have the same pattern, not checked: leftover 2026-12-26-6mk0.
+- 2026-12-26 14:46: the user, fancy-forest-avmn: "A. Right after 0204, before 0205 (recommended)": 0209 (braid on the phone as an app) is in the line at place 2. 0209/A (Try it on the phone) may run beside 0204; 0209/C and D wait for 0204 in main. The skipped-test worry (2026-12-26-6mk0), measured on #821's run: Ubuntu on Node 24 (no forced exit) and on Node 26 (forced exit) ran the same 3190 tests by name, so none is skipped today; a guard for new test files stays a leftover.
