@@ -1,0 +1,25 @@
+{
+  "code": "q-9ysf",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Which braid in Working goes back to the queue first when usage must come down?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\", 0135/K (One order over Working and Queued). It follows your answer to green-kitten-9wej: the order in Working should show which braid goes back first when usage must come down.\n\n**What happens today:** no agent is stopped in the middle of its work. When fewer agents may run, the first braid that wants to begin its next step is refused and goes back. Which one that is, is chance.\n\n**The proposal, the same in A, B and C:**\n\n- The lowest braid in Working goes back to the queue first, when its current step is finished. The ones above it go on.\n- It goes to the front of the queue. When a place is free again, the highest one gets it first.\n- A braid that waits only for you is not counted, because it uses nothing.\n- The board marks who goes next: \"goes back after this step\".\n- Working counts for itself from 1, and so does Queued.\n\n**An example:** three braids are at work, and at 14:00 only two may run. The third one finishes its step at 14:40 and goes back. The first one finishes at 14:10 and goes on with its next step.\n\n**The difference is who is lowest:**\n\n- **A, the last one started:** what began first is finished first. For an exception you press \"Back to the queue\" on another card. As far as the PM can see, nothing new is stored; the coordinator is checking that.\n- **B, you drag:** it begins in the order of A, and you can change it. This order must be stored, and an older braid can't read it, so both computers are updated first.\n- **C, the one with the most work left:** what is nearly done always goes on. The order changes by itself during the day, so it is harder to follow.\n\n**What your answer unblocks:** building 0135/K, then the docs and the final PR of 0135 (Work at the pace of the usage).",
+  "options": [
+    "The last one started",
+    "The lowest, and I can drag the order",
+    "The one with the most work left"
+  ],
+  "words": "fuzzy lemon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T10:18:05.716Z",
+      "by": "pm"
+    }
+  ]
+}
