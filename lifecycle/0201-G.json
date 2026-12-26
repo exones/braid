@@ -6,6 +6,20 @@
       "at": "2026-12-26T13:11:01.062Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/G-a-trace-collect-takes-seconds-not"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T15:35:56.455Z",
+      "head": "63a9f50ddebb95629d8a2294353f5cd078a8eeae",
+      "review": "https://github.com/exones/braid/pull/827#issuecomment-8096718296",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T15:35:57.282Z",
+      "pr": 827,
+      "merge": "4f3abcec0ad878ba73b1ffb10a06252d7ea27f42",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
