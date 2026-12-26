@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T13:21:19.628Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T13:22:09.274Z",
+      "by": "pm",
+      "text": "The PM recommends A. The step with the mockups comes first and stops for your word; the waiting times are easy to change later. Approving starts nothing before 0135, 0208 and 0204 are in main."
     }
   ]
 }
