@@ -28,6 +28,24 @@
       "at": "2026-12-26T18:21:14.767Z",
       "by": "pm",
       "text": "Recommended: A. You said yes to counting every question. Doing it showed that today's count is itself slightly wrong in two ways, so A corrects both everywhere. It recalculates figures already stored (about 580 rows); no question, answer or message text changes, and it is tried on a copy first."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T19:05:24.208Z",
+      "by": "user",
+      "text": "Look I don't get anymore why we are counting it. Question response doesn't generate work, it just unblocks some development route. Do we need it really? What I meant in the beginning is if excessive message rerouting creates more paper work than needed, not which work it unblocks"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:05:24.208Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T19:05:24.208Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
