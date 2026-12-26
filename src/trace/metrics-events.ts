@@ -256,7 +256,8 @@ export function flowTimes(ctx: Ctx): Metric {
   const until = ctx.q.until.getTime();
   const within = (iso: string | null): boolean => iso !== null && Date.parse(iso) >= since && Date.parse(iso) < until;
   const rows: MetricRow[] = [];
-  const items = ctx.q.programme === undefined ? (ctx.items ?? []) : withProgrammes(ctx.db, ctx.items ?? []);
+  const inRange = (ctx.items ?? []).filter((i) => within(i.prOpened) || within(i.merged));
+  const items = ctx.q.programme === undefined ? inRange : withProgrammes(ctx.db, inRange, ctx.items ?? []);
   const mine = items.filter((i) => (ctx.q.project === undefined || i.project === undefined || i.project === ctx.q.project) && (ctx.q.programme === undefined || i.programme === undefined || i.programme === ctx.q.programme));
   const line = (key: string, xs: readonly number[], why: string, extra = ""): void => {
     rows.push(xs.length === 0 ? { key, values: stat(xs), note: why.startsWith("no data") ? why : `no data: ${why}` } : { key, values: stat(xs), ...(extra === "" ? {} : { note: extra }) });

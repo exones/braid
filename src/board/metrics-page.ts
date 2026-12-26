@@ -166,8 +166,8 @@ export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): 
   }
   const ctx: Ctx = { db, q, by: "braid", items: facts.items, itemsNote: facts.itemsNote, now };
   const rounds = run("fix-rounds", ctx);
-  const items = q.programme === undefined ? (facts.items ?? []) : withProgrammes(db, facts.items ?? []);
-  const merged = items.filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime() && (q.programme === undefined || i.programme === undefined || i.programme === q.programme));
+  const inRange = (facts.items ?? []).filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
+  const merged = q.programme === undefined ? inRange : withProgrammes(db, inRange, facts.items ?? []).filter((i) => i.programme === undefined || i.programme === q.programme);
   return [...groups]
     .map(([key, cs]): BraidRow => {
       const effective = sum(cs.map((c) => c.effective));

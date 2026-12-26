@@ -133,8 +133,6 @@ export interface Query {
   readonly thread?: string | undefined;
   /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
   readonly braids?: readonly string[] | undefined;
-  /** Only the calls of threads of this role. */
-  readonly role?: string | undefined;
 }
 
 export interface EffectiveCall {
@@ -185,6 +183,8 @@ export function loadPrices(db: DatabaseSync): PriceRow[] {
 }
 
 let reads: Map<string, Read> | null = null;
+/** What the running `sharingReads` has worked out from an object it was handed (see `sharedOnce`). */
+let shared = new WeakMap<object, unknown>();
 /** The database's fingerprint for the running `sharingReads`, told once (the same database for the whole request). */
 let sharedFingerprint: string | null | undefined;
 /** Reads kept between requests, newest last: `fingerprint|query` to the read. Only while a `sharingReads` runs (the board's pages); the CLI and every writer read afresh. */
@@ -197,6 +197,7 @@ export function sharingReads<T>(work: () => T): T {
     return work();
   }
   reads = new Map();
+  shared = new WeakMap();
   sharedFingerprint = undefined;
   try {
     return work();
@@ -206,9 +207,20 @@ export function sharingReads<T>(work: () => T): T {
   }
 }
 
+/** `compute()` once per `sharingReads` for one `key`; outside one, every time. */
+export function sharedOnce<T>(key: object, compute: () => T): T {
+  if (reads === null) {
+    return compute();
+  }
+  if (!shared.has(key)) {
+    shared.set(key, compute());
+  }
+  return shared.get(key) as T;
+}
+
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids, q.role]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
@@ -257,10 +269,6 @@ function filterOf(q: Query): { where: string; args: (string | number)[] } {
   if (q.programme !== undefined) {
     where.push("t.programme = ?");
     args.push(q.programme);
-  }
-  if (q.role !== undefined) {
-    where.push("t.role = ?");
-    args.push(q.role);
   }
   if (q.provider !== undefined) {
     where.push("t.provider = ?");

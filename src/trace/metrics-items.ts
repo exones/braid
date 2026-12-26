@@ -2,33 +2,46 @@
 // trace tables don't hold (a strand's tier and merge), so they read an injected list of item facts (`braid stats` loads it
 // from the briefs and `braid times`'s sources); without it they say why, never a zero.
 import type { DatabaseSync } from "node:sqlite";
-import { grouping, keyOf, projectOf, readEffective, type EffectiveCall, type GroupName } from "./stats.js";
+import { grouping, keyOf, projectOf, readEffective, sharedOnce, type EffectiveCall, type GroupName } from "./stats.js";
 import { pushTo } from "./group.js";
 import { median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 
+const braidOf = (id: string): string => id.split("/")[0] ?? id;
+const unplanned = (i: ItemFact): boolean => i.programme === null && i.project !== undefined;
+
 /**
- * The items with the programme of those no plan names (`programme: null`): the one programme the item's own calls carry in its own
- * project, over all time; with none or several it stays without one. A plan's programme is never changed.
+ * For the braids of `items` that no plan names: the programmes the calls of each item carry, by `project id`, over all time. Driven
+ * from the threads, a few thousand rows, with one seek in the index on `calls (thread, at)` each: never a scan of the calls.
  */
-export function withProgrammes(db: DatabaseSync, items: readonly ItemFact[]): readonly ItemFact[] {
-  const braidOf = (id: string): string => id.split("/")[0] ?? id;
-  const unplanned = [...new Set(items.filter((i) => i.programme === null && i.project !== undefined).map((i) => braidOf(i.id)))];
-  if (unplanned.length === 0) {
-    return items;
-  }
+function programmesOfCalls(db: DatabaseSync, items: readonly ItemFact[]): Map<string, Set<string>> {
+  const braids = [...new Set(items.filter(unplanned).map((i) => braidOf(i.id)))];
   const rows = db
     .prepare(
-      `SELECT DISTINCT t.braid, t.strand, t.programme, COALESCE(t.project, c.project) AS project FROM calls c JOIN threads t ON t.thread = c.thread
-       WHERE t.programme IS NOT NULL AND t.programme <> '' AND t.braid IN (${unplanned.map(() => "?").join(", ")})`,
+      `SELECT DISTINCT t.braid, t.strand, t.programme, COALESCE(t.project, (SELECT c.project FROM calls c WHERE c.thread = t.thread AND c.project IS NOT NULL LIMIT 1)) AS project
+       FROM threads t WHERE t.braid IN (${braids.map(() => "?").join(", ")}) AND t.programme IS NOT NULL AND t.programme <> ''
+       AND EXISTS (SELECT 1 FROM calls c WHERE c.thread = t.thread)`,
     )
-    .all(...unplanned) as unknown as { braid: string; strand: string | null; programme: string; project: string | null }[];
+    .all(...braids) as unknown as { braid: string; strand: string | null; programme: string; project: string | null }[];
   const seen = new Map<string, Set<string>>();
   for (const r of rows) {
     const key = `${projectOf(r)} ${r.strand === null || r.strand === "" ? r.braid : `${r.braid}/${r.strand}`}`;
     seen.set(key, (seen.get(key) ?? new Set()).add(r.programme));
   }
+  return seen;
+}
+
+/**
+ * `items` with the programme of those no plan names (`programme: null`): the one programme the item's own calls carry in its own
+ * project; with none or several it stays without one. A plan's programme is never changed. `all` is the whole list `items` is taken
+ * from: the calls are asked about its braids once per page request, and not at all when no item of `items` needs it.
+ */
+export function withProgrammes(db: DatabaseSync, items: readonly ItemFact[], all: readonly ItemFact[] = items): readonly ItemFact[] {
+  if (!items.some(unplanned)) {
+    return items;
+  }
+  const seen = sharedOnce(all, () => programmesOfCalls(db, all));
   return items.map((i) => {
     const own = i.programme === null ? seen.get(`${i.project} ${i.id}`) : undefined;
     return own?.size === 1 ? { ...i, programme: [...own][0] as string } : i;
@@ -56,7 +69,7 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
   const spent: { item: ItemFact; effective: number }[] = [];
   const without: string[] = [];
   const several = new Set(merged.map((i) => i.project)).size > 1;
-  for (const i of ctx.q.programme === undefined ? merged : withProgrammes(ctx.db, merged)) {
+  for (const i of ctx.q.programme === undefined ? merged : withProgrammes(ctx.db, merged, ctx.items ?? merged)) {
     if (ctx.q.project !== undefined && i.project !== undefined && i.project !== ctx.q.project) {
       continue;
     }
@@ -122,6 +135,35 @@ interface ReviewThread {
   readonly effective: number;
 }
 
+/**
+ * One call of each reviewer thread with calls in the range, whatever its programme: its first, without its usage. Fix rounds count
+ * threads, so the range's calls aren't read again for them.
+ */
+function reviewerFirstCalls(db: DatabaseSync, q: Ctx["q"]): EffectiveCall[] {
+  const where = ["t.role = 'reviewer'"];
+  const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
+  if (q.project !== undefined) {
+    where.push("COALESCE(t.project, c.project) = ?");
+    args.push(q.project);
+  }
+  if (q.provider !== undefined) {
+    where.push("t.provider = ?");
+    args.push(q.provider);
+  }
+  if (q.thread !== undefined) {
+    where.push("t.thread = ?");
+    args.push(q.thread);
+  }
+  const rows = db
+    .prepare(
+      `SELECT t.thread, t.role, t.braid, t.strand, t.programme, COALESCE(t.project, c.project) AS project, c.model, c.at
+       FROM threads t JOIN calls c ON c.rowid = (SELECT f.rowid FROM calls f WHERE f.thread = t.thread AND f.at >= ? AND f.at < ? ORDER BY f.at LIMIT 1)
+       WHERE ${where.join(" AND ")}`,
+    )
+    .all(...args) as unknown as EffectiveCall[];
+  return rows.map((r) => ({ ...r, model: r.model ?? "unknown", effective: 0 }));
+}
+
 /** The reviewer threads with calls in the range, each once, with the item it reviews. */
 function reviewerThreads(ctx: Ctx): { threads: ReviewThread[]; name(group: string): GroupName } {
   const range = readEffective(ctx.db, ctx.q).calls;
@@ -130,9 +172,12 @@ function reviewerThreads(ctx: Ctx): { threads: ReviewThread[]; name(group: strin
   const items = ctx.items ?? [];
   if (programme !== undefined && items.length > 0) {
     // A review belongs to the programme of the item it reviews, as a strand's cost does; its own thread's counts only for an item with no record.
-    const known = new Map(withProgrammes(ctx.db, items).map((i) => [`${i.project} ${i.id}`, i.programme]));
-    calls = readEffective(ctx.db, { ...ctx.q, programme: undefined, role: "reviewer" }).calls.filter((c) => {
-      const of = known.get(`${projectOf(c)} ${keyOf(c, "strand")}`);
+    const all = reviewerFirstCalls(ctx.db, ctx.q);
+    const keyOfItem = (c: EffectiveCall): string => `${projectOf(c)} ${keyOf(c, "strand")}`;
+    const reviewed = new Set(all.map(keyOfItem));
+    const known = new Map(withProgrammes(ctx.db, items.filter((i) => reviewed.has(`${i.project} ${i.id}`)), items).map((i) => [`${i.project} ${i.id}`, i.programme]));
+    calls = all.filter((c) => {
+      const of = known.get(keyOfItem(c));
       return (of === undefined ? c.programme : of) === programme;
     });
   }

@@ -238,3 +238,42 @@ test("a list of pull requests cut at its limit is said", () => {
   assert.equal(facts.facts.length, 2);
   assert.deepEqual(facts.notes, ["GitHub listed only 1000 pull requests of web: older ones may be missing"]);
 });
+
+test("the page asks the calls which programme a braid no plan names is in once per view, never scanning them, and not at all when every braid is planned", () => {
+  const web = project("web", "prog-w");
+  const p = place({ web }, [
+    ["w3", "web", "0003", "A", "worker", "prog-w", 100],
+    ["r3", "web", "0003", "A", "reviewer", "prog-w", 1],
+  ]);
+  const facts = (prs: object[]) => {
+    const loaded = loadItemFacts(web, () => answer(prs as object[]), p.home);
+    return { items: loaded.facts, itemsNote: "", notes: loaded.notes };
+  };
+  const planned = facts([pr("braid/0001/A-first")]);
+  const unplanned = facts([pr("braid/0001/A-first"), pr("braid/0003/A-x")]);
+  const prepare = DatabaseSync.prototype.prepare;
+  const asked: string[] = [];
+  const plans: string[] = [];
+  DatabaseSync.prototype.prepare = function (sql: string) {
+    if (sql.includes("DISTINCT t.braid, t.strand, t.programme")) {
+      asked.push(sql);
+      const params = Array((sql.match(/\?/g) ?? []).length).fill("0003");
+      plans.push(...(prepare.call(this, `EXPLAIN QUERY PLAN ${sql}`).all(...params) as unknown as { detail: string }[]).map((r) => r.detail));
+    }
+    return prepare.call(this, sql);
+  };
+  try {
+    const lookups = (items: object, compare: boolean) => {
+      asked.length = 0;
+      const view = metricsView("prog-w", 7, p.home, NOW, { facts: items, compare });
+      return { lookups: asked.length, merged: view.braids.map((b: any) => [b.key, b.merged, b.fixRounds]).sort() };
+    };
+    const both = [["0001", 1, 1], ["0003", 1, 0]];
+    assert.deepEqual(lookups(unplanned, false), { lookups: 1, merged: both });
+    assert.deepEqual(lookups(unplanned, true), { lookups: 1, merged: both });
+    assert.equal(lookups(planned, true).lookups, 0, "every braid of the range is in a plan");
+  } finally {
+    DatabaseSync.prototype.prepare = prepare;
+  }
+  assert.ok(plans.some((d) => /calls_thread/.test(d)) && !plans.some((d) => /SCAN c\b/.test(d)), plans.join("; "));
+});
