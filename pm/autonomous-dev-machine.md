@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge #824 (0208) and #825 (0210); no new braid while over 3 places in all; then 0204/A, 0209/A"
+next: "The user: merge #824 (0208) and #825 (0210), two small questions of 0135 and 0201; then 0135's final PR"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1512,3 +1512,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 15:31: PM decision, bright-button-qevr (0201/G, A trace collect takes seconds, not minutes): measure from 15:46 for about 35 minutes, until 16:30 at the latest, without the separate noise check: three runs before and three after with their spread are what the brief asks, and the effect is about thirty times (hint from a busy computer: 337 s before, 9.9 s after, all 24,370 rows equal). The two other PMs are asked to start nothing heavy here meanwhile.
 - 2026-12-26 16:10: 0135/N (The page of one order over Working and Queued) is merged into its braid branch (PR #829), with the even-use marker. 0135's coordinator wrote its hand-off (2026-12-26T150959Z-after-N.md) and gets a fresh session; left are 0135/E (docs) and the final PR into main, which the user merges (it changes the skills).
 - 2026-12-26 16:23: 0201/G (A trace collect takes seconds, not minutes) measured (its coordinator's report; ended 16:22): first collect 306 s before, about 10 s after; the one right after it 316 s before, 8 s after (medians of three runs each); all 24,387 message rows equal, longest write lock under 0.5 s, peak memory within the limit. The quiet time is over. Next: re-check, merge into the braid branch, then 0201/C.
+- 2026-12-26 16:38: 0201/G (A trace collect takes seconds, not minutes) is merged into its braid branch; 0201's coordinator gets a fresh session (2026-12-26T153740Z-after-G.md) and starts 0201/C. Two questions went to the user, both recommended A: clever-button-wx16 (0135 may complete one sentence of the braid skill about what waits) and wild-cookie-758l (a small strand of 0201 so that every request, not only the oldest 400, gets the message that carried it; it adds stored rows).
