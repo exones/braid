@@ -24,6 +24,25 @@
       "at": "2026-12-26T01:27:47.679Z",
       "by": "pm",
       "text": "Recommended: A, merge PR #816 at 40b95ef1. CI is green and two reviews found nothing blocking; not checked live. It holds your question-first layout and the Snoozing… sign. It is your merge because one sentence in each of two skills changes."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T10:00:20.824Z",
+      "by": "user",
+      "text": "Merge #816 at 40b95ef15fdd85b5972f6348462108f7ab2f55dc, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T10:00:20.825Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T10:00:20.825Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
