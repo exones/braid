@@ -1,0 +1,21 @@
+{
+  "code": "q-entr",
+  "item": "0135",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "**Where:** 0135 (Work at the pace of the usage), programme autonomous-dev-machine.\n\n**What this is about:** 0135/N (The page of one order over Working and Queued) is merged into the braid's branch. The coordinator's context is over 140,000 tokens, so a fresh session goes on from the hand-off 2026-12-26T150959Z-after-N.md.\n\n**What was checked:** the hand-off is written and pushed; no agent runs and no PR of the braid is open.\n\n**What your answer unblocks:** 0135/E (Docs: Work at the pace of the usage), the last strand, and then the final PR into main.",
+  "words": "little mango",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T15:10:07.310Z",
+      "by": "coordinator"
+    }
+  ]
+}
