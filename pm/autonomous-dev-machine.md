@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: where does 0209 (phone app) go in the line? 0204/A at the next free place; 0208 waits for Windows CI"
+next: "The user: merge #824 (0208), and 0209's place in the line; 0204/A at the next free place; 0210 is being built"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1504,3 +1504,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 14:27: 0205 (The board has no Needs You lane) is Planned (planning PR #826) and in the line at place 2, right after 0204, by the user's word of 2026-12-25. It has no dependency in its brief that the line checks: don't give it its Go before 0135, 0208 and 0204 are in main; until then the next in the line goes first.
 - 2026-12-26 14:31: the user, tidy-kettle-l6v2: "A. Yes, approve all of it (recommended)": the plan of 0209 (braid on the phone as an app) stands as first written, with the public certificate and answer buttons on notifications for simple two-option questions. Its coordinator stores the plan. Its place in the line is the user's; proposed: after 0205, with 0209/A (the try on the phone) beside 0204 if a place is free.
 - 2026-12-26 14:35: 0209 (braid on the phone as an app) is Planned (planning PR #828). Asked the user for its place in the line: fancy-forest-avmn, recommended right after 0204 and before 0205, since 0205 waits for 0204 and 0209/A (Try it on the phone) doesn't. 0209/A needs the user's phone for about a day and a night.
+- 2026-12-26 14:40: 0208 (A slipped tap on the phone can be taken back) is ready: PR #824 at 4cab1b31, reviewed with nothing blocking, CI green (Windows 63 minutes), not checked live on a phone; forwarded to the user (hungry-kitten-loxx). Its review found that CI skipped 3 of its own new tests without failing (fixed there); about 30 other test files have the same pattern, not checked: leftover 2026-12-26-6mk0.
