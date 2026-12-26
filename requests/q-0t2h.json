@@ -1,0 +1,21 @@
+{
+  "code": "q-0t2h",
+  "item": "0201",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "**What is needed:** a fresh session for 0201 (The usage figures can be trusted), from hand-off 2026-12-26T153740Z-after-G.md. **Why:** 0201/G (A trace collect takes seconds, not minutes) is merged and this session's context is over the border. **What it unblocks:** 0201/C (Merged strands and flow of every project).",
+  "words": "wooden kitten",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T15:37:47.162Z",
+      "by": "coordinator"
+    }
+  ]
+}
