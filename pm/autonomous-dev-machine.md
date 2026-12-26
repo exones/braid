@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge #824 (0208); then 0135's final PR; main's CI on e68fa5e6 to check"
+next: main red by chance on one test: 0211 fixes it; the user merges 0208 (#824); then Go 0204 when a place is free
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1515,3 +1515,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 16:38: 0201/G (A trace collect takes seconds, not minutes) is merged into its braid branch; 0201's coordinator gets a fresh session (2026-12-26T153740Z-after-G.md) and starts 0201/C. Two questions went to the user, both recommended A: clever-button-wx16 (0135 may complete one sentence of the braid skill about what waits) and wild-cookie-758l (a small strand of 0201 so that every request, not only the oldest 400, gets the message that carried it; it adds stored rows).
 - 2026-12-26 17:25: 0210 (The Windows tests run on three machines at once) is done: the user confirmed the merge on the board, PR #825 is in main as e68fa5e6 (16:23Z); cleaned up by its sprinter. To check: main's CI on e68fa5e6, the first split run there. Main's CI on 57dea0c0 (0207) is green. The user on clever-button-wx16: "A. Yes, complete it" (0135 completes the sentence of the braid skill). On wild-cookie-758l: "I didn't get why it need messages And what the problem is now": explained and asked again as tiny-river-5s77.
 - 2026-12-26 17:46: the user, tiny-river-5s77: "A. Yes, fix it (recommended)": 0201 gets a small strand after 0201/C that looks up the message of every request, not only of the oldest 400; the effect is measured on a copy first. Takes leftover 2026-12-26-75vb.
+- 2026-12-26 17:52: `main`'s CI on e68fa5e6 (0210, run 51974808449) red on Windows: 1 test of 3190, the six gates test in `test/gate.test.ts`, 5 records instead of 6 with all six gates ended well. Inferred: two stand-ins got the same Windows process id and shared a file name; a fault of the test, not of `braid gate`. The only real failure of it in the last 22 failed runs. Decided: fast-lane fix 0211 (The six gates test names each run's record on its own), sprinter launched, ahead of the line because `main` must stay green; all jobs of the run started again.
