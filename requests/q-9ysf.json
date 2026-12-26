@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-26T10:18:05.716Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T10:20:59.906Z",
+      "by": "pm",
+      "text": "Asked again with a correction: option A stores two small fields on each computer"
     }
   ]
 }
