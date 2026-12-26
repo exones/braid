@@ -29,6 +29,24 @@
       "at": "2026-12-26T13:13:13.919Z",
       "by": "pm",
       "text": "The PM recommends A: step 1 tries the riskiest part on your own phone first, and nothing of the product is built until you have seen it. Approving starts nothing; you queue it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T13:17:08.974Z",
+      "by": "user",
+      "text": "I don't want to go super public, just for me so far"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T13:17:08.975Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T13:17:08.975Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
