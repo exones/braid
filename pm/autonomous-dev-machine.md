@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge #833 (0211) and #824 (0208); then Go 0204 when a place is free"
+next: "The user: merge #833 (0211); then Go 0204 when a place is free; 0135/P, then #834"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1522,3 +1522,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 18:38: 0135 (Work at the pace of the usage): every strand is merged, final PR #834 open at cbc1029a, review and CI running. Live check started (clean checker, artifacts 0135/live-check-834): the used percent beside T3's, waiting and going back with the pace on in a temporary home only, leftover zbjx. The PM's hand log of places since 2026-12-25 21:13Z sent, with the short-window weakness. The merge is the user's (skill files). After it: 0204/C may go on; install, then the skill news to running coordinators and PMs; zbjx answered before any `braid pace on`.
 - 2026-12-26 18:38: 0135: its rule corrects itself only while the number of places stays the same; after each change it measures from zero and may change again after 4 hours, on a night or a day alone. Leftover 2026-12-26-5ud9 (always the last 24 hours; one place more only with a full day measured) changes the approved rule (sleepy-tiger-qfi2), so it is the user's, before any `braid pace on`; ask with the results of method 3, from the check of 2026-12-27 on. With zbjx, two things to settle before the pace goes on. #834 unchanged at cbc1029a.
 - 2026-12-26 18:43: 0135: the review of #834 at cbc1029a blocks on zbjx: with the pace on and two strands of one braid open, the PM's go and the refusal follow each other in a loop. Fix strand 0135/P (A refused braid waits for a place, no go and refusal in turn) started; it finishes running work, no new place. The live check goes on at cbc1029a; its steps for zbjx go to the coordinator when it reports, then a new clean checker looks only at zbjx and a take after a refusal at the new head. Before `braid pace on` also 22oo (the board says a story or last strand goes back, it never does; words only) and 5ud9.
+- 2026-12-26 18:47: the user on hungry-kitten-loxx (from the board): merge #824. 0208 (A slipped tap on the phone can be taken back) merged at 4cab1b31 as c751be31 by its sprinter, which cleans up; not checked live on a phone. `main`'s CI on it to check. 0204's Go names its Take back. In use after the next install.
