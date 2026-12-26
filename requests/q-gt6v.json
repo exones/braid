@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T10:09:03.465Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T10:10:21.926Z",
+      "by": "pm",
+      "text": "Recommended: A, delete each file once its click is out. The answers and snoozes are already on the record, so keeping them 30 days more adds little."
     }
   ]
 }
