@@ -127,3 +127,6 @@ test("no tracked file holds a path into the user's home folder", () => {
   const hits = findHomePaths(trackedFiles(), HOME_NAMES);
   assert.deepEqual(hits, [], `write ~ for the home folder in: ${hits.map((h) => `${h.path}:${h.line}`).join(", ")}`);
 });
+
+// Broken on purpose for one CI run (0210's red proof); the next commit takes it out.
+test("0210 red proof: broken on purpose", () => assert.fail("broken on purpose"));
