@@ -6,6 +6,20 @@
       "at": "2026-12-25T14:36:00.957Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/K-one-order-over-working-and-queued"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T13:08:58.204Z",
+      "head": "ad860dbc6a9511fd667f0ac5347b62f2dc73ee5c",
+      "review": "https://github.com/exones/braid/pull/822#issuecomment-8092454879",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T13:08:58.972Z",
+      "pr": 822,
+      "merge": "34292db83f541ed546f3d9c271929cff8e28ed0c",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
