@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T10:18:06.774Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-26T10:19:29.284Z",
+      "by": "coordinator",
+      "text": "the PM asks the user the same in fuzzy-lemon-9ysf"
     }
   ]
 }
