@@ -4,39 +4,124 @@ title: "The board has no Needs You lane: what waits for you is in the Questions 
 status: Backlog
 labels: ["kind:goal", "ui"]
 dependencies: []
+related: ['0135', '0202', '0204', '0208', '0209', '0183']
 delivery: epic
 ---
-
-Outline by the PM, before planning. The coordinator that plans it checks everything here and makes the strands.
 
 ## Goal
 
 The user finds everything that waits for them in one place, the Questions panel. The lanes only say how far the work is, and an alarm goes first to the agent that can act on it.
 
+Expected size: about 2,400 lines in 60 files over five strands, tests included, mockups not counted.
+
 ## What the user wants
 
 - The user, 2026-12-25: "lately I find Needs You lane a bit useless... most of questions go via PM, so no braid is ever there. and what's shown I don't need to answer. So I always keep it closed".
 - The user, 2026-12-25: "maybe it was not such a great idea after all...".
-- The user, 2026-12-25, on wooden-guitar-yncw: "A. Remove the lane (recommended)".
+- The user, 2026-12-25, on wooden-guitar-yncw (Should the board lose its Needs You lane?): "A. Remove the lane (recommended)". What A said: the Questions panel is the one place for what waits for you, merges included; each card stays in its real lane, with a mark when you owe it an answer or something broke; an alarm goes to the coordinator or the PM first, and reaches the panel only when nobody acts on it in time, or at once when the braid has no PM.
 
-## What A said
+## How it works at the end
 
-1. The Questions panel is the one place for what waits for the user, merges included.
-2. Each card stays in its real lane, with a mark when the user owes it an answer or when something broke.
-3. An alarm (failed checks, a coordinator on another model, a long turn) goes to the coordinator or the PM first. It reaches the user's Questions panel only when nobody acts on it in time, or at once when the braid has no PM.
+1. **One place.** The Questions panel holds the questions, the merges, and the alarms nobody acted on. Its count is the only "for you" number: the header, the phone's Requests tab and the programmes show the same one.
+2. **The card stays where it is.** Working, Queued, Held, Not started or Done, with one of two marks: "waits for you" (a click opens it in the panel) or "something broke" (what, since when, who was told).
+3. **An alarm climbs.** The board tells one agent, waits, tells the next, and only then the user. It stops when the fault is gone.
 
-## To settle when planning
+### Who is told, and when
 
-- What each case that puts a card in Needs You today becomes (`docs/board.md`, the lane rules): a request, a merge, "Merge PR #N" after an acceptance, failed checks and stalls, a pause that failed or a weekly limit, a long turn, a brief that can't be read. None may get lost: each has a place in the panel, or an agent that gets it.
-- How long "in time" is for each alarm, who is told first, and what happens when that agent's thread is gone.
-- A project without a programme: the panel must be enough there too, and on the phone.
-- The "Needs You" counts in the header and on the programmes, the pushes to the phone (they are keyed on the lane), and what a finished answer does to the card.
-- Stored data: nothing old may stop loading (the lane's code name is `Waiting`).
-- The words in the skills (`braid-pm`, `braid`: limits, workflow) and the docs change too; the user merges the skills.
-- Mockups first, on a desktop and on a phone, for the user's review before anything is built.
+The times count from when the fault is first seen. The first 10 minutes are today's: a fault that short is not an alarm.
 
-## What is known
+| After | With a PM | Without a PM |
+| --- | --- | --- |
+| 10 minutes | the coordinator gets a message | the coordinator gets a message, and the row is in the panel at once |
+| 20 minutes | the PM gets a message | |
+| 40 minutes | a row in the panel, and one push | |
 
-- By design a request a PM forwards shows on the programme, and the card keeps its lane (`docs/board.md`, lane rules 2 and 3). Seen on 2026-12-25: 0135 had two requests with the user and its card was not in Needs You, while both cards in that lane were alarms.
-- About 60 files name the lane.
-- Related: 0135/K (One order over Working and Queued) changes the lanes first; 0202 (The question stands above its context) changes the panel and what puts a programme in Needs You; 0204 (Board clicks are instant and never lost) changes what a click shows; decisions D46, D124 and D0149.1.
+- An agent whose thread is gone or can't be reached is skipped at once, so the next one hears it. With nobody left, the user does.
+- A fault of the coordinator itself (its long turn, its model) starts at the PM.
+- A long turn keeps its own first hour in place of the first 10 minutes; the later steps follow after 10 and 20 minutes more.
+- For a stall without a PM, the row comes 10 minutes after the coordinator's message, as today: that message usually ends it.
+- Each agent gets one message per fault. A held, paused or snoozed braid raises what it raises today, nothing more.
+
+### What each case of today's lane becomes
+
+| Today in Needs You | Becomes |
+| --- | --- |
+| A question, plan, action or handover to the user; one the PM forwarded or that came to the user by its time | A question in the panel, as today |
+| An agent waits in T3 for an answer or a permission | A row in the panel at once: only the user can give it. Normally the board has made it a question already |
+| "Merge PR #N" after an acceptance, with no open request | Without a PM: a merge row at once. With a PM: the PM is told, and the row comes after 60 minutes, as for a handover |
+| Failed checks with nobody on them; a stall; a resume that is overdue; a wait that is broken | An alarm that climbs |
+| A brief that can't be read | An alarm that climbs; the card keeps its last known lane |
+| A long turn | An alarm that climbs. The agent told can say it is fine with `braid long` |
+| A usage pause that failed or missed someone | An alarm that climbs; its first message is the one sent today |
+| A weekly limit | One row per provider in the panel at once, not one per braid: only the user can move roles. The cards are in Held |
+| The PM itself is silent or on a long turn | A row in the panel at once: nobody else can be told |
+
+A coordinator on another model isn't in the lane today, only a line on the card (`coordinatorWarning`, `src/board/model.ts`). A named it as an alarm, so it becomes one: the PM is told, then the user.
+
+## What the user can try after each strand
+
+| Strand | What to try |
+| --- | --- |
+| 0205/A (Mockups) | Pictures and a page to click, desktop and phone. The work stops here for the user's word |
+| 0205/B (An alarm goes first to the agent) | Nothing new to click; the card says who was told and when |
+| 0205/C (What nobody acted on comes to the panel) | The demo board: alarms as rows in the panel, "Leave it", and what the pushes say |
+| 0205/D (The lane is gone) | The demo board without the lane, desktop and phone |
+| 0205/E (Docs) | Reading only |
+
+All of it reaches `main` together, with the final PR.
+
+## Already decided
+
+By the user: the lane goes, and what A said (above).
+
+Proposed with this plan and settled by its approval (the answer goes in the log):
+
+- **The times** in the table: 10, 20 and 40 minutes, and 60 for a merge.
+- **"Leave it"** on an alarm's row takes it out of the panel and the count until that fault ends. A new fault shows again.
+- **Stored data.** An alarm is worked out at each read, never written to the public record. `.braid/broke.json` on this computer gets new keys: who was told when, and what was left. Old files stay readable, and nothing is migrated.
+- **What goes to the phone.** Fewer pushes: a long turn and a failed pause go to an agent first. New ones: failed checks, a stall, a broken wait or an unreadable brief that nobody acted on, and a merge row. The title says what it is ("0123: Merge PR #45", "0123: Checks failed") instead of "Needs You". Where a push goes and how it is sent stay the same.
+
+Checked facts (`main` at 57dea0c0, and 0135's braid branch at 9cdb55a2):
+
+- "Merge PR #N" with no request, failed checks and an unreadable brief are only on the card today: not in the panel, no push, and no agent is told. A stall is never pushed.
+- The lane's code name is `Waiting`. Lanes are worked out at each read; no brief and no record stores one. It is in the keys of `.braid/notified.json` and of the browser's `braid-lanes`.
+- `src/pace/taken.ts` (`onlyTheUser`) and the programme's slots (`runs`, `src/board/programme.ts`) read the lane. A PR that waits only for the user must go on giving its place back.
+- The skill files that name the lane: `braid` (limits, workflow) and `braid-pm` (SKILL, plan-format).
+
+Other braids:
+
+- Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`): its order over Working and Queued and its new page change the same lanes. This starts once 0135 is in `main`.
+- Related to 0204 (Board clicks are instant and never lost, on `braid/0204-board-clicks-are-instant-and-never-lost`): merges first. Answers from the panel go through its outgoing list; this adds nothing to that list.
+- Related to 0208 (A slipped tap on the phone can be taken back, PR #824): merges first; the panel's cards keep it.
+- Related to 0202 (On the board the question stands above its context) and 0183 (Not active and snoozed questions), both in `main`: the panel's cards and groups this builds on.
+- Related to 0209 (braid on the phone as an app, planned at the same time); the border both coordinators agreed on 2026-12-26:
+  - This braid decides what counts as waiting for the user, who hears of an alarm first, when it reaches the user and so when a push goes out (`pushesOf`, `src/notify/message.ts`), and where the board shows it.
+  - 0209 decides the phone's layout, and how a push reaches the phone, looks and opens.
+  - What this adds to the panel that isn't a question has a lasting name, so 0209/B (The board over https) can give it an address.
+  - 0209/A, B and C don't wait for this. 0209/D (The app on the phone) is best after it. Until then this only takes the Needs You tab out of today's phone view. If 0209/D comes first, this takes the tab out of the new layout.
+- 0206 (an old plan is checked before it starts) keeps the inbox ideas 2026-12-25-rci2 and 2026-12-25-2ycf.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+## Out of scope
+
+- A new phone layout, a new way to send pushes (0209).
+- What makes something a fault: the board's rules for failed checks, stalls and long turns stay.
+- Alarms the board repairs by itself.
+
+## Completion
+
+- [ ] The board has no Needs You lane, on a desktop and a phone, and every card is in its real lane
+  Proof: 0205/D's lane tests and pictures beside the approved mockups; the PM's live check after the install.
+- [ ] No case of the table above is lost: each ends as a row in the panel or as a message to an agent
+  Proof: 0205/D's test with one item per row of the table; it fails when a case has neither.
+- [ ] An alarm reaches the user only after the agents had their time, or at once when there is nobody to tell
+  Proof: 0205/B's and 0205/C's clock tests; in the live check, the messages and times of the real alarms since the install.
+- [ ] The header, the phone's tab, the programmes and the panel show the same count
+  Proof: 0205/D's test over one set of data; the live check compares them on the real board.
+- [ ] After the update nothing is pushed or sent a second time, and old state files load
+  Proof: tests that start from files written by today's `main`.
+- [ ] Docs from BRAID.md `docs` and the skills' words are true as a whole
+  Proof: 0205/E's list in its report.md.
