@@ -492,8 +492,9 @@ export interface StatRow {
   readonly effective: number;
   /** Share of the range's total effective usage, 0 to 1. */
   readonly share: number;
-  /** With a window filter (`braid stats --window`): the effective usage of the calls that count toward that window. */
+  /** With `braid stats --window`: the effective usage of the calls that count toward the weekly window, and its points of the allowance. */
   readonly counted?: number;
+  readonly points?: number;
 }
 
 export interface Stats {
@@ -507,25 +508,33 @@ export interface Stats {
   readonly untagged: Untagged;
   /** Runs of agents on another computer in the range, not in any figure. */
   readonly remote?: number;
-  /** With a window filter: the effective usage of the calls that count toward it, in total. */
+  /** With `--window`: the usage that counts toward it in total, its points, and how much of it no points could be shared out to. */
   readonly counted?: number;
+  readonly points?: number;
+  readonly unshared?: number;
 }
 
-/** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
-export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
+/** Effective usage grouped by one dimension: days in date order, everything else heaviest first. `part` gives a call's part of the weekly allowance (`partOf`), null when it doesn't count. */
+export function computeStats(db: DatabaseSync, by: By, q: Query, part?: (c: EffectiveCall) => { readonly points: number; readonly unshared: number } | null): Stats {
   const read = readEffective(db, q);
   const group = grouping(by, read.calls);
-  const groups = new Map<string, { calls: number; effective: number; counted: number; title?: string | null }>();
+  const groups = new Map<string, { calls: number; effective: number; counted: number; points: number; title?: string | null }>();
   let effective = 0;
   let counted = 0;
+  let points = 0;
+  let unshared = 0;
   for (const c of read.calls) {
     const key = group.of(c);
-    const g = groups.get(key) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { title: c.title } : {}) };
+    const g = groups.get(key) ?? { calls: 0, effective: 0, counted: 0, points: 0, ...(by === "thread" ? { title: c.title } : {}) };
     g.calls += 1;
     g.effective += c.effective;
-    if (counts?.(c) === true) {
+    const mine = part?.(c) ?? null;
+    if (mine !== null) {
       g.counted += c.effective;
+      g.points += mine.points;
       counted += c.effective;
+      points += mine.points;
+      unshared += mine.unshared;
     }
     groups.set(key, g);
     effective += c.effective;
@@ -533,10 +542,10 @@ export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: Ef
   const labels = by === "thread" ? threadLabels([...groups].map(([id, g]) => ({ id, title: g.title ?? null }))) : null;
   const rows = [...groups].map(([id, g]): StatRow => {
     const { key, label, project } = group.name(id);
-    return { key, ...(label === undefined ? {} : { label }), ...(project === undefined ? {} : { project }), calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) };
+    return { key, ...(label === undefined ? {} : { label }), ...(project === undefined ? {} : { project }), calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(part === undefined ? {} : { counted: g.counted, points: g.points }) };
   });
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || (a.label ?? a.key).localeCompare(b.label ?? b.key));
-  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), remote: remoteRuns(db, q), ...(counts === undefined ? {} : { counted }) };
+  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), remote: remoteRuns(db, q), ...(part === undefined ? {} : { counted, points, unshared }) };
 }
 
 export interface DayByRole {

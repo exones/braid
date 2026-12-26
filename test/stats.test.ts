@@ -86,16 +86,16 @@ test("a database with two price rows sums calls on both sides of the date, and a
     { id: "2", at: "2026-12-04", model: "claude-opus-5-5", thread: "t-w1", input: 300, output: 30 },
     { id: "3", at: "2026-12-04", model: "mystery-1", thread: "t-w1", input: 100 },
     { id: "4", at: "2026-12-04", model: "claude-opus-5-5", thread: "t-w1" }, // no tokens: counts as a call, not as unpriced
-  ], [{ model: "claude-opus-*", since: "2026-12-03", input: 3, cache_read: 0.3, cache_write_5m: 3.75, cache_write_1h: 6, output: 15, reasoning: 0 }]);
+  ], [{ model: "claude-opus-5-5", since: "2026-12-03", input: 3, cache_read: 0.3, cache_write_5m: 3.75, cache_write_1h: 6, output: 15, reasoning: 0 }]);
   try {
     const s = stats.computeStats(f.db, "model", q);
     const opus = s.rows.find((r) => r.key === "claude-opus-5-5");
-    // Seed (opus 5/3 input, output 5x): 300*5/3 + 30*25/3 = 500 + 250 = 750 on 12-01. From 12-03 the new row: 300*3 + 30*15 = 1350.
-    assert.ok(Math.abs((opus?.effective ?? 0) - 2100) < 1e-6, String(opus?.effective));
+    // Seed (Opus 5.5: input 2, output 10): 300*2 + 30*10 = 900 on 12-01. From 12-03 the new row: 300*3 + 30*15 = 1350.
+    assert.ok(Math.abs((opus?.effective ?? 0) - 2250) < 1e-6, String(opus?.effective));
     assert.equal(opus?.calls, 3);
     assert.deepEqual(s.unpriced, [{ model: "mystery-1", calls: 1 }]);
     // The unpriced call is counted at the default (input 1): 100.
-    assert.ok(Math.abs(s.effective - 2200) < 1e-6);
+    assert.ok(Math.abs(s.effective - 2350) < 1e-6);
     assert.ok(SEED_PRICES.length >= 4);
   } finally {
     f.db.close();

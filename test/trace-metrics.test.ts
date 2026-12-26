@@ -63,18 +63,18 @@ test("coordination ratio and cache hit rate on hand-computed usage; a T3 turn ro
     { thread: "co", input: 3000 },
     { thread: "w", input: 1000 },
     { thread: "w2", input: 1000 },
-    { thread: "w", cr: 8000 }, // effective 800
+    { thread: "w", cr: 8000 }, // effective 400
     { thread: "w", input: 777_000, gran: "turn" }, // a per-turn total: in the ratio, not in the cache rate
   ]);
-  // Workers: 1000 + 1000 + 800 + 777000 (the turn row counts as usage); PM + coordinators: 5000.
-  assert.equal(row(run("coordination", ctxOf(db)), "all").values["ratio"], 5000 / 779_800);
+  // Workers: 1000 + 1000 + 400 + 777000 (the turn row counts as usage); PM + coordinators: 5000.
+  assert.equal(row(run("coordination", ctxOf(db)), "all").values["ratio"], 5000 / 779_400);
   const cache = run("cache", ctxOf(db));
   // 8000 read over 2000 + 3000 + 1000 + 1000 + 8000 uncached and cached input of the five per-call rows.
   assert.equal(row(cache, "all").values["rate"], 8000 / 15_000);
   assert.equal(row(cache, "all").values["calls"], 5);
   // --by braid: a group with no worker usage has no ratio, not an infinite or zero one.
   const byBraid = run("coordination", ctxOf(db, { by: "braid" }));
-  assert.equal(row(byBraid, "0001").values["ratio"], 3000 / 779_800);
+  assert.equal(row(byBraid, "0001").values["ratio"], 3000 / 779_400);
   assert.equal(row(byBraid, "none").values["ratio"], null);
   assert.ok(row(byBraid, "none").note?.includes("no work usage"));
 });

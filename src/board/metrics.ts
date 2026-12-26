@@ -7,7 +7,7 @@ import { braidHome } from "../notify/config.js";
 import { laterPeriod } from "../commands/stats-compare.js";
 import { readBaselines, type Baseline } from "../trace/baselines.js";
 import { compare, type Comparison } from "../trace/compare.js";
-import { calibrateAllKept } from "../trace/calibrate.js";
+import { weeklyAllowanceKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
 import { dataFingerprint } from "../trace/fingerprint.js";
 import { computeStats, dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, untaggedUsage, type MetricsView, type Query } from "../trace/stats.js";
@@ -123,15 +123,15 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
 
 let warmedFor: string | null = null;
 let startedWarm = false;
-/** How many times the warm tick read the calibration and the range (the tests count them). */
+/** How many times the warm tick read the weekly allowance and the range (the tests count them). */
 export const warmReads = { count: 0 };
 /** The key of the request the page makes first: `/api/metrics?days=7`. */
 const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
 const ANSWER_REFRESH_MS = 10_000;
 
-/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) while the page is in use (a request in the last 5 minutes), when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
+/** Reads what every Metrics request needs and keeps (the weekly allowance, and the default view's 7-day range of calls) while the page is in use (a request in the last 5 minutes), when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
 export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
-  // The first tick after the board starts reads the calibration and the default range once, as before anyone asks. After that nothing is read while nobody has asked for a page in the last 5 minutes: the next request pays for it.
+  // The first tick after the board starts reads the weekly allowance and the default range once, as before anyone asks. After that nothing is read while nobody has asked for a page in the last 5 minutes: the next request pays for it.
   const inUse = now.getTime() - usedAt < IN_USE_MS;
   if (!inUse && startedWarm) {
     return;
@@ -145,7 +145,7 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
       }
       warmReads.count += 1;
       sharingReads(() => {
-        calibrateAllKept(db);
+        weeklyAllowanceKept(db);
         const { since, until } = rangeOf(7, now);
         const programme = programmesIn(db)[0];
         readEffective(db, { since, until, programme });

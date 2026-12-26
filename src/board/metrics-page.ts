@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { k } from "../commands/stats-format.js";
 import { cell } from "../commands/stats-metrics.js";
-import { calibrateAllKept, claudeWeekly, countsFor } from "../trace/calibrate.js";
+import { ofAllowance, pointsText, shareOf, weeklyAllowanceKept } from "../trace/calibrate.js";
 import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
 import { withProgrammes } from "../trace/metrics-items.js";
@@ -62,7 +62,6 @@ export interface Drill {
 export { itemFacts, type Facts } from "./item-facts.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
-const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
 const run = (name: string, ctx: Ctx): Metric => (METRICS.find((m) => m.name === name) as { run: (c: Ctx) => Metric }).run(ctx);
 
 /** One figure of a metric's row as `braid stats` prints it; null with the reason when the metric or the figure has no data. */
@@ -81,16 +80,16 @@ function figure(m: Metric, key: string, col: string): { text: string } | { why: 
 
 /** The five tiles of the Overview for a range, from the same metric functions `braid stats --metric` runs. */
 export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, prev: Query | null): Tile[] {
-  const cal = claudeWeekly(calibrateAllKept(db));
+  const weekly = weeklyAllowanceKept(db);
   const build = (range: Query): { id: string; label: string; value: string; detail: string; note: string | null }[] => {
     const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, itemNotes: facts.notes, now };
     const calls = readEffective(db, range).calls;
     const total = sum(calls.map((c) => c.effective));
-    const counted = cal === null ? 0 : sum(calls.filter((c) => countsFor(cal.provider, cal.window, c.model)).map((c) => c.effective));
-    const factor = cal?.factor ?? null;
-    // A share of the Claude window only for calls that count toward it: another provider's usage is no 0.00% of it.
-    const share = factor !== null && cal !== null && counted > 0 ? counted * factor : null;
-    const noShare = share !== null ? " · % of the Claude weekly window" : factor !== null ? " · no call counts toward the Claude weekly window" : " · no share of the weekly window yet";
+    const share = weekly === null ? null : shareOf(weekly, calls, range);
+    // Points only for calls that count toward the Claude window and could be shared out: anything else is no 0 points of it.
+    const inPoints = share !== null && share.points > 0;
+    const notShared = share === null ? "" : `${share.unshared > 0 ? ` · ${k(share.unshared)} of it not shared out` : ""}${share.unseen > 0 ? ` · ${pointsText(share.unseen)} points gained with no usage seen on this computer` : ""}`;
+    const usageDetail = share !== null && inPoints ? `${ofAllowance(share.windows)} · ${k(total)} effective${notShared}` : `${k(total)} effective · ${share !== null && share.counted === 0 ? "no call counts toward the Claude weekly window" : `no points of the weekly allowance to share out${notShared}`}`;
     const burn = run("burn", ctx);
     const pace = burn.note === null ? burn.rows.find((r) => /^claude/i.test(r.key)) : undefined;
     const elapsed = pace?.values["elapsed"] ?? null;
@@ -107,7 +106,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
-      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null ? `${pct(share)}%` : k(total), detail: `${k(total)} effective${noShare}${paceText}`, note: null },
+      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : share !== null && inPoints ? `${pointsText(share.points)} points` : k(total), detail: `${usageDetail}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", ratio, "all", "ratio", `PM + coordinators per unit of all other work${unknown > 0 ? ` · ${k(unknown)} of unknown role on neither side` : ""}`),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),

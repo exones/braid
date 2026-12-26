@@ -9,7 +9,7 @@
 //     beyond the baseline's own spread (its max minus min) and beyond THRESHOLD of the baseline's median; the direction says which;
 //   - anything else is "can't decide": the change is inside the day-to-day noise.
 import type { DatabaseSync } from "node:sqlite";
-import { calibrateAll, claudeWeekly, countsFor } from "./calibrate.js";
+import { pointsText, shareOf, weeklyAllowance, type Allowance } from "./calibrate.js";
 import { pushTo } from "./group.js";
 import type { Baseline } from "./baselines.js";
 import { coordinationOf, isCold, median, type ItemFact } from "./metrics.js";
@@ -21,7 +21,7 @@ export const MIN_DAYS = 5;
 export const THRESHOLD = 0.05;
 
 export type Verdict = "better" | "worse" | "can't decide";
-export type Unit = "pct" | "usage" | "ratio" | "share";
+export type Unit = "points" | "usage" | "ratio" | "share";
 
 export interface Side {
   readonly n: number;
@@ -68,8 +68,8 @@ export interface Comparison {
   readonly unlike: readonly string[];
   /** Things to know that do not stop a verdict (weekday mix, overlap, days with no calls). */
   readonly caveats: readonly string[];
-  /** What the usage figures are: the share of the weekly window (calibrated) or effective usage. */
-  readonly usageUnit: "% of the weekly window" | "effective usage";
+  /** What usage per day is in: points of the weekly allowance when both periods have some, else effective usage. */
+  readonly usageUnit: "points of the weekly allowance" | "effective usage";
   readonly metrics: readonly MetricVerdict[];
 }
 
@@ -115,9 +115,8 @@ interface Series {
   readonly note: string | null;
 }
 
-/** The daily series of every metric for one period; `scale` turns effective usage into the share of the weekly window (1 when not calibrated). */
-function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null, itemsNote: string, counted: (c: EffectiveCall) => boolean, scale: number): Map<string, Series> {
-  const calls = readEffective(db, q).calls;
+/** The daily series of every metric for one period; with `weekly`, usage per day is in points of the weekly allowance (a day whose usage could not be shared out has no figure). */
+function seriesFor(db: DatabaseSync, q: Query, calls: readonly EffectiveCall[], items: readonly ItemFact[] | null, itemsNote: string, weekly: Allowance | null): Map<string, Series> {
   const byDay = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
     const key = localDay(c.at);
@@ -126,7 +125,9 @@ function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null
   const out = new Map<string, Map<string, number | null>>(SPECS.map((s) => [s.id, new Map()]));
   const notes = new Map<string, string | null>();
   for (const [day, cs] of byDay) {
-    out.get("usage")?.set(day, sum(cs.filter(counted).map((c) => c.effective)) * scale);
+    const share = weekly === null ? null : shareOf(weekly, cs, q);
+    const usage = share === null ? sum(cs.map((c) => c.effective)) : share.points === 0 && share.unshared > 0 ? null : share.points;
+    out.get("usage")?.set(day, usage);
     out.get("coordination")?.set(day, coordinationOf(cs).ratio);
     // The call metrics read per-call rows only: a T3 per-turn total carries no gap, context or per-kind tokens.
     const per = cs.filter((c) => c.granularity === "call");
@@ -143,7 +144,7 @@ function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null
     const perDay = new Map<string, number[]>();
     for (const s of spent) {
       const day = localDay(Date.parse(s.item.merged as string));
-      pushTo(perDay, day, s.effective * scale);
+      pushTo(perDay, day, s.effective);
     }
     for (const [day, xs] of perDay) {
       out.get("strand")?.set(day, sum(xs) / xs.length);
@@ -222,16 +223,24 @@ export function compare(input: CompareInput): Comparison {
   if (bSince.getTime() < input.until.getTime() && input.since.getTime() < bUntil.getTime()) {
     caveats.push("the later period overlaps the baseline's: the same days are on both sides");
   }
-  const cal = claudeWeekly(calibrateAll(db));
-  const factor = cal?.factor ?? null;
-  const counted = (c: EffectiveCall): boolean => cal === null || factor === null || countsFor(cal.provider, cal.window, c.model);
-  const scale = factor ?? 1;
-  const mk = (since: Date, until: Date, p: Period): { days: string[]; series: Map<string, Series> } => {
-    const days = daysOf(since, until);
-    return { days, series: seriesFor(db, { since, until, programme: p.programme ?? undefined, project: p.project ?? undefined }, input.items, input.itemsNote, counted, scale) };
+  const read = (since: Date, until: Date, p: Period): { q: Query; calls: EffectiveCall[] } => {
+    const q = { since, until, programme: p.programme ?? undefined, project: p.project ?? undefined };
+    return { q, calls: readEffective(db, q).calls };
   };
-  const b = mk(bSince, bUntil, before);
-  const a = mk(input.since, input.until, after);
+  const old = read(bSince, bUntil, before);
+  const now = read(input.since, input.until, after);
+  // Points only when both periods have some: a side in effective units would not be like for like.
+  const allowance = weeklyAllowance(db);
+  const shares = allowance === null ? [] : [old, now].map((r) => shareOf(allowance, r.calls, r.q));
+  const weekly = shares.length > 0 && shares.every((s) => s.points > 0) ? allowance : null;
+  shares.forEach((s, i) => {
+    if (weekly !== null && (s.unshared > 0 || s.unseen > 0)) {
+      caveats.push(`${i === 0 ? "the baseline" : "the later period"}'s points leave out ${[...(s.unshared > 0 ? [`${((100 * s.unshared) / s.counted).toFixed(1)}% of its usage, which could not be shared out`] : []), ...(s.unseen > 0 ? [`${pointsText(s.unseen)} points gained with no usage seen`] : [])].join(" and ")}`);
+    }
+  });
+  const mk = (since: Date, until: Date, r: { q: Query; calls: EffectiveCall[] }): { days: string[]; series: Map<string, Series> } => ({ days: daysOf(since, until), series: seriesFor(db, r.q, r.calls, input.items, input.itemsNote, weekly) });
+  const b = mk(bSince, bUntil, old);
+  const a = mk(input.since, input.until, now);
   const metrics = SPECS.map((spec): MetricVerdict => {
     const bs = b.series.get(spec.id) as Series;
     const as = a.series.get(spec.id) as Series;
@@ -239,11 +248,11 @@ export function compare(input: CompareInput): Comparison {
     const sa = sideOf(a.days, as.values);
     const note = bs.note ?? as.note;
     const v = note !== null && unlike.length === 0 ? { verdict: "can't decide" as const, why: `no data: ${note}`, noise: null, threshold: null, ratio: null } : verdictOf(spec, sb, sa, unlike);
-    return { id: spec.id, label: spec.id === "usage" && factor !== null ? "Effective usage per day (% of the weekly window)" : spec.label, unit: spec.id === "usage" || spec.id === "strand" ? (factor !== null ? "pct" : "usage") : spec.unit, lowerIsBetter: spec.lowerIsBetter, before: sb, after: sa, note, ...v };
+    return { id: spec.id, label: spec.id === "usage" && weekly !== null ? "Usage per day (points of the weekly allowance)" : spec.label, unit: spec.id === "usage" && weekly !== null ? "points" : spec.unit, lowerIsBetter: spec.lowerIsBetter, before: sb, after: sa, note, ...v };
   });
   const empty = metrics.every((m) => m.before.n === 0);
   if (empty) {
     caveats.push("the baseline's days have no calls in the database (never traced, or pruned by retention)");
   }
-  return { baseline: baseline.name, before, after, unlike, caveats, usageUnit: factor !== null ? "% of the weekly window" : "effective usage", metrics };
+  return { baseline: baseline.name, before, after, unlike, caveats, usageUnit: weekly !== null ? "points of the weekly allowance" : "effective usage", metrics };
 }

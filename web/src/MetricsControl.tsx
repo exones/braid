@@ -21,7 +21,7 @@ export function figure(v: number | null, unit: Metric["unit"]): string {
   if (v === null) {
     return "-";
   }
-  return unit === "pct" ? `${v >= 10 ? v.toFixed(1) : v.toFixed(2)}%` : unit === "usage" ? fmt(v) : unit === "ratio" ? `${v.toFixed(2)}x` : `${(v * 100).toFixed(1)}%`;
+  return unit === "points" ? `${v >= 10 ? v.toFixed(1) : v.toFixed(2)} pt` : unit === "usage" ? fmt(v) : unit === "ratio" ? `${v.toFixed(2)}x` : `${(v * 100).toFixed(1)}%`;
 }
 
 const mark = (v: Metric["verdict"]): string => (v === "better" ? "✓ better" : v === "worse" ? "✗ worse" : "≈ can’t decide");
@@ -140,7 +140,7 @@ export function ControlTab({ route, tick }: { route: MetricsRoute; tick: Tick })
           <div className="card">
             <Rows c={c} />
             <p className="note">
-              Each row: the daily range (min to max) before and after, with the median, on its own scale. The verdict compares the change with the day-to-day noise: “better” or “worse” only when the ranges don’t overlap and the median moves beyond the baseline’s own spread and by more than 5%, with at least 5 days with a figure on each side; otherwise “can’t decide” (braid-experimenter rules). Usage is {c.usageUnit} (one factor, the current window’s, for both periods: the verdicts don’t depend on it). The same numbers: <code>braid stats compare "{c.baseline}"</code>.
+              Each row: the daily range (min to max) before and after, with the median, on its own scale. The verdict compares the change with the day-to-day noise: “better” or “worse” only when the ranges don’t overlap and the median moves beyond the baseline’s own spread and by more than 5%, with at least 5 days with a figure on each side; otherwise “can’t decide” (braid-experimenter rules). Usage per day is in {c.usageUnit}{c.usageUnit === "effective usage" ? "" : " (a point can cost more usage in one window than in another)"}, usage per merged strand in effective usage. The same numbers: <code>braid stats compare "{c.baseline}"</code>.
             </p>
           </div>
           <Detail c={c} />

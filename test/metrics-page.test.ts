@@ -243,15 +243,16 @@ test("close trace markers put their labels in rows of their own", () => {
   assert.deepEqual(markerRows([at(900, "handover"), at(960, "launch", true)]), [0, 1], "a label near the right edge runs leftwards");
 });
 
-test("the usage tile gives a share of the Claude window only for calls that count toward it: another provider's reads as its total", () => {
+test("the usage tile gives points of the Claude window only for calls that count toward it: another provider's reads as its total", () => {
   const f = fixture("tile-provider");
   const db = openTrace(f.path);
-  db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', 10, ?)").run(T0 + 2 * 3_600_000, T0 + 5 * 86_400_000);
+  db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', ?, ?), (?, 'claude', 'seven_day', ?, ?)").run(T0 - MIN, 10, T0 + 5 * 86_400_000, T0 + 2 * 3_600_000, 14, T0 + 5 * 86_400_000);
   db.close();
   const usage = (provider?: string) => page.metricsView("prog-a", 7, f.home, NOW, { facts: FACTS, ...(provider === undefined ? {} : { provider }) }).tiles.find((t: { id: string }) => t.id === "usage") as { value: string; detail: string };
-  assert.match(usage().value, /%$/, "the Claude calls are a share of the window");
+  assert.equal(usage().value, "4.00 points", "the Claude calls took what the window gained");
+  assert.match(usage().detail, /^of the weekly allowance · /);
   const cursor = usage("cursor");
-  assert.doesNotMatch(cursor.value, /%/);
+  assert.doesNotMatch(cursor.value, /point/);
   assert.notEqual(cursor.value, "-");
   assert.match(cursor.detail, /no call counts toward the Claude weekly window/);
 });

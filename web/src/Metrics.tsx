@@ -148,7 +148,7 @@ function Overview({ view }: { view: MetricsPageView }) {
           </>
         )}
         <p className="note">
-          Stacked by role, per day, in effective usage: tokens weighted by each model’s price ratios (Sonnet uncached input = 1). The first tile gives the same range as a share of the Claude weekly window. Markers above the bars are your own (<code>braid trace mark "…"</code>) and pauses, resumes and holds.
+          Stacked by role, per day, in effective usage: tokens weighted by each model’s price ratios (Sonnet uncached input = 1). The first tile gives the same range in points of the Claude weekly allowance. Markers above the bars are your own (<code>braid trace mark "…"</code>) and pauses, resumes and holds.
         </p>
         {view.untagged.of > 0 && (
           <p role="note" className="note" data-untagged>

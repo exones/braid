@@ -53,6 +53,13 @@ Expected size: about 450 lines in 9 files, half of it tests.
 - Nothing in the repository, the PR or a request names another project, its client, its programmes, a local path or a host: "another project", "programme X".
 - **The real trace database is read-only for you.** Any command of your build that opens it for writing migrates it, and the installed braid then refuses it as newer; almost every braid command does, because it records an event. Run your build only with `HOME` and `USERPROFILE` pointing at a scratch folder. For a trial, copy the database there with one `VACUUM INTO` over a read-only connection, and delete the copy at the end.
 
+## Plan
+
+1. `src/trace/calibrate.ts`: `stretchesOf` cuts the snapshots of the Claude weekly window into stretches with their points and usage; `partOf` gives one call's points, `shareOf` sums them. The factor over all history, its quartiles and the calibration of windows nobody reads go.
+2. The page's tile, `braid stats --window` and the comparison read these; the comparison uses points only when both periods have some.
+3. `src/trace/db.ts`: schema 5 inserts the table's rows, and leaves a row that is there.
+4. Tests, docs, then the figures and the speed on a copy.
+
 ## Out of scope
 
 - Why a point has cost nearly twice the units since 22 December.
