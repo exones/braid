@@ -31,7 +31,16 @@ name: CI
 # Any error while deciding runs the full suite. checks: read is for that check-run lookup.
 # braid runs on Node.js 24 and 26 and is developed on 26 (package.json's engines). Every change runs the full suite on 26 on
 # both systems and on 24 on Ubuntu (`verify node 24 (ubuntu-latest)`). Windows on 24 runs only by hand, before a release:
-# `gh workflow run ci.yml --ref <branch>` (a dispatched run takes all four jobs, none on the fast path).
+# `gh workflow run ci.yml --ref <branch>` (a dispatched run takes all four checks, none on the fast path).
+# Windows on 26 is split over three machines (0210), since its Node tests alone take an hour. The job named `verify (windows-latest)`
+# is part 1 of 3: docs gate, typecheck, build, Pester, a third of the test files and the package proof. The jobs
+# `verify windows part 2 of 3` and `part 3 of 3` run the other two thirds. Part 1 then waits, at most 15 minutes, for the
+# other two in this run attempt and is red unless each succeeded and really ran its tests (scripts/Wait-WindowsParts.ps1),
+# so `verify (windows-latest)` is the answer for Windows, except that re-running only part 2 or 3 after part 1 passed doesn't
+# run part 1 again: after re-running a single part, re-run all jobs. No job here has `needs:`: GitHub reports a job's check only
+# once its needs are done, and `braid pr wait` gives up on a check not reported within 5 minutes.
+# Each part decides the fast path by itself, always looking up the previous head's `verify (windows-latest)`; if one part
+# skips while part 1 runs everything, part 1 is red. By hand: `npm run verify:full -- -Part 2/3`.
 on:
   push:
     branches: [main]
@@ -50,16 +59,26 @@ defaults:
 
 jobs:
   verify:
-    name: ${{ matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
+    name: ${{ matrix.part != 1 && format('verify windows part {0} of 3', matrix.part) || matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
     runs-on: ${{ matrix.os }}
-    # Ends a hung run: on Node.js 24 the tests run without --test-force-exit (scripts/Test-Node.ps1). Windows has taken up to 43 minutes.
+    # Ends a hung run: on Node.js 24 the tests run without --test-force-exit (scripts/Test-Node.ps1). Unsplit, Windows has taken up to 71 minutes.
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: ["26", "24"]
+        # The parts of the Windows run on 26; everything else is one job.
+        part: [1, 2, 3]
         exclude:
+          - os: ubuntu-latest
+            part: 2
+          - os: ubuntu-latest
+            part: 3
+          - node: "24"
+            part: 2
+          - node: "24"
+            part: 3
           # Windows on 24 only when started by hand.
           - os: ${{ github.event_name != 'workflow_dispatch' && 'windows-latest' || 'none' }}
             node: "24"
@@ -81,7 +100,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
           REPO: ${{ github.repository }}
-          # The job's `name`, above.
+          # The check that answers for this job: its `name`, above, and for parts 2 and 3 the Windows one.
           JOB_NAME: ${{ matrix.node == '26' && format('verify ({0})', matrix.os) || format('verify node {0} ({1})', matrix.node, matrix.os) }}
         run: |
           # Prints why it skips or doesn't. Any failure leaves skip=false (full suite).
@@ -128,7 +147,7 @@ jobs:
       # The fast path still checks the plan itself: braid check and the relative links of the changed
       # Markdown files (D0112.1). Setup-node and npm ci are the same as below; only tsc builds the CLI.
       - name: Setup Node.js ${{ matrix.node }} (docs check)
-        if: steps.fast.outputs.skip == 'true'
+        if: steps.fast.outputs.skip == 'true' && matrix.part == 1
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
@@ -136,12 +155,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies (docs check)
-        if: steps.fast.outputs.skip == 'true'
+        if: steps.fast.outputs.skip == 'true' && matrix.part == 1
         shell: pwsh
         run: npm ci
 
       - name: Docs check
-        if: steps.fast.outputs.skip == 'true'
+        if: steps.fast.outputs.skip == 'true' && matrix.part == 1
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -206,12 +225,27 @@ jobs:
           BRAID_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           # Empty on 26. On another line the scripts take that line's Node.js from PATH, or stop (Install-NodeToolchain.ps1).
           BRAID_NODE_LINE: ${{ matrix.node != '26' && matrix.node || '' }}
-        run: npm run verify:full
+          # This machine's share on the split Windows run, else empty (the whole suite).
+          BRAID_PART: ${{ matrix.os == 'windows-latest' && matrix.node == '26' && format('{0}/3', matrix.part) || '' }}
+        run: |
+          # '--' is quoted so PowerShell passes it on to npm.
+          if ($env:BRAID_PART) { npm run verify:full '--' -Part $env:BRAID_PART } else { npm run verify:full }
+          exit $LASTEXITCODE
 
       - name: Upload packed tarball
-        if: steps.fast.outputs.skip != 'true'
+        if: steps.fast.outputs.skip != 'true' && matrix.part == 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: braid-package-${{ matrix.os }}${{ matrix.node != '26' && format('-node-{0}', matrix.node) || '' }}
           path: artifacts/package/
           if-no-files-found: error
+
+      # Last, so it runs only when this part passed; a failed part 1 is red anyway.
+      - name: Other Windows parts
+        if: steps.fast.outputs.skip != 'true' && matrix.os == 'windows-latest' && matrix.node == '26' && matrix.part == 1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pwsh -NoProfile -File scripts/Wait-WindowsParts.ps1 -Parts 3
+          exit $LASTEXITCODE
