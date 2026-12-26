@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204 when the performance programme passes the free place; 0201/E, then its final PR; the user: the http gap"
+next: "0201/E, then its final PR; 0204/A; a place for 0160 (performance) about 06:30Z; the user: the http gap"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -110,7 +110,7 @@ rows:
   - P97 | 0201 | The usage figures can be trusted | running
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
-  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | queued
+  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | running
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | queued
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
   - P103 | 0209 | braid on the phone as an app: a notification opens its question | queued
@@ -1547,3 +1547,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 23:31: 0201/I (Paperwork: messages per merged strand, no reacting share) merged into the braid branch (#838). Fresh session from 2026-12-26T223002Z-after-I.md; next 0201/E (Docs), then the final PR. The conversion script for the trace database (artifacts braid/0201/trace-schema-5-to-4.mjs) is read by the PM and tested on copies for both choices; the file steps are the PM's on the user's answer to humble-helmet-vkau: stop the board, convert to a new file, set trace.sqlite with its -wal and -shm aside, rename, start, check that collect runs.
 - 2026-12-27 00:33: the user answered humble-helmet-vkau with A: the trace database is back at format 4 (22:55Z, board off about five seconds), today's corrected file and the backup kept. The first collect read in the usage and messages of the gap; some events and limit readings between 22:00 and 22:50Z are lost; no new failures. The repair after 0201's merge stays the user's separate go.
 - 2026-12-27 00:33: 0135 (Work at the pace of the usage) done: the user merged #834 from the board, 0d6460a2, main's CI green. Installed on this computer, board runs, pace only measuring. Skill news sent to the two other PMs and 0201's coordinator. One place free by hand (0201 and 0036 at work, 0133 finishing): offered to the performance programme for its 0160 first; on Pass Go 0204. Open before any pace on: the user's decision on 2026-12-26-5ud9.
+- 2026-12-27 00:34: the performance programme passed (0160 starts after 0133's merge, about 06:30Z, and gets the next free place), so Go for 0204 (Board clicks are instant and never lost), with both trial texts, 0208's Take back, 4n63 and the plan check against 0d6460a2. In use by hand: 0201, 0204, 0036. The line was reordered on the board: 0205 now stands before 0209. 0205 still waits for 0204 in main, so 0209 goes first when a place frees.
