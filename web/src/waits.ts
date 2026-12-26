@@ -1,0 +1,157 @@
+// The phone's taps that may still be taken back (src/board/tap.ts): one list, kept outside the cards, so a refresh or
+// another card doesn't end a wait; a page that is hidden or closed sends them at once. Also what a tap records, and whether
+// a tap counts (the buttons must not have just moved).
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { closedWords, createGuard, createWaits, sendKey, type Tap, type Wait } from "../../src/board/tap.ts";
+import type { AllBoard } from "../../src/board/combined.ts";
+import { tapBack } from "./api.ts";
+
+/** Below `md`: the phone layout. */
+export const isPhone = (): boolean => globalThis.matchMedia?.("(max-width: 767px)").matches === true;
+
+export const waits = createWaits({
+  now: () => Date.now(),
+  later: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+});
+
+export const useWaits = (): readonly Wait[] => useSyncExternalStore(waits.subscribe, waits.list, waits.list);
+
+export function useWait(project: string, handle: string): Wait | null {
+  const key = sendKey(project, handle);
+  return useWaits().find((w) => w.key === key) ?? null;
+}
+
+/** Stops the waits whose request a good read no longer has as open. A project that couldn't be read says nothing. */
+export function useSettleWaits(data: AllBoard | null): void {
+  const taps = useWaits();
+  useEffect(() => {
+    if (data === null) {
+      return;
+    }
+    const read = new Set(data.projects.flatMap((p) => (p.failure === null && p.readAt !== null ? [p.name] : [])));
+    const open = new Set(data.questions.map((q) => sendKey(q.project, q.handle)));
+    const decided = new Map(data.decided.map((d) => [sendKey(d.project, d.handle), d]));
+    waits.settle((w) => (!read.has(w.project) || open.has(w.key) ? null : closedWords(decided.get(w.key))));
+  }, [data, taps]);
+}
+
+/** The whole seconds left of a wait, at least 1. */
+export function useSecondsLeft(due: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+  return Math.max(1, Math.ceil((due - now) / 1000));
+}
+
+let shownAt: number | null = null;
+globalThis.document?.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    waits.flush();
+  } else {
+    shownAt = performance.now();
+  }
+});
+globalThis.addEventListener?.("pagehide", () => waits.flush());
+globalThis.addEventListener?.("pageshow", (event) => {
+  if ((event as PageTransitionEvent).persisted) {
+    shownAt = performance.now();
+  }
+});
+
+/** The numbers of a phone tap, all from the click itself; undefined off the phone, and never in the way of the answer. */
+export function tapOf(event: MouseEvent<HTMLElement>, button: string, of?: string): Tap | undefined {
+  try {
+    if (!isPhone()) {
+      return undefined;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    const view = window.visualViewport;
+    const open = performance.now();
+    return {
+      button,
+      ...(of === undefined ? {} : { of }),
+      pageX: event.pageX,
+      pageY: event.pageY,
+      screenX: event.screenX,
+      screenY: event.screenY,
+      top: box.top,
+      height: box.height,
+      inner: window.innerHeight,
+      ...(view ? { vv: view.height, vvTop: view.offsetTop } : {}),
+      scrollY: window.scrollY,
+      openMs: open,
+      ...(shownAt === null ? {} : { shownMs: open - shownAt }),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** A Take back: the wait ends, and the board's log gets the tap's numbers. */
+export function takeBack(wait: Wait, event: MouseEvent<HTMLElement>): void {
+  waits.takeBack(wait.key);
+  const tap = tapOf(event, "take-back", wait.press);
+  if (tap !== undefined) {
+    void tapBack(wait.project, wait.handle, tap).catch(() => undefined);
+  }
+}
+
+/** When the page last scrolled by itself: the buttons then moved on the screen without the user. */
+let scrolledItself = -Infinity;
+
+/** `scrollIntoView({ block: "nearest" })`, noted when it moved the page. */
+export function scrollSelf(element: Element | null): void {
+  const before = window.scrollY;
+  void element?.scrollIntoView({ block: "nearest" });
+  if (window.scrollY !== before) {
+    scrolledItself = Date.now();
+  }
+}
+
+/** The groups of buttons on the page, each looked at ten times a second while there is one. */
+const watched = new Set<() => void>();
+let looking: ReturnType<typeof setInterval> | undefined;
+function watch(look: () => void): () => void {
+  watched.add(look);
+  looking ??= setInterval(() => watched.forEach((each) => each()), 100);
+  return () => {
+    watched.delete(look);
+    if (watched.size === 0) {
+      clearInterval(looking);
+      looking = undefined;
+    }
+  };
+}
+
+/**
+ * For a group of buttons that send: put `ref` and `onPointerDown` on it, and ask `allows()` in a click. On the phone a
+ * tap is ignored when the buttons moved within the last 400 ms without the user scrolling, or while the finger was down.
+ */
+export function useGuard(): { ref: (element: HTMLElement | null) => (() => void) | undefined; onPointerDown: () => void; allows: () => boolean } {
+  const held = useRef<{ guard: ReturnType<typeof createGuard>; place: () => number } | null>(null);
+  const ref = useCallback((element: HTMLElement | null) => {
+    if (element === null || !isPhone()) {
+      return undefined;
+    }
+    const guard = createGuard(() => Date.now());
+    // The place in the page, which the user's own scroll leaves as it is.
+    const place = () => element.getBoundingClientRect().top + window.scrollY;
+    held.current = { guard, place };
+    guard.see(place());
+    const stop = watch(() => guard.see(place()));
+    return () => {
+      stop();
+      held.current = null;
+    };
+  }, []);
+  return {
+    ref,
+    onPointerDown: () => held.current?.guard.down(held.current.place()),
+    allows: () => held.current === null || held.current.guard.allows(held.current.place(), scrolledItself),
+  };
+}

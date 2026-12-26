@@ -1,6 +1,12 @@
 // A tap on the phone that may be taken back (docs/board.md, "On a phone: taking a tap back"). Pure, so tests can check it
 // with a fake clock; web/src/waits.ts runs it in the browser.
-import { sendKey } from "./sends.js";
+import { sendKey, type Closed } from "./sends.js";
+
+export { sendKey };
+
+/** Why nothing was sent: what closed the request, as Decided has it; a withdrawn one isn't listed there. */
+export const closedWords = (closed: Closed | undefined): string =>
+  closed === undefined ? "it was withdrawn or is no longer open" : closed.outcome !== null ? `${closed.outcome} by you` : `answered by ${closed.by === "pm" ? "the PM" : "you"}: ${closed.answer}`;
 
 /** How long a tap may be taken back before it is sent. */
 export const TAKE_BACK_MS = 5_000;
@@ -56,7 +62,88 @@ export interface Waits {
 }
 
 export function createWaits(clock: Clock): Waits {
-  return { list: () => [], subscribe: () => () => undefined, start: (tap) => tap.send(false), takeBack: () => undefined, flush: () => undefined, settle: () => undefined, dismiss: () => undefined };
+  let list: readonly Wait[] = [];
+  const listeners = new Set<() => void>();
+  /** By key: what cancels its timer, and how its tap is sent. */
+  const timers = new Map<string, () => void>();
+  const sends = new Map<string, Start["send"]>();
+  const write = (next: readonly Wait[]): void => {
+    list = next;
+    for (const l of listeners) {
+      l();
+    }
+  };
+  const stop = (key: string): void => {
+    timers.get(key)?.();
+    timers.delete(key);
+    sends.delete(key);
+  };
+  const remove = (key: string): void => {
+    stop(key);
+    write(list.filter((w) => w.key !== key));
+  };
+  /** The entry is gone before the send starts, so it goes out once. */
+  const send = (key: string, closing: boolean): void => {
+    const run = sends.get(key);
+    remove(key);
+    run?.(closing);
+  };
+  /** Keeps the card's note that nothing was sent, for a while. */
+  const note = (wait: Wait, state: "back" | "closed", why: string | null): void => {
+    stop(wait.key);
+    write(list.map((w) => (w.key === wait.key ? { ...w, state, why } : w)));
+    // A request that left the list stays until the user has seen why; "taken back" goes by itself.
+    if (state === "back") {
+      timers.set(wait.key, clock.later(NOTE_MS, () => remove(wait.key)));
+    }
+  };
+  const waiting = (): Wait[] => list.filter((w) => w.state === "waiting");
+  return {
+    list: () => list,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    start: (tap, phone) => {
+      if (!phone) {
+        tap.send(false);
+        return;
+      }
+      const key = sendKey(tap.project, tap.handle);
+      if (waiting().some((w) => w.key === key)) {
+        return;
+      }
+      stop(key);
+      sends.set(key, tap.send);
+      timers.set(key, clock.later(TAKE_BACK_MS, () => send(key, false)));
+      const { project, handle, press, label, data } = tap;
+      write([...list.filter((w) => w.key !== key), { key, project, handle, press, label, data, due: clock.now() + TAKE_BACK_MS, state: "waiting", why: null }]);
+    },
+    takeBack: (key) => {
+      const wait = waiting().find((w) => w.key === key);
+      if (wait !== undefined) {
+        note(wait, "back", null);
+      }
+    },
+    flush: () => {
+      for (const w of waiting()) {
+        send(w.key, true);
+      }
+    },
+    settle: (why) => {
+      for (const w of waiting()) {
+        const closed = why(w);
+        if (closed !== null) {
+          note(w, "closed", closed);
+        }
+      }
+    },
+    dismiss: (key) => {
+      if (!waiting().some((w) => w.key === key)) {
+        remove(key);
+      }
+    },
+  };
 }
 
 /** Whether a tap on a group of buttons counts: `top` is their place in the page (scrolling doesn't change it). */
@@ -68,10 +155,60 @@ export interface Guard {
 }
 
 export function createGuard(now: () => number): Guard {
-  return { see: () => undefined, down: () => undefined, allows: () => true };
+  let top: number | null = null;
+  let movedAt = 0;
+  let downAt: number | null = null;
+  // Appearing is a move too: a card that opened by itself puts its buttons under a finger meant for something else.
+  const see = (at: number): void => {
+    if (top === null || Math.abs(at - top) > 1) {
+      top = at;
+      movedAt = now();
+    }
+  };
+  return {
+    see,
+    down: (at) => {
+      see(at);
+      downAt = now();
+    },
+    allows: (at, scrolledItself = -Infinity) => {
+      see(at);
+      const moved = Math.max(movedAt, scrolledItself);
+      const whileDown = downAt !== null && moved >= downAt;
+      downAt = null;
+      return now() - moved >= STILL_MS && !whileDown;
+    },
+  };
 }
 
-/** The line the board's log gets for a phone tap; null when there is nothing to record. */
+/** The names of the buttons a phone tap is recorded for. */
+const BUTTONS: ReadonlySet<string> = new Set(["A", "B", "C", "D", "ack", "dismiss", "send", "take-back"]);
+/** The numbers of the recording with the range each may have, in the order the log line has them: pixels and milliseconds. */
+const PX = [-10_000, 10_000_000] as const;
+const MS = [0, 40_000_000_000] as const;
+const FIELDS = { pageX: PX, pageY: PX, screenX: PX, screenY: PX, top: PX, height: PX, inner: PX, vv: PX, vvTop: PX, scrollY: PX, openMs: MS, shownMs: MS } as const;
+/** A request's handle (braids/words.ts, `handleOf`): words and a code, never a sentence. */
+const HANDLE = /^[a-z]{1,20}(-[a-z]{1,20})?-[a-z0-9]{3,8}$/;
+
+/** What a phone tap sends with it: the button, for a Take back what it took back, and the numbers. */
+export type Tap = { readonly button: string; readonly of?: string } & { readonly [field in keyof typeof FIELDS]?: number };
+
+/**
+ * The line the board's log gets for a phone tap: the request's name, the button and the numbers, nothing else. Whatever
+ * isn't a known name or a number in its range is left out; null when there is no request name or button to name.
+ */
 export function tapLine(handle: unknown, tap: unknown): string | null {
-  return null;
+  if (typeof handle !== "string" || !HANDLE.test(handle) || typeof tap !== "object" || tap === null) {
+    return null;
+  }
+  const t = tap as Record<string, unknown>;
+  const name = (value: unknown): value is string => typeof value === "string" && BUTTONS.has(value);
+  if (!name(t["button"])) {
+    return null;
+  }
+  const numbers = Object.entries(FIELDS).flatMap(([field, [min, max]]) => {
+    const value = t[field];
+    return typeof value === "number" && value >= min && value <= max ? [`${field}=${Math.round(value * 10) / 10}`] : [];
+  });
+  return [`tap ${handle}`, `button=${t["button"]}`, ...(name(t["of"]) ? [`of=${t["of"]}`] : []), ...numbers].join(" ");
 }

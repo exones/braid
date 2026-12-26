@@ -2,7 +2,7 @@
 // in the middle of a send still shows it as sending.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { parseSends, refusal, sendKey, settle, stageOf, type Send } from "../../src/board/sends.ts";
-import { answerRequest, closeRequest } from "./api.ts";
+import { answerRequest, closeRequest, type From } from "./api.ts";
 
 const KEY = "braid-sends";
 
@@ -75,7 +75,7 @@ export const dropSend = (s: Send): void => write(list.filter((x) => keyed(x) !==
  * Sends an answer, an acknowledgement or a dismissal and keeps what became of it; `refresh` reads the board again after.
  * A request already being sent from this page isn't sent again. Resolves true when it was recorded.
  */
-export async function submit(project: string, handle: string, press: string, label: string, refresh: () => void, text?: string): Promise<boolean> {
+export async function submit(project: string, handle: string, press: string, label: string, refresh: () => void, text?: string, from?: From): Promise<boolean> {
   const key = sendKey(project, handle);
   if (alive.has(key)) {
     return false;
@@ -84,7 +84,7 @@ export async function submit(project: string, handle: string, press: string, lab
   alive.add(key);
   put(base);
   try {
-    const reply = press === "ack" || press === "dismiss" ? await closeRequest(project, handle, press) : await answerRequest(project, handle, text ?? press);
+    const reply = press === "ack" || press === "dismiss" ? await closeRequest(project, handle, press, from) : await answerRequest(project, handle, text ?? press, from);
     const telling = reply.telling === true;
     const told = telling ? "Telling the asking thread." : press !== "ack" && reply.woken === false ? `Recorded; the asking thread isn't ${press === "dismiss" ? "told" : "woken"} yet: ${reply.wake ?? "unknown"}` : null;
     const note = [told, reply.warning ?? null].filter((n) => n !== null).join(" ");
