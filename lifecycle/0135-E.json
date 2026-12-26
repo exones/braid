@@ -1,0 +1,11 @@
+{
+  "id": "0135/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T15:11:56.149Z",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+      "branch": "braid/0135/E-docs-work-at-the-pace-of-the-usage"
+    }
+  ]
+}
