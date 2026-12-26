@@ -32,15 +32,21 @@ Expected size: about 5 lines in 1 file.
 
 - Any other change to a skill, code, the docs in `docs/` (0135/E has them), and the wording of the refusal itself (leftover 2026-12-26-mw46).
 
+## Plan
+
+1. Read both refusals in `src/commands/launch.ts` and `src/pace/gate.ts`, and check each step of the "Exit 4" point against the one for a marked braid.
+2. Complete the "What waits" and "Exit 4" points in `limits.md`; nothing else in the skill.
+3. Check the docs of BRAID.md, run the type check, write report.md, open the PR.
+
 ## Completion
 
-- [ ] "No free place" says that a marked braid's next strand waits too, how its refusal reads and what to do then
+- [x] "No free place" says that a marked braid's next strand waits too, how its refusal reads and what to do then
   Proof: the diff, with the quoted words matching the message in the code; a wrong quote or a step that doesn't hold for this refusal would fail it. The skills' own tests pass in CI.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes (tier L, agent instructions): a coordinator that reads this refusal as an error or a hold and stops its reviews, or launches again in a loop. No regression test beyond the skills' own: it is text.
