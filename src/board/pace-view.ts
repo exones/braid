@@ -1,9 +1,10 @@
 // The words and numbers of the pace (0135/C, docs/board.md "The pace"): the shapes the server sends and what the page and `braid
 // pace` print from them, as the approved mockups (pace-panel.html in the item's folder). Pure (no Node.js): the page uses it.
 import type { LoggedRow } from "../pace/log.js";
-import { above, middle, roomLeft, type TakenPlace } from "../pace/places.js";
+import { above, middle, overbooked, roomLeft, type TakenPlace } from "../pace/places.js";
 import type { Asked, AskFailure, PaceMode, PaceSettings, PlacesChange } from "../pace/state.js";
 import type { ChipState } from "./limits.js";
+import { usedWhole } from "../braids/percent.js";
 
 export interface PaceWindowView {
   readonly id: string;
@@ -224,6 +225,48 @@ const COUNT_LOST_MS = 5 * 60_000;
 /** A count older than this is said to be old. */
 export const COUNT_OLD_MS = 2 * 60_000;
 
+/** `3 h`, `2 d`: since `iso`. */
+function since(iso: string, now: Date): string {
+  const min = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 60_000));
+  return min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} d`;
+}
+
+/** `0050/G waits for your answer, 3 h`; without a reason on the record, that nobody has worked on it, and for how long. */
+function pausedWords(t: TakenPlace, name: string, now: Date): string {
+  const time = t.why?.startsWith("time:") === true ? t.why.slice(5) : null;
+  const what = t.why === undefined ? "nobody has worked on it" : t.why === "user" ? "waits for your answer" : t.why === "pm" ? "waits for the PM’s answer" : time !== null ? `waits until ${whenOf(time, now)}` : `waits for braid ${t.why}`;
+  return `${name} ${what}${t.since === undefined ? "" : `${t.why === undefined ? " for" : ","} ${since(t.since, now)}`}`;
+}
+
+/** The days `braid pace` sums up the overbooking over. */
+export const OVERBOOKED_DAYS = 7;
+
+/** `Overbooked by returning items: 2 times in the last 7 days, by up to 2, 4 h 10 min in all.`, from the log's rows of one provider. */
+export function overbookedWords(rows: readonly LoggedRow[], provider: string, now: Date): string {
+  const from = now.getTime() - OVERBOOKED_DAYS * 86_400_000;
+  const spans: { start: number; end: number; most: number }[] = [];
+  let open: { start: number; most: number } | null = null;
+  for (const r of rows.filter((x) => !x.old && x.provider === provider)) {
+    if (r.event === "overbooked") {
+      open ??= { start: r.at, most: 0 };
+      open.most = Math.max(open.most, (r.taken ?? 0) - (r.placesAfter ?? 0));
+    } else if (r.event === "overbooked-end" && open !== null) {
+      spans.push({ ...open, end: r.at });
+      open = null;
+    }
+  }
+  if (open !== null) {
+    spans.push({ ...open, end: now.getTime() });
+  }
+  const within = spans.filter((s) => s.end > from);
+  if (within.length === 0) {
+    return `Overbooked by returning items: not in the last ${OVERBOOKED_DAYS} days.`;
+  }
+  const min = Math.round(within.reduce((sum, s) => sum + s.end - Math.max(from, s.start), 0) / 60_000);
+  const long = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 === 0 ? "" : ` ${min % 60} min`}`;
+  return `Overbooked by returning items: ${within.length === 1 ? "once" : `${within.length} times`} in the last ${OVERBOOKED_DAYS} days, by up to ${Math.max(...within.map((s) => s.most))}, ${long} in all.`;
+}
+
 /** The lines under the places: what the number doesn't say by itself. `page`: the project whose items need no project name. */
 export function placesNotes(p: PaceProviderView, now: Date, page: string | null = null): string[] {
   if (!p.runsWorkers) {
@@ -233,7 +276,9 @@ export function placesNotes(p: PaceProviderView, now: Date, page: string | null 
   if (p.places === null) {
     out.push(p.unread.length > 0 ? `No number of places yet: ${p.unread.join(", ")} can’t be read.` : "No number of places yet: no board has counted what is at work.");
   } else if (p.taken.length > p.places) {
-    out.push(`${p.taken.length} at work, ${places(p.places)}: nobody is stopped.`);
+    const over = overbooked(p.taken, p.places);
+    const came = p.taken.filter((t) => t.back === true).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`));
+    out.push(`${p.taken.length} at work, ${places(p.places)}: ${over === 0 ? "nobody is stopped." : `overbooked by ${over}, because ${came.join(", ")} came back. Nobody is stopped.`}`);
   }
   if (p.unread.length > 0 && p.places !== null) {
     out.push(`The count may be low: ${p.unread.join(", ")} can’t be read. The places stay.`);
@@ -245,13 +290,14 @@ export function placesNotes(p: PaceProviderView, now: Date, page: string | null 
   if (!p.acting) {
     out.push("No board acts for it, so the places don’t change.");
   }
-  const names = (items: readonly TakenPlace[]): string => items.map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+  const name = (t: TakenPlace): string => (t.project === page ? t.id : `${t.project} ${t.id}`);
+  const names = (items: readonly TakenPlace[]): string => items.map(name).join(", ");
   const unchecked = p.taken.filter((t) => t.unchecked === true);
   if (unchecked.length > 0) {
     out.push(`Counted, but the last work on it couldn’t be checked: ${names(unchecked)}.`);
   }
   if (p.quiet.length > 0) {
-    out.push(`Quiet, holds no place (no work for 24 hours): ${names(p.quiet)}.`);
+    out.push(`Paused, holds no place: ${p.quiet.map((t) => pausedWords(t, name(t), now)).join("; ")}.`);
   }
   return out;
 }
@@ -298,7 +344,7 @@ export const paceLine = (w: PaceWindowView, now: Date): string => [w.speed === n
 
 /** The one line of a window that changes no places: `31% used · 2.10 to 3.40% an hour · 40 to 52% at the reset`. */
 export const shortLine = (p: PaceProviderView, w: PaceWindowView, now: Date): string =>
-  [`${Math.round(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
+  [`${usedWhole(w.used)}% used`, paceLine(w, now), ...(p.fresh ? [] : [`read ${p.checkedAt === null ? "never" : whenOf(p.checkedAt, now)}`])].join(" · ");
 
 /** The window a provider's panel draws: the one that decides, else its longest. */
 export const mainWindow = (p: PaceProviderView): PaceWindowView | null => p.windows.find((w) => w.id === p.decides) ?? p.windows.find((w) => w.kind === "weekly" || w.monthly) ?? p.windows[0] ?? null;
@@ -358,6 +404,10 @@ export function changeWords(r: LoggedRow, aim: number, room: number): string {
   const item = `${r.project ?? ""} ${r.strand === null ? (r.braid ?? "") : `${r.braid ?? ""}/${r.strand}`}`.trim();
   const of = `${r.taken ?? 0} of ${places(r.placesAfter ?? 0)} taken`;
   switch (r.event) {
+    case "overbooked":
+      return `overbooked by ${(r.taken ?? 0) - (r.placesAfter ?? 0)} (${places(r.placesAfter ?? 0)})${item === "" ? "" : `, because ${item} came back`}`;
+    case "overbooked-end":
+      return `no longer overbooked by returning items (${places(r.placesAfter ?? 0)})`;
     case "refused":
       return `${item} waits: ${r.role === "take" ? "not taken from the line" : "not launched"}, ${r.why === "kept" ? "the free place is kept for another programme" : of}`;
     case "launched":

@@ -609,6 +609,26 @@ test("a quiet item waits for a place at its next launch like a new one, with a w
   }
 });
 
+test("with every place taken, also overbooked, a relaunch after 3 hours or after an answer goes ahead and a new item is refused", async () => {
+  const hours = (n: number) => new Date(NOW.getTime() - n * 3_600_000).toISOString();
+  const overbooked = [...FULL, { project: "shop", id: "0010" }];
+  const recent = project();
+  recordReview(recent.root, "0001/B", "mcp:child:worker0042", hours(3), null, "worker");
+  const paused = await run(recent.root, WORKER, { ...recent.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(paused.code, 0, paused.stderr);
+  // Two days without work, then the braid's question is answered: it goes ahead on the answer alone.
+  const answered = project();
+  recordReview(answered.root, "0001/B", "mcp:child:worker0042", hours(48), null, "worker");
+  const Rec = (await load("../../dist/braids/requests.js")) as { recordEnded: (root: string, r: object, end: object) => unknown };
+  Rec.recordEnded(answered.root, { id: "0001", kind: "question", text: "which one?", at: hours(47), thread: null }, { state: "answered", who: "user", text: "the first", at: hours(0.1) });
+  const after = await run(answered.root, WORKER, { ...answered.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(after.code, 0, after.stderr);
+  assert.match(after.stderr, /launched all the same \(it had its place before\)/);
+  const fresh = project();
+  const refused = await run(fresh.root, WORKER, { ...fresh.opts, home: pacedHome({ taken: overbooked }) });
+  assert.equal(refused.code, 4, refused.stderr);
+});
+
 test("a count that still shows the braid's finished strand doesn't hold its next one back", async () => {
   const { root, opts } = project();
   const h = pacedHome({ taken: [{ project: projectName(root, home()), id: "0001/A" }] });

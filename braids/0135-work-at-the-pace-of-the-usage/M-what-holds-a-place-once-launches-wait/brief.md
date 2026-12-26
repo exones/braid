@@ -46,28 +46,34 @@ Expected size: about 500 lines in 18 files, half of them tests.
 ## Out of scope
 
 - Asking T3 on another computer; recording launches there (leftover 2026-12-13-cy2d). A check that hangs, or an agent that hangs but reads as running: they keep the place.
-- New keys in `pace.json`, new columns in the trace database, a new setting. If one turns out to be needed, stop and propose it.
+- New columns in the trace database, a new setting, keys in `pace.json` other than `since` and `why` on a quiet item and `back` on a taken one (the user, 2026-12-26, calm-muffin-1bk0: "A. Add the three fields"). If another turns out to be needed, stop and propose it.
 - The rule that changes the number of places; the order over Working and Queued, and the cards of the lanes (0135/K). The skills: their text stays true.
+
+## Plan
+
+1. `taken.ts`: 2 hours (`QUIET_MS`, in `places.ts`, which the page can import); `answeredAt` over the record for answers and ended waits; an item with only a start on the record counts for 24 hours. `launch`, `queue --take` and the queue wake pass the answers to `workedLately`.
+2. Small: `actingText` says nothing while a lease isn't taken; used percent as T3 rounds it (`100 - round(100 - used)`).
+3. Why an item is paused, and overbooking: the three optional fields, then the words, the `overbooked` log rows, the 7-day line, pictures, report.
 
 ## Completion
 
-- [ ] An item holds a place while an agent or a check runs for it and for 2 hours after its last work, then it is quiet
+- [x] An item holds a place while an agent or a check runs for it and for 2 hours after its last work, then it is quiet
   Proof: tests at 1:59 and 2:01 hours, and past it with a running agent and with a pending check; the old code keeps the place at 2:01.
-- [ ] The answer to a request of the item or its braid, and the end of a recorded wait, count as work from that moment
+- [x] The answer to a request of the item or its braid, and the end of a recorded wait, count as work from that moment
   Proof: tests with an answer after 3 hours and after 2 days: the item holds a place before any agent runs, and with the mode `on` and no place free its relaunch goes ahead; both fail on the old code for 2 days. A withdrawn request, a braid in the line and a held braid take none.
-- [ ] A Working item whose agent this computer has no record of holds a place before its PR is open, for 24 hours after its last sign
+- [x] A Working item whose agent this computer has no record of holds a place before its PR is open, for 24 hours after its last sign
   Proof: tests with the inputs of the live check (no launch record, no PR): neither taken nor quiet before, taken after; an item with no sign for weeks is left out.
-- [ ] Finishing never waits, and a new item does
+- [x] Finishing never waits, and a new item does
   Proof: with the mode `on` and no place free, launch and take tests: the relaunch of an item that let its place go 3 hours ago goes ahead, a new item's launch is refused, also while the places are overbooked.
-- [ ] The panel and `braid pace` say why an item is paused and since when, and when returning items overbook the places
+- [x] The panel and `braid pace` say why an item is paused and since when, and when returning items overbook the places
   Proof: view tests for the user's answer, the PM's, a timed wait, another braid and no reason on the record; pictures in the PR.
-- [ ] While the pace only measures, the log holds how often, by how many and how long returning items went over the number, and `braid pace` sums up 7 days
+- [x] While the pace only measures, the log holds how often, by how many and how long returning items went over the number, and `braid pace` sums up 7 days
   Proof: tick tests over a pause, a return and the end of the overbooking, one with a new item started meanwhile that isn't counted as overbooking; a database of version 4 opens unchanged.
-- [ ] The panel never says that a board acts and that none does; the used percent reads the same in the panel and `braid pace`
+- [x] The panel never says that a board acts and that none does; the used percent reads the same in the panel and `braid pace`
   Proof: a view test of the first answer after a start, and one with 88.66%; both fail on the old code.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; D0135.7 has its successor, and the docs name the programmes' limits.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section; CI on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -9,7 +9,7 @@
 // `braid-records`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
 import { fetchBranch } from "../braids/gitbranch.js";
 import { noteOldCopy } from "../trace/nochange.js";
-import { age, isQueued, isWait, liftQueue, loadRequests, REQUESTS, type Request, type Who } from "../braids/requests.js";
+import { age, isQueued, isWait, liftQueue, loadRecord, loadRequests, REQUESTS, type Request, type Who } from "../braids/requests.js";
 import { loadLifecycle } from "../braids/lifecycle.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
@@ -32,7 +32,7 @@ import { limitsCommand } from "./limits.js";
 import type { Plan, PlanRow, QueueEntry } from "../braids/plan.js";
 import { linesOf } from "../pace/read.js";
 import { paceMode } from "../pace/state.js";
-import { goingOn, nextStart } from "../pace/taken.js";
+import { answeredAt, goingOn, nextStart } from "../pace/taken.js";
 import { logTake, noPlaceWords, projectName, reserveTurn, uncheckedWords, type Ask, type GateOptions, type Reserved } from "../pace/gate.js";
 import { loadReviews } from "../braids/reviews.js";
 import { logTimes } from "../braids/stale.js";
@@ -548,7 +548,8 @@ export function coordinatorLimited(root: string): boolean {
 type PlaceOf = (b: Braid | undefined) => (Reserved & { readonly ask: Ask & { readonly programme: string } }) | null;
 
 function placeCheck(root: string, slug: string, gate: GateOptions): PlaceOf {
-  const src = { records: loadReviews(root), life: loadLifecycle(root), now: (gate.now ?? new Date()).getTime(), logged: (item: Item) => logTimes(root, item) };
+  const now = (gate.now ?? new Date()).getTime();
+  const src = { records: loadReviews(root), life: loadLifecycle(root), answers: answeredAt(loadRecord(root).requests, now), now, logged: (item: Item) => logTimes(root, item) };
   const models = linesOf([root]);
   const project = projectName(root, gate.home);
   return (b) => {

@@ -121,9 +121,9 @@ export function demoPace(readings: DemoReadings, mode: PaceMode, now: Date): Pac
       demoProvider(readings.paused, { week: DEMO_WEEK.paused, places: 1, taken: [] }, now),
       demoProvider(readings.lasts, { week: DEMO_WEEK.lasts, places: 3, taken: [...demo("0001/B", "0002"), api], changes: [row(33, "lasts", "places", moved("fewer", 4, 3))] }, now),
       demoProvider(readings.reset, { week: DEMO_WEEK.reset, places: 2, taken: demo("0004/A", "0006"), changes: [row(2, "reset", "new-window", { placesBefore: 2, placesAfter: 2 })] }, now),
-      demoProvider(readings.fast, { week: DEMO_WEEK.fast, places: 2, taken: [...demo("0005/A", "0009/A"), api], ...(mode === "on" ? { next: { project: "demo", id: "0035" } } : {}), change: { at: ago(0), from: 3, to: 2, why: "fewer" }, changes: [row(0, "fast", "places", moved("fewer", 3, 2))] }, now),
+      demoProvider(readings.fast, { week: DEMO_WEEK.fast, places: 2, taken: [...demo("0005/A"), { project: "demo", id: "0009/A", back: true as const }, api], ...(mode === "on" ? { next: { project: "demo", id: "0035" } } : {}), change: { at: ago(0), from: 3, to: 2, why: "fewer" }, changes: [row(0, "fast", "places", moved("fewer", 3, 2))] }, now),
       demoProvider(readings.stale, { week: DEMO_WEEK.stale, places: 3, taken: demo("0041/A", "0042/A"), asked: { at: ago(0.2), by: "board", done: ago(0.19), why: "no-answer" }, changes: [row(0.6, "stale", "no-reading", { why: "no-reading", placesBefore: 3, placesAfter: 3 })] }, now),
-      demoProvider(readings.room, { week: DEMO_WEEK.room, places: 3, taken: demo("0007/A", "0007/B"), quiet: demo("0003/A"), change: { at: ago(0), from: 2, to: 3, why: "more" }, changes: [row(0, "room", "places", moved("more", 2, 3)), row(15, "room", "room-free", { why: "room-free", placesBefore: 2, placesAfter: 2 })] }, now),
+      demoProvider(readings.room, { week: DEMO_WEEK.room, places: 3, taken: demo("0007/A", "0007/B"), quiet: [{ project: "demo", id: "0003/A", since: ago(3), why: "user" }, { project: "demo", id: "0011", since: ago(26) }], change: { at: ago(0), from: 2, to: 3, why: "more" }, changes: [row(0, "room", "places", moved("more", 2, 3)), row(15, "room", "room-free", { why: "room-free", placesBefore: 2, placesAfter: 2 })] }, now),
     ],
   };
 }

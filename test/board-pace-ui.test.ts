@@ -63,12 +63,12 @@ test("the paced chip keeps the limits state", () => {
 test("the panel shows the places by item, with another project named and the title looked up by project and number", () => {
   const html = block("Claude_Backup");
   assert.match(text(html), /Claude_Backup · week 3 → 2 places/);
-  assert.match(text(html), /Places: 2 0005\/A 0009\/A api 0001 3 at work, 2 places: nobody is stopped\./);
+  assert.match(text(html), /Places: 2 0005\/A 0009\/A api 0001 3 at work, 2 places: overbooked by 1, because 0009\/A came back\. Nobody is stopped\./);
   assert.match(html, /title="api title of 0001"/);
   assert.match(html, /data-forecast/);
   assert.match(text(html), /Read again/);
   assert.match(text(block("Claude_Work")), /Places: 3 0041\/A 0042\/A free braid asked T3/);
-  assert.match(text(block("Claude_Fresh")), /Places: 3 0007\/A 0007\/B free Quiet, holds no place \(no work for 24 hours\): 0003\/A\./);
+  assert.match(text(block("Claude_Fresh")), /Places: 3 0007\/A 0007\/B free Paused, holds no place: 0003\/A waits for your answer, 3 h; 0011 nobody has worked on it for 26 h\./);
   assert.match(text(block("codex")), /Session .* an hour|speed known at/, "the session keeps a row, with its speed");
   assert.equal(app.titleOf([{ id: "0001", project: "a", title: "A's", strands: [{ id: "0001/B", title: "strand" }] }, { id: "0001", project: "b", title: "B's", strands: [] }], "b", "0001"), "B's");
   assert.equal(app.titleOf([{ id: "0001", project: "a", title: "A's", strands: [{ id: "0001/B", title: "strand" }] }], "a", "0001/B"), "strand");

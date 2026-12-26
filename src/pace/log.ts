@@ -20,6 +20,9 @@ const KIND_OF = {
   launched: "granted",
   given: "granted",
   told: "reserved",
+  // 0135/M: returning items take the count over the number, and it ends.
+  overbooked: "move",
+  "overbooked-end": "move",
 } as const satisfies Record<string, (typeof PACE_KINDS)[number]>;
 
 export type PaceEvent = keyof typeof KIND_OF;

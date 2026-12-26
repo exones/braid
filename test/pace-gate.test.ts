@@ -218,7 +218,7 @@ test("whether an item was worked on in the last 24 hours: its own signs only, an
   const strand = (letter: string, more: object = {}) => ({ letter, brief: { labels: [] }, logs: [], ...more });
   const day = 24 * 60;
   const lately = (more: object = {}, records: object[] = [], source: object = {}, runs: number[] = []): boolean =>
-    Taken.workedLately({ number: "0001", committed: at(0).getTime() / 1000, strands: [strand("A", more), strand("B")] }, "0001/A", { records, life: new Map(), now: at(0).getTime(), logged: () => [], ...source }, runs);
+    Taken.workedLately({ number: "0001", committed: at(0).getTime() / 1000, strands: [strand("A", more), strand("B")] }, "0001/A", { records, life: new Map(), answers: new Map(), now: at(0).getTime(), logged: () => [], ...source }, runs);
   const launched = (minute: number, role = "worker", id = "0001/A") => ({ id, thread: "t", role, at: iso(minute) });
   assert.equal(lately(), false, "a commit elsewhere in the braid isn't its own");
   assert.deepEqual([lately({}, [launched(1 - day)]), lately({}, [launched(-day)]), lately({}, [launched(-1, "worker", "0001/B")])], [true, false, false]);

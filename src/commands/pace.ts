@@ -4,9 +4,10 @@
 //   braid pace off|shadow|on             the machine's mode (`shadow` only measures)
 //   braid pace set <key> <value>         aim, room, hours, min, max, pace-stale, refresh
 //   braid pace log [--since <iso|2h|1d>] [--json]  the decision log (tracing on)
-import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, MODE_WORDS, outlook, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
+import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, MODE_WORDS, outlook, OVERBOOKED_DAYS, overbookedWords, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
 import { readMachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
+import { usedWhole } from "../braids/percent.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
 import { DEFAULT_SETTINGS, PACE_MODES, PaceFileError, readPace, SETTING_BOUNDS, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
 import { paceViews } from "../pace/view.js";
@@ -49,19 +50,20 @@ function longWindow(p: PaceProviderView, w: PaceWindowView, settings: PaceSettin
   const forecast = w.forecast === null ? said : look === "above" ? `${said} (${forecastWords(w, now)})` : `${forecastWords(w, now)}: ${said.charAt(0).toLowerCase()}${said.slice(1)}`;
   const reset = w.resetsAt === null ? "no reset shown" : `resets ${whenOf(w.resetsAt, now)}`;
   const age = p.ageMinutes === null ? "no reading" : `reading ${Math.round(p.ageMinutes)} min old`;
-  return [`${p.instanceId}, ${spanOf(w)} (${w.label}): ${Math.round(w.used)}% used, ${reset} (${age})`, line("speed", `${speedWords(w, now)}${measured}${lasts}`), line("forecast", forecast), line("aim", aimWords(w, settings))];
+  return [`${p.instanceId}, ${spanOf(w)} (${w.label}): ${usedWhole(w.used)}% used, ${reset} (${age})`, line("speed", `${speedWords(w, now)}${measured}${lasts}`), line("forecast", forecast), line("aim", aimWords(w, settings))];
 }
 
-function placesLines(p: PaceProviderView, now: Date): string[] {
+/** `rows`: the log's, for the overbooking of the last days; null when tracing is off. */
+function placesLines(p: PaceProviderView, now: Date, rows: readonly LoggedRow[] | null): string[] {
   if (!p.runsWorkers) {
     return [];
   }
   const was = p.change === null || p.change.from === null ? "" : ` (was ${p.change.from} until ${whenOf(p.change.at, now)})`;
   const taken = p.taken.length === 0 ? "none taken" : `${p.taken.length} taken: ${p.taken.map((t) => `${t.project} ${t.id}`).join(", ")}`;
-  return [...(p.places === null ? [] : [line("places", `${p.places}${was}, ${taken}`)]), ...placesNotes(p, now).map((n) => line(p.places === null ? "places" : "", n))];
+  return [...(p.places === null ? [] : [line("places", `${p.places}${was}, ${taken}`)]), ...placesNotes(p, now).map((n) => line(p.places === null ? "places" : "", n)), ...(rows === null || p.places === null ? [] : [line("", overbookedWords(rows, p.instanceId, now))])];
 }
 
-function providerText(p: PaceProviderView, settings: PaceSettings, now: Date): string {
+function providerText(p: PaceProviderView, settings: PaceSettings, now: Date, rows: readonly LoggedRow[] | null): string {
   const long = p.windows.filter((w) => w.long);
   const short = p.windows.filter((w) => !w.long);
   const none = p.windows.length > 0 ? [] : [`${p.instanceId}: ${p.measured ? "no usage reading yet" : "T3 cannot measure its usage"}`];
@@ -71,7 +73,7 @@ function providerText(p: PaceProviderView, settings: PaceSettings, now: Date): s
     ...long.flatMap((w) => longWindow(p, w, settings, now)),
     ...(long.length === 0 && short.length > 0 ? [p.instanceId] : []),
     ...short.map((w) => line(w.label, shortLine(p, w, now))),
-    ...placesLines(p, now),
+    ...placesLines(p, now, rows),
     ...(asked === null ? [] : [line("reading", asked)]),
   ].join("\n");
 }
@@ -97,7 +99,14 @@ function status(root: string, json: boolean, opts: PaceOptions, home: string, no
     return { stdout: `${JSON.stringify({ mode: pace.mode, settings: pace.settings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source }, providers }, null, 2)}\n`, stderr: "" };
   }
   const head = [`pace: ${MODE_TEXT[pace.mode]}`, `settings: ${settingsText(pace.settings)}`, ...thresholdLines(machine, [])];
-  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, pace.settings, now))].join("\n\n")}\n`, stderr: "" };
+  let rows: LoggedRow[] | null = null;
+  try {
+    // Twice the days, so that a span begun before them is known.
+    rows = readPaceLog(now.getTime() - 2 * OVERBOOKED_DAYS * 86_400_000, home, true);
+  } catch {
+    rows = null;
+  }
+  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, pace.settings, now, rows))].join("\n\n")}\n`, stderr: "" };
 }
 
 const BOUNDED = ["aim", "room", "hours", "min", "max"] as const;

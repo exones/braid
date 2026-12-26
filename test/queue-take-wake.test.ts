@@ -17,6 +17,7 @@ const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
 const Branches: any = await load("../../dist/braids/branches.js");
 const Pause: any = await load("../../dist/board/pause.js");
+const Requests: any = await load("../../dist/braids/requests.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const T0 = new Date("2026-12-15T10:00:00.000Z");
@@ -377,6 +378,22 @@ test("--take: a quiet item needs a free place to go on, and one worked on in the
   assert.deepEqual(went(25, 2), ["0001\n", [["0001", "taken"]], ["0003", "0004"]], "quiet, a free place: kept for its launch");
   assert.deepEqual(went(23, 1), ["0001\n", [], ["0003", "0004"]], "worked on yesterday: as before");
   assert.deepEqual(went(25, 1, "shadow"), ["0003\n", [], ["0004", "0001"]], "shadow: the line's own order, not started braids first, and no place is checked or kept though all are taken");
+});
+
+test("--take: after an answer, a braid whose item was quiet for two days needs no free place", async () => {
+  // Two days after the fixture's commits and the worker's launch, which carry the real time.
+  const later = new Date(Date.now() + 48 * 3_600_000);
+  const went = (answer: boolean) => {
+    const p = queued();
+    Q.queueCommand(p.w.root, ["1"], p.opts);
+    Reviews.recordReview(p.w.root, "0001/A", "mcp:child:worker0042", new Date().toISOString(), null, "worker");
+    if (answer) {
+      Requests.recordEnded(p.w.root, { id: "0001", kind: "question", text: "which one?", at: new Date().toISOString(), thread: null }, { state: "answered", who: "user", text: "the first", at: new Date(later.getTime() - 3_600_000).toISOString() });
+    }
+    return take(p, { home: paced(p, 1, FULL, "on", later), now: () => later }).stdout;
+  };
+  assert.equal(went(false), "", "quiet for two days, no free place");
+  assert.equal(went(true), "0001\n");
 });
 
 test("while the places are known no message says a slot is free; the PM whose turn it is gets one, also over a restart and a failed send", async () => {

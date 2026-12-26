@@ -3,6 +3,7 @@
 import { useContext, useState } from "react";
 import { aimWords, askedWords, changeWords, dayTime, forecastWords, headline, lastsWords, placesNotes, speedWords, type PaceBoard, type PaceProviderView, type PaceTone, type PaceWindowView } from "../../src/board/pace-view.ts";
 import type { PaceSettings } from "../../src/pace/state.ts";
+import { usedWhole } from "../../src/braids/percent.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
 import { toast } from "./Lanes.tsx";
@@ -71,7 +72,7 @@ function Chart({ w, now }: { w: PaceWindowView; now: Date }) {
   const text = "fill-slate-500 text-[11px] max-[480px]:text-[17px]";
   const dark = "fill-slate-700 text-[11px] font-semibold max-[480px]:text-[17px]";
   return (
-    <svg viewBox="0 0 604 174" role="img" aria-label={`${Math.round(w.used)}% used; ${forecastWords(w, now)}`} className="mt-1 block w-full" data-pace-chart>
+    <svg viewBox="0 0 604 174" role="img" aria-label={`${usedWhole(w.used)}% used; ${forecastWords(w, now)}`} className="mt-1 block w-full" data-pace-chart>
       {[0, 50, 100].map((v) => (
         <g key={v}>
           <line x1={LEFT} x2={RIGHT} y1={yOf(v)} y2={yOf(v)} className="stroke-slate-200" />
@@ -87,7 +88,7 @@ function Chart({ w, now }: { w: PaceWindowView; now: Date }) {
       {cone !== null && <text x={Math.min(x(at) + 10, 430)} y={yOf(used) + 18} className="fill-slate-500 text-[11px] max-[480px]:hidden">forecast at the present speed</text>}
       <polyline points={line.map(([t, v]) => `${x(t)},${yOf(v)}`).join(" ")} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-blue-600" />
       <circle cx={x(at)} cy={yOf(used)} r="4.5" strokeWidth="2" className="fill-blue-600 stroke-white" />
-      <text x={x(at) + (x(at) < 130 ? 8 : -8)} y={yOf(used) - 9} textAnchor={x(at) < 130 ? "start" : "end"} className={dark}>{Math.round(used)}% used</text>
+      <text x={x(at) + (x(at) < 130 ? 8 : -8)} y={yOf(used) - 9} textAnchor={x(at) < 130 ? "start" : "end"} className={dark}>{usedWhole(w.used)}% used</text>
     </svg>
   );
 }

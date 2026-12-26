@@ -17,7 +17,7 @@ import { withStatuses } from "../braids/lifecycle.js";
 import { coordinatorLimited, startableWhy } from "../commands/queue.js";
 import { askPlace, markTold, projectName, untold, type GateOptions, type Waiter } from "../pace/gate.js";
 import { linesOf, workerProviders } from "../pace/read.js";
-import { goingOn, nextStart } from "../pace/taken.js";
+import { answeredAt, goingOn, nextStart } from "../pace/taken.js";
 import { loadReviews } from "../braids/reviews.js";
 import { logTimes } from "../braids/stale.js";
 import { planRuns } from "../braids/sprinters.js";
@@ -67,7 +67,7 @@ const hasSlot = (card: Good["board"]["programmes"][number] | undefined): boolean
 
 /** The item a braid of the line would start next (`nextStart`), from this refresh's read. */
 function nextOf(root: string, good: Pick<Good, "sig">, at: Date): (b: Braid | undefined) => ReturnType<typeof nextStart> {
-  const src = { records: loadReviews(root), life: good.sig.lifecycle ?? new Map(), now: at.getTime(), logged: (item: Item) => logTimes(root, item) };
+  const src = { records: loadReviews(root), life: good.sig.lifecycle ?? new Map(), answers: answeredAt(good.sig.closed ?? [], at.getTime()), now: at.getTime(), logged: (item: Item) => logTimes(root, item) };
   const lines = linesOf([root]);
   return (b) => (b === undefined ? null : nextStart(b, goingOn(b, src), lines));
 }

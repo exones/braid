@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, renameRetry } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
-import { VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
+import { isWhy, VERDICTS, type PlaceRule, type Span, type TakenPlace, type Verdict } from "./places.js";
 import type { Measure, Run } from "./speed.js";
 
 export const PACE_VERSION = 1;
@@ -161,7 +161,11 @@ function changeOf(raw: unknown): PlacesChange | null {
 
 function placeOf(raw: unknown): TakenPlace | null {
   const o = obj(raw);
-  return o !== null && typeof o.project === "string" && typeof o.id === "string" ? { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true } : {}) } : null;
+  if (o === null || typeof o.project !== "string" || typeof o.id !== "string") {
+    return null;
+  }
+  const since = time(o.since);
+  return { project: o.project, id: o.id, ...(o.unchecked === true ? { unchecked: true as const } : {}), ...(o.back === true ? { back: true as const } : {}), ...(since === null ? {} : { since }), ...(isWhy(o.why) ? { why: o.why } : {}) };
 }
 
 function turnOf(raw: unknown): Turn[] {
