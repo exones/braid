@@ -55,7 +55,9 @@ export interface PaceProviderView {
   readonly places: number | null;
   readonly change: PlacesChange | null;
   readonly taken: readonly TakenPlace[];
-  /** Started items without an agent or a sign of work for a day: they take no place. */
+  /** Those of `taken` a braid keeps between two strands, where nobody works yet (0135/K); absent: none. Worked out, never stored. */
+  readonly kept?: readonly TakenPlace[];
+  /** Started items without an agent or a sign of work for 2 hours: they take no place. */
   readonly quiet: readonly TakenPlace[];
   readonly takenAt: string | null;
   /** The waiting braid the next free place goes to (0135/J); null when none waits. */
@@ -100,7 +102,7 @@ export function queuedNotes(board: PaceBoard | null, several: boolean): string[]
     if (p.places === null || next === null || !p.acting || p.takenAt === null || now - Date.parse(p.takenAt) > COUNT_LOST_MS || p.taken.length < p.places) {
       return [];
     }
-    const full = p.taken.length > p.places ? `${p.taken.length} at work, ${places(p.places)}` : p.places === 1 ? "the 1 place is taken" : `${p.places} of ${p.places} places are taken`;
+    const full = p.taken.length > p.places ? overWords(p, p.places) : p.places === 1 ? "the 1 place is taken" : `${p.places} of ${p.places} places are taken`;
     return [`Nothing new starts: ${full}. The next free place goes to ${several ? `${next.project} ` : ""}${next.id}.`];
   });
 }
@@ -220,6 +222,9 @@ export function placesPill(p: PaceProviderView, w: PaceWindowView | null, settin
 
 export const places = (n: number): string => `${n} place${n === 1 ? "" : "s"}`;
 
+/** `3 at work, 2 places`; with a place kept between two strands, where nobody works yet, `3 places taken, 2 allowed` (0135/K). */
+const overWords = (p: PaceProviderView, n: number): string => ((p.kept?.length ?? 0) === 0 ? `${p.taken.length} at work, ${places(n)}` : `${places(p.taken.length)} taken, ${n} allowed`);
+
 /** A count older than this holds no launch back (`COUNT_STALE_MS`, src/pace/gate.ts). */
 const COUNT_LOST_MS = 5 * 60_000;
 /** A count older than this is said to be old. */
@@ -278,7 +283,11 @@ export function placesNotes(p: PaceProviderView, now: Date, page: string | null 
   } else if (p.taken.length > p.places) {
     const over = overbooked(p.taken, p.places);
     const came = p.taken.filter((t) => t.back === true).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`));
-    out.push(`${p.taken.length} at work, ${places(p.places)}: ${over === 0 ? "nobody is stopped." : `overbooked by ${over}, because ${came.join(", ")} came back. Nobody is stopped.`}`);
+    out.push(`${overWords(p, p.places)}: ${over === 0 ? "nobody is stopped." : `overbooked by ${over}, because ${came.join(", ")} came back. Nobody is stopped.`}`);
+  }
+  if ((p.kept?.length ?? 0) > 0) {
+    const list = (p.kept as readonly TakenPlace[]).map((t) => (t.project === page ? t.id : `${t.project} ${t.id}`)).join(", ");
+    out.push(`Kept for the next strand, not launched yet: ${list}.`);
   }
   if (p.unread.length > 0 && p.places !== null) {
     out.push(`The count may be low: ${p.unread.join(", ")} can’t be read. The places stay.`);
@@ -391,7 +400,7 @@ export function chipPace(p: PaceProviderView | null, board: PaceBoard | null, li
 
 /** The chip's words for the places: `2 of 3 places`, `3 at work, 2 places`; null without places. */
 export const chipPlaces = (p: PaceProviderView): string | null =>
-  p.places === null ? null : p.taken.length > p.places ? `${p.taken.length} at work, ${places(p.places)}` : `${p.taken.length} of ${places(p.places)}`;
+  p.places === null ? null : p.taken.length > p.places ? overWords(p, p.places) : `${p.taken.length} of ${places(p.places)}`;
 
 /** What the panel lists of the log: the changes and why nothing changed; the askings are in `braid pace log`. */
 export const LISTED: ReadonlySet<string> = new Set(["start", "places", "new-window", "reading-drop", "room-free", "no-reading"]);

@@ -40,6 +40,8 @@ export interface Ask {
   readonly started: boolean;
   /** Items the asker knows are finished, which an older count may still show. */
   readonly finished?: ReadonlySet<string>;
+  /** Items the asker knows aren't started: a place counted under one is the one its braid keeps between two strands (0135/K). */
+  readonly unstarted?: ReadonlySet<string>;
 }
 
 export interface Counted {
@@ -49,8 +51,15 @@ export interface Counted {
   readonly kept: readonly Turn[];
 }
 
-/** `off`: nothing waits (the mode isn't `on`); `unknown`: it goes ahead, with why; `has`: the item has its place already. */
-export type Answer = { readonly kind: "off" } | { readonly kind: "unknown"; readonly why: string } | ({ readonly kind: "has" | "free" | "none" } & Counted);
+/**
+ * `off`: nothing waits (the mode isn't `on`); `unknown`: it goes ahead, with why; `has`: the item has its place already. Of a launch
+ * (0135/K): `sentBack`, its braid goes back to its line; `inPlace`, a next strand goes on in its braid's place; `released`, the places
+ * the launch's own replaces, which `releaseClaim` gives back.
+ */
+export type Answer =
+  | { readonly kind: "off" }
+  | { readonly kind: "unknown"; readonly why: string }
+  | ({ readonly kind: "has" | "free" | "none"; readonly sentBack?: true; readonly inPlace?: true; readonly released?: readonly TakenPlace[] } & Counted);
 
 const same = (a: TakenPlace, b: TakenPlace): boolean => a.project === b.project && a.id === b.id;
 const within = (at: string, ms: number, now: number): boolean => Math.abs(now - Date.parse(at)) < ms;
@@ -88,6 +97,32 @@ export function judge(s: ProviderState, ask: Ask, now: number): Answer {
   });
   return { kind: free > kept.length ? "free" : "none", places, taken, kept: free > 0 ? kept : [] };
 }
+
+/** A counted place of the braid that no strand works in: the strand is finished, or not started yet (the kept place). */
+const spare = (t: TakenPlace, ask: Ask): boolean => ask.finished?.has(t.id) === true || ask.unstarted?.has(t.id) === true;
+
+/**
+ * A launch's answer (0135/K): a marked braid's next strand is refused, and a braid whose places are all spare goes on in one of them,
+ * also while overbooked. Takes are judged by `judge` alone, so a braid from the line needs a really free place.
+ */
+function forLaunch(s: ProviderState, ask: Ask, now: number): Answer {
+  const answer = judge(s, ask, now);
+  if (answer.kind === "off" || answer.kind === "unknown") {
+    return answer;
+  }
+  const counted = s.taken.filter((t) => ofBraid(t, ask));
+  // A strand already at work is no next strand.
+  if (counted.some((t) => t.goesBack === true) && !counted.some((t) => t.id === ask.item && !spare(t, ask))) {
+    return { ...answer, kind: "none", sentBack: true };
+  }
+  // A launch the count doesn't show yet uses its place already.
+  const launched = liveClaims(s, now).some((c) => ofBraid(c, ask) && c.id !== ask.item && ask.finished?.has(c.id) !== true);
+  const goesOn = !launched && counted.length > 0 && counted.every((t) => spare(t, ask));
+  const kept = answer.kind === "has" && counted.some((t) => t.id === ask.item && spare(t, ask));
+  return (answer.kind === "none" && goesOn) || kept ? { ...answer, kind: "has", inPlace: true } : answer;
+}
+
+const ofBraid = (t: TakenPlace, ask: Ask): boolean => t.project === ask.project && braidOf(t.id) === braidOf(ask.item);
 
 /** The state to judge by, or why there is none. Reads only. */
 function look(provider: string, o: GateOptions): { readonly state: ProviderState } | Extract<Answer, { kind: "off" | "unknown" }> {
@@ -142,8 +177,14 @@ export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o:
     return seen;
   }
   let answer: Answer = { kind: "off" };
+  let released: readonly TakenPlace[] = [];
   const failed = change(ask.provider, o, (s) => {
-    answer = judge(s, ask, now);
+    answer = forLaunch(s, ask, now);
+    if (answer.kind === "none" && answer.sentBack === true && goes === null) {
+      // Its place is let go now, so nothing before the next count takes the braid for one that has a place.
+      const gone = (t: TakenPlace): boolean => ofBraid(t, ask) && (t.id === ask.item || ask.finished?.has(t.id) === true);
+      return { ...s, taken: s.taken.filter((t) => !gone(t)), claims: s.claims.filter((c) => !gone(c)) };
+    }
     if (answer.kind === "unknown" || (answer.kind === "none" && goes === null)) {
       return null;
     }
@@ -151,22 +192,27 @@ export function claimPlace(ask: Ask, goes: "relaunch" | "over-places" | null, o:
     // The braid's own turn ends, or else the one its programme was offered.
     const used = s.turns.find((t) => mine(t) && t.braid === braidOf(ask.item)) ?? s.turns.find((t) => mine(t) && t.state !== "taken");
     const place = { project: ask.project, id: ask.item };
-    return { ...s, claims: [...liveClaims(s, now).filter((c) => !same(c, place)), { ...place, at: at.toISOString() }], turns: s.turns.filter((t) => t !== used) };
+    // The braid's places nobody works in become this launch's, so it never holds two for one.
+    released = s.taken.filter((t) => ofBraid(t, ask) && t.id !== ask.item && spare(t, ask));
+    return { ...s, taken: s.taken.filter((t) => !released.includes(t)), claims: [...liveClaims(s, now).filter((c) => !same(c, place)), { ...place, at: at.toISOString() }], turns: s.turns.filter((t) => t !== used) };
   });
   if (failed !== null) {
     return { kind: "unknown", why: failed };
   }
   const got = answer as Answer;
   if (got.kind === "none" || got.kind === "free" || got.kind === "has") {
-    const why = got.kind === "none" ? (goes ?? (got.kept.length > 0 ? "kept" : null)) : got.kind === "has" ? "relaunch" : null;
-    logPace([rowOf(ask, got.kind === "none" && goes === null ? "refused" : "launched", "worker", at, why, got)], o.home);
+    const why = got.kind === "none" ? (goes ?? (got.kept.length > 0 ? "kept" : null)) : got.kind === "has" && got.inPlace !== true ? "relaunch" : null;
+    // A strand going on in its braid's place is a normal launch: its row counts what the others take.
+    const before = got.inPlace === true ? { ...got, taken: got.taken.filter((t) => !(ofBraid(t, ask) && spare(t, ask))) } : got;
+    logPace([rowOf(ask, got.kind === "none" && goes === null ? "refused" : "launched", "worker", at, why, before)], o.home);
+    return released.length === 0 ? got : { ...got, released };
   }
   return got;
 }
 
-/** Lets go of a place whose launch failed after it. */
-export function releaseClaim(ask: Ask, o: GateOptions = {}): void {
-  change(ask.provider, o, (s) => ({ ...s, claims: s.claims.filter((c) => !same(c, { project: ask.project, id: ask.item })) }));
+/** Lets go of a place whose launch failed after it, and gives back the places it had replaced. */
+export function releaseClaim(ask: Ask, o: GateOptions = {}, released: readonly TakenPlace[] = []): void {
+  change(ask.provider, o, (s) => ({ ...s, taken: [...s.taken, ...released.filter((r) => !s.taken.some((t) => same(t, r)))], claims: s.claims.filter((c) => !same(c, { project: ask.project, id: ask.item })) }));
 }
 
 /** What a take got: the answer, and how to give the place back (null when it kept none). */

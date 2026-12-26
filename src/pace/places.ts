@@ -5,6 +5,9 @@ import type { Forecast } from "./speed.js";
 /** A started item holds no place once nothing has worked on it for this long (0135/M); the board's 24 hours (`STALE_MS`) stay for its stale mark and for who goes on without a free place. */
 export const QUIET_MS = 2 * 60 * 60_000;
 
+/** How long a braid keeps its place after a strand's merge, for the next strand it has to start (0135/K). */
+export const BETWEEN_MS = 20 * 60_000;
+
 /** A story or strand that takes a place. */
 export interface TakenPlace {
   /** The served project's name, as the board's page names it. */
@@ -15,6 +18,8 @@ export interface TakenPlace {
   readonly unchecked?: true;
   /** Of a taken item: it came back after holding no place and took the count over the number (0135/M). */
   readonly back?: true;
+  /** Of a taken item: its braid goes back to its line after its current step, there being too many at work (0135/K). */
+  readonly goesBack?: true;
   /** Of a quiet item: when it was last worked on (ISO; 0135/M). Absent: not known. */
   readonly since?: string;
   /** Of a quiet item: what it waits for, `user`, `pm`, a braid's number or `time:<iso>` (0135/M). Absent: nothing on the record. */

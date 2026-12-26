@@ -2,20 +2,21 @@
 // at once) fit, from `~/.braid/pace.json` (the acting board keeps it) and T3's caches. With `on` a worker's launch waits for a free place (src/pace/gate.ts).
 //   braid pace [--json]                  the speed, the forecast and the places
 //   braid pace off|shadow|on             the machine's mode (`shadow` only measures)
-//   braid pace set <key> <value>         aim, room, hours, min, max, pace-stale, refresh
+//   braid pace set <key> <value>         aim, room, hours, min, max, pace-stale, refresh, goes-back
 //   braid pace log [--since <iso|2h|1d>] [--json]  the decision log (tracing on)
 import { aimWords, askedWords, changeWords, forecastWords, headline, lastsWords, MODE_WORDS, outlook, OVERBOOKED_DAYS, overbookedWords, placesNotes, points, shortLine, speedWords, spanOf, whenOf, type PaceProviderView, type PaceWindowView } from "../board/pace-view.js";
 import { readMachineLimits } from "../braids/machine-limits.js";
 import { braidHome } from "../notify/config.js";
 import { usedWhole } from "../braids/percent.js";
 import { readPaceLog, type LoggedRow } from "../pace/log.js";
+import { GOES_BACK, GOES_BACK_WORDS } from "../pace/order.js";
 import { DEFAULT_SETTINGS, PACE_MODES, PaceFileError, readPace, SETTING_BOUNDS, updatePace, type PaceFile, type PaceMode, type PaceSettings } from "../pace/state.js";
 import { paceViews } from "../pace/view.js";
 import { parse, str } from "./args.js";
 import { thresholdLines } from "./limits.js";
 import { UsageError } from "./usage-error.js";
 
-const USAGE = "usage: braid pace [--json] | braid pace off|shadow|on | braid pace set aim|room|hours|min|max|pace-stale|refresh <value> | braid pace log [--since <iso|2h|1d>] [--json]";
+const USAGE = "usage: braid pace [--json] | braid pace off|shadow|on | braid pace set aim|room|hours|min|max|pace-stale|refresh <value> | braid pace set goes-back started|done | braid pace log [--since <iso|2h|1d>] [--json]";
 
 export interface PaceOptions {
   readonly home?: string;
@@ -36,7 +37,7 @@ const MODE_TEXT: Record<PaceMode, string> = {
 };
 
 const settingsText = (s: PaceSettings): string =>
-  `aim ${points(s.aim)}% used at the reset, room ${points(s.room)}, hours ${points(s.hours)} between two changes, min ${s.min}, max ${s.max} places, pace-stale ${Math.round(s.staleMs / 60_000)} min, refresh ${s.refresh ? "on" : "off"}`;
+  `aim ${points(s.aim)}% used at the reset, room ${points(s.room)}, hours ${points(s.hours)} between two changes, min ${s.min}, max ${s.max} places, pace-stale ${Math.round(s.staleMs / 60_000)} min, refresh ${s.refresh ? "on" : "off"}, goes back: ${GOES_BACK_WORDS[s.goesBack]}`;
 
 /** A line of the terminal's block: `  speed     …`. */
 const line = (name: string, text: string): string => `  ${name.padEnd(10)}${text}`;
@@ -54,16 +55,18 @@ function longWindow(p: PaceProviderView, w: PaceWindowView, settings: PaceSettin
 }
 
 /** `rows`: the log's, for the overbooking of the last days; null when tracing is off. */
-function placesLines(p: PaceProviderView, now: Date, rows: readonly LoggedRow[] | null): string[] {
+function placesLines(p: PaceProviderView, mode: PaceMode, now: Date, rows: readonly LoggedRow[] | null): string[] {
   if (!p.runsWorkers) {
     return [];
   }
   const was = p.change === null || p.change.from === null ? "" : ` (was ${p.change.from} until ${whenOf(p.change.at, now)})`;
   const taken = p.taken.length === 0 ? "none taken" : `${p.taken.length} taken: ${p.taken.map((t) => `${t.project} ${t.id}`).join(", ")}`;
-  return [...(p.places === null ? [] : [line("places", `${p.places}${was}, ${taken}`)]), ...placesNotes(p, now).map((n) => line(p.places === null ? "places" : "", n)), ...(rows === null || p.places === null ? [] : [line("", overbookedWords(rows, p.instanceId, now))])];
+  // Marks of another mode stay in the file until the next count.
+  const back = mode === "on" ? p.taken.filter((t) => t.goesBack === true).map((t) => `${t.project} ${t.id}`) : [];
+  return [...(p.places === null ? [] : [line("places", `${p.places}${was}, ${taken}`)]), ...(back.length === 0 ? [] : [line("", `${back.join(", ")} ${back.length === 1 ? "goes" : "go"} back to the queue after this step`)]), ...placesNotes(p, now).map((n) => line(p.places === null ? "places" : "", n)), ...(rows === null || p.places === null ? [] : [line("", overbookedWords(rows, p.instanceId, now))])];
 }
 
-function providerText(p: PaceProviderView, settings: PaceSettings, now: Date, rows: readonly LoggedRow[] | null): string {
+function providerText(p: PaceProviderView, settings: PaceSettings, mode: PaceMode, now: Date, rows: readonly LoggedRow[] | null): string {
   const long = p.windows.filter((w) => w.long);
   const short = p.windows.filter((w) => !w.long);
   const none = p.windows.length > 0 ? [] : [`${p.instanceId}: ${p.measured ? "no usage reading yet" : "T3 cannot measure its usage"}`];
@@ -73,7 +76,7 @@ function providerText(p: PaceProviderView, settings: PaceSettings, now: Date, ro
     ...long.flatMap((w) => longWindow(p, w, settings, now)),
     ...(long.length === 0 && short.length > 0 ? [p.instanceId] : []),
     ...short.map((w) => line(w.label, shortLine(p, w, now))),
-    ...placesLines(p, now, rows),
+    ...placesLines(p, mode, now, rows),
     ...(asked === null ? [] : [line("reading", asked)]),
   ].join("\n");
 }
@@ -106,7 +109,7 @@ function status(root: string, json: boolean, opts: PaceOptions, home: string, no
   } catch {
     rows = null;
   }
-  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, pace.settings, now, rows))].join("\n\n")}\n`, stderr: "" };
+  return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, pace.settings, pace.mode, now, rows))].join("\n\n")}\n`, stderr: "" };
 }
 
 const BOUNDED = ["aim", "room", "hours", "min", "max"] as const;
@@ -124,10 +127,14 @@ function withSetting(key: string, v: string, s: PaceSettings): PaceSettings | nu
   if (key === "pace-stale") {
     return /^\d+$/.test(v) && Number(v) >= 1 ? { ...s, staleMs: Number(v) * 60_000 } : null;
   }
+  if (key === "goes-back") {
+    const rule = GOES_BACK.find((r) => r === v);
+    return rule === undefined ? null : { ...s, goesBack: rule };
+  }
   return v === "on" || v === "off" ? { ...s, refresh: v === "on" } : null;
 }
-const SET_KEYS: readonly string[] = [...BOUNDED, "pace-stale", "refresh"];
-const SET_HELP = "aim <percent used at the reset, 1 to 100>, room <points, 0 to 50>, hours <1 to 24>, min <places>, max <places, not under min>, pace-stale <minutes>, refresh on|off";
+const SET_KEYS: readonly string[] = [...BOUNDED, "pace-stale", "refresh", "goes-back"];
+const SET_HELP = "aim <percent used at the reset, 1 to 100>, room <points, 0 to 50>, hours <1 to 24>, min <places>, max <places, not under min>, pace-stale <minutes>, refresh on|off, goes-back started|done";
 
 /** `--since` as an ISO time or `2h`, `30m`, `1d` back from now. */
 function sinceOf(text: string | undefined, now: Date): number {
