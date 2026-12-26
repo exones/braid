@@ -1,0 +1,26 @@
+{
+  "code": "q-z0r1",
+  "item": "0204",
+  "kind": "plan",
+  "text": "Approve the plan and the mockups of 0204 (Board clicks are instant and never lost)",
+  "context": "**What it is.** Project braid, programme autonomous-dev-machine. Braid 0204 (Board clicks are instant and never lost). Today a click on the board waits until git has recorded it: a snooze took 8.5 s, an answer 3.7 s.\n\n**What changes.** A click is saved on this computer and the page goes on at once. The board then records it, pushes it and tells the agent. It tries again by itself. What can't go out comes back with your answer kept, the reason and Retry. A small line \"Outgoing: 2\" shows what is still on its way.\n\n**Five steps, one after the other:**\n1. 0204/A: the saved list, for answers and snoozes.\n2. 0204/B: the Outgoing line, its list, and what comes back.\n3. 0204/C: queue moves, Hold and Release. It waits for 0135/K (One order over Working and Queued).\n4. 0204/D: Merge and Start show \"under way\" until they have happened.\n5. 0204/E: the docs.\n\n**The look.** The mockups show a desktop and a phone, on made-up data. They include \"Take back\", which is there only while a click is just saved. Approving the plan approves them.\n\n**Checked.** The wait is still there on today's main, after 0202 (On the board the question stands above its context).\n\n**What your answer unblocks.** The plan can be merged. Building starts only on the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "gentle bridge",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T10:08:55.847Z",
+      "by": "coordinator"
+    }
+  ]
+}
