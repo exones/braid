@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-26T21:22:01.139Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T21:24:14.398Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #834 at d812430adb769f71273ad03aad7cb1533be41c5d. Recommended: merge it. The second live check passed on every point, both required checks are green, and nothing waits after the merge: the pace stays only measuring until you decide otherwise."
     }
   ]
 }
