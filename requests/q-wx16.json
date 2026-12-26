@@ -27,6 +27,24 @@
       "at": "2026-12-26T15:34:50.086Z",
       "by": "pm",
       "text": "The PM recommends A: one sentence in the agents' instructions, so they match what 0135 built. You merge it with 0135's final PR."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T16:22:54.651Z",
+      "by": "user",
+      "text": "A. Yes, complete it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T16:22:54.651Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T16:22:54.651Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
