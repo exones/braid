@@ -40,6 +40,8 @@ import { swampMark, worklistStore, type WorklistStore } from "../board/worklist.
 import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, type RunsSource } from "../usage/t3queue.js";
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
+import { answerAsk, answerKind, listAction, savedAction, snoozeKind } from "./clicks.js";
+import { outgoing, type Outgoing } from "../board/outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
@@ -61,10 +63,10 @@ import { problemLine, readinessAsync, type Problem } from "../braids/readiness.j
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
-import { checkPublicText, PublicTextError } from "../braids/private-text.js";
-import { askerOf, closing, handleOf, REQUESTS, REQUESTS_BRANCH, retryable } from "../braids/requests.js";
+import { PublicTextError } from "../braids/private-text.js";
+import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
-import { boardAnswer, boardFacts, boardRequest } from "./requests.js";
+import { boardAnswer, boardFacts, boardRequest, type ClickRef } from "./requests.js";
 import type { FactReads } from "../board/answerfacts.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
@@ -207,6 +209,8 @@ export interface Sources {
   warnings?(): string[];
   /** The action registered under `name`, or undefined. `POST /api/action/<name>` runs it. */
   action(name: string): Action | undefined;
+  /** The clicks saved on this computer on their way to the record (src/board/outgoing.ts); absent: the board's actions save none (the demo). */
+  readonly outgoing?: Outgoing;
   /** Hands each complete snapshot to the notifier (docs/board.md, "Notifications"); returns at once. Absent: no pushes (the demo). */
   readonly notify?: (board: BoardData) => void;
   /** Hands each complete snapshot to the board's limits pause (docs/board.md, "Provider limits"); returns at once. Absent: the board pauses nothing (`--no-pause`, the demo, tests). */
@@ -717,11 +721,13 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  *
  * A closed request takes a new answer (0194/B): `{ handle, facts: true }` gives what is known of the one it has (`answerFacts`) and
  * writes nothing; `{ handle, text, change: <that answer's time, facts.closed.at> }` records the new one, refused when a newer one came meanwhile.
+ *
+ * The page's own answers are saved first (0204/A, `savedAction`): the outgoing list then runs this with the saved `click`, whose time and id
+ * the record gets, and waits for the send too.
  */
-export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined, reads: Partial<FactReads> = {}): Action {
-  return async (body, _board, known) => {
+export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: NoticeRunner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined, reads: Partial<FactReads> = {}): (...args: [...Parameters<Action>, click?: ClickRef]) => Promise<{ readonly ok: true; readonly handle: string; readonly id: string; readonly warning?: string | null; readonly [more: string]: unknown }> {
+  return async (body, _board, known, click) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-    const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
     if (b["facts"] === true && typeof b["handle"] === "string") {
       const { request, facts } = await boardFacts(root, b["handle"], {
         thread: (id) => showThread(t3, root, id),
@@ -732,26 +738,18 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
       });
       return { ok: true, handle: handleOf(request), id: request.id, facts };
     }
-    const change = b["change"];
-    if (change !== undefined && (typeof change !== "string" || Number.isNaN(Date.parse(change)))) {
-      throw new UsageError("answer: change is the time of the answer the page showed (facts.closed.at)");
-    }
-    if (typeof b["handle"] !== "string" || b["handle"].trim() === "" || (close === null && typeof b["text"] !== "string")) {
-      throw new UsageError("answer needs { handle, text } or { handle, close: ack|dismiss }: the request's name or code");
-    }
-    if (close === null) {
-      // Before anything is read or written; the page keeps the typed text in its box and shows why.
-      checkPublicText(root, REQUESTS_BRANCH, [["your answer", b["text"] as string]]);
-    }
+    const { handle, reply, change } = answerAsk(root, body);
     if (change === undefined) {
-      refuseKnownClosed(known?.(), b["handle"].trim());
+      refuseKnownClosed(known?.(), handle.trim());
     }
-    const handle = b["handle"];
-    const done = await step("answer", "record", () => boardAnswer(root, handle, close === null ? { text: b["text"] as string } : { close }, change));
+    const done = await step("answer", "record", () => boardAnswer(root, handle, reply, change, click));
     const r = done.request;
     const wake = startPageWake(t3, root, r, now(), archivedBy(states, root, t3), read());
     const sent = step("answer", "wake", () => wake.done).finally(() => void wakes.delete(sent));
     wakes.add(sent);
+    if (click !== undefined) {
+      await sent;
+    }
     const asked = await wake.asked;
     const told = asked === "telling" ? { woken: false, wake: null, telling: true } : { woken: asked.woken, wake: asked.why };
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", ...told, warning: done.warning };
@@ -846,8 +844,16 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   };
   // The actions that write run in a thread of their own: no `git`, `gh` or lock wait of theirs holds the board (0097/E).
   const threaded = (names: readonly ThreadedName[]): Record<string, Action> => Object.fromEntries(names.map((name) => [name, threadedAction(root, name, t3, () => lastT3)]));
-  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) }), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), snooze: snoozeAction(root) };
-  return src;
+  const answerNow = answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3, { github: () => readPrStatesAsync(root, gh), braid: async (number) => (lastBraids ?? (await src.braids())).find((x) => x.number === number) });
+  const snoozeNow = snoozeAction(root);
+  // The page's answers and snoozes are saved on this computer first and recorded, pushed and told behind the reply (0204/A).
+  const list = outgoing(root, {
+    answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
+    snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
+  });
+  const saveAnswer = savedAction(list, "answer");
+  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  return Object.assign(src, { outgoing: list });
 }
 
 /** The notifier of a repository's board, with the per-user settings; a no-op when the main checkout can't be found. Only `runBoard` adds it, so tests of the board never read `~/.braid`. */
@@ -1202,6 +1208,8 @@ export interface Started {
   readonly token: string;
   /** The Tailscale listener's server and URL (`http://<MagicDNS name>:<port>/`); closing `server` closes it too. */
   readonly tailnet?: { readonly server: Server; readonly url: string };
+  /** Ends the work on the outgoing clicks (0204/A): the step that runs is waited for, at most 10 s; what is left goes when a board runs again. */
+  readonly settle: () => Promise<void>;
   /** Closes the server (and the Tailscale listener) and resolves once the HTTP server's `close` event has fired (interval and watchers torn down; a stuck close rejects after 10 s) and the read in flight has ended, so no `git`, `gh` or `t3` it started still runs. */
   close(): Promise<void>;
 }
@@ -1331,6 +1339,7 @@ export function startBoardWith(
   const dropped: Entry[] = [];
   const drop = (entry: Entry): void => {
     dropped.push(entry);
+    void entry.feed.src.outgoing?.stop();
     entry.feed.close();
     clearTimeout(entry.debounce);
     entry.watcher?.close();
@@ -1364,6 +1373,7 @@ export function startBoardWith(
       if (m.src.live !== undefined) {
         entry.unsubscribe = m.src.live.subscribe(() => void entry.feed.refresh());
       }
+      m.src.outgoing?.start({ changed: push, refresh: () => void entry.feed.refresh(), good: () => entry.feed.good() });
       next.set(m.name, entry);
     }
     for (const [name, entry] of feeds) {
@@ -1433,7 +1443,8 @@ export function startBoardWith(
         return { status: 200, body: `${own}}` };
       }
       // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
-      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
+      const outgoing = chosen.flatMap(([n, f]) => (f.src.outgoing?.rows(f.good()) ?? []).map((row) => ({ ...row, project: n })));
+      const head = JSON.stringify({ missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null, outgoing });
       return { status: 200, body: Buffer.concat([Buffer.from(`${own},${head.slice(1, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
@@ -1645,7 +1656,9 @@ export function startBoardWith(
     // The Metrics page's reads are redone within seconds of a collect writing (a stat and a count when nothing changed), not at the next refresh.
     warmTimer = setInterval(warm, WARM_EVERY_MS);
     warmTimer.unref();
+    const settle = async (): Promise<void> => void (await Promise.all([...feeds.values(), ...dropped].map((entry) => entry.feed.src.outgoing?.stop())));
     const close = async (): Promise<void> => {
+      await settle();
       if (server.listening) {
         // The server's close event runs stop(): the interval and the watchers are gone once it has fired.
         const closedEvent = new Promise<void>((done, fail) => {
@@ -1663,7 +1676,7 @@ export function startBoardWith(
       // A read that runs (and the one queued after it) still has children in its repository; wait for every project's, dropped ones included.
       await Promise.all([...feeds.values(), ...dropped].map((entry) => entry.feed.idle()));
     };
-    return { server, url: `${origin}/`, token, close, ...(shared === undefined ? {} : { tailnet: shared }) };
+    return { server, url: `${origin}/`, token, settle, close, ...(shared === undefined ? {} : { tailnet: shared }) };
   })();
 }
 
@@ -2063,11 +2076,12 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // The token rides in the fragment, which the browser sends neither to a server nor in a Referer.
   const url = `${started.url}#token=${started.token}`;
   // A real run also leaves its address in ~/.braid for a board with no console (D94); the demo writes nothing.
-  const stopped = demo ? started : keepAddress(started, url);
+  // A stop signal ends the board once the click it is working on has come to the end of its step.
+  const stopped = demo ? started : keepAddress(started, url, undefined, (signal) => void started.settle().finally(() => process.kill(process.pid, signal)));
   if (service) {
     // The exit handler keepAddress set removes the address file. Standard input may have been paused by the wait for
     // Tailscale; this resumes it, and a console already gone still delivers its end then.
-    stopWithConsole(() => process.exit(0));
+    stopWithConsole(() => void started.settle().finally(() => process.exit(0)));
   }
   process.stdout.write(`braid board${demo ? " (demo: sample data; nothing is read or written)" : ""}: ${url}\n`);
   if (several) {

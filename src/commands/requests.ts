@@ -1160,6 +1160,50 @@ const closeEnding =
 /** What the board's page asks of a request: an answer (a line of text or an option letter), or to acknowledge or dismiss it. */
 export type BoardReply = { readonly text: string } | { readonly close: "ack" | "dismiss" };
 
+/** A click of the page that is recorded later than it was made (0204/A): its id and time. */
+export interface ClickRef {
+  readonly id: string;
+  readonly at: string;
+}
+
+/** The answer's text as it is recorded, null for a closing; more than one line, nothing or too much is refused. */
+function replyText(reply: BoardReply): string | null {
+  const answer = "text" in reply ? reply.text.trim() : null;
+  if (answer !== null && (answer === "" || /[\r\n]/.test(answer) || answer.length > BOARD_ANSWER_MAX)) {
+    throw new UsageError(`Answer: one line of text or an option letter, at most ${BOARD_ANSWER_MAX} characters`);
+  }
+  return answer;
+}
+
+/** How a reply of the page ends its request, with the time of its click; `over`: `boardAnswer`'s. The ending refuses what the request doesn't take. */
+export function boardEnding(reply: BoardReply, over?: string, at?: string): (r: Request) => Ending {
+  const answer = replyText(reply);
+  if (over !== undefined && answer === null) {
+    throw new UsageError("Answer: a change is a new answer, not an acknowledgement or a dismissal; nothing changed");
+  }
+  const ending = answer === null ? closeEnding((reply as { close: "ack" | "dismiss" }).close === "ack" ? "--ack" : "--dismiss", "Answer") : over === undefined ? answerEnding("user", answer, undefined) : changeEnding("user", answer, undefined, "Answer");
+  return (r) => ({ ...ending(r), ...(at === undefined ? {} : { at }) });
+}
+
+/** Refuses a wait: it asks no one. */
+function refuseWait(r: Request | undefined): void {
+  if (r !== undefined && r.state === "open" && isWait(r)) {
+    throw new UsageError(`Answer: ${handleOf(r)} (${r.id}) is a wait, which asks no one: it ends when its condition holds; nothing changed`);
+  }
+}
+
+/** Refuses what the record would refuse of a reply, by the request as the board last read it: no `git` runs (0204/A). */
+export function refuseReply(r: Request, reply: BoardReply, over?: string): void {
+  refuseWait(r);
+  if (over === undefined && r.state !== "open") {
+    ended({ request: r, ended: false, warning: null }, r.code, "Answer", true);
+  }
+  boardEnding(reply, over)(r);
+  if (over !== undefined && closing(r)?.at !== over) {
+    changedOver({ request: r, ended: false, warning: null }, r.code, "Answer");
+  }
+}
+
 /** What the page shows before a change (0194/B): `answerFacts`, with the board's own reads. A request that takes no change is refused with the reason. */
 export async function boardFacts(root: string, handle: string, reads: FactReads): Promise<{ readonly request: Request; readonly facts: AnswerFacts }> {
   // Another machine's board may have told the agent a moment ago; offline, the local record is what there is.
@@ -1196,27 +1240,15 @@ export async function boardRequest(root: string, handle: string, command = "Retr
  * a wait, which asks no one, and a request already answered, withdrawn or met are refused with the reason. A UsageError
  * is the refusal the page shows. Runs in the board process, so every `git` call is asynchronous.
  * `over`: a changed or late answer (0194/B), the time of the closing event the page showed; a newer one refuses it.
+ * `click`: the saved click it records (0204/A): the event has its time, the commit its id.
  */
-export async function boardAnswer(root: string, handle: string, reply: BoardReply, over?: string): Promise<{ readonly request: Request; readonly warning: string | null }> {
-  const answer = "text" in reply ? reply.text.trim() : null;
-  if (answer !== null && (answer === "" || /[\r\n]/.test(answer) || answer.length > BOARD_ANSWER_MAX)) {
-    throw new UsageError(`Answer: one line of text or an option letter, at most ${BOARD_ANSWER_MAX} characters`);
-  }
+export async function boardAnswer(root: string, handle: string, reply: BoardReply, over?: string, click?: ClickRef): Promise<{ readonly request: Request; readonly warning: string | null }> {
+  const ending = boardEnding(reply, over, click?.at);
   const code = knownCode((await loadRecordAsync(root)).requests, handle) ?? (await boardCode(root, handle, "Answer"));
-  const r = (await loadRecordAsync(root)).requests.find((x) => x.code === code);
-  if (r !== undefined && r.state === "open" && isWait(r)) {
-    throw new UsageError(`Answer: ${handleOf(r)} (${r.id}) is a wait, which asks no one: it ends when its condition holds; nothing changed`);
-  }
-  if (over !== undefined) {
-    if (answer === null) {
-      throw new UsageError("Answer: a change is a new answer, not an acknowledgement or a dismissal; nothing changed");
-    }
-    const lifecycle = await loadLifecycleAsync(root);
-    return changedOver(await endRequestAsync(root, code, telling(changeEnding("user", answer, undefined, "Answer"), { recorder: null, follower: (x) => followerOf(x, lifecycle) }), over), code, "Answer");
-  }
-  const ending = answer === null ? closeEnding((reply as { close: "ack" | "dismiss" }).close === "ack" ? "--ack" : "--dismiss", "Answer") : answerEnding("user", answer, undefined);
+  refuseWait((await loadRecordAsync(root)).requests.find((x) => x.code === code));
   const lifecycle = await loadLifecycleAsync(root);
-  return ended(await endRequestAsync(root, code, telling(ending, { recorder: null, follower: (x) => followerOf(x, lifecycle) })), code, "Answer", true);
+  const done = await endRequestAsync(root, code, telling(ending, { recorder: null, follower: (x) => followerOf(x, lifecycle) }), over, click?.id);
+  return over === undefined ? ended(done, code, "Answer", true) : changedOver(done, code, "Answer");
 }
 
 /** `braid withdraw <code>|<id> --why <reason>`: the asker no longer needs it; it stays on the record as withdrawn. */

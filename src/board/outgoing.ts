@@ -1,0 +1,559 @@
+// The outgoing list (0204/A, docs/board.md "Outgoing clicks"): a click on the board is saved on this computer before the page gets its
+// reply, one file per click in the main checkout's `.braid/outgoing/`, and this board's runner then gets it on the record, pushed and
+// told, one after another. The file is deleted once all three are done; nothing is kept of a sent click.
+//
+// A click is done once: the commit that records it names its id (`Braid-Click:`), and the runner looks for that line before it writes.
+// How far a click is comes from the record, origin and the marks of who was told, never from the file: a board that was killed at any
+// step goes on from what it finds there.
+import { randomBytes } from "node:crypto";
+import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { clickOn, fetchBranchAsync, lockedBranchAsync, pushBranchUnlockedAsync } from "../braids/gitbranch.js";
+import { PublicTextError } from "../braids/private-text.js";
+import { REQUESTS } from "../braids/requests.js";
+import { ensureStateDir, LockError, lockedAsync, mainCheckout, renameRetry } from "../braids/state.js";
+import { UsageError } from "../commands/usage-error.js";
+import type { Good } from "./feed.js";
+import type { ReadSignals } from "./signals.js";
+
+/** One saved click, as its file has it. `state`: `refused` came back and waits for the user, `failing` is tried again but late. */
+export interface Click {
+  readonly version: 1;
+  readonly id: string;
+  readonly at: string;
+  readonly action: string;
+  readonly body: Readonly<Record<string, unknown>>;
+  /** What it is, for the page: `Answer to 0412: A, keep both`. */
+  readonly label: string;
+  readonly tries: number;
+  readonly lastTry: string | null;
+  /** Why the last try didn't finish it; null before the first try and while one runs. */
+  readonly error: string | null;
+  readonly state: "waiting" | "refused" | "failing";
+}
+
+/** How far a click is, worked out from the record, origin and the marks of who was told. */
+export interface Steps {
+  readonly recorded: boolean;
+  readonly pushed: boolean;
+  readonly told: boolean;
+}
+
+/** A click as the page reads it; `unread`: a file this version can't read, kept and named in `label`. */
+export type OutgoingRow = Omit<Click, "version"> & { readonly steps: Steps; /** Its question or card is open again: it was refused, or isn't recorded a minute after the click. */ readonly back: boolean; readonly unread?: true };
+
+/** One kind of click: what is checked before it is saved, and how it is done. */
+export interface ClickKind {
+  /** The body as it is saved, checked against what the board already knows; throws the refusal. No `git`, `gh` or `t3`. */
+  readonly checked: (body: unknown, at: Date, good: Good | undefined) => Readonly<Record<string, unknown>>;
+  readonly label: (body: Click["body"], good: Good | undefined) => string;
+  /** What it is of, for the order and the log: clicks of one key never overtake each other. */
+  readonly key: (body: Click["body"]) => string;
+  readonly name: (body: Click["body"]) => string;
+  /** The answer a saved click must come after: its time is later (a change of an answer); null: none. */
+  readonly after?: (body: Click["body"]) => string | null;
+  /** A second click while the first isn't recorded replaces it, or is refused with these words; absent: both go, in order. */
+  readonly again?: (first: Click) => string | null;
+  /** Writes the record, with the click's id and time, and pushes it; the warning when it stayed local. A `UsageError` is the record's refusal. */
+  readonly record: (click: Click) => Promise<string | null>;
+  /** Why the recorded click doesn't count, when somebody's on origin came to count instead; null when it does. */
+  readonly beaten?: (click: Click) => Promise<string | null>;
+  /** Tells the agents that wait for it; why one that can be told still isn't, null when nothing is left to do here. `queued`: it goes in a moment by itself. */
+  readonly tell: (click: Click, good: Good | undefined) => Promise<string | null | "queued">;
+  /** The signals with the click done; null when they have it already, or can't take it. */
+  readonly apply: (sig: ReadSignals, click: Click) => ReadSignals | null;
+  /** Whether these signals have the click recorded. */
+  readonly recorded: (sig: ReadSignals, click: Click) => boolean;
+}
+
+/** What the runner asks of its board. */
+export interface Hooks {
+  /** The list changed: the open pages read again. */
+  readonly changed: () => void;
+  /** Something was recorded or told: the project is read again. */
+  readonly refresh: () => void;
+  readonly good: () => Good | undefined;
+}
+
+export interface OutgoingOptions {
+  readonly now?: () => Date;
+  /** The waits between two tries (ms); the last one goes on for ever. */
+  readonly waits?: readonly number[];
+  readonly log?: (line: string) => void;
+}
+
+export interface Outgoing {
+  /** Checks and saves a click; its id. The same id twice is saved once. Throws the refusal, also when it can't be saved. */
+  save(action: string, body: unknown, id: unknown): string;
+  rows(good: Good | undefined): OutgoingRow[];
+  /** The read with the clicks it doesn't have yet taken as done. The one place that decides it, for every page, count and push. */
+  over(good: Good): Good;
+  /** Tries again now, a refused one too. */
+  retry(id: string): Promise<void>;
+  takeBack(id: string): Promise<void>;
+  /** Closes a refused one. */
+  close(id: string): Promise<void>;
+  start(hooks: Hooks): void;
+  /** No further step starts; resolves once the running one has ended, or after `ms`. */
+  stop(ms?: number): Promise<void>;
+}
+
+/** The waits between two tries of a click. */
+export const WAITS_MS = [5_000, 15_000, 60_000, 300_000] as const;
+/** A click not recorded this long after it was made: its question is open again, while the board goes on trying. */
+export const BACK_AFTER_MS = 60_000;
+/** How long a stopping board waits for the step that runs. */
+export const STOP_WAIT_MS = 10_000;
+/** How often the folder is looked at for clicks another board saved, or left behind. */
+const LOOK_MS = 5_000;
+/** How many finished clicks are remembered, so that one sent twice is known. */
+const DONE_KEPT = 500;
+
+const ID = /^c-[0-9a-f]{12}$/;
+const NONE: Steps = { recorded: false, pushed: false, told: false };
+
+type Read = { readonly click: Click } | { readonly unread: string };
+
+function parsed(text: string): Read {
+  let v: Partial<Record<keyof Click, unknown>>;
+  try {
+    v = JSON.parse(text) as typeof v;
+  } catch {
+    return { unread: "it is damaged" };
+  }
+  if (typeof v !== "object" || v === null) {
+    return { unread: "it is damaged" };
+  }
+  if (v.version !== 1) {
+    return { unread: typeof v.version === "number" ? `a newer braid wrote it (version ${v.version})` : "it is damaged" };
+  }
+  const str = (x: unknown): boolean => typeof x === "string";
+  const ok = str(v.id) && ID.test(v.id as string) && str(v.at) && !Number.isNaN(Date.parse(v.at as string)) && str(v.action) && typeof v.body === "object" && v.body !== null && str(v.label)
+    && Number.isInteger(v.tries) && (v.lastTry === null || str(v.lastTry)) && (v.error === null || str(v.error)) && ["waiting", "refused", "failing"].includes(v.state as string);
+  return ok ? { click: v as Click } : { unread: "it is damaged" };
+}
+
+/** Writes the file whole or not at all: beside it, flushed to the disk, then renamed over it. */
+function writeWhole(dir: string, name: string, click: Click): void {
+  const tmp = join(dir, `.${name}.${process.pid}.tmp`);
+  try {
+    const fd = openSync(tmp, "w");
+    try {
+      writeFileSync(fd, `${JSON.stringify(click, null, 2)}\n`);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameRetry(tmp, join(dir, name), renameSync);
+  } catch (error) {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // never made
+    }
+    throw error;
+  }
+}
+
+const words = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+/** A write's warning without the advice for a command's user: the board pushes it itself. */
+const reason = (warning: string): string => warning.split(/; the \w+ is committed to the local /)[0] ?? warning;
+const noRemote = (warning: string): boolean => warning.startsWith("no remote ");
+
+export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>>, o: OutgoingOptions = {}): Outgoing {
+  const now = o.now ?? (() => new Date());
+  const waits = o.waits ?? WAITS_MS;
+  const log = o.log ?? ((line: string) => void process.stderr.write(`braid board: ${new Date().toISOString()} ${line}\n`));
+  const braid = join(mainCheckout(root), ".braid");
+  const dir = join(braid, "outgoing");
+
+  /** What this board knows beside the files: how far each click is, when it is tried next, its last error while a try runs. */
+  const steps = new Map<string, Steps>();
+  const due = new Map<string, number>();
+  const lastError = new Map<string, string>();
+  /** Clicks whose file is gone because they are out, with when: a read that began before that doesn't show them yet. */
+  const done = new Map<string, { readonly click: Click; readonly at: number }>();
+  /** The files as last read, by name. */
+  let files = new Map<string, { readonly stamp: string; readonly read: Read }>();
+  let hooks: Hooks | null = null;
+  let timer: NodeJS.Timeout | undefined;
+  let running: Promise<void> | null = null;
+  let stopping = false;
+
+  const forget = (id: string): void => {
+    for (const m of [steps, due, lastError]) {
+      m.delete(id);
+    }
+  };
+  const finished = (click: Click): void => {
+    done.set(click.id, { click, at: Date.now() });
+    forget(click.id);
+    for (const id of [...done.keys()].slice(0, Math.max(0, done.size - DONE_KEPT))) {
+      done.delete(id);
+    }
+  };
+  /** The files now, in the order of the clicks. One that went without this board's doing was finished by another board. */
+  const look = (): (readonly [string, Read])[] => {
+    let names: string[];
+    try {
+      names = readdirSync(dir).filter((n) => n.endsWith(".json") && !n.startsWith(".")).sort();
+    } catch {
+      names = [];
+    }
+    const next = new Map<string, { readonly stamp: string; readonly read: Read }>();
+    for (const name of names) {
+      const path = join(dir, name);
+      try {
+        const s = statSync(path);
+        const stamp = `${s.ino} ${s.size} ${s.mtimeMs}`;
+        const had = files.get(name);
+        next.set(name, had?.stamp === stamp ? had : { stamp, read: parsed(readFileSync(path, "utf8")) });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+          next.set(name, files.get(name) ?? { stamp: "", read: { unread: words(error) } });
+        }
+      }
+    }
+    for (const [name, { read }] of files) {
+      if (!next.has(name) && "click" in read && read.click.state !== "refused") {
+        finished(read.click);
+      }
+    }
+    files = next;
+    return [...files].map(([name, { read }]) => [name, read] as const);
+  };
+  const clicks = (): Click[] => look().flatMap(([, read]) => ("click" in read ? [read.click] : []));
+  const nameOf = (click: Click): string => `${click.at.replaceAll(":", "-")}-${click.id}.json`;
+  const remove = (click: Click): void => {
+    unlinkSync(join(dir, nameOf(click)));
+    files.delete(nameOf(click));
+  };
+  const put = (click: Click): void => {
+    writeWhole(dir, nameOf(click), click);
+    look();
+  };
+  /** One change of a click's file at a time, across the boards of this computer; null when the click is gone. */
+  const edit = (id: string, change: (click: Click) => Click | null): Promise<Click | null> =>
+    lockedAsync(join(braid, "outgoing-edit"), async () => {
+      const click = clicks().find((c) => c.id === id);
+      const next = click === undefined ? null : change(click);
+      if (next !== null) {
+        put(next);
+      }
+      return next;
+    }, "the outgoing list");
+  const kindOf = (click: Click): ClickKind => {
+    const kind = kinds[click.action];
+    if (kind === undefined) {
+      throw new Error(`this braid has no click ${click.action}`);
+    }
+    return kind;
+  };
+  const keyOf = (click: Click): string => kinds[click.action]?.key(click.body) ?? click.id;
+
+  const recordedIn = (good: Good | undefined, c: Click): boolean => steps.get(c.id)?.recorded === true || (good !== undefined && kinds[c.action]?.recorded(good.sig, c) === true);
+  const isBack = (good: Good | undefined, c: Click): boolean => c.state === "refused" || (now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS && !recordedIn(good, c));
+  /** Whether nothing of the click can be on the record: not tried yet, or its last try ended without recording it. */
+  const unwritten = (c: Click): boolean => c.tries === 0 || (c.error !== null && steps.get(c.id)?.recorded === false);
+
+  const save: Outgoing["save"] = (action, body, given) => {
+    if (given !== undefined && (typeof given !== "string" || !ID.test(given))) {
+      throw new UsageError("a click's id is c- and 12 hex digits");
+    }
+    const kind = kinds[action];
+    if (kind === undefined) {
+      throw new UsageError(`no click ${action}`);
+    }
+    const id = typeof given === "string" ? given : `c-${randomBytes(6).toString("hex")}`;
+    const all = clicks();
+    if (done.has(id) || all.some((c) => c.id === id)) {
+      return id;
+    }
+    const good = hooks?.good();
+    const kept = kind.checked(body, now(), good);
+    const same = all.filter((c) => c.action === action && keyOf(c) === kind.key(kept));
+    const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => c.state !== "refused" && !recordedIn(good, c)) : [];
+    for (const c of first) {
+      if (!unwritten(c)) {
+        throw new UsageError(kind.again?.(c) ?? "the first click is still going out");
+      }
+    }
+    // After the click it changes and after the last one of the same thing, also on a clock that was set back; a name of its own.
+    const after = [kind.after?.(kept) ?? null, ...same.map((c) => c.at)].flatMap((at) => (at === null ? [] : [Date.parse(at) + 1]));
+    let at = Math.max(now().getTime(), ...after);
+    while (all.some((c) => Date.parse(c.at) === at)) {
+      at++;
+    }
+    try {
+      ensureStateDir(braid);
+      mkdirSync(dir, { recursive: true });
+      put({ version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good), tries: 0, lastTry: null, error: null, state: "waiting" });
+    } catch (error) {
+      throw new UsageError(`Not saved: the board can't write to .braid/outgoing on its computer (${(error as NodeJS.ErrnoException).code ?? "unknown error"}); nothing was sent`);
+    }
+    // The new click takes the place of what came back of the same thing.
+    for (const c of [...first, ...same.filter((x) => x.state === "refused")]) {
+      try {
+        remove(c);
+        forget(c.id);
+      } catch {
+        // it stays on the list: the record refuses the second of two answers, in words
+      }
+    }
+    hooks?.changed();
+    poke();
+    return id;
+  };
+
+  /** One click as far as it goes now: null when it is out. Throws a refusal, or what failed. */
+  const attempt = async (c: Click, firstTry: boolean): Promise<string | null | "later"> => {
+    const kind = kindOf(c);
+    const set = (s: Partial<Steps>): void => void steps.set(c.id, { ...(steps.get(c.id) ?? NONE), ...s });
+    let on = await clickOn(root, REQUESTS, c.id);
+    if (!on.recorded && !firstTry) {
+      // A push cut off before this board, or the one before it, knew: only origin can say.
+      await fetchBranchAsync(root, REQUESTS);
+      on = await clickOn(root, REQUESTS, c.id);
+    }
+    set({ recorded: on.recorded, pushed: on.pushed });
+    if (stopping) {
+      return "later";
+    }
+    let failed: string | null = null;
+    if (!on.recorded) {
+      const warning = await kind.record(c);
+      on = await clickOn(root, REQUESTS, c.id);
+      if (!on.pushed && warning !== null && !noRemote(warning)) {
+        failed = reason(warning);
+      }
+      const pushed = on.pushed || (warning !== null && noRemote(warning));
+      set({ recorded: true, pushed });
+    } else if (!on.pushed) {
+      const w = await lockedBranchAsync(root, REQUESTS, () => pushBranchUnlockedAsync(root, REQUESTS));
+      const pushed = w.pushed || (w.warning !== null && noRemote(w.warning));
+      failed = pushed ? null : reason(w.warning ?? "the push failed");
+      set({ pushed });
+      // What came in from origin with the push may be somebody's newer answer.
+      const beaten = pushed ? ((await kind.beaten?.(c)) ?? null) : null;
+      if (beaten !== null) {
+        throw new UsageError(beaten);
+      }
+    }
+    if (stopping) {
+      return "later";
+    }
+    const untold = await kind.tell(c, hooks?.good());
+    set({ told: untold === null });
+    return failed ?? (untold === "queued" ? "later" : untold);
+  };
+
+  /** Whether an error is the record's word, not a fault: the click comes back and isn't tried again. */
+  const refuses = async (error: unknown): Promise<boolean> => {
+    if (error instanceof PublicTextError) {
+      return true;
+    }
+    if (!(error instanceof UsageError)) {
+      return false;
+    }
+    // "No such request" from an old copy of the record says nothing: it may be on origin.
+    if (/: no request /.test(error.message)) {
+      const f = await fetchBranchAsync(root, REQUESTS);
+      return f.state !== "offline" || noRemote(f.why);
+    }
+    return true;
+  };
+
+  const work = async (c: Click): Promise<void> => {
+    const begun = await edit(c.id, (x) => (x.state === "refused" ? null : { ...x, tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
+    if (begun === null) {
+      return;
+    }
+    if (c.error !== null) {
+      lastError.set(c.id, c.error);
+    }
+    const said = (what: string): void => log(`${c.action} ${kinds[c.action]?.name(c.body) ?? ""}: ${what} ${((Date.now() - Date.parse(c.at)) / 1000).toFixed(1)} s after the click`);
+    let why: string;
+    let refused = false;
+    try {
+      const out = await attempt(begun, c.tries === 0);
+      if (out === null) {
+        remove(begun);
+        finished(begun);
+        said("out");
+        hooks?.refresh();
+        return;
+      }
+      if (out === "later") {
+        due.set(c.id, Date.now() + (waits[0] ?? 0));
+        return;
+      }
+      why = out;
+    } catch (error) {
+      refused = await refuses(error);
+      why = words(error).replace(/^(?:Answer|Snooze): /, "").replace(/; nothing changed$/, "");
+      if (!refused && steps.get(c.id) === undefined) {
+        steps.set(c.id, NONE);
+      }
+    }
+    const late = now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS;
+    due.set(c.id, Date.now() + (waits[Math.min(begun.tries, waits.length) - 1] ?? 0));
+    await edit(c.id, (x) => ({ ...x, error: why, state: refused ? "refused" : late ? "failing" : "waiting" }));
+    if (refused) {
+      // Its words can quote an answer: they are on the page, not in the log.
+      said("refused by the record");
+    } else if (why !== lastError.get(c.id)) {
+      said(`failed (${why.slice(0, 200)}), tried again;`);
+    }
+    lastError.delete(c.id);
+    hooks?.refresh();
+  };
+
+  const dueAt = (c: Click): number => {
+    const known = due.get(c.id);
+    if (known !== undefined) {
+      return known;
+    }
+    // Left by an earlier board: one whose try was cut off, or that was asked for again, goes at once.
+    return c.error === null || c.lastTry === null ? 0 : Date.parse(c.lastTry) + (waits[Math.min(Math.max(c.tries, 1), waits.length) - 1] ?? 0);
+  };
+  /** The clicks that may be tried, oldest first: one behind an earlier one of the same request or programme waits for it. */
+  const open = (): Click[] => {
+    const seen = new Set<string>();
+    return clicks().filter((c) => c.state !== "refused" && !seen.has(keyOf(c)) && seen.add(keyOf(c)));
+  };
+  const next = (): Click | undefined => open().find((c) => dueAt(c) <= Date.now());
+
+  const pass = async (): Promise<void> => {
+    if (next() === undefined) {
+      return;
+    }
+    try {
+      // Held by another board of this computer: it does the work, and this one looks again in a while.
+      await lockedAsync(join(braid, "outgoing"), async () => {
+        for (let c = next(); c !== undefined && !stopping; c = next()) {
+          await work(c);
+          hooks?.changed();
+        }
+      }, "the outgoing list", ensureStateDir, 0);
+    } catch (error) {
+      if (!(error instanceof LockError)) {
+        throw error;
+      }
+    }
+  };
+  let again = false;
+  const poke = (): void => {
+    if (hooks === null || stopping) {
+      return;
+    }
+    clearTimeout(timer);
+    if (running !== null) {
+      again = true;
+      return;
+    }
+    again = false;
+    running = pass()
+      .catch((error: unknown) => log(`the outgoing clicks couldn't be worked on (${words(error)}); trying again`))
+      .finally(() => {
+        running = null;
+        if (stopping) {
+          return;
+        }
+        if (again) {
+          poke();
+          return;
+        }
+        const soonest = Math.min(LOOK_MS, ...open().map((c) => dueAt(c) - Date.now()).filter((ms) => ms > 0));
+        timer = setTimeout(poke, soonest);
+        timer.unref();
+      });
+  };
+
+  const found = (id: string): Click => {
+    const c = clicks().find((x) => x.id === id);
+    if (c === undefined) {
+      throw new UsageError("This click is no longer on the outgoing list");
+    }
+    return c;
+  };
+
+  let shown: { readonly good: Good; readonly key: string; readonly over: Good } | undefined;
+  return {
+    save,
+    rows: (good) =>
+      look().map(([name, read]): OutgoingRow => {
+        if ("unread" in read) {
+          return { id: name, at: "", action: "", body: {}, label: `The file ${name} in .braid/outgoing`, tries: 0, lastTry: null, error: `it can't be read: ${read.unread}. It is kept as it is`, state: "failing", steps: NONE, back: true, unread: true };
+        }
+        const { version: _version, ...c } = read.click;
+        return { ...c, error: c.error ?? lastError.get(c.id) ?? null, steps: { ...(steps.get(c.id) ?? NONE), recorded: recordedIn(good, read.click) }, back: isBack(good, read.click) };
+      }),
+    over: (good) => {
+      const waiting = clicks().filter((c) => !isBack(good, c));
+      const out = [...done.values()].filter((d) => d.at >= (good.began ?? 0)).map((d) => d.click);
+      const all = [...out, ...waiting].sort((a, b) => a.at.localeCompare(b.at));
+      const key = all.map((c) => c.id).join(" ");
+      if (key === "" || good.derive === undefined) {
+        return good;
+      }
+      if (shown?.good !== good || shown.key !== key) {
+        const sig = all.reduce((s, c) => kinds[c.action]?.apply(s, c) ?? s, good.sig);
+        shown = { good, key, over: sig === good.sig ? good : { ...good, sig, board: good.derive(sig) } };
+      }
+      return shown.over;
+    },
+    retry: async (id) => {
+      found(id);
+      await edit(id, (c) => ({ ...c, lastTry: null, state: c.state === "refused" ? "waiting" : c.state }));
+      due.delete(id);
+      hooks?.changed();
+      poke();
+    },
+    takeBack: async (id) => {
+      found(id);
+      await edit(id, (c) => {
+        if (c.state !== "refused" && !unwritten(c)) {
+          throw new UsageError("Its record write has begun, so it can't be taken back; change the answer or bring the question back instead");
+        }
+        remove(c);
+        forget(id);
+        return null;
+      });
+      hooks?.changed();
+    },
+    close: async (id) => {
+      found(id);
+      await edit(id, (c) => {
+        if (c.state !== "refused") {
+          throw new UsageError("Only a click that came back can be closed; this one is still going out");
+        }
+        remove(c);
+        forget(id);
+        return null;
+      });
+      hooks?.changed();
+    },
+    start: (h) => {
+      hooks = h;
+      stopping = false;
+      poke();
+    },
+    stop: async (ms = STOP_WAIT_MS) => {
+      if (hooks === null) {
+        return;
+      }
+      stopping = true;
+      clearTimeout(timer);
+      if (running !== null) {
+        let late: NodeJS.Timeout | undefined;
+        await Promise.race([running, new Promise<void>((end) => (late = setTimeout(end, ms)))]);
+        clearTimeout(late);
+      }
+      hooks = null;
+      const left = clicks().filter((c) => c.state !== "refused").length;
+      if (left > 0) {
+        log(`${left} click${left === 1 ? " is" : "s are"} still outgoing: the board sends ${left === 1 ? "it" : "them"} when it runs again`);
+      }
+    },
+  };
+}

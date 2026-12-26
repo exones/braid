@@ -460,7 +460,7 @@ function writeRecord(root: string, change: (view: BranchView) => { files: Map<st
 }
 
 /** `writeRecord` for the board: waits for the lock and runs every `git` call without blocking the process. */
-async function writeRecordAsync(root: string, change: (view: BranchView) => { files: Map<string, string>; message: string }): Promise<WriteResult> {
+async function writeRecordAsync(root: string, change: (view: BranchView) => { files: Map<string, string>; message: string; click?: string | undefined }): Promise<WriteResult> {
   return lockedBranchAsync(root, REQUESTS, () => writeBranchUnlockedAsync(root, REQUESTS, change));
 }
 
@@ -698,10 +698,20 @@ export function endRequest(root: string, code: string, end: Ending | ((r: Reques
   return job.outcome(writeRecord(root, job.change));
 }
 
-/** `endRequest` for the board: the same write, without blocking the process. */
-export async function endRequestAsync(root: string, code: string, end: Ending | ((r: Request) => Ending), over?: string): Promise<{ readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null> {
+/** `endRequest` for the board: the same write, without blocking the process; `click`: the id of the click it records (0204/A). */
+export async function endRequestAsync(root: string, code: string, end: Ending | ((r: Request) => Ending), over?: string, click?: string): Promise<{ readonly request: Request; readonly ended: boolean; readonly warning: string | null } | null> {
   const job = endJob(code, end, over);
-  return job.outcome(await writeRecordAsync(root, job.change));
+  return job.outcome(await writeRecordAsync(root, (view) => ({ ...job.change(view), click })));
+}
+
+/** The request as `end` closes it, with the marks of who must hear it; `over`: `endRequest`'s. Also how the board shows a click that isn't recorded yet. */
+export function closedAs(r: Request, end: Ending | ((r: Request) => Ending), over?: string): Request {
+  const given = typeof end === "function" ? end(r) : end;
+  // The newest closing event is the last by time (`mergeRecord`): a change sorts behind the one it replaces, and reads as a change (`changed`), also on a clock that runs behind.
+  const e = over === undefined ? given : { ...given, at: new Date(Math.max(Date.parse(given.at ?? "") || Date.now(), Date.parse(over) + 1, Date.parse(CHANGES_FROM))).toISOString() };
+  const closed = withEvent(r, endEvent(e, new Date().toISOString()));
+  const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
+  return parseRecord(pathOf(r.code), serialise(marked.reduce(withEvent, closed))) as Request;
 }
 
 type Change = (view: BranchView) => { files: Map<string, string>; message: string };
@@ -718,14 +728,8 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending), over?: str
       if (found === null || !ended) {
         return { files: new Map(), message: "" };
       }
-      const given = typeof end === "function" ? end(found) : end;
-      // The newest closing event is the last by time (`mergeRecord`): a change sorts behind the one it replaces, and reads as a change (`changed`), also on a clock that runs behind.
-      const e = over === undefined ? given : { ...given, at: new Date(Math.max(Date.parse(given.at ?? "") || Date.now(), Date.parse(over) + 1, Date.parse(CHANGES_FROM))).toISOString() };
-      const closed = withEvent(found, endEvent(e, new Date().toISOString()));
-      const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
-      const next = serialise(marked.reduce(withEvent, closed));
-      found = parseRecord(pathOf(code), next) as Request;
-      return { files: new Map([[pathOf(code), next]]), message: `docs(requests): ${found.id} ${code} ${e.state}` };
+      found = closedAs(found, end, over);
+      return { files: new Map([[pathOf(code), serialise(found)]]), message: `docs(requests): ${found.id} ${code} ${found.state}` };
     },
     outcome: (result) => {
       const request: Request | null = found;

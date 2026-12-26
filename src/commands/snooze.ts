@@ -5,8 +5,7 @@ import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";
 import { handleOf, isWait, loadRecord, loadRecordAsync, programmeOf, REQUESTS, type Request } from "../braids/requests.js";
 import { parseUntil, untilProblem, untilWords } from "../braids/snooze.js";
 import { snoozeOffThread, writeSnooze } from "../braids/snoozes.js";
-import type { Action } from "./board.js";
-import { boardCode, namedCode, programmeBranch } from "./requests.js";
+import { boardCode, namedCode, programmeBranch, type ClickRef } from "./requests.js";
 import { parse, str } from "./edit.js";
 import { UsageError } from "./usage-error.js";
 
@@ -15,6 +14,36 @@ export const SNOOZE_USAGE = "usage: braid snooze <name|code>|pm/<slug> --until <
 const fail = (message: string): never => {
   throw new UsageError(message);
 };
+
+/** What the page's `snooze` asks: of what, and until when (ISO), or a bring-back (`until: null`). */
+export interface SnoozeAsk {
+  readonly handle: string | null;
+  readonly slug: string | null;
+  readonly until: string | null;
+}
+
+/** The body of a `snooze` action, checked: its shape, and its time against `at`, the time of the click. */
+export function snoozeAsk(body: unknown, at: Date): SnoozeAsk {
+  const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  const handle = typeof b["handle"] === "string" && b["handle"].trim() !== "" ? b["handle"] : null;
+  const slug = typeof b["programme"] === "string" && /^[a-z0-9][a-z0-9-]*$/.test(b["programme"]) ? b["programme"] : null;
+  const lift = b["lift"] === true;
+  if ((handle === null) === (slug === null) || (lift === (typeof b["until"] === "string"))) {
+    throw new UsageError("snooze needs { handle | programme, until: <iso> } or { handle | programme, lift: true }");
+  }
+  if (lift) {
+    return { handle, slug, until: null };
+  }
+  const when = new Date(b["until"] as string);
+  const problem = untilProblem(when, at);
+  if (problem !== null) {
+    throw new UsageError(`Snooze: ${problem}; nothing changed`);
+  }
+  return { handle, slug, until: when.toISOString() };
+}
+
+/** Refuses the snooze of a request that is closed, a wait or unknown (`r` undefined). */
+export const refuseSnooze = (r: Request | undefined, raw: string): void => void checked(r, raw, "Snooze");
 
 /** What a snooze is of: a request (its code and handle) or a programme. */
 type Target = { readonly code: string; readonly handle: string } | { readonly slug: string };
@@ -79,27 +108,13 @@ export function snoozeCommand(root: string, args: readonly string[], opts: { rea
 /**
  * The board's `snooze` action (0183/C): `{ handle, until }` or `{ programme, until }` snoozes a question or a programme until an ISO
  * time the page computed in the user's local time; `{ handle, lift: true }` or `{ programme, lift: true }` brings it back. A request no
- * longer open, a wait, an unknown programme, a past time or one over a year away is refused with the reason.
+ * longer open, a wait, an unknown programme, a past time or one over a year away is refused with the reason. `click`: the saved click it
+ * records (0204/A), whose time the snooze gets.
  */
-export function snoozeAction(root: string, now: () => Date = () => new Date()): Action {
-  return async (body) => {
-    const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-    const handle = typeof b["handle"] === "string" && b["handle"].trim() !== "" ? b["handle"] : null;
-    const slug = typeof b["programme"] === "string" && /^[a-z0-9][a-z0-9-]*$/.test(b["programme"]) ? b["programme"] : null;
-    const lift = b["lift"] === true;
-    if ((handle === null) === (slug === null) || (lift === (typeof b["until"] === "string"))) {
-      throw new UsageError("snooze needs { handle | programme, until: <iso> } or { handle | programme, lift: true }");
-    }
-    const at = now();
-    let until: string | null = null;
-    if (!lift) {
-      const when = new Date(b["until"] as string);
-      const problem = untilProblem(when, at);
-      if (problem !== null) {
-        throw new UsageError(`Snooze: ${problem}; nothing changed`);
-      }
-      until = when.toISOString();
-    }
+export function snoozeAction(root: string, now: () => Date = () => new Date()): (body: unknown, click?: ClickRef) => Promise<{ readonly ok: true; readonly of: string; readonly until: string | null; readonly warning: string | null }> {
+  return async (body, click) => {
+    const at = click === undefined ? now() : new Date(click.at);
+    const { handle, slug, until } = snoozeAsk(body, at);
     let target: Target;
     if (slug !== null) {
       if (!programmeBranch(root, slug)) {
@@ -111,7 +126,7 @@ export function snoozeAction(root: string, now: () => Date = () => new Date()): 
       const code = await boardCode(root, handle ?? "", "Snooze");
       target = checked((await loadRecordAsync(root)).requests.find((r) => r.code === code), handle ?? "", "Snooze");
     }
-    const w = await snoozeOffThread({ told: false, args: [root, "slug" in target ? `pm/${target.slug}` : target.code, until, at.toISOString(), "board"] });
+    const w = await snoozeOffThread({ told: false, args: [root, "slug" in target ? `pm/${target.slug}` : target.code, until, at.toISOString(), "board", click?.id] });
     return { ok: true, of: "slug" in target ? `pm/${target.slug}` : target.handle, until, warning: w.warning };
   };
 }

@@ -28,6 +28,7 @@ import { BringBack, SnoozeButton } from "./Snooze.tsx";
 import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { useSettleWaits } from "./waits.ts";
+import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
@@ -3216,6 +3217,8 @@ function StaleMarker({ at }: { at: number }) {
   ) : null;
 }
 
+const NO_OUTGOING: readonly TaggedOutgoing[] = [];
+
 export function App() {
   const route = useRoute();
   const [details, setDetails] = useDetails();
@@ -3251,7 +3254,7 @@ export function App() {
   const width = { now: questionsWidth(storedWidth, windowWidth, left, minLanes), max: questionsMax(windowWidth, left, minLanes), set: (w: number) => storeWidth(String(w)) };
   // Every project's open requests, whatever the filter shows: what a send is checked against.
   const openList = all.state === "ready" ? all.data.questions : null;
-  useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
+  useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]), all.state === "ready" ? (all.data.outgoing ?? NO_OUTGOING) : NO_OUTGOING);
   // A tap that waits is not sent once its request is answered or withdrawn elsewhere.
   useSettleWaits(all.state === "ready" ? all.data : null);
   const staleReads = new Map(infos.flatMap((i) => {
@@ -3410,7 +3413,7 @@ export function App() {
             }
           </Status>
         )}
-        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} />}
+        {all.state === "ready" && <SendNotices closed={closedOf(all.data.decided)} back={(all.data.outgoing ?? NO_OUTGOING).filter((o) => o.back)} />}
         {route.programme !== null && all.state === "ready" && <ProgrammeDetails name={route.programme} list={all.data.programmes} />}
         {route.id !== null && resolved !== null && all.state === "ready" && <DetailsPanel id={route.id} tab={route.tab} project={"name" in resolved ? resolved.name : ""} unknown={"unknown" in resolved ? resolved.unknown : null} tick={tick} />}
       </div>

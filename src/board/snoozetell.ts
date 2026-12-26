@@ -8,7 +8,8 @@
 // refresh; a send delivered whose record failed is kept for the board's life and recorded again without sending.
 import { handleOf, isT3Request, loadRecordAsync, type Request } from "../braids/requests.js";
 import { isTold, lastOf, programmeSnoozeMessage, snoozeMessage, type SnoozeFile } from "../braids/snooze.js";
-import { loadSnoozes, snoozeOffThread } from "../braids/snoozes.js";
+import { loadSnoozes, primeSnoozes, snoozeOffThread } from "../braids/snoozes.js";
+import type { Good } from "./feed.js";
 import type { PlanRead } from "./plans.js";
 import { programmeOfRequest } from "./snoozed.js";
 import type { T3Runner } from "./t3.js";
@@ -71,41 +72,64 @@ export function owedTells(files: ReadonlyMap<string, SnoozeFile>, asked: readonl
   return out;
 }
 
+/** Sends delivered whose `told` event isn't recorded yet: `<root> <of> <for> <thread>`. */
+const sent = new Set<string>();
+/** By project, the telling under way: the refresh's and a click's go one after the other, so no thread is told twice. */
+const telling = new Map<string, Promise<unknown>>();
+
 export function snoozeTeller(t3: T3Runner): Waker {
-  /** Sends delivered whose `told` event isn't recorded yet: `<of> <for> <thread>`. */
-  const sent = new Set<string>();
-  return async ({ root, good }, at, warn) => {
-    const shown = new Set(good.board.questions.map((q) => q.code));
-    const read = loadSnoozes(root);
-    if (read.files.size === 0) {
-      return;
+  return async ({ root, good }, at, warn) => void (await tellSnoozes(t3, root, good, at, warn));
+}
+
+/** Sends the messages owed now, or those of the one snooze `only` is of; how many of them are still owed to a thread that can hear one. */
+export function tellSnoozes(t3: T3Runner, root: string, good: Good, at: Date, warn: (line: string, once?: string) => void, only?: string): Promise<number> {
+  const mine = (telling.get(root) ?? Promise.resolve()).catch(() => undefined).then(() => tellNow(t3, root, good, at, warn, only));
+  telling.set(root, mine);
+  return mine;
+}
+
+async function tellNow(t3: T3Runner, root: string, good: Good, at: Date, warn: (line: string, once?: string) => void, only: string | undefined): Promise<number> {
+  let left = 0;
+  const shown = new Set(good.board.questions.map((q) => q.code));
+  if (only !== undefined) {
+    // A click's snooze was recorded a moment ago, perhaps by another board, and no refresh has read it yet.
+    await primeSnoozes(root);
+  }
+  const files = [...loadSnoozes(root).files].filter(([of]) => only === undefined || of === only);
+  if (files.length === 0) {
+    return 0;
+  }
+  const asked = (await loadRecordAsync(root)).requests.filter((r) => r.state === "open" && shown.has(r.code));
+  const states = good.t3.states;
+  for (const tell of owedTells(new Map(files), asked, good.sig.plans, at)) {
+    const key = `${root} ${tell.of} ${tell.for} ${tell.thread}`;
+    // An archived thread hears nothing; T3 unread: try at the next refresh.
+    if (states?.get(tell.thread) === "archived") {
+      continue;
     }
-    const asked = (await loadRecordAsync(root)).requests.filter((r) => r.state === "open" && shown.has(r.code));
-    const states = good.t3.states;
-    for (const tell of owedTells(read.files, asked, good.sig.plans, at)) {
-      const key = `${tell.of} ${tell.for} ${tell.thread}`;
-      // An archived thread hears nothing; T3 unread: try at the next refresh.
-      if (good.t3.status.state !== "ok" || states?.get(tell.thread) === "archived") {
+    left++;
+    if (good.t3.status.state !== "ok") {
+      continue;
+    }
+    if (!sent.has(key)) {
+      const out = await t3(root, ["thread", "send", tell.thread, tell.message]);
+      if (out.queued === true) {
         continue;
       }
-      if (!sent.has(key)) {
-        const out = await t3(root, ["thread", "send", tell.thread, tell.message]);
-        if (out.queued === true) {
-          continue;
-        }
-        if (out.error !== undefined || out.status !== 0) {
-          const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
-          warn(`the snooze message of ${tell.of} failed (${why}); retrying at each refresh`, `snooze ${tell.of}`);
-          continue;
-        }
-        sent.add(key);
+      if (out.error !== undefined || out.status !== 0) {
+        const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
+        warn(`the snooze message of ${tell.of} failed (${why}); retrying at each refresh`, `snooze ${tell.of}`);
+        continue;
       }
-      try {
-        await snoozeOffThread({ told: true, args: [root, tell.of, tell.for, [tell.thread], at.toISOString()] });
-        sent.delete(key);
-      } catch (error) {
-        warn(`the snooze message of ${tell.of} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record snooze ${tell.of}`);
-      }
+      sent.add(key);
     }
-  };
+    try {
+      await snoozeOffThread({ told: true, args: [root, tell.of, tell.for, [tell.thread], at.toISOString()] });
+      sent.delete(key);
+      left--;
+    } catch (error) {
+      warn(`the snooze message of ${tell.of} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record snooze ${tell.of}`);
+    }
+  }
+  return left;
 }

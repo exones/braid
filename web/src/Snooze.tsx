@@ -1,12 +1,12 @@
 // Snooze on the page (0183/C, frames 4, 5, 7 and 8 of 0183/A's mockups): the ⏰ menu of a question or a programme, its phone
 // sheet, the Snoozed group with "Bring back", and the lines a snoozed or returned question shows. The times are computed here, in
 // the user's local time, and sent as ISO times; the server refuses a past one or one over a year away.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Dialog, Popover } from "radix-ui";
 import { CHOICE_LABEL, SNOOZE_CHOICES, choiceUntil, untilProblem, untilWords, type SnoozeChoice } from "../../src/braids/snooze.ts";
 import { snoozedGroups } from "../../src/board/question-list.ts";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
-import { snoozeAction } from "./api.ts";
+import { clickId, reload, snoozeAction } from "./api.ts";
 
 /** What a snooze is of: a question by its handle, or a programme by its slug. */
 export type SnoozeTarget = { readonly handle: string } | { readonly programme: string };
@@ -37,20 +37,28 @@ const cut = (text: string): string => (text.length > 30 ? `${text.slice(0, 28).t
 
 /** Sends a snooze or a bring-back; the error shown under it when refused. */
 function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, done: () => void) {
-  // The choice being saved, shown at once: a save can take seconds.
+  // The choice being saved, shown at once.
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The click whose reply never came: the same choice again is the same click (0204/A). */
+  const lost = useRef<{ readonly what: string; readonly id: string } | null>(null);
   const send = async (until: string | null, what = "bring-back") => {
     setSending(what);
     setError(null);
+    const id = lost.current?.what === `${what} ${until ?? ""}` ? lost.current.id : clickId();
+    lost.current = null;
     try {
-      await snoozeAction(project, target, until);
+      await snoozeAction(project, target, until, id);
       done();
+      reload();
     } catch (e) {
+      if (e instanceof TypeError) {
+        lost.current = { what: `${what} ${until ?? ""}`, id };
+      }
       setError(e instanceof Error ? e.message : String(e));
+      refresh();
     } finally {
       setSending(null);
-      refresh();
     }
   };
   return { sending, error, send };
