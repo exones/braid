@@ -60,15 +60,15 @@ The coordinator does this with the PM, not a worker, because an older collector 
 
 ## Completion
 
-- [ ] Over the study's seven days, at the old weights, the figures agree with its hand count on a corrected copy
+- [x] Over the study's seven days, at the old weights, the figures agree with its hand count on a corrected copy
   Proof: on a copy of the real database, repaired by the final build, with the period and the old weights fixed: the other project's main programme within 3% of 1,946M and a ratio of 0.72 ± 0.03, this project's programme within 3% of 1,155M and 0.66 ± 0.03. Known bad case: the same reading of the uncorrected copy gives about 1,280M and 1,488M. A difference beyond that is explained thread by thread or it fails.
-- [ ] The page and `braid stats` give the same number for each figure, from any listed project's checkout
+- [x] The page and `braid stats` give the same number for each figure, from any listed project's checkout
   Proof: both read on that copy, from two checkouts, in one table in report.md.
-- [ ] No share passes 100% unless its label says it spans several windows
+- [x] No share passes 100% unless its label says it spans several windows
   Proof: the weekly share for 7, 14 and 30 days on the copy.
-- [ ] The messages between the PM and the coordinators per merged strand stand beside the ratio, each message counted once
+- [x] The messages between the PM and the coordinators per merged strand stand beside the ratio, each message counted once
   Proof: counted by hand on a copy for one programme and one period, equal to the page and `braid stats` (0201/I).
-- [ ] The docs agree with what the page and the commands now say
+- [x] The docs agree with what the page and the commands now say
   Proof: 0201/E's report.
 
 ## Autonomy
