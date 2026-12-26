@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-26T12:05:34.226Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T12:06:25.013Z",
+      "by": "pm",
+      "text": "A. Go now, board stays on",
+      "reason": "go now with the board left on, because the computer is calm (about 2 of 24 cores busy) and random order gives both builds the same load, instead of stopping the board, which the user is using"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T12:06:25.014Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
