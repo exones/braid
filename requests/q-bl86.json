@@ -1,0 +1,25 @@
+{
+  "code": "q-bl86",
+  "item": "0204",
+  "kind": "plan",
+  "text": "Approve the plan and the mockups of 0204, now with links to the briefs",
+  "context": "**What it is.** Project braid, programme autonomous-dev-machine. Braid 0204 (Board clicks are instant and never lost). You asked to see the briefs before you approve the plan. Here they are, each with what must be true at its end.\n\n- [The whole braid](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/brief.md): every click shows its result without waiting for git. None is lost or done twice through a crash or an update. What fails comes back with Retry.\n- [0204/A](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/A-clicks-are-saved-first-the-outgoing-list/brief.md), the saved list, for answers and snoozes: the click is on disk before the board says so. A failed push is tried again by itself. The board is killed after each step in tests, and the click is still there once.\n- [0204/B](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/B-the-page-the-outgoing-line-its-list-and/brief.md), the page: the Outgoing line and its list, what comes back, one push after ten minutes. The page looks like mockups 1 to 4.\n- [0204/C](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/C-moves-hold-and-release-go-out-the-same/brief.md), queue moves, Hold and Release: the card moves at once. \"Held\" shows only once it is true. It waits for 0135/K (One order over Working and Queued).\n- [0204/D](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/D-merge-and-start-show-under-way-until/brief.md), Merge and Start: \"under way\" until it has happened, and never started twice.\n- [0204/E](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/E-docs-board-clicks-are-instant-and-never/brief.md), the docs.\n\n**The look.** [The mockups](https://github.com/exones/braid/blob/plan/board-clicks/braids/0204-board-clicks-are-instant-and-never-lost/mockups/outgoing.png), desktop and phone. Approving the plan approves them.\n\n**Already in the briefs.** Your answers: the click files are deleted once a click is out, and one push after ten minutes. Agents' questions stay out for now.\n\n**What your answer unblocks.** The plan can be merged. Building starts only on the PM's go.",
+  "options": [
+    "Approve",
+    "Change something"
+  ],
+  "words": "clever table",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:09:44.493Z",
+      "by": "coordinator"
+    }
+  ]
+}
