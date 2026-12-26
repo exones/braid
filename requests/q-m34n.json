@@ -28,6 +28,24 @@
       "at": "2026-12-26T11:12:14.015Z",
       "by": "pm",
       "text": "Recommended: A, all three rules. You asked for the choice, and My order adds only about 200 lines. The pictures match the rules; they open from the link and are in the PM's chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:15:13.732Z",
+      "by": "user",
+      "text": "C. Change something"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:15:13.732Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:15:13.732Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
