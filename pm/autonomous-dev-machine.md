@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: does 0204 go first in the line (polite-ladder-01ee)? 0207 runs; the tap fix follows its diagnosis"
+next: "0204/A starts at the next free place; 0207 (pr wait) runs; the tap fix follows its diagnosis"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -110,7 +110,7 @@ rows:
   - P97 | 0201 | The usage figures can be trusted | running
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
-  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | planned
+  - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | queued
   - P101 | 0205 | The board has no Needs You lane: what waits for you is in the Questions panel | backlog
   - P102 | 0206 | A braid's plan is checked against today before it starts | backlog
 queue:
@@ -1475,3 +1475,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 12:17: PM decision, windy-monkey-xv0k (0135/K, One order over Working and Queued): A, the key `braid pace set goes-back started|done`, the same setting as on the page; no stop case of the user's (no new stored data, an extra key only). K's worker is building; K (rule, marks, launch) and N (page) stay two strands.
 - 2026-12-26 12:20: the taps slipped again (Chrome, only on the phone): an answer to another project's question about old machines went out as B and is corrected to A there. A read-only diagnosis runs (child thread titled "taps on the phone land one button too low"): cause, smallest fix, a one-minute check for the user. One lead, inferred: the options are about 50 px apart and Chrome's address bar on Android is about 56 px high. The fix itself (iv1e) and the one for `braid pr wait` (3g89) still wait for the user's go, as does 0204's place in the line.
 - 2026-12-26 12:26: the user in chat, "1 a" and "2 clarify": go for both small fixes (raid pr wait now, the slipping taps once the cause is known, no further go needed); 0204's place in the line is explained and asked again (polite-ladder-01ee). 0207 (braid pr wait outlasts a short GitHub failure) runs in the fast lane, from leftover 2026-12-26-3g89. PM decision: exit 2 only after five failed reads in a row, instead of trying until the time limit, because a real outage should reach the PM within minutes. raid ci already goes on after a failed read (read in the code).
+- 2026-12-26 12:27: the user, polite-ladder-01ee: A, 0204 (Board clicks are instant and never lost) goes first in the line. Queued at place 1; it gets its Go when a place is free by hand count.
