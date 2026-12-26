@@ -1,0 +1,24 @@
+{
+  "code": "q-jzq4",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Should GitHub refuse a merge into main while the Windows or Ubuntu tests are not green?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, the project's settings on GitHub.\n\n**What this is about:** today GitHub lets anyone with write access merge into `main` even while the tests are red or still running. Only our own rules prevent it.\n\n**What A does:** GitHub itself refuses a merge into `main` until the Windows and the Ubuntu test runs are green on that change. It is one setting, and it can be switched off again at any time.\n\n**What it costs:** a merge can no longer be pushed through while GitHub's own test machines are down, unless the setting is switched off first. Changes to notes and plans only pass in about a minute, as today.\n\n**What was checked:** `main` is green now, and the test that sometimes failed by chance is repaired (0211).\n\n**What your answer unblocks:** the setting itself; no work waits on it.",
+  "options": [
+    "Yes (recommended)",
+    "Leave it as it is"
+  ],
+  "words": "noisy feather",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:40:25.663Z",
+      "by": "pm"
+    }
+  ]
+}
