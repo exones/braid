@@ -30,7 +30,7 @@ import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
-import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions, staleReadNote } from "../../src/board/question-list.ts";
+import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, onceLettered, outcomeText, shownCount, splitQuestions, staleReadNote } from "../../src/board/question-list.ts";
 import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
@@ -1874,7 +1874,7 @@ function RequestCard({ row }: { row: RequestRow }) {
       {row.outcome === null && end?.text != null && (
         <div className={`mt-1.5 rounded border-l-[3px] bg-slate-50 px-2 py-1 text-[13px] ${row.state === "answered" ? "border-green-600" : "border-slate-400 text-slate-700"}`}>
           <b>{row.state === "answered" ? "Answer: " : row.state === "met" ? "Met: " : `Withdrawn by ${WHO[end.by] ?? end.by}: `}</b>
-          {end.text}
+          {row.state === "answered" ? onceLettered(end.text) : end.text}
         </div>
       )}
       {end?.reason != null && (
@@ -2485,7 +2485,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
       {options.length > 0 && (
         <ul className="mt-0.5 list-none pl-1">
           {options.map((o) => (
-            <li key={o} className="pl-4 -indent-4">{o}</li>
+            <li key={o} className="pl-4 -indent-4">{onceLettered(o)}</li>
           ))}
         </ul>
       )}
@@ -2496,9 +2496,12 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
 
 /** The mark at the top right of a programme card: ? asks, ⏳ stalled, ⏸ held. */
 function ProgrammeMark({ p }: { p: TaggedProgramme }) {
-  if (p.need !== null || p.forwards.length > 0 || p.requests.length > 0) {
+  // Only what is active marks the card: a request on a held, queued or not started braid doesn't.
+  const forwards = p.forwards.filter((f) => f.inactive !== true);
+  const requests = p.requests.filter((f) => f.inactive !== true);
+  if (p.need !== null || forwards.length > 0 || requests.length > 0) {
     return (
-      <span title={p.need?.kind === "stalled" ? "Stalled" : p.need !== null || p.forwards.length > 0 ? "The PM asks you" : "A question for you"} className="flex size-5 flex-none items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white">
+      <span title={p.need?.kind === "stalled" ? "Stalled" : p.need !== null || forwards.length > 0 ? "The PM asks you" : "A question for you"} className="flex size-5 flex-none items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white">
         {p.need?.kind === "stalled" ? "⏳" : "?"}
       </span>
     );

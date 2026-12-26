@@ -191,7 +191,8 @@ test("the lanes and the line before, under and after a programme's hold, one bra
   assert.deepEqual(lanes(after), lanes(stopped));
   assert.deepEqual(after.braids.filter((c: any) => c.heldWith !== undefined), []);
   assert.equal(cardOf(after, "0012").start.reason, cardOf(before, "0012").start.reason);
-  assert.deepEqual([busy.programmes[0].section, busy.programmes[0].held.words, after.programmes[0].held], ["needs", "usage pause", null], "0014's question keeps it in Needs you");
+  assert.deepEqual([busy.programmes[0].section, busy.programmes[0].held.words, after.programmes[0].held], ["held", "usage pause", null], "0014's question is Not active under the hold, so the programme isn't in Needs you (0202); its braid's card still is");
+  assert.equal(after.programmes[0].section, "working", "released, 0014 waits in the line, so its question is still Not active");
 });
 
 test("a release while a braid's agents still run leaves it Working and takes it out of the line; the others keep their order", async () => {
