@@ -6,6 +6,20 @@
       "at": "2026-12-25T23:12:17.825Z",
       "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
       "branch": "braid/0135/M-what-holds-a-place-once-launches-wait"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T01:36:54.456Z",
+      "head": "8ff4ffc0b0a7d209b8f447ebfde70503fe5be4de",
+      "review": "https://github.com/exones/braid/pull/817#issuecomment-8080335551",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T01:36:55.219Z",
+      "pr": 817,
+      "merge": "f6e3fd8b750b5cdf0cc62ecdf70f0406564d8b3c",
+      "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d"
     }
   ]
 }
