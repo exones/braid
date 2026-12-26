@@ -22,6 +22,19 @@
       "at": "2026-12-26T18:36:35.333Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T18:36:47.775Z",
+      "by": "pm",
+      "text": "Both are given. Live check of #834 at cbc1029a: waiting and going back pass; the known doubt zbjx is real, in two forms, and goes to 0135/P; the used percent beside T3's own panel is not shown yet, the user is asked to read it. The notes of the places given by hand since 2026-12-25 21:13Z were sent in your thread. At #834's new head a new checker looks only at zbjx and a take after a refusal: send me the head.",
+      "reason": "Answered with the check's result and the notes, because both were already sent to the thread, instead of keeping the request open for the second check"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T18:36:47.776Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
