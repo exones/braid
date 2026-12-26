@@ -7,7 +7,8 @@ import { cell } from "../commands/stats-metrics.js";
 import { comparable, leftOut, ofAllowance, pointsText, shareOf, sharedPct, weeklyAllowanceKept, type Share } from "../trace/calibrate.js";
 import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
-import { withProgrammes } from "../trace/metrics-items.js";
+import { PAPERWORK_COUNTS } from "../trace/metrics-events.js";
+import { mergedInRange, withProgrammes } from "../trace/metrics-items.js";
 import { isCold, ttlOf, type Ctx, type Metric } from "../trace/metrics.js";
 import type { Facts } from "./item-facts.js";
 import { DEFAULT_PRICE, loadPrices, localDay, priceFor, projectOf, readEffective, threadLabel, threadLabels, type EffectiveCall, type Query } from "../trace/stats.js";
@@ -77,10 +78,10 @@ function figure(m: Metric, key: string, col: string): { text: string } | { why: 
     return { why: "no rows in this range" };
   }
   const value = row.values[col] ?? null;
-  return value === null ? { why: row.note ?? "no figure" } : { text: cell(value, spec) };
+  return value === null ? { why: (row.note ?? "no figure").replace(/^no data: /, "") } : { text: cell(value, spec) };
 }
 
-/** The five tiles of the Overview for a range, from the same metric functions `braid stats --metric` runs. */
+/** The six tiles of the Overview for a range, from the same metric functions `braid stats --metric` runs. */
 export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, prev: Query | null): Tile[] {
   const weekly = weeklyAllowanceKept(db);
   const measure = (range: Query): { total: number; share: Share | null } => {
@@ -116,6 +117,9 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     };
     const ratio = run("coordination", ctx);
     const unknown = (ratio.rows[0]?.values["unknown"] as number | undefined) ?? 0;
+    const paper = run("paperwork", ctx);
+    const counted = paper.rows.find((r) => r.key === "all")?.values;
+    const paperDetail = `${counted === undefined ? "" : `${counted["messages"]} over ${counted["strands"]} merged · `}${PAPERWORK_COUNTS}${range.provider === undefined ? "" : " · all providers"}`;
     const strand = run("cost-per-strand", ctx);
     const strands = strand.rows.filter((r) => typeof r.values["effective"] === "number" && typeof r.values["strands"] === "number");
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
@@ -123,6 +127,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     return [
       { id: "usage", label: "Effective usage", value: total === 0 ? "-" : shown !== null ? pointsText(shown.points) : k(total), detail: `${usageDetail}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", ratio, "all", "ratio", `PM + coordinators per unit of all other work${unknown > 0 ? ` · ${k(unknown)} of unknown role on neither side` : ""}`),
+      tile("paperwork", "Messages per merged strand", paper, "all", "perStrand", paperDetail),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),
       strandCount > 0
@@ -185,7 +190,7 @@ export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): 
   }
   const ctx: Ctx = { db, q, by: "braid", items: facts.items, itemsNote: facts.itemsNote, now };
   const rounds = run("fix-rounds", ctx);
-  const inRange = (facts.items ?? []).filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
+  const inRange = mergedInRange(q, facts.items ?? []);
   const merged = q.programme === undefined ? inRange : withProgrammes(db, inRange, facts.items ?? []).filter((i) => i.programme === undefined || i.programme === q.programme);
   return [...groups]
     .map(([key, cs]): BraidRow => {
