@@ -44,6 +44,13 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
 
 - The Codex and T3 collectors' missing calls (an inbox entry).
 
+## Plan
+
+1. Measure the lock times per step on a copy: a probe that tries to write (what another writer sees) and a preload that times each transaction by its caller. The base build shows where the time goes.
+2. `collectMessages`: read everything and compute every cost before the write lock (one query per receiver, then sums in memory), and write under it only the rows that differ. Any other step that holds the lock for 1 s or more is shortened the same way.
+3. `receiver_sessions`: built before the lock; a value of the wrong shape is ignored and written anew.
+4. Sibling threads: find on the copy whether a message claims the calls another T3 thread ran; fix in `claims.ts` if it does.
+5. Tests in `test/trace-messages.test.ts` (and one in `test/trace-figures.test.ts`), docs, report; the lock times last, in a quiet moment agreed with the PM.
 ## Completion
 
 - [ ] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
