@@ -1,0 +1,11 @@
+{
+  "id": "0201/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-26T11:06:42.182Z",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+      "branch": "braid/0201/F-the-collector-never-locks-the-trace-for"
+    }
+  ]
+}
