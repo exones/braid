@@ -1,0 +1,24 @@
+{
+  "code": "q-ycug",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "May the Windows tests be split over three machines, so each merge waits less?",
+  "context": "**Where:** project braid, programme \"Autonomous dev machine\". About the automatic tests on GitHub that every change must pass before it can be merged.\n\n**What this is about:** the Windows part of those tests is the slowest step before each merge. The Ubuntu part takes about 10 minutes.\n\n- The last full Windows runs took 47, 66 and 71 minutes.\n- The proposal: split the Windows tests over three GitHub machines that run at the same time. The same tests run, none is dropped.\n- It is a small job of its own and changes the workflow file. You merge it.\n\n**What was checked:** the run times above were read from GitHub. How much time the split saves is not measured yet; the job shows the times before and after.\n\n**What your answer unblocks:** every later merge waits less, if the split works as expected. Nothing stands still until you answer.",
+  "options": [
+    "Yes, as a small job of its own (recommended)",
+    "Not now"
+  ],
+  "words": "lazy guitar",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T12:44:03.860Z",
+      "by": "pm"
+    }
+  ]
+}
