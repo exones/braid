@@ -53,7 +53,7 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
 5. Tests in `test/trace-messages.test.ts` (and one in `test/trace-figures.test.ts`), docs, report; the lock times last, in a quiet moment agreed with the PM.
 ## Completion
 
-- [ ] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
+- [x] A collect with nothing new, and one with an hour of new calls, hold the write lock for under 1 s at a time
   Proof: on a copy of the real database, the longest write lock per collect before and after, three runs each with the spread, same copy and same new data. The known bad case: the code before this change, about 8.7 s.
 - [x] Every message row has the same cost as a full costing gives
   Proof: on that copy, all rows compared, 0 different; and a test with a run that is still open, one that ends later and one that gets late calls.
@@ -67,5 +67,5 @@ Found in 0201/A (Every thread counts for its own programme): `collectMessages` c
   Proof: report.md lists each doc checked as updated or unchanged.
 - [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI runs the suites on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
