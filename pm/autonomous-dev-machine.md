@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: merge 0202 (#816) and approve the pictures of 0135/K. Then 0135/K, 0135/E, the final PR, 0201"
+next: "0135/K is being built, then 0135/E and the final PR, then 0201. The user: merge 0202 (#816)"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1439,3 +1439,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 02:27: 0202 (The question stands above its context, easy to read), PR #816 at 40b95ef1, is ready: CI green on both systems, two reviews with nothing blocking, not checked live (fast lane). fancy-kettle-3bqv forwarded, recommended A; the user's merge, one sentence each in the braid and braid-pm skills. Its place is free, and nothing of this programme can take it: 0135/K and 0201 wait for 0135/M; it stays for the release programme from 04:50 and the performance programme at 12:00Z. For 0204: leftover 4n63 (closing the snooze sheet while it saves hides a failed save). main at 496f810b: First run green after the rerun.
 - 2026-12-26 02:39: 0135/M (What holds a place once launches wait) is in the braid's branch (#817 at 8ff4ffc0), only measuring still. lazy-parrot-4fjb: A, 0135/K (One order over Working and Queued) starts on the free place (no agent runs on either computer). Its worker first draws the user's two notes (r2xo, y3hz) and stops; the picture goes to the user.
 - 2026-12-26 02:45: the pictures of 0135/K (One order over Working and Queued) with the user's two notes checked by the PM: both are in. tall-dolphin-mp67 forwarded, recommended A. It also changes D0180.2: a braid that stops for its programme's hold keeps its position. PM: the hint says "place", not "slot", one word for one thing; tell the coordinator with the user's answer. The worker has stopped; no agent runs.
+- 2026-12-26 03:13: the user on tall-dolphin-mp67: "A. Build it as in the pictures". 0135/K (One order over Working and Queued) is built now, with "place" in the hint; a braid stopping for its programme's hold keeps its position (changes D0180.2). It doesn't wait for #816.
