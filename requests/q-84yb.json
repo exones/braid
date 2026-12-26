@@ -1,0 +1,27 @@
+{
+  "code": "q-84yb",
+  "item": "0201/H",
+  "kind": "decision",
+  "text": "0201/H (Every request in the window finds its message): correct how questions are matched to messages, for all stored ones too?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201 (The usage figures can be trusted), strand 0201/H (Every request in the window finds its message).\n\n**What this is about:** one figure says how much of the PM's and the coordinators' usage goes into reacting to messages. For each question or answer on the board, braid looks for the message that delivered it and counts the work that followed. It does so for the oldest 400 only, so recent ones are missing. The user said yes to fixing that (tiny-river-5s77), and to hearing back if the measurement surprised. It did.\n\n**What was measured, on a copy, 7 days, this programme:**\n- With all 808 questions searched, 669 find their message instead of 334. The share goes from 45.8% to 55.5%.\n- That is partly too high: the work is counted from when the question was written, not from when its message arrived. Counted from the message: 52.0%.\n- A second figure moves wrongly: the PM's forwards to the user drop from 173 to 120. A question put to the user takes a later message that merely names it, and then looks as if it went to an agent.\n- No row is added or removed. 580 stored rows get other values.\n- Nothing is built yet.\n\n**The two faults are in today's code too**, for the oldest 400. Lifting the limit only spreads them.\n\n**What A does:** search every question, with three rules for all of them: a question put to the user takes no message; a message already stored on its own is not linked to a question a second time; work counts from the message's arrival. The oldest 400 are corrected by the same rules, so their stored values change as well. Expected, not measured: no deletion and no new database format. It is measured on a copy again before the PR, and comes back if either is needed.\n\n**Why not only for the new ones:** which questions are the oldest 400 changes with the window, so the same question could get different values on different days.\n\n**What your answer unblocks:** 0201/H, then 0201/D (Weekly share and price weights) and the docs strand. The trial of sending fewer messages is judged on this figure.",
+  "options": [
+    "Search all, corrected rules (recommended)",
+    "Search all, as first planned",
+    "Drop the change"
+  ],
+  "words": "brown forest",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T18:20:31.562Z",
+      "by": "coordinator"
+    }
+  ]
+}
