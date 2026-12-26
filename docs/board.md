@@ -356,11 +356,11 @@ What braid does, and what you can do (the [rules in full](cli.md#pace)):
 
 | When | What braid does | What you can do |
 | --- | --- | --- |
-| The usage lasts until the reset, close to the aim | Nothing changes, however long | Nothing |
-| At this speed the aim is reached before the reset | One place fewer, at most every 4 hours. What runs goes on | Nothing |
-| More than 5 points under the aim would be left at the reset, and every place was taken most of the time | One place more, up to 4 | Nothing |
+| The whole forecast range is above the aim: at this speed the aim is reached before the reset | One place fewer, at most every 4 hours. What runs goes on | Nothing |
+| The middle of the forecast is more than 5 points under the aim, the whole range is under it, and every place was taken for more than half of the measured time | One place more, up to 4, at most every 4 hours | Nothing |
+| Any other forecast | Nothing changes, however long | Nothing |
 | No free place (mode `on`) | A new story or strand waits in its programme's line; reviews, fixes and everything running go on | Start one by name (`--over-places`) |
-| More braids at work than places (mode `on`) | As many of the lowest as are too many go back to the line after their current step | Choose who is lowest, in the panel |
+| More stories and strands at work than places (mode `on`) | As many places as are too many are given up: the lowest braids go back to the line after their current step | Choose who is lowest, in the panel |
 | A place becomes free (mode `on`) | The PM whose turn it is gets one message; a started braid goes before a new one | Drag to change the order of the line |
 | Nobody has worked on an item for 2 hours, for example because it waits for your answer | Its place is free for another; the panel names it and why | Answer: it goes on at once, even with the places full |
 | At the [machine threshold](cli.md#machine-thresholds) | The pause of every agent on that provider, the same in every mode | Wait for the reset, or Resume now |
