@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-26T01:26:59.860Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T01:27:47.679Z",
+      "by": "pm",
+      "text": "Recommended: A, merge PR #816 at 40b95ef1. CI is green and two reviews found nothing blocking; not checked live. It holds your question-first layout and the Snoozing… sign. It is your merge because one sentence in each of two skills changes."
     }
   ]
 }
