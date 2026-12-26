@@ -27,6 +27,7 @@ interface EventRow {
   readonly programme: string | null;
   readonly braid: string | null;
   readonly actor_thread: string | null;
+  readonly kind: string;
 }
 
 /** A row with the project and programme it should have. */
@@ -58,7 +59,8 @@ export const idsOfRow = (r: Pick<TieRow, "thread" | "sessions">): string[] => [i
 /**
  * What each thread and event should carry. A thread's programme: the plan of its own project that lists its braid; for a PM thread
  * its thread id (the plan's `thread:`, hand-offs and change log), the sessions of a PM thread already tied (a resumed session is
- * its own row), and last a slug of its own project that its title names. With `correct`, a programme that belongs to another project
+ * its own row), and last a slug of its own project that its title names. A PM thread whose title names exactly one such slug takes
+ * it where it would have taken the braid's: the collector may have taken that number from the session's text (0201/J). With `correct`, a programme that belongs to another project
  * is replaced, or cleared when its own project is known, was read whole and gives none; any other programme stays, that of a plan
  * that is gone too.
  */
@@ -79,6 +81,19 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
   /** The programme to keep: a new one, else the stored one unless it is wrong. */
   const settle = (stored: string | null, wrong: boolean, given: string | undefined, project: string | null): string | null => (stored !== null && !wrong ? stored : (given ?? (whole(project) ? null : stored)));
 
+  /** The programmes of its own project a title names, longest first; a name inside a longer one is not one of its own. */
+  const namedIn = (project: string | null, title: string | null): string[] => {
+    let rest = ` ${words(title ?? "")} `;
+    return [...(own(project)?.slugs ?? [])]
+      .sort((a, b) => b.length - a.length)
+      .filter((slug) => {
+        const name = new RegExp(`(?<= )${words(slug)}(?= )`, "g");
+        const found = name.test(rest);
+        rest = rest.replace(name, "|");
+        return found;
+      });
+  };
+
   const rows = db.prepare("SELECT thread, sessions, project, programme, braid, role, title FROM threads ORDER BY rowid").all() as unknown as TieRow[];
   const project = new Map(rows.map((r) => [r.thread, named(r.project) ? r.project : (projectOf(r.project, idsOfRow(r)) ?? r.project)]));
   const wrong = new Set(correct ? rows.filter((r) => r.programme !== null && foreign(r.programme, project.get(r.thread) ?? null)).map((r) => r.thread) : []);
@@ -98,25 +113,34 @@ export function planTies(db: DatabaseSync, plans: Plans, projectOf: ProjectOf, c
     }
   };
   const pms = open.filter((r) => r.role === "pm");
-  pass(open, (r, p) => listed(p, r.braid) ?? (r.role === "pm" ? pmOf(p, idOfThread(r.thread)) : undefined));
+  // The title takes the braid number's place, not a later one, so what follows from a row's session is settled in one run.
+  const byRow = (r: TieRow, p: string | null): string | undefined => {
+    const programme = listed(p, r.braid);
+    if (r.role !== "pm") {
+      return programme;
+    }
+    const names = programme === undefined ? [] : namedIn(p, r.title);
+    const byThread = pmOf(p, idOfThread(r.thread));
+    return names.length === 1 ? (byThread ?? names[0]) : (programme ?? byThread);
+  };
+  pass(open, byRow);
   pass(pms, (r, p) => idsOfRow(r).map((id) => bySession.get(id)).find((s) => s !== undefined && !foreign(s, p)));
-  pass(pms, (r, p) => {
-    const title = ` ${words(r.title ?? "")} `;
-    return [...(own(p)?.slugs ?? [])].sort((a, b) => b.length - a.length).find((s) => title.includes(` ${words(s)} `));
-  });
+  pass(pms, (r, p) => namedIn(p, r.title)[0]);
   const threads = rows.map((row): Tied<TieRow> => {
     const p = project.get(row.thread) ?? null;
     return { row, project: p, programme: settle(row.programme, wrong.has(row.thread), given.get(row.thread), p) };
   });
 
   // An event: by its own project and braid, else its thread's programme when it names no other braid or project than the thread's.
+  // A compaction's braid is a copy of its thread row's, so where the title outranks the thread's braid it follows the thread.
   const byId = new Map(threads.flatMap((t) => idsOfRow(t.row).map((id) => [id, t] as const)));
-  const events = (db.prepare("SELECT id, project, programme, braid, actor_thread FROM events").all() as unknown as EventRow[]).map((row): Tied<EventRow> => {
+  const events = (db.prepare("SELECT id, project, programme, braid, actor_thread, kind FROM events").all() as unknown as EventRow[]).map((row): Tied<EventRow> => {
     const actor = row.actor_thread === null ? undefined : byId.get(idOfThread(row.actor_thread));
     const p = named(row.project) ? row.project : (projectOf(row.project, []) ?? actor?.project ?? row.project);
     const isWrong = correct && row.programme !== null && foreign(row.programme, p);
     const same = actor !== undefined && actor.project === p && (row.braid === null || row.braid === actor.row.braid);
-    return { row, project: p, programme: settle(row.programme, isWrong, listed(p, row.braid) ?? (same && actor.programme !== null && !foreign(actor.programme, p) ? actor.programme : undefined), p) };
+    const copied = row.kind === "compaction" && actor?.row.role === "pm" && actor.project === p && row.braid === actor.row.braid && namedIn(actor.project, actor.row.title).length === 1;
+    return { row, project: p, programme: settle(row.programme, isWrong, (copied ? undefined : listed(p, row.braid)) ?? (same && actor.programme !== null && !foreign(actor.programme, p) ? actor.programme : undefined), p) };
   });
   return { threads, events };
 }
