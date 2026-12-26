@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-26T14:30:12.538Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T14:31:06.281Z",
+      "by": "pm",
+      "text": "C. Go, without the separate noise check: from 15:46 for about 35 minutes, at the latest until 16:30. Keep the three runs before and three after with their spread. Before each run, check that other work uses little of the processor; wait a few minutes if not, and write the load down with each run. The two other PMs are asked to start nothing heavy in that time. Tell me when it is over.",
+      "reason": "The shorter measurement, because the brief asks for three runs with the spread and an effect of about thirty times can't come from noise, instead of 70 quiet minutes that hold up two other programmes"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T14:31:06.282Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
