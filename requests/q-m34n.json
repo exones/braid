@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-26T11:11:32.340Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T11:12:14.015Z",
+      "by": "pm",
+      "text": "Recommended: A, all three rules. You asked for the choice, and My order adds only about 200 lines. The pictures match the rules; they open from the link and are in the PM's chat."
     }
   ]
 }
