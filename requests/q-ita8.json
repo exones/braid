@@ -1,0 +1,25 @@
+{
+  "code": "q-ita8",
+  "item": "0201",
+  "kind": "decision",
+  "text": "0201 (The usage figures can be trusted): drop the 'reacting to messages' figure and show paperwork instead?",
+  "context": "**Where:** braid, programme autonomous-dev-machine, 0201 (The usage figures can be trusted).\n\n**What you asked:** why count the work that follows a question at all? An answer only unblocks work that was needed anyway. What you want to know is whether passing messages around makes more paperwork than needed.\n\n**You are right.** The figure \"share spent reacting to messages\" mixes the two: it counts everything a coordinator does after a message, also the useful work the message unblocked. Matching more questions to their messages wouldn't cure that.\n\n**What shows paperwork better**, with nothing new to match:\n- how much of all usage goes to the PM and the coordinators together, since they build nothing themselves (this programme, last 7 days: about 39%);\n- how many messages between agents each finished strand took.\n\nThe first is on the Metrics page already. The second would be added there.\n\n**What A does:** 0201/H (Every request in the window finds its message) is dropped; nothing of it was built. The old share goes from the Metrics page and from `braid stats`, and one line with messages per finished strand comes instead. The line in 0201's Completion that names the old share changes with it. No stored data changes.\n\n**What your answer unblocks:** the end of 0201. The trial of sending fewer messages is then judged on these two figures.",
+  "options": [
+    "Yes, drop it and show paperwork (recommended)",
+    "Drop only the new work, keep the old figure",
+    "Keep the figure and correct it"
+  ],
+  "words": "snowy mango",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T19:06:21.212Z",
+      "by": "pm"
+    }
+  ]
+}
