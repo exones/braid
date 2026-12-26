@@ -56,6 +56,25 @@
       "at": "2026-12-26T11:13:58.680Z",
       "by": "board",
       "text": "answer sent to the PM or coordinator thread"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T11:14:29.447Z",
+      "by": "user",
+      "text": "A. Approve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:14:29.447Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T11:14:29.447Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
