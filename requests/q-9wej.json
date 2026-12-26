@@ -20,6 +20,24 @@
       "event": "opened",
       "at": "2026-12-26T02:22:00.506Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-26T10:17:05.130Z",
+      "by": "user",
+      "text": "Now I start to think about it more: I had it in mind to know which items would be put back to queue during pacing based on the order in the working lane. Kinda how to chose which one to start sending back first to free usage. Ideas?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T10:17:05.130Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-26T10:17:05.130Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
