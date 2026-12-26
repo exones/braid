@@ -114,6 +114,11 @@ function Overview({ view }: { view: MetricsPageView }) {
         <p className="note">
           Stacked by role, per day, in effective usage: tokens weighted by each model’s price ratios (Sonnet uncached input = 1). The first tile gives the same range as a share of the Claude weekly window. Markers above the bars are your own (<code>braid trace mark "…"</code>) and pauses, resumes and holds.
         </p>
+        {view.untagged.of > 0 && (
+          <p role="note" className="note" data-untagged>
+            No programme: {fmt(view.untagged.effective)} of the range’s {fmt(view.untagged.of)} ({((100 * view.untagged.effective) / view.untagged.of).toFixed(1)}%){view.programme === null ? "." : `, not in ${view.programme}’s figures.`}
+          </p>
+        )}
         {view.unpriced.length > 0 && <p role="note" className="note">Unpriced, counted at the default weights: {view.unpriced.map((u) => `${u.model} (${u.calls} calls)`).join(", ")}.</p>}
       </div>
       <div className="scroll">
