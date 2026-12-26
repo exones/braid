@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0135/K is being built, then 0135/E and the final PR, then 0201. The user: merge 0202 (#816)"
+next: "0201 runs. The user: the order in Working for 0135/K, and merge 0202 (#816). Then 0135/E and its final PR"
 digest: "15:05 · 0097 done (#809 in main) · 1 running (0135) + 2 fast fixes (0199, 0200) · 7 queued · 0201 being planned · 3 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -107,7 +107,7 @@ rows:
   - P94 | 0198 | braid runs in a project that pins an older Node | done
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | done
-  - P97 | 0201 | The usage figures can be trusted | queued
+  - P97 | 0201 | The usage figures can be trusted | running
   - P98 | 0202 | The question stands above its context, easy to read | running
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | backlog
@@ -1442,3 +1442,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-24T0125Z-limit.md` (only that h
 - 2026-12-26 03:17: 0135/K (One order over Working and Queued) stopped with two questions, both forwarded, recommended A. curly-donkey-j20m: a taken braid stays in the plan's queue list with the word "taken" (stored data; an older braid then can't read that plan, whatever the form, because unknown keys are refused too; it fails safe: the programme reads as held). cheerful-lion-ndhm: three sentences of the PM's skill corrected in 0135/E (skills only on the user's request). 0135/K is split: the stored order and commands first, then a strand for the page; goal and boxes stay. At the install after 0135's final PR: both computers before the first take.
 - 2026-12-26 03:22: the user on 0135/K's numbers: "I guess numbers in working should not be exactly is in queue, but relative to currently working lane..maybe I didn't think it through". Right: a started braid always gets a free place before a new one (D0135.6), so one order over both lanes decides nothing. curly-donkey-j20m answered by the PM as "not yet, store nothing"; a new request asks: each lane counts for itself, Working by start (recommended, no stored change), or also draggable, or as in the pictures. If the first: D0180.2 stays (a stopped braid waits at the front of the line), and the approved box on dragging in Working changes.
 - 2026-12-26 03:22: cheerful-lion-ndhm (three texts of the PM's skill) withdrawn at the coordinator's request: it depends on green-kitten-9wej (the order in Working) and is asked again only if still needed.
+- 2026-12-26 04:11: pace tick: 4 places in all (28% used, forecast 59%, 28 to 89), and "much would be left". In use by hand count: none (0135/K and 0202 wait for the user). 0201 (The usage figures can be trusted) is taken from the line and started, before 0135 is in main: its reason to wait was the trace database (schema 4), in main since #808; the rest of 0135 changes nothing in src/trace. It gets the plan check and both trial texts. The caps stay: tonight the work waits for answers, not for places; look at it at the 09:00 check.
