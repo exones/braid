@@ -1,0 +1,26 @@
+{
+  "code": "q-f9ob",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Test 1 of 6: scroll up a little so that the address bar SHOWS, wait 3 seconds, then tap B",
+  "context": "**What this is:** a test of the taps on the phone, in braid's programme \"Autonomous dev machine\". Nothing is decided and nothing happens with the answer; only which button arrives is compared with the one asked for.",
+  "options": [
+    "First button",
+    "Second button",
+    "Third button",
+    "Fourth button"
+  ],
+  "words": "proud ribbon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:40:50.753Z",
+      "by": "pm"
+    }
+  ]
+}
