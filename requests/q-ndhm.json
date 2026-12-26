@@ -1,0 +1,26 @@
+{
+  "code": "q-ndhm",
+  "item": "0135/E",
+  "kind": "decision",
+  "text": "Correct three outdated texts in the PM's skill with 0135/E?",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), its last strand 0135/E (Docs: Work at the pace of the usage).\n\n**What this is about:** once a taken braid keeps its position (0135/K, One order over Working and Queued), three texts in the PM's skill are no longer true. Skill files change only when you ask for it.\n\n**The three texts:**\n\n- putting a taken braid back \"with `--at 1`\": it will go back to its own position without that\n- `braid queue --order` as \"the whole line\": it may then also name the braids at work\n- the plan format's description of the `queue:` list: it lacks the word `taken`\n\n**What was checked:** the worker searched the skill files for the list, its commands and \"the line\". It changed nothing there.\n\n**What your answer unblocks:** these corrections in 0135/E, reviewed like every change to agent instructions; you merge them with the final PR. Without them PMs follow outdated text. The build doesn't wait for this answer.",
+  "options": [
+    "Yes, correct them",
+    "Leave the skill as it is"
+  ],
+  "words": "cheerful lion",
+  "key": "process",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T02:16:11.982Z",
+      "by": "coordinator"
+    }
+  ]
+}
