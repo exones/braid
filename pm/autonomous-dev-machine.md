@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "The user: the plan and look of 0204 (gentle-bridge-z0r1). 0135/K is replanned with a setting"
+next: "The user: the plan of 0204 (clever-table-bl86) and the setting of 0135/K (noisy-lantern-m34n)"
 digest: "11:06 · 0202 done (#816 in main) · 2 running (0135, 0201), both wait for the user · 7 queued · 0204 being planned · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1465,3 +1465,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-26 12:03: the user corrected happy-violin-6md8 to A, ten minutes ("Missed the button, I meant A"); recorded as a changed answer. This replaces the entry above. The coordinator had already written an hour into 0204/B's brief and the text over the third mockup: check at the planning merge that both say ten minutes again.
 - 2026-12-26 12:05: 0201/B (The ratio, usage by role and wake cost say what they mean) is merged into the braid branch (#819, df946ef0). Fresh session of 0201's coordinator started from 2026-12-26T110412Z-after-B.md (hungry-candle-eceu, which it closes itself); next 0201/F (The collector never locks the trace for seconds). F's worker measures lock times last: the coordinator asks the PM for a quiet moment on this computer first.
 - 2026-12-26 12:06: the user on steady-basket-5ccw: "I realize it can be a setting for the user to set. Finish what's closer to finish has it's logic, user priority also has it's logic as well as first in first out. None is ideal and any can be good for one or another." So 0135/K and 0135/N are replanned with a setting of three rules: started first (the PM's proposal for the default), closest to done, my order. PM decisions: one setting per computer; the page's order follows the rule; the fixed cut and the 20 minutes as above. The changed boxes, everything stored and the pictures come to the user as one request; until then nothing is built.
+- 2026-12-26 12:12: 0204 (Board clicks are instant and never lost): the user asked for the briefs (gentle-bridge-z0r1 C); asked again with links as clever-table-bl86, forwarded, recommended A. 0135/K (One order over Working and Queued): noisy-lantern-m34n forwarded, recommended A: the setting with three rules, all stored in the computer's own pace file (rule, a mark "goes back" per place, the user's order), the plan file keeps its form; a new page action for rule and order behind the usual guard; the Completion box changes. Pictures checked by the PM against the rules.
