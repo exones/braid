@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T15:34:25.573Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T15:34:50.086Z",
+      "by": "pm",
+      "text": "The PM recommends A: one sentence in the agents' instructions, so they match what 0135 built. You merge it with 0135's final PR."
     }
   ]
 }
