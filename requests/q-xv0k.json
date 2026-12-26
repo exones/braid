@@ -1,0 +1,25 @@
+{
+  "code": "q-xv0k",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Add the key goes-back to braid pace set?",
+  "context": "**Where:** braid 0135 (Work at the pace of the usage), strand 0135/K (One order over Working and Queued).\n\n**What this is about:** the user approved changing the rule for who goes back first on the board's page. The approval doesn't mention the command line, and a changed command needs a yes.\n\n**The proposal:** one more key for the existing command: `braid pace set goes-back started|done`. It changes the same setting as the page. The other pace settings are already changed this way.\n\n**What your answer unblocks:** only this key. The worker builds it last, so the rest goes on.",
+  "options": [
+    "Yes, add it",
+    "No, only on the page"
+  ],
+  "words": "windy monkey",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T11:17:23.479Z",
+      "by": "coordinator"
+    }
+  ]
+}
