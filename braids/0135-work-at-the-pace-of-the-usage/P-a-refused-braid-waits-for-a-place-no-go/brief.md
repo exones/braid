@@ -38,17 +38,24 @@ Expected size: about 60 lines of source and docs, and tests.
 - How many places there are, the forecast, the marks, the page, skill files. `limits.md`, "No free place", must become true through the code; if it can't, say so in the report.
 - The words on a marked story or last strand (a leftover).
 
+## Plan
+
+- Failing tests first (`test/launch.test.ts`): launch refused, take, board tick, place free, take, launch, marked and unmarked; the start-on-record relaunch.
+- One rule in `nextStart` (`src/pace/taken.ts`), which every caller asks about a braid in the line: it needs a place while it has a strand to start (Planned, or Working but quiet, with its dependencies in the braid done), also beside an item at work. With none, finishing needs no place. No new field.
+- `braid launch` shares `startedBefore` with that rule (worker record or start on the record), so an item the take gives out to finish isn't refused.
+- Can't be told apart on record: why a braid is in the line. One sent there by hand to finish an item while it has another strand to start waits for a place.
+
 ## Completion
 
-- [ ] After a refused launch, the take and the board treat the braid as one that waits for a place, until one is free; then it is told once and its launch goes ahead
+- [x] After a refused launch, the take and the board treat the braid as one that waits for a place, until one is free; then it is told once and its launch goes ahead
   Proof: a test that goes launch refused, take, board tick, place free, take, launch, in both cases (marked; no mark and the places full) with another strand of the braid still at work. It fails on the code before the change, with the round of go and refusal.
-- [ ] Finishing never waits: a braid with only an item worked on in the last 24 hours goes on without a place, also from the line and after an answer
+- [x] Finishing never waits: a braid with only an item worked on in the last 24 hours goes on without a place, also from the line and after an answer
   Proof: the tests that exist for it still pass unchanged, and one more for a braid in the line.
-- [ ] With the mode `shadow` or `off` nothing changes
+- [x] With the mode `shadow` or `off` nothing changes
   Proof: a test of the same data in both modes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section; CI on both systems for the tests.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
