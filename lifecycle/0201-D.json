@@ -6,6 +6,20 @@
       "at": "2026-12-26T19:07:30.844Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/D-weekly-share-and-price-weights"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T20:06:24.919Z",
+      "head": "910a5283a5bd7802420a1d036dd4efa44d54d297",
+      "review": "https://github.com/exones/braid/pull/836#issuecomment-8101749452",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T20:06:25.834Z",
+      "pr": 836,
+      "merge": "1e78fd952f10afe1e3868fdc51c8f8b709d11f1f",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
