@@ -1,0 +1,25 @@
+{
+  "code": "q-mp67",
+  "item": "0135/K",
+  "kind": "decision",
+  "text": "Approve the updated pictures for one order over Working and Queued",
+  "context": "**Where:** programme \"autonomous dev machine\", braid 0135 (Work at the pace of the usage), strand 0135/K (One order over Working and Queued).\n\n**What this is about:** you approved the pictures on 25 December and then added two notes. The pictures now show both. All data in them is made up, and nothing is built yet.\n\n**Pictures:** https://github.com/exones/braid/tree/e8b1f6f08c97b1b66c647a730b9e641a9e2f66a2/braids/0135-work-at-the-pace-of-the-usage/K-one-order-over-working-and-queued/mockups\n\n- `working-desktop.png`: both lanes on a desktop\n- `working-phone.png`: both lanes on a phone\n- `working-drag-desktop.png`: dragging a card in Working\n- `order-dialog.png`: both lanes as one list\n\n**What changed since your approval:**\n\n- The order says \"position\". \"Place\" is left for the pace only.\n- Every card of the line has its number in the same round badge.\n- A held braid stands dimmed at its own spot. The group on top is gone; the heading says \"2 held braids in the line · 7th and 8th\".\n- The button icons on the phone are centred.\n\n**Good to know:**\n\n- A held braid still has its full card, with the buttons, in Held. The dimmed card in Queued shows only its spot and isn't counted there.\n- A braid that stops because its programme is held keeps its position. Today it goes to the front of the line, so this changes your decision of 20 December (D0180.2).\n- The hint keeps your words: \"skipped when a slot frees\". The line about the pace just above it says \"place\".\n\n**What was checked:** the coordinator compared all four pictures with your two notes.\n\n**What your answer unblocks:** building 0135/K, then 0135/E (Docs: Work at the pace of the usage) and the final PR.",
+  "options": [
+    "Build it as in the pictures",
+    "Change something"
+  ],
+  "words": "tall dolphin",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T01:45:03.088Z",
+      "by": "coordinator"
+    }
+  ]
+}
