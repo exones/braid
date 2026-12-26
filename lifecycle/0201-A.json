@@ -6,6 +6,20 @@
       "at": "2026-12-26T03:12:06.157Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/A-every-thread-counts-for-its-own"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-26T04:46:10.914Z",
+      "head": "d64f7feeac19611b9da0b68281ed82d426c5e910",
+      "review": "https://github.com/exones/braid/pull/818#issuecomment-8083775287",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-26T04:46:12.050Z",
+      "pr": 818,
+      "merge": "ff4a2257325ccbc4c16de6cc3dc38d8c048d414c",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
