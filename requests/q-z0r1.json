@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-26T10:08:55.847Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-26T10:10:17.681Z",
+      "by": "pm",
+      "text": "Recommended: A, approve. I read all five briefs: no click is lost, done twice or left unsent, and each step has a test that fails on today's version. The pictures (desktop and phone) are in the PM's chat: press Thread."
     }
   ]
 }
