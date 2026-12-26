@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { grouping, keyOf, projectOf, readEffective, sharedOnce, type EffectiveCall, type GroupName } from "./stats.js";
 import { pushTo } from "./group.js";
-import { median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
+import { COORDINATION_ROLES, median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 
@@ -65,7 +65,8 @@ function threadsOfItems(db: DatabaseSync, items: readonly ItemFact[]): string[] 
 /**
  * The strands merged in the range with the effective usage tied to each (and the ids with no traced call). A call counts for the strand of
  * its own project only; the programme and project filters pick strands by the item's own project and programme. An item that names no
- * project or programme (a caller's own list) is matched by id alone, and its programme by the calls tied to it.
+ * project or programme (a caller's own list) is matched by id alone, and its programme by the calls tied to it. Coordinators' and PMs'
+ * calls are left out: a story without strands shares its braid number with them. Unknown roles stay counted.
  */
 export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spent: { item: ItemFact; effective: number }[]; without: string[] } {
   const cost = new Map<string, { effective: number; programme: string | null }>();
@@ -77,6 +78,9 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
   // took seconds on the Metrics page (0141), and so did reading every thread of their braids once every project's braids counted (0201/C).
   const threads = merged.length === 0 ? [] : threadsOfItems(ctx.db, merged);
   for (const c of threads.length === 0 ? [] : readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined, threads }).calls) {
+    if (COORDINATION_ROLES.includes(c.role)) {
+      continue;
+    }
     const key = keyOf(c, "strand");
     add(key, c);
     add(`${projectOf(c)} ${key}`, c);
@@ -104,11 +108,11 @@ export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spen
 /** The items whose PR merged in the range: the merged strands of every figure per merged strand. */
 export const mergedInRange = (q: Ctx["q"], items: readonly ItemFact[]): ItemFact[] => items.filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
 
-/** Cost per merged strand by tier: every call tied to a strand (worker, reviewer and researcher threads; coordinators and PMs are tied to the braid, not split) of the strands merged in the range. A strand not merged is not counted. */
+/** Cost per merged strand by tier: every call tied to a strand or story, without coordinators' and PMs', of those merged in the range. A strand not merged is not counted. */
 export function costPerMergedStrand(ctx: Ctx): Metric {
   const name = "cost-per-strand";
   const title = "Cost per merged strand, by tier";
-  const how = "the strand's own threads, without its coordinator and PM: effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; braid-level coordinator and PM usage is not split across strands";
+  const how = "the strand's own threads, without its coordinator and PM (also for a story without strands; unknown roles count): effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; coordinator and PM usage is not split across strands";
   const warnings = ctx.itemNotes === undefined || ctx.itemNotes.length === 0 ? {} : { warnings: ctx.itemNotes };
   if (ctx.items === null) {
     return { name, title, how, columns: [], rows: [], note: ctx.itemsNote, ...warnings };
@@ -127,7 +131,7 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([key, xs]) => ({ key, values: { strands: xs.length, effective: sum(xs), mean: sum(xs) / xs.length, median: median(xs) } }));
   if (without.length > 0) {
-    rows.push({ key: "no calls", values: { strands: without.length, effective: null, mean: null, median: null }, note: `merged strands with no traced call tied to them (${without.slice(0, 5).join(", ")}${without.length > 5 ? ", ..." : ""})` });
+    rows.push({ key: "no calls", values: { strands: without.length, effective: null, mean: null, median: null }, note: `merged strands with no traced call of their own, coordinator and PM left out (${without.slice(0, 5).join(", ")}${without.length > 5 ? ", ..." : ""})` });
   }
   return {
     name,

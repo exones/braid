@@ -48,6 +48,8 @@ Expected size: about 80 lines in 6 files.
   Proof: report.md lists each doc checked as updated or unchanged; the link check passes.
 - [x] The help text and the docs use the same words as the page
   Proof: the texts side by side in report.md.
+- [x] Usage per merged strand leaves out coordinator and PM usage, also of a story without strands
+  Proof: a new test in `test/trace-metrics.test.ts` fails before the change and passes after.
 - [x] The worker gate from BRAID.md passes
   Proof: the type check's output in report.md's Verified section.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections

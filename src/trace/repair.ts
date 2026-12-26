@@ -120,7 +120,7 @@ export function repairTrace(path: string, write: boolean, opts: RepairOptions): 
     db.close();
   }
   return {
-    stdout: `${text}Corrected. The database as it was: ${backup}\nTo go back: stop the board, delete ${path}-wal and ${path}-shm, copy the backup over ${path}, start the board. The next collect reads the calls since then again; the events, the launches and titles, the limit snapshots and the pace's decision log recorded since then are lost.\n`,
+    stdout: `${text}Corrected. The backup, made before the correction: ${backup}\nIt is at this build's schema, so an older braid can't read it.\nTo go back: stop the board, delete ${path}-wal and ${path}-shm, copy the backup over ${path}, start the board. The next collect reads the calls since then again; the events, the launches and titles, the limit snapshots and the pace's decision log recorded since then are lost.\n`,
     stderr: "",
     code: 0,
   };
