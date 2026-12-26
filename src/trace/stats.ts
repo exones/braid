@@ -133,6 +133,8 @@ export interface Query {
   readonly thread?: string | undefined;
   /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
   readonly braids?: readonly string[] | undefined;
+  /** Only the calls of these threads (by their index, so only those calls are read). */
+  readonly threads?: readonly string[] | undefined;
 }
 
 export interface EffectiveCall {
@@ -146,6 +148,8 @@ export interface EffectiveCall {
   readonly priced: boolean;
   /** What the metrics (0132/E) read besides the usage: the thread's programme and title, the call's tokens, context size, gap since the previous call and granularity. */
   readonly programme: string | null;
+  /** The repository name of the call's thread (or the call's own), a hash for a folder no listed project has; null when unknown. */
+  readonly project: string | null;
   readonly title: string | null;
   readonly tokens: CallTokens;
   readonly context: number;
@@ -168,6 +172,7 @@ interface CallRow extends CallTokens {
   readonly braid: string | null;
   readonly strand: string | null;
   readonly programme: string | null;
+  readonly project: string | null;
   readonly title: string | null;
   readonly context: number;
   readonly gap_ms: number | null;
@@ -180,6 +185,8 @@ export function loadPrices(db: DatabaseSync): PriceRow[] {
 }
 
 let reads: Map<string, Read> | null = null;
+/** What the running `sharingReads` has worked out from an object it was handed (see `sharedOnce`). */
+let shared = new WeakMap<object, unknown>();
 /** The database's fingerprint for the running `sharingReads`, told once (the same database for the whole request). */
 let sharedFingerprint: string | null | undefined;
 /** Reads kept between requests, newest last: `fingerprint|query` to the read. Only while a `sharingReads` runs (the board's pages); the CLI and every writer read afresh. */
@@ -192,6 +199,7 @@ export function sharingReads<T>(work: () => T): T {
     return work();
   }
   reads = new Map();
+  shared = new WeakMap();
   sharedFingerprint = undefined;
   try {
     return work();
@@ -201,9 +209,20 @@ export function sharingReads<T>(work: () => T): T {
   }
 }
 
+/** `compute()` once per `sharingReads` for one `key`; outside one, every time. */
+export function sharedOnce<T>(key: object, compute: () => T): T {
+  if (reads === null) {
+    return compute();
+  }
+  if (!shared.has(key)) {
+    shared.set(key, compute());
+  }
+  return shared.get(key) as T;
+}
+
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids, q.threads]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
@@ -256,6 +275,10 @@ function filterOf(q: Query): { where: string; args: (string | number)[] } {
   if (q.provider !== undefined) {
     where.push("t.provider = ?");
     args.push(q.provider);
+  }
+  if (q.threads !== undefined) {
+    where.push("c.thread IN (SELECT value FROM json_each(?))");
+    args.push(JSON.stringify(q.threads));
   }
   if (q.braids !== undefined) {
     where.push(`t.braid IN (${q.braids.map(() => "?").join(", ")})`);
@@ -344,7 +367,7 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
   const { where, args } = filterOf(q);
   const rows = db
     .prepare(
-      `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, c.context, c.gap_ms, c.granularity, t.role, t.braid, t.strand, t.programme, t.title
+      `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, c.context, c.gap_ms, c.granularity, t.role, t.braid, t.strand, t.programme, COALESCE(t.project, c.project) AS project, t.title
        FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where} ORDER BY c.at`,
     )
     .all(...args) as unknown as CallRow[];
@@ -356,7 +379,7 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
     if (price === null && effective > 0) {
       unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
     }
-    return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
+    return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, project: r.project, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
   });
   return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
 }
@@ -386,6 +409,40 @@ export function keyOf(c: EffectiveCall, by: By): string {
     case "day":
       return localDay(c.at);
   }
+}
+
+/** A call's project as a figure names it: the same braid number in two projects is two braids. */
+export const projectOf = (c: { readonly project: string | null }): string => c.project ?? "unknown project";
+
+/** A group of a `braid` or `strand` grouping as a row shows it: `label` names the project only when the range holds more than one, `project` is its own field. */
+export interface GroupName {
+  readonly key: string;
+  readonly label?: string;
+  readonly project?: string;
+}
+
+const SEP = "\u0001";
+
+/** Groups calls by `by`; a `braid` or `strand` group never mixes two projects' equal numbers. */
+export function grouping(by: By | null, calls: readonly EffectiveCall[]): { of(c: EffectiveCall): string; name(group: string): GroupName } {
+  const items = by === "braid" || by === "strand";
+  const projects = new Set(items ? calls.filter((c) => c.braid !== null).map(projectOf) : []);
+  const only = projects.size === 1 ? [...projects][0] : undefined;
+  return {
+    of: (c) => {
+      const base = by === null ? "all" : keyOf(c, by);
+      return items && projects.size > 1 && c.braid !== null ? `${projectOf(c)}${SEP}${base}` : base;
+    },
+    name: (group) => {
+      const at = group.indexOf(SEP);
+      if (at >= 0) {
+        const project = group.slice(0, at);
+        const key = group.slice(at + 1);
+        return { key, label: `${project} ${key}`, project };
+      }
+      return items && only !== undefined && group !== "none" ? { key: group, project: only } : { key: group };
+    },
+  };
 }
 
 /** A thread for a table: its title (cut), else the id shortened; a launch thread's id is 64 hex characters. */
@@ -429,6 +486,8 @@ export interface StatRow {
   readonly key: string;
   /** A short form of the key for a table (a thread's title, else a shortened id); `key` stays whole for `--json`. */
   readonly label?: string;
+  /** The project of a `braid` or `strand` row. */
+  readonly project?: string;
   readonly calls: number;
   readonly effective: number;
   /** Share of the range's total effective usage, 0 to 1. */
@@ -455,23 +514,28 @@ export interface Stats {
 /** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
 export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
   const read = readEffective(db, q);
+  const group = grouping(by, read.calls);
   const groups = new Map<string, { calls: number; effective: number; counted: number; title?: string | null }>();
   let effective = 0;
   let counted = 0;
   for (const c of read.calls) {
-    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { title: c.title } : {}) };
+    const key = group.of(c);
+    const g = groups.get(key) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { title: c.title } : {}) };
     g.calls += 1;
     g.effective += c.effective;
     if (counts?.(c) === true) {
       g.counted += c.effective;
       counted += c.effective;
     }
-    groups.set(keyOf(c, by), g);
+    groups.set(key, g);
     effective += c.effective;
   }
   const labels = by === "thread" ? threadLabels([...groups].map(([id, g]) => ({ id, title: g.title ?? null }))) : null;
-  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) }));
-  rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
+  const rows = [...groups].map(([id, g]): StatRow => {
+    const { key, label, project } = group.name(id);
+    return { key, ...(label === undefined ? {} : { label }), ...(project === undefined ? {} : { project }), calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(labels === null ? {} : { label: labels.get(key) ?? key }), ...(counts === undefined ? {} : { counted: g.counted }) };
+  });
+  rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || (a.label ?? a.key).localeCompare(b.label ?? b.key));
   return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, untagged: untaggedUsage(db, q), remote: remoteRuns(db, q), ...(counts === undefined ? {} : { counted }) };
 }
 

@@ -7,9 +7,10 @@ import { cell } from "../commands/stats-metrics.js";
 import { calibrateAllKept, claudeWeekly, countsFor } from "../trace/calibrate.js";
 import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
+import { withProgrammes } from "../trace/metrics-items.js";
 import { isCold, ttlOf, type Ctx, type Metric } from "../trace/metrics.js";
 import type { Facts } from "./item-facts.js";
-import { DEFAULT_PRICE, loadPrices, localDay, priceFor, readEffective, threadLabel, threadLabels, type EffectiveCall, type Query } from "../trace/stats.js";
+import { DEFAULT_PRICE, loadPrices, localDay, priceFor, projectOf, readEffective, threadLabel, threadLabels, type EffectiveCall, type Query } from "../trace/stats.js";
 
 export interface Tile {
   readonly id: string;
@@ -82,7 +83,7 @@ function figure(m: Metric, key: string, col: string): { text: string } | { why: 
 export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, prev: Query | null): Tile[] {
   const cal = claudeWeekly(calibrateAllKept(db));
   const build = (range: Query): { id: string; label: string; value: string; detail: string; note: string | null }[] => {
-    const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, now };
+    const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, itemNotes: facts.notes, now };
     const calls = readEffective(db, range).calls;
     const total = sum(calls.map((c) => c.effective));
     const counted = cal === null ? 0 : sum(calls.filter((c) => countsFor(cal.provider, cal.window, c.model)).map((c) => c.effective));
@@ -111,8 +112,8 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),
       strandCount > 0
-        ? { id: "strand", label: "Per merged strand", value: k(sum(strands.map((r) => r.values["effective"] as number)) / strandCount), detail: `mean effective usage over ${strandCount} merged; median by tier ${perTier}`, note: null }
-        : { id: "strand", label: "Per merged strand", value: "-", detail: "mean effective usage of a merged strand, median by tier", note: strand.note?.replace(/^no data: /, "") ?? "no strand merged in this range" },
+        ? { id: "strand", label: "Per merged strand (own threads)", value: k(sum(strands.map((r) => r.values["effective"] as number)) / strandCount), detail: `mean effective usage over ${strandCount} merged, without coordinator and PM; median by tier ${perTier}`, note: null }
+        : { id: "strand", label: "Per merged strand (own threads)", value: "-", detail: "mean effective usage of a merged strand without coordinator and PM, median by tier", note: strand.note?.replace(/^no data: /, "") ?? "no strand merged in this range" },
     ];
   };
   const now_ = build(q);
@@ -131,8 +132,14 @@ export function markersOf(db: DatabaseSync, q: Query): Marker[] {
 export const providersIn = (db: DatabaseSync): string[] =>
   (db.prepare("SELECT DISTINCT provider FROM threads WHERE provider IS NOT NULL AND provider <> '' ORDER BY provider").all() as unknown as { provider: string }[]).map((r) => r.provider);
 
-/** A braid's row groups: the braid, a PM thread's programme (a PM has no braid), else none. */
-export const groupOf = (c: EffectiveCall): string => (c.braid !== null ? c.braid : c.role === "pm" ? `PM: ${c.programme ?? "no programme"}` : "no braid");
+/**
+ * A braid's row groups: the braid, a PM thread's programme (a PM has no braid), else none. When the range's braids belong to more than one
+ * project, a braid is named with its project ("web 0138"): the same number in two projects is two braids.
+ */
+export function groupOf(calls: readonly EffectiveCall[]): (c: EffectiveCall) => string {
+  const several = new Set(calls.filter((c) => c.braid !== null).map(projectOf)).size > 1;
+  return (c) => (c.braid !== null ? (several ? `${projectOf(c)} ${c.braid}` : c.braid) : c.role === "pm" ? `PM: ${c.programme ?? "no programme"}` : "no braid");
+}
 
 const rolesOf = (calls: readonly EffectiveCall[]): Record<string, number> => {
   const out: Record<string, number> = {};
@@ -152,25 +159,25 @@ const coldShare = (calls: readonly EffectiveCall[]): number => {
 /** The By braid table: usage split by role, strands merged in the range, usage per merged strand, fix rounds, cold re-reads. */
 export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): BraidRow[] {
   const calls = readEffective(db, q).calls;
+  const group = groupOf(calls);
   const groups = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
-    pushTo(groups, groupOf(c), c);
+    pushTo(groups, group(c), c);
   }
   const ctx: Ctx = { db, q, by: "braid", items: facts.items, itemsNote: facts.itemsNote, now };
   const rounds = run("fix-rounds", ctx);
-  const merged = new Map<string, number>();
-  for (const i of facts.items ?? []) {
-    if (i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime()) {
-      const b = i.id.split("/")[0] ?? i.id;
-      merged.set(b, (merged.get(b) ?? 0) + 1);
-    }
-  }
+  const inRange = (facts.items ?? []).filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
+  const merged = q.programme === undefined ? inRange : withProgrammes(db, inRange, facts.items ?? []).filter((i) => i.programme === undefined || i.programme === q.programme);
   return [...groups]
     .map(([key, cs]): BraidRow => {
       const effective = sum(cs.map((c) => c.effective));
-      const isBraid = /^\d{4}$/.test(key);
-      const n = facts.items === null || !isBraid ? null : (merged.get(key) ?? 0);
-      const round = rounds.note === null && isBraid ? rounds.rows.find((r) => r.key === key)?.values["rounds"] : undefined;
+      const braid = cs[0]?.braid ?? null;
+      const isBraid = braid !== null && /^\d{4}$/.test(braid);
+      // The row's own project: a strand or review of another project with the same number is not its.
+      const projects = new Set(cs.map(projectOf));
+      const mine = (project: string | undefined): boolean => project === undefined || projects.has(project);
+      const n = facts.items === null || !isBraid ? null : merged.filter((i) => (i.id.split("/")[0] ?? i.id) === braid && mine(i.project)).length;
+      const round = rounds.note === null && isBraid ? rounds.rows.find((r) => r.key === braid && mine(r.project))?.values["rounds"] : undefined;
       return { key, effective, calls: cs.length, roles: rolesOf(cs), merged: n, perStrand: n === null || n === 0 ? null : effective / n, fixRounds: typeof round === "number" ? round : null, cold: coldShare(cs) };
     })
     .sort((a, b) => b.effective - a.effective);
@@ -178,7 +185,9 @@ export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): 
 
 /** One braid row opened: its strands and its threads (all threads of the range for no group). */
 export function drillOf(db: DatabaseSync, q: Query, group: string | null): Drill {
-  const calls = readEffective(db, q).calls.filter((c) => group === null || groupOf(c) === group);
+  const all = readEffective(db, q).calls;
+  const of = groupOf(all);
+  const calls = all.filter((c) => group === null || of(c) === group);
   const strands = new Map<string, EffectiveCall[]>();
   const threads = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
@@ -254,8 +263,8 @@ export function traceOf(db: DatabaseSync, thread: string, dayAsked: string | nul
   const hi = calls[calls.length - 1]?.at ?? 0;
   if (calls.length > 0 && first !== undefined) {
     const events = db
-      .prepare("SELECT at, kind FROM events WHERE at >= ? AND at <= ? AND kind IN ('handover', 'fresh-session', 'compaction', 'valve-ask') AND (actor_thread = ? OR (actor_thread IS NULL AND kind = 'handover' AND braid IS NOT NULL AND braid = ? AND IFNULL(strand, '') = ?)) ORDER BY at")
-      .all(lo - 3_600_000, hi + 60_000, thread, first.braid, first.strand ?? "") as unknown as { at: number; kind: string }[];
+      .prepare("SELECT at, kind FROM events WHERE at >= ? AND at <= ? AND kind IN ('handover', 'fresh-session', 'compaction', 'valve-ask') AND (actor_thread = ? OR (actor_thread IS NULL AND kind = 'handover' AND (project IS NULL OR ? IS NULL OR project = ?) AND braid IS NOT NULL AND braid = ? AND IFNULL(strand, '') = ?)) ORDER BY at")
+      .all(lo - 3_600_000, hi + 60_000, thread, first.project, first.project, first.braid, first.strand ?? "") as unknown as { at: number; kind: string }[];
     markers.push(...events.map((e) => ({ at: e.at, label: EVENT_LABELS[e.kind] ?? e.kind })));
     const received = db.prepare("SELECT at FROM messages WHERE receiver_thread = ? AND kind = 'handoff' AND at >= ? AND at <= ? ORDER BY at").all(thread, lo - 3_600_000, hi + 60_000) as unknown as { at: number }[];
     markers.push(...received.map((m) => ({ at: m.at, label: "hand-off received" })));

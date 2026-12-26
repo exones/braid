@@ -88,7 +88,6 @@ import { notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
-import { itemFacts } from "../board/item-facts.js";
 import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, sampleMetrics, warmMetrics } from "../board/metrics.js";
 import { logLoopDelay } from "../board/loop-delay.js";
 import { serviceLog, stopWithConsole } from "./service.js";
@@ -1340,10 +1339,6 @@ export function startBoardWith(
   sync();
   // A demo board shows no real data: its Metrics page has none.
   const sample = (): boolean => [...feeds.values()].some((e) => e.feed.src.sample === true);
-  // The Metrics page's item facts (checkout and GitHub) are read in a worker thread from the start, so the first open finds them or waits only for what is left.
-  if (!sample()) {
-    void itemFacts();
-  }
   // Under the test runner the board reads nothing of the user's home: a test that wants it calls `warmMetrics` with its own.
   const warm = (): void => {
     if (process.env.NODE_TEST_CONTEXT === undefined && !sample()) {

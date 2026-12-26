@@ -192,6 +192,8 @@ export interface CompareInput {
   readonly project?: string | null | undefined;
   readonly items: readonly ItemFact[] | null;
   readonly itemsNote: string;
+  /** Projects that couldn't be read and lists cut at their limit, said with the caveats. */
+  readonly itemNotes?: readonly string[] | undefined;
 }
 
 export function compare(input: CompareInput): Comparison {
@@ -211,7 +213,7 @@ export function compare(input: CompareInput): Comparison {
   if (before.project !== after.project) {
     unlike.push(`project ${before.project ?? "all"} against ${after.project ?? "all"}`);
   }
-  const caveats: string[] = [];
+  const caveats: string[] = [...(input.itemNotes ?? [])];
   if (before.days === after.days && (before.weekdays !== after.weekdays || before.weekends !== after.weekends)) {
     caveats.push(`the weekday mix differs: ${before.weekdays} weekdays and ${before.weekends} weekend days against ${after.weekdays} and ${after.weekends}`);
   } else if (before.days !== after.days) {
