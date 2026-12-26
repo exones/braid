@@ -1,0 +1,23 @@
+{
+  "code": "q-3bqv",
+  "item": "0202",
+  "kind": "review",
+  "text": "review PR #816 at 40b95ef",
+  "context": "**Where:** the braid project, programme autonomous-dev-machine; 0202 (On the board the question stands above its context, and the context is easy to read), PR #816 into main.\n\n**What this is about:** the user asked for requests that read quickly.\n- On the big question card the question now comes first, then the context in spaced parts with bold labels, then the options.\n- `braid ask` and `braid handover` refuse a context over 400 characters without bold labels, and show the layout to copy.\n- A programme is under Needs You only for an active question. A PM that is idle with only a folded question is nudged, then shown as stalled.\n- Added on the user's report of 2026-12-26: a pressed snooze choice shows \"Snoozing…\" at once. The saving is as slow as before; 0204 (Board clicks are instant and never lost) changes that.\n\n**What was checked:** two independent reviews with nothing blocking, the last one at this head. CI is green on Windows and Ubuntu. The snooze menu was tried in a headless browser at phone width. Nothing was checked live or on a real phone.\n\n**Know before merging:** the PR changes one sentence in the braid skill and one in the braid-pm skill, and the two commands refuse contexts they accepted before.\n\n**What your answer unblocks:** the merge finishes 0202. Running coordinators and PMs then need the news about the context layout.",
+  "words": "fancy kettle",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A9560da91-8c2b-4330-bca0-f6f35ddad4bd%3Adelegate-task%3A024a1156-158a-4b4b-99ae-929e97d7b41b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:816",
+  "pr": 816,
+  "head": "40b95ef15fdd85b5972f6348462108f7ab2f55dc",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-26T01:26:59.860Z",
+      "by": "coordinator"
+    }
+  ]
+}
