@@ -1,0 +1,21 @@
+{
+  "code": "q-pabb",
+  "item": "0209",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off 2026-12-27T024407Z-wait.md; a fresh session is needed: this thread waits for the user until the morning",
+  "words": "bright pickle",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T02:44:11.555Z",
+      "by": "coordinator"
+    }
+  ]
+}
