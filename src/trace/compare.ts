@@ -13,7 +13,7 @@ import { comparable, leftOut, MIN_SHARED, shareOf, sharedPct, weeklyAllowance, t
 import { pushTo } from "./group.js";
 import type { Baseline } from "./baselines.js";
 import { coordinationOf, isCold, median, type ItemFact } from "./metrics.js";
-import { mergedStrandSpend } from "./metrics-items.js";
+import { mergedInRange, mergedStrandSpend } from "./metrics-items.js";
 import { localDay, readEffective, type EffectiveCall, type Query } from "./stats.js";
 
 export const MIN_DAYS = 5;
@@ -139,7 +139,7 @@ function seriesFor(db: DatabaseSync, q: Query, calls: readonly EffectiveCall[], 
   if (items === null) {
     notes.set("strand", itemsNote.replace(/^no data: /, ""));
   } else {
-    const merged = items.filter((i) => i.merged !== null && Date.parse(i.merged) >= q.since.getTime() && Date.parse(i.merged) < q.until.getTime());
+    const merged = mergedInRange(q, items);
     const { spent } = mergedStrandSpend({ db, q, by: null, items, itemsNote, now: new Date() }, merged);
     const perDay = new Map<string, number[]>();
     for (const s of spent) {
