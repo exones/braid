@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold:
 
-next: "You: merge #840, one slow case in 0204/A, the security gap, the look and the phone trial of 0209/A"
-digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
+next: "You: repair the old figures, the slow case in 0204/A, the security gap, the look and phone trial of 0209/A"
+digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -107,7 +107,7 @@ rows:
   - P94 | 0198 | braid runs in a project that pins an older Node | done
   - P95 | 0199 | The user's answer reaches the PM even when the braid is on hold | done
   - P96 | 0200 | A programme's hold shows on its card, not above the board | done
-  - P97 | 0201 | The usage figures can be trusted | running
+  - P97 | 0201 | The usage figures can be trusted | done
   - P98 | 0202 | The question stands above its context, easy to read | done
   - P99 | 0203 | A request on the board shows its pictures and full text | dropped
   - P100 | 0204 | Board clicks are instant and never lost: the git work happens behind them | running
@@ -1555,3 +1555,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 03:44: 0209/A (Try it on the phone) at its first stop: mockups, trial server and phone steps ready (#844, draft). Two requests went straight to the user: lucky-planet-kbdk (the look, eight choices) and ancient-wagon-5bj9 (start the phone trial). Its coordinator got a fresh session from 2026-12-27T024407Z-wait.md.
 - 2026-12-27 09:01: daily pacing check: 43% used (+13 in 24 hours), 94% expected at the reset (90 to 98), readings complete. Method 3 from now on (forecast from the last 24 hours; one place more only when the places were in use), because over the last day it stayed between 86 and 100 while method 2 swung between 69 and 110. Places back from 4 to 3; the sfil-v5 PM is told. In use by count: 0160, 0171, 0173 of the other two programmes.
 - 2026-12-27 11:10: pace tick 'a place stayed free' (44% used, forecast 94%, 90 to 98). It stays free for now: sfil-v5 has its two at work (0173, 0174); 0160/A of the xva programme takes it once the user signs in on the test machine (until 15:15); here three braids are started at a limit of 2, each waiting for the user (0201 merge, 0204/A box, 0209/A trial). 0204/B is judged when 0204/A is merged.
+- 2026-12-27 13:07: #840 (0201, The usage figures can be trusted) merged on the user's board answer, merge commit ef578c0d (its files equal the tested head; main's CI still ran at this time). Database copied first (trace.before-840-2026-12-27.sqlite), then installed. The first install failed because another project's braid accept ran past the 120 s wait: braid was missing for about two minutes; the second run worked; leftover 2026-12-27-imkg. Live look: schema 5, 11 price rows; collect 22 s; the Metrics page answers in 1.4 s first and 0.01 s after, the record figures were ready about 2.5 minutes after the start. Repair table without --write: 704 threads change, as the live check found (176 from this programme to X, 44 to Z). The user is asked to repair: windy-bucket-ql9o; --write only on their A. No slot is free: 0204 and 0209 run.
