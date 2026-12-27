@@ -6,11 +6,13 @@ import type { TaggedCard } from "./api.ts";
 import { goesBackBraids, type PaceBoard } from "../../src/board/pace-view.ts";
 import { smallFixWords, sortWorking, workingCounts, type WorkingCounts } from "../../src/board/working.ts";
 import { GOES_BACK_WORDS, type GoesBack } from "../../src/pace/order.ts";
+import { MarksContext } from "./CardMark.tsx";
 import { GroupContext, GroupHeading, groupsOf, lineHoldOf, useFolded } from "./Groups.tsx";
 
 /** What a Working card shows beside its own: its position in its programme, and the lines under its progress. */
 export interface WorkingInfo {
-  readonly position: number;
+  /** Null while a click that moved it here is going out (0204/C): the record doesn't have it yet. */
+  readonly position: number | null;
   /** "2 strands left", under closest to done; null otherwise. */
   readonly left: string | null;
   /** "● at work · worker on 0204/B" or "⏳ waiting · CI"; null when another line says it, or T3 can't be read. */
@@ -70,6 +72,8 @@ export function WorkingLane({ cards, pace, onSort, render }: {
   render: (b: TaggedCard, working: WorkingInfo) => ReactNode;
 }) {
   const scope = useContext(GroupContext);
+  const marks = useContext(MarksContext);
+  const moved = (b: TaggedCard): boolean => marks.get(`${b.project}/${b.id}`)?.kind === "going";
   const [isFolded, toggle] = useFolded("In Progress");
   const rule: GoesBack = pace?.settings?.goesBack ?? "started";
   const marked = goesBackBraids(pace);
@@ -79,12 +83,12 @@ export function WorkingLane({ cards, pace, onSort, render }: {
   const smallFix = (b: TaggedCard): boolean => fixes.has(`${b.project}/${b.id}`);
   const limitOf = (project: string, programme: string | null): number | null => (programme === null ? null : (scope.programmes.find((p) => p.project === project && p.slug === programme)?.limit ?? null));
   const groups = groupsOf(cards, (c) => c.programme);
-  const info = (b: TaggedCard, at: number): WorkingInfo => {
+  const info = (b: TaggedCard, at: number | null): WorkingInfo => {
     const key = `${b.project}/${b.id}`;
     // The waits badge or the line's note on the card already says it waits (the card shows none for a switch's own stop).
     const said = b.waitsOn != null && !(b.waitsOn.reason === "hold" && b.heldWith !== undefined);
     return {
-      position: at + 1,
+      position: at,
       left: rule === "done" ? strandsLeft(b.rank?.left ?? 1) : null,
       line: b.atWork === undefined ? null : workLine(b, quiet.has(key) && !holds.has(key), said),
       goesBack: marked.has(key),
@@ -120,7 +124,7 @@ export function WorkingLane({ cards, pace, onSort, render }: {
               onToggle={() => toggle(g.key)}
               sub={counts === null ? null : <Counts counts={counts} limit={limitOf(g.project, g.programme)} />}
             />
-            {!folded && sorted.map((b, i) => <div key={`${b.project}/${b.id}`} data-working={b.id}>{render(b, info(b, i))}</div>)}
+            {!folded && sorted.map((b, i) => <div key={`${b.project}/${b.id}`} data-working={b.id}>{render(b, info(b, moved(b) ? null : sorted.slice(0, i + 1).filter((c) => !moved(c)).length))}</div>)}
           </section>
         );
       })}

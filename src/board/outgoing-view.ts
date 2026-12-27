@@ -41,6 +41,10 @@ export const shownLabel = (label: string): string => label.replace(/^((?:Answer|
 
 /** What went wrong, in plain words: what git or T3 said is in the board's log. A refusal of the record is braid's own words already. */
 export function plainError(error: string): string {
+  const some = /T3 didn't take the text for (\d+) of (\d+) agents?/.exec(error);
+  if (some !== null) {
+    return `${Number(some[2]) - Number(some[1])} of ${some[2]} agents told; T3 didn't take the text for the rest.`;
+  }
   if (/holds the .*lock|holds the lock|lost the lock|another (writer|braid)/i.test(error)) {
     return "Another program holds the record on this computer.";
   }
@@ -153,6 +157,9 @@ function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: num
 
 /** What a kept click says it is. */
 export const sendLabel = (s: Send): string => {
+  if (s.action !== undefined) {
+    return s.label;
+  }
   const of = s.of ?? s.handle;
   if (isSnooze(s)) {
     return s.until == null ? `Bring back ${of}` : `${s.label.replace(/^Snooze/, `Snooze ${of}`)}`;
@@ -250,7 +257,7 @@ export function cameBack(rows: readonly TaggedOutgoing[], sends: readonly Send[]
     const b = o.body;
     const programme = typeof b["programme"] === "string" ? `pm/${b["programme"]}` : null;
     const handle = programme ?? (typeof b["handle"] === "string" ? b["handle"] : null);
-    if (!o.back || o.unread === true || handle === null) {
+    if (!o.back || o.unread === true || handle === null || (o.action !== "answer" && o.action !== "snooze")) {
       return [];
     }
     const snooze = o.action === "snooze";
@@ -263,7 +270,7 @@ export function cameBack(rows: readonly TaggedOutgoing[], sends: readonly Send[]
   });
   const have = new Set(rows.map((o) => o.id));
   const mine = sends.flatMap((s): CameBack[] => {
-    if ((s.phase !== "failed" && s.phase !== "closed") || have.has(s.id)) {
+    if ((s.phase !== "failed" && s.phase !== "closed") || have.has(s.id) || s.action !== undefined) {
       return [];
     }
     const snooze = isSnooze(s);

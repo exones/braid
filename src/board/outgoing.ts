@@ -15,6 +15,7 @@ import { REQUESTS } from "../braids/requests.js";
 import { ensureStateDir, locked, LockError, lockedAsync, renameRetry } from "../braids/state.js";
 import { NotNow, UsageError } from "../commands/usage-error.js";
 import type { Good } from "./feed.js";
+import { bareRefusal } from "./sends.js";
 import type { ReadSignals } from "./signals.js";
 
 /** One saved click, as its file has it. `state`: `refused` came back and waits for the user, `failing` is tried again but late. */
@@ -606,7 +607,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       why = out;
     } catch (error) {
       refused = await refuses(error, c);
-      why = words(error).replace(/^(?:Answer|Snooze): /, "").replace(/; nothing changed$/, "");
+      why = bareRefusal(words(error));
       // The write can have failed after its commit: only the record says whether nothing of the click is on it.
       // Of a click of several writes some may be made; it is recorded once its action came through.
       const on = kinds[c.action]?.several === undefined ? await clickOn(root, REQUESTS, c.id).catch(() => null) : { commit: null, pushed: steps.get(c.id)?.pushed ?? false };

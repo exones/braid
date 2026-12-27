@@ -16,6 +16,7 @@ import type { Good } from "./feed.js";
 import { targetOf, WORDS_MAX } from "./holding.js";
 import { idOf } from "./lane-moves.js";
 import type { BoardData, BraidCard } from "./model.js";
+import { braidOf, moveLabel, MOVES, VERB, type MoveName } from "./move-words.js";
 import { LINE, LINE_ALL, type Click, type ClickKind, type Shown } from "./outgoing.js";
 import { holderOf } from "./pause.js";
 import { readPlans, type PlanRead } from "./plans.js";
@@ -23,15 +24,9 @@ import { sendOwed } from "./released.js";
 import type { ReadSignals } from "./signals.js";
 import type { T3Runner } from "./t3.js";
 
-export const MOVES = ["queue", "unqueue", "requeue", "order", "backlog", "undrop", "hold", "go"] as const;
-export type MoveName = (typeof MOVES)[number];
-
 type Body = Click["body"];
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const VERB: Readonly<Record<MoveName, string>> = { queue: "Queue", unqueue: "Unqueue", requeue: "Back to the queue", order: "Order", backlog: "To backlog", undrop: "Undo drop", hold: "Hold", go: "Go" };
 
-/** The braid a click is of; null for a programme's, everybody's, and an order. */
-export const braidOf = (b: Body): string | null => (typeof b["id"] === "string" ? b["id"] : typeof b["braid"] === "string" ? b["braid"] : null);
 const slugOf = (b: Body): string | null => (typeof b["programme"] === "string" ? b["programme"] : null);
 const orderOf = (b: Body): readonly string[] => (Array.isArray(b["order"]) ? (b["order"] as string[]) : []);
 
@@ -146,24 +141,14 @@ function refuse(name: MoveName, b: Body, { good, going }: Shown): void {
   }
 }
 
-/** What the list calls it: `Queue 0420 at position 2`. */
+/** What the list calls it, with the place a Queue comes to in the line as it stands after the clicks before it. */
 function labelOf(name: MoveName, b: Body, good: Good | undefined): string {
-  const id = braidOf(b);
-  if (name === "order") {
-    const moved = typeof b["moved"] === "string" ? b["moved"] : null;
-    return moved === null ? `Order ${orderOf(b).join(", ")}` : `Move ${moved} to position ${orderOf(b).indexOf(moved) + 1}`;
+  if (name !== "queue" || typeof b["at"] === "number") {
+    return moveLabel(name, b);
   }
-  if (name === "hold" || name === "go") {
-    const verb = name === "hold" ? "Hold" : "Release";
-    return b["all"] === true ? (name === "hold" ? "Hold all" : "Go all") : id === null ? `${verb} ${slugOf(b) ?? ""}${typeof b["first"] === "string" ? `, ${b["first"]} first` : ""}` : b["only"] === true ? `Release only ${id}` : `${verb} ${id}`;
-  }
-  if (name === "queue") {
-    const card = good?.board.braids.find((c) => c.id === id);
-    const line = good?.sig.plans?.find((p) => p.slug === card?.programme)?.plan?.queue;
-    const place = typeof b["at"] === "number" ? b["at"] : (line === undefined ? null : (line.findIndex((e) => isEntry(e, id ?? "")) + 1 || line.length + 1));
-    return `Queue ${id ?? ""}${place === null ? "" : ` at position ${place}`}`;
-  }
-  return `${VERB[name]}${name === "requeue" ? ":" : ""} ${id ?? ""}`;
+  const id = braidOf(b) ?? "";
+  const line = good?.sig.plans?.find((p) => p.plan !== null && planRuns(p.plan) && p.plan.rows.some((r) => r.braid === id))?.plan?.queue;
+  return moveLabel(name, b, line === undefined ? null : line.findIndex((e) => isEntry(e, id)) + 1 || line.length + 1);
 }
 
 /* ---- what the board shows until the record has it ---- */

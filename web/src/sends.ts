@@ -4,7 +4,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { TaggedOutgoing } from "../../src/board/combined.ts";
 import { bodyOf, clickIdOf, isSnooze, noToken, parseSends, put as putIn, refusal, resendable, sendKey, settle, stageOf, type Closed, type Send } from "../../src/board/sends.ts";
-import { answerRequest, clickId, closeRequest, reload, snoozeAction, type From } from "./api.ts";
+import { cardOf, moveLabel, type MoveName } from "../../src/board/move-words.ts";
+import { answerRequest, clickId, closeRequest, postAction, reload, snoozeAction, type From } from "./api.ts";
 
 const KEY = "braid-sends";
 
@@ -208,7 +209,9 @@ async function deliver(send: Send, refresh: () => void, from?: From): Promise<bo
   write(putIn(list, base));
   try {
     const body = bodyOf(base);
-    if (isSnooze(base)) {
+    if (base.action !== undefined) {
+      await postAction(base.action, { project: base.project, ...body, click: base.id });
+    } else if (isSnooze(base)) {
       await snoozeAction(base.project, base.handle.startsWith("pm/") ? { programme: base.handle.slice(3) } : { handle: base.handle }, base.until ?? null, base.id);
     } else if (typeof body["close"] === "string") {
       await closeRequest(base.project, base.handle, body["close"] as "ack" | "dismiss", base.id, from);
@@ -266,6 +269,25 @@ export function snooze(project: string, handle: string, until: string | null, la
   const before = latest(project, handle, true);
   const id = clickIdOf(before, "snooze", label, clickId());
   return deliver({ project, handle, press: "snooze", label, started: Date.now(), phase: "sending", note: null, id, until, ...(of === undefined ? {} : { of }) }, refresh);
+}
+
+/**
+ * Sends a move, a Hold or a Release and keeps it until the board has saved it (0204/C). A refusal is thrown with `dialog`, which shows it;
+ * else it stays on its card. A board that doesn't answer isn't a refusal: the click is kept and goes when it is back.
+ */
+export async function act(project: string, action: MoveName, body: Readonly<Record<string, unknown>>, refresh: () => void, dialog = false): Promise<void> {
+  sync();
+  const handle = `card ${cardOf(body)}`;
+  const label = moveLabel(action, body);
+  const id = clickIdOf(latest(project, handle, false), action, label, clickId(), body);
+  if (await deliver({ project, handle, press: action, label, started: Date.now(), phase: "sending", note: null, id, action, body }, refresh)) {
+    return;
+  }
+  const left = list.find((s) => s.id === id);
+  if (dialog && left !== undefined && (left.phase === "failed" || left.phase === "closed")) {
+    dropSend(id);
+    throw new Error(left.note ?? "The board refused it");
+  }
 }
 
 /** Sends a kept or refused click again, under the id it had. */

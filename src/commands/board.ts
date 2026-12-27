@@ -26,7 +26,8 @@ import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { step } from "../board/action-steps.js";
-import { moveKinds, MOVES } from "../board/move-clicks.js";
+import { moveKinds } from "../board/move-clicks.js";
+import { MOVES } from "../board/move-words.js";
 import { threadedAction, type ThreadedName } from "../board/action-thread.js";
 import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../board/wake.js";
 import { doneRecorder } from "../board/record-done.js";

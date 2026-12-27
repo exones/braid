@@ -76,7 +76,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
     setBusy(true);
     setError(null);
     const failed = await perProject(chosen.map((i) => i.name), async (project) => {
-      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) }, project);
+      await postHold({ project, all: true, words, ...(waits.trim() === "" ? {} : { waitsFor: waits }) });
     });
     setBusy(false);
     refresh();
@@ -149,15 +149,8 @@ export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly Ta
   ];
 }
 
-/** Go all, project by project: shows what each says, and returns what failed or wasn't told, in words. */
-export async function goAllProjects(names: readonly string[]): Promise<string[]> {
-  const untold: string[] = [];
-  const failed = await perProject(names, async (project) => {
-    const out = await postGo({ project, all: true }, { label: project });
-    untold.push(...(out.failed ?? []).map((f) => `${f.item} ${f.kind} (${f.reason})`));
-  });
-  return [...failed, ...(untold.length === 0 ? [] : [`released, but not told: ${untold.join(", ")}. Tell them from their threads.`])];
-}
+/** Go all, project by project; returns what was refused, in words. */
+export const goAllProjects = (names: readonly string[]): Promise<string[]> => perProject(names, (project) => postGo({ project, all: true }));
 
 /** Go all's button and its one confirmation: it ends Hold all; every other hold stays. */
 function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[] }) {
