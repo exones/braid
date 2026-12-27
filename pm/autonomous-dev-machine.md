@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/B and the git check run. You: the security gap, the look and phone trial of 0209/A, two small fixes"
+next: "0204/B runs. You: the git fix, the security gap, the look and phone trial of 0209/A, two small fixes"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1562,3 +1562,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 13:48: the user answered soft-bridge-cell with A: the exception in 0204/A (Clicks are saved first) is allowed; its coordinator changes the box and merges #843 into the braid branch on green. 0204/B waits for my Go after the quiet time (15:03), when the places are checked.
 - 2026-12-27 13:54: 0204/A (Clicks are saved first, #843) merged into the braid branch at 5e04c936. At the 15:05 wake, if a place allows: answer golden-potato-saiw with A and send 0204's coordinator (mode queue, freshContext true): 'Go: continue 0204, launch 0204/B. Fresh session for braid 0204. Reread your skills (braid), run braid view 0204 and braid handoff 0204 (prints the newest hand-off, 2026-12-27T125329Z-wait.md; only that one, not the older ones); continue from its next step; don't redo finished work; ask the PM if anything is unclear.'
 - 2026-12-27 15:09: the quiet time ended at 15:03. Go for 0204/B (The page: the Outgoing line) in a fresh session: it takes the third place beside 0160/A and 0174, because those two programmes have nothing else waiting for one. A research agent measures braid's git and T3 calls and proposes a fix (report in the PM's artifacts folder, git-and-t3-calls); the proposal goes to the user. C: has 53 GB free (120 GB at 02:00).
+- 2026-12-27 15:38: the git check is back (report in the PM's artifacts folder, git-and-t3-calls). The board makes 3.6 git calls a second, 59% of them the same question (where the record branch is) with an unchanged answer; that costs about 1% of the processor. Agents' own commands made 3.6 times as many, 8.6 a second from one Python script. Proposed: one small PR (gitbranch.ts, repo.ts, valve.ts, accepted-prs.ts), about 70% fewer board calls (inferred). gitbranch.ts is also 0204's: after 0204 or agreed with its coordinator. The user decides. DaVinci Resolve closed on the user's word.
