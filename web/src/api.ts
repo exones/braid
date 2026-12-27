@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
+import type { Tap } from "../../src/board/tap.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
@@ -121,12 +122,15 @@ async function sessionToken(): Promise<string> {
 }
 
 /** Runs the board action `name` on the server with the session token; the reply is the action's result. The body carries the `project` the action is for (docs/board.md, "Several projects"). */
-export async function postAction<T = unknown>(name: string, body: object = {}): Promise<T> {
+export async function postAction<T = unknown>(name: string, body: object = {}, closing = false): Promise<T> {
+  // A page being closed gets no later turn: the stored token at once, and a request that outlives the page.
+  const token = closing ? (sessionStorage.getItem(TOKEN_KEY) ?? "") : await sessionToken();
   const response = await fetch(`/api/action/${encodeURIComponent(name)}`, {
     method: "POST",
     // x-braid-request: a header a cross-site page can't send without a CORS preflight; the Tailscale listener requires it (D60).
-    headers: { "content-type": "application/json", "x-braid-token": await sessionToken(), "x-braid-request": "1" },
+    headers: { "content-type": "application/json", "x-braid-token": token, "x-braid-request": "1" },
     body: JSON.stringify(body),
+    ...(closing ? { keepalive: true } : {}),
   });
   return readReply<T>(response);
 }
@@ -162,12 +166,12 @@ export const ANSWER_MAX = 500;
  * once with no confirmation (D118). A request answered, withdrawn or met meanwhile is refused: the promise rejects with the
  * board's reason, which the page shows. Text that isn't one line, or is longer than `ANSWER_MAX`, is refused here without a call.
  */
-export async function answerRequest(project: string, handle: string, text: string): Promise<Answered> {
+export async function answerRequest(project: string, handle: string, text: string, { tap, closing }: From = {}): Promise<Answered> {
   const answer = text.trim();
   if (answer === "" || /[\r\n]/.test(answer) || answer.length > ANSWER_MAX) {
     throw new Error(`An answer is an option letter or one line of text, at most ${ANSWER_MAX} characters`);
   }
-  return postAction<Answered>("answer", { project, handle, text: answer });
+  return postAction<Answered>("answer", { project, handle, text: answer, ...(tap === undefined ? {} : { tap }) }, closing);
 }
 
 /** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */
@@ -176,8 +180,19 @@ export function snoozeAction(project: string, target: { readonly handle: string 
 }
 
 /** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
-export function closeRequest(project: string, handle: string, close: "ack" | "dismiss"): Promise<Answered> {
-  return postAction<Answered>("answer", { project, handle, close });
+export function closeRequest(project: string, handle: string, close: "ack" | "dismiss", { tap, closing }: From = {}): Promise<Answered> {
+  return postAction<Answered>("answer", { project, handle, close, ...(tap === undefined ? {} : { tap }) }, closing);
+}
+
+/** A send from the phone: the tap's numbers for the board's log, and whether the page is being closed. */
+export interface From {
+  readonly tap?: Tap | undefined;
+  readonly closing?: boolean;
+}
+
+/** A Take back's numbers, for the board's log; nothing is recorded anywhere else. */
+export function tapBack(project: string, handle: string, tap: Tap): Promise<unknown> {
+  return postAction("tap", { project, handle, tap }, true);
 }
 
 /** Sends again the wakes of an answered request the record has as not delivered. */
