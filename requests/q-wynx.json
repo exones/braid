@@ -1,0 +1,25 @@
+{
+  "code": "q-wynx",
+  "item": "0209/A",
+  "kind": "action",
+  "text": "When you have 6 minutes: the flight mode check, and Chrome's battery setting",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209/A (Try it on the phone: the mockups installed as an app).\n\n**What already works, from the trial's own log**\n- The trial app is installed and opens full screen.\n- Two test pushes were shown on the phone about 1 second after they were sent.\n- One was answered with its button A, and the answer went out 5 seconds later.\n\n**What is left of the set-up, about 6 minutes**\n1. Tap the flask button, \"Flight mode check\", and turn flight mode on within a minute.\n2. Wait 4 minutes, turn flight mode off, and wait for the push.\n3. Switch Tailscale on again if it went off, and open the app once.\n\n**Why:** both pushes so far came at once, so flight mode was not on yet. A push that is late on purpose shows that the trial notices a late one. Without that, its numbers for the hours of lying still can't be trusted.\n\n**Also needed:** what Chrome's battery setting says (App info, Battery): Unrestricted, Optimised or Restricted.\n\n**What your answer unblocks:** the first 2 hours of the phone lying still. If you have the time, start them right after: part 3 of [the steps](https://github.com/exones/braid/blob/2dfd4621ac0c97480f5f3dd0c348551f3b521370/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/run/steps.md).",
+  "options": [
+    "Done, the push came late as expected",
+    "Something was different: I'll say what",
+    "Skip the flight mode check"
+  ],
+  "words": "shiny spoon",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T13:19:28.513Z",
+      "by": "coordinator"
+    }
+  ]
+}
