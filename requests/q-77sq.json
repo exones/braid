@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-27T02:57:02.508Z",
       "reason": "a separate live check of this PR runs first"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-27T01:26:40.200Z",
+      "by": "pm",
+      "text": "live check passed, merge PR #840 at 7513f25. Recommended: merge. After it I copy the usage database, install, and show you what a correction of the stored programme names would change; nothing is rewritten without your separate go."
     }
   ]
 }
