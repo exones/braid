@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-27T02:43:35.377Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-27T12:23:16.120Z",
+      "by": "user",
+      "text": "sorry, do you mean phone app layout will be completely different right? reask"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-27T12:23:16.120Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
