@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "You: repair the old figures, the slow case in 0204/A, the security gap, the look and phone trial of 0209/A"
+next: "You: the slow case in 0204/A, the security gap, the look and phone trial of 0209/A, two small fixes"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1557,3 +1557,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 11:10: pace tick 'a place stayed free' (44% used, forecast 94%, 90 to 98). It stays free for now: sfil-v5 has its two at work (0173, 0174); 0160/A of the xva programme takes it once the user signs in on the test machine (until 15:15); here three braids are started at a limit of 2, each waiting for the user (0201 merge, 0204/A box, 0209/A trial). 0204/B is judged when 0204/A is merged.
 - 2026-12-27 13:07: #840 (0201, The usage figures can be trusted) merged on the user's board answer, merge commit ef578c0d (its files equal the tested head; main's CI still ran at this time). Database copied first (trace.before-840-2026-12-27.sqlite), then installed. The first install failed because another project's braid accept ran past the 120 s wait: braid was missing for about two minutes; the second run worked; leftover 2026-12-27-imkg. Live look: schema 5, 11 price rows; collect 22 s; the Metrics page answers in 1.4 s first and 0.01 s after, the record figures were ready about 2.5 minutes after the start. Repair table without --write: 704 threads change, as the live check found (176 from this programme to X, 44 to Z). The user is asked to repair: windy-bucket-ql9o; --write only on their A. No slot is free: 0204 and 0209 run.
 - 2026-12-27 13:10: the user wants a quiet computer until 15:03 local (told by the sfil-v5 PM, who holds the machine lock): no build, test suite or gate of braid here until then, also none outside the lock; no worker is launched or steered into one before 15:03. Reading, git and CI go on. 0201's cleanup is done. Leftover 2026-12-27-n4py noted: braid accept refuses when T3 or GitHub answers slowly.
+- 2026-12-27 13:11: the user answered windy-bucket-ql9o with A: old usage figures corrected (braid trace repair --write, 5 s). 704 threads and 196 events moved; row counts and token sums the same before and after; a second dry run finds nothing. Backup: trace.before-repair-2026-12-27-121135.sqlite. This programme, 7 days: usage 56.5 to 44.6 points of the week, messages per merged strand 7.22 to 6.39. Figures per programme from before today can't be compared with those after.
