@@ -26,6 +26,8 @@ import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Sno
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
 const keyOf = (q: { readonly project: string; readonly code: string }): string => `${q.project}/${q.code}`;
+/** How a request's clicks know it: by its name, not its code (sends, waiting taps and what came back). */
+const clickKey = (q: { readonly project: string; readonly handle: string }): string => sendKey(q.project, q.handle);
 
 /** `35m` as "35 min", `2h` as "2 h", `3d` as "3 d". */
 const waitText = (age: string): string => `${age.slice(0, -1)} ${age.endsWith("m") ? "min" : age.slice(-1)}`;
@@ -160,7 +162,7 @@ export function OpenInT3({ link }: { link: string | null }) {
   );
 }
 
-const KIND_TONE: Readonly<Record<string, string>> = { decide: "bg-amber-600", do: "bg-violet-600", merge: "bg-green-600", [FYI]: "bg-slate-500", t3: "bg-sky-700" };
+export const KIND_TONE: Readonly<Record<string, string>> = { decide: "bg-amber-600", do: "bg-violet-600", merge: "bg-green-600", [FYI]: "bg-slate-500", t3: "bg-sky-700" };
 
 /** What a request blocks, in the one badge a line carries: `stops braid`, `can't start`, `stops programme` only when true (0183/B, decision 10), else `blocks 3`; nothing when it blocks nothing. A Not active row has none. */
 function BlocksBadge({ q }: { q: TaggedQuestion }) {
@@ -421,7 +423,7 @@ function useAnswering(order: readonly string[], came: ReadonlyMap<string, CameBa
   /** Sends, and moves on at once: the question leaves and the one under it opens. A second answer to one that came back stays until the reply. */
   const go = (q: TaggedQuestion, press: string, label: string, next: string | null, from: From, text?: string) => {
     const key = keyOf(q);
-    const again = came.get(key)?.kind === "unrecorded";
+    const again = came.get(clickKey(q))?.kind === "unrecorded";
     void submit(q.project, q.handle, press, label, refresh, text, from, { of: q.id, again });
     if (!again) {
       openCard(openedAfter(openedCard(), key, next, waiting));
@@ -506,17 +508,17 @@ function List({ a, came, grouped, notActive, notActiveOpen, toggleNotActive, sno
           <div data-question={q.handle}><WaitCard wait={wait} onTakeBack={() => a.open(keyOf(q))} /></div>
         ) : wait?.state === "closed" ? (
           <StoppedCard wait={wait} />
-        ) : came.get(keyOf(q))?.kind === "already" ? (
-          <AlreadyCard came={came.get(keyOf(q)) as CameBack} question={q} decided={decided} refresh={refresh} />
-        ) : a.opened === keyOf(q) || came.has(keyOf(q)) ? (
-          <Opened q={q} came={came.get(keyOf(q)) ?? null} refresh={refresh} onSend={(text, tap) => a.send(q, text, tap)} onClose={() => a.open(null)} onDone={(how, tap) => a.close(q, how, tap)} />
+        ) : came.get(clickKey(q))?.kind === "already" ? (
+          <AlreadyCard came={came.get(clickKey(q)) as CameBack} question={q} decided={decided} refresh={refresh} />
+        ) : a.opened === keyOf(q) || came.has(clickKey(q)) ? (
+          <Opened q={q} came={came.get(clickKey(q)) ?? null} refresh={refresh} onSend={(text, tap) => a.send(q, text, tap)} onClose={() => a.open(null)} onDone={(how, tap) => a.close(q, how, tap)} />
         ) : (
           <Line q={q} pinned={pinned} twoLines={twoLines} refresh={refresh} onOpen={() => a.open(keyOf(q))} />
-        ))(taps.find((w) => w.key === keyOf(q)))}
+        ))(taps.find((w) => w.key === clickKey(q)))}
     </ProjectContext>
   );
   // What came back stands at the top of its group.
-  const first = (list: readonly TaggedQuestion[]): TaggedQuestion[] => [...list].sort((x, y) => Number(came.has(keyOf(y))) - Number(came.has(keyOf(x))));
+  const first = (list: readonly TaggedQuestion[]): TaggedQuestion[] => [...list].sort((x, y) => Number(came.has(clickKey(y))) - Number(came.has(clickKey(x))));
   const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
     <div key={g.key} className={level === 2 ? "ml-2.5" : ""}>
       <GroupHeader g={g} level={level} open={!shut.has(g.key)} onToggle={() => toggle(g.key)} />
@@ -651,7 +653,7 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
   const f = control.view.filter;
   const { active, notActive, snoozed } = splitActive(questions);
   // A request that left the list while its tap waited keeps its place until the user has seen why nothing was sent.
-  const stopped = useWaits().flatMap((w) => (w.state === "closed" && w.data !== undefined && !questions.some((q) => keyOf(q) === w.key) ? [w.data as TaggedQuestion] : []));
+  const stopped = useWaits().flatMap((w) => (w.state === "closed" && w.data !== undefined && !questions.some((q) => clickKey(q) === w.key) ? [w.data as TaggedQuestion] : []));
   const lists = stopped.length === 0 ? { active, notActive, snoozed } : splitActive([...questions, ...stopped]);
   const shown = filterQuestions(lists.active, f);
   const shownNotActive = filterQuestions(lists.notActive, f);
@@ -679,7 +681,7 @@ export function QuestionsPanel({ questions: read, outgoing = [], decided, open, 
     }
   };
   const a = useAnswering(visibleOrder(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).map(keyOf), came, refresh);
-  const present = new Set(questions.map(keyOf));
+  const present = new Set(questions.map(clickKey));
   const open_ = splitQuestions(active).ranked;
   const count = shownCount(questions, f);
   const escalated = open_.filter((q) => q.rank === "escalated").length;

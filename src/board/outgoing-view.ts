@@ -11,7 +11,7 @@ export interface Step {
   readonly state: "done" | "now" | "later" | "failed";
 }
 
-export type Act = "retry" | "take-back" | "close" | "send" | "drop";
+export type Act = "retry" | "take-back" | "close" | "send" | "drop" | "ok";
 
 export interface Entry {
   readonly key: string;
@@ -68,6 +68,9 @@ export function nextTry(o: Pick<TaggedOutgoing, "tries" | "lastTry">, now: numbe
   return left > 0 ? `next try in ${span(left)}` : "next try now";
 }
 
+/** A time the record's words name (`at 2026-12-27T14:24:13Z`) as the cards say it: `3 min ago`. */
+const ago = (text: string, now: number): string => text.replace(/ at (\d{4}-\d\d-\d\dT[\d:.]+Z)/g, (_, at: string) => ` ${span(now - Date.parse(at))} ago`);
+
 const safe = (o: TaggedOutgoing): string => {
   const answer = o.action === "answer";
   if (o.steps.told && answer) {
@@ -120,7 +123,7 @@ function rowEntry(o: TaggedOutgoing, before: readonly TaggedOutgoing[], now: num
   const refused = o.state === "refused";
   const next = refused ? null : nextTry(o, now);
   const again = o.tries > 1 ? `Tried ${o.tries} times${next === null ? "" : `, ${next}`}. ` : next === null ? "" : `${next.charAt(0).toUpperCase()}${next.slice(1)}. `;
-  const failed = o.error === null ? null : refused || o.unread === true ? o.error : `${plainError(o.error)} ${again}${safe(o)}`;
+  const failed = o.error === null ? null : refused || o.unread === true ? ago(o.error, now) : `${plainError(o.error)} ${again}${safe(o)}`;
   const acts: Act[] = [];
   if (o.unread !== true) {
     if (refused) {
@@ -178,12 +181,28 @@ function keptEntry(s: Send, now: number, alive: boolean, phone: boolean): Entry 
   };
 }
 
+/** A click the board refused as the page sent it: it has no other place on a page whose questions are out of sight. */
+function refusedEntry(s: Send, now: number, phone: boolean): Entry {
+  return {
+    key: `kept ${s.id}`,
+    project: s.project,
+    id: s.id,
+    label: sendLabel(s),
+    age: `${span(now - s.started)}${phone ? "" : " ago"}`,
+    steps: [{ text: "✕ refused", state: "failed" }],
+    error: ago(s.note ?? "The board refused it.", now),
+    acts: ["ok"],
+    failing: true,
+    unsaved: false,
+  };
+}
+
 /** The entries of the list: the board's, oldest first, then what only the browser has. `alive`: a reply is still awaited. */
 export function entries(rows: readonly TaggedOutgoing[], sends: readonly Send[], alive: (s: Send) => boolean, now: number, phone: boolean): Entry[] {
   const sorted = [...rows].sort((a, b) => a.at.localeCompare(b.at));
   const have = new Set(rows.map((o) => o.id));
-  const mine = sends.filter((s) => (s.phase === "sending" || s.phase === "kept") && !have.has(s.id)).sort((a, b) => a.started - b.started);
-  return [...sorted.map((o, i) => rowEntry(o, sorted.slice(0, i), now, phone)), ...mine.map((s) => keptEntry(s, now, alive(s), phone))];
+  const mine = sends.filter((s) => s.phase !== "sent" && !have.has(s.id)).sort((a, b) => a.started - b.started);
+  return [...sorted.map((o, i) => rowEntry(o, sorted.slice(0, i), now, phone)), ...mine.map((s) => (s.phase === "failed" || s.phase === "closed" ? refusedEntry(s, now, phone) : keptEntry(s, now, alive(s), phone)))];
 }
 
 export interface Line {

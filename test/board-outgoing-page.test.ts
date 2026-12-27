@@ -23,10 +23,20 @@ await build({
   logLevel: "silent",
   plugins: [
     react(),
+    // The page's buttons are recorded as they are drawn, so that a test can press one: there is no DOM here.
+    {
+      name: "presses",
+      enforce: "pre",
+      resolveId: (id, importer) => (id === "react/jsx-runtime" && importer !== "\0presses" && !(importer ?? "").includes("node_modules") ? "\0presses" : null),
+      load: (id) =>
+        id === "\0presses"
+          ? `import { jsx as one, jsxs as many, Fragment } from "react/jsx-runtime"; const seen = (f) => (type, props, key) => { if (type === "button" && props?.onClick) (globalThis.drawn ??= []).push(props); return f(type, props, key); }; export const jsx = seen(one); export const jsxs = seen(many); export { Fragment };`
+          : null,
+    },
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("outgoing-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { Outgoing } from ${src("Outgoing.tsx")}; export { waits } from ${src("waits.ts")}; export { submit, snooze, resendKept, dropSend } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { QuestionsPanel } from ${src("Questions.tsx")}; export { Outgoing } from ${src("Outgoing.tsx")}; export { waits } from ${src("waits.ts")}; export { submit, snooze, resendKept, dropSend, openCard } from ${src("sends.ts")}; export { Menu } from ${src("Snooze.tsx")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -51,7 +61,6 @@ const gitio: any = await load("../../dist/braids/gitio.js");
 const Notify: any = await load("../../dist/notify/notifier.js");
 
 const NOW = "demo";
-const DAY = 24 * 60 * 60_000;
 
 interface Served {
   readonly base: string;
@@ -86,10 +95,19 @@ const question = (asked: { code: string; handle: string }, text: string): any =>
 
 const panel = (page: any, questions: any[], outgoing: any[] = []): string =>
   page.renderToStaticMarkup(page.createElement(page.Tooltip.Provider, null, page.createElement(page.QuestionsPanel, { questions, outgoing, decided: [], open: true, setOpen: () => {}, refresh: () => {}, phone: true, width: { now: 400, max: 600, set: () => {} }, projects: [NOW] })));
+/** Draws and presses the first button that `is` picks. */
+function press(draw: () => void, is: (props: any) => boolean = () => true): void {
+  (globalThis as any).drawn = [];
+  draw();
+  const button = ((globalThis as any).drawn as any[]).find(is);
+  assert.ok(button, "no such button was drawn");
+  button.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }) }, clientX: 0, clientY: 0, preventDefault: () => {}, stopPropagation: () => {} });
+}
+const opened = (html: string, asked: { handle: string }): boolean => new RegExp(`data-question="${asked.handle}" class="mb-2 rounded-xl`).test(html);
 const bar = (page: any, rows: any[] = []): string => page.renderToStaticMarkup(page.createElement(page.Outgoing, { rows, refresh: () => {} }));
 const texts = (html: string): boolean[] => ["First question?", "Second question?"].map((t) => html.includes(t));
 
-test("a click takes its question off the page before the record is written, here and in a second tab", async () => {
+test("a pressed answer takes its question off the page and opens the next before the record is written, and in a second tab it is gone", async () => {
   local.clear();
   const w = world();
   const [a, b] = [ask(w, "First question?"), ask(w, "Second question?")];
@@ -108,10 +126,17 @@ test("a click takes its question off the page before the record is written, here
     gitio.delayGit(() => held);
     connect(board);
     const page = await openPage();
-    assert.deepEqual(texts(panel(page, questions)), [true, true]);
-    assert.equal(await page.submit(NOW, a.handle, "A", "A · Now", () => {}), true);
+    // The desktop's panel: a press sends at once (the phone's waits first, tested with 0208's).
+    const draw = (): string => page.renderToStaticMarkup(page.createElement(page.Tooltip.Provider, null, page.createElement(page.QuestionsPanel, { questions, outgoing: [], decided: [], open: true, setOpen: () => {}, refresh: () => {}, phone: false, width: { now: 400, max: 600, set: () => {} }, projects: [NOW] })));
+    page.openCard(`${NOW}/${a.code}`);
+    assert.deepEqual([opened(draw(), a), opened(draw(), b)], [true, false]);
+    press(draw, (p) => JSON.stringify(p.children).includes('"Now"'));
+    // At once: nothing has replied yet.
+    const after = draw();
+    assert.deepEqual(texts(after), [false, true], "gone here");
+    assert.equal(opened(after, b), true, "the next one is open");
+    await until("the board has it", () => saved(w).length === 1);
     assert.equal(recordOf(w.root, a.code).state, "open", "not written yet");
-    assert.deepEqual(texts(panel(page, questions)), [false, true], "gone here");
     const second = await read();
     assert.deepEqual(second.questions.map((q: any) => q.handle), [b.handle], "gone in a second tab");
     assert.deepEqual(second.outgoing.map((o: any) => o.body.handle), [a.handle]);
@@ -130,8 +155,13 @@ test("on a phone the Outgoing bar is hidden while a tap waits, and back once it 
   const rows = [{ project: NOW, id: clickId(1), at: new Date().toISOString(), action: "answer", body: { handle: "calm-otter-7k2m", text: "A" }, label: "Answer to 0001: A", tries: 0, lastTry: null, error: null, state: "waiting", steps: { recorded: false, pushed: false, told: false }, back: false }];
   assert.match(bar(page, rows), /Outgoing: 1/);
   page.waits.start({ project: NOW, handle: "lazy-lynx-9a9a", press: "A", label: "A · Now", send: () => {} }, true);
-  assert.equal(bar(page, rows), "");
+  assert.doesNotMatch(bar(page, rows), /data-outgoing-line/);
   page.waits.takeBack(`${NOW}/lazy-lynx-9a9a`);
+  // The panel's card waits with its tap also when the request has a name beside its code.
+  const named = { code: "q-7f3k", handle: "calm-otter-7k2m" };
+  page.waits.start({ project: NOW, handle: named.handle, press: "A", label: "A · Now", send: () => {} }, true);
+  assert.match(panel(page, [question(named, "First question?")]), /data-waiting="calm-otter-7k2m"/);
+  page.waits.takeBack(`${NOW}/${named.handle}`);
   assert.match(bar(page, rows), /Outgoing: 1/);
 });
 
@@ -196,7 +226,7 @@ test("a click whose reply is lost arrives once", async () => {
   }
 });
 
-test("a snooze that fails after its sheet closed comes back on the question", async () => {
+test("a press in the snooze sheet closes it, and the save that then fails shows on the question", async () => {
   local.clear();
   const w = world();
   const q = ask(w, "First question?");
@@ -207,16 +237,63 @@ test("a snooze that fails after its sheet closed comes back on the question", as
     writeFileSync(folder(w), "not a folder");
     connect(board);
     const page = await openPage();
-    const sending = page.snooze(NOW, q.handle, new Date(Date.now() + DAY).toISOString(), "Snooze until tomorrow", () => {});
+    let closed = 0;
+    // The sheet's menu as the ⏰ button draws it; its first choice is Tomorrow.
+    press(() => page.renderToStaticMarkup(page.createElement(page.Menu, { project: NOW, target: { handle: q.handle }, label: "First question?", kind: "question", refresh: () => {}, close: () => closed++, phone: true })));
+    assert.equal(closed, 1, "closed at the press");
     assert.equal(panel(page, questions).includes("The snooze didn"), false, "nothing to say while it goes");
-    assert.equal(await sending, false);
+    await until("the refusal", () => (local.getItem("braid-sends") ?? "").includes('"failed"'));
     const html = panel(page, questions);
     assert.match(html, /data-came-back/);
+    assert.notEqual(q.code, q.handle, "a request with a name");
+    assert.equal(html.split(`data-question="${q.handle}"`).length - 1, 1, "on its own card, not beside it");
     assert.match(html, /The snooze didn(&#x27;|')t go out\./);
     assert.match(html, /Not saved: the board can(&#x27;|')t write/);
+    assert.match(bar(page), /Outgoing: 1, 1 failing/, "also with the panel out of sight");
   } finally {
     await board.close();
   }
+});
+
+test("two tabs keep one list: neither loses the other's kept click, sends a withdrawn one, or brings back a confirmed one", async () => {
+  local.clear();
+  const sent: string[] = [];
+  let away = true;
+  globalThis.fetch = ((_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (away) {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
+    sent.push(body.handle);
+    return Promise.resolve(new Response(JSON.stringify({ ok: true, saved: body.id }), { status: 200, headers: { "content-type": "application/json" } }));
+  }) as typeof fetch;
+  const stored = (): string[] => (JSON.parse(local.getItem("braid-sends") ?? "[]") as { handle: string }[]).map((s) => s.handle).sort();
+  const [a, b] = [await openPage(), await openPage()];
+  await a.submit(NOW, "one", "A", "A · Now", () => {});
+  await b.submit(NOW, "two", "A", "A · Now", () => {});
+  assert.deepEqual(stored(), ["one", "two"], "each tab's click is kept");
+  // A tab opened now holds both; the first is then withdrawn elsewhere ("Don't send").
+  const late = await openPage();
+  const id = (JSON.parse(local.getItem("braid-sends") ?? "[]") as { handle: string; id: string }[]).find((s) => s.handle === "one")?.id;
+  a.dropSend(id);
+  assert.deepEqual(stored(), ["two"]);
+  away = false;
+  await late.resendKept([]);
+  assert.deepEqual(sent, ["two"], "the withdrawn one is never sent");
+  // Confirmed in one tab: another tab's write doesn't bring it back, though that tab loaded it.
+  assert.deepEqual(stored(), []);
+  away = true;
+  await b.submit(NOW, "three", "A", "A · Now", () => {});
+  assert.deepEqual(stored(), ["three"]);
+});
+
+test("a second answer to one whose first failed stays on screen until its reply, also from a card", async () => {
+  local.clear();
+  globalThis.fetch = (() => new Promise<never>(() => {})) as typeof fetch;
+  const page = await openPage();
+  await page.resendKept([row({ back: true, state: "failing" })]);
+  void page.submit(NOW, "calm-otter-7k2m", "dismiss", "Dismiss", () => {});
+  assert.match(local.getItem("braid-sends") ?? "", /"again":true/);
 });
 
 test("Take back on a click that left before the press says it was sent", async () => {
@@ -253,6 +330,12 @@ test("the line counts and turns red, and the list says each step and what went w
   assert.doesNotMatch(second.error, /could not resolve/);
   assert.deepEqual(second.acts, ["retry"]);
   assert.deepEqual(second.steps.map((s: any) => s.state), ["done", "done", "failed", "later"]);
+  // One refused as it was sent is counted too, with its time in words, and a kept one asks after ten minutes.
+  const old = { project: NOW, handle: "calm-otter-7k2m", press: "A", label: "A · Now", started: Date.now() - 11 * 60_000, note: `already answered by the PM at ${new Date(Date.now() - 20_000).toISOString()}: B` };
+  const own = View.entries([], [{ ...old, id: clickId(8), phase: "closed" }, { ...old, id: clickId(9), phase: "kept", note: null }], () => false, Date.now(), false);
+  assert.deepEqual(View.lineOf(own), { text: "Outgoing: 2, not saved yet", red: true });
+  assert.match(own.find((e: any) => e.id === clickId(8)).error, /answered by the PM 20 s ago: B/);
+  assert.match(own.find((e: any) => e.id === clickId(9)).error, /Send it now\?/);
   // What came back is in view, also for a question that was folded under Not active.
   const back = View.cameBack([row({ back: true, state: "failing", error: "another braid holds the lock" })], []);
   const folded = { project: NOW, handle: "calm-otter-7k2m", inactive: { why: "held" }, snoozed: null };

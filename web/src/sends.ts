@@ -19,19 +19,92 @@ function load(): Send[] {
 let list: readonly Send[] = load();
 /** The ids this page still waits a reply for. */
 const alive = new Set<string>();
+/** The sends another tab started while this one was open, by the time this one first saw them: that tab waits for their reply. */
+const elsewhere = new Map<string, number>();
+/** The requests whose first answer failed and is still tried: a second answer to one stays on screen until its reply. */
+let unrecorded: ReadonlySet<string> = new Set();
+function noteRows(rows: readonly TaggedOutgoing[]): void {
+  unrecorded = new Set(rows.flatMap((o) => (o.back && o.state !== "refused" && typeof o.body["handle"] === "string" ? [sendKey(o.project, o.body["handle"])] : [])));
+}
+/** How long another tab's send is taken to be under way, before this tab takes it for unconfirmed. */
+const ELSEWHERE_MS = 30_000;
 const listeners = new Set<() => void>();
 const changed = (): void => listeners.forEach((l) => l());
 
-function write(next: readonly Send[]): void {
-  list = next;
+/**
+ * The list is shared with the board's other tabs: the browser's store says which unconfirmed clicks there are, so a click another tab
+ * added is taken in and one it withdrew, or had confirmed, is gone. What the board confirmed to this tab isn't stored; it is kept here.
+ */
+function merged(mine: readonly Send[]): Send[] {
+  const sent = mine.filter((m) => m.phase === "sent");
+  return [...load().filter((s) => !sent.some((m) => m.id === s.id)), ...sent];
+}
+
+function readable(): boolean {
   try {
-    // What the board has confirmed is not kept in the browser.
-    localStorage.setItem(KEY, JSON.stringify(next.filter((s) => s.phase !== "sent")));
+    localStorage.getItem(KEY);
+    return true;
   } catch {
-    // not remembered: still shown on this page
+    return false;
+  }
+}
+
+/** Takes in what the other tabs wrote. */
+function sync(): void {
+  if (!readable()) {
+    return;
+  }
+  const next = merged(list);
+  const known = new Set(list.map((s) => s.id));
+  for (const s of next) {
+    if (!known.has(s.id) && s.phase === "sending") {
+      elsewhere.set(s.id, Date.now());
+    }
+  }
+  if (next.length !== list.length || next.some((s, i) => JSON.stringify(s) !== JSON.stringify(list[i]))) {
+    list = next;
+    changed();
+  }
+}
+
+/** This tab's change, put into what is stored: only what it removes here is removed there, and nothing another tab removed comes back. */
+function write(next: readonly Send[]): void {
+  const before = new Map(list.map((s) => [s.id, s]));
+  if (readable()) {
+    const stored = new Map(load().map((s) => [s.id, s]));
+    for (const id of before.keys()) {
+      if (!next.some((s) => s.id === id)) {
+        stored.delete(id);
+      }
+    }
+    for (const s of next) {
+      const was = before.get(s.id);
+      if (was === s) {
+        continue;
+      }
+      if (s.phase === "sent") {
+        stored.delete(s.id);
+      } else if (was === undefined || was.phase === "sent" || stored.has(s.id)) {
+        stored.set(s.id, s);
+      }
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify([...stored.values()]));
+    } catch {
+      // not remembered: still shown on this page
+    }
+    list = [...stored.values(), ...next.filter((s) => s.phase === "sent")];
+  } else {
+    list = next;
   }
   changed();
 }
+
+globalThis.addEventListener?.("storage", (e) => {
+  if ((e as StorageEvent).key === KEY) {
+    sync();
+  }
+});
 
 const subscribe = (l: () => void): (() => void) => {
   listeners.add(l);
@@ -45,7 +118,7 @@ const update = (next: Send): void => {
   }
 };
 
-export const isAlive = (s: Send): boolean => alive.has(s.id);
+export const isAlive = (s: Send): boolean => alive.has(s.id) || (s.phase === "sending" && Date.now() - (elsewhere.get(s.id) ?? 0) < ELSEWHERE_MS);
 
 /** Every send, and a clock that runs while one is on its way. */
 export function useSends(): { sends: readonly Send[]; now: number } {
@@ -63,7 +136,7 @@ export function useSends(): { sends: readonly Send[]; now: number } {
   return { sends, now: Math.max(now, ...sends.map((s) => s.started)) };
 }
 
-export const stageNow = (s: Send): Send["phase"] => stageOf(s, alive.has(s.id));
+export const stageNow = (s: Send): Send["phase"] => stageOf(s, isAlive(s));
 
 const latest = (project: string, handle: string, snooze: boolean): Send | undefined => list.findLast((s) => s.project === project && s.handle === handle && isSnooze(s) === snooze);
 
@@ -129,17 +202,20 @@ export interface About {
  * from this page isn't sent again. Resolves true when it was saved.
  */
 export function submit(project: string, handle: string, press: string, label: string, refresh: () => void, _text?: string, from?: From, about: About = {}): Promise<boolean> {
+  sync();
   const before = latest(project, handle, false);
   if (before !== undefined && alive.has(before.id)) {
     return Promise.resolve(false);
   }
   const id = clickIdOf(before, press, label, clickId());
-  const send: Send = { project, handle, press, label, started: Date.now(), phase: "sending", note: null, id, ...(about.of === undefined ? {} : { of: about.of }), ...(about.change === undefined ? {} : { change: about.change }), ...(about.again === true ? { again: true } : {}) };
+  const again = about.again === true || unrecorded.has(sendKey(project, handle));
+  const send: Send = { project, handle, press, label, started: Date.now(), phase: "sending", note: null, id, ...(about.of === undefined ? {} : { of: about.of }), ...(about.change === undefined ? {} : { change: about.change }), ...(again ? { again: true } : {}) };
   return deliver(send, refresh, from);
 }
 
 /** Snoozes a question or a programme (`until`), or brings it back (null); `label` says which. */
 export function snooze(project: string, handle: string, until: string | null, label: string, refresh: () => void, of?: string): Promise<boolean> {
+  sync();
   const before = latest(project, handle, true);
   const id = clickIdOf(before, "snooze", label, clickId());
   return deliver({ project, handle, press: "snooze", label, started: Date.now(), phase: "sending", note: null, id, until, ...(of === undefined ? {} : { of }) }, refresh);
@@ -147,6 +223,7 @@ export function snooze(project: string, handle: string, until: string | null, la
 
 /** Sends a kept or refused click again, under the id it had. */
 export function sendAgain(id: string, refresh: () => void): void {
+  sync();
   const send = list.find((s) => s.id === id);
   if (send !== undefined) {
     void deliver(send, refresh);
@@ -166,8 +243,11 @@ export interface Read {
 
 /** Sends the kept clicks the board doesn't list, for ten minutes after each was made; resolves once each has its reply or failed. */
 export function resendKept(rows: readonly TaggedOutgoing[]): Promise<boolean[]> {
+  // What another tab withdrew or had confirmed since is never sent from here.
+  sync();
+  noteRows(rows);
   const listed = new Set(rows.map((o) => o.id));
-  return Promise.all(list.filter((s) => !listed.has(s.id) && resendable(s, Date.now(), alive.has(s.id))).map((s) => deliver(s, () => undefined)));
+  return Promise.all(list.filter((s) => !listed.has(s.id) && resendable(s, Date.now(), isAlive(s))).map((s) => deliver(s, () => undefined)));
 }
 
 /**

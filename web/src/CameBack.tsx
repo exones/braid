@@ -4,8 +4,9 @@ import { useState, type ReactNode } from "react";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { span, type CameBack } from "../../src/board/outgoing-view.ts";
 import { answerFactsOf, closeOutgoing, reload, retryOutgoing, type Facts } from "./api.ts";
-import { dropSend, sendAgain, submit } from "./sends.ts";
+import { dropSend, sendAgain, submit, useSends } from "./sends.ts";
 import { CodeChip } from "./App.tsx";
+import { KIND_TONE } from "./Questions.tsx";
 
 export const CameMark = ({ already = false }: { already?: boolean }) => <span className={`rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${already ? "bg-slate-600" : "bg-red-600"}`}>{already ? "Already answered" : "Came back"}</span>;
 
@@ -53,7 +54,10 @@ function useRun() {
 
 /** The red note on the card. `onElse`: opens the card's own answer field. */
 export function BackNote({ came, refresh, onElse }: { came: CameBack; refresh: () => void; onElse?: () => void }) {
-  const { busy, said, run } = useRun();
+  const { busy: running, said, run } = useRun();
+  // While a second answer goes, the first can't be sent again.
+  const { sends } = useSends();
+  const busy = running || sends.some((s) => s.phase === "sending" && s.project === came.project && s.handle === came.handle);
   const what = came.snooze ? "The snooze" : came.close ? `Your ${came.text === "ack" ? "Acknowledge" : "Dismiss"}` : "Your answer";
   // A refusal of the page's own answer is said under the buttons; a snooze has nothing there.
   if (came.kind === "local" && !came.snooze) {
@@ -127,10 +131,12 @@ export function AlreadyCard({ came, question, decided, refresh }: { came: CameBa
   const closed = decided.find((d) => d.project === came.project && (d.handle === came.handle || d.code === came.handle));
   const text = question?.text ?? closed?.text;
   const already = came.kind === "already";
+  const act = question?.act ?? closed?.act;
   return (
     <div data-question={came.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${already ? "border-blue-600" : "border-red-600"}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         <CodeChip code={question?.handle ?? closed?.handle ?? came.handle} />
+        {act !== undefined && <span className={`rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${KIND_TONE[act] ?? "bg-slate-500"}`}>{act}</span>}
         <CameMark already={already} />
       </div>
       {text !== undefined && <div className="my-2 break-words text-[15.5px] font-semibold leading-snug">{text}</div>}

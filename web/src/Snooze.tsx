@@ -48,7 +48,8 @@ function useSnooze(project: string, target: SnoozeTarget, refresh: () => void, d
   return { handle, send };
 }
 
-function Menu({ project, target, of, label, kind, refresh, close, phone }: { project: string; target: SnoozeTarget; of?: string | undefined; label: string; kind: SnoozeKind; refresh: () => void; close: () => void; phone: boolean }) {
+/** The menu as the button opens it: a choice closes it at once, then sends. */
+export function Menu({ project, target, of, label, kind, refresh, close, phone }: { project: string; target: SnoozeTarget; of?: string | undefined; label: string; kind: SnoozeKind; refresh: () => void; close: () => void; phone: boolean }) {
   return <MenuBody send={useSnooze(project, target, refresh, close, of).send} label={label} kind={kind} close={close} phone={phone} />;
 }
 

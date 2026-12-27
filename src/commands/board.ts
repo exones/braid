@@ -949,6 +949,9 @@ const demoAction: Action = async () => {
   return { ok: true, demo: true };
 };
 
+/** What "Change it to mine" shows on the demo board. */
+const demoFacts = () => ({ closed: { at: new Date(Date.now() - 3 * 3600_000).toISOString() }, lines: ["Answered by the PM 3 h ago: Yes, net of refunds.", "The agent was told and has worked since (sample)."] });
+
 export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
   const list = demoOutgoing();
   /** The list's own buttons work on the demo's list. */
@@ -972,6 +975,9 @@ export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode
     // A demo board accepts every action and fakes the result; nothing is written.
     action: (name) => {
       const own = listed[name];
+      if (name === "answer") {
+        return async (body) => ((body as { facts?: unknown }).facts === true ? { ok: true, facts: demoFacts() } : demoAction(body));
+      }
       return own === undefined
         ? demoAction
         : async (body) => {

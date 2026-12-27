@@ -8,7 +8,7 @@ import { dropSend, isAlive, sendAgain, useSends } from "./sends.ts";
 import { isPhone, useWaits, waits } from "./waits.ts";
 
 const STEP_TONE: Readonly<Record<Step["state"], string>> = { done: "text-green-700", now: "font-semibold text-blue-700", later: "text-slate-400", failed: "font-semibold text-red-700" };
-const ACT_WORDS: Readonly<Record<Act, string>> = { retry: "Retry now", "take-back": "Take back", close: "OK", send: "Send now", drop: "Don't send" };
+const ACT_WORDS: Readonly<Record<Act, string>> = { retry: "Retry now", "take-back": "Take back", close: "OK", send: "Send now", drop: "Don't send", ok: "OK" };
 
 function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
   const [said, setSaid] = useState<string | null>(null);
@@ -18,7 +18,7 @@ function Row({ e, refresh }: { e: Entry; refresh: () => void }) {
       sendAgain(e.id, refresh);
       return;
     }
-    if (act === "drop") {
+    if (act === "drop" || act === "ok") {
       dropSend(e.id);
       return;
     }
@@ -76,14 +76,28 @@ function List({ list, title, refresh, close }: { list: readonly Entry[]; title: 
   );
 }
 
-/** The mockup's note while the board doesn't answer: what is kept here, and that it goes by itself. */
-function Unsaved({ list }: { list: readonly Entry[] }) {
+/** The mockup's note while the board doesn't answer: what is kept here; after ten minutes it asks whether to send it. */
+function Unsaved({ list, refresh }: { list: readonly Entry[]; refresh: () => void }) {
   const kept = list.filter((e) => e.unsaved && e.asks !== true);
+  const asked = list.filter((e) => e.asks === true);
   const first = kept[0];
-  return first === undefined ? null : (
-    <div role="status" className="fixed inset-x-3 bottom-16 z-30 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[13px] text-amber-950 shadow-lg md:left-3.5 md:right-auto md:w-96">
-      <b>The board doesn't answer.</b> {kept.length === 1 ? `Your click (${first.label}) is` : `Your ${kept.length} clicks are`} kept on this <span className="md:hidden">phone</span>
-      <span className="max-md:hidden">computer</span> and {kept.length === 1 ? "goes" : "go"} as soon as the board is back.
+  return first === undefined && asked.length === 0 ? null : (
+    <div role="status" className="fixed inset-x-3 bottom-16 z-30 max-h-[40vh] overflow-y-auto rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[13px] text-amber-950 shadow-lg md:left-3.5 md:right-auto md:w-96">
+      {first !== undefined && (
+        <div>
+          <b>The board doesn't answer.</b> {kept.length === 1 ? `Your click (${first.label}) is` : `Your ${kept.length} clicks are`} kept on this <span className="md:hidden">phone</span>
+          <span className="max-md:hidden">computer</span> and {kept.length === 1 ? "goes" : "go"} as soon as the board is back.
+        </div>
+      )}
+      {asked.map((e) => (
+        <div key={e.key} data-asks className="mt-1">
+          <b>{e.label}</b>: {e.error}
+          <div className="mt-1 flex gap-1.5">
+            <button type="button" className="cursor-pointer rounded-md border border-slate-900 bg-slate-900 px-2.5 py-0.5 text-[12.5px] font-semibold text-white max-md:min-h-11 max-md:px-3.5" onClick={() => sendAgain(e.id, refresh)}>{ACT_WORDS.send}</button>
+            <button type="button" className="cursor-pointer rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-[12.5px] font-semibold max-md:min-h-11 max-md:px-3.5" onClick={() => dropSend(e.id)}>{ACT_WORDS.drop}</button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -122,7 +136,8 @@ export function Outgoing({ rows, refresh }: { rows: readonly TaggedOutgoing[]; r
   }, [line === null]);
   // While a tap waits, nothing may stand over its Take back.
   if (waiting) {
-    return null;
+    // The bar's room stays, so the Take back card doesn't move.
+    return line === null ? null : <div aria-hidden className="h-14 md:hidden" />;
   }
   return (
     <>
@@ -130,7 +145,7 @@ export function Outgoing({ rows, refresh }: { rows: readonly TaggedOutgoing[]; r
       {line !== null && (
         <>
           <div aria-hidden className="h-14 md:hidden" />
-          {!open && <Unsaved list={list} />}
+          {!open && <Unsaved list={list} refresh={refresh} />}
           {open && <List list={list} title={line.text} refresh={refresh} close={() => setOpen(false)} />}
           <button
             type="button"
