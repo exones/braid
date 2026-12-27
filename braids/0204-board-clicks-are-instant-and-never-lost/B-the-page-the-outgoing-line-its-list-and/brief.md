@@ -34,6 +34,8 @@ Expected size: about 600 lines in 10 files.
 - **The snooze sheet** closes at the click. A failed save comes back on the question, so closing the sheet hides nothing (leftover 2026-12-26-4n63).
 - **One push** to the phone when something has been outgoing for ten minutes: the project and how many, never the text of an answer. One per spell, cleared when the list is empty.
 - `braid board --demo` shows the states: outgoing, failing, came back.
+- **From 0204/A:** the page calls `outgoing-retry` and `outgoing-take-back` for the two buttons (it uses only `outgoing-close` so far). A click that is recorded but not yet pushed or told has its place in the list; today only `/api/all` says so. Take back on a click that left before the press says it was already sent, not "no longer on the outgoing list" (`takeBack` in `src/board/outgoing.ts`).
+- **A second answer after a failed try of the first** may take up to 10 s to be saved (soft-bridge-cell): the page shows it as being sent until the reply, and keeps the text when it is refused.
 - Shared: `web/src/sends.ts` (the Questions panel and the cards).
 
 ## Already decided

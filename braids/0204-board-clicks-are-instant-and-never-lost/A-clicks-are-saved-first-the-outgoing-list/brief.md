@@ -74,7 +74,7 @@ Each has a regression test:
 
 ## Completion
 
-- [x] `answer` and `snooze` reply once the click is on disk, without `git`, `gh` or `t3`
+- [x] `answer` and `snooze` reply once the click is on disk, without `git`, `gh` or `t3`; one exception (the user, 2026-12-27, soft-bridge-cell): a second answer to a question whose first answer already failed a try may wait up to 10 s for `git`, and is refused in words when `git` doesn't reply
   Proof: a test with runners that never answer gets the reply within 1 s and finds the file; it fails on `main`. A test that makes the save fail gets a refusal, never "saved".
 - [x] Every case under Failure modes ends with the click once on the record, or back with its reason
   Proof: one test per case against a real local git repository with a second clone as the other computer. The kill tests stop a real board process, not a mock. Known bad case: with the `Braid-Click:` lookup switched off, the test of a kill after the local commit must fail.

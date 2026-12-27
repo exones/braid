@@ -29,6 +29,7 @@ Expected size: about 700 lines in 12 files.
 - **On the page:** the moved card stands in its new lane with a dashed edge until the click is out. Hold shows "Holding: 1 of 3 agents told" until all are; the card isn't shown as held before. Refused: back where it was, with the reason and OK.
 - A moved card has no position of its own in Working until the record has it; a held one keeps its position in the line. The counts ("N at work, M waiting") follow what really runs, not the click.
 - What the page shows comes from one function over the last snapshot (0204/A's), so the counts and the lanes agree.
+- **From 0204/A's review:** `endingsOf` in `test/board-outgoing-table.test.ts` returns an empty list when the request can't be read, so a cell that expects nothing on the record passes then too. Let it fail there when the moves join that table.
 - Shared: `laneMoveActions`, `holdAction` and `goAction`; the commands behind them, which don't change.
 
 ## Already decided
