@@ -187,7 +187,7 @@ export function snoozeKind(root: string, now: (body: unknown, click: ClickRef) =
 }
 
 /** The page's action for a click of `list`: checked, saved and answered, before any `git`, `gh` or `t3`. */
-export const savedAction = (list: Outgoing, action: string) => async (body: unknown): Promise<{ readonly ok: true; readonly saved: string }> => ({ ok: true, saved: await list.save(action, body, (body as { id?: unknown } | null)?.id) });
+export const savedAction = (list: Outgoing, action: string, field: "id" | "click" = "id") => async (body: unknown): Promise<{ readonly ok: true; readonly saved: string }> => ({ ok: true, saved: await list.save(action, body, (body as Record<string, unknown> | null)?.[field]) });
 
 /** The page's Retry, Take back and Close of a click on the list, `{ id }`. */
 export const listAction = (run: (id: string) => Promise<void>) => async (body: unknown): Promise<{ readonly ok: true }> => {

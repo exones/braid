@@ -8,12 +8,14 @@ import type { Braid } from "../braids/store.js";
 import { finished, statusWord } from "../braids/brief.js";
 import { checkHoldText, clearTagged, factsIn, heldItself, holdLine, holdsAt, holdsOf, letRun, markEnded, copiesOf, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type HoldInput, type SwitchHold } from "../braids/holds.js";
 import { readablePauses, type Pause } from "../braids/pauses.js";
-import { entryId, type Plan, type QueueEntry } from "../braids/plan.js";
+import { entryId, parsePlan, planPath, type Plan, type QueueEntry } from "../braids/plan.js";
+import { clickMade, clickStep, git } from "../braids/gitbranch.js";
+import { GitError } from "../braids/numbers.js";
 import { editHold, insertAt, type HoldWrite } from "../braids/planqueue.js";
 import { planRuns } from "../braids/sprinters.js";
 import { holdGh, live, liveDeciding, liveHolding } from "../commands/braids.js";
-import { dropFromLine, goOf, liftInLine, type GoPlace } from "../commands/queue.js";
-import { UsageError } from "../commands/usage-error.js";
+import { dropFromLine, goOf, liftInLine, liftLines, type GoPlace } from "../commands/queue.js";
+import { NotNow, saidAs, UsageError } from "../commands/usage-error.js";
 import { runGh, type GhRunner } from "./github.js";
 import { runningOf } from "./holdall.js";
 import { readPlansSync, type PlanRead } from "./plans.js";
@@ -101,7 +103,7 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
       return { hold: holdLine({ ...h, at: since }), queue: [...front, ...plan.queue], message: `held${placed.length === 0 ? "" : `, queue ${placed.join(",")} at the front`}` };
     });
   } catch (error) {
-    throw new UsageError(`programme ${slug}: nothing was held: ${firstLine(error)}`);
+    throw saidAs(error, `programme ${slug}: nothing was held: ${firstLine(error)}`);
   }
   if (placed.length > 0) {
     liftInLine(root, slug, placed, h.who);
@@ -180,7 +182,7 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     const sure = (braids: readonly string[]): void => {
       const not = t3 === undefined ? [] : [...new Set(braids)].filter((b) => !sureOf(t3, root, b));
       if (not.length > 0) {
-        throw new UsageError(`programme ${slug}: nothing was released: ${askAgain(not)}`);
+        throw new NotNow(`programme ${slug}: nothing was released: ${askAgain(not)}`);
       }
     };
     sure([...before.map((p) => p.braid), ...plan.queue.flatMap((e) => (e.braid === null ? [] : [e.braid])), ...(first === undefined ? [] : [first])]);
@@ -213,13 +215,13 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
         return { hold: null, queue, message: `released${moved}` };
       });
     } catch (error) {
-      throw error instanceof UsageError ? error : new UsageError(`programme ${slug}: nothing was released: ${firstLine(error)}`);
+      throw error instanceof UsageError ? error : new NotNow(`programme ${slug}: nothing was released: ${firstLine(error)}`);
     }
     if (placed.size > 0) {
-      liftInLine(root, slug, [...placed], "user");
+      clickStep("records", () => liftInLine(root, slug, [...placed], "user"));
     }
   }
-  clearTagged(root, slug);
+  clickStep("records", () => clearTagged(root, slug));
   const was = write?.before ?? null;
   // What this release read ends: every copy of the plan and its hold line, and the tip it cleared.
   markEnded(root, slug, [...(read === undefined ? [] : copiesOf(read)), ...(was === null ? [] : [{ plan: was }])]);
@@ -235,6 +237,20 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     }),
     pm: read?.plan?.thread ?? null,
   };
+}
+
+/**
+ * What was left of a release whose commit `made` on `pm/<slug>` an earlier try of the same click made (0204/C): the old records cleared, and
+ * the hold it ended marked here. A hold made since has a time of its own and stays.
+ */
+export function finishRelease(root: string, slug: string, made: string): void {
+  const text = git(root, ["show", `${made}^:${planPath(slug)}`]);
+  if (text.status !== 0) {
+    throw new GitError(`the plan of pm/${slug} before its release can't be read: ${text.stderr.trim()}`);
+  }
+  clickStep("records", () => clearTagged(root, slug));
+  markEnded(root, slug, [{ plan: parsePlan(text.stdout, planPath(slug)) }]);
+  liftLines(root);
 }
 
 /** Where a braid stands for a go text: finished (Done or Dropped), or never started. */
@@ -303,16 +319,18 @@ export function letOnly(root: string, braid: string, now: Date = new Date(), gh:
     try {
       editHold(root, hold.slug, (plan) => ({ hold: holdLine({ words: hold.words === null || hold.words === "" ? "held" : hold.words, who: hold.who, waitsFor: hold.waitsFor, at: new Date(hold.since) }), queue: plan.queue, message: "held" }));
     } catch (error) {
-      throw new UsageError(`${braid}: nothing was released: ${firstLine(error)}`);
+      throw saidAs(error, `${braid}: nothing was released: ${firstLine(error)}`);
     }
   }
   const since = [hold?.since, all ?? undefined].filter((x) => x !== undefined).sort().at(-1) ?? now.toISOString();
   // Out of the line while it is still held, so nobody who sees it free reads it as queued (0190/L).
-  dropFromLine(root, braid);
+  if (clickMade(root, "line") === null) {
+    clickStep("line", () => dropFromLine(root, braid));
+  }
   try {
-    letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since });
+    clickStep("release", () => letRun(root, braid, { programme: hold?.slug ?? null, all: all !== null, since }));
   } catch (error) {
-    throw new UsageError(`${braid}: it was not let run and is still held, though it may be out of its programme's line by now: ${firstLine(error)}. Run braid release ${braid} --only again (braid queue ${braid} puts it back in the line instead)`);
+    throw saidAs(error, `${braid}: it was not let run and is still held, though it may be out of its programme's line by now: ${firstLine(error)}. Run braid release ${braid} --only again (braid queue ${braid} puts it back in the line instead)`);
   }
   return { gone: before, programme: hold?.slug ?? null, all: all !== null, over: known !== undefined && finished(known.brief.status), next: goOf(braid, known, hold?.slug ?? "", "it runs despite the hold") };
 }

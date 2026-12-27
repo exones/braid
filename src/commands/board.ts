@@ -26,6 +26,7 @@ import { noticeGate, type NoticeGate, type NoticeRunner } from "../board/notices
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { step } from "../board/action-steps.js";
+import { moveKinds, MOVES } from "../board/move-clicks.js";
 import { threadedAction, type ThreadedName } from "../board/action-thread.js";
 import { retryWakes, startPageWake, steps, waker, type Coordinators } from "../board/wake.js";
 import { doneRecorder } from "../board/record-done.js";
@@ -213,6 +214,8 @@ export interface Sources {
   action(name: string): Action | undefined;
   /** The clicks saved on this computer on their way to the record (src/board/outgoing.ts); absent: the board's actions save none (the demo). */
   readonly outgoing?: Outgoing;
+  /** Tells the outgoing list that this board sends hold texts, and how to have it do so now (0204/C); a board that sends none doesn't call it. */
+  readonly steered?: (poke: () => void) => void;
   /** Hands each complete snapshot to the notifier (docs/board.md, "Notifications"); returns at once. Absent: no pushes (the demo). */
   readonly notify?: ((board: BoardData) => void) & { readonly outgoing?: Notifier["outgoing"] };
   /** Hands each complete snapshot to the board's limits pause (docs/board.md, "Provider limits"); returns at once. Absent: the board pauses nothing (`--no-pause`, the demo, tests). */
@@ -852,10 +855,12 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   const list = outgoing(root, {
     answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
     snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
+    ...moveKinds(root, { act: (name) => threadedAction(root, name, t3, () => lastT3), t3: notices?.run ?? t3, steer: () => steer }),
   }, clicks);
+  let steer: (() => void) | null = null;
   const saveAnswer = savedAction(list, "answer");
-  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
-  return Object.assign(src, { outgoing: list });
+  const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "close", "autonomy", "drop"]), ...Object.fromEntries(MOVES.map((name) => [name, savedAction(list, name, "click")])), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  return Object.assign(src, { outgoing: list, steered: (poke: () => void) => void (steer = poke) });
 }
 
 /** The notifier of a repository's board, with the per-user settings; a no-op when the main checkout can't be found. Only `runBoard` adds it, so tests of the board never read `~/.braid`. */
@@ -873,10 +878,12 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
           const repo = repoLease(root);
           return { ...view, acting: leases.lines([{ key: repo.key, label: own.repo }, ...view.providers.map((p) => ({ key: providerKey(p.instanceId), label: p.instanceId }))]) };
         };
-  // Resume now and Hold go out at once: the steerer is poked after the action writes the records (it acts only for the keys it holds).
+  // Resume now and Hold go out at once: the steerer is poked after the action writes the records (it acts only for the keys it holds). A
+  // Hold is a click of the outgoing list: its runner pokes once the hold is on the record.
+  own.steered?.(() => steer.poke());
   const action = (name: string): Action | undefined => {
     const a = own.action(name);
-    return a === undefined || (name !== "resume" && name !== "hold")
+    return a === undefined || name !== "resume"
       ? a
       : async (body, board, known) => {
           const out = await a(body, board, known);

@@ -4,7 +4,8 @@
 import { parse, str } from "../commands/args.js";
 import { backlogCommand, recordHeldBacklog } from "../commands/moves.js";
 import { dropFromLine, queueHeld } from "../commands/queue.js";
-import { UsageError } from "../commands/usage-error.js";
+import { saidAs, UsageError } from "../commands/usage-error.js";
+import { clickMade, clickStep } from "../braids/gitbranch.js";
 import { goBraid, holdsAt, stillHeld } from "../braids/holds.js";
 import { claimOwed, type Pause } from "../braids/pauses.js";
 import { knowsHeads, recordsFor, sendGo } from "./holding.js";
@@ -45,7 +46,7 @@ interface Lift {
 async function release(root: string, braid: string, lift: Lift, backlog: false | { readonly who: "user" | null }) {
   const claim = claimOwed(root, [braid]);
   try {
-    const gone = goBraid(root, braid, readPlansSync(root));
+    const gone = clickStep("release", () => goBraid(root, braid, readPlansSync(root)));
     if (gone === null) {
       throw new UsageError(`${braid} is not held any more; its place was written`);
     }
@@ -59,7 +60,9 @@ async function release(root: string, braid: string, lift: Lift, backlog: false |
 /** Held card → Queue: into the line at `at` (or the end, or where it already is), then released. */
 export async function queueFromHeld(root: string, braid: string, at: number | undefined, lift: Lift): Promise<string> {
   knowsHeads(root, [braid], lift.snapshot, "Queue");
-  queueHeld(root, braid, at, lift.gh === undefined ? {} : { gh: lift.gh });
+  if (clickMade(root, "line") === null) {
+    clickStep("line", () => queueHeld(root, braid, at, lift.gh === undefined ? {} : { gh: lift.gh }));
+  }
   const out = await release(root, braid, lift, false);
   return `${braid} released. ${out.text ?? ""}${failedNote(out.failed.length)}`.trim();
 }
@@ -70,16 +73,20 @@ export async function queueFromHeld(root: string, braid: string, at: number | un
  */
 export async function backlogFromHeld(root: string, braid: string, thread: string | null, who: "user" | null, lift: Lift): Promise<string> {
   knowsHeads(root, [braid], lift.snapshot, "To backlog");
-  recordHeldBacklog(root, braid, thread, lift.gh);
+  if (clickMade(root, "backlog") === null) {
+    clickStep("backlog", () => recordHeldBacklog(root, braid, thread, lift.gh));
+  }
   let step = "it could not be taken out of the line, and it is still held";
   try {
-    dropFromLine(root, braid);
+    if (clickMade(root, "line") === null) {
+      clickStep("line", () => dropFromLine(root, braid));
+    }
     step = "its hold could not be released";
     const out = await release(root, braid, lift, { who });
     return `${braid} is in the backlog: its hold is released${failedNote(out.failed.length)}`;
   } catch (error) {
     const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    throw new UsageError(`${braid} is recorded as Backlog, but ${step}: ${why}. Do To backlog again to finish.`);
+    throw saidAs(error, `${braid} is recorded as Backlog, but ${step}: ${why}. Do To backlog again to finish.`);
   }
 }
 

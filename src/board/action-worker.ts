@@ -1,12 +1,14 @@
 // One action of the board's page, in a thread of its own (`threadedAction`, src/board/action-thread.ts).
 import { parentPort, workerData } from "node:worker_threads";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow, UsageError } from "../commands/usage-error.js";
+import { workOnClick } from "../braids/gitbranch.js";
 import { PublicTextError } from "../braids/private-text.js";
 import type { ActionData, FromThread, ToThread } from "./action-thread.js";
 import type { BoardData } from "./model.js";
 import { askedBraids, type T3Result, type T3Runner } from "./t3.js";
 
-const { name, root, body, snapshot, board } = workerData as ActionData;
+const { name, root, body, snapshot, click, board } = workerData as ActionData;
+workOnClick(click ?? null);
 
 type Asked = { [K in "board" | "t3"]: Omit<Extract<FromThread, { ask: K }>, "id"> }["board" | "t3"];
 const waiting = new Map<number, { done: (value: unknown) => void; fail: (error: Error) => void }>();
@@ -59,7 +61,7 @@ run().then(
   (done) => answer({ done, asked: askedBraids() }),
   (error: unknown) => {
     const failed = error instanceof Error ? error.message : String(error);
-    const refused = error instanceof UsageError ? "usage" : error instanceof PublicTextError ? "private" : undefined;
+    const refused = error instanceof NotNow ? "later" : error instanceof UsageError ? "usage" : error instanceof PublicTextError ? "private" : undefined;
     answer({ failed, ...(refused === undefined ? {} : { refused }), asked: askedBraids() });
   },
 );

@@ -145,7 +145,7 @@ for (const state of states) {
     const out = onOrigin(w);
     assert.equal(new Set(out).size, out.length, "no click is recorded twice");
     for (const c of cells) {
-      const ends = (() => { try { return endingsOf(w.worker, c.q.code).map((e) => e.text); } catch { return []; } })();
+      const ends = endingsOf(w.worker, c.q.code).map((e) => e.text);
       assert.deepEqual(ends, state.row[c.action][1], `${state.name}, ${c.action}, ${c.board}`);
       const told = t.sent.filter((m) => m.text.includes(c.q.handle)).map((m) => m.text);
       assert.equal(new Set(told).size, told.length, `${state.name}, ${c.action}, ${c.board}: told twice`);

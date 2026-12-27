@@ -536,7 +536,7 @@ export function holdBraid(root: string, braid: string, h: HoldInput, o: { readon
  * The list with the first holder of each of these records lifted: where Hold all holds it too, Hold all is the holder that stays;
  * else the record goes, and a limit pause it kept is put back in its place.
  */
-function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
+export function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
   return list.flatMap((p) => {
     if (!gone.includes(p)) {
       return [p];

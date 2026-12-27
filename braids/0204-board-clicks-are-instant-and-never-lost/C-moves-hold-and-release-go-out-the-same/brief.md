@@ -52,6 +52,29 @@ Each has a regression test:
 
 - Merge and Start (0204/D). What a hold or the line means.
 
+## Plan
+
+**How it works.** Each write of a click's action carries `Braid-Click: <id> <step>` (`line`, `hold`, `release`, `backlog`), set once per action thread, so the commands behind it don't change. A second try looks for its own steps on `pm/*` and `braid-records` and goes on after the last. The runner fetches the branches of the click first: a click that writes a plan's branch isn't begun while `origin` can't be asked. A failure of the moment (network, lock, GitHub or T3 silent) is told apart from a refusal (`NotNow`) and tried again. Clicks of one programme go in order (Hold all and Go all, and a click whose programme isn't known, go in order with everything); a Release also waits until the Hold before it was told, 30 s at most.
+
+Files: `gitbranch.ts` (the step line, `clickMade`), `planqueue.ts`, `queue.ts`, `lane-moves.ts`, `held-moves.ts`, `holding.ts`, `switch.ts` (go on after a step), `outgoing.ts` (order, branches, told), a new `move-clicks.ts` (the kinds: check, order, tell, overlay), `board.ts`, and the page (`sends.ts`, `Lanes.tsx`, `Hold.tsx`, `HoldAll.tsx`, `App.tsx`, `outgoing-view.ts`).
+
+**States.** Tests: K = `board-moves-kill`, M = `board-moves-clicks`, V = `board-moves-view`.
+
+| Action and its writes | Killed before the write | Killed after it | Offline | Push refused | Changed meanwhile by the PM | Second click behind it | Another tab or board |
+|---|---|---|---|---|---|---|---|
+| Queue, Back to the queue, Unqueue, order: W1 `pm/<slug>` | written once after the restart (K) | found by its step, not made again, click out (K) | nothing written, "saved here", goes when back (M) | same, with the reason, tried again (M) | on the new line, or refused with why: already in it, taken, left (M) | waits for the first, then goes on its result (M) | same id saved once; one board works the list (M) |
+| To backlog, Undo drop: W1 `braid-records` | as above (K) | as above (K) | recorded here, pushed later (M) | as above (M) | refused with the item's status (M) | waits (M) | as above |
+| Held card to Queue: W1 line, W2 release, then the texts | still held, both made after (K) | after W1: only W2 is made; after W2: only the texts (K) | nothing written (M) | still held (M) | hold released: the line write stands, click out (M) | waits (M) | as above |
+| Held card to backlog: W1 backlog, W2 out of the line, W3 release, then the texts | still held (K) | goes on after the last step (K) | nothing written when it is in a line (M) | still held (M) | hold released: backlog and line made, click out (M) | waits (M) | as above |
+| Hold of a braid, Hold all: W1 `braid-records`, then the texts | not shown held; held after (K) | held, texts by the board's step (K) | held here and told, pushed later (M) | as offline (M) | held by the PM first: refused with who (M) | a Release waits for the texts (M) | as above |
+| Hold of a programme: W1 `pm/<slug>`, W2 old waits lifted on `braid-records`, then the texts | not held, then held once (K) | after W1: W2 made, no "already held" (K) | nothing written, not held (M) | as offline (M) | refused with "already held" (M) | as above (M) | as above |
+| Release of a braid: W1 its place in the line, W2 the release, then the texts | still held (K) | after W1: only W2 (K); after W2: only the texts, no "not held" (K, the known bad case) | nothing written, still held (M) | still held (M) | released by the PM: refused with "not held", card free (M) | waits (M) | as above |
+| Only this braid: W1 out of the line, W2 let run, texts | as a Release (K covers the shared path) | as a Release | nothing written | still held | hold gone: refused with why | waits | as above |
+| Release of a programme: W1 `pm/<slug>`, W2 old records, W3 what it ended here, then the texts | still held (K) | W2 and W3 made after, texts sent (K) | nothing written (M) | still held (M) | held again by the PM: that hold stays (M) | waits (M) | as above |
+| Go all: W1 each line, W2 the switch, then the texts | still held | goes on; places are made once per braid | nothing written | still held | off already: refused | everything waits | as above |
+
+An agent that can't be told: the hold's click stays, "Holding: 1 of 3 agents told", tried on; one told late ends it (M). A go the agent can't get ends as today: an FYI names it. With `--no-pause` no board sends hold texts, so a recorded Hold is out at once. Offline order: Queue at a place, a drag, Unqueue leave one line on origin (M). An order that names a taken braid: refused with why, the card back (M).
+
 ## Completion
 
 - [ ] Each of these actions replies without `git`, `gh` or `t3`, and the page's data shows the card where it goes

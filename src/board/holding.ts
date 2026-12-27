@@ -9,9 +9,10 @@ import { loadKnownBraids } from "../braids/branches.js";
 import { heldAsOpen, holdGh, liveDeciding, liveHolding } from "../commands/braids.js";
 import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow, UsageError } from "../commands/usage-error.js";
+import { clickMade, clickStep, onClick } from "../braids/gitbranch.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
-import { askAgain, askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
+import { askAgain, askWhich, finishRelease, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver, type Idle } from "./switch.js";
 import { claimOwed, knownPauses, reasonOf, settleOwed, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
 import { limitReaches, releasedText, reportUnreached } from "./released.js";
@@ -20,7 +21,7 @@ import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
 import { backlogText, GO_HEAD, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
-import { dropFromLine, placeForGo, type GoPlace } from "../commands/queue.js";
+import { dropFromLine, liftLines, placeForGo, type GoPlace } from "../commands/queue.js";
 import { Unanswered } from "./ghfailure.js";
 import { runGh, type GhRunner } from "./github.js";
 import { sureOf, type T3, type T3Runner } from "./t3.js";
@@ -68,13 +69,13 @@ export interface GoReply {
 export function recordsFor(root: string, verb: string): readonly Pause[] {
   const { pauses, note } = knownPauses(root);
   if (pauses === null) {
-    throw new UsageError(`${verb}: the hold file is unreadable, so nothing changed: ${note}. Repair the file, then try again`);
+    throw new NotNow(`${verb}: the hold file is unreadable, so nothing changed: ${note}. Repair the file, then try again`);
   }
   return pauses;
 }
 
 /** Which braid, programme, or all of the project's (Hold all and Go all, 0086/F) a body names; a refusal otherwise. */
-function targetOf(b: Json, verb: string): { readonly braid: string } | { readonly programme: string } | { readonly all: true } {
+export function targetOf(b: Json, verb: string): { readonly braid: string } | { readonly programme: string } | { readonly all: true } {
   if (b["all"] === true) {
     return { all: true };
   }
@@ -131,6 +132,10 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if (words.length > WORDS_MAX || waits.length > WORDS_MAX) {
       throw new UsageError(`Hold: the reason and "waits for" are at most ${WORDS_MAX} characters`);
     }
+    if (clickMade(root, "hold") !== null) {
+      liftLines(root);
+      return { ok: true };
+    }
     const at = now();
     const plans = await readPlans(root).catch(() => []);
     const named = "braid" in target ? [target.braid] : [];
@@ -139,7 +144,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if ("all" in target) {
       const view = (board === undefined ? null : await board())?.holdAll;
       if (view === undefined) {
-        throw new UsageError("Hold all: the board has not read this project yet; try again");
+        throw new NotNow("Hold all: the board has not read this project yet; try again");
       }
       // Every open braid, so an older braid on another machine, which knows no switch, reads each of them held too (0180). One the
       // board shows Done only by what GitHub didn't answer for is open too.
@@ -149,7 +154,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
       if (factsIn(root, []).all !== null || open.length === 0) {
         throw new UsageError(`Hold all: ${open.length === 0 ? "no open braid here to hold" : "it is on already; Go all releases it"}`);
       }
-      const out = holdAll(root, open, h);
+      const out = clickStep("hold", () => holdAll(root, open, h));
       return { ok: true, braids: out.held, kept: out.joined, limit: null, ...silentReply([...out.held, ...out.joined].filter((b) => silent.has(b))) };
     }
     if ("braid" in target) {
@@ -169,7 +174,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(old)}; Go releases it`);
       }
       // Refused under the pauses lock too: two Holds at once can't overwrite each other.
-      const { record, done } = holdBraid(root, target.braid, h, { refuseHeld: true });
+      const { record, done } = clickStep("hold", () => holdBraid(root, target.braid, h, { refuseHeld: true }));
       if (done === "held") {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(record)}; Go releases it`);
       }
@@ -186,7 +191,7 @@ export function holdAction(root: string, now: () => Date = () => new Date(), gh?
     if (openBraids(read.plan, read.sprinters).length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }
-    const out = holdProgramme(root, slug, h, { refuseHeld: true, plans: [read], gh: hold });
+    const out = clickStep("hold", () => holdProgramme(root, slug, h, { refuseHeld: true, plans: [read], gh: hold }));
     await primeHolds(root);
     if (out.done === "already") {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
@@ -327,6 +332,15 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
   return async (body, board) => {
     await primeHolds(root);
     const target = targetOf(bodyOf(body), "go");
+    // Released by an earlier try of this click, which was cut off before it could say so: what is still owed to the agents, the click's tell sends.
+    const made = clickMade(root, "release");
+    if (made !== null) {
+      if ("programme" in target) {
+        finishRelease(root, target.programme, made);
+        await primeHolds(root);
+      }
+      return { ok: true, braids: [], told: [], failed: [], viaCoordinator: [], fyi: null, limits: [], stillHeld: [] };
+    }
     const at = now();
     const b = bodyOf(body);
     const plans = await readPlans(root).catch(() => []);
@@ -347,8 +361,8 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         const under = [...holds.values()].filter((p) => p.via === "all" || p.heldAll !== undefined);
         knowsHeads(root, under.map((p) => p.braid), snapshot(), "Go all");
         decidable(root, under.map((p) => p.braid), gh);
-        const placed =under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
-        if (!goAll(root).on) {
+        const placed = under.length === 0 ? [] : lineFirst(root, under.filter((p) => p.via === "all" && switchesOver(root, p.braid, plans, at)?.programme == null).map((p) => p.braid), gh);
+        if (!clickStep("release", () => goAll(root)).on) {
           throw new UsageError("Go all: no hold made by Hold all here");
         }
         const still = stillHeld(root, under, readPlansSync(root), at);
@@ -377,7 +391,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         if (placed.length === 0) {
           decidable(root, [target.braid], gh);
         }
-        const gone = goBraid(root, target.braid, plans);
+        const gone = clickStep("release", () => goBraid(root, target.braid, plans));
         if (gone === null) {
           throw new UsageError(`Go: ${target.braid} is not held`);
         }
@@ -389,7 +403,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         throw new UsageError("Go: first is a braid number like 0310");
       }
       const t3Now = snapshot();
-      const out = releaseProgramme(root, slug, { t3: t3Now, first, gh, now: at });
+      const out = clickStep("release", () => releaseProgramme(root, slug, { t3: t3Now, first, gh, now: at }));
       await primeHolds(root);
       if (out === null) {
         throw new UsageError(`Go: programme ${slug} is not held`);
@@ -407,7 +421,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
 export function knowsHeads(root: string, braids: readonly string[], t3: T3 | undefined, verb: string): void {
   const not = t3?.status.state !== "ok" ? [] : braids.filter((b) => t3.coordinators?.has(b) !== true && t3.idleCoordinators?.has(b) !== true && !sureOf(t3, root, b));
   if (not.length > 0) {
-    throw new UsageError(`${verb}: nothing was released: ${askAgain(not)}`);
+    throw new NotNow(`${verb}: nothing was released: ${askAgain(not)}`);
   }
 }
 
@@ -417,9 +431,9 @@ export function knowsHeads(root: string, braids: readonly string[], t3: T3 | und
  */
 export function lineFirst(root: string, braids: readonly string[], gh?: GhRunner): readonly GoPlace[] {
   try {
-    return braids.length === 0 ? [] : placeForGo(root, braids, gh === undefined ? {} : { gh });
+    return braids.length === 0 ? [] : clickStep("line", () => placeForGo(root, braids, gh === undefined ? {} : { gh }));
   } catch (error) {
-    if (error instanceof Unanswered) {
+    if (error instanceof Unanswered || onClick()) {
       throw error;
     }
     return [];

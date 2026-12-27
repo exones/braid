@@ -8,12 +8,12 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { clickOn, fetchBranchAsync, lockedBranchAsync, pushBranchUnlockedAsync } from "../braids/gitbranch.js";
+import { clickAnywhere, clickOn, fetchBranchAsync, type FetchResult, lockedBranchAsync, pushBranchUnlockedAsync } from "../braids/gitbranch.js";
 import { PublicTextError } from "../braids/private-text.js";
 import { mainCheckoutOf, mainCheckoutOfAsync } from "../braids/repo.js";
 import { REQUESTS } from "../braids/requests.js";
 import { ensureStateDir, locked, LockError, lockedAsync, renameRetry } from "../braids/state.js";
-import { UsageError } from "../commands/usage-error.js";
+import { NotNow, UsageError } from "../commands/usage-error.js";
 import type { Good } from "./feed.js";
 import type { ReadSignals } from "./signals.js";
 
@@ -43,23 +43,43 @@ export interface Steps {
 /** A click as the page reads it; `unread`: a file this version can't read, kept and named in `label`. */
 export type OutgoingRow = Omit<Click, "version"> & { readonly steps: Steps; /** Its question or card is open again: it was refused, or isn't recorded a minute after the click. */ readonly back: boolean; readonly unread?: true };
 
+/** What a save's check may know beside the signals: the board as shown, and the clicks on their way. */
+export interface Shown {
+  readonly good: Good | undefined;
+  readonly going: readonly Click[];
+}
+
+/** What a move, a Hold or a Go needs of the runner (0204/C): its action may write several times, on plans' branches too. */
+export interface Several {
+  /** What it is of: a new click takes the place of one of the same thing that came back. */
+  readonly thing: (body: Click["body"]) => string;
+  /** The last word of origin on the branches it writes. */
+  readonly fetch: (click: Click, good: Good) => Promise<FetchResult>;
+  /** Whether it writes a plan's branch, which is only written where it can be pushed: then it isn't begun while origin can't be asked. */
+  readonly plan: (click: Click) => boolean;
+  /** A Hold: a click behind it waits until its agents were told, or one couldn't be, so that they hear both in order. */
+  readonly heardFirst: boolean;
+}
+
 /** One kind of click: what is checked before it is saved, and how it is done. */
 export interface ClickKind {
   /**
    * The body as it is saved, checked against what the board already knows; throws the refusal. No `git`, `gh` or `t3`. `known`: the signals
    * with the clicks that are out and the read doesn't have yet, or (`going`) also with those still on their way.
    */
-  readonly checked: (body: unknown, at: Date, known: (going: boolean) => ReadSignals | undefined) => Readonly<Record<string, unknown>>;
+  readonly checked: (body: unknown, at: Date, known: (going: boolean) => ReadSignals | undefined, shown: Shown) => Readonly<Record<string, unknown>>;
+  /** `good`: the last read, its signals with the clicks before this one. */
   readonly label: (body: Click["body"], good: Good | undefined) => string;
-  /** What it is of: clicks of one key are recorded in the order they were made. */
+  /** What it is of: clicks of one key are recorded in the order they were made (`LINE_ALL`: with those of every line). */
   readonly key: (body: Click["body"]) => string;
+  readonly several?: Several;
   readonly name: (body: Click["body"]) => string;
   /** The answer a saved click must come after: its time is later (a change of an answer); null: none. */
   readonly after?: (body: Click["body"]) => string | null;
   /** A second click while the first is on its way replaces it when nothing of it can be on the record, else is refused with these words; absent: both go, in order. */
   readonly again?: (first: Click) => string;
   /** Writes the record, with the click's id and time, and pushes it; the warning when it stayed local. A `UsageError` is the record's refusal. */
-  readonly record: (click: Click) => Promise<string | null>;
+  readonly record: (click: Click, good: Good | undefined) => Promise<string | null>;
   /** Why the click that `commit` records doesn't count, when somebody's later one was on origin before it got there; null when it does. */
   readonly beaten?: (click: Click, commit: string) => Promise<string | null>;
   /** Tells the agents that wait for it; why one that can be told still isn't, null when nothing is left to do here. `queued`: it goes in a moment by itself. */
@@ -121,6 +141,14 @@ const LOOKUP_MS = 10_000;
 const LOOK_MS = 5_000;
 /** How many finished clicks are remembered, so that one sent twice is known. */
 const DONE_KEPT = 500;
+
+/** How long a click behind a Hold waits for the Hold's texts (`Several.heardFirst`). */
+export const HEARD_MS = 30_000;
+
+/** The keys of programmes' lines start so; `LINE_ALL` is of all of them (Hold all, or a click whose programme isn't known). */
+export const LINE = "line:";
+export const LINE_ALL = `${LINE}*`;
+const clash = (a: string, b: string): boolean => a === b || (a === LINE_ALL && b.startsWith(LINE)) || (b === LINE_ALL && a.startsWith(LINE));
 
 const ID = /^c-[0-9a-f]{12}$/;
 const SENT = "It was already sent, so it can't be taken back; change the answer or bring the question back instead";
@@ -209,7 +237,19 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   let running: Promise<void> | null = null;
   let stopping = false;
 
+  /** When this board recorded a click of several writes: a read that began later has it. */
+  const recordedAt = new Map<string, number>();
+  /** The Holds whose texts went out or failed. */
+  const heard = new Set<string>();
+  const onRecord = (c: Click): Promise<{ readonly commit: string | null; readonly pushed: boolean }> => (kinds[c.action]?.several === undefined ? clickOn(root, REQUESTS, c.id) : clickAnywhere(root, c.id));
+  const fetchFor = (c: Click): Promise<FetchResult> => {
+    const good = hooks?.good();
+    const several = kinds[c.action]?.several;
+    return several === undefined || good === undefined ? fetchBranchAsync(root, REQUESTS) : several.fetch(c, good);
+  };
+
   const forget = (id: string): void => {
+    heard.delete(id);
     for (const m of [steps, due, lastError]) {
       m.delete(id);
     }
@@ -219,11 +259,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     forget(click.id);
     for (const id of [...done.keys()].slice(0, Math.max(0, done.size - DONE_KEPT))) {
       done.delete(id);
+      recordedAt.delete(id);
     }
   };
   /** Asks the record of a click whose file another board removed. */
   const settle = async (click: Click): Promise<void> => {
-    const on = await clickOn(root, REQUESTS, click.id).catch(() => null);
+    const on = await onRecord(click).catch(() => null);
     const had = done.get(click.id);
     if (on === null || had === undefined || had.sure) {
       return;
@@ -300,12 +341,15 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     return kind;
   };
   const keyOf = (click: Click): string => kinds[click.action]?.key(click.body) ?? click.id;
+  const thingOf = (kind: ClickKind | undefined, body: Click["body"]): string => kind?.several?.thing(body) ?? kind?.key(body) ?? "";
 
   const recordedIn = (good: Good | undefined, c: Click): boolean => steps.get(c.id)?.recorded === true || (good !== undefined && kinds[c.action]?.recorded((good.read ?? good).sig, c) === true);
   /** Finished clicks the read doesn't have yet. */
   const ahead = (good: Good, sure = false): Click[] => [...done.values()].filter((d) => d.at >= (good.began ?? 0) && (d.sure || !sure)).map((d) => d.click);
   const going = (action?: string): Click[] => clicks().filter((c) => c.state !== "refused" && (action === undefined || c.action === action));
-  const applied = (good: Good, list: readonly Click[]): ReadSignals => [...list].sort((a, b) => a.at.localeCompare(b.at)).reduce((s, c) => kinds[c.action]?.apply(s, c) ?? s, good.sig);
+  /** A click of several writes that this read has: laid over it again, it would hide what was changed since. */
+  const inRead = (good: Good, c: Click): boolean => kinds[c.action]?.several !== undefined && (recordedAt.get(c.id) ?? Number.POSITIVE_INFINITY) < (good.began ?? 0);
+  const applied = (good: Good, list: readonly Click[]): ReadSignals => list.filter((c) => !inRead(good, c)).sort((a, b) => a.at.localeCompare(b.at)).reduce((s, c) => kinds[c.action]?.apply(s, c) ?? s, good.sig);
   const isBack = (good: Good | undefined, c: Click): boolean => c.state === "refused" || (now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS && !recordedIn(good, c));
   /**
    * Whether something of the click is or may be on the record: whether it can no longer be removed. Its file says whether a try began and
@@ -319,11 +363,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       return "yes";
     }
     const asked = (async (): Promise<"yes" | "no" | "unknown"> => {
-      if ((await clickOn(root, REQUESTS, c.id)).commit !== null) {
+      if ((await onRecord(c)).commit !== null) {
         return "yes";
       }
-      const f = await fetchBranchAsync(root, REQUESTS);
-      if ((await clickOn(root, REQUESTS, c.id)).commit !== null) {
+      const f = await fetchFor(c);
+      if ((await onRecord(c)).commit !== null) {
         return "yes";
       }
       return f.state === "offline" && !noRemote(f.why) ? "unknown" : "no";
@@ -343,7 +387,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     if (all.some((c) => c.id === click.id)) {
       return; // sent twice at once
     }
-    const newer = all.some((c) => c.action === click.action && keyOf(c) === keyOf(click) && !seen.some((x) => x.id === c.id));
+    const newer = all.some((c) => c.action === click.action && thingOf(kinds[c.action], c.body) === thingOf(kinds[click.action], click.body) && !seen.some((x) => x.id === c.id));
     if (newer || old.some((c) => !untouched(c, all.find((x) => x.id === c.id)))) {
       throw new UsageError(MOMENT);
     }
@@ -391,8 +435,9 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     const good = hooks?.good();
     const plain = good?.read ?? good;
-    const kept = kind.checked(body, now(), (all) => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])])));
-    const same = all.filter((c) => c.action === action && keyOf(c) === kind.key(kept));
+    const known = (all: boolean): ReadSignals | undefined => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])]));
+    const kept = kind.checked(body, now(), known, { good, going: going() });
+    const same = all.filter((c) => c.action === action && thingOf(kind, c.body) === thingOf(kind, kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => c.state !== "refused") : [];
     for (const c of first) {
       const state = await begun(c);
@@ -401,12 +446,12 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       }
     }
     // After the click it changes and after the last one of the same thing, also on a clock that was set back; a name of its own.
-    const after = [kind.after?.(kept) ?? null, ...same.map((c) => c.at)].flatMap((at) => (at === null ? [] : [Date.parse(at) + 1]));
+    const after = [kind.after?.(kept) ?? null, ...same.map((c) => c.at), ...all.filter((c) => kind.several !== undefined && clash(keyOf(c), kind.key(kept))).map((c) => c.at)].flatMap((at) => (at === null ? [] : [Date.parse(at) + 1]));
     let at = Math.max(now().getTime(), ...after);
     while (all.some((c) => Date.parse(c.at) === at)) {
       at++;
     }
-    const click: Click = { version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good), tries: 0, lastTry: null, error: null, state: "waiting" };
+    const click: Click = { version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good === undefined ? good : { ...good, sig: known(true) ?? good.sig }), tries: 0, lastTry: null, error: null, state: "waiting" };
     // The new click takes the place of what came back of the same thing, and of one nothing has begun.
     const old = [...first, ...same.filter((x) => x.state === "refused")];
     try {
@@ -432,23 +477,56 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     return id;
   };
 
+  /**
+   * The writes of a move, a Hold or a Go: its action, which goes on after the steps an earlier try made. On origin's last word, and with no
+   * plan's branch begun while origin can't be asked: until then the click is only saved here.
+   */
+  const act = async (c: Click, kind: ClickKind, several: Several): Promise<"later" | "made"> => {
+    const good = hooks?.good();
+    if (good === undefined) {
+      return "later"; // what it holds or releases is read from the board's first read
+    }
+    const f = await fetchFor(c);
+    if (f.state === "offline" && !noRemote(f.why) && several.plan(c)) {
+      throw new NotNow(f.why);
+    }
+    if (stopping) {
+      return "later";
+    }
+    await kind.record(c, good.read ?? good);
+    recordedAt.set(c.id, Date.now());
+    return "made";
+  };
+
   /** One click as far as it goes now: null when it is out. Throws a refusal, or what failed. */
   const attempt = async (c: Click, firstTry: boolean): Promise<string | null | "later"> => {
     const kind = kindOf(c);
     const set = (s: Partial<Steps>): void => void steps.set(c.id, { ...(steps.get(c.id) ?? NONE), ...s });
-    let on = await clickOn(root, REQUESTS, c.id);
-    if (on.commit === null && !firstTry) {
+    const several = kind.several;
+    let on = several === undefined ? await clickOn(root, REQUESTS, c.id) : { commit: null, pushed: false };
+    if (several !== undefined) {
+      if (steps.get(c.id)?.recorded !== true) {
+        if ((await act(c, kind, several)) === "later") {
+          return "later";
+        }
+        // The page and the acting board's texts follow the record, before anyone is told.
+        hooks?.refresh();
+      }
+      on = await clickAnywhere(root, c.id);
+      // With nothing to write (it was so already) there is nothing to push.
+      on = { ...on, pushed: on.pushed || on.commit === null };
+    } else if (on.commit === null && !firstTry) {
       // A push cut off before this board, or the one before it, knew: only origin can say.
       await fetchBranchAsync(root, REQUESTS);
       on = await clickOn(root, REQUESTS, c.id);
     }
-    set({ recorded: on.commit !== null, pushed: on.pushed });
+    set({ recorded: several !== undefined || on.commit !== null, pushed: on.pushed });
     if (stopping) {
       return "later";
     }
     let failed: string | null = null;
-    if (on.commit === null) {
-      const warning = await kind.record(c);
+    if (several === undefined && on.commit === null) {
+      const warning = await kind.record(c, undefined);
       on = await clickOn(root, REQUESTS, c.id);
       if (!on.pushed && warning !== null && !noRemote(warning)) {
         failed = reason(warning);
@@ -460,7 +538,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       const pushed = w.pushed || (w.warning !== null && noRemote(w.warning));
       failed = pushed ? null : reason(w.warning ?? "the push failed");
       set({ pushed });
-      on = await clickOn(root, REQUESTS, c.id);
+      on = await onRecord(c);
     }
     // A click that waited here for origin was put behind what others had recorded there meanwhile, which can be a later answer. The commit
     // says so whoever pushed it, also after a restart.
@@ -473,16 +551,24 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     const untold = await kind.tell(c, hooks?.good());
     set({ told: untold === null });
+    if (untold !== "queued") {
+      heard.add(c.id);
+    }
     return failed ?? (untold === "queued" ? "later" : untold);
   };
 
   /** Whether an error is the record's word, not a fault: the click comes back and isn't tried again. */
-  const refuses = async (error: unknown): Promise<boolean> => {
+  const refuses = async (error: unknown, c: Click): Promise<boolean> => {
     if (error instanceof PublicTextError) {
       return true;
     }
-    if (!(error instanceof UsageError)) {
+    if (!(error instanceof UsageError) || error instanceof NotNow) {
       return false;
+    }
+    if (kinds[c.action]?.several !== undefined) {
+      // What an old copy of the line or of the record says isn't the last word.
+      const f = await fetchFor(c);
+      return !/ \(as of the last fetch: /.test(error.message) && (f.state !== "offline" || noRemote(f.why));
     }
     // "No such request" from an old copy of the record says nothing: it may be on origin.
     if (/: no request /.test(error.message)) {
@@ -519,10 +605,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       }
       why = out;
     } catch (error) {
-      refused = await refuses(error);
+      refused = await refuses(error, c);
       why = words(error).replace(/^(?:Answer|Snooze): /, "").replace(/; nothing changed$/, "");
       // The write can have failed after its commit: only the record says whether nothing of the click is on it.
-      const on = await clickOn(root, REQUESTS, c.id).catch(() => null);
+      // Of a click of several writes some may be made; it is recorded once its action came through.
+      const on = kinds[c.action]?.several === undefined ? await clickOn(root, REQUESTS, c.id).catch(() => null) : { commit: null, pushed: steps.get(c.id)?.pushed ?? false };
       if (on === null) {
         steps.delete(c.id);
       } else {
@@ -553,9 +640,11 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   /** The clicks that may be tried, in the order they were made: one of the same request or programme as an earlier one waits until that is recorded, and no longer: offline, both are on this computer's record. */
   const open = (): Click[] => {
     const seen = new Set<string>();
+    /** A Hold on the record whose agents hear of it in a moment. */
+    const unheard = (c: Click): boolean => kinds[c.action]?.several?.heardFirst === true && !heard.has(c.id) && Date.now() - (recordedAt.get(c.id) ?? 0) < HEARD_MS;
     return clicks().filter((c) => {
-      const free = c.state !== "refused" && !seen.has(keyOf(c));
-      if (c.state !== "refused" && steps.get(c.id)?.recorded !== true) {
+      const free = c.state !== "refused" && ![...seen].some((k) => clash(k, keyOf(c)));
+      if (c.state !== "refused" && (steps.get(c.id)?.recorded !== true || unheard(c))) {
         seen.add(keyOf(c));
       }
       return free;
@@ -658,7 +747,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     },
     takeBack: async (id) => {
       // One that left before the press is gone from the list: the record says whether it was sent.
-      if (!clicks().some((c) => c.id === id) && (done.get(id)?.sure === true || (await clickOn(root, REQUESTS, id).catch(() => null))?.commit != null)) {
+      if (!clicks().some((c) => c.id === id) && (done.get(id)?.sure === true || (await clickAnywhere(root, id).catch(() => null))?.commit != null)) {
         throw new UsageError(SENT);
       }
       const was = found(id);
@@ -678,7 +767,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       });
       hooks?.changed();
       if (!taken) {
-        const sent = (await clickOn(root, REQUESTS, id)).commit !== null;
+        const sent = (await onRecord(was)).commit !== null;
         throw new UsageError(sent ? SENT : "This click is no longer on the outgoing list");
       }
     },
