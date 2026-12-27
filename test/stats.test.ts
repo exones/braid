@@ -2,7 +2,7 @@ import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
@@ -20,7 +20,7 @@ const stats = (await load("../../dist/trace/stats.js")) as {
 const { statsCommand } = (await load("../../dist/commands/stats.js")) as { statsCommand(args: string[], deps?: object): { stdout: string; stderr: string; code: number } };
 const { metricsView } = (await load("../../dist/board/metrics.js")) as { metricsView(programme: string | null, days: number, home: string, now: Date): Record<string, any> };
 const route = (await load("../../dist/board/route.js")) as { parseHash(h: string): { id: string | null }; metricsRoute(h: string): { programme: string | null; days: number } | null; metricsHash(p: string | null, d: number): string };
-const tie = (await load("../../dist/trace/record.js")) as { tieProgrammes(db: DatabaseSync, root: string): number };
+const tie = (await load("../../dist/trace/tie.js")) as { tieProgrammes(db: DatabaseSync, root: string): number };
 const board = (await load("../../dist/commands/board.js")) as {
   demoSources(): unknown;
   startBoardWith(served: unknown, web: string, refreshMs?: number): Promise<{ url: string; close(): Promise<void> }>;
@@ -86,16 +86,16 @@ test("a database with two price rows sums calls on both sides of the date, and a
     { id: "2", at: "2026-12-04", model: "claude-opus-5-5", thread: "t-w1", input: 300, output: 30 },
     { id: "3", at: "2026-12-04", model: "mystery-1", thread: "t-w1", input: 100 },
     { id: "4", at: "2026-12-04", model: "claude-opus-5-5", thread: "t-w1" }, // no tokens: counts as a call, not as unpriced
-  ], [{ model: "claude-opus-*", since: "2026-12-03", input: 3, cache_read: 0.3, cache_write_5m: 3.75, cache_write_1h: 6, output: 15, reasoning: 0 }]);
+  ], [{ model: "claude-opus-5-5", since: "2026-12-03", input: 3, cache_read: 0.3, cache_write_5m: 3.75, cache_write_1h: 6, output: 15, reasoning: 0 }]);
   try {
     const s = stats.computeStats(f.db, "model", q);
     const opus = s.rows.find((r) => r.key === "claude-opus-5-5");
-    // Seed (opus 5/3 input, output 5x): 300*5/3 + 30*25/3 = 500 + 250 = 750 on 12-01. From 12-03 the new row: 300*3 + 30*15 = 1350.
-    assert.ok(Math.abs((opus?.effective ?? 0) - 2100) < 1e-6, String(opus?.effective));
+    // Seed (Opus 5.5: input 2, output 10): 300*2 + 30*10 = 900 on 12-01. From 12-03 the new row: 300*3 + 30*15 = 1350.
+    assert.ok(Math.abs((opus?.effective ?? 0) - 2250) < 1e-6, String(opus?.effective));
     assert.equal(opus?.calls, 3);
     assert.deepEqual(s.unpriced, [{ model: "mystery-1", calls: 1 }]);
     // The unpriced call is counted at the default (input 1): 100.
-    assert.ok(Math.abs(s.effective - 2200) < 1e-6);
+    assert.ok(Math.abs(s.effective - 2350) < 1e-6);
     assert.ok(SEED_PRICES.length >= 4);
   } finally {
     f.db.close();
@@ -286,6 +286,8 @@ test("trace collect ties an inferred thread to the programme whose plan lists it
     git("switch", "-q", "main");
     const f = fixture("tie", []);
     f.db.prepare("INSERT INTO threads (thread, braid, strand, role, tied, title) VALUES ('claude:1', '0007', 'A', 'worker', 'inferred', 'x'), ('claude:2', '0008', NULL, 'worker', 'inferred', 'y'), ('claude:3', NULL, NULL, 'pm', 'inferred', 'PM prog-z')").run();
+    // A programme comes only from the thread's own project (0201/A).
+    f.db.prepare("UPDATE threads SET project = ? WHERE thread LIKE 'claude:%'").run(basename(root));
     assert.equal(tie.tieProgrammes(f.db, root), 2);
     const rows = f.db.prepare("SELECT thread, programme FROM threads WHERE thread LIKE 'claude:%' ORDER BY thread").all();
     assert.deepEqual(rows.map((r) => ({ ...r })), [{ thread: "claude:1", programme: "prog-z" }, { thread: "claude:2", programme: null }, { thread: "claude:3", programme: "prog-z" }]);
@@ -322,6 +324,7 @@ test("trace collect ties PM threads to their programme by thread id, hand-off, s
     ins.run("claude:s2", "", "pm", "🧭 agento pm: prog pm"); // title only, spaces for the hyphen
     ins.run("claude:s3", "", "pm", "🧭 other pm: acme delivery"); // another programme's PM thread
     ins.run("claude:s4", "", "worker", "prog-pm worker"); // not a PM thread: title never ties it
+    f.db.prepare("UPDATE threads SET project = ? WHERE project IS NULL").run(basename(root));
     assert.equal(tie.tieProgrammes(f.db, root), 5);
     const rows = f.db.prepare("SELECT thread, programme FROM threads WHERE thread LIKE 't3:%-aaaa-%' OR thread LIKE 'claude:s%' ORDER BY rowid").all();
     assert.deepEqual(rows.map((r) => r.programme), ["prog-pm", "prog-pm", "prog-pm", "prog-pm", "prog-pm", null, null]);

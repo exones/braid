@@ -22,7 +22,7 @@ const stats = (await load("../../dist/trace/stats.js")) as {
 };
 const items = (await load("../../dist/trace/metrics-items.js")) as { mergedStrandSpend(ctx: object, merged: object[]): { spent: { item: { id: string }; effective: number }[]; without: string[] } };
 const { pushTo } = (await load("../../dist/trace/group.js")) as { pushTo<K, V>(m: Map<K, V[]>, k: K, v: V): V[] };
-const cal = (await load("../../dist/trace/calibrate.js")) as { calibrateAll(db: DatabaseSync): object[]; calibrateAllKept(db: DatabaseSync): object[] };
+const cal = (await load("../../dist/trace/calibrate.js")) as { weeklyAllowance(db: DatabaseSync): { stretches: object[] } | null; weeklyAllowanceKept(db: DatabaseSync): object | null };
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
 const metrics = (await load("../../dist/board/metrics.js")) as { warmMetrics(home: string, now: Date): void; kept<T>(key: string, fresh: boolean, compute: () => T, now?: number): T; metricsView(p: string | null, d: number, home: string, now: Date, o?: object): Record<string, any> };
 const git = (await load("../../dist/braids/gitio.js")) as { gitAsync(root: string, args: string[]): Promise<{ status: number | null }>; MAX_GIT_AT_ONCE: number; gitInFlight(): number };
@@ -133,18 +133,18 @@ function limitsFixture(name: string): { db: DatabaseSync; path: string } {
   return { db, path };
 }
 
-test("calibrateAllKept is calibrateAll until the database file changes, and then it is read again", async () => {
+test("weeklyAllowanceKept is weeklyAllowance until the database file changes, and then it is read again", async () => {
   const f = limitsFixture("kept");
-  const first = cal.calibrateAllKept(f.db);
-  assert.deepEqual(first, cal.calibrateAll(f.db));
-  assert.ok(first.length > 0);
-  assert.equal(cal.calibrateAllKept(f.db), first, "the same object while nothing was written");
-  // A new snapshot is a write: the next call reads again and gives what calibrateAll gives now.
+  const first = cal.weeklyAllowanceKept(f.db);
+  assert.deepEqual(first, cal.weeklyAllowance(f.db));
+  assert.ok((cal.weeklyAllowance(f.db)?.stretches.length ?? 0) > 0);
+  assert.equal(cal.weeklyAllowanceKept(f.db), first, "the same object while nothing was written");
+  // A new snapshot is a write: the next call reads again and gives what weeklyAllowance gives now.
   await new Promise((r) => setTimeout(r, 30));
   f.db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', 31, ?)").run(Date.parse("2026-12-04T00:00:00Z"), Date.parse("2026-12-07T00:00:00Z"));
-  const after = cal.calibrateAllKept(f.db);
+  const after = cal.weeklyAllowanceKept(f.db);
   assert.notEqual(after, first);
-  assert.deepEqual(after, cal.calibrateAll(f.db));
+  assert.deepEqual(after, cal.weeklyAllowance(f.db));
   assert.notDeepEqual(after, first, "it can fail: the old answer is not the new one");
   f.db.close();
 });
@@ -226,7 +226,7 @@ test("the strands merged are priced from the calls of their braids only, to the 
   thread.run("w1", "prog-a", "0001", "A", "worker", "w1");
   thread.run("r1", "prog-a", "0001", "A", "reviewer", "r1");
   thread.run("w2", "prog-a", "0001", "B", "worker", "w2");
-  thread.run("c2", "prog-b", "0002", null, "coordinator", "c2");
+  thread.run("c2", "prog-b", "0002", null, "worker", "c2");
   thread.run("w3", "prog-a", "0003", "A", "worker", "w3");
   thread.run("pm", "prog-a", null, null, "pm", "pm");
   const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, model, at, input, cache_read, output, context) VALUES (?, 'claude', 'call', ?, ?, 'claude-sonnet-5-5', ?, ?, 1000, 100, 0)");

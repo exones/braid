@@ -4,13 +4,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { once } from "node:events";
 import { after, test } from "node:test";
+import { Worker } from "node:worker_threads";
 import { load } from "./support/start-fixtures.ts";
 
 // Messages between agent threads (0132/D): from T3 messages that carry a sending thread and from braid requests; the kind is a
 // label set from the message's shape, the text is never stored, a request and the T3 message that carries it are one row, and
 // the woken cost is the receiver's calls from the message until its run ends. Real T3 is never read: the database is a fixture.
-const { classify, collectMessages } = (await load("../../dist/trace/messages.js")) as {
+const { handleOf } = (await load("../../dist/braids/words.js")) as { handleOf: (q: { code: string; words?: string }) => string };
+const { carriersOf, classify, collectMessages } = (await load("../../dist/trace/messages.js")) as {
+  carriersOf: (t3: DatabaseSync, requests: readonly object[]) => Map<string, object>;
   classify: (text: string) => string;
   collectMessages: (db: DatabaseSync, config: object, opts: object) => { status: string; reason?: string; t3: number; requests: number; carried: number };
 };
@@ -243,4 +247,181 @@ test("a message's project is its sender's thread's, else its receiver's, and an 
   f.db.exec(`INSERT INTO messages (id, at, sender_thread, receiver_thread, channel, kind, length) VALUES (7, ${ms(30)}, 'mcp:coord1', 'mcp:pm1', 't3', 'ask', 3)`);
   collect(f);
   assert.equal(all(f.db, "SELECT project FROM messages WHERE id = 7")[0]?.project, "braid");
+});
+
+const { claimsOf, threadsOf } = (await load("../../dist/trace/claims.js")) as {
+  claimsOf: (db: DatabaseSync, q: object, threads: object) => { byMessage: Map<number, { calls: number }> };
+  threadsOf: (db: DatabaseSync) => object;
+};
+const receiverMeta = (db: DatabaseSync) => (db.prepare("SELECT value FROM meta WHERE key = 'receiver_sessions'").get() as { value: string } | undefined)?.value;
+const costsOf = (db: DatabaseSync) => all(db, "SELECT receiver_thread, run_end, woken_calls, woken_input, woken_cache_read, woken_cache_write_5m, woken_cache_write_1h, woken_output, woken_reasoning FROM messages ORDER BY at, id");
+
+test("every row's cost stays a full costing's: a run still open, one that ends later, and one that gets late calls", () => {
+  const f = fixture();
+  f.say("m1", "mcp:coord1", "r1", 10, TEXTS.answer, "pm1");
+  f.run("r1", 20);
+  f.say("m2", "mcp:coord1", "r2", 30, TEXTS.answer, "pm1");
+  f.run("r2", null);
+  f.say("m3", "mcp:worker1", "r3", 12, TEXTS.holdGo, "coord1");
+  f.run("r3", 40);
+  f.call.run("c1", "mcp:coord1", ms(12), 10, 100, 5, 0, 20);
+  f.call.run("w1", "mcp:worker1", ms(31), 3, 30, 0, 0, 4);
+  collect(f);
+  // r2 ends; calls of r1 and r3 arrive late, at the edges of their spans.
+  f.t3.prepare("UPDATE orchestration_v2_projection_runs SET completed_at = ? WHERE run_id = 'r2'").run(at(35));
+  f.call.run("c2", "mcp:coord1", ms(10), 1, 0, 0, 0, 1);
+  f.call.run("c3", "mcp:coord1", ms(20) + 5_000, 2, 0, 0, 0, 2);
+  f.call.run("c4", "mcp:coord1", ms(20) + 5_001, 100, 0, 0, 0, 100);
+  f.call.run("c5", "mcp:coord1", ms(33), 7, 0, 0, 0, 7);
+  f.call.run("w2", "mcp:worker1", ms(12) - 1, 50, 0, 0, 0, 50);
+  collect(f);
+  const full = (thread: string, from: number, to: number) => f.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(input), 0) AS input, COALESCE(SUM(output), 0) AS output FROM calls WHERE thread = ? AND at >= ? AND at <= ?").get(thread, ms(from), ms(to) + 5_000) as { n: number; input: number; output: number };
+  const want = [full("mcp:coord1", 10, 20), full("mcp:worker1", 12, 40), full("mcp:coord1", 30, 35)];
+  assert.deepEqual(costsOf(f.db).map((r) => ({ n: r.woken_calls, input: r.woken_input, output: r.woken_output })), want.map((w) => ({ ...w })));
+  assert.deepEqual(want.map((w) => w.n), [3, 1, 1], "the check compares calls");
+});
+
+test("a damaged receiver_sessions entry doesn't stop a collect and is written anew", () => {
+  const f = fixture();
+  f.say("m1", "mcp:coord1", "r1", 10, TEXTS.answer, "pm1");
+  f.run("r1", 20);
+  f.call.run("c1", "mcp:coord1", ms(12), 1, 0, 0, 0, 1);
+  collect(f);
+  const good = receiverMeta(f.db);
+  for (const bad of ["null", '"text"', "[1]", '{"mcp:coord1":5}', "not json"]) {
+    f.db.prepare("UPDATE meta SET value = ? WHERE key = 'receiver_sessions'").run(bad);
+    assert.equal(collect(f).status, "ok", bad);
+    assert.equal(receiverMeta(f.db), good, bad);
+  }
+});
+
+test("a message to one T3 thread claims no call of another that a row lists with it", () => {
+  const f = fixture();
+  f.t3.exec("CREATE TABLE orchestration_v2_projection_provider_threads (provider_thread_id TEXT, thread_id TEXT, payload_json TEXT)");
+  for (const [thread, session] of [["mcp:rev-a", "sess-a"], ["mcp:rev-b", "sess-b"]] as const) {
+    f.t3.prepare("INSERT INTO orchestration_v2_projection_provider_threads VALUES (?, ?, ?)").run(`p-${session}`, thread, JSON.stringify({ nativeThreadRef: { nativeId: session } }));
+  }
+  // Two reviewers of the same title: the collectors added the second's session to the first's row.
+  const row = f.db.prepare("INSERT INTO threads (thread, sessions, role, tied, first_seen, last_seen) VALUES (?, ?, 'reviewer', 'launch', 0, 0)");
+  row.run("mcp:rev-a", "sess-a,sess-b");
+  row.run("mcp:rev-b", "sess-b");
+  f.say("m1", "mcp:rev-a", "r1", 10, TEXTS.answer, "pm1");
+  f.run("r1", 40);
+  f.say("m2", "mcp:rev-b", "r2", 11, TEXTS.answer, "pm1");
+  f.run("r2", 20);
+  const call = f.db.prepare("INSERT INTO calls (id, source, granularity, session, thread, model, at, input, output) VALUES (?, 'claude', 'call', ?, ?, 'claude-opus-5-5', ?, 1, 1)");
+  call.run("a1", "sess-a", "mcp:rev-a", ms(15));
+  call.run("b1", "sess-b", "mcp:rev-a", ms(16));
+  call.run("b2", "sess-b", "mcp:rev-b", ms(30)); // after rev-b's run: nobody's message to rev-b covers it
+  collect(f);
+  const claims = claimsOf(f.db, { since: new Date(ms(0)), until: new Date(ms(60)) }, threadsOf(f.db));
+  const ids = all(f.db, "SELECT id, receiver_thread FROM messages ORDER BY at");
+  assert.deepEqual(ids.map((m) => claims.byMessage.get(m.id as number)?.calls ?? 0), [1, 1], "rev-a's message claims its own call only, rev-b's claims b1");
+});
+
+test("an event written during a collect is stored", async () => {
+  const f = fixture();
+  const path = f.db.location() as string;
+  // Enough messages over enough calls that costing them under the write lock takes several seconds.
+  f.db.exec("BEGIN");
+  f.t3.exec("BEGIN");
+  for (let i = 0; i < 5000; i++) {
+    f.call.run(`c${i}`, "mcp:coord1", ms(1) + i, 1, 1, 1, 1, 1);
+  }
+  for (let i = 0; i < 4000; i++) {
+    f.say(`m${i}`, "mcp:coord1", `r${i}`, 1, TEXTS.answer, "pm1");
+    f.run(`r${i}`, 20);
+  }
+  f.db.exec("COMMIT");
+  f.t3.exec("COMMIT");
+  // A writer beside the collect, giving up after 1 s.
+  const stop = new Int32Array(new SharedArrayBuffer(4));
+  const writer = new Worker(
+    `const { DatabaseSync } = require("node:sqlite");
+     const { parentPort, workerData } = require("node:worker_threads");
+     const db = new DatabaseSync(workerData.path, { timeout: 1000 });
+     let written = 0; let refused = 0;
+     parentPort.postMessage("ready");
+     while (Atomics.load(workerData.stop, 0) === 0) {
+       try { db.prepare("INSERT INTO events (at, kind) VALUES (?, 'mark:beside')").run(Date.now()); written++; } catch { refused++; }
+       Atomics.wait(workerData.stop, 0, 0, 20);
+     }
+     db.close();
+     parentPort.postMessage({ written, refused });`,
+    { eval: true, workerData: { path, stop } },
+  );
+  await once(writer, "message");
+  collect(f);
+  const done = once(writer, "message");
+  Atomics.store(stop, 0, 1);
+  const [result] = (await done) as [{ written: number; refused: number }];
+  assert.equal(result.refused, 0);
+  assert.ok(result.written > 0);
+});
+
+test("the one pass finds the carriers one LIKE search per request and name found", () => {
+  const f = fixture();
+  const request = (code: string, words: string, min: number) => ({ code, words, at: at(min) });
+  const requests = [request("q-7f3k", "yellow bear", 10), request("q-50%x", "red_fox", 10), request("q-o'b1", 'say "hi"', 10), request("q-late", "Éclair", 10), request("q-many", "blue owl", 10), request("q-many", "blue owl", 15)];
+  const say = (id: string, min: number, text: string) => f.say(id, "mcp:pm1", null, min, text, null);
+  say("early", 8, "yellow bear, before the range"); // more than 1 minute before the request
+  say("edge", 9, "yellow bear, 1 minute before");
+  say("case", 11, "YELLOW BEAR and Q-7F3K");
+  say("percent", 12, "see q-50%x");
+  say("percent-no", 12, "see q-50 and x"); // `%` is a letter here, not a wildcard
+  say("under", 12, "red_fox");
+  say("under-no", 12, "redxfox"); // nor is `_`
+  say("quote", 13, "q-o'b1");
+  say("double", 13, 'say "hi"'); // escaped in the raw JSON, so the name with a quote is not found
+  say("accent", 14, "éclair"); // only ASCII letters ignore their case
+  say("accent-same", 14, "Éclair");
+  // Six for one name, inserted out of time order: the sixth by time is not among the first five.
+  for (const min of [26, 21, 25, 22, 24, 23]) {
+    say(`owl${min}`, min, "blue owl");
+  }
+  // A message that can't be read counts towards the five.
+  f.t3.prepare("INSERT INTO orchestration_v2_projection_messages VALUES ('bad', 'mcp:pm1', NULL, 'user', ?, 'q-late{')").run(at(30));
+  const like = f.t3.prepare("SELECT message_id AS id, payload_json AS p FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND payload_json LIKE ? ESCAPE '\\' ORDER BY created_at LIMIT 5");
+  const expected = new Set<string>();
+  for (const q of requests) {
+    for (const name of [q.code, handleOf(q), q.words]) {
+      for (const r of like.all(new Date(Date.parse(q.at) - 60_000).toISOString(), `%${name.replace(/[\\%_]/g, "\\$&")}%`) as { id: string }[]) {
+        expected.add(r.id);
+      }
+    }
+  }
+  expected.delete("bad");
+  const found = [...carriersOf(f.t3, requests).keys()];
+  assert.deepEqual([...found].sort(), [...expected].sort());
+  assert.deepEqual([...found].sort(), ["accent-same", "case", "edge", "owl21", "owl22", "owl23", "owl24", "owl25", "percent", "quote", "under"]);
+  assert.equal(carriersOf(f.t3, []).size, 0);
+});
+
+test("many large messages are never all in memory", async () => {
+  const f = fixture();
+  const large = "x".repeat(1024 * 1024);
+  f.t3.exec("BEGIN");
+  for (let i = 0; i < 120; i++) {
+    f.say(`none${i}`, "mcp:pm1", null, 1, large, null); // names no request
+    f.say(`sent${i}`, "mcp:pm1", null, 2, large, "coord1"); // between agents: a label and a length are kept
+  }
+  f.t3.exec("COMMIT");
+  // 240 MB of text in a process that may hold 96 MB: reading all rows at once, or keeping the texts, runs out of memory.
+  const worker = new Worker(
+    `const { workerData: d, parentPort } = require("node:worker_threads");
+     const { DatabaseSync } = require("node:sqlite");
+     import(d.messages).then(({ collectMessages }) => {
+       const db = new DatabaseSync(d.trace);
+       const r = collectMessages(db, d.config, { t3Path: d.t3, now: new Date(d.now), requests: d.requests });
+       db.close();
+       parentPort.postMessage(r);
+     });`,
+    {
+      eval: true,
+      resourceLimits: { maxOldGenerationSizeMb: 96 },
+      workerData: { messages: new URL("../dist/trace/messages.js", import.meta.url).href, trace: f.db.location(), t3: f.path, config: CONFIG, now: NOW.toISOString(), requests: [{ code: "q-none", id: "0132", at: at(0), thread: null, events: [], text: "" }] },
+    },
+  );
+  const [r] = (await once(worker, "message")) as [{ status: string; t3: number }];
+  assert.deepEqual([r.status, r.t3], ["ok", 120]);
 });

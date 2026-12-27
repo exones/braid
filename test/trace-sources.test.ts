@@ -274,3 +274,26 @@ test("privacy and counts: Codex and T3 store no path or user name, a skip reason
   bad.close();
   assert.deepEqual(holding(p.db, p.base), ["meta.value"]);
 });
+
+test("T3: turns go to the latest seen of the launched rows with their title, and a session stays with the row that got it", async () => {
+  const p = place();
+  const db = t3db(p.t3);
+  t3turn(db, { id: "turn-1", driver: "cursor", native: "agent-1", app: "thread:app-1", title: "Review it", minutesAgo: 30, total: { input: 10, cached: 0, out: 1 } });
+  // A later turn of another T3 thread that shares the session, with no title to match: the row that took the session gets it.
+  t3turn(db, { id: "turn-2", driver: "codex", native: "agent-1", app: "thread:app-2", title: "Untitled", minutesAgo: 10, total: { input: 20, cached: 0, out: 2 } });
+  db.close();
+  await traceCommand(["on"], { ...deps(p), now: ON_AT });
+  const trace = new DatabaseSync(p.db);
+  const row = trace.prepare("INSERT INTO threads (thread, sessions, role, tied, title, first_seen, last_seen) VALUES (?, '', 'reviewer', 'launch', 'Review it', 0, ?)");
+  row.run("mcp:older", 1);
+  row.run("mcp:newer", 2);
+  trace.close();
+  await traceCommand(["collect"], deps(p));
+  assert.deepEqual(
+    query(p.db, "SELECT id, thread FROM calls ORDER BY id").map((r) => ({ ...r })),
+    [
+      { id: "t3:turn-1", thread: "mcp:newer" },
+      { id: "t3:turn-2", thread: "mcp:newer" },
+    ],
+  );
+});

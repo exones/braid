@@ -2,9 +2,10 @@
 // trace database. With tracing off the page says how to turn it on. The filters and the open view live in the address (`#/metrics?...`).
 import { useEffect, useMemo, useState } from "react";
 import { metricsHash, metricsRoute, type MetricsRoute } from "../../src/board/route.ts";
+import { remoteNote } from "../../src/trace/remote-note.ts";
 import { useMetrics, type MetricsPageView, type Tick } from "./api.ts";
 import { Braids } from "./MetricsBraids.tsx";
-import { Legend, axisLabel, fmt, niceTicks, roleColour, useTip } from "./MetricsKit.tsx";
+import { ItemNotes, Legend, axisLabel, fmt, niceTicks, roleColour, useTip } from "./MetricsKit.tsx";
 import { ControlTab } from "./MetricsControl.tsx";
 import { TraceTab } from "./MetricsTrace.tsx";
 
@@ -90,10 +91,43 @@ function Tiles({ view }: { view: MetricsPageView }) {
           <div className="l">{t.label}</div>
           <div className="v">{t.value}</div>
           <div className="d">{t.detail}</div>
-          {t.was !== null && <div className="d">before: <b>{t.was}</b></div>}
+          {t.was !== null && <div className="d">before: <b>{t.was}</b>{t.wasNote !== null && <>, {t.wasNote}</>}</div>}
           {t.note !== null && <div className="d" role="note">no data: {t.note}</div>}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Usage by role for the range, the numbers of `braid stats --by role`, beside the ratio and the per-strand tiles. */
+function RoleTable({ view }: { view: MetricsPageView }) {
+  if (view.byRole.length === 0) {
+    return null;
+  }
+  const num = { textAlign: "right" as const };
+  const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
+  return (
+    <div className="scroll">
+      <table aria-label="Usage by role" style={{ maxWidth: 640 }}>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th style={num}>Usage</th>
+            <th style={num}>Share</th>
+            {view.compare !== null && <><th style={num}>Before</th><th style={num}>Share before</th></>}
+          </tr>
+        </thead>
+        <tbody>
+          {view.byRole.map((r) => (
+            <tr key={r.role} data-role={r.role}>
+              <td>{r.role}</td>
+              <td style={num}>{fmt(r.effective)}</td>
+              <td style={num}>{pct(r.share)}</td>
+              {view.compare !== null && <><td style={num}>{fmt(r.was?.effective ?? 0)}</td><td style={num}>{pct(r.was?.share ?? 0)}</td></>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -102,6 +136,8 @@ function Overview({ view }: { view: MetricsPageView }) {
   return (
     <>
       <Tiles view={view} />
+      <ItemNotes notes={view.itemNotes} />
+      <RoleTable view={view} />
       <div className="card">
         {view.roles.length === 0 ? (
           <p className="note">No calls in this range{view.programme === null ? "" : ` for ${view.programme}`}. The board collects every 5 minutes while tracing is on.</p>
@@ -112,8 +148,14 @@ function Overview({ view }: { view: MetricsPageView }) {
           </>
         )}
         <p className="note">
-          Stacked by role, per day, in effective usage: tokens weighted by each model’s price ratios (Sonnet uncached input = 1). The first tile gives the same range as a share of the Claude weekly window. Markers above the bars are your own (<code>braid trace mark "…"</code>) and pauses, resumes and holds.
+          Stacked by role, per day, in effective usage: tokens weighted by each model’s price ratios (Sonnet uncached input = 1). The first tile gives the same range in points of the Claude weekly allowance. Markers above the bars are your own (<code>braid trace mark "…"</code>) and pauses, resumes and holds.
         </p>
+        {view.untagged.of > 0 && (
+          <p role="note" className="note" data-untagged>
+            No programme: {fmt(view.untagged.effective)} of the range’s {fmt(view.untagged.of)} ({((100 * view.untagged.effective) / view.untagged.of).toFixed(1)}%){view.programme === null ? "." : `, not in ${view.programme}’s figures.`}
+          </p>
+        )}
+        {remoteNote(view.remote) !== null && <p role="note" className="note" data-remote>{remoteNote(view.remote)}.</p>}
         {view.unpriced.length > 0 && <p role="note" className="note">Unpriced, counted at the default weights: {view.unpriced.map((u) => `${u.model} (${u.calls} calls)`).join(", ")}.</p>}
       </div>
       <div className="scroll">
