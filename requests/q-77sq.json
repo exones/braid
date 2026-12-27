@@ -12,12 +12,19 @@
   "doneWhen": "pr:840",
   "pr": 840,
   "head": "7513f257f9459decadde72361b2d34da1c7baf1f",
-  "eta": null,
+  "eta": "2026-12-27T02:57:02.508Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-27T00:54:36.337Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-27T00:57:02.508Z",
+      "by": "pm",
+      "text": "2026-12-27T02:57:02.508Z",
+      "reason": "a separate live check of this PR runs first"
     }
   ]
 }
