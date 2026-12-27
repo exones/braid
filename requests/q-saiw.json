@@ -23,6 +23,19 @@
       "by": "pm",
       "text": "2026-12-27T14:14:06.750Z",
       "reason": "the Go for 0204/B comes after the quiet time on the computer, at about 15:05"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-27T14:05:29.832Z",
+      "by": "pm",
+      "text": "A. Go, as a fresh session. The quiet time is over and a place is free.",
+      "reason": "start 0204/B now, because the quiet time is over and one of three places is free, instead of waiting longer"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-27T14:05:29.833Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
