@@ -43,8 +43,8 @@ Expected size: about 5 lines in 2 files.
 
 - [x] The test holds at the present schema
   Proof: `test/pace-tick.test.ts` fails before the change with actual 5, expected 4, and passes after it.
-- [ ] The comparison takes its merged strands from `mergedInRange`
-  Proof: the diff; the existing comparison tests pass in CI.
+- [x] The comparison takes its merged strands from `mergedInRange`
+  Proof: the diff; `test/stats-compare.test.ts` passes.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says so.
 - [x] The worker gate from BRAID.md passes
