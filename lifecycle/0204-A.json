@@ -6,6 +6,20 @@
       "at": "2026-12-26T23:38:18.901Z",
       "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
       "branch": "braid/0204/A-clicks-are-saved-first-the-outgoing-list"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-27T12:49:51.354Z",
+      "head": "5e04c9365c1f24191113b0f4f28fe9bd2f19f9f5",
+      "review": "https://github.com/exones/braid/pull/843#issuecomment-8109534010",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-27T12:49:52.450Z",
+      "pr": 843,
+      "merge": "af8502f297777cd34d3beb7b9ec565cfc1adf89d",
+      "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282"
     }
   ]
 }
