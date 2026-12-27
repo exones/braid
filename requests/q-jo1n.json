@@ -30,6 +30,12 @@
       "by": "pm",
       "text": "2026-12-27T19:35:00.000Z",
       "reason": "All three places are still in use by two programmes that go first; checked again at 20:30"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-27T19:30:45.988Z",
+      "by": "coordinator",
+      "text": "fresh session started"
     }
   ]
 }
