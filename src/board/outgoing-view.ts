@@ -26,6 +26,8 @@ export interface Entry {
   readonly failing: boolean;
   /** The browser keeps it and the board may not have it. */
   readonly unsaved: boolean;
+  /** Kept for so long that the page asks before it sends it. */
+  readonly asks?: boolean;
 }
 
 /** `8 s`, `3 min`, `2 h`. */
@@ -172,6 +174,7 @@ function keptEntry(s: Send, now: number, alive: boolean, phone: boolean): Entry 
     acts: !kept ? [] : ["send", "drop"],
     failing: kept,
     unsaved: kept,
+    asks,
   };
 }
 
@@ -258,17 +261,19 @@ export function cameBack(rows: readonly TaggedOutgoing[], sends: readonly Send[]
  * Snoozed, and what came back stays.
  */
 export function afterClicks(questions: readonly TaggedQuestion[], sends: readonly Send[], came: readonly CameBack[]): readonly TaggedQuestion[] {
-  const back = new Set(came.map((c) => c.key));
+  const back = new Map(came.map((c) => [c.key, c]));
   const gone = leaving(sends);
   const snoozed = snoozing(sends);
-  if (gone.size === 0 && snoozed.size === 0) {
+  if (back.size === 0 && gone.size === 0 && snoozed.size === 0) {
     return questions;
   }
   return questions.flatMap((q) => {
     const key = sendKey(q.project, q.handle);
     const s = snoozed.get(key);
-    if (back.has(key)) {
-      return [q];
+    const returned = back.get(key);
+    if (returned !== undefined) {
+      // What came back is in view: not folded under Not active, nor under Snoozed unless it was the snooze that failed.
+      return [{ ...q, inactive: null, snoozed: returned.snooze ? q.snoozed : null }];
     }
     if (gone.has(key)) {
       return [];

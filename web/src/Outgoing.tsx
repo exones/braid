@@ -76,6 +76,18 @@ function List({ list, title, refresh, close }: { list: readonly Entry[]; title: 
   );
 }
 
+/** The mockup's note while the board doesn't answer: what is kept here, and that it goes by itself. */
+function Unsaved({ list }: { list: readonly Entry[] }) {
+  const kept = list.filter((e) => e.unsaved && e.asks !== true);
+  const first = kept[0];
+  return first === undefined ? null : (
+    <div role="status" className="fixed inset-x-3 bottom-16 z-30 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[13px] text-amber-950 shadow-lg md:left-3.5 md:right-auto md:w-96">
+      <b>The board doesn't answer.</b> {kept.length === 1 ? `Your click (${first.label}) is` : `Your ${kept.length} clicks are`} kept on this <span className="md:hidden">phone</span>
+      <span className="max-md:hidden">computer</span> and {kept.length === 1 ? "goes" : "go"} as soon as the board is back.
+    </div>
+  );
+}
+
 /** A tap that waited and was not sent, because its request was closed elsewhere meanwhile. */
 function Stopped() {
   const stopped = useWaits().filter((w) => w.state === "closed");
@@ -118,6 +130,7 @@ export function Outgoing({ rows, refresh }: { rows: readonly TaggedOutgoing[]; r
       {line !== null && (
         <>
           <div aria-hidden className="h-14 md:hidden" />
+          {!open && <Unsaved list={list} />}
           {open && <List list={list} title={line.text} refresh={refresh} close={() => setOpen(false)} />}
           <button
             type="button"

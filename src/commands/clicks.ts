@@ -162,7 +162,7 @@ export function snoozeKind(root: string, now: (body: unknown, click: ClickRef) =
     },
     label: (body, good) => {
       const of = typeof body["programme"] === "string" ? name(body) : (inSignals(good?.sig, String(body["handle"]))?.id ?? name(body));
-      return typeof body["until"] === "string" ? `Snooze of ${of} until ${untilWords(body["until"])}` : `Bring back ${of}`;
+      return typeof body["until"] === "string" ? `Snooze ${of} until ${untilWords(body["until"])}` : `Bring back ${of}`;
     },
     key: snoozeOf,
     name,

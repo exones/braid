@@ -164,6 +164,12 @@ export interface Read {
   readonly closed: ReadonlyMap<string, Closed>;
 }
 
+/** Sends the kept clicks the board doesn't list, for ten minutes after each was made; resolves once each has its reply or failed. */
+export function resendKept(rows: readonly TaggedOutgoing[]): Promise<boolean[]> {
+  const listed = new Set(rows.map((o) => o.id));
+  return Promise.all(list.filter((s) => !listed.has(s.id) && resendable(s, Date.now(), alive.has(s.id))).map((s) => deliver(s, () => undefined)));
+}
+
 /**
  * Takes a read of the board: what it has, the page drops; a request that left the list takes its note along; and the clicks the board
  * didn't confirm are sent again, for ten minutes.
@@ -183,12 +189,7 @@ export function useSettle(read: Read | null): void {
     if (read === null) {
       return;
     }
-    const listed = new Set(read.rows.map((o) => o.id));
-    for (const s of list) {
-      if (!listed.has(s.id) && resendable(s, Date.now(), alive.has(s.id))) {
-        void deliver(s, () => undefined);
-      }
-    }
+    resendKept(read.rows);
     // Once for each read that arrives, not for each change of the list.
   }, [read?.at]);
 }

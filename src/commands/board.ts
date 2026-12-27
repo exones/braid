@@ -42,6 +42,7 @@ import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { answerAsk, answerKind, listAction, savedAction, snoozeKind, withAnswers } from "./clicks.js";
 import { outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
+import { demoOutgoing } from "../board/demo-outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
@@ -89,7 +90,7 @@ import { readSettings } from "../t3/settings.js";
 import { boardSignIn, demoSignIn, type BoardSignIn } from "../t3/signin.js";
 import { statusLine, type T3Push } from "../t3/words.js";
 import { readProjects, type Project } from "../projects/list.js";
-import { notifier } from "../notify/notifier.js";
+import { notifier, type Notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
@@ -213,7 +214,7 @@ export interface Sources {
   /** The clicks saved on this computer on their way to the record (src/board/outgoing.ts); absent: the board's actions save none (the demo). */
   readonly outgoing?: Outgoing;
   /** Hands each complete snapshot to the notifier (docs/board.md, "Notifications"); returns at once. Absent: no pushes (the demo). */
-  readonly notify?: (board: BoardData) => void;
+  readonly notify?: ((board: BoardData) => void) & { readonly outgoing?: Notifier["outgoing"] };
   /** Hands each complete snapshot to the board's limits pause (docs/board.md, "Provider limits"); returns at once. Absent: the board pauses nothing (`--no-pause`, the demo, tests). */
   readonly act?: (good: Good) => void;
 }
@@ -930,7 +931,7 @@ export function limitsLine(mode: "demo" | "off" | "on"): string {
   return "Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
 }
 
-export function boardNotifier(root: string): (board: BoardData) => void {
+export function boardNotifier(root: string): NonNullable<Sources["notify"]> {
   try {
     return notifier({ file: join(mainCheckout(root), ".braid", "notified.json") });
   } catch {
@@ -949,7 +950,11 @@ const demoAction: Action = async () => {
 };
 
 export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode = "on"): Sources {
+  const list = demoOutgoing();
+  /** The list's own buttons work on the demo's list. */
+  const listed: Readonly<Record<string, (id: string) => Promise<void>>> = { "outgoing-retry": list.retry, "outgoing-take-back": list.takeBack, "outgoing-close": list.close };
   return {
+    outgoing: list,
     ...(notReady ? { readiness: () => demoProblems() } : {}),
     repo: "demo",
     sample: true,
@@ -965,7 +970,15 @@ export function demoSources(t3Down = false, notReady = false, paceMode: PaceMode
     inbox: () => demoInbox(),
     project: () => ".",
     // A demo board accepts every action and fakes the result; nothing is written.
-    action: () => demoAction,
+    action: (name) => {
+      const own = listed[name];
+      return own === undefined
+        ? demoAction
+        : async (body) => {
+            await own(String((body as { id?: unknown }).id));
+            return { ok: true, demo: true };
+          };
+    },
   };
 }
 
@@ -1374,7 +1387,14 @@ export function startBoardWith(
       if (m.src.live !== undefined) {
         entry.unsubscribe = m.src.live.subscribe(() => void entry.feed.refresh());
       }
-      m.src.outgoing?.start({ changed: push, refresh: () => void entry.feed.refresh(), good: () => entry.feed.good() });
+      m.src.outgoing?.start({
+        changed: () => {
+          pushOutgoing(entry);
+          push();
+        },
+        refresh: () => void entry.feed.refresh(),
+        good: () => entry.feed.good(),
+      });
       next.set(m.name, entry);
     }
     for (const [name, entry] of feeds) {
@@ -1384,12 +1404,22 @@ export function startBoardWith(
     }
     feeds = next;
   };
+  /** The push for clicks on their way for ten minutes (0204/B), and its removal once they are out; a refused one isn't on its way. */
+  const pushOutgoing = (entry: Entry): void => {
+    const { outgoing: list, notify } = entry.feed.src;
+    if (list === undefined || notify?.outgoing === undefined) {
+      return;
+    }
+    const at = list.rows(entry.feed.good()).filter((o) => o.state !== "refused" && o.unread !== true).map((o) => o.at);
+    notify.outgoing(entry.feed.src.repo, at);
+  };
   const refreshAll = (): void => {
     sharedPace.clear();
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
     sync();
     for (const entry of feeds.values()) {
+      pushOutgoing(entry);
       void entry.feed.refresh();
     }
   };
@@ -1765,7 +1795,7 @@ export interface Runners {
   /** The project list, read at the start and again at each refresh; `readProjects()` unless given. */
   readonly projects?: () => readonly Project[];
   /** A project's notifier, given its main checkout; `boardNotifier` unless given. */
-  readonly notifier?: (root: string) => (board: BoardData) => void;
+  readonly notifier?: (root: string) => NonNullable<Sources["notify"]>;
   /** This board's acting leases (0074/B); `actingBoard` in `~/.braid/acting` unless given. */
   readonly acting?: ActingBoard;
   /** The board's T3 sign-in; null for none. Unless given, a real run reads the OS secret store, and a run with an injected `t3` (tests) has none. */
@@ -1998,7 +2028,11 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
     // Two listed projects with the same repository name would send pushes that read the same: those name their project instead.
     const withNotify = (p: Project, own: Sources): Sources => {
       const inner = notifierOf(p.path);
-      return { ...own, notify: (board) => inner(listedNow.filter((q) => repoOf(q) === board.repo).length > 1 ? { ...board, repo: p.name } : board) };
+      const shared = (repo: string): string => (listedNow.filter((q) => repoOf(q) === repo).length > 1 ? p.name : repo);
+      const notify = Object.assign((board: BoardData) => inner({ ...board, repo: shared(board.repo) }), {
+        outgoing: (repo: string, at: readonly string[]) => inner.outgoing?.(shared(repo), at),
+      });
+      return { ...own, notify };
     };
     const membersOf = (projects: readonly Project[], first = false): Member[] => {
       const next = new Map<string, Member>();

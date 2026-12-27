@@ -77,9 +77,19 @@ export interface NotifierOptions {
   readonly timeoutMs?: number;
 }
 
+/** How long something may be on its way out before the phone hears of it (the user, 2026-12-26). */
+export const OUTGOING_PUSH_MS = 10 * 60_000;
+/** The key of the outgoing push in `notified.json`: one per spell, until the list is empty. */
+const OUTGOING_KEY = "outgoing";
+
 export interface Notifier {
   /** Hands a snapshot to the notifier; returns at once, the sends run on their own. */
   (board: BoardData): void;
+  /**
+   * The clicks on their way out, by the time each was made (0204/B). Ten minutes after the oldest it pushes the project and how many, never
+   * a text; one push until the list is empty, which takes it off the phone.
+   */
+  outgoing(repo: string, at: readonly string[], now?: number): void;
   /** Resolves when every send started so far has settled (tests). */
   idle(): Promise<void>;
 }
@@ -102,7 +112,7 @@ export function notifier(opts: NotifierOptions): Notifier {
    * a need: kept until it is a week old).
    */
   const kept = (key: string, value: string, keys: Readonly<Record<string, string>>): boolean =>
-    current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value);
+    key === OUTGOING_KEY || current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value);
 
   /** Re-reads the file before writing, so a second board on the same repository loses nothing. */
   const update = (add: Readonly<Record<string, string>>): void => {
@@ -116,7 +126,7 @@ export function notifier(opts: NotifierOptions): Notifier {
     }
   };
 
-  const start = (cfg: NotifyConfig, push: Push): void => {
+  const start = (cfg: NotifyConfig, push: Pick<Push, "key" | "item" | "kind" | "title" | "body" | "tags" | "priority" | "thread" | "sequence">): void => {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, fail) => {
       timer = setTimeout(() => fail(new Error(`${new URL(cfg.server).host} did not answer in time`)), timeoutMs);
@@ -176,7 +186,7 @@ export function notifier(opts: NotifierOptions): Notifier {
     const live = new Set(pushes.flatMap((p) => (p.sequence === null ? [] : [p.sequence])));
     const gone = new Set(
       Object.entries(stored.keys)
-        .filter(([k, item]) => !current.has(k) && !k.endsWith("|done") && !k.startsWith(LIMIT_KEY) && !k.startsWith(LONG_KEY) && !live.has(sequenceOf(board.repo, item)))
+        .filter(([k, item]) => k !== OUTGOING_KEY && !current.has(k) && !k.endsWith("|done") && !k.startsWith(LIMIT_KEY) && !k.startsWith(LONG_KEY) && !live.has(sequenceOf(board.repo, item)))
         .map(([, item]) => item),
     );
     for (const item of gone) {
@@ -196,6 +206,43 @@ export function notifier(opts: NotifierOptions): Notifier {
       update(quiet);
     }
   }) as Notifier;
+  notify.outgoing = (repo: string, at: readonly string[], now: number = Date.now()): void => {
+    const cfg = config();
+    if (cfg === null || !cfg.enabled) {
+      return;
+    }
+    const stored = readSent(opts.file);
+    const sequence = sequenceOf(repo, OUTGOING_KEY);
+    if (at.length === 0) {
+      if (stored.keys[OUTGOING_KEY] !== undefined && !flying.has("clear outgoing")) {
+        const { [OUTGOING_KEY]: _gone, ...rest } = stored.keys;
+        writeSent(opts.file, rest);
+        flying.set(
+          "clear outgoing",
+          Promise.resolve()
+            .then(() => clear(cfg, sequence, token()))
+            .catch((e: unknown) => warn(`braid notify: can't clear the outgoing push (${e instanceof Error ? e.message : "failed"})`))
+            .finally(() => flying.delete("clear outgoing")),
+        );
+      }
+      return;
+    }
+    if (stored.keys[OUTGOING_KEY] !== undefined || flying.has(OUTGOING_KEY) || now - Math.min(...at.map((a) => Date.parse(a))) < OUTGOING_PUSH_MS) {
+      return;
+    }
+    const n = at.length;
+    start(cfg, {
+      key: OUTGOING_KEY,
+      item: OUTGOING_KEY,
+      kind: "need",
+      title: `${repo}: ${n === 1 ? "a click hasn't" : `${n} clicks haven't`} gone out`,
+      body: `Outgoing for over 10 minutes: ${n}. Open the board.`,
+      tags: ["warning"],
+      priority: "high",
+      thread: null,
+      sequence,
+    });
+  };
   notify.idle = async () => {
     while (flying.size > 0) {
       await Promise.allSettled([...flying.values()]);

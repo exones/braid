@@ -14,6 +14,9 @@ const primary = `${button} border-slate-900 bg-slate-900 text-white`;
 const plain = `${button} border-slate-300 bg-white text-slate-800`;
 
 /** An option answer reads `A, keep both`; on a phone its letter alone. */
+/** Whether a quoted text ends its own sentence. */
+const ends = (text: string): boolean => /[.!?]$/.test(text);
+
 function Words({ words }: { words: string }) {
   const option = /^([A-D])(?:\. | · )(.*)$/s.exec(words);
   if (option === null) {
@@ -92,9 +95,9 @@ function Already({ came, decided, refresh, of }: { came: CameBack; decided: Tagg
       ) : (
         <>
           <b>
-            {pm ? "The PM" : "You"} {decided?.outcome != null ? "closed it" : "answered"} {span(Math.abs(gap))} {gap >= 0 ? (pm ? "before you" : "before this") : "after you"}: “{theirs}”.
+            {pm ? "The PM" : "You"} {decided?.outcome != null ? "closed it" : "answered"} {span(Math.abs(gap))} {gap >= 0 ? (pm ? "before you" : "before this") : "after you"}: “{theirs}”{ends(theirs) ? "" : "."}
           </b>{" "}
-          {!came.close && <>Yours was <Words words={came.words} />. </>}The agent works with {pm ? "the PM's" : "that one"}.
+          {!came.close && <>Yours was <Words words={came.words} />{ends(came.words) ? "" : "."} </>}The agent works with {pm ? "the PM's" : "that one"}.
         </>
       )}
       {facts !== null && (

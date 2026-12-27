@@ -123,6 +123,7 @@ const LOOK_MS = 5_000;
 const DONE_KEPT = 500;
 
 const ID = /^c-[0-9a-f]{12}$/;
+const SENT = "It was already sent, so it can't be taken back; change the answer or bring the question back instead";
 const NONE: Steps = { recorded: false, pushed: false, told: false };
 
 type Read = { readonly click: Click } | { readonly unread: string };
@@ -656,6 +657,10 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       poke();
     },
     takeBack: async (id) => {
+      // One that left before the press is gone from the list: the record says whether it was sent.
+      if (!clicks().some((c) => c.id === id) && (done.get(id)?.sure === true || (await clickOn(root, REQUESTS, id).catch(() => null))?.commit != null)) {
+        throw new UsageError(SENT);
+      }
       const was = found(id);
       const state = was.state === "refused" ? "no" : await begun(was);
       if (state !== "no") {
@@ -674,7 +679,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       hooks?.changed();
       if (!taken) {
         const sent = (await clickOn(root, REQUESTS, id)).commit !== null;
-        throw new UsageError(sent ? "It was already sent, so it can't be taken back; change the answer or bring the question back instead" : "This click is no longer on the outgoing list");
+        throw new UsageError(sent ? SENT : "This click is no longer on the outgoing list");
       }
     },
     close: async (id) => {
