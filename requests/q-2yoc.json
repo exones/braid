@@ -1,0 +1,26 @@
+{
+  "code": "q-2yoc",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Test braid against Agent Orchestrator for a week, and put savings before new features?",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\". You asked for an honest opinion on braid and similar projects for long programmes.\n\n**Why now:** Agent Orchestrator, free and used far more widely, already does much of braid's core work. No independent test compares the two.\n\n**The test:** one real goal of 5 to 8 dependent steps, over about a week. Compared are usage, your time, questions to you, and faults found. It also shows whether Agent Orchestrator could run braid's sessions instead of T3.\n\n**The savings in braid:** in the last 7 days, managers and coordinators used about 40% of the usage, over all projects. The next braid work would cut coordination, questions to you and open leftovers before new features.\n\n**What happens on \"yes\":** you see the plan of the test first. Nothing is installed before that.\n\n**What your answer unblocks:** the plan of the test, and the order of the next braid work.",
+  "options": [
+    "Both: plan the test, and savings first (recommended)",
+    "Only the test",
+    "Only the savings in braid",
+    "Leave it as it is"
+  ],
+  "words": "sticky tractor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T23:21:46.601Z",
+      "by": "pm"
+    }
+  ]
+}
