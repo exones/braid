@@ -1,0 +1,11 @@
+{
+  "id": "0212",
+  "events": [
+    {
+      "kind": "reserved",
+      "at": "2026-12-27T19:03:51.866Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "folder": "0212-the-board-asks-git-only-when-something"
+    }
+  ]
+}
