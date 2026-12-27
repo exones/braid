@@ -1,0 +1,1319 @@
+{
+ "seed": 18977,
+ "node": "v26.13.0",
+ "builds": {
+  "before": {
+   "head": "9a7522d69a4cb83f328f4d7d34df870dc13722ea",
+   "productCommit": "9484d21705042a98d84edf6d93f788f842969bb2",
+   "productEdited": false
+  },
+  "after": {
+   "head": "a79b205bfcfa1c2a2ae313905cf632f44a6a8190",
+   "productCommit": "a5c3f6148911aca3a6fef1d4c5fe7d0900495214",
+   "productEdited": false
+  }
+ },
+ "runs": [
+  {
+   "run": 1,
+   "scenario": "first after upgrade",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 34,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 23.309051400000005,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 13034,
+   "probeHolds": [
+    4582,
+    13034,
+    142,
+    172
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 13055,
+   "txTop": [
+    "messages:202<trace:143 13055ms",
+    "db:217<collect-t3:30 4572ms",
+    "statement collect-t3:9<collect-t3:32 1683ms",
+    "db:217<collect-remote:19 164ms",
+    "db:217<tie:124 124ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "an hour of new calls",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 23,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 17.21045279999999,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10232,
+   "probeHolds": [
+    124,
+    2165,
+    10232,
+    263,
+    188
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 10270,
+   "txTop": [
+    "messages:202<trace:143 10270ms",
+    "db:217<collect-t3:30 2145ms",
+    "statement collect-t3:9<collect-t3:32 299ms",
+    "db:217<tie:124 255ms",
+    "db:217<collect-remote:19 175ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "first after upgrade",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 28,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 6.111470799999996,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 267,
+   "probeHolds": [
+    234,
+    267,
+    121,
+    141
+   ],
+   "longestPauseWhileFreeMs": 19,
+   "txLongestMs": 249,
+   "txTop": [
+    "db:217<messages:206 249ms",
+    "db:217<collect-t3:32 224ms",
+    "db:217<collect-remote:19 124ms",
+    "db:217<tie:124 111ms",
+    "statement collect-t3:9<collect-t3:34 71ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "nothing new",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 16,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 16.771708799999992,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10310,
+   "probeHolds": [
+    2091,
+    10310,
+    138,
+    140
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 10315,
+   "txTop": [
+    "messages:202<trace:143 10315ms",
+    "db:217<collect-t3:30 2084ms",
+    "statement collect-t3:9<collect-t3:32 285ms",
+    "db:217<collect-remote:19 128ms",
+    "db:217<tie:124 116ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "nothing new",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 45,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 16.1103918,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9517,
+   "probeHolds": [
+    2490,
+    9517,
+    110
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9534,
+   "txTop": [
+    "messages:202<trace:143 9534ms",
+    "db:217<collect-t3:30 2473ms",
+    "statement collect-t3:9<collect-t3:32 404ms",
+    "db:217<collect-remote:19 102ms",
+    "db:217<tie:124 72ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "first after upgrade",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 14,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 17.573575300000012,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10956,
+   "probeHolds": [
+    2207,
+    10956,
+    126
+   ],
+   "longestPauseWhileFreeMs": 20,
+   "txLongestMs": 10969,
+   "txTop": [
+    "messages:202<trace:143 10969ms",
+    "db:217<collect-t3:30 2191ms",
+    "statement collect-t3:9<collect-t3:32 320ms",
+    "db:217<collect-remote:19 114ms",
+    "db:217<tie:124 73ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "an hour of new calls",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 17,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 6.598554800000013,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 295,
+   "probeHolds": [
+    125,
+    206,
+    295,
+    217
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 289,
+   "txTop": [
+    "db:217<messages:206 289ms",
+    "db:217<collect-remote:19 212ms",
+    "db:217<collect-t3:32 185ms",
+    "db:217<tie:124 90ms",
+    "db:217<collect:255 88ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "nothing new",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 48,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 6.272162299999996,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 265,
+   "probeHolds": [
+    265,
+    248,
+    125
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 248,
+   "txTop": [
+    "db:217<collect-t3:32 248ms",
+    "db:217<messages:206 234ms",
+    "db:217<collect-remote:19 115ms",
+    "statement collect-t3:9<collect-t3:34 78ms",
+    "db:217<tie:124 77ms"
+   ]
+  },
+  {
+   "run": 1,
+   "scenario": "an hour of new calls",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 32,
+   "otherNodeProcesses": 8,
+   "freeGB": 186,
+   "seconds": 22.440284000000013,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 13193,
+   "probeHolds": [
+    140,
+    170,
+    3426,
+    13193,
+    126
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 13200,
+   "txTop": [
+    "messages:202<trace:143 13200ms",
+    "db:217<collect-t3:30 3413ms",
+    "statement collect-t3:9<collect-t3:32 418ms",
+    "db:217<collect:255 130ms",
+    "db:217<collect-remote:19 106ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "an hour of new calls",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 28,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 18.550774000000004,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 11686,
+   "probeHolds": [
+    158,
+    124,
+    2119,
+    11686,
+    110,
+    124
+   ],
+   "longestPauseWhileFreeMs": 20,
+   "txLongestMs": 11694,
+   "txTop": [
+    "messages:202<trace:143 11694ms",
+    "db:217<collect-t3:30 2105ms",
+    "statement collect-t3:9<collect-t3:32 297ms",
+    "db:217<collect-remote:19 116ms",
+    "db:217<collect:255 86ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "nothing new",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 20,
+   "otherNodeProcesses": 7,
+   "freeGB": 186,
+   "seconds": 20.470310200000007,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 11698,
+   "probeHolds": [
+    201,
+    4043,
+    11698,
+    138,
+    156
+   ],
+   "longestPauseWhileFreeMs": 20,
+   "txLongestMs": 11701,
+   "txTop": [
+    "messages:202<trace:143 11701ms",
+    "db:217<collect-t3:30 4022ms",
+    "statement collect-t3:9<collect-t3:32 1747ms",
+    "db:217<collect-remote:19 133ms",
+    "db:217<tie:124 121ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "nothing new",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 33,
+   "otherNodeProcesses": 7,
+   "freeGB": 185,
+   "seconds": 5.592719599999982,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 252,
+   "probeHolds": [
+    252,
+    232,
+    110,
+    126
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 237,
+   "txTop": [
+    "db:217<collect-t3:32 237ms",
+    "db:217<messages:206 216ms",
+    "db:217<collect-remote:19 118ms",
+    "db:217<tie:124 86ms",
+    "statement collect-t3:9<collect-t3:34 69ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "nothing new",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 19,
+   "otherNodeProcesses": 7,
+   "freeGB": 185,
+   "seconds": 16.71513619999998,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10465,
+   "probeHolds": [
+    2052,
+    10465,
+    124,
+    140
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 10483,
+   "txTop": [
+    "messages:202<trace:143 10483ms",
+    "db:217<collect-t3:30 2032ms",
+    "statement collect-t3:9<collect-t3:32 276ms",
+    "db:217<collect-remote:19 124ms",
+    "db:217<tie:124 112ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "first after upgrade",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 31,
+   "otherNodeProcesses": 7,
+   "freeGB": 184,
+   "seconds": 5.591747799999954,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 265,
+   "probeHolds": [
+    205,
+    265,
+    139
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 247,
+   "txTop": [
+    "db:217<messages:206 247ms",
+    "db:217<collect-t3:32 182ms",
+    "db:217<collect-remote:19 125ms",
+    "db:217<tie:124 78ms",
+    "statement collect-t3:9<collect-t3:34 55ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "first after upgrade",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 17,
+   "otherNodeProcesses": 7,
+   "freeGB": 184,
+   "seconds": 18.264854999999983,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 11316,
+   "probeHolds": [
+    111,
+    2312,
+    11316,
+    139,
+    170
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 11328,
+   "txTop": [
+    "messages:202<trace:143 11328ms",
+    "db:217<collect-t3:30 2296ms",
+    "statement collect-t3:9<collect-t3:32 279ms",
+    "db:217<collect-remote:19 157ms",
+    "db:217<tie:124 115ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "an hour of new calls",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 34,
+   "otherNodeProcesses": 7,
+   "freeGB": 181,
+   "seconds": 7.94834990000003,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 405,
+   "probeHolds": [
+    110,
+    156,
+    405,
+    279,
+    139
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 398,
+   "txTop": [
+    "db:217<collect-t3:32 398ms",
+    "db:217<messages:206 258ms",
+    "db:217<collect-remote:19 129ms",
+    "db:217<collect:255 99ms",
+    "db:217<tie:124 80ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "first after upgrade",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 32,
+   "otherNodeProcesses": 6,
+   "freeGB": 180,
+   "seconds": 17.496298699999986,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10881,
+   "probeHolds": [
+    202,
+    2136,
+    10881,
+    126,
+    186
+   ],
+   "longestPauseWhileFreeMs": 20,
+   "txLongestMs": 10899,
+   "txTop": [
+    "messages:202<trace:143 10899ms",
+    "db:217<collect-t3:30 2123ms",
+    "statement collect-t3:9<collect-t3:32 305ms",
+    "db:217<collect-remote:19 170ms",
+    "db:217<tie:124 109ms"
+   ]
+  },
+  {
+   "run": 2,
+   "scenario": "an hour of new calls",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 44,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 19.373392099999997,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10799,
+   "probeHolds": [
+    192,
+    175,
+    3047,
+    10799,
+    109
+   ],
+   "longestPauseWhileFreeMs": 24,
+   "txLongestMs": 10820,
+   "txTop": [
+    "messages:202<trace:143 10820ms",
+    "db:217<collect-t3:30 3036ms",
+    "statement collect-t3:9<collect-t3:32 991ms",
+    "db:217<collect:255 121ms",
+    "db:217<collect-remote:19 107ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "first after upgrade",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 16,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.983997299999988,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9813,
+   "probeHolds": [
+    2492,
+    9813,
+    125
+   ],
+   "longestPauseWhileFreeMs": 19,
+   "txLongestMs": 9825,
+   "txTop": [
+    "messages:202<trace:143 9825ms",
+    "db:217<collect-t3:30 2478ms",
+    "statement collect-t3:9<collect-t3:32 339ms",
+    "db:217<collect-remote:19 117ms",
+    "db:217<tie:124 79ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "nothing new",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 15,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 5.593165299999994,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 220,
+   "probeHolds": [
+    204,
+    220,
+    124
+   ],
+   "longestPauseWhileFreeMs": 24,
+   "txLongestMs": 203,
+   "txTop": [
+    "db:217<messages:206 203ms",
+    "db:217<collect-t3:32 192ms",
+    "db:217<collect-remote:19 112ms",
+    "db:217<tie:124 82ms",
+    "statement collect-t3:9<collect-t3:34 55ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "an hour of new calls",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 10,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.941803600000043,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9784,
+   "probeHolds": [
+    126,
+    2122,
+    9784,
+    110
+   ],
+   "longestPauseWhileFreeMs": 24,
+   "txLongestMs": 9798,
+   "txTop": [
+    "messages:202<trace:143 9798ms",
+    "db:217<collect-t3:30 2108ms",
+    "statement collect-t3:9<collect-t3:32 283ms",
+    "db:217<collect-remote:19 104ms",
+    "db:217<collect:255 81ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "nothing new",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 15,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.204448999999965,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9419,
+   "probeHolds": [
+    112,
+    2292,
+    9419,
+    109,
+    139
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9427,
+   "txTop": [
+    "messages:202<trace:143 9427ms",
+    "db:217<collect-t3:30 2272ms",
+    "statement collect-t3:9<collect-t3:32 312ms",
+    "db:217<collect-remote:19 129ms",
+    "db:217<tie:124 95ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "nothing new",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 34,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.50527119999996,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9964,
+   "probeHolds": [
+    2258,
+    9964,
+    125
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9973,
+   "txTop": [
+    "messages:202<trace:143 9973ms",
+    "db:217<collect-t3:30 2252ms",
+    "statement collect-t3:9<collect-t3:32 314ms",
+    "db:217<collect-remote:19 103ms",
+    "db:217<tie:124 68ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "first after upgrade",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 31,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.363149700000008,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9767,
+   "probeHolds": [
+    2165,
+    9767,
+    155
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9799,
+   "txTop": [
+    "messages:202<trace:143 9799ms",
+    "db:217<collect-t3:30 2148ms",
+    "statement collect-t3:9<collect-t3:32 316ms",
+    "db:217<collect-remote:19 128ms",
+    "db:217<tie:124 73ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "first after upgrade",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 12,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 5.476496199999994,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 233,
+   "probeHolds": [
+    188,
+    233,
+    143
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 222,
+   "txTop": [
+    "db:217<messages:206 222ms",
+    "db:217<collect-t3:32 176ms",
+    "db:217<collect-remote:19 129ms",
+    "db:217<tie:124 69ms",
+    "statement collect-t3:9<collect-t3:34 53ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "an hour of new calls",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 11,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.083007600000013,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9630,
+   "probeHolds": [
+    154,
+    117,
+    2106,
+    9630,
+    124,
+    185
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9638,
+   "txTop": [
+    "messages:202<trace:143 9638ms",
+    "db:217<collect-t3:30 2082ms",
+    "statement collect-t3:9<collect-t3:32 287ms",
+    "db:217<collect-remote:19 177ms",
+    "db:217<tie:124 109ms"
+   ]
+  },
+  {
+   "run": 3,
+   "scenario": "an hour of new calls",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 19,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 5.508614300000016,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 221,
+   "probeHolds": [
+    125,
+    125,
+    204,
+    221,
+    109,
+    139
+   ],
+   "longestPauseWhileFreeMs": 20,
+   "txLongestMs": 206,
+   "txTop": [
+    "db:217<messages:206 206ms",
+    "db:217<collect-t3:32 191ms",
+    "db:217<collect-remote:19 121ms",
+    "db:217<tie:124 81ms",
+    "db:217<collect:255 78ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "nothing new",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 12,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 17.48072860000003,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9938,
+   "probeHolds": [
+    2200,
+    9938,
+    124,
+    185
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9960,
+   "txTop": [
+    "messages:202<trace:143 9960ms",
+    "db:217<collect-t3:30 2177ms",
+    "statement collect-t3:9<collect-t3:32 271ms",
+    "db:217<collect-remote:19 162ms",
+    "db:217<tie:124 112ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "first after upgrade",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 23,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 15.397519599999999,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9406,
+   "probeHolds": [
+    1965,
+    9406,
+    140
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9423,
+   "txTop": [
+    "messages:202<trace:143 9423ms",
+    "db:217<collect-t3:30 1962ms",
+    "statement collect-t3:9<collect-t3:32 290ms",
+    "db:217<collect-remote:19 127ms",
+    "db:217<tie:124 72ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "an hour of new calls",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 18,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.472098500000023,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10050,
+   "probeHolds": [
+    124,
+    2133,
+    10050,
+    125
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 10059,
+   "txTop": [
+    "messages:202<trace:143 10059ms",
+    "db:217<collect-t3:30 2115ms",
+    "statement collect-t3:9<collect-t3:32 308ms",
+    "db:217<collect-remote:19 109ms",
+    "db:217<collect:255 82ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "first after upgrade",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 15,
+   "otherNodeProcesses": 6,
+   "freeGB": 180,
+   "seconds": 15.298818899999954,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9061,
+   "probeHolds": [
+    2057,
+    9061,
+    126
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9075,
+   "txTop": [
+    "messages:202<trace:143 9075ms",
+    "db:217<collect-t3:30 2038ms",
+    "statement collect-t3:9<collect-t3:32 270ms",
+    "db:217<collect-remote:19 103ms",
+    "db:217<tie:124 67ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "nothing new",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 18,
+   "otherNodeProcesses": 6,
+   "freeGB": 180,
+   "seconds": 17.810099000000047,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9617,
+   "probeHolds": [
+    216,
+    3029,
+    9617,
+    108,
+    124
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 9628,
+   "txTop": [
+    "messages:202<trace:143 9628ms",
+    "db:217<collect-t3:30 3012ms",
+    "statement collect-t3:9<collect-t3:32 532ms",
+    "db:217<collect-remote:19 110ms",
+    "db:217<tie:124 81ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "an hour of new calls",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 17,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 7.051657099999953,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 297,
+   "probeHolds": [
+    188,
+    129,
+    203,
+    297,
+    139,
+    171
+   ],
+   "longestPauseWhileFreeMs": 62,
+   "txLongestMs": 288,
+   "txTop": [
+    "db:217<messages:206 288ms",
+    "db:217<collect-t3:32 189ms",
+    "db:217<collect-remote:19 146ms",
+    "db:217<tie:124 120ms",
+    "db:217<collect:255 84ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "an hour of new calls",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 37,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 18.67715029999998,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 10117,
+   "probeHolds": [
+    110,
+    3300,
+    10117,
+    110,
+    170
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 10121,
+   "txTop": [
+    "messages:202<trace:143 10121ms",
+    "db:217<collect-t3:30 3274ms",
+    "statement collect-t3:9<collect-t3:32 472ms",
+    "db:217<collect-remote:19 141ms",
+    "db:217<tie:124 82ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "nothing new",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 13,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 5.814634299999918,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 235,
+   "probeHolds": [
+    188,
+    235,
+    141
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 222,
+   "txTop": [
+    "db:217<messages:206 222ms",
+    "db:217<collect-t3:32 177ms",
+    "db:217<collect-remote:19 137ms",
+    "db:217<tie:124 88ms",
+    "statement collect-t3:9<collect-t3:34 53ms"
+   ]
+  },
+  {
+   "run": 4,
+   "scenario": "first after upgrade",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 29,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 7.187444799999939,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 340,
+   "probeHolds": [
+    249,
+    340,
+    109,
+    141
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 316,
+   "txTop": [
+    "db:217<messages:206 316ms",
+    "db:217<collect-t3:32 229ms",
+    "db:217<collect-remote:19 128ms",
+    "db:217<tie:124 98ms",
+    "statement collect-t3:9<collect-t3:34 59ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "nothing new",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 39,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 6.638102899999939,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 299,
+   "probeHolds": [
+    299,
+    297,
+    140,
+    155
+   ],
+   "longestPauseWhileFreeMs": 19,
+   "txLongestMs": 282,
+   "txTop": [
+    "db:217<messages:206 282ms",
+    "db:217<collect-t3:32 280ms",
+    "db:217<collect-remote:19 152ms",
+    "db:217<tie:124 120ms",
+    "statement collect-t3:9<collect-t3:34 81ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "first after upgrade",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 36,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 16.00203410000005,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9893,
+   "probeHolds": [
+    110,
+    2007,
+    9893,
+    108,
+    140
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9905,
+   "txTop": [
+    "messages:202<trace:143 9905ms",
+    "db:217<collect-t3:30 1979ms",
+    "statement collect-t3:9<collect-t3:32 301ms",
+    "db:217<collect-remote:19 126ms",
+    "db:217<tie:124 88ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "an hour of new calls",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 29,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 15.699257199999993,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9257,
+   "probeHolds": [
+    141,
+    2087,
+    9257,
+    125
+   ],
+   "longestPauseWhileFreeMs": 18,
+   "txLongestMs": 9266,
+   "txTop": [
+    "messages:202<trace:143 9266ms",
+    "db:217<collect-t3:30 2076ms",
+    "statement collect-t3:9<collect-t3:32 293ms",
+    "db:217<collect-remote:19 109ms",
+    "db:217<collect:255 90ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "first after upgrade",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 13,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 15.794266199999955,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9805,
+   "probeHolds": [
+    2100,
+    9805,
+    127
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9818,
+   "txTop": [
+    "messages:202<trace:143 9818ms",
+    "db:217<collect-t3:30 2092ms",
+    "statement collect-t3:9<collect-t3:32 315ms",
+    "db:217<collect-remote:19 107ms",
+    "db:217<tie:124 77ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "nothing new",
+   "variant": "A'",
+   "build": "before",
+   "cpuBusyPct": 11,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 15.24103199999989,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9344,
+   "probeHolds": [
+    2016,
+    9344,
+    111
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9351,
+   "txTop": [
+    "messages:202<trace:143 9351ms",
+    "db:217<collect-t3:30 2010ms",
+    "statement collect-t3:9<collect-t3:32 292ms",
+    "db:217<collect-remote:19 100ms",
+    "statement messages:213<trace:143 98ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "an hour of new calls",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 10,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 17.111521099999898,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 9738,
+   "probeHolds": [
+    126,
+    125,
+    2462,
+    9738,
+    110,
+    141
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 9768,
+   "txTop": [
+    "messages:202<trace:143 9768ms",
+    "db:217<collect-t3:30 2458ms",
+    "statement collect-t3:9<collect-t3:32 317ms",
+    "db:217<collect-remote:19 120ms",
+    "db:217<tie:124 107ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "nothing new",
+   "variant": "A",
+   "build": "before",
+   "cpuBusyPct": 16,
+   "otherNodeProcesses": 7,
+   "freeGB": 180,
+   "seconds": 18.482193800000008,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 11454,
+   "probeHolds": [
+    111,
+    2393,
+    11454,
+    126,
+    157
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 11479,
+   "txTop": [
+    "messages:202<trace:143 11479ms",
+    "db:217<collect-t3:30 2377ms",
+    "statement collect-t3:9<collect-t3:32 310ms",
+    "db:217<collect-remote:19 147ms",
+    "db:217<tie:124 100ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "first after upgrade",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 26,
+   "otherNodeProcesses": 8,
+   "freeGB": 180,
+   "seconds": 5.488807399999932,
+   "callsAdded": 0,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 249,
+   "probeHolds": [
+    249,
+    234,
+    139
+   ],
+   "longestPauseWhileFreeMs": 17,
+   "txLongestMs": 221,
+   "txTop": [
+    "db:217<collect-t3:32 221ms",
+    "db:217<messages:206 211ms",
+    "db:217<collect-remote:19 119ms",
+    "db:217<tie:124 91ms",
+    "statement collect-t3:9<collect-t3:34 58ms"
+   ]
+  },
+  {
+   "run": 5,
+   "scenario": "an hour of new calls",
+   "variant": "B",
+   "build": "after",
+   "cpuBusyPct": 12,
+   "otherNodeProcesses": 8,
+   "freeGB": 180,
+   "seconds": 6.209034299999941,
+   "callsAdded": 238,
+   "said": "Collected messages: 17696 T3, 1692 from requests (542 T3 messages carry a request and are counted once).",
+   "probeLongestMs": 280,
+   "probeHolds": [
+    125,
+    109,
+    218,
+    280,
+    171
+   ],
+   "longestPauseWhileFreeMs": 21,
+   "txLongestMs": 267,
+   "txTop": [
+    "db:217<messages:206 267ms",
+    "db:217<collect-t3:32 197ms",
+    "db:217<collect-remote:19 153ms",
+    "db:217<collect:255 83ms",
+    "db:217<tie:124 82ms"
+   ]
+  }
+ ],
+ "newCallsInHour": 238,
+ "equality": {
+  "before vs after": {
+   "rowsA": 22610,
+   "rowsB": 22610,
+   "rowsDifferent": 0,
+   "rowsWithDifferentCost": 0
+  },
+  "full costing before vs after": {
+   "rowsA": 22610,
+   "rowsB": 22610,
+   "rowsDifferent": 0,
+   "rowsWithDifferentCost": 0
+  },
+  "after vs full costing (old code)": {
+   "rowsA": 22610,
+   "rowsB": 22610,
+   "rowsDifferent": 40,
+   "rowsWithDifferentCost": 0
+  },
+  "before vs full costing (old code)": {
+   "rowsA": 22610,
+   "rowsB": 22610,
+   "rowsDifferent": 40,
+   "rowsWithDifferentCost": 0
+  },
+  "known bad (one value changed)": {
+   "rowsA": 22610,
+   "rowsB": 22610,
+   "rowsDifferent": 1,
+   "rowsWithDifferentCost": 1
+  }
+ }
+}

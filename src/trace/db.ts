@@ -1,12 +1,12 @@
 // The trace database (0132): one local SQLite file per user, opened only when tracing is on. The whole schema is created
 // here at once (version 1), so later strands fill tables rather than change the format; a later change is a numbered
-// migration (`MIGRATIONS`): each adds tables and changes none of the earlier ones (2: the pace's decision log, 0135). Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
+// migration (`MIGRATIONS`): each only adds, and changes nothing earlier (2: the pace's decision log, 0135; 5: price rows, 0201/D). Every column holds a number, an id, a title, a role or a label: never prompt or message text, file contents,
 // tool inputs or outputs (the privacy rule; `ALLOWED_COLUMNS` is checked by a test).
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const BUSY_MS = 5_000;
 
 export class TraceError extends Error {}
@@ -28,12 +28,28 @@ export const ALLOWED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const PACE_KINDS = ["move", "start", "resume", "granted", "would-queue", "queued", "reserved", "expired", "seen-working", "asker-idle", "child-recorded", "reading-drop", "in-use-unknown", "no-board", "unreadable", "served-by-age"] as const;
 
 /**
- * The numbered migrations after version 1, by the version they bring the database to. Each only adds: a table, an index.
+ * The price rows of migration 5 (0201/D): each model's list prices relative to Sonnet 5.5's uncached input ($2 per million tokens = 1),
+ * from the day they came into force (`braids/0201-*` `D-*` `sources.md`): input, cache read, 5 m write, 1 h write, output. Haiku 5.5's
+ * are those for prompts up to 100,000 tokens. Never edit a row: a changed price is a new row in a later migration.
+ */
+export const PRICES_5: readonly (readonly [model: string, since: string, input: number, cacheRead: number, write5m: number, write1h: number, output: number])[] = [
+  ["claude-opus-5-5", "2026-09-22", 2, 0.1, 2.5, 4, 10],
+  ["claude-opus-5-6", "2026-12-21", 2, 0.1, 2.5, 4, 10],
+  ["claude-sonnet-5-5", "2026-09-28", 1, 0.1, 1.25, 2, 5],
+  ["claude-sonnet-5-5", "2026-10-07", 1, 0.05, 1.25, 2, 5],
+  ["claude-sonnet-5-6", "2026-12-21", 1, 0.05, 1.25, 2, 5],
+  ["claude-haiku-5-5", "2026-10-07", 0.05, 0.005, 0.0625, 0.1, 0.25],
+  ["claude-fable-5-2", "2026-11-09", 4, 0.1, 5, 8, 20],
+];
+
+/**
+ * The numbered migrations after version 1, by the version they bring the database to. Each only adds: a table, an index, a column, a row.
  * 2 (0135, decided by the user 2026-12-05): the pace's decision log, one row per slot move and per launch verdict.
  * 3 (0135/B): the numbers the board's decision lines print (all nullable): the deciding window's budget used and time gone, and a
  * reading drop's used share before and after.
  * 4 (0135/C): what a row is (`event`), why, and the speed and forecast it was decided on. `slots_before`, `slots_after` and `in_use`
  * hold the places before, after and taken.
+ * 5 (0201/D): `PRICES_5`; a row someone already added for the same model and date stays. A new database gets them here too.
  */
 export const MIGRATIONS: Readonly<Record<number, string>> = {
   2: `
@@ -59,6 +75,11 @@ ALTER TABLE pace_decisions ADD COLUMN speed_low REAL;
 ALTER TABLE pace_decisions ADD COLUMN speed_high REAL;
 ALTER TABLE pace_decisions ADD COLUMN forecast_low REAL;
 ALTER TABLE pace_decisions ADD COLUMN forecast_high REAL;
+`,
+  5: `
+INSERT INTO prices (model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning) VALUES
+${PRICES_5.map(([model, since, ...weights]) => `  ('${model}', '${since}', ${weights.join(", ")}, 0)`).join(",\n")}
+ON CONFLICT (model, since) DO NOTHING;
 `,
 };
 
@@ -109,7 +130,7 @@ CREATE TABLE cursors (
  * comparable across models. Within a family: cache read 0.1, 5 m write 1.25, 1 h write 2, output 5 times its input. Family
  * scale (input): Opus and Fable 5/3, Sonnet 1, Haiku 1/3 (list-price ratios; Fable is assumed to price as Opus). Claude's
  * thinking is billed as output and already inside `output`, so `reasoning` weighs 0. A `model` ending in `*` is a prefix.
- * A changed price is a new row with a later `since`, never an edit of a row.
+ * A changed price is a new row with a later `since`, never an edit of a row. They hold for models `PRICES_5` doesn't name.
  */
 const family = (model: string, scale: number) => ({
   model,

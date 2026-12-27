@@ -10,10 +10,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { DatabaseSync as Sqlite } from "node:sqlite";
 import { handleOf, loadRecord, type Request } from "../braids/requests.js";
 import { stable, t3DbPath } from "../usage/t3db.js";
+import { END_SLACK_MS, RECEIVER_SESSIONS, receiverSessions } from "./claims.js";
 import { DAY_MS } from "./collect.js";
 import { cleanReason } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
+import { inTransaction } from "./db.js";
 import { idOf } from "./events.js";
+import { idOfThread } from "./tie.js";
 
 export type MessageKind = "ask" | "answer" | "report" | "hold-go" | "nudge" | "handoff" | "other";
 
@@ -109,6 +112,21 @@ interface T3Msg {
   readonly text: string;
 }
 
+/** A message between agents, of which only the label and the length of the text are kept. */
+type Sent = Omit<T3Msg, "text"> & { readonly kind: MessageKind; readonly length: number };
+
+interface T3Record {
+  readonly message_id: string;
+  readonly thread_id: string;
+  readonly run_id: string | null;
+  readonly created_at: string;
+  readonly payload_json: string;
+}
+
+/** The requests searched for in T3's messages, and the messages kept per name. */
+const SEARCHED_REQUESTS = 400;
+const CARRIERS_PER_NAME = 5;
+
 /** Resolves a T3 thread id to the trace's thread row: the id as launched, `mcp:<id>`, a decoded id, or `t3:<id>`. */
 function resolver(db: DatabaseSync, natives: ReadonlyMap<string, readonly string[]>): (id: string | null) => Who {
   const rows = db.prepare("SELECT thread, role, sessions FROM threads").all() as unknown as { thread: string; role: string; sessions: string | null }[];
@@ -151,9 +169,6 @@ interface Cost {
   readonly reasoning: number;
 }
 
-/** The slack after a run's end within which a turn-level call row (stamped when the turn's usage last updated) still belongs to it. */
-const END_SLACK_MS = 5_000;
-
 export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: MessagesOptions = {}): MessagesResult {
   const now = opts.now ?? new Date();
   const cutoff = now.getTime() - config.keepDays * DAY_MS;
@@ -174,33 +189,25 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
   let t3: Sqlite | null = null;
   const runEnd = new Map<string, number | null>();
   const natives = new Map<string, string[]>();
+  const every = new Map<string, string[]>();
   const carriers = new Map<string, T3Msg>();
-  const messages: T3Msg[] = [];
+  const messages: Sent[] = [];
   const requests = opts.requests ?? (opts.root === null || opts.root === undefined ? [] : safeRequests(opts.root, fromMs));
   try {
     t3 = new Sqlite(path, { readOnly: true, timeout: 2000 });
     const from = new Date(fromMs).toISOString();
-    const found = t3
-      .prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND json_extract(payload_json, '$.senderThreadId') IS NOT NULL ORDER BY created_at")
-      .all(from) as unknown as { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }[];
-    for (const r of found) {
-      const m = parseMessage(r);
+    const sent = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND json_extract(payload_json, '$.senderThreadId') IS NOT NULL ORDER BY created_at");
+    // Row by row, and a message's text is dropped once it is classified and measured: T3's messages are never all in memory.
+    for (const r of sent.iterate(from) as Iterable<unknown>) {
+      const m = parseMessage(r as T3Record);
       if (m !== null) {
-        messages.push(m);
+        const { text, ...rest } = m;
+        messages.push({ ...rest, kind: classify(text), length: text.length });
       }
     }
     // The messages that carry a request (a wake, a hand-off text naming it) need not have a sender thread: the board sends them.
-    const byText = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ? AND payload_json LIKE ? ESCAPE '\\' ORDER BY created_at LIMIT 5");
-    for (const q of requests.slice(0, 400)) {
-      const needles = needlesOf(q);
-      for (const n of needles) {
-        for (const r of byText.all(new Date(Date.parse(q.at) - 60_000).toISOString(), `%${n.replace(/[\\%_]/g, "\\$&")}%`) as unknown as { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }[]) {
-          const m = parseMessage(r);
-          if (m !== null) {
-            carriers.set(m.id, m);
-          }
-        }
-      }
+    for (const [id, m] of carriersOf(t3, requests)) {
+      carriers.set(id, m);
     }
     const ids = new Set<string>();
     for (const m of [...messages, ...carriers.values()]) {
@@ -208,18 +215,17 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
         ids.add(m.run);
       }
     }
-    // The provider sessions behind each message's thread (T3 keeps them in provider_threads): the calls of the woken run are found by them.
+    // The provider sessions behind each thread (T3 keeps them in provider_threads): the calls of a woken run are found by them.
     try {
-      const pt = t3.prepare("SELECT payload_json FROM orchestration_v2_projection_provider_threads WHERE thread_id = ?");
-      for (const id of new Set([...messages, ...carriers.values()].map((m) => m.thread))) {
-        const list: string[] = [];
-        for (const r of pt.all(id) as unknown as { payload_json: string }[]) {
-          const n = (JSON.parse(r.payload_json) as { nativeThreadRef?: { nativeId?: unknown } }).nativeThreadRef?.nativeId;
-          if (typeof n === "string") {
-            list.push(n);
-          }
+      const pt = t3.prepare("SELECT thread_id AS id, json_extract(payload_json, '$.nativeThreadRef.nativeId') AS native FROM orchestration_v2_projection_provider_threads");
+      for (const r of pt.all() as unknown as { id: string | null; native: unknown }[]) {
+        if (r.id !== null && typeof r.native === "string") {
+          every.set(r.id, [...(every.get(r.id) ?? []), r.native]);
         }
-        natives.set(id, list);
+      }
+      // `natives`, which the rows are resolved and counted by, holds the messages' own threads only.
+      for (const m of [...messages, ...carriers.values()]) {
+        natives.set(m.thread, every.get(m.thread) ?? []);
       }
     } catch {
       // no provider_threads table: the woken cost is found by the thread row alone
@@ -239,7 +245,7 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     }
   }
   const who = resolver(db, natives);
-  const wakeOf = (m: T3Msg): NonNullable<Row["wake"]> => ({ thread: who(m.thread).thread, run: m.run, sessions: natives.get(m.thread) ?? [] });
+  const wakeOf = (m: Pick<T3Msg, "thread" | "run">):NonNullable<Row["wake"]> => ({ thread: who(m.thread).thread, run: m.run, sessions: natives.get(m.thread) ?? [] });
   // Each request event's carrier: the nearest T3 message after it that names the request, used once.
   const used = new Set<string>();
   const rows: Row[] = [];
@@ -252,33 +258,26 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     if (used.has(m.id)) {
       continue;
     }
-    rows.push({ key: `t3msg:${m.id}`, at: m.at, project: null, braid: null, strand: null, sender: who(m.sender), receiver: who(m.thread), channel: "t3", kind: classify(m.text), length: m.text.length, wake: wakeOf(m) });
+    rows.push({ key: `t3msg:${m.id}`, at: m.at, project: null, braid: null, strand: null, sender: who(m.sender), receiver: who(m.thread), channel: "t3", kind: m.kind, length: m.length, wake: wakeOf(m) });
   }
-  // The receiver's calls: its thread row's, and those of the provider sessions behind its T3 thread (each call once).
-  const costOf = (thread: string | null, sessions: readonly string[], from: number, to: number): Cost =>
-    db
-      .prepare(
-        `SELECT COUNT(*) AS calls, COALESCE(SUM(input), 0) AS input, COALESCE(SUM(cache_read), 0) AS cacheRead, COALESCE(SUM(cache_write_5m), 0) AS write5m, COALESCE(SUM(cache_write_1h), 0) AS write1h, COALESCE(SUM(output), 0) AS output, COALESCE(SUM(reasoning), 0) AS reasoning FROM calls WHERE (thread = ?${sessions.map(() => " OR session = ?").join("")}) AND at >= ? AND at <= ?`,
-      )
-      .get(thread, ...sessions, from, to) as unknown as Cost;
+  // Everything is read and costed before the write lock: a collect holds it only to write, and other writers don't wait long.
+  const kept = rows.filter((r) => r.at >= cutoff).map((r) => ({ row: r, id: idOf(r.key), end: r.wake?.run == null ? null : (runEnd.get(r.wake.run) ?? null) }));
+  const costs = wokenCosts(db, kept);
+  const sessions = receiverSessionsValue(db, kept, cutoff, every, who);
+  // A row is written only when something in it differs. The project is its sender's thread's, else its receiver's.
+  const columns = ["at", "project", "braid", "strand", "sender_thread", "sender_role", "receiver_thread", "receiver_role", "channel", "kind", "length", "woken_calls", "woken_input", "woken_cache_read", "woken_cache_write_5m", "woken_cache_write_1h", "woken_output", "woken_reasoning", "run_end"];
   const put = db.prepare(
-    "INSERT OR REPLACE INTO messages (id, at, project, braid, strand, sender_thread, sender_role, receiver_thread, receiver_role, channel, kind, length, woken_calls, woken_input, woken_cache_read, woken_cache_write_5m, woken_cache_write_1h, woken_output, woken_reasoning, run_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO messages (id, ${columns.join(", ")}) VALUES (?, ?, COALESCE((SELECT project FROM threads WHERE thread = ?), (SELECT project FROM threads WHERE thread = ?)), ${columns.slice(2).map(() => "?").join(", ")}) ` +
+      `ON CONFLICT (id) DO UPDATE SET ${columns.map((c) => `${c} = excluded.${c}`).join(", ")} WHERE (${columns.join(", ")}) IS NOT (${columns.map((c) => `excluded.${c}`).join(", ")})`,
   );
   let nT3 = 0;
   let nRequests = 0;
   let newest = watermark;
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    for (const r of rows) {
-      if (r.at < cutoff) {
-        continue;
-      }
-      const end = r.wake?.run == null ? null : (runEnd.get(r.wake.run) ?? null);
-      let cost: Cost | null = null;
-      if (end !== null && r.wake !== null) {
-        cost = costOf(r.wake.thread, r.wake.sessions, r.at, end + END_SLACK_MS);
-      }
-      put.run(idOf(r.key), r.at, r.project, r.braid, r.strand, r.sender.thread, r.sender.role, r.receiver.thread, r.receiver.role, r.channel, r.kind, r.length, cost?.calls ?? null, cost?.input ?? null, cost?.cacheRead ?? null, cost?.write5m ?? null, cost?.write1h ?? null, cost?.output ?? null, cost?.reasoning ?? null, end);
+  inTransaction(db, () => {
+    for (const k of kept) {
+      const r = k.row;
+      const cost = costs.get(k) ?? null;
+      put.run(k.id, r.at, r.sender.thread, r.receiver.thread, r.braid, r.strand, r.sender.thread, r.sender.role, r.receiver.thread, r.receiver.role, r.channel, r.kind, r.length, cost?.calls ?? null, cost?.input ?? null, cost?.cacheRead ?? null, cost?.write5m ?? null, cost?.write1h ?? null, cost?.output ?? null, cost?.reasoning ?? null, k.end);
       if (r.channel === "t3") {
         nT3 += 1;
       } else {
@@ -289,16 +288,115 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     if (newest > 0) {
       db.prepare("INSERT INTO meta (key, value) VALUES ('messages_watermark', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(newest));
     }
-    // The project of a row is its sender's thread's, else its receiver's; rows written before this existed are filled here too, with no re-read.
+    // Rows written before the project existed are filled here, with no re-read.
     db.exec("UPDATE messages SET project = COALESCE((SELECT project FROM threads WHERE thread = messages.sender_thread), (SELECT project FROM threads WHERE thread = messages.receiver_thread)) WHERE project IS NULL");
     db.prepare("DELETE FROM messages WHERE at < ?").run(cutoff);
+    db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value").run(RECEIVER_SESSIONS, sessions);
     mark.run("ok");
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  });
   return { status: "ok", t3: nT3, requests: nRequests, carried: used.size };
+}
+
+interface Kept {
+  readonly row: Row;
+  readonly id: number;
+  readonly end: number | null;
+}
+
+/**
+ * The woken cost of every message whose run has ended: the receiver's calls (its thread row's and those of the provider
+ * sessions behind its T3 thread, each call once) from the message to the run's end. The calls of one receiver are read once
+ * and summed in memory, so costing every message again stays cheap.
+ */
+function wokenCosts(db: DatabaseSync, kept: readonly Kept[]): Map<Kept, Cost> {
+  const groups = new Map<string, { thread: string | null; sessions: readonly string[]; rows: (Kept & { readonly end: number })[] }>();
+  for (const k of kept) {
+    const { end, row } = k;
+    if (end === null || row.wake === null) {
+      continue;
+    }
+    const key = JSON.stringify([row.wake.thread, ...row.wake.sessions]);
+    const group = groups.get(key) ?? { thread: row.wake.thread, sessions: row.wake.sessions, rows: [] };
+    groups.set(key, group);
+    group.rows.push(k as Kept & { readonly end: number });
+  }
+  const out = new Map<Kept, Cost>();
+  for (const { thread, sessions, rows } of groups.values()) {
+    const from = rows.reduce((a, k) => Math.min(a, k.row.at), Number.POSITIVE_INFINITY);
+    const to = rows.reduce((a, k) => Math.max(a, k.end + END_SLACK_MS), 0);
+    const calls = db
+      .prepare(`SELECT at, input, cache_read AS cacheRead, cache_write_5m AS write5m, cache_write_1h AS write1h, output, reasoning FROM calls WHERE (thread = ?${sessions.map(() => " OR session = ?").join("")}) AND at >= ? AND at <= ? ORDER BY at`)
+      .all(thread, ...sessions, from, to) as unknown as (Omit<Cost, "calls"> & { at: number })[];
+    // sums[i]: the cost of the first i calls in time order.
+    const sums: Cost[] = [{ calls: 0, input: 0, cacheRead: 0, write5m: 0, write1h: 0, output: 0, reasoning: 0 }];
+    for (const c of calls) {
+      const s = sums[sums.length - 1] as Cost;
+      sums.push({ calls: s.calls + 1, input: s.input + c.input, cacheRead: s.cacheRead + c.cacheRead, write5m: s.write5m + c.write5m, write1h: s.write1h + c.write1h, output: s.output + c.output, reasoning: s.reasoning + c.reasoning });
+    }
+    /** How many calls are before `at`. */
+    const before = (at: number): number => {
+      let low = 0;
+      let high = calls.length;
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        [low, high] = (calls[mid] as { at: number }).at < at ? [mid + 1, high] : [low, mid];
+      }
+      return low;
+    };
+    for (const k of rows) {
+      const first = sums[before(k.row.at)] as Cost;
+      const last = sums[Math.max(before(k.row.at), before(k.end + END_SLACK_MS + 1))] as Cost;
+      out.set(k, { calls: last.calls - first.calls, input: last.input - first.input, cacheRead: last.cacheRead - first.cacheRead, write5m: last.write5m - first.write5m, write1h: last.write1h - first.write1h, output: last.output - first.output, reasoning: last.reasoning - first.reasoning });
+    }
+  }
+  return out;
+}
+
+/**
+ * The value of `RECEIVER_SESSIONS`: T3's sessions of every stored message's receiver, of old messages too. A receiver that is
+ * itself a T3 thread, or one of its sessions, takes that thread's sessions only: other rows list sessions of other threads of
+ * the same title. Any other receiver takes those of the threads that resolve to it or name it. An entry T3 no longer knows
+ * stays as it is while a message names it: T3 may forget a thread before the trace does.
+ */
+function receiverSessionsValue(db: DatabaseSync, kept: readonly Kept[], cutoff: number, natives: ReadonlyMap<string, readonly string[]>, who: (id: string | null) => Who): string {
+  const replaced = new Set(kept.map((k) => k.id));
+  const stored = new Set(
+    (db.prepare("SELECT id, receiver_thread AS r FROM messages WHERE receiver_thread IS NOT NULL AND at >= ?").all(cutoff) as { id: number; r: string }[]).filter((m) => !replaced.has(m.id)).map((m) => m.r),
+  );
+  kept.forEach((k) => k.row.receiver.thread !== null && stored.add(k.row.receiver.thread));
+  const plain = (id: string): string => idOfThread(id).replace(/^mcp:/, "");
+  const own = new Map<string, string[]>();
+  const listing = new Map<string, string[]>();
+  for (const [thread, sessions] of natives) {
+    own.set(plain(thread), [...(own.get(plain(thread)) ?? []), ...sessions]);
+    for (const s of sessions) {
+      listing.set(plain(s), [...(listing.get(plain(s)) ?? []), ...sessions]);
+    }
+  }
+  const byId = new Map<string, string[]>();
+  for (const r of stored) {
+    byId.set(plain(r), [...(byId.get(plain(r)) ?? []), r]);
+  }
+  const rest = new Map<string, Set<string>>();
+  for (const [thread, sessions] of natives) {
+    const now = who(thread).thread;
+    const named = [thread, ...sessions].flatMap((id) => byId.get(plain(id)) ?? []);
+    for (const r of now !== null && stored.has(now) ? [...named, now] : named) {
+      const list = rest.get(r) ?? new Set<string>();
+      sessions.forEach((s) => list.add(s));
+      rest.set(r, list);
+    }
+  }
+  const had = receiverSessions(db);
+  const value: Record<string, string[]> = {};
+  for (const r of stored) {
+    const now = own.get(plain(r)) ?? listing.get(plain(r)) ?? [...(rest.get(r) ?? [])];
+    const sessions = now.length > 0 ? [...new Set(now)] : had[r];
+    if (sessions !== undefined) {
+      value[r] = sessions;
+    }
+  }
+  return JSON.stringify(value);
 }
 
 /** The requests, open or closed, with an event since `fromMs`: answers, forwards and withdrawals are on closed ones. None when the checkout holds no record or can't be read. */
@@ -310,8 +408,120 @@ function safeRequests(root: string, fromMs: number): Request[] {
   }
 }
 
+/**
+ * The T3 messages that carry the requests, found in one pass: for each name of each of the first 400 requests, the first 5 by
+ * time, from 1 minute before the request, whose payload holds the name. They are what one search per request and name with
+ * `payload_json LIKE '%name%' ORDER BY created_at LIMIT 5` gives: the raw JSON text, ignoring the case of ASCII letters.
+ * A message that can't be read still counts towards the 5.
+ */
+export function carriersOf(t3: DatabaseSync, requests: readonly Request[]): Map<string, T3Msg> {
+  interface Search {
+    readonly from: string;
+    readonly found: { readonly at: string; readonly m: T3Msg | null }[];
+  }
+  const searches: Search[] = [];
+  const byName = new Map<string, Search[]>();
+  for (const q of requests.slice(0, SEARCHED_REQUESTS)) {
+    const from = new Date(Date.parse(q.at) - 60_000).toISOString();
+    for (const n of needlesOf(q)) {
+      const search: Search = { from, found: [] };
+      searches.push(search);
+      const name = foldAscii(n);
+      byName.set(name, [...(byName.get(name) ?? []), search]);    }
+  }
+  const carriers = new Map<string, T3Msg>();
+  if (searches.length === 0) {
+    return carriers;
+  }
+  const first = searches.map((s) => s.from).sort()[0] as string;
+  const lists = [...byName.values()];
+  const find = finder([...byName.keys()]);
+  // No ORDER BY: it would copy every payload into a sorter. Each search keeps its own earliest as they are read.
+  const rows = t3.prepare("SELECT message_id, thread_id, run_id, created_at, payload_json FROM orchestration_v2_projection_messages WHERE role = 'user' AND created_at >= ?");
+  for (const row of rows.iterate(first) as Iterable<unknown>) {
+    const r = row as T3Record;
+    let m: T3Msg | null | undefined;
+    for (const name of find(r.payload_json)) {
+      for (const { from, found } of lists[name] as Search[]) {
+        const last = found[CARRIERS_PER_NAME - 1];
+        if (r.created_at < from || (last !== undefined && r.created_at >= last.at)) {
+          continue;
+        }
+        m = m === undefined ? parseMessage(r) : m;
+        const later = found.findIndex((f) => f.at > r.created_at);
+        found.splice(later < 0 ? found.length : later, 0, { at: r.created_at, m });
+        found.length = Math.min(found.length, CARRIERS_PER_NAME);
+      }
+    }
+  }
+  // In the order of the requests and their names: `requestRows` takes the first of two messages of one time.
+  for (const { found } of searches) {
+    for (const { m } of found) {
+      if (m !== null) {
+        carriers.set(m.id, m);
+      }
+    }
+  }
+  return carriers;
+}
+
+/** `A` to `Z` as `a` to `z`, every other character as it is: the letters whose case SQLite's LIKE ignores. */
+const foldAscii = (text: string): string => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** A search for many names (folded, not empty) in one read of a text (Aho-Corasick): the indices of the names it holds. */
+function finder(names: readonly string[]): (text: string) => ReadonlySet<number> {
+  interface Node {
+    readonly next: Map<number, Node>;
+    fail: Node | null;
+    ends: number[];
+  }
+  const node = (): Node => ({ next: new Map(), fail: null, ends: [] });
+  const root = node();
+  names.forEach((name, i) => {
+    let at = root;
+    for (let c = 0; c < name.length; c++) {
+      const code = name.charCodeAt(c);
+      const next = at.next.get(code) ?? node();
+      at.next.set(code, next);
+      at = next;
+    }
+    at.ends.push(i);
+  });
+  // Breadth first: a node's fail link is the longest proper suffix of its path that is also a path.
+  const queue = [root];
+  for (const parent of queue) {
+    for (const [code, child] of parent.next) {
+      let f = parent.fail;
+      while (f !== null && !f.next.has(code)) {
+        f = f.fail;
+      }
+      child.fail = f?.next.get(code) ?? root;
+      child.ends = child.ends.concat(child.fail.ends);
+      queue.push(child);
+    }
+  }
+  return (text) => {
+    const hits = new Set<number>();
+    let at = root;
+    for (let c = 0; c < text.length; c++) {
+      let code = text.charCodeAt(c);
+      code = code >= 65 && code <= 90 ? code + 32 : code;
+      let next = at.next.get(code);
+      while (next === undefined && at.fail !== null) {
+        at = at.fail;
+        next = at.next.get(code);
+      }
+      at = next ?? root;
+      for (const i of at.ends) {
+        hits.add(i);
+      }
+    }
+    return hits;
+  };
+}
+
 /** A message payload read into its parts; the text stays in this value only as long as it is being classified and measured. */
-function parseMessage(r: { message_id: string; thread_id: string; run_id: string | null; created_at: string; payload_json: string }): T3Msg | null {
+function parseMessage(r: T3Record): T3Msg | null {
   try {
     const p = JSON.parse(r.payload_json) as Record<string, unknown>;
     const at = Date.parse(r.created_at);
