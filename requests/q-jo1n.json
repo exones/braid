@@ -1,0 +1,21 @@
+{
+  "code": "q-jo1n",
+  "item": "0204",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, then 0204/C (Moves, Hold and Release go out the same way)",
+  "context": "**Where:** project braid, programme autonomous-dev-machine, braid 0204 (Board clicks are instant and never lost: the git work happens behind them).\n\n**What this is about:** 0204/B (The page: the Outgoing line, its list, and what comes back) is merged into the braid branch. The next strand is 0204/C (Moves, Hold and Release go out the same way). The coordinator's context is about 178,000 tokens, over the 140,000 limit for starting another strand, so a fresh session should go on.\n\n**What was checked:** PR #845 was reviewed with nothing blocking, and both verify checks passed on the merged code. No worker or reviewer is running. The hand-off is 2026-12-27T155400Z-after-B.md.\n\n**What your answer unblocks:** the launch of 0204/C, then 0204/D (Merge and Start show under way until they have happened) and 0204/E (Docs).",
+  "words": "yellow potato",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T15:54:09.503Z",
+      "by": "coordinator"
+    }
+  ]
+}
