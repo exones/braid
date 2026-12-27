@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-27T12:24:04.629Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-27T12:38:06.435Z",
+      "by": "user",
+      "text": "A. Yes, as proposed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-27T12:38:06.435Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
