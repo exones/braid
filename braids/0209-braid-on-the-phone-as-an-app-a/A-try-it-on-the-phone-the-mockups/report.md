@@ -1,29 +1,16 @@
-# 0209/A: first stop
+# 0209/A: the look approved, before the trial
 
-The mockups, the trial server and the phone steps are ready. Nothing was asked of the phone yet, so neither question of this item is answered. This report is rewritten after the trial.
+The look is approved; the trial server and the phone steps are ready. The trial hasn't started, so whether pushes reach the phone in time is not known. This report is rewritten after the trial.
 
 ## What there is
 
 - **The mockups**: [one page](mockups/index.html) on made-up data that is also the trial app, and [33 pictures](mockups/pictures/) at 360x804, and one of the icons.
 - **The trial server**: [server.mjs](run/server.mjs), [push.mjs](run/push.mjs), [the service worker](mockups/sw.js), [its tests](run/test.mjs).
-- **The phone steps**: [steps.md](run/steps.md), about 1 hour of the user's time, 4 hours and a night of the phone lying still.
+- **The phone steps**: [steps.md](run/steps.md), about 50 minutes of the user's time, 4 hours and a night of the phone lying still.
 
-## The open choices
+## The look: approved
 
-A is the proposal each time.
-
-| Choice | A | B | Why A |
-| --- | --- | --- | --- |
-| 1. The start | [one question at a time](mockups/pictures/01-start-a-one-at-a-time.png) | [the list, as today](mockups/pictures/01-start-b-list.png) | What needs the user can be answered without a tap to find it; the list is one tap away ("All") |
-| 2. Where the answers are | [always at the bottom](mockups/pictures/03-long-a-answers-at-the-bottom.png) | [under the question](mockups/pictures/03-long-b-answers-under-the-question.png) | In reach of the thumb, they don't move while reading, and a tap that lands too low on the last answer hits the bar, not another answer |
-| 3. The way around | [three buttons at the bottom](mockups/pictures/12-happening-a-by-state.png) | [a switch at the top](mockups/pictures/11-way-b-switch-at-the-top.png) | In reach, and the number of questions shows on every screen |
-| 4. What's happening | [by state](mockups/pictures/12-happening-a-by-state.png) | [by programme](mockups/pictures/12-happening-b-by-programme.png) | Running, waiting and done are seen at one glance; programmes have their own page |
-| 5. The whole board | [lanes as tabs](mockups/pictures/13-board-a-lane-tabs.png) | [folded lanes on one page](mockups/pictures/13-board-b-folded-lanes.png) | As today, with room for the progress bars; five lanes fit without Needs You |
-| 6. The push's buttons | [the answer in short](mockups/pictures/20-push-locked-a-words.png) | [only the letters](mockups/pictures/20-push-locked-b-letters.png) | Says what will be sent; the full answers stand above |
-| 7. Several waiting | [one push each](mockups/pictures/26-push-several-a-each.png) | [one push for all](mockups/pictures/26-push-several-b-one.png) | A tap opens exactly its question; merges stay one push together, as ntfy has them today |
-| 8. The icon, name "braid" | [dark or light](mockups/pictures/28-icon-a-dark-b-light.png) | the same picture | The board's own icon |
-
-Screens with one version only: [take back](mockups/pictures/02-take-back.png), [four answers](mockups/pictures/04-four-answers.png), [a typed answer](mockups/pictures/05-typed-answer.png), [a merge](mockups/pictures/06-merge.png) and [its confirmation](mockups/pictures/07-merge-confirm.png), [answered elsewhere](mockups/pictures/08-answered-elsewhere.png), [none waiting](mockups/pictures/09-none-waiting.png), [an alarm](mockups/pictures/10-alarm.png), [details](mockups/pictures/14-details.png), [programmes](mockups/pictures/15-programmes.png), [inbox](mockups/pictures/16-inbox.png), [talking to the PM](mockups/pictures/17-talk-to-the-pm.png), [first use](mockups/pictures/18-first-use.png), [no connection](mockups/pictures/19-no-connection.png), and the pushes [unlocked](mockups/pictures/21-push-unlocked.png), [sending](mockups/pictures/22-push-sending.png), [answered](mockups/pictures/23-push-answered.png), [not sent](mockups/pictures/24-push-not-sent.png), [a merge](mockups/pictures/25-push-merge.png), [answered elsewhere](mockups/pictures/27-push-answered-elsewhere.png). The pushes are drawings: Android decides how they really look.
+The user approved it on 2026-12-27, "A. Yes, as proposed": all eight choices as proposed, and the screens with one version. [design.md](design.md) has them, what the phone trial can still change, and a proposal for the phone actions of today that no picture shows.
 
 ## How the numbers will be taken
 
@@ -40,13 +27,13 @@ Screens with one version only: [take back](mockups/pictures/02-take-back.png), [
 
 ## Still to come
 
-The trial and the night, the table of the "once each" cases, what was removed at the end, and `design.md`.
+The trial and the night, the table of the "once each" cases, what was removed at the end, and what the trial changes in `design.md`.
 
 Docs: none affected. Nothing outside this folder changed, and no doc of `docs` in BRAID.md describes the trial.
 
 For later items: the three findings above, for 0209/C (braid's own pushes, beside ntfy).
 
-Needs the user: the eight choices, and the phone steps.
+Needs the user: the phone steps.
 
 ## Impact
 

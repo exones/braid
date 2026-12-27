@@ -7,12 +7,12 @@ It finds out whether braid can be an app on your phone, and whether its pushes a
 | 1. Set up | 10 min | |
 | 2. Flight mode check | 5 min | |
 | 3. First stretch, battery setting as it is | 1 min | 2 h |
-| 4. Try the app and the pushes | 25 min | |
+| 4. Try the pushes and the app | 20 min | |
 | 5. Second stretch, Unrestricted | 2 min | 2 h |
 | 6. The night | 1 min | 6½ h |
 | 7. In the morning | 12 min, most of it normal use | |
 
-About 1 hour of yours in all. In parts 3, 5 and 6 the phone is on Do Not Disturb: **calls and messages are silent too**, alarms still ring.
+About 50 minutes of yours in all. In parts 3, 5 and 6 the phone is on Do Not Disturb: **calls and messages are silent too**, alarms still ring.
 
 ## 1. Set up (10 min)
 
@@ -37,7 +37,7 @@ About 1 hour of yours in all. In parts 3, 5 and 6 the phone is on Do Not Disturb
 3. When you take it again, open the app first, before anything else. You should see up to 5 pushes that came meanwhile, and the same 5 from ntfy. Don't clear them yet.
 4. Make a picture of the notification history (Settings). It shows when ntfy's came. Turn Do Not Disturb off.
 
-## 4. Try the app and the pushes (25 min)
+## 4. Try the pushes and the app (20 min)
 
 First the pushes (15 min). Each comes 15 seconds after the tap under 🧪, "One push".
 
@@ -53,7 +53,7 @@ First the pushes (15 min). Each comes 15 seconds after the tap under 🧪, "One 
 10. "Open a thread". Tap "Thread, directly". You should see T3's app, which may say it doesn't know the thread. Send it again and tap "Thread, by page", then the button on that page.
 11. In the app, tap 🧭 PM on a question, then "Open the thread in T3". You should see T3's app.
 
-Then the design (10 min). Under 🧪, "The choices", each has A and B and "See it". Try both, then answer the choices you got from me. Three more are only pictures: the push's buttons, several pushes, the icon.
+Then the look you approved (5 min). Use the app as you would: answer a question, take one back, look at All, Happening and Board, open a braid and come back. You should see what the pictures showed. Tell me what you would change now that it is in your hand; "nothing" is fine. If it looks different, tap 🧪 and set every choice under "The choices" to A.
 
 ## 5. Second stretch: Unrestricted (2 min, then 2 h)
 
