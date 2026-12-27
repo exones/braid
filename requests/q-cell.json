@@ -1,0 +1,25 @@
+{
+  "code": "q-cell",
+  "item": "0204/A",
+  "kind": "decision",
+  "text": "0204/A (Clicks are saved first): may a second answer wait up to 10 s for git when the first one already failed a try?",
+  "context": "**Where:** braid, programme pm/autonomous-dev-machine, 0204 (Board clicks are instant and never lost), strand 0204/A (Clicks are saved first: the outgoing list behind answers and snoozes), PR #843.\n\n**What this is about:** a box of 0204/A says an answer or a snooze gets its reply once the click is on disk, without `git`. The fix of a review finding leaves one exception. When the first answer to a question has already failed at least one try and the user sends a second answer, the board looks on the record first whether the first one is there. That waits for `git`, at most 10 seconds. If `git` doesn't answer, the second answer is refused in words and the user can use Change instead.\n\n**Why it exists:** without the look, a second board on the same project could throw away an answer that is already on the record.\n\n**What was checked:** the worker's tests for the two-board cases fail before the fix and pass after it. Every other click still replies without `git`. The independent re-check and CI are running.\n\n**What your answer unblocks:** the merge of 0204/A into the braid branch, then 0204/B (The page: the Outgoing line, its list, and what comes back).",
+  "options": [
+    "Allow this exception (recommended)",
+    "No exception, change the design"
+  ],
+  "words": "soft bridge",
+  "by": "coordinator",
+  "thread": "mcp:launch:6434234194fd4f3e9a27023122275e05cb6aece22e986c3c45454127237a0282",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T01:29:15.719Z",
+      "by": "coordinator"
+    }
+  ]
+}
