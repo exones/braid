@@ -6,6 +6,20 @@
       "at": "2026-12-26T23:52:37.040Z",
       "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81",
       "branch": "braid/0201/K-the-merged-tests-know-the-new-trace"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-27T00:28:47.441Z",
+      "head": "ba67fe48dffd3f32d9b9194168c0efc4513083a5",
+      "review": "https://github.com/exones/braid/pull/841#issuecomment-8107071972",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-27T00:28:48.235Z",
+      "pr": 841,
+      "merge": "b42796010bf9ca0470f4beca804e74d5d75f0e34",
+      "thread": "mcp:f46249cf-b396-4b5e-a693-e7c6048dab81"
     }
   ]
 }
