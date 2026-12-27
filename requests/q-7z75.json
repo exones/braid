@@ -1,0 +1,25 @@
+{
+  "code": "q-7z75",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Prepare braid for another session host than T3: a small step, the full step, or nothing?",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\". You asked for a study of what braid uses from T3 and whether another session host could replace it. Nothing is built.\n\n**What was found**\n- Records, planning and requests work without T3. Starting workers, waking agents and pausing at a limit don't.\n- ACP, the shared protocol for talking to agents, doesn't replace T3: no phone, no remote access, no waking of a waiting agent.\n- An own session host would be about 20,000 to 85,000 lines (a rough estimate). All of braid is 67,000 today.\n- The most fragile part: braid reads T3's private database and cache files, which any T3 update can break.\n\n**Small step:** those private reads move into one place, so a T3 update can break only that.\n\n**Full step:** everything braid asks of T3 moves into one place, in the code and in the agents' instructions. About 30 files (an estimate).\n\n**What your answer unblocks:** whether this is planned, and how big.",
+  "options": [
+    "The small step now, decide the rest after a trial of Agent Orchestrator (recommended)",
+    "The full step now",
+    "Leave it as it is"
+  ],
+  "words": "fluffy rabbit",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T23:21:36.254Z",
+      "by": "pm"
+    }
+  ]
+}
