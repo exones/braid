@@ -2,7 +2,7 @@
 id: '0212'
 title: "The board asks git only when something moved"
 status: Planned
-labels: []
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---
