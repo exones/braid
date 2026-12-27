@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-27T01:29:15.719Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-27T01:29:52.556Z",
+      "by": "pm",
+      "text": "Recommended: allow it. You would only notice when a first answer hasn't got through yet and you send another one: that second click can take up to 10 seconds, and it is either saved or refused in plain words, never lost. Saving it at once would mean redesigning this part for a rare case."
     }
   ]
 }
