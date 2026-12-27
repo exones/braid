@@ -41,7 +41,7 @@ import { queuesWhile, t3QueueSource, t3RunsSource, waitingIn, type QueueSource, 
 import { snoozeTeller } from "../board/snoozetell.js";
 import { snoozeAction } from "./snooze.js";
 import { answerAsk, answerKind, listAction, savedAction, snoozeKind } from "./clicks.js";
-import { outgoing, type Outgoing } from "../board/outgoing.js";
+import { outgoing, type Outgoing, type OutgoingOptions } from "../board/outgoing.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
@@ -783,7 +783,7 @@ const sharedPace = new Map<string, NonNullable<LimitsView["pace"]>>();
 /** By served project, the strands GitHub shows merged, with when (ms). */
 const mergedStrands = new Map<string, ReadonlyMap<string, number>>();
 
-export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null): Sources {
+export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null, swamped?: (thread: string) => string | null, clicks: OutgoingOptions = {}): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
@@ -850,7 +850,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   const list = outgoing(root, {
     answer: answerKind(root, (body, click) => answerNow(body, undefined, undefined, click), (r) => retryWakes(notices?.direct ?? t3, root, r, new Date(), archivedBy(() => lastT3?.states, root, t3), lastT3)),
     snooze: snoozeKind(root, (body, click) => step("snooze", "record", () => snoozeNow(body, click)), notices?.run ?? t3),
-  });
+  }, clicks);
   const saveAnswer = savedAction(list, "answer");
   const actions: Readonly<Record<string, Action>> = { "pace-goes-back": goesBackAction(() => sharedPace.clear()), merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), ...threaded(["resume", "hold", "close", "autonomy", "go", "queue", "unqueue", "requeue", "order", "backlog", "drop", "undrop"]), answer: (body) => ((body as { facts?: unknown } | null)?.facts === true ? answerNow(body) : saveAnswer(body)), snooze: savedAction(list, "snooze"), "outgoing-retry": listAction(list.retry), "outgoing-take-back": listAction(list.takeBack), "outgoing-close": listAction(list.close), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return Object.assign(src, { outgoing: list });

@@ -253,7 +253,9 @@ test("a page being closed sends before it gets another turn, in a request that o
   assert.equal(calls.length, 1, "sent in the same turn as the page's event");
   assert.equal(calls[0]?.init.keepalive, true);
   assert.equal((calls[0]?.init.headers as Record<string, string>)["x-braid-token"], "t0ken");
-  assert.deepEqual(JSON.parse(String(calls[0]?.init.body)), { project: "demo", handle: "lazy-lynx-9a9a", close: "dismiss", tap: { button: "dismiss", pageY: 5 } });
+  const { id, ...sent } = JSON.parse(String(calls[0]?.init.body)) as { id: string };
+  assert.match(id, /^c-[0-9a-f]{12}$/, "the click's own id: the page may send it again when it comes back");
+  assert.deepEqual(sent, { project: "demo", handle: "lazy-lynx-9a9a", close: "dismiss", tap: { button: "dismiss", pageY: 5 } });
   globalThis.fetch = realFetch;
 });
 

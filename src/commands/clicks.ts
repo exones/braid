@@ -94,10 +94,10 @@ export function answerKind(root: string, now: (body: unknown, click: ClickRef) =
     after: (body) => (typeof body["change"] === "string" ? body["change"] : null),
     again: (first) => `Answer: your answer of ${minute(first.at)} ("${first.label}") is still being recorded; wait for it, then change it; nothing changed`,
     record: async (c) => (await now(c.body, c)).warning ?? null,
-    beaten: async (c) => {
+    beaten: async (c, own) => {
       const r = await onRecord(root, String(c.body["handle"]));
       const last = r === undefined ? null : closing(r);
-      if (r === undefined || last === null || last.at <= c.at || !endings(r).some((e) => e.event.at === c.at)) {
+      if (r === undefined || last === null || last.at <= c.at || own.has(last.at) || !endings(r).some((e) => e.event.at === c.at)) {
         return null;
       }
       return `${handleOf(r)} (${r.id}) was ${last.event} by ${WHO[last.by]} at ${minute(last.at)}${last.text === undefined ? "" : `: ${last.text}`}, after your answer, so that one counts`;

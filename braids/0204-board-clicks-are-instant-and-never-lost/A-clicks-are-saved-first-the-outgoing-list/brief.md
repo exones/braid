@@ -88,3 +88,12 @@ Each has a regression test:
   Proof: the type check's output in report.md's Verified section; the tests are proved by CI on the PR's final head.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `gitbranch.ts`: the `Braid-Click:` line, `clickOn` (where a click's commit is) and a write with no change that only pushes. `requests.ts`, `snoozes.ts`: pass the click's id and time through.
+2. `src/board/outgoing.ts`: the files, the runner, the overlay (`over`) and the page's rows. `src/commands/clicks.ts`: what an answer and a snooze check, write, tell and show.
+3. `board.ts`: `answer` and `snooze` save and reply; the three `outgoing-*` actions; `/api/all`; stop waits for the running step.
+4. The page: an id per press, reused when its reply was lost; the reply read as recorded; a line for what came back.
+5. Tests: `board-outgoing.test.ts` (network, second computer, second board, files, counts and pushes) and `board-outgoing-kill.test.ts` (a real board process killed at seven points).
+6. Docs: `board.md`, `decisions.md`, `braids-format.md`, and the other files of `docs` checked.

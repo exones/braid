@@ -29,6 +29,8 @@ export interface Good {
   readonly began?: number;
   /** The board of this read with other signals, for the clicks that aren't on the record yet (src/board/outgoing.ts). */
   readonly derive?: (sig: ReadSignals) => BoardData;
+  /** The read itself, when this one has the clicks still on their way out taken as done. */
+  readonly read?: Good;
 }
 
 export type Snapshot = ({ readonly ok: true } & Good) | { readonly ok: false; readonly error: unknown };

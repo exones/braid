@@ -25,7 +25,7 @@ await build({
     {
       name: "entry",
       resolveId: (id) => (id.endsWith("answer-entry") ? "\0entry" : null),
-      load: (id) => (id === "\0entry" ? `export { Opened } from ${src("Questions.tsx")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
+      load: (id) => (id === "\0entry" ? `export { Opened } from ${src("Questions.tsx")}; export { SendNotices } from ${src("Close.tsx")}; export { submit } from ${src("sends.ts")}; export { createElement } from "react"; export { renderToStaticMarkup } from "react-dom/server"; export { Tooltip } from "radix-ui";` : null),
     },
   ],
   ssr: { noExternal: true },
@@ -37,7 +37,7 @@ const store = () => {
 };
 const session = store();
 Object.assign(globalThis, { location: { search: "", pathname: "/", hash: "" }, localStorage: store(), sessionStorage: session });
-const { Opened, submit, createElement: h, renderToStaticMarkup, Tooltip }: any = await import(pathToFileURL(join(out, "app.mjs")).href);
+const { Opened, SendNotices, submit, createElement: h, renderToStaticMarkup, Tooltip }: any = await import(pathToFileURL(join(out, "app.mjs")).href);
 
 const { boxText }: any = await load("../../dist/board/sends.js");
 const Private: any = await load("../../dist/braids/private-text.js");
@@ -86,6 +86,27 @@ for (const options of [[], ["Now", "Later"]]) {
     }
   });
 }
+
+test("an answer whose reply is lost is sent again as the same click, and a click that comes back is a line with its reason", async () => {
+  const bodies: any[] = [];
+  let lose = true;
+  globalThis.fetch = ((_path: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return lose ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve(new Response(JSON.stringify({ ok: true, saved: bodies.at(-1).id }), { status: 200, headers: { "content-type": "application/json" } }));
+  }) as typeof fetch;
+  let refreshed = 0;
+  assert.equal(await submit("demo", "calm-otter-7k2m", "A", "A · Now", () => refreshed++), false);
+  lose = false;
+  assert.equal(await submit("demo", "calm-otter-7k2m", "A", "A · Now", () => refreshed++), true);
+  assert.match(bodies[0].id, /^c-[0-9a-f]{12}$/);
+  assert.equal(bodies[1].id, bodies[0].id);
+  assert.equal(refreshed, 1, "a saved answer waits for no whole read of the board");
+  const row = { project: "demo", id: bodies[0].id, label: "Answer to 0001: A. Now", state: "refused", error: "already answered by the PM: B. Later", back: true };
+  const lines = (back: object[]): string => renderToStaticMarkup(h(SendNotices, { closed: new Map(), back }));
+  assert.match(lines([row]), /Answer to 0001: A\. Now<\/b>: already answered by the PM: B\. Later<\/span><button type="button" aria-label="Close the line/);
+  assert.match(lines([{ ...row, state: "failing", error: "another braid holds the lock" }]), /not recorded yet \(another braid holds the lock\); the board goes on trying<\/span><\/div>/);
+  assert.equal(lines([]), "");
+});
 
 test("a lone option letter is sent on, whatever its option says", async () => {
   Private.namesForTest(["robinvale"]);
