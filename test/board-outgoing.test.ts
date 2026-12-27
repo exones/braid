@@ -2,10 +2,11 @@ import "./support/git-pin.ts";
 // 0204/A: an answer, a snooze and the like are saved on this computer before the page gets its reply; the board's list then gets each on the
 // record once, pushed and told, whatever the network, another computer or a second board does. A killed board: board-outgoing-kill.test.ts.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { syncBuiltinESMExports } from "node:module";
+import { after, mock, test } from "node:test";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
 import { ask, clickId, closingOf, endingsOf, fileOf, folder, hook, offline, onOrigin, recordOf, saved, sender, snoozeOf, until, type World } from "./support/outgoing.ts";
 
@@ -139,17 +140,17 @@ test("a click sent twice is saved, recorded and told once: resent while it waits
   const q = ask(w, "When?");
   const t = sender();
   const s = sources(w, { t3: t.t3 });
-  assert.deepEqual([s.answer(q.handle, "a", 1), s.answer(q.handle, "a", 1)], [{ ok: true, saved: clickId(1) }, { ok: true, saved: clickId(1) }]);
+  assert.deepEqual([await s.answer(q.handle, "a", 1), await s.answer(q.handle, "a", 1)], [{ ok: true, saved: clickId(1) }, { ok: true, saved: clickId(1) }]);
   assert.equal(saved(w).length, 1, "the page that was hidden sent it, and sent it again when it came back");
   const at = fileOf(w).at;
   s.run();
   await s.empty();
-  assert.deepEqual(s.answer(q.handle, "a", 1), { ok: true, saved: clickId(1) });
+  assert.deepEqual(await s.answer(q.handle, "a", 1), { ok: true, saved: clickId(1) });
   assert.equal(saved(w).length, 0);
   await s.stop();
   const later = sources(w, { t3: t.t3 });
   later.run();
-  assert.deepEqual(later.answer(q.handle, "a", 1), { ok: true, saved: clickId(1) });
+  assert.deepEqual(await later.answer(q.handle, "a", 1), { ok: true, saved: clickId(1) });
   await until("the resent click is looked up", () => saved(w).length === 0);
   await later.stop();
   assert.deepEqual(onOrigin(w), [clickId(1)]);
@@ -177,7 +178,7 @@ test("offline for an hour with five clicks, then online: five events in the orde
   const times: string[] = [];
   for (const [i, [name, body]] of clicks.entries()) {
     times.push(new Date(clock).toISOString());
-    s.src.action(name)({ ...body, id: clickId(i + 1) });
+    await s.src.action(name)({ ...body, id: clickId(i + 1) });
     await until(`click ${i + 1} is on this computer's record`, () => s.row(i + 1)?.steps.recorded === true && s.row(i + 1)?.error !== null);
     clock += 12 * 60_000;
   }
@@ -198,7 +199,7 @@ test("a push origin refuses is tried again without another write, and then arriv
   refuse.end(1);
   const t = sender();
   const s = sources(w, { t3: t.t3 });
-  s.answer(q.handle, "b", 1);
+  await s.answer(q.handle, "b", 1);
   s.run();
   await until("the first push failed", () => s.row(1)?.error != null && s.row(1).tries >= 2);
   assert.deepEqual(onOrigin(w), []);
@@ -220,7 +221,7 @@ test("a push cut off after origin took it isn't made again", async () => {
   Branch.setRemoteLimit(4000);
   const s = sources(w);
   try {
-    s.answer(q.handle, "a", 1);
+    await s.answer(q.handle, "a", 1);
     s.run();
     await until("the push reached origin", () => onOrigin(w).length === 1);
     await new Promise((done) => setTimeout(done, 4500));
@@ -243,14 +244,14 @@ for (const away of [false, true]) {
     const s = sources(w);
     const other = () => Board.answerAction(() => new Map(), w.worker, sender().t3)({ handle: q.handle, text: "b" });
     if (away) {
-      s.answer(q.handle, "a", 1);
+      await s.answer(q.handle, "a", 1);
       s.run();
       await until("the click is on this computer's record", () => s.row(1)?.steps.recorded === true && s.row(1)?.error !== null);
       await other();
       online();
     } else {
       await other();
-      s.answer(q.handle, "a", 1);
+      await s.answer(q.handle, "a", 1);
       s.run();
     }
     await until("the click came back", () => s.row(1)?.state === "refused");
@@ -271,8 +272,8 @@ test("an answer and its change, both outgoing: recorded in that order, and the c
   const w = world();
   const q = ask(w, "When?");
   const s = sources(w);
-  s.answer(q.handle, "a", 1);
-  s.answer(q.handle, "b", 2, { change: fileOf(w).at });
+  await s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "b", 2, { change: fileOf(w).at });
   const at = [0, 1].map((n) => fileOf(w, n).at);
   assert.ok((at[0] as string) < (at[1] as string));
   s.run();
@@ -287,13 +288,13 @@ test("a second answer replaces one that nothing can have recorded, and is refuse
   const w = world();
   const q = ask(w, "When?");
   const s = sources(w);
-  s.answer(q.handle, "a", 1);
-  s.answer(q.handle, "b", 2);
+  await s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "b", 2);
   assert.deepEqual(saved(w).map((n) => n.slice(-19, -5)), [clickId(2)]);
   const slow = hook(w, "pre-push");
   s.run();
   await until("the write is under way", () => s.row(2)?.tries === 1);
-  assert.throws(() => s.answer(q.handle, "a", 3), /is still going out; change that one/);
+  await assert.rejects(s.answer(q.handle, "a", 3), /is still going out; change that one/);
   await assert.rejects(s.src.action("outgoing-take-back")({ id: clickId(2) }), /write has begun/);
   await assert.rejects(s.src.action("outgoing-close")({ id: clickId(2) }), /still going out/);
   slow.end(0);
@@ -384,7 +385,7 @@ test("a superseded click comes back also after a restart, when another write had
   const other = (handle: string, more: object) => Board.answerAction(() => new Map(), w.worker, sender().t3)({ handle, ...more });
   const online = offline(w);
   const first = sources(w);
-  first.answer(q.handle, "a", 1);
+  await first.answer(q.handle, "a", 1);
   first.run();
   await until("the click is on this computer's record", () => first.row(1)?.error != null && first.row(1).steps.recorded);
   await first.stop();
@@ -399,7 +400,7 @@ test("a superseded click comes back also after a restart, when another write had
   second.run();
   await until("the first came back", () => second.row(1)?.state === "refused");
   assert.match(second.row(1).error, /answered by the user at .*: B\. Later, after your answer/);
-  second.answer(z.handle, "a", 2);
+  await second.answer(z.handle, "a", 2);
   await until("the second is pushed, not told", () => second.row(2)?.error != null && second.row(2).steps.pushed);
   const at = fileOf(w, 1).at;
   await second.stop();
@@ -433,11 +434,11 @@ test("a write that failed after its commit counts as begun: no take-back and no 
   };
   const list = Out.outgoing(w.root, { answer: kind }, { waits: [60_000], log: () => {} });
   list.start({ changed: () => {}, refresh: () => {}, good: () => undefined });
-  list.save("answer", { handle: q.handle, text: "a" }, clickId(1));
+  await list.save("answer", { handle: q.handle, text: "a" }, clickId(1));
   await until("the try failed", () => list.rows(undefined)[0]?.error === "cut off");
   assert.equal(list.rows(undefined)[0].steps.recorded, true);
   await assert.rejects(list.takeBack(clickId(1)), /write has begun/);
-  assert.throws(() => list.save("answer", { handle: q.handle, text: "b" }, clickId(2)), /still going out/);
+  await assert.rejects(list.save("answer", { handle: q.handle, text: "b" }, clickId(2)), /still going out/);
   await list.stop();
 });
 
@@ -445,15 +446,131 @@ test("a second answer never takes away a click another board is about to begin",
   const w = world();
   const q = ask(w, "When?");
   const s = sources(w);
-  s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "a", 1);
   const lock = join(w.root, ".braid", "outgoing-edit.lock");
   writeFileSync(lock, "the other board begins it");
-  assert.throws(() => s.answer(q.handle, "b", 2), /being worked on; try again/);
+  await assert.rejects(s.answer(q.handle, "b", 2), /being worked on; try again/);
   assert.deepEqual(saved(w).map((n) => n.slice(-19, -5)), [clickId(1)]);
   writeFileSync(join(folder(w), saved(w)[0] as string), JSON.stringify({ ...fileOf(w), tries: 1, lastTry: new Date().toISOString() }));
   rmSync(lock);
-  assert.throws(() => s.answer(q.handle, "b", 2), /still going out/);
+  await assert.rejects(s.answer(q.handle, "b", 2), /still going out/);
   assert.equal(saved(w).length, 1);
+});
+
+/** Two boards on one project: B's try fails before it writes, then A records the click and its push fails. B's last look at it says "not recorded". */
+async function recordedByA(w: World, q: { handle: string }): Promise<{ a: any; b: any; refuse: ReturnType<typeof hook> }> {
+  const refuse = hook(w, "pre-receive");
+  refuse.end(1);
+  const real = Board.answerAction(() => new Map(), w.root, sender().t3);
+  const list = (record: (c: any) => Promise<any>) =>
+    Out.outgoing(w.root, { answer: { checked: (b: any) => ({ handle: b.handle, text: b.text }), label: () => "x", key: (b: any) => b.handle, name: (b: any) => b.handle, again: () => "still going out", record, tell: () => Promise.resolve(null), apply: () => null, recorded: () => false } }, { waits: [60_000], log: () => {} });
+  const hooks = { changed: () => {}, refresh: () => {}, good: () => undefined };
+  const b = list(() => Promise.reject(new Error("the lock is held")));
+  await b.save("answer", { handle: q.handle, text: "a" }, clickId(1));
+  b.start(hooks);
+  await until("B's try failed", () => b.rows(undefined)[0]?.error === "the lock is held");
+  const a = list(async (c) => (await real(c.body, undefined, undefined, c)).warning);
+  a.start(hooks);
+  await a.retry(clickId(1));
+  await until("A recorded it and its push failed", () => fileOf(w).tries === 2 && fileOf(w).error !== null);
+  assert.equal(b.rows(undefined)[0].steps.recorded, false, "what B saw");
+  assert.deepEqual(onOrigin(w), []);
+  return { a, b, refuse };
+}
+
+test("two boards: a click the other one recorded and couldn't push is neither replaced nor taken back, and goes out", async () => {
+  const w = world();
+  const q = ask(w, "When?");
+  const { a, b, refuse } = await recordedByA(w, q);
+  await assert.rejects(b.save("answer", { handle: q.handle, text: "b" }, clickId(2)), /still going out/);
+  await assert.rejects(b.takeBack(clickId(1)), /write has begun/);
+  assert.deepEqual(saved(w).map((n) => n.slice(-19, -5)), [clickId(1)]);
+  refuse.remove();
+  await b.retry(clickId(1));
+  await until("it is out", () => saved(w).length === 0);
+  await Promise.all([a.stop(), b.stop()]);
+  assert.deepEqual(onOrigin(w), [clickId(1)]);
+  assert.deepEqual(endingsOf(w.worker, q.code).map((e) => e.text), ["A. Now"]);
+});
+
+test("after a failed try that recorded nothing, a second answer replaces the first; offline, when origin might have it, it is refused", async () => {
+  const w = world();
+  const [q, z] = [ask(w, "When?"), ask(w, "And then?")];
+  const s = sources(w);
+  const bad = join(w.root, ".braid", "outgoing-tried.json");
+  const tried = async (n: number, handle: string) => {
+    await s.answer(handle, "a", n);
+    const name = saved(w).find((x) => x.includes(clickId(n))) as string;
+    writeFileSync(bad, JSON.stringify({ ...JSON.parse(readFileSync(join(folder(w), name), "utf8")), tries: 1, lastTry: new Date().toISOString(), error: "the lock is held" }));
+    renameSync(bad, join(folder(w), name));
+  };
+  await tried(1, q.handle);
+  await tried(2, z.handle);
+  const online = offline(w);
+  await assert.rejects(s.answer(q.handle, "b", 3), /can't tell yet whether your first answer is recorded/);
+  await assert.rejects(s.src.action("outgoing-take-back")({ id: clickId(2) }), /can't tell yet/);
+  assert.equal(saved(w).length, 2);
+  online();
+  await s.answer(q.handle, "b", 3);
+  await s.src.action("outgoing-take-back")({ id: clickId(2) });
+  assert.deepEqual(saved(w).map((n) => n.slice(-19, -5)), [clickId(3)]);
+  s.run();
+  await s.empty();
+  await s.stop();
+  assert.deepEqual(onOrigin(w), [clickId(3)]);
+});
+
+test("a replacement the disk refuses half-way: the reply is true and one answer goes out", async () => {
+  const w = world();
+  const [q, z] = [ask(w, "When?"), ask(w, "And then?")];
+  const s = sources(w);
+  const [rename, unlink] = [fs.renameSync, fs.unlinkSync];
+  const denied = (): never => {
+    throw Object.assign(new Error("denied"), { code: "EACCES" });
+  };
+  /** Refuses the renames of the list that `when` names, and every removal of a click's file. */
+  const refusing = async (when: (from: string, to: string) => boolean, run: () => Promise<void>) => {
+    mock.method(fs, "renameSync", (from: string, to: string) => (String(to).includes("outgoing") && when(String(from), String(to)) ? denied() : rename(from, to)));
+    mock.method(fs, "unlinkSync", (path: string) => (/outgoing.*-c-[0-9a-f]{12}\.json$/.test(String(path)) ? denied() : unlink(path)));
+    syncBuiltinESMExports();
+    try {
+      await run();
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  };
+  await s.answer(q.handle, "a", 1);
+  await refusing((from) => from.endsWith(".tmp"), () => assert.rejects(s.answer(q.handle, "b", 2), /^UsageError: Not saved: .*\(EACCES\); your first answer is still going out$/));
+  await s.answer(z.handle, "a", 3);
+  await refusing((from) => !from.endsWith(".tmp"), async () => assert.deepEqual(await s.answer(z.handle, "b", 4), { ok: true, saved: clickId(4) }));
+  assert.equal(saved(w).length, 2);
+  s.run();
+  await s.empty();
+  await s.stop();
+  assert.deepEqual(onOrigin(w), [clickId(1), clickId(4)]);
+});
+
+test("a click another board took back isn't taken for one that is out", async () => {
+  const w = world();
+  const q = ask(w, "When?");
+  let snap: any;
+  const [a, b] = [sources(w), sources(w, { good: () => snap })];
+  snap = Object.assign(await Feed.readSnapshot(b.src, true), { began: Date.now() });
+  await a.answer(q.handle, "a", 1);
+  const open = (): string[] => b.src.outgoing.over(snap).board.questions.map((x: any) => x.code);
+  assert.deepEqual(open(), [], "the other board shows it as answered");
+  await a.src.action("outgoing-take-back")({ id: clickId(1) });
+  b.src.outgoing.over(snap);
+  await until("the question is open again on the other board", () => open().includes(q.code));
+  await a.answer(q.handle, "a", 2);
+  assert.deepEqual(open(), []);
+  await a.src.action("outgoing-take-back")({ id: clickId(2) });
+  b.run();
+  await b.answer(q.handle, "b", 3);
+  await b.empty();
+  await b.stop();
+  assert.deepEqual(onOrigin(w), [clickId(3)]);
 });
 
 test("somebody answered on origin before this computer, offline, answers: both are kept and the newest counts", async () => {
@@ -464,7 +581,7 @@ test("somebody answered on origin before this computer, offline, answers: both a
   await Board.answerAction(() => new Map(), w.worker, sender().t3)({ handle: q.handle, text: "b" });
   await Board.pageWakes();
   const s = sources(w);
-  s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "a", 1);
   s.run();
   await until("the click is on this computer's record", () => s.row(1)?.error != null && s.row(1).steps.recorded);
   online();
@@ -482,9 +599,9 @@ test("two boards on one project: each click is recorded and told once", async ()
   const [a, b] = [sources(w, { t3: t.t3 }), sources(w, { t3: t.t3 })];
   a.run();
   b.run();
-  a.answer(qs[0]?.handle as string, "a", 1);
-  b.answer(qs[1]?.handle as string, "a", 2);
-  a.answer(qs[2]?.handle as string, "a", 3);
+  await a.answer(qs[0]?.handle as string, "a", 1);
+  await b.answer(qs[1]?.handle as string, "a", 2);
+  await a.answer(qs[2]?.handle as string, "a", 3);
   await a.empty();
   await Promise.all([a.stop(), b.stop()]);
   assert.deepEqual(onOrigin(w).sort(), [1, 2, 3].map(clickId));
@@ -501,7 +618,7 @@ test("a damaged file and one of a newer braid are kept, shown by name and never 
   }
   const s = sources(w);
   s.run();
-  s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "a", 1);
   await until("the readable click is out", () => saved(w).length === 2);
   await s.stop();
   const rows = s.src.outgoing.rows(undefined);
@@ -520,7 +637,7 @@ test("the record's lock held for longer than a minute: the question is open agai
   writeFileSync(lock, "another braid command");
   const s = sources(w, { now: () => new Date(clock) });
   s.run();
-  s.answer(q.handle, "a", 1);
+  await s.answer(q.handle, "a", 1);
   await until("the write waits for the lock", () => s.row(1)?.tries === 1);
   assert.equal(s.row(1).back, false);
   clock += 61_000;
@@ -538,11 +655,11 @@ test("an agent that can't be reached: the entry stays until it is told, and one 
   t.down = true;
   const s = sources(w, { t3: t.t3 });
   s.run();
-  s.answer(a.handle, "a", 1);
+  await s.answer(a.handle, "a", 1);
   await until("the send failed", () => s.row(1)?.error != null);
   assert.deepEqual([s.row(1).steps, s.row(1).back], [{ recorded: true, pushed: true, told: false }, false]);
   assert.match(s.row(1).error, /isn't told yet/);
-  s.answer(b.handle, "a", 2);
+  await s.answer(b.handle, "a", 2);
   await until("the second was tried too", () => s.row(2)?.error != null);
   t.down = false;
   await s.empty();
@@ -610,8 +727,8 @@ test("a stopping board waits for the step that runs, at most as long as it is to
   const [a, b] = [ask(w, "First?"), ask(w, "Second?")];
   const slow = hook(w, "pre-push");
   const s = sources(w);
-  s.answer(a.handle, "a", 1);
-  s.answer(b.handle, "a", 2);
+  await s.answer(a.handle, "a", 1);
+  await s.answer(b.handle, "a", 2);
   s.run();
   await until("the push is under way", () => existsSync(slow.at));
   const from = performance.now();

@@ -2,7 +2,7 @@
 
 ## What changed
 
-- **Saved first.** `answer` (with `close` and `change`) and `snooze` are checked against what the board already knows, written to `.braid/outgoing/`, and answered with `{ ok, saved: <id> }`. No `git`, `gh` or `t3` runs before the reply. A click that can't be saved is refused in words.
+- **Saved first.** `answer` (with `close` and `change`) and `snooze` are checked against what the board already knows, written to `.braid/outgoing/`, and answered with `{ ok, saved: <id> }`. No `git`, `gh` or `t3` runs before the reply, with one exception: a second answer after failed tries of the first asks `git` for at most 10 s whether the first is recorded. A click that can't be saved is refused in words.
 - **The runner** (`src/board/outgoing.ts`) takes each click through record, push and telling the agents, with waits of 5 s, 15 s, 1 min and 5 min after a failure. The file is deleted once all three are done.
 - **Once.** The record's commit carries `Braid-Click: <id>`. The runner looks for that line before each write, from the second try also on a fresh copy of `origin`, and again after a write that failed.
 - **A failed push** is tried again without another write (`pushBranchUnlockedAsync`).
@@ -23,6 +23,8 @@ Clicks took seconds, because the record was written before the reply, and one co
 - A later click of the same request waits until the earlier one is recorded, not until it is pushed and told. Offline, a bring-back would otherwise wait behind its own snooze and come back after a minute.
 - An agent is told a second time when the board was killed after T3 took the message and before the mark was written.
 - A second plain answer to a request replaces the first while nothing of the first can be on the record. From the start of its write until it is out, the second is refused ("still going out; change that one"); after that it is "already answered".
+- Whether a click may be replaced or taken back is read from its file and the record, never from what this board saw: another board may have recorded it since. If `origin` can't be asked, it is neither.
+- A replacement is one rename over the first one's file, so exactly one of the two answers goes out, also when a file can't be removed.
 - An offline answer comes back only when somebody's later answer was on `origin` before it got there. The commit of the click says so, so it also holds after a restart, and an answer changed later on purpose isn't reported as superseded.
 - Somebody's earlier answer and ours given offline are both kept and the newest counts, as the record merges today.
 - "No such request" while offline is a failure that is tried again, not a refusal.
@@ -32,7 +34,7 @@ Clicks took seconds, because the record was written before the reply, and one co
 
 CI runs the suites on the PR. The first run (1d1282a5) failed 8 tests: seven because a folder without Git kept the board from starting, one because it compares the whole `/api/all`. Both are fixed. While writing, the test files this change adds or edits ran here one at a time (Verified).
 
-Size: about 1240 lines of code and 948 of tests, against the 800 in all that the brief expected. Most of it is the runner with its overlay (about 626 lines) and the tests of the failure modes. The scope didn't grow.
+Size: about 1323 lines of code and 1065 of tests, against the 800 in all that the brief expected. Most of it is the runner with its overlay (about 709 lines) and the tests of the failure modes. The scope didn't grow.
 
 ## Docs
 
@@ -60,11 +62,12 @@ Needs the user: none
   ```
   > tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit
   ```
-- The reply comes within 1 s while `git`, `gh` and `t3` never answer, and a save that fails is refused: the first two tests of `test/board-outgoing.test.ts` (23 tests, 23 pass). Before the change the same request gets no reply within 5 s: log, `Measured:` 2026-12-27.
+- The reply comes within 1 s while `git`, `gh` and `t3` never answer, and a save that fails is refused: the first two tests of `test/board-outgoing.test.ts` (27 tests, 27 pass). Before the change the same request gets no reply within 5 s: log, `Measured:` 2026-12-27.
 - A push `origin` refuses arrives later without another write: `test/board-outgoing.test.ts`, "a push origin refuses is tried again"; before the change it is still only local after 20 s: log, `Measured:` 2026-12-27.
 - A killed board process ends with the click once on the record, at seven points: `test/board-outgoing-kill.test.ts` (7 tests, 7 pass). Known bad case: with the `Braid-Click` lookup switched off 4 of the 7 fail, the one after the local commit among them: log, `Measured:` 2026-12-27.
 - The other failure modes (lost reply and hidden page, offline with five clicks, a push cut off, somebody answering first online and offline, an answer and its change, two boards, unreadable files, the lock held over a minute): one test each in `test/board-outgoing.test.ts`.
 - Changing and replacing an answer on a served board, the log without an answer's text, a superseded click after a restart, a write that failed after its commit, two boards and one replaced click, the plain read for the board's acts, and a folder without Git: `test/board-outgoing.test.ts`; each of these tests fails at 1d1282a5: log, `Measured:` 2026-12-27.
+- Two boards on one project (a click the other one recorded and couldn't push is neither replaced nor taken back; one it took back isn't shown as out), a failed try followed by a second answer, and a disk that refuses half of a replacement: `test/board-outgoing.test.ts`; each fails at 6215be20: log, `Measured:` 2026-12-27.
 - `/api/all`, the counts and the notifier, with a saved click and one that came back: `test/board-outgoing.test.ts`, "every page, count and push".
 - The changed existing tests pass: `board-loop` 15, `readiness` 17 and `board-projects` 14 (red in CI's first run), `board-answer` 7, `board-answer-refused` 7, `board-async` 5, `board-sends` 7, `board-tap` 16.
 - The red line shows at desktop and phone width and ✕ removes it: a board over a temporary repository in a headless browser, 2026-12-27.

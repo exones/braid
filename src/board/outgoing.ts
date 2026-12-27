@@ -87,8 +87,11 @@ export interface OutgoingOptions {
 }
 
 export interface Outgoing {
-  /** Checks and saves a click; its id. The same id twice is saved once. Throws the refusal, also when it can't be saved. */
-  save(action: string, body: unknown, id: unknown): string;
+  /**
+   * Checks and saves a click; its id. The same id twice is saved once. Rejects with the refusal, also when it can't be saved. Only a second
+   * answer after failed tries of the first asks `git`, for a limited time, whether the first is recorded.
+   */
+  save(action: string, body: unknown, id: unknown): Promise<string>;
   rows(good: Good | undefined): OutgoingRow[];
   /** The read with the clicks it doesn't have yet taken as done. The one place that decides it, for every page, count and push. */
   over(good: Good): Good;
@@ -112,6 +115,8 @@ export const BACK_AFTER_MS = 60_000;
 export const STOP_WAIT_MS = 10_000;
 /** How long a save waits for another board's change of a file; the page waits with it. */
 const EDIT_WAIT_MS = 1_000;
+/** How long a click whose tries failed is looked up on the record, before it is taken back or replaced; without an answer it is neither. */
+const LOOKUP_MS = 10_000;
 /** How often the folder is looked at for clicks another board saved, or left behind. */
 const LOOK_MS = 5_000;
 /** How many finished clicks are remembered, so that one sent twice is known. */
@@ -184,12 +189,18 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   };
   placed(mainCheckoutOf(root));
 
-  /** What this board knows beside the files: how far each click is, when it is tried next, its last error while a try runs. */
+  /**
+   * What this board saw beside the files: how far each click is, when it is tried next, its last error while a try runs. Another board may have
+   * gone further since, so it serves what is shown and the order of the tries, never whether a click may be removed (`begun`).
+   */
   const steps = new Map<string, Steps>();
   const due = new Map<string, number>();
   const lastError = new Map<string, string>();
-  /** Clicks whose file is gone because they are out, with when: a read that began before that doesn't show them yet. */
-  const done = new Map<string, { readonly click: Click; readonly at: number }>();
+  /**
+   * Clicks whose file is gone because they are out, with when: a read that began before that doesn't show them yet. Not `sure`: it went
+   * without this board's doing, and the record is being asked whether it is out or was taken back.
+   */
+  const done = new Map<string, { readonly click: Click; readonly at: number; readonly sure: boolean }>();
   /** The files as last read, by name. */
   let files = new Map<string, { readonly stamp: string; readonly read: Read }>();
   let hooks: Hooks | null = null;
@@ -202,14 +213,28 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       m.delete(id);
     }
   };
-  const finished = (click: Click): void => {
-    done.set(click.id, { click, at: Date.now() });
+  const finished = (click: Click, sure = true): void => {
+    done.set(click.id, { click, at: Date.now(), sure });
     forget(click.id);
     for (const id of [...done.keys()].slice(0, Math.max(0, done.size - DONE_KEPT))) {
       done.delete(id);
     }
   };
-  /** The files now, in the order of the clicks. One that went without this board's doing was finished by another board. */
+  /** Asks the record of a click whose file another board removed. */
+  const settle = async (click: Click): Promise<void> => {
+    const on = await clickOn(root, REQUESTS, click.id).catch(() => null);
+    const had = done.get(click.id);
+    if (on === null || had === undefined || had.sure) {
+      return;
+    }
+    if (on.commit === null) {
+      done.delete(click.id);
+    } else {
+      done.set(click.id, { ...had, sure: true });
+    }
+    hooks?.changed();
+  };
+  /** The files now, in the order of the clicks. */
   const look = (): (readonly [string, Read])[] => {
     let names: string[];
     if (dir === "") {
@@ -236,7 +261,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     for (const [name, { read }] of files) {
       if (!next.has(name) && "click" in read && read.click.state !== "refused") {
-        finished(read.click);
+        finished(read.click, false);
+        void settle(read.click);
       }
     }
     files = next;
@@ -244,12 +270,15 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   };
   const clicks = (): Click[] => look().flatMap(([, read]) => ("click" in read ? [read.click] : []));
   const nameOf = (click: Click): string => `${click.at.replaceAll(":", "-")}-${click.id}.json`;
+  /** The click's file: its name is the click's, unless giving it that name failed (`replace`). */
+  const fileOf = (click: Click): string => [...files].find(([, { read }]) => "click" in read && read.click.id === click.id)?.[0] ?? nameOf(click);
   const remove = (click: Click): void => {
-    unlinkSync(join(dir, nameOf(click)));
-    files.delete(nameOf(click));
+    const name = fileOf(click);
+    unlinkSync(join(dir, name));
+    files.delete(name);
   };
   const put = (click: Click): void => {
-    writeWhole(dir, nameOf(click), click);
+    writeWhole(dir, fileOf(click), click);
     look();
   };
   /** One change of a click's file at a time, across the boards of this computer; null when the click is gone. */
@@ -273,14 +302,77 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
 
   const recordedIn = (good: Good | undefined, c: Click): boolean => steps.get(c.id)?.recorded === true || (good !== undefined && kinds[c.action]?.recorded((good.read ?? good).sig, c) === true);
   /** Finished clicks the read doesn't have yet. */
-  const ahead = (good: Good): Click[] => [...done.values()].filter((d) => d.at >= (good.began ?? 0)).map((d) => d.click);
+  const ahead = (good: Good, sure = false): Click[] => [...done.values()].filter((d) => d.at >= (good.began ?? 0) && (d.sure || !sure)).map((d) => d.click);
   const going = (action?: string): Click[] => clicks().filter((c) => c.state !== "refused" && (action === undefined || c.action === action));
   const applied = (good: Good, list: readonly Click[]): ReadSignals => [...list].sort((a, b) => a.at.localeCompare(b.at)).reduce((s, c) => kinds[c.action]?.apply(s, c) ?? s, good.sig);
   const isBack = (good: Good | undefined, c: Click): boolean => c.state === "refused" || (now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS && !recordedIn(good, c));
-  /** Whether nothing of the click can be on the record: not tried yet, or its last try ended without recording it. */
-  const unwritten = (c: Click): boolean => c.tries === 0 || (c.error !== null && steps.get(c.id)?.recorded === false);
+  /**
+   * Whether something of the click is or may be on the record: whether it can no longer be removed. Its file says whether a try began and
+   * whether one runs (or was cut off), the record how the tries ended, whichever board made them. `unknown`: origin may have it and can't be asked.
+   */
+  const begun = async (c: Click): Promise<"yes" | "no" | "unknown"> => {
+    if (c.tries === 0) {
+      return "no";
+    }
+    if (c.error === null) {
+      return "yes";
+    }
+    const asked = (async (): Promise<"yes" | "no" | "unknown"> => {
+      if ((await clickOn(root, REQUESTS, c.id)).commit !== null) {
+        return "yes";
+      }
+      const f = await fetchBranchAsync(root, REQUESTS);
+      if ((await clickOn(root, REQUESTS, c.id)).commit !== null) {
+        return "yes";
+      }
+      return f.state === "offline" && !noRemote(f.why) ? "unknown" : "no";
+    })().catch(() => "unknown" as const);
+    let late: NodeJS.Timeout | undefined;
+    const out = await Promise.race([asked, new Promise<"unknown">((end) => (late = setTimeout(() => end("unknown"), LOOKUP_MS)))]);
+    clearTimeout(late);
+    return out;
+  };
+  /** Whether no board has touched the click's file since it read `c`: what `begun` said of `c` then still holds. Asked under the list's lock. */
+  const untouched = (c: Click, then: Click | undefined): boolean => then !== undefined && then.tries === c.tries && then.lastTry === c.lastTry && then.error === c.error && then.state === c.state;
 
-  const save: Outgoing["save"] = (action, body, given) => {
+  const MOMENT = "Not saved: the first click of this request is being worked on; try again in a moment";
+  /** Puts `click` in the place of `old`, under the list's lock. One rename decides it, so never both of two answers go out, and none is lost. */
+  const replace = (old: readonly Click[], click: Click): void => {
+    const all = clicks();
+    if (all.some((c) => c.id === click.id)) {
+      return; // sent twice at once
+    }
+    const others = all.filter((c) => c.action === click.action && keyOf(c) === keyOf(click) && c.state !== "refused" && !old.some((x) => x.id === c.id));
+    if (others.length > 0 || old.some((c) => !untouched(c, all.find((x) => x.id === c.id)))) {
+      throw new UsageError(MOMENT);
+    }
+    const [first] = old.filter((c) => c.state !== "refused");
+    if (first === undefined) {
+      put(click);
+    } else {
+      const name = fileOf(first);
+      writeWhole(dir, name, click);
+      files.delete(name);
+      try {
+        renameRetry(join(dir, name), join(dir, nameOf(click)), renameSync);
+      } catch {
+        // it goes out under the first one's name
+      }
+    }
+    for (const c of old) {
+      forget(c.id);
+      if (c !== first) {
+        try {
+          remove(c);
+        } catch {
+          // A refused one stays shown; a change of the replaced answer is refused by the record.
+        }
+      }
+    }
+    look();
+  };
+
+  const save: Outgoing["save"] = async (action, body, given) => {
     if (given !== undefined && (typeof given !== "string" || !ID.test(given))) {
       throw new UsageError("a click's id is c- and 12 hex digits");
     }
@@ -293,18 +385,18 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     }
     const id = typeof given === "string" ? given : `c-${randomBytes(6).toString("hex")}`;
     const all = clicks();
-    if (done.has(id) || all.some((c) => c.id === id)) {
+    if (done.get(id)?.sure === true || all.some((c) => c.id === id)) {
       return id;
     }
     const good = hooks?.good();
     const plain = good?.read ?? good;
-    const kept = kind.checked(body, now(), (all) => (plain === undefined ? undefined : applied(plain, [...ahead(plain), ...(all ? going() : [])])));
+    const kept = kind.checked(body, now(), (all) => (plain === undefined ? undefined : applied(plain, [...ahead(plain, true), ...(all ? going() : [])])));
     const same = all.filter((c) => c.action === action && keyOf(c) === kind.key(kept));
     const first = kind.after?.(kept) == null && kind.again !== undefined ? same.filter((c) => c.state !== "refused") : [];
-    const busy = (c: Click): UsageError => new UsageError(kind.again?.(c));
     for (const c of first) {
-      if (!unwritten(c)) {
-        throw busy(c);
+      const state = await begun(c);
+      if (state !== "no") {
+        throw new UsageError(state === "yes" ? kind.again?.(c) : "Not saved: the board can't tell yet whether your first answer is recorded, because origin doesn't answer; the first one is still going out");
       }
     }
     // After the click it changes and after the last one of the same thing, also on a clock that was set back; a name of its own.
@@ -313,39 +405,26 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     while (all.some((c) => Date.parse(c.at) === at)) {
       at++;
     }
-    const write = (): void => {
-      ensureStateDir(braid);
-      mkdirSync(dir, { recursive: true });
-      put({ version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good), tries: 0, lastTry: null, error: null, state: "waiting" });
-    };
-    // The new click takes the place of what came back of the same thing, and of one nothing has begun. Another board may be about to begin
-    // it: that is a change of its file, so both hold the list's lock.
+    const click: Click = { version: 1, id, at: new Date(at).toISOString(), action, body: kept, label: kind.label(kept, good), tries: 0, lastTry: null, error: null, state: "waiting" };
+    // The new click takes the place of what came back of the same thing, and of one nothing has begun.
     const old = [...first, ...same.filter((x) => x.state === "refused")];
     try {
+      ensureStateDir(braid);
+      mkdirSync(dir, { recursive: true });
       if (old.length === 0) {
-        write();
+        put(click);
       } else {
-        locked(join(braid, "outgoing-edit"), () => {
-          const left = clicks().filter((c) => old.some((x) => x.id === c.id));
-          const begun = left.find((c) => c.state !== "refused" && !unwritten(c));
-          if (begun !== undefined) {
-            throw busy(begun);
-          }
-          write();
-          for (const c of left) {
-            remove(c);
-            forget(c.id);
-          }
-        }, "the outgoing list", ensureStateDir, EDIT_WAIT_MS);
+        // Another board may be about to begin one of them: that is a change of its file, so both hold the list's lock.
+        locked(join(braid, "outgoing-edit"), () => replace(old, click), "the outgoing list", ensureStateDir, EDIT_WAIT_MS);
       }
     } catch (error) {
       if (error instanceof UsageError) {
         throw error;
       }
       if (error instanceof LockError) {
-        throw new UsageError("Not saved: the first click of this request is being worked on; try again in a moment");
+        throw new UsageError(MOMENT);
       }
-      throw new UsageError(`Not saved: the board can't write to .braid/outgoing on its computer (${(error as NodeJS.ErrnoException).code ?? "unknown error"}); nothing was sent`);
+      throw new UsageError(`Not saved: the board can't write to .braid/outgoing on its computer (${(error as NodeJS.ErrnoException).code ?? "unknown error"}); ${first.length === 0 ? "nothing was sent" : "your first answer is still going out"}`);
     }
     hooks?.changed();
     poke();
@@ -413,8 +492,8 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   };
 
   const work = async (c: Click): Promise<void> => {
-    const begun = await edit(c.id, (x) => (x.state === "refused" ? null : { ...x, tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
-    if (begun === null) {
+    const mine = await edit(c.id, (x) => (x.state === "refused" ? null : { ...x, tries: x.tries + 1, lastTry: now().toISOString(), error: null }));
+    if (mine === null) {
       return;
     }
     if (c.error !== null) {
@@ -424,10 +503,10 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
     let why: string;
     let refused = false;
     try {
-      const out = await attempt(begun, c.tries === 0);
+      const out = await attempt(mine, mine.tries === 1);
       if (out === null) {
-        remove(begun);
-        finished(begun);
+        remove(mine);
+        finished(mine);
         said("out");
         hooks?.refresh();
         return;
@@ -450,7 +529,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       }
     }
     const old = now().getTime() - Date.parse(c.at) >= BACK_AFTER_MS;
-    due.set(c.id, Date.now() + (waits[Math.min(begun.tries, waits.length) - 1] ?? 0));
+    due.set(c.id, Date.now() + (waits[Math.min(mine.tries, waits.length) - 1] ?? 0));
     await edit(c.id, (x) => ({ ...x, error: why, state: refused ? "refused" : old ? "failing" : "waiting" }));
     if (refused) {
       // Its words can quote an answer: they are on the page, not in the log.
@@ -577,10 +656,14 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       poke();
     },
     takeBack: async (id) => {
-      found(id);
+      const was = found(id);
+      const state = was.state === "refused" ? "no" : await begun(was);
+      if (state !== "no") {
+        throw new UsageError(state === "yes" ? "Its record write has begun, so it can't be taken back; change the answer or bring the question back instead" : "The board can't tell yet whether it is recorded, because origin doesn't answer, so it can't be taken back now");
+      }
       await edit(id, (c) => {
-        if (c.state !== "refused" && !unwritten(c)) {
-          throw new UsageError("Its record write has begun, so it can't be taken back; change the answer or bring the question back instead");
+        if (!untouched(was, c)) {
+          throw new UsageError("It is being worked on; try again in a moment");
         }
         remove(c);
         forget(id);
