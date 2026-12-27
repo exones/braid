@@ -19,7 +19,7 @@ Expected size: about 900 lines in 4 files, all in this item's folder (mockup pag
 
 - The braid's brief, "How it works at the end" and "Already decided"; `../sources.md`.
 - `docs/board.md`, "On the phone", "The Questions panel", "Answer from the board"; `web/src/Questions.tsx`, `web/src/App.tsx` (`usePhoneView`, `PhoneProgrammes`, the lane tabs), `web/src/index.css`: today's phone view and its style.
-- 0208's brief (A slipped tap on the phone can be taken back): Take back, and what is known about taps that land too low.
+- `docs/board.md`, "On a phone: taking a tap back", and `src/board/tap.ts`: Take back as it is in `main` since 0208 (A slipped tap on the phone can be taken back), and what is known about taps that land too low.
 - `src/board/tailnet.ts`: `readTailnet`, `whoisGate`, to reuse in the trial server.
 - `src/notify/message.ts`: what a push says today.
 
@@ -32,7 +32,7 @@ In this item's folder only: `mockups/` (the page, and pictures at 360x804) and `
 - the start: one question at a time with large buttons and Take back (the PM's proposal), against today's list of questions;
 - a question with a long context; with two options, with four, with a typed answer; a merge with its confirmation; one already answered elsewhere; none waiting;
 - "What's happening": running, waiting, done today, in one short view;
-- the whole board: lanes, programmes, details, inbox, and the way there and back;
+- the whole board: lanes (without Needs You, which 0205, The board has no Needs You lane, removes before 0209/B starts; its brief on `braid/0205-no-needs-you-lane` says what the Questions panel then holds), programmes, details, inbox, and the way there and back;
 - talking to the PM: a button that opens the thread in T3's phone app;
 - the notification itself, locked and unlocked: a question with its two answer buttons, the seconds to take it back, "Not sent: tap to open"; a merge; several waiting; answered elsewhere;
 - first use: turning on notifications and setting Chrome to Unrestricted, in the fewest steps; no connection to the computer.
@@ -44,7 +44,12 @@ In this item's folder only: `mockups/` (the page, and pictures at 360x804) and `
 - Once each: installed as a real app or with browser bars (the address has a port, [S8]); a tap opens the exact question with the app closed, open and in the background; a button on the locked phone; the same with Tailscale off; a notification taken away with no new one in its place; "Open thread" from the page, and from the notification.
 - Recorded per push: number, sent, the push service's answer, shown, opened. No names, addresses, keys or subscription in the repository.
 
-**3. Stop** with the mockups, the numbers and a proposal for each open choice. Each round of the user's comments goes in the log. After the approval, the result is written as `design.md` in this folder, for 0209/B to 0209/D.
+**3. The order, with two stops.**
+
+1. Everything that needs no phone: the mockups with their pictures, the trial server, its push and its tests against a fake push service and a fake `whois`, and the numbered phone steps. Ask for the certificate only when the server is ready to use it.
+2. **First stop:** report the mockups, a proposal for each open choice, and the phone steps. Nothing is asked of the phone or the user before that.
+3. After the coordinator's word: the trial with the user, then the night.
+4. **Second stop:** the numbers and what they mean. Each round of the user's comments goes in the log. After the approval, the result is written as `design.md` in this folder, for 0209/B to 0209/D.
 
 ## What the user does
 
@@ -53,6 +58,8 @@ Install the page, allow notifications, set Chrome's battery to Unrestricted when
 ## Already decided
 
 - Everything for the user goes through the coordinator.
+- The public certificate is approved (tidy-kettle-l6v2). No Tailscale setting is changed, and no `tailscale serve`: another app uses it.
+- **Isolation.** Nothing runs against the user's board, and no `braid board service` command. A test board, if one is needed for a picture, is `braid board --demo` or uses its own home, with a `trace.json` of its own that names a copy (a copied one still names the real database). The trial server uses a free port that no board uses.
 - The push is written with `node:crypto` and checked against the standard's example (RFC 8291, section 5) [S71]. No package is added.
 - Pushes go only to the push service named in the phone's own subscription, and only if it is a known one (Google's, Mozilla's, Apple's).
 - A push that wasn't shown counts as lost only after the phone was used again for 10 minutes.

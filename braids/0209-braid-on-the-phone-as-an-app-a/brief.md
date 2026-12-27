@@ -1,7 +1,7 @@
 ---
 id: '0209'
 title: "braid on the phone as an app: a notification opens its question"
-status: Planned
+status: Working
 labels: ["kind:goal", "ui"]
 dependencies: []
 related: ['0208', '0204', '0205', '0096', '0098', '0101']
@@ -67,16 +67,17 @@ Checked facts the strands build on:
 
 Other braids:
 
-- Related to 0208 (A slipped tap on the phone can be taken back, PR #824): merges first. The app keeps its 5 seconds and Take back; 0209/C uses the same words and seconds on the notification.
-- Related to 0204 (Board clicks are instant and never lost, on `braid/0204-board-clicks-are-instant-and-never-lost`): starts before this one. 0209/C and 0209/D start once it is in `main`, so an answer from a notification goes through its outgoing list. 0209/A shares no code with it. 0209/B touches other parts of `src/commands/board.ts`; whoever merges second takes in `main`.
+- Related to 0208 (A slipped tap on the phone can be taken back), in `main`: an answer, Dismiss or Acknowledge on the phone waits 5 seconds with Take back, and a page hidden meanwhile sends at once (`src/board/tap.ts`, `web/src/waits.ts`). The app keeps that; 0209/C uses the same words and seconds on the notification.
+- Related to 0204 (Board clicks are instant and never lost, on `braid/0204-board-clicks-are-instant-and-never-lost`), being built: 0209/B to 0209/D start once it is in `main`, so an answer from a notification goes through its outgoing list. 0209/A shares no code with it.
 - Related to 0205 (The board has no Needs You lane, planned, on `braid/0205-no-needs-you-lane`); the border, agreed with its coordinator:
   - 0205 decides what counts as waiting for the user, who hears of an alarm first, when it reaches the user, and so when a push goes out (`pushesOf`), and where the board shows it.
   - This braid decides the phone's layout, and how a push reaches the phone, looks and opens.
   - What 0205 adds to the Questions panel that isn't a question (an alarm) needs a lasting name, so that a push can open it by its address (0209/B).
-  - 0205 first and then 0209/D is the better order: the phone's Needs You tab is then gone before the new layout. In the other order 0205 takes the tab out of the new layout. 0209/A, B and C don't wait for it.
+  - Order (the user, 2026-12-26 at night): 0205 comes before 0209/B to 0209/D, so the new layout starts from a board without that lane. 0209/A goes first, because 0205 waits for 0204. Its mockups already show the board without the lane.
 - Related to 0096 (Question groups, Backlog): comes after; it adds its group card to the app's question view.
 - Related to 0098 (Board and CLI polish, Backlog): the dark theme and `braid board --url` printing the Tailscale address stay there; 0209/B prints only its own https address.
 - Related to 0101 (Versions and updates, on `braid/0101-the-update-story`): the app keeps no old pages, so an updated board is an updated app. The new local file carries a format number, as 0101/A asks.
+- Related to 0135 (Work at the pace of the usage), in `main`: it changed the Working and Queued lanes and the limits panel; the mockups and 0209/D start from them.
 
 ## The trial week and the early PR
 
@@ -88,6 +89,13 @@ Other braids:
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+After 0209/A, ask the PM before starting 0209/B.
+
+Two trials until 2027-01-01 (the PM, 2026-12-27):
+
+- **Decide inside the braid.** Decide, log it (`Decided:`) and go on. Ask the PM only when it touches another braid, a shared file or a shared machine; changes a format or command others use, or goes against a recorded decision; loosens the goal or a Completion box; can't be undone, or concerns security, lost data or anything sent outside; needs something missing (data, a machine, access, an environment); would mean going around a check that refuses; or still fails after three fix rounds. What only the user can answer (how something should look or behave for them) goes straight to the user, not through the PM.
+- **Fewer messages.** Message the PM only for a request; a finding, risk or change that touches another braid, a shared file or a shared machine; a changed plan or next step; the braid done, dropped, stopped or ready for `main`. A merged strand needs none; other news goes into the log. At a strand's start the log names the files other braids may change too. What asks nothing gets no answer.
 
 ## Out of scope
 

@@ -17,7 +17,7 @@ Expected size: about 650 lines in 8 files, and 300 of tests. The coordinator bri
 
 - 0209/A's `design.md`: the approved screens. They win over this brief.
 - `web/src/App.tsx` (`usePhoneView`, the lane tabs, `PhoneProgrammes`, the details), `web/src/Questions.tsx`, `web/src/index.css`.
-- What 0208 (A slipped tap on the phone can be taken back) and 0204 (Board clicks are instant and never lost) left in `main`: Take back, the outgoing line.
+- `src/board/tap.ts` and `web/src/waits.ts` (Take back, from 0208, A slipped tap on the phone can be taken back); what 0204 (Board clicks are instant and never lost) and 0205 (The board has no Needs You lane) left in `main`: the outgoing line, the Questions panel with the alarms.
 - `docs/board.md`, "On the phone".
 
 ## Change
@@ -33,7 +33,7 @@ Expected size: about 650 lines in 8 files, and 300 of tests. The coordinator bri
 ## Already decided
 
 - One page for phone and desktop, as today; no second app and no new package.
-- Nothing is built on the Needs You lane, which 0205 (The board has no Needs You lane) removes; if 0205 is in `main` first, this starts from its board.
+- This starts from the board without the Needs You lane: 0205 comes first (the user, 2026-12-26).
 - Buttons are at least 44 px high, and an answer, Dismiss or Acknowledge keeps 0208's Take back.
 
 ## Out of scope
