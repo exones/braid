@@ -71,6 +71,17 @@ Install the page, allow notifications, set Chrome's battery to Unrestricted when
 - A verdict on ntfy: only the trial week (the braid's brief) gives that.
 - Changing Tailscale's settings: if one is needed, ask.
 
+## Plan
+
+Until the first stop, all in this folder:
+
+1. `mockups/index.html` and `mockups/sw.js`: one page that is both the mockups and the trial app, on made-up data, each open choice as a switch (A or B), a Trial page that sends test pushes and starts the stretches, and the notifications drawn as pictures.
+2. `run/push.mjs` (the encryption and the signature, `node:crypto` only), `run/server.mjs` (https on the Tailscale address, `whoisGate` from the built `src/board/tailnet.ts`, the schedule, the log, the table), `run/test.mjs` (the standard's example, a fake push service, a fake `whois`) and `run/shoot.mjs` (the pictures at 360x804, and the service worker driven in a local Chrome).
+3. The certificate is asked for once, when the tests pass, and one https request from this computer checks it. Then the server is stopped.
+4. `run/steps.md`: the numbered phone steps. A draft PR and the first report.
+
+After the coordinator's word: the trial, the night, the numbers, `design.md`.
+
 ## Completion
 
 - [ ] `design.md` shows every screen of Change 1 at 360x804 as the user's recorded answers settled it, with no choice left open
@@ -86,13 +97,13 @@ Install the page, allow notifications, set Chrome's battery to Unrestricted when
   Proof: a table in report.md, case by case: what was done, what was seen.
 - [ ] The trial server let in nobody but the owner and left nothing behind
   Proof: a request with a wrong Host, and one from a peer a fake `whois` calls somebody else, get 403; report.md lists what was removed at the end (server, certificate file, keys, test topic).
-- [ ] No name of this computer, its network or its user is in the PR
+- [x] No name of this computer, its network or its user is in the PR
   Proof: a search of the diff for them, reported without the values.
-- [ ] `sources.md` in the item folder lists what the worker read beyond the braid's own, and report.md cites source ids
+- [x] `sources.md` in the item folder lists what the worker read beyond the braid's own, and report.md cites source ids
   Proof: both in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section.
 - [ ] report.md written: what was tried, the answers, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

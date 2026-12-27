@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f5f9">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>braid trial</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--ink:#0f172a;--ink2:#475569;--line:#e2e8f0;--page:#f1f5f9;--navy:#082a48;--violet:#7048e8;--amber:#f59e0b;--green:#15803d;--red:#dc2626;--blue:#2563eb}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--page);display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,a,input,textarea,summary{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+a{text-decoration:none}
+h1,h2,h3,p{margin:0}
+.bar{display:none;height:28px;flex:none;padding:0 16px;font-size:13px;font-weight:600;align-items:center;justify-content:space-between}
+.shot .bar{display:flex}
+header{display:flex;align-items:center;gap:4px;height:52px;padding:0 8px 0 16px;flex:none}
+header h1{font-size:20px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .b{min-width:44px;height:44px;display:grid;place-items:center;border-radius:12px;padding:0 8px;font-weight:600;color:var(--ink2);white-space:nowrap}
+main{flex:1;overflow-y:auto;padding:4px 16px 20px;min-height:0}
+nav{flex:none;display:flex;background:#fff;border-top:1px solid var(--line);height:60px}
+nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--ink2);gap:1px}
+nav a i{font-style:normal;font-size:20px;line-height:24px;padding:0 16px;border-radius:12px;position:relative}
+nav a.on{color:var(--navy)}nav a.on i{background:#dbe4ff}
+.n{background:var(--red);color:#fff;border-radius:99px;font-size:12px;font-weight:700;line-height:18px;min-width:18px;padding:0 5px;text-align:center;display:inline-block}
+nav .n{position:absolute;right:-6px;top:-3px}
+.gest{display:none;height:18px;flex:none;background:#fff;place-items:center}.shot .gest{display:grid}.gest::after{content:"";width:110px;height:4px;border-radius:4px;background:#334155}
+.top{display:flex;margin:0 16px 8px;background:#e2e8f0;border-radius:12px;padding:4px;flex:none}
+.top a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;font-weight:600;font-size:15px;color:var(--ink2)}.top a.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:block;width:100%;text-align:left}
+.need{border-left:4px solid var(--amber)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp{flex:1}
+.id{font-size:13px;color:var(--ink2);background:#eef2f7;border-radius:6px;padding:1px 6px;font-weight:600}
+.k{font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:99px;padding:2px 8px;color:#fff;background:#c2570c}
+.k.merge{background:var(--green)}.k.alarm{background:var(--red)}
+.s{font-size:14px;color:var(--ink2)}.xs{font-size:13px;color:var(--ink2)}
+.t{font-weight:600}
+h2{font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);margin:18px 0 8px;display:flex;gap:8px;align-items:center}
+main>h2:first-child{margin-top:6px}
+.q{font-size:22px;line-height:1.28;font-weight:700;margin:10px 0 12px}
+.ctx{font-size:16px;line-height:1.5}.ctx p,.ctx ul{margin:0 0 10px}.ctx ul{padding-left:20px}
+.ans{flex:none;background:#fff;border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:8px;max-height:52%;overflow:auto}
+.in{padding:0;border:0;background:none;max-height:none;margin:0 0 16px}
+.opt{display:flex;gap:12px;align-items:center;min-height:56px;padding:9px 14px;border:1.5px solid #94a3b8;border-radius:14px;background:#fff;text-align:left;font-weight:600;line-height:1.3}
+.opt b{flex:none;width:28px;height:28px;border-radius:99px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:15px}
+.opt small{display:block;font-weight:500;color:var(--ink2);font-size:13px}
+.main{min-height:56px;border-radius:14px;background:var(--navy);color:#fff;font-weight:700;padding:0 16px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.main.merge{background:var(--violet)}.main.line{background:#fff;color:var(--ink);border:1.5px solid #94a3b8}
+.lnk{min-height:44px;font-weight:600;color:var(--blue);padding:0 4px;display:inline-flex;align-items:center}
+.wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#eef2ff;gap:12px;width:100%}
+.wait .q{font-size:26px}
+.ring{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:32px;font-weight:700;border:7px solid var(--violet)}
+.toast{flex:none;margin:8px 16px 10px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px}
+.empty{text-align:center;padding:90px 10px 30px}.empty div{font-size:52px}
+.lanes{display:flex;margin:0 -16px 10px;padding:0 8px;border-bottom:1px solid var(--line)}
+.lanes a{flex:1;min-height:52px;text-align:center;font-size:12px;color:var(--ink2);padding:4px 0;white-space:nowrap}.lanes b{display:block;font-size:17px;color:var(--ink)}.lanes a.on{border-bottom:3px solid var(--violet);color:var(--ink);font-weight:600}
+.chips{display:flex;gap:8px;margin:0 0 10px}.chips a{flex:1 1 auto;min-height:44px;background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;white-space:nowrap}
+.pr{height:6px;border-radius:9px;background:#e2e8f0;margin:8px 0 4px;overflow:hidden}.pr i{display:block;height:100%;background:#16a34a}
+.mark{display:inline-flex;align-items:center;min-height:44px;margin:2px 0 -8px;color:#b45309;font-weight:600;font-size:14px}
+.mark.bad{color:var(--red)}
+details.card{padding:0}summary{min-height:52px;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:600;list-style:none}details>div{padding:0 14px 4px}.li{display:block;padding:11px 0;border-top:1px solid var(--line)}
+.sheet{position:fixed;inset:0;background:#0f172a88;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:#fff;border-radius:20px 20px 0 0;padding:20px 16px 26px;width:100%;display:grid;gap:12px}
+.step{display:flex;gap:12px}.step>b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center}.step.ok>b{background:var(--green)}.step>div{flex:1}
+textarea{width:100%;border:1.5px solid #94a3b8;border-radius:14px;padding:12px;min-height:84px;resize:none}
+.ab{display:flex;border:1px solid #94a3b8;border-radius:10px;overflow:hidden;flex:none}.ab button{min-width:44px;min-height:44px;font-weight:700}.ab .on{background:var(--navy);color:#fff}
+#gear{position:fixed;right:8px;top:4px;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--line);z-index:4;display:grid;place-items:center}
+.shot #gear{display:none}body:not(.shot) header{padding-right:58px}
+pre{white-space:pre-wrap;font-size:12px}
+/* The drawn phone screens for the notifications. */
+.phone{position:fixed;inset:0;background:linear-gradient(160deg,#1e3a5f,#4c3a78 55%,#7b4b6b);color:#fff;display:flex;flex-direction:column;padding:10px 12px;z-index:9}
+.phone.home{background:linear-gradient(170deg,#7aa7c7,#cdb7d8 70%,#f0cfc0)}
+.phone .st{display:flex;justify-content:space-between;font-size:13px;font-weight:600;padding:0 8px;height:26px}
+.phone .ck{text-align:center;font-size:64px;font-weight:300;line-height:1;margin:44px 0 6px}.phone .dt{text-align:center;font-size:15px;margin-bottom:34px}
+.no{background:#f7f5fbf5;color:#1c1b20;border-radius:22px;padding:12px 14px;margin-bottom:8px;font-size:14px;line-height:1.38}
+.no .h{display:flex;align-items:center;gap:8px;font-size:12px;color:#57545e;margin-bottom:4px}.no .h img{width:20px;height:20px;border-radius:50%}
+.no .T{font-weight:700;font-size:15px}.no .B{white-space:pre-line;color:#38353f}.no .A{display:flex;gap:26px;margin-top:10px;font-weight:700;color:#4b3aa8;white-space:nowrap}
+.lock{margin-top:auto;text-align:center;font-size:13px;opacity:.85;padding-bottom:18px}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:26px 10px;margin-top:auto;padding:0 6px 60px;text-align:center;font-size:12px;color:#1c1b20}.icons img,.icons i{width:56px;height:56px;border-radius:50%;display:block;margin:0 auto 4px;background:#ffffff80}
+</style>
+</head>
+<body>
+<div id="app" style="display:contents"></div>
+<a id="gear" href="#/trial">🧪</a>
+<script>
+"use strict";
+const el = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const query = new URLSearchParams(location.search);
+const shot = query.has("shot");
+if (shot) document.body.classList.add("shot");
+/* The open choices. A is always the proposal. */
+const CHOICES = {
+  start: ["The start", "one question at a time", "the list, as today", "#/"],
+  answers: ["Where the answers are", "always at the bottom", "under the question", "#/q/q-long"],
+  way: ["The way around", "three buttons at the bottom", "a switch at the top, as today", "#/now"],
+  now: ["What's happening", "by state", "by programme", "#/now"],
+  board: ["The whole board", "lanes as tabs, as today", "one page of folded lanes", "#/board"],
+};
+const stored = () => { try { return JSON.parse(localStorage.getItem("choices") ?? "{}"); } catch { return {}; } };
+const kept = { ...stored(), ...Object.fromEntries((query.get("v") ?? "").split(",").filter(Boolean).map((p) => p.split(":"))) };
+const pick = (c) => kept[c] ?? "a";
+
+const LONG = `<p>Customers of the shop can save a cart and come back weeks later. Prices change every Monday, so an old cart can hold prices that are no longer true.</p><p><b>What happens today</b></p><ul><li>The cart shows the old price until the checkout.</li><li>At the checkout the price jumps, and 1 in 6 people leave there.</li><li>Support gets about 12 mails a week about it.</li></ul><p><b>If the old price is kept</b></p><ul><li>Nobody sees a jump. The shop pays the difference, about 40 a week at today's sales.</li><li>It needs an end date, else a cart from last year still holds. The plan says 30 days.</li></ul><p><b>If today's price is shown</b></p><ul><li>The cart says "the price changed since you saved it" on each line that did.</li><li>No cost, and nothing to expire. Some people will still leave, only earlier.</li></ul><p><b>What waits for this</b></p><p>0304/C (The mail about saved carts) can't start. 0304/B (The cart page) goes on.</p><p><b>What can be changed later</b></p><p>Both ways can be turned round in a day. Carts saved meanwhile keep what they were promised.</p>`;
+const QS = [
+  { id: "q-two", item: "0304", name: "Saved carts", kind: "DECIDE", age: "4 min", blocks: "stops 1", q: "Should a saved cart keep its old price?", ctx: "<p>Prices change every Monday. A cart saved last week can hold a price that is no longer true.</p><p><b>Keeping it</b> costs about 40 a week. <b>Showing today's</b> costs nothing, but some people leave.</p>", opts: [["Keep the price of that day"], ["Show today's price", "recommended"]] },
+  { id: "q-merge", item: "0298", name: "Search remembers its last words", kind: "MERGE", age: "25 min", q: "Merge PR #212: Search remembers its last words", ctx: "<p>The search page offers the last five words you looked for.</p><ul><li>Tried on the demo shop: works on phone and desktop.</li><li>Checks green, reviewed, nothing open.</li><li>6 files, 180 lines. Can be taken back with one more PR.</li></ul>" },
+  { id: "q-four", item: "0312", name: "Reports", kind: "DECIDE", age: "1 h", q: "Which report should be built first?", ctx: "<p>All four are wanted. Each takes about a day, and the first one sets how the others look.</p>", opts: [["Sales per week", "recommended"], ["Refunds and why"], ["Stock that runs out soon"], ["Customers who came back"]] },
+  { id: "q-typed", item: "0309", name: "Monthly mail", kind: "DECIDE", age: "3 h", q: "What should the monthly mail be called?", ctx: "<p>It goes to 2,000 people on the 1st. The name is the sender and the first word of the subject, so short is good.</p>" },
+  { id: "q-alarm", item: "0311", name: "Faster checkout", kind: "ALARM", age: "40 min", q: "Checks failed on PR #218, and nobody acted", ctx: "<p>The coordinator was told 30 minutes ago and the PM 20 minutes ago. Neither has started.</p>" },
+];
+const MORE = [
+  { ...QS[0], id: "q-long", age: "10 min", ctx: LONG },
+  { ...QS[0], id: "q-closed", closed: "You answered this on the computer, 12 min ago: <b>B. Show today's price</b>" },
+];
+const find = (id) => {
+  const test = /^test-(\d+)$/.exec(id);
+  return test ? { ...QS[0], id, item: `Test ${test[1]}`, name: "a test push", q: `Test ${test[1]}: should a saved cart keep its old price?` } : [...QS, ...MORE].find((q) => q.id === id);
+};
+let open = query.has("none") ? [] : QS.map((q) => q.id);
+let at = 0, wait = null, said = "", sheet = "", trial = null;
+
+const LANES = {
+  Working: [["0304", "Saved carts", "1/3", "you", "worker on 0304/B, 12 min"], ["0311", "Faster checkout", "3/4", "bad", "checks failed 40 min ago"], ["0317", "Refund mails", "0/2", "", "reviewer on 0317/A, 5 min"], ["0298", "Search remembers its last words", "1/1", "you", "PR #212 is ready"]],
+  Queued: [["0312", "Reports", "0/4", "you", "1st in line"], ["0320", "Address form knows the country", "0/1", "", "2nd in line"]],
+  Held: [["0288", "New payment page", "1/3", "", "held by you until 4 January"]],
+  "Not started": [["0309", "Monthly mail", "0/2", "you", "planned"], ["0322", "Gift cards", "0/3", "", "an idea"], ["0323", "Dark colours", "0/1", "", "an idea"]],
+  Done: [["0296", "Cart keeps its size", "2/2", "", "today, 09:12"], ["0295", "Broken links page", "1/1", "", "today, 07:40"], ["0291", "Faster pictures", "3/3", "", "today, 02:05"], ["0290", "Login by mail", "4/4", "", "yesterday"]],
+};
+const PROGS = [["Shop front", "4 working, 4 wait for you", "Asks which report comes first, then goes on with 0320 (Address form)."], ["Mail", "1 working, 1 waits for you", "Refund mails until tonight; the monthly mail needs its name."], ["Payments", "held until 4 January", "Nothing runs."]];
+const IDEAS = [["idea", "Show the delivery day in the cart"], ["idea", "One page for all coupons"], ["left over", "0296: the size table has no picture"], ["left over", "0291: two old pictures are still there"]];
+
+const kind = (q) => `<span class="k ${q.kind.toLowerCase()}">${q.kind}</span>`;
+const head = (q) => `<div class="row"><span class="id">${esc(q.item)}</span>${kind(q)}<span class="sp"></span>${q.blocks ? `<span class="xs">${q.blocks} ·</span>` : ""}<span class="xs">${q.age}</span></div>`;
+const bar = (n) => `<div class="pr"><i style="width:${(100 * n.split("/")[0]) / n.split("/")[1]}%"></i></div>`;
+const answers = (q) => {
+  if (q.closed) return `<div class="ans"><a class="main line" href="#/">To the questions</a></div>`;
+  if (q.kind === "MERGE") return `<div class="ans"><button class="main merge" data-do="merge">Merge…</button><button class="main line" data-do="later">Not now</button></div>`;
+  if (q.kind === "ALARM") return `<div class="ans"><a class="main" href="#/thread">Open the coordinator's thread</a><button class="main line" data-do="leave">Leave it</button></div>`;
+  if (!q.opts) return `<div class="ans"><textarea id="typed" placeholder="Your answer"></textarea><button class="main" data-do="send">Send</button></div>`;
+  return `<div class="ans${pick("answers") === "b" ? " in" : ""}">${q.opts.map(([t, s], i) => `<button class="opt" data-pick="${i}"><b>${"ABCD"[i]}</b><span>${t}${s ? `<small>${s}</small>` : ""}</span></button>`).join("")}</div>`;
+};
+const single = (q, title, before, after = "") => {
+  if (wait) return `<button class="wait" data-do="back"><span class="ring">${wait.left}</span><span class="s">${esc(q.item)} ${esc(q.name)}</span><span class="q">${wait.label}</span><span>is sent in ${wait.left} s</span><span class="main line" style="max-width:280px">Take back</span></button>`;
+  const inside = pick("answers") === "b" && q.opts && !q.closed;
+  const other = q.closed || !q.opts ? "" : `<button class="lnk" data-do="other">✎ Answer in your own words</button>`;
+  return `<header>${before}<h1>${title}</h1>${after}<a class="b" href="#/thread">🧭 PM</a></header><main>${head(q)}<div class="s" style="margin-top:6px">${esc(q.name)}</div>${q.closed ? `<div class="card need" style="margin-top:12px;border-left-color:var(--green)">✓ ${q.closed}</div>` : ""}<div class="q">${esc(q.q)}</div>${inside ? answers(q) : ""}<div class="ctx">${q.ctx}</div>${other}</main>${inside ? "" : answers(q)}`;
+};
+const list = () => `<header><h1>For you</h1></header>${switch_()}<main>${open.map(find).map((q) => `<a class="card need" href="#/q/${q.id}">${head(q)}<div class="t" style="margin-top:6px">${esc(q.q)}</div></a>`).join("")}</main>`;
+const none = () => `<header><h1>For you</h1></header>${switch_()}<main><div class="empty"><div>☕</div><h1 style="font-size:24px">Nothing waits for you</h1><p class="s">3 braids are being worked on.<br>Your phone tells you when one needs you.</p></div><a class="main line" href="#/now">See what's happening</a></main>`;
+const start = () => {
+  if (open.length === 0) return none();
+  if (pick("start") === "b") return list();
+  const i = at % open.length;
+  return single(find(open[i]), `${i + 1} of ${open.length}`, "", `<a class="b" href="#/list">All</a>${open.length > 1 ? `<button class="b" data-do="later">Next ›</button>` : ""}`);
+};
+const happening = () => {
+  const row = (id, t, s, dot) => `<a class="card" href="#/braid/${id}"><div class="row"><span style="color:${dot}">●</span><span class="id">${id}</span><span class="t">${t}</span></div><div class="s" style="margin-top:4px">${s}</div></a>`;
+  const run = [["0304", "Saved carts", "A worker writes the cart page, 12 min", "#2563eb"], ["0317", "Refund mails", "A reviewer reads it, 5 min", "#2563eb"], ["0320", "Address form", "Its plan is being written, 2 min", "#2563eb"]];
+  const w = [["0298", "Search", "For your merge, 25 min", "#f59e0b"], ["0311", "Faster checkout", "Its checks failed, 40 min", "#dc2626"]];
+  const limit = `<div class="card s">Usage: <b>62%</b> of this session left, <b>41%</b> of the week</div>`;
+  const done = `<div class="card" style="padding:2px 14px">${LANES.Done.slice(0, 3).map(([id, t, , , s], i) => `<a class="li" ${i === 0 ? 'style="border:0"' : ""} href="#/braid/${id}"><span class="id">${id}</span> ${t} <span class="xs">${s.replace("today, ", "")}</span></a>`).join("")}</div>`;
+  const body = pick("now") === "a"
+    ? `<h2>Running · 3</h2>${run.map((r) => row(...r)).join("")}<h2>Waiting · 2</h2>${w.map((r) => row(...r)).join("")}<h2>Done today · 3</h2>${done}${limit}`
+    : `<h2>🧭 Shop front</h2>${[run[0], run[2], ...w].map((r) => row(...r)).join("")}<h2>🧭 Mail</h2>${row(...run[1])}<h2>🧭 Payments</h2><div class="card s">Held by you until 4 January</div><h2>Done today · 3</h2>${done}${limit}`;
+  return `<header><h1>What's happening</h1></header>${switch_()}<main>${body}</main>`;
+};
+const OF = { "0304": "q-two", "0298": "q-merge", "0312": "q-four", "0309": "q-typed" };
+const mark = (m, id) => (m === "you" ? `<a class="mark" href="#/q/${OF[id]}">● waits for you ›</a>` : m === "bad" ? `<a class="mark bad" href="#/q/q-alarm">● something broke ›</a>` : "");
+const board = (lane = "Working") => {
+  const chips = `<div class="chips"><a href="#/programmes">🧭 Programmes</a><a href="#/inbox">📥 Inbox 4</a><a href="#/metrics">📈 Metrics</a></div>`;
+  const cards = (l) => LANES[l].map(([id, t, n, m, s]) => `<div class="card"><a href="#/braid/${id}" style="display:block"><div class="row"><span class="id">${id}</span><span class="sp"></span><span class="xs">${n}</span></div><div class="t" style="margin-top:4px">${t}</div>${bar(n)}<div class="s">${s}</div></a>${mark(m, id)}</div>`).join("");
+  const line = ([id, t, , m, s]) => `<a class="li" href="#/braid/${id}"><span class="id">${id}</span> <b>${t}</b><div class="s">${m === "you" ? "<b style='color:#b45309'>waits for you</b> · " : m === "bad" ? "<b style='color:#dc2626'>something broke</b> · " : ""}${s}</div></a>`;
+  const body = pick("board") === "a"
+    ? `<div class="lanes">${Object.keys(LANES).map((l) => `<a class="${l === lane ? "on" : ""}" href="#/board/${l}"><b>${LANES[l].length}</b>${l}</a>`).join("")}</div>${cards(lane)}`
+    : Object.keys(LANES).map((l) => `<details class="card" ${l === lane ? "open" : ""}><summary>${l}<span class="sp"></span><span class="xs">${LANES[l].length} ▾</span></summary><div>${LANES[l].map(line).join("")}</div></details>`).join("");
+  return `<header><h1>Board</h1></header>${switch_()}<main>${chips}${body}</main>`;
+};
+const backTo = (h, t) => `<a class="b" href="${h}" style="margin-left:-8px">‹ ${t}</a>`;
+const braid = (id) => {
+  const [lane, b] = Object.entries(LANES).flatMap(([l, bs]) => bs.map((x) => [l, x])).find(([, x]) => x[0] === id) ?? ["Working", LANES.Working[0]];
+  return `<header>${backTo("#/board", "Board")}<h1></h1><a class="b" href="#/thread">💻 Thread</a></header><main><div class="row"><span class="id">${b[0]}</span><span class="s">${lane}</span></div><div class="q">${b[1]}</div>${b[3] ? `<div class="card need" style="padding:0 14px 8px">${mark(b[3], b[0])}</div>` : ""}<div class="s">${b[4]}</div>${bar(b[2])}<h2>Strands</h2><div class="card" style="padding:2px 14px"><div class="li" style="border:0">✓ A · The cart remembers</div><div class="li">● B · The cart page <span class="xs">a worker, 12 min</span></div><div class="li">○ C · The mail about saved carts</div></div><h2>Brief</h2><div class="card ctx"><p><b>Goal.</b> A customer finds their cart again on any device, for 30 days.</p><p style="margin:0">Everything a braid's page has today follows here.</p></div><div class="chips"><a href="#/braid/${id}">Report</a><a href="#/braid/${id}">Log</a></div></main>`;
+};
+const programmes = () => `<header>${backTo("#/board", "Board")}<h1>Programmes</h1></header><main>${PROGS.map(([t, s, next]) => `<div class="card"><div class="t" style="font-size:18px">🧭 ${t}</div><div class="s">${s}</div><p style="margin:6px 0 12px">${next}</p><a class="main line" href="#/thread">Talk to the PM</a></div>`).join("")}</main>`;
+const inbox = () => `<header>${backTo("#/board", "Board")}<h1>Inbox</h1></header><main>${IDEAS.map(([k, t]) => `<div class="card"><div class="xs">${k}</div><div class="t">${t}</div></div>`).join("")}</main>`;
+const metrics = () => `<header>${backTo("#/board", "Board")}<h1>Metrics</h1></header><main><div class="card s">Today's Metrics page, unchanged. It is not part of the mockups.</div></main>`;
+const thread = () => `<header>${backTo("#/", "Back")}<h1>Talk to the PM</h1></header><main><p style="margin:8px 0 16px">This opens the PM's thread in T3's own app on this phone. You write there; the answer comes back here as a question.</p><a class="main" href="t3code://threads/made-up/made-up">Open the thread in T3</a><p class="s" style="margin-top:16px">In braid the button does this at once, without this page. The thread here is made up, so T3 may say it doesn't know it.</p></main>`;
+const first = () => {
+  const on = matchMedia("(display-mode: standalone)").matches || shot, ok = window.Notification?.permission === "granted" && trial?.phone && !shot;
+  const step = (n, done, t, b) => `<div class="card step ${done ? "ok" : ""}"><b>${done ? "✓" : n}</b><div><div class="t">${t}</div>${b}</div></div>`;
+  return `<header><h1>Set up this phone</h1></header><main><p class="s" style="margin:0 0 12px">Three steps, about two minutes, only once.</p>${step(1, on, "Install braid", on ? `<div class="s">You opened it from its icon.</div>` : `<div class="s" style="margin:2px 0 10px">Then open it from its icon and go on there.</div><button class="main" data-do="install">Install</button>`)}${step(2, ok, "Let it notify you", ok ? `<div class="s">This phone gets the pushes.</div>` : `<div class="s" style="margin:2px 0 10px">Your phone asks once. Tap Allow.</div><button class="main" data-do="notify">Turn on notifications</button>`)}${step(3, false, "Let Chrome wake up", `<div class="s" style="margin:2px 0 8px">Else a phone that lies still may tell you an hour late. A page can't open this setting, so:</div><ol style="margin:0 0 10px;padding-left:20px"><li>Hold Chrome's icon, tap <b>ⓘ App info</b></li><li>Tap <b>Battery</b></li><li>Choose <b>Unrestricted</b></li></ol>${shot ? `<button class="main line">Done, send me a test</button>` : `<p class="s"><b>In this trial: not before the second stretch.</b></p>`}`)}</main>`;
+};
+const no = (T, B, A = [], when = "now") => `<div class="no"><div class="h"><img src="icon-192.png" alt="">braid · ${when}</div><div class="T">${T}</div><div class="B">${B}</div>${A.length ? `<div class="A">${A.map((a) => `<span>${a}</span>`).join("")}</div>` : ""}</div>`;
+const Q2 = "Should a saved cart keep its old price?", B2 = "0304 Saved carts\nA. Keep the price of that day\nB. Show today's price";
+const PICS = {
+  question: no(Q2, B2, ["A · Keep the old", "B · Today's"]),
+  letters: no(Q2, B2, ["A", "B"]),
+  sending: no("Sending: B · Today's", "In 5 seconds. Tap to take it back.", ["Take back"]),
+  answered: no("Answered: B · Today's", Q2),
+  notsent: no("Not sent: tap to open", `${Q2}\nYour computer didn't reply. B · Today's`),
+  merge: no("Merge PR #212?", "0298 Search remembers its last words\nChecks green, reviewed", ["Open"]),
+  elsewhere: no("Answered on the computer", `${Q2}\nB. Show today's price`),
+  each: no(Q2, "0304 Saved carts", ["A · Keep the old", "B · Today's"], "4 min") + no("Which report should be built first?", "0312 Reports · 4 answers", ["Open"], "1 h") + no("Merge PR #212?", "0298 Search remembers its last words", ["Open"], "25 min"),
+  one: no("3 questions wait for you", "Should a saved cart keep its old price?\nWhich report should be built first?\nMerge PR #212?", ["Open"]),
+};
+const phone = (name, home) => `<div class="phone ${home ? "home" : ""}"><div class="st"><span>${home ? "14:32" : ""}</span><span>▾ ▮ 71%</span></div>${home ? "" : `<div class="ck">14:32</div><div class="dt">Sunday 27 December</div>`}${PICS[name] ?? ""}${home ? `<div class="icons">${["Mail", "Maps", "Music", "Photos", "Clock", "T3"].map((t) => `<span><i></i>${t}</span>`).join("")}<span><img src="icon-mask.png" alt="">braid</span></div>` : `<div class="lock">🔒 Swipe up to unlock</div>`}</div>`;
+const offline = () => `<main style="display:grid;place-content:center;text-align:center;justify-items:center"><div style="font-size:48px">🔌</div><div class="q" style="margin-bottom:4px">Can't reach your computer</div><p class="s" style="margin-bottom:24px;font-size:16px">Is Tailscale on, on this phone and there?</p><button class="main" style="width:260px">Try again</button></main>`;
+const unknown = () => `<header>${backTo("#/", "For you")}<h1></h1></header><main><div class="q">braid doesn't know this question</div><p class="s">It may be from an older push.</p></main>`;
+
+const TESTS = { two: "A question with two answers", four: "A question with four answers", merge: "A merge", several: "Three at once", elsewhere: "Answered elsewhere: changes after 20 s", away: "Taken away after 20 s, nothing in its place", thread: "Open a thread" };
+const SETS = { "as it is": "First stretch: Chrome's battery setting as it is, 2 hours", unrestricted: "Second stretch: Unrestricted, 2 hours", night: "The night, 6½ hours", "flight mode": "Flight mode check: one push after 1 minute" };
+const trialPage = () => {
+  const s = trial, plan = s?.plan ?? [], hm = (t) => new Date(t).toTimeString().slice(0, 8);
+  return `<header>${backTo("#/", "braid")}<h1>Trial</h1></header><main>${s ? "" : `<div class="card need">No reply from the computer yet.</div>`}
+  <div class="card"><div>Installed: <b>${matchMedia("(display-mode: standalone)").matches ? "yes, full screen" : "no, in the browser"}</b></div><div>Notifications: <b>${window.Notification?.permission ?? "not possible"}</b></div><div>This phone is known to the trial: <b>${s?.phone ? "yes" : "no"}</b></div><a class="lnk" href="#/first">Set up this phone ›</a><br><a class="lnk" href="ntfy://ntfy.sh/${s?.topic ?? ""}?display=braid+trial">Add the test topic to the ntfy app ›</a></div>
+  <h2>The choices</h2>${Object.entries(CHOICES).map(([k, [t, a, b, h]]) => `<div class="card row" style="flex-wrap:nowrap"><a href="${h}" style="flex:1"><b>${t}</b><div class="s">${pick(k) === "a" ? `A: ${a}` : `B: ${b}`}</div><span style="color:var(--blue)">See it ›</span></a><span class="ab"><button class="${pick(k) === "a" ? "on" : ""}" data-choice="${k}:a">A</button><button class="${pick(k) === "b" ? "on" : ""}" data-choice="${k}:b">B</button></span></div>`).join("")}
+  <h2>One push, 15 seconds after the tap</h2>${Object.entries(TESTS).map(([k, t]) => `<button class="card t" data-push="${k}">${t}</button>`).join("")}
+  <h2>The phone lies still</h2><p class="s" style="margin-bottom:8px">Do Not Disturb on, unplugged. Tap one, switch the screen off, lay the phone down.</p>
+  ${plan.length ? `<div class="card need"><b>"${esc(plan[0].set)}" is running</b>, ${plan.length} to come, the last at ${hm(plan.at(-1).at).slice(0, 5)}.<br><button class="lnk" data-do="stop">Stop it</button></div>` : Object.entries(SETS).map(([k, t]) => `<button class="card t" data-stretch="${k}">${t}</button>`).join("")}
+  <h2>What the computer noted</h2><pre class="card">${esc((s?.log ?? []).slice(-14).reverse().map((e) => `${hm(e.at)} ${e.what} ${e.n ?? ""} ${e.set ?? e.kind ?? e.button ?? e.result ?? e.page ?? ""} ${e.status ?? e.error ?? ""}`).join("\n"))}</pre></main>`;
+};
+
+const TABS = [["#/", "?", "For you"], ["#/now", "▶", "Happening"], ["#/board", "▦", "Board"]];
+const where = () => (/^#\/now/.test(location.hash) ? 1 : /^#\/(board|braid|programmes|inbox|metrics)/.test(location.hash) ? 2 : 0);
+const badge = () => (open.length ? `<span class="n">${open.length}</span>` : "");
+const switch_ = () => (pick("way") === "a" ? "" : `<div class="top">${TABS.map(([h, , t], i) => `<a class="${where() === i ? "on" : ""}" href="${h}">${t}${i === 0 ? badge() : ""}</a>`).join("")}</div>`);
+const PAGES = { "": start, list, now: happening, board, braid, programmes, inbox, metrics, thread, first, trial: trialPage, offline, pic: (a) => phone(a, location.hash.endsWith("/home")), q: (id) => (find(id) ? single(find(id), "", backTo("#/", "All")) : unknown()) };
+function draw() {
+  const [, page = "", arg] = decodeURIComponent(location.hash).split("/");
+  const bare = wait || ["first", "trial", "offline"].includes(page) || pick("way") === "b";
+  const top = document.querySelector("main")?.scrollTop ?? 0;
+  el("app").innerHTML = `<div class="bar"><span>14:32</span><span>▾ ▮ 71%</span></div>${(PAGES[page] ?? unknown)(arg)}${said && !wait ? `<div class="toast">${said}</div>` : ""}${bare ? "" : `<nav>${TABS.map(([h, i, t], k) => `<a class="${where() === k ? "on" : ""}" href="${h}"><i>${i}${k === 0 ? badge() : ""}</i>${t}</a>`).join("")}</nav>`}<div class="gest"></div>${sheet}`;
+  if (draw.last === location.hash && document.querySelector("main")) document.querySelector("main").scrollTop = top;
+  draw.last = location.hash;
+}
+const current = () => { const [, page, arg] = decodeURIComponent(location.hash).split("/"); return page === "q" ? find(arg) : find(open[at % open.length]); };
+const say = (text) => { said = text; draw(); clearTimeout(say.t); say.t = setTimeout(() => { said = ""; if (document.activeElement?.id !== "typed") draw(); }, 8000); };
+const leave = (q, text) => { open = open.filter((id) => id !== q.id); if (location.hash.startsWith("#/q/")) location.hash = "#/"; say(text); };
+function send(label) {
+  const q = current();
+  const end = () => { clearInterval(timer); wait = null; };
+  const timer = setInterval(() => { if (--wait.left > 0) return draw(); end(); leave(q, `✓ Sent: ${label}`); }, 1000);
+  wait = { left: 5, label, stop: () => { end(); say("Taken back. Nothing was sent."); } };
+  draw();
+}
+const tell = (note) => navigator.serviceWorker?.controller?.postMessage({ note: { at: Date.now(), ...note } });
+const api = async (name, body) => (await fetch(`/api/${name}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+const refresh = async () => { try { trial = await api("state"); } catch { trial = null; } if (/^#\/(trial|first)/.test(location.hash)) draw(); };
+/** The difference of the phone's clock and the computer's: the quickest of six questions decides. */
+async function clocks() {
+  let best = null;
+  for (let i = 0; i < 6; i++) { const a = Date.now(), { now } = await api("clock", {}), b = Date.now(); if (!best || b - a < best.rtt) best = { rtt: b - a, offset: Math.round((a + b) / 2 - now) }; }
+  tell({ what: "clock", ...best });
+  const b = await navigator.getBattery?.(), u = await navigator.userAgentData?.getHighEntropyValues(["platformVersion"]);
+  tell({ what: "phone", result: `${b ? `${b.charging ? "plugged in" : "unplugged"} ${Math.round(b.level * 100)}` : "no battery"} ${u ? `${u.platform} ${u.platformVersion} Chrome ${u.brands.find((x) => x.brand === "Chromium")?.version ?? ""}` : ""}`.trim() });
+}
+const seen = () => tell({ what: "page", page: (location.hash || "#/").slice(0, 50), mode: matchMedia("(display-mode: standalone)").matches ? "standalone" : "browser", inner: innerHeight, screen: screen.height });
+let offered = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); offered = e; });
+const DO = {
+  merge: () => { sheet = `<div class="sheet"><div><div class="q" style="margin:0">Merge PR #212 into main?</div><p class="s">0298 Search remembers its last words. Checks are green on its last commit.</p><button class="main line" data-do="no">Not now</button><button class="main merge" data-do="yes">Merge it</button></div></div>`; draw(); },
+  yes: () => { sheet = ""; leave(current(), "✓ Merging PR #212"); },
+  no: () => { sheet = ""; draw(); },
+  later: () => { at++; said = ""; if (location.hash.startsWith("#/q/")) location.hash = "#/"; else draw(); },
+  leave: () => leave(current(), "Left as it is until it breaks again."),
+  send: () => { const t = el("typed").value.trim(); if (t) send(`"${esc(t)}"`); },
+  other: () => say("In braid a text box opens here."),
+  back: () => wait.stop?.(),
+  stop: () => api("stop", {}).then(refresh),
+  install: async () => { if (offered) await offered.prompt(); else say("Chrome's menu ⋮, then Add to Home screen, then Install."); },
+  notify: async () => {
+    if ((await Notification.requestPermission()) !== "granted") return say("Not allowed. The switch is in Chrome's app info, under Notifications.");
+    try {
+      const reg = await navigator.serviceWorker.ready, { key } = await api("state");
+      const r = await api("subscribe", { subscription: (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })).toJSON() });
+      await refresh();
+      say(r.ok ? "✓ This phone gets the pushes now." : `Refused: ${esc(r.refused)}`);
+    } catch (e) { say(`It didn't work: ${esc(e.name)}`); }
+  },
+};
+addEventListener("click", async (e) => {
+  const d = e.target.closest("[data-do],[data-pick],[data-choice],[data-push],[data-stretch]")?.dataset;
+  if (d === undefined) return;
+  if (d.do) return DO[d.do]();
+  if (d.pick) return send(`${"ABCD"[d.pick]} · ${current().opts[d.pick][0]}`);
+  if (d.choice) { const [k, v] = d.choice.split(":"); kept[k] = v; localStorage.setItem("choices", JSON.stringify(kept)); return draw(); }
+  const r = await api(d.push ? "push" : "stretch", d.push ? { kind: d.push } : { set: d.stretch }).catch(() => ({ refused: "no reply from the computer" }));
+  if (d.stretch && r.ok) await clocks().catch(() => undefined);
+  await refresh();
+  say(r.ok ? (d.push ? "It comes in 15 seconds. Lock the phone or leave the app now." : "Started. Screen off, and lay it down.") : `Not started: ${esc(r.refused)}`);
+});
+addEventListener("hashchange", () => { sheet = ""; draw(); if (!shot) { seen(); if (/^#\/(trial|first)/.test(location.hash)) refresh(); } });
+if (query.has("wait")) wait = { left: 4, label: "B · Show today's price" };
+if (query.has("sheet")) DO.merge(); else draw();
+if (!shot && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data.go) location.hash = e.data.go.slice(1); });
+  const woken = () => { if (document.visibilityState === "visible") { seen(); clocks().catch(() => undefined); refresh(); } };
+  navigator.serviceWorker.ready.then(() => setTimeout(woken, 500));
+  document.addEventListener("visibilitychange", woken);
+}
+</script>
+</body>
+</html>
