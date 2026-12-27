@@ -1,0 +1,24 @@
+{
+  "code": "q-dc9f",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Do two small fixes now: the installer, and reviews of a braid's extra pull requests?",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\". Two small faults with known causes; no braid exists for them yet.\n\n**1. Installing braid can break it for a few minutes**\n- The installer waits 2 minutes for other braid commands to end, then goes on anyway.\n- Today that left braid unusable for about 2 minutes, until a second install worked.\n\n**2. The reviewer launch refuses a braid's extra pull request**\n- A coordinator then has to start that review by hand. Reported three times.\n\n**How:** one small fix each, with a review and automatic tests. Merging them stays your decision.\n\n**What your answer unblocks:** the start of both fixes, as soon as there is a free place for new work.",
+  "options": [
+    "Do both now (recommended)",
+    "Later"
+  ],
+  "words": "bumpy lemon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T15:56:06.988Z",
+      "by": "pm"
+    }
+  ]
+}
