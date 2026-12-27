@@ -1,0 +1,25 @@
+{
+  "code": "q-x7f1",
+  "item": "0209/A",
+  "kind": "action",
+  "text": "Set up the trial app on your phone and do the flight mode check (15 minutes)",
+  "context": "**Where:** braid itself, programme \"Autonomous dev machine\", braid 0209/A (Try it on the phone: the mockups installed as an app).\n\n**What this is about:** the trial is switched on. Its address is in the T3 chat of this braid, not here, because this page is public.\n\n**What you do, about 15 minutes:** parts 1 and 2 of [the steps](https://github.com/exones/braid/blob/2dfd4621ac0c97480f5f3dd0c348551f3b521370/braids/0209-braid-on-the-phone-as-an-app-a/A-try-it-on-the-phone-the-mockups/run/steps.md): install the trial app, turn its notifications on, then the flight mode check.\n\n**What I need back**\n- What Chrome's battery setting said at first: Unrestricted, Optimised or Restricted.\n- Whether the app opened full screen, without an address bar.\n- Whether the push \"Test 1\" came after flight mode, and roughly when.\n\n**What was checked:** the trial answers over https from the computer. Nothing was tried on the phone yet.\n\n**What your answer unblocks:** the first 2 hours of the phone lying still, which show whether pushes arrive in time.",
+  "options": [
+    "Done, all as described",
+    "Something was different: I'll say what",
+    "Later: I had to stop"
+  ],
+  "words": "brown lamp",
+  "by": "coordinator",
+  "thread": "mcp:launch:89e65ba04b6014d25e5c60ad8dc28882983b868d733a9fdf6ffbbd6b3041c7b4",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T12:49:23.889Z",
+      "by": "coordinator"
+    }
+  ]
+}
