@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "Your merge of #840 (0201), then the install with a database copy first; 0204/A is being built"
+next: "You: merge #840 (0201) and allow or refuse one slow case in 0204/A; then install, and 0204/B"
 digest: "12:16 · 0202 done · 2 running (0135/K, 0201/F) · 7 queued · 0204 planned, its PR in CI · 4 places by hand"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1551,3 +1551,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 00:41: pace tick 'a place stayed free' (40% used, forecast 94%, 83 to 105, 3 places). Not given out: 0204/A and 0036/C are at work, 0201 is at its last step, 0052 of the release programme goes on at about 01:45Z and 0160 of the performance programme at about 06:30Z, both before us in the order. Starting 0209 now would put five in use of three by morning.
 - 2026-12-27 01:57: 0201 (The usage figures can be trusted) handed over its final PR #840 at 7513f257 (green-spoon-77sq): both required checks green, mergeable, the decisions read. A clean live checker runs (own trace.json naming a copy, the real database read-only). After a pass it goes to the user, who merges. After the merge: copy the real database, install, repair without --write, its table to the user; --write only on their separate go.
 - 2026-12-27 02:26: Live check of #840 (0201, The usage figures can be trusted) passed: all eight points and five boxes, the real database untouched (schema 4). Forwarded to the user (green-spoon-77sq). For the install: copy the database before ANY command of the new build (even `trace status` upgrades it); compare repair tables only at schema 5; expected there: this programme to X 175 threads, to Z 43, X to none 146. Small findings noted as a leftover. The free place stays kept for 0052, then 0160.
+- 2026-12-27 02:29: 0204/A (Clicks are saved first, #843) asks to loosen a Completion box: a second answer, sent after the first has already failed a try, may wait up to 10 s for git (soft-bridge-cell). Forwarded to the user, because a changed box is theirs; recommended: allow, because the click is saved or refused in words, instead of a third redesign for a rare case.
