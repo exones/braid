@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0204/C waits for a free place. You: a fourth agent for it now, two small fixes, 0209/A's flight mode check"
+next: "0204/C runs, then 0204/D. You: two small fixes, the security gap (chat), 0209/A's flight mode check"
 digest: "13:07 · 7 done (0202, 0207, 0208, 0210, 0211, 0135, 0201) · 2 running · 8 queued · 0 held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1567,3 +1567,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-26T1004Z-limit.md` (only that h
 - 2026-12-27 16:58: 0204/B (The page: the Outgoing line, its list, and what comes back, #845) merged into the braid branch, all checks green; hand-off 2026-12-27T155400Z-after-B.md. 0204/C (Moves, Hold and Release go out the same way) not started: all 3 places have agents at work (0160/B, 0177, 0178), and those two programmes go first. yellow-potato-jo1n stays open with an estimate of 18:30; a timed wake at 18:25 checks again. Corrected to the user: 0209/A's look (warm-garden-x7xo: A, as proposed) and trial start (ancient-wagon-5bj9: A) were answered at 13:38 and 13:48; only the flight mode check (shiny-spoon-wynx) is open. On the board now: salty-helmet-cao7 (git fix), bumpy-lemon-dc9f (two small fixes), tall-river-5oap (the DaVinci tool in Cursor); the security question stays in chat.
 - 2026-12-27 19:06: the user answered tall-river-5oap with A: the DaVinci tool is out of Cursor's settings (a copy of the file is kept beside it; the other four tools unchanged). 0204/C still waits for a free place: all 3 were in use at 18:25, next check 20:30.
 - 2026-12-27 20:04: the user answered salty-helmet-cao7 with A: a small fix after 0204. Planned as P104 · 0212 (The board asks git only when something moved), fast lane, brief pushed on its branch; launch it as a sprinter once 0204 (Board clicks are instant and never lost) is in main (the dependency can't be set before, as 0204's folder isn't in main). Asked in chat: start 0204/C as a fourth agent now (recommended, the week heads for 82 to 88%) or wait for a place.
+- 2026-12-27 20:30: Go for 0204/C (Moves, Hold and Release go out the same way) in a fresh session: 0160/C only waits for the test machine (its coordinator wakes at 23:05Z) with no agent at work, sfil-v5 has its two (0177, 0178) and the performance programme its one, so the third place is ours. When 0160/C goes on tonight it may be 4 for a while (47% used, 78 to 82% expected at the reset); no other new strand of ours until one ends.
