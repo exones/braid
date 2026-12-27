@@ -1,0 +1,25 @@
+{
+  "code": "q-5oap",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "The black DaVinci window that Cursor opens: remove that tool from Cursor?",
+  "context": "**Where:** this computer, not braid's code. You asked who runs the black DaVinci window.\n\n**What it is:** Cursor starts a DaVinci Resolve tool from its own settings when it opens, and that tool shows the black window. No agent of a programme starts it.\n\n**Remove it:** I take the tool out of Cursor's settings after making a copy of the file. Cursor can then no longer control DaVinci Resolve. Easy to put back.\n\n**Keep it, hide the window:** I look for a way to start it without a window. Not tried yet.\n\n**What your answer unblocks:** the change to Cursor's settings.",
+  "options": [
+    "Remove the tool from Cursor's settings (recommended)",
+    "Keep it, and find a way to hide the window",
+    "Leave it"
+  ],
+  "words": "tall river",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-27T15:56:15.813Z",
+      "by": "pm"
+    }
+  ]
+}
