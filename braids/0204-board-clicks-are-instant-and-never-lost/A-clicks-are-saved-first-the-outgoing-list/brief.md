@@ -2,7 +2,7 @@
 id: '0204/A'
 title: "Clicks are saved first: the outgoing list behind answers and snoozes"
 status: Planned
-labels: ["kind:story", "tier:L", "ask:data"]
+labels: ["kind:story", "tier:L", "ask:data", "ask:quality"]
 dependencies: []
 order: 10
 ---

@@ -34,7 +34,7 @@ Clicks took seconds, because the record was written before the reply, and one co
 
 CI runs the suites on the PR. The first run (1d1282a5) failed 8 tests: seven because a folder without Git kept the board from starting, one because it compares the whole `/api/all`. Both are fixed. While writing, the test files this change adds or edits ran here one at a time (Verified).
 
-Size: about 1323 lines of code and 1065 of tests, against the 800 in all that the brief expected. Most of it is the runner with its overlay (about 709 lines) and the tests of the failure modes. The scope didn't grow.
+Size: about 1329 lines of code and 1265 of tests, against the 800 in all that the brief expected. Most of it is the runner with its overlay (about 715 lines) and the tests of the failure modes. The scope didn't grow.
 
 ## Docs
 
@@ -62,12 +62,14 @@ Needs the user: none
   ```
   > tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit
   ```
-- The reply comes within 1 s while `git`, `gh` and `t3` never answer, and a save that fails is refused: the first two tests of `test/board-outgoing.test.ts` (27 tests, 27 pass). Before the change the same request gets no reply within 5 s: log, `Measured:` 2026-12-27.
+- The reply comes within 1 s while `git`, `gh` and `t3` never answer, and a save that fails is refused: the first two tests of `test/board-outgoing.test.ts` (29 tests, 29 pass). Before the change the same request gets no reply within 5 s: log, `Measured:` 2026-12-27.
 - A push `origin` refuses arrives later without another write: `test/board-outgoing.test.ts`, "a push origin refuses is tried again"; before the change it is still only local after 20 s: log, `Measured:` 2026-12-27.
 - A killed board process ends with the click once on the record, at seven points: `test/board-outgoing-kill.test.ts` (7 tests, 7 pass). Known bad case: with the `Braid-Click` lookup switched off 4 of the 7 fail, the one after the local commit among them: log, `Measured:` 2026-12-27.
 - The other failure modes (lost reply and hidden page, offline with five clicks, a push cut off, somebody answering first online and offline, an answer and its change, two boards, unreadable files, the lock held over a minute): one test each in `test/board-outgoing.test.ts`.
 - Changing and replacing an answer on a served board, the log without an answer's text, a superseded click after a restart, a write that failed after its commit, two boards and one replaced click, the plain read for the board's acts, and a folder without Git: `test/board-outgoing.test.ts`; each of these tests fails at 1d1282a5: log, `Measured:` 2026-12-27.
 - Two boards on one project (a click the other one recorded and couldn't push is neither replaced nor taken back; one it took back isn't shown as out), a failed try followed by a second answer, and a disk that refuses half of a replacement: `test/board-outgoing.test.ts`; each fails at 6215be20: log, `Measured:` 2026-12-27.
+- A change after one that came back, while the first answer still waits for its agent, is saved; a click that goes out while it is being taken back is reported as sent: `test/board-outgoing.test.ts`; both fail at 3bfc963e: log, `Measured:` 2026-12-27.
+- Six states of a first answer × second answer, change, take back and close × its own and another board: what the user gets, no click recorded twice, no agent told twice, no answer lost: `test/board-outgoing-table.test.ts` (6 tests with 48 cases, 6 pass); the table is in the log, `Measured:` 2026-12-27.
 - `/api/all`, the counts and the notifier, with a saved click and one that came back: `test/board-outgoing.test.ts`, "every page, count and push".
 - The changed existing tests pass: `board-loop` 15, `readiness` 17 and `board-projects` 14 (red in CI's first run), `board-answer` 7, `board-answer-refused` 7, `board-async` 5, `board-sends` 7, `board-tap` 16.
 - The red line shows at desktop and phone width and ✕ removes it: a board over a temporary repository in a headless browser, 2026-12-27.

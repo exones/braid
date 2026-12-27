@@ -551,6 +551,45 @@ test("a replacement the disk refuses half-way: the reply is true and one answer 
   assert.deepEqual(onOrigin(w), [clickId(1), clickId(4)]);
 });
 
+test("a change after one that came back is saved while the first answer still waits for its agent", async () => {
+  const w = world();
+  const q = ask(w, "When?");
+  const t = sender();
+  t.down = true;
+  const s = sources(w, { t3: t.t3, waits: [60_000] });
+  s.run();
+  await s.answer(q.handle, "a", 1);
+  await until("the first is recorded, not told", () => s.row(1)?.error != null && s.row(1).steps.pushed);
+  const at = fileOf(w).at;
+  await s.stop();
+  await s.answer(q.handle, "b", 2, { change: at });
+  writeFileSync(join(folder(w), saved(w)[1] as string), JSON.stringify({ ...fileOf(w, 1), tries: 1, lastTry: at, error: "refused", state: "refused" }));
+  assert.deepEqual(await s.answer(q.handle, "In March", 3, { change: at }), { ok: true, saved: clickId(3) });
+  assert.deepEqual(saved(w).map((n) => n.slice(-19, -5)), [clickId(1), clickId(3)]);
+  t.down = false;
+  s.run();
+  await s.src.outgoing.retry(clickId(1));
+  await s.empty();
+  await s.stop();
+  assert.deepEqual(onOrigin(w), [clickId(1), clickId(3)]);
+  assert.equal(closingOf(w.worker, q.code).text, "In March");
+});
+
+test("a click that goes out while it is being taken back: the reply says it was sent", async () => {
+  const w = world();
+  const q = ask(w, "When?");
+  const s = sources(w);
+  await s.answer(q.handle, "a", 1);
+  const click = fileOf(w);
+  const lock = join(w.root, ".braid", "outgoing-edit.lock");
+  writeFileSync(lock, "the other board");
+  const taken = s.src.outgoing.takeBack(clickId(1)).then(() => "taken back", (e: Error) => e.message);
+  await Board.answerAction(() => new Map(), w.root, sender().t3)(click.body, undefined, undefined, click);
+  rmSync(join(folder(w), saved(w)[0] as string));
+  rmSync(lock);
+  assert.match(await taken, /^It was already sent, so it can't be taken back/);
+});
+
 test("a click another board took back isn't taken for one that is out", async () => {
   const w = world();
   const q = ask(w, "When?");

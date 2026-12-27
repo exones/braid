@@ -336,14 +336,14 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
   const untouched = (c: Click, then: Click | undefined): boolean => then !== undefined && then.tries === c.tries && then.lastTry === c.lastTry && then.error === c.error && then.state === c.state;
 
   const MOMENT = "Not saved: the first click of this request is being worked on; try again in a moment";
-  /** Puts `click` in the place of `old`, under the list's lock. One rename decides it, so never both of two answers go out, and none is lost. */
-  const replace = (old: readonly Click[], click: Click): void => {
+  /** Puts `click` in the place of `old` (`seen`: the list as the save read it, to tell what came since), under the list's lock. One rename decides it, so never both of two answers go out, and none is lost. */
+  const replace = (old: readonly Click[], click: Click, seen: readonly Click[]): void => {
     const all = clicks();
     if (all.some((c) => c.id === click.id)) {
       return; // sent twice at once
     }
-    const others = all.filter((c) => c.action === click.action && keyOf(c) === keyOf(click) && c.state !== "refused" && !old.some((x) => x.id === c.id));
-    if (others.length > 0 || old.some((c) => !untouched(c, all.find((x) => x.id === c.id)))) {
+    const newer = all.some((c) => c.action === click.action && keyOf(c) === keyOf(click) && !seen.some((x) => x.id === c.id));
+    if (newer || old.some((c) => !untouched(c, all.find((x) => x.id === c.id)))) {
       throw new UsageError(MOMENT);
     }
     const [first] = old.filter((c) => c.state !== "refused");
@@ -415,7 +415,7 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
         put(click);
       } else {
         // Another board may be about to begin one of them: that is a change of its file, so both hold the list's lock.
-        locked(join(braid, "outgoing-edit"), () => replace(old, click), "the outgoing list", ensureStateDir, EDIT_WAIT_MS);
+        locked(join(braid, "outgoing-edit"), () => replace(old, click, all), "the outgoing list", ensureStateDir, EDIT_WAIT_MS);
       }
     } catch (error) {
       if (error instanceof UsageError) {
@@ -661,15 +661,21 @@ export function outgoing(root: string, kinds: Readonly<Record<string, ClickKind>
       if (state !== "no") {
         throw new UsageError(state === "yes" ? "Its record write has begun, so it can't be taken back; change the answer or bring the question back instead" : "The board can't tell yet whether it is recorded, because origin doesn't answer, so it can't be taken back now");
       }
+      let taken = false;
       await edit(id, (c) => {
         if (!untouched(was, c)) {
           throw new UsageError("It is being worked on; try again in a moment");
         }
         remove(c);
+        taken = true;
         forget(id);
         return null;
       });
       hooks?.changed();
+      if (!taken) {
+        const sent = (await clickOn(root, REQUESTS, id)).commit !== null;
+        throw new UsageError(sent ? "It was already sent, so it can't be taken back; change the answer or bring the question back instead" : "This click is no longer on the outgoing list");
+      }
     },
     close: async (id) => {
       found(id);
